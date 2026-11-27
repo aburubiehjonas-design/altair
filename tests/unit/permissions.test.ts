@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { ROLES, PERMISSIONS, hasPermission, assertPermission, assertEstablishment, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+
+const ctx = (role: AccessContext["role"], est: string[] | null = null): AccessContext => ({ userId: "u", organizationId: "o", role, establishmentIds: est });
+
+describe("RBAC", () => {
+  it("propriétaire et admin ont toutes les permissions", () => {
+    for (const p of PERMISSIONS) { expect(hasPermission("owner", p)).toBe(true); expect(hasPermission("admin", p)).toBe(true); }
+  });
+  it("lecture seule ne peut rien modifier", () => {
+    for (const p of PERMISSIONS.filter((p) => /import|create|delete|manage/.test(p))) expect(hasPermission("viewer", p)).toBe(false);
+  });
+  it("seuls owner/admin gèrent les membres et la structure", () => {
+    for (const r of ROLES) {
+      expect(hasPermission(r, "members.manage")).toBe(r === "owner" || r === "admin");
+      expect(hasPermission(r, "structure.manage")).toBe(r === "owner" || r === "admin");
+    }
+  });
+  it("le gérant ne peut pas supprimer de charges", () => {
+    expect(() => assertPermission(ctx("manager"), "expenses.delete")).toThrow(PermissionDeniedError);
+    expect(() => assertPermission(ctx("accountant"), "expenses.delete")).not.toThrow();
+  });
+  it("un employé n'accède à aucune donnée financière", () => {
+    expect(hasPermission("staff", "finance.view")).toBe(false);
+    expect(hasPermission("staff", "dashboard.view")).toBe(false);
+  });
+  it("restreint l'accès par établissement", () => {
+    expect(() => assertEstablishment(ctx("manager", ["e1"]), "e2")).toThrow(/établissement/);
+    expect(() => assertEstablishment(ctx("manager", ["e1"]), "e1")).not.toThrow();
+    expect(() => assertEstablishment(ctx("manager", null), "e2")).not.toThrow();
+  });
+});

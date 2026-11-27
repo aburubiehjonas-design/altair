@@ -1,0 +1,50 @@
+import Link from "next/link";
+import { LogOut, Menu } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { ROLE_LABEL } from "@/lib/auth/permissions";
+import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { ActiveSidebar } from "./active-sidebar";
+import { switchOrganizationAction } from "./actions";
+import { logoutAction } from "../login/actions";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const s = await requirePage();
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+      <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
+      <aside className="fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
+        <ActiveSidebar />
+      </aside>
+      <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
+      <div className="min-w-0">
+        {s.org.isDemo && (
+          <div role="status" className="border-b border-demo/40 bg-demo/10 px-4 py-2 text-center text-xs font-medium text-demo">
+            ENVIRONNEMENT DE DÉMONSTRATION — toutes les données de cette organisation sont fictives et isolées des données réelles.
+          </div>
+        )}
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur lg:px-8">
+          <label htmlFor="nav-toggle" className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-2 lg:hidden" aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></label>
+          <form action={switchOrganizationAction} className="flex items-center gap-2">
+            <label htmlFor="org" className="sr-only">Organisation</label>
+            <select id="org" name="organizationId" defaultValue={s.org.id} className="h-9 max-w-56 rounded-lg border border-border bg-surface px-2 text-[13px] text-fg">
+              {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : ""}</option>)}
+            </select>
+            {s.orgs.length > 1 && <button className="h-9 rounded-lg border border-border px-3 text-xs text-muted hover:text-fg" type="submit">Changer</button>}
+          </form>
+          <div className="ml-auto flex items-center gap-1">
+            <div className="hidden text-right sm:block">
+              <p className="text-[13px] font-medium leading-tight text-fg">{s.user.displayName}</p>
+              <p className="text-[11px] leading-tight text-muted">{ROLE_LABEL[s.ctx.role]}</p>
+            </div>
+            <ThemeToggle />
+            <form action={logoutAction}>
+              <button type="submit" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg" aria-label="Se déconnecter"><LogOut className="h-4 w-4" /></button>
+            </form>
+          </div>
+        </header>
+        <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        <footer className="px-4 pb-6 text-[11px] text-muted lg:px-8">ALTAIR v0.1 · Phase 1 · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,66 @@
+/**
+ * Registre des connecteurs ALTAIR Connect (INTEGRATION_REGISTRY.md).
+ * Règle : aucune capacité d'API n'est considérée comme acquise sans vérification
+ * documentée (date, source, personne). `verification` reflète ce niveau.
+ */
+export type Verification = "verified" | "documented_unverified" | "unknown";
+
+export interface ConnectorDef {
+  provider: string;
+  name: string;
+  category: "Comptabilité" | "Caisse" | "Google" | "Réseaux sociaux" | "Paiement" | "Communication" | "Signature" | "IA";
+  priority: 1 | 2 | 3;
+  phase: number;
+  officialApi: string;
+  verification: Verification;
+  verificationNote: string;
+  auth: string;
+  dataScope: string;
+  fallback: string | null;
+  fallbackHref: string | null;
+  docsUrl: string | null;
+}
+
+export const CONNECTORS: readonly ConnectorDef[] = [
+  {
+    provider: "pennylane", name: "Pennylane", category: "Comptabilité", priority: 1, phase: 2,
+    officialApi: "API publique documentée (developer.pennylane / pennylane.readme.io), version 2 avec scopes.",
+    verification: "documented_unverified",
+    verificationNote: "Documentation publique repérée le 27/11/2026 (scopes, transactions et comptes bancaires, factures fournisseurs et clients). Droits réels selon l'abonnement du Soleil d'Or NON vérifiés. Aucun appel effectué.",
+    auth: "Jeton d'API ou OAuth selon le type d'accès (à confirmer)",
+    dataScope: "Prévu : transactions bancaires, factures fournisseurs/clients, plan comptable, catégories analytiques — sous réserve des scopes accordés.",
+    fallback: "Export manuel depuis Pennylane (non encore pris en charge)", fallbackHref: null,
+    docsUrl: "https://pennylane.readme.io/docs/v2-scopes",
+  },
+  {
+    provider: "cashpad", name: "Cashpad", category: "Caisse", priority: 1, phase: 2,
+    officialApi: "Aucune API publique documentée trouvée. Intégrations tierces existantes (Pennylane, agrégateurs type Chift) : modalités et coûts non vérifiés.",
+    verification: "unknown",
+    verificationNote: "À demander à Cashpad : accès API partenaire, format d'export des clôtures et tickets. Aucune hypothèse retenue dans le code.",
+    auth: "Inconnue",
+    dataScope: "Souhaité : tickets, lignes, TVA, paiements, remises, annulations, couverts, clôtures.",
+    fallback: "Import CSV au format ALTAIR (opérationnel)", fallbackHref: "/ventes",
+    docsUrl: null,
+  },
+  { provider: "gmail", name: "Gmail / Google Workspace", category: "Google", priority: 1, phase: 6, officialApi: "Gmail API (OAuth 2.0).", verification: "documented_unverified", verificationNote: "Nécessite un projet Google Cloud, un écran de consentement et potentiellement une vérification de sécurité Google pour les scopes restreints.", auth: "OAuth 2.0", dataScope: "Messages, brouillons, libellés selon scopes.", fallback: null, fallbackHref: null, docsUrl: "https://developers.google.com/gmail/api" },
+  { provider: "google_calendar", name: "Google Calendar", category: "Google", priority: 2, phase: 6, officialApi: "Calendar API (OAuth 2.0).", verification: "documented_unverified", verificationNote: "Non configuré.", auth: "OAuth 2.0", dataScope: "Événements.", fallback: null, fallbackHref: null, docsUrl: "https://developers.google.com/calendar" },
+  { provider: "google_drive", name: "Google Drive", category: "Google", priority: 2, phase: 6, officialApi: "Drive API (OAuth 2.0).", verification: "documented_unverified", verificationNote: "Non configuré.", auth: "OAuth 2.0", dataScope: "Fichiers autorisés.", fallback: null, fallbackHref: null, docsUrl: "https://developers.google.com/drive" },
+  { provider: "google_business", name: "Google Business Profile", category: "Google", priority: 1, phase: 8, officialApi: "Business Profile APIs (accès soumis à demande auprès de Google).", verification: "documented_unverified", verificationNote: "L'accès aux API doit être demandé et approuvé par Google.", auth: "OAuth 2.0", dataScope: "Fiches, avis, horaires, publications selon accès.", fallback: "Préparation manuelle", fallbackHref: null, docsUrl: "https://developers.google.com/my-business" },
+  { provider: "google_analytics", name: "Google Analytics", category: "Google", priority: 3, phase: 8, officialApi: "GA4 Data API.", verification: "documented_unverified", verificationNote: "Non configuré.", auth: "OAuth 2.0", dataScope: "Audiences et conversions.", fallback: null, fallbackHref: null, docsUrl: "https://developers.google.com/analytics" },
+  { provider: "google_search_console", name: "Google Search Console", category: "Google", priority: 3, phase: 8, officialApi: "Search Console API.", verification: "documented_unverified", verificationNote: "Non configuré.", auth: "OAuth 2.0", dataScope: "Performances de recherche.", fallback: null, fallbackHref: null, docsUrl: "https://developers.google.com/webmaster-tools" },
+  { provider: "meta", name: "Meta (Instagram, Facebook)", category: "Réseaux sociaux", priority: 2, phase: 8, officialApi: "Graph API (revue d'application Meta requise).", verification: "documented_unverified", verificationNote: "Nécessite une application Meta et une revue des permissions.", auth: "OAuth 2.0", dataScope: "Publications, commentaires, statistiques selon permissions.", fallback: "Préparation et export manuel", fallbackHref: null, docsUrl: "https://developers.facebook.com/docs/graph-api" },
+  { provider: "whatsapp", name: "WhatsApp Business", category: "Communication", priority: 2, phase: 7, officialApi: "WhatsApp Business Platform (Cloud API).", verification: "documented_unverified", verificationNote: "Messages payants selon tarification Meta.", auth: "Jeton système", dataScope: "Messages modèles et conversations.", fallback: null, fallbackHref: null, docsUrl: "https://developers.facebook.com/docs/whatsapp" },
+  { provider: "tiktok", name: "TikTok", category: "Réseaux sociaux", priority: 3, phase: 8, officialApi: "TikTok for Developers (Content Posting API soumise à audit).", verification: "documented_unverified", verificationNote: "Non configuré.", auth: "OAuth 2.0", dataScope: "Publication selon audit.", fallback: "Export manuel", fallbackHref: null, docsUrl: "https://developers.tiktok.com" },
+  { provider: "youtube", name: "YouTube", category: "Réseaux sociaux", priority: 3, phase: 8, officialApi: "YouTube Data API (quotas).", verification: "documented_unverified", verificationNote: "Non configuré.", auth: "OAuth 2.0", dataScope: "Vidéos, statistiques.", fallback: null, fallbackHref: null, docsUrl: "https://developers.google.com/youtube/v3" },
+  { provider: "stripe", name: "Stripe (paiements)", category: "Paiement", priority: 2, phase: 7, officialApi: "API Stripe.", verification: "documented_unverified", verificationNote: "Choix du prestataire de paiement à valider (frais, acomptes, empreintes). Aucune dépense engagée.", auth: "Clés secrètes serveur", dataScope: "Paiements, acomptes, liens de paiement.", fallback: null, fallbackHref: null, docsUrl: "https://docs.stripe.com/api" },
+  { provider: "sms", name: "Prestataire SMS", category: "Communication", priority: 3, phase: 7, officialApi: "À choisir (prestataire européen de préférence).", verification: "unknown", verificationNote: "Prestataire non choisi.", auth: "—", dataScope: "Envoi de SMS transactionnels.", fallback: null, fallbackHref: null, docsUrl: null },
+  { provider: "telephony", name: "Prestataire téléphonique", category: "Communication", priority: 3, phase: 7, officialApi: "À choisir.", verification: "unknown", verificationNote: "Prestataire non choisi.", auth: "—", dataScope: "Appels, transferts (ALTAIR Voice).", fallback: null, fallbackHref: null, docsUrl: null },
+  { provider: "esignature", name: "Signature électronique", category: "Signature", priority: 3, phase: 6, officialApi: "À choisir (prestataire qualifié eIDAS).", verification: "unknown", verificationNote: "Prestataire non choisi.", auth: "—", dataScope: "Signature de devis et contrats.", fallback: null, fallbackHref: null, docsUrl: null },
+  { provider: "ai_providers", name: "Fournisseurs IA (Claude, OpenAI, Gemini…)", category: "IA", priority: 2, phase: 9, officialApi: "API des fournisseurs, derrière une couche d'abstraction ALTAIR.", verification: "documented_unverified", verificationNote: "Aucun appel IA en Phase 1. L'IA ne participe à aucun calcul financier.", auth: "Clés serveur", dataScope: "Texte, documents autorisés.", fallback: null, fallbackHref: null, docsUrl: null },
+];
+
+export const VERIFICATION_LABEL: Record<Verification, string> = {
+  verified: "API vérifiée",
+  documented_unverified: "Documentée, accès non vérifié",
+  unknown: "API non confirmée",
+};

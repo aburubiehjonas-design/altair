@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { computeOperatingResult, prorataFactor, daysInPeriod, overlapDays, type ExpenseInput, type SaleInput } from "@/lib/finance";
+
+const period = { from: "2026-11-01", to: "2026-11-30" };
+const now = "2026-11-27T12:00:00.000Z";
+
+function sale(date: string, ht: string, ttc: string, covers: number | null = 2): SaleInput {
+  return { id: `s-${date}-${ht}`, businessDate: date, amountHt: ht, amountTtc: ttc, covers, status: "real_unvalidated", batchId: "b1" };
+}
+function exp(category: ExpenseInput["category"], from: string, to: string, ht: string): ExpenseInput {
+  return { id: `e-${category}-${from}`, category, periodStart: from, periodEnd: to, amountHt: ht, status: "real_unvalidated" };
+}
+
+describe("Périodes", () => {
+  it("compte les jours inclusifs et les années bissextiles", () => {
+    expect(daysInPeriod({ from: "2028-02-01", to: "2028-02-29" })).toBe(29);
+    expect(overlapDays({ from: "2026-10-15", to: "2026-11-14" }, period)).toBe(14);
+    expect(prorataFactor({ from: "2026-10-01", to: "2026-12-31" }, period).times(92).toDecimalPlaces(20).toString()).toBe("30");
+    expect(prorataFactor({ from: "2026-12-01", to: "2026-12-31" }, period).isZero()).toBe(true);
+  });
+  it("refuse les dates inexistantes", () => {
+    expect(() => daysInPeriod({ from: "2026-02-30", to: "2026-03-01" })).toThrow(/inexistante/);
+    expect(() => daysInPeriod({ from: "2026-03-02", to: "2026-03-01" })).toThrow();
+  });
+});
+
+describe("Résultat opérationnel estimé", () => {
+  it("calcule un résultat reproductible et traçable", () => {
+    const r = computeOperatingResult({
+      period, now, isDemo: false, lastSyncAt: null,
+      sales: [sale("2026-11-02", "1000.00", "1100.00", 40), sale("2026-11-03", "500.00", "550.00", 20)],
+      expenses: [
+        exp("food", "2026-11-01", "2026-11-30", "450.00"),
+        exp("beverage", "2026-11-01", "2026-11-30", "60.00"),
+        exp("payroll", "2026-11-01", "2026-11-30", "500.00"),
+        exp("rent", "2026-11-01", "2026-11-30", "300.00"),
+        exp("energy", "2026-10-01", "2026-12-31", "920.00"), // 30/92 → 300,00
+      ],
+    });
+    expect(r.revenueHt.value).toBe("1500.00");
+    expect(r.chargesHt.value).toBe("1610.00");
+    expect(r.operatingResult.value).toBe("-110.00");
+    expect(r.operatingResult.status).toBe("estimated");
+    expect(r.operatingResult.formula).toContain("CA HT");
+    expect(r.foodCostRatio.value).toBe("30.00");
+    expect(r.primeCostRatio.value).toBe("67.33");
+    expect(r.averageTicketTtc.value).toBe("27.50");
+    expect(r.missingCategories).toEqual([]);
+    expect(r.operatingResult.evidence).toContain("import:b1");
+    // reproductibilité stricte
+    const again = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales: [sale("2026-11-02", "1000.00", "1100.00", 40), sale("2026-11-03", "500.00", "550.00", 20)], expenses: [exp("food", "2026-11-01", "2026-11-30", "450.00"), exp("beverage", "2026-11-01", "2026-11-30", "60.00"), exp("payroll", "2026-11-01", "2026-11-30", "500.00"), exp("rent", "2026-11-01", "2026-11-30", "300.00"), exp("energy", "2026-10-01", "2026-12-31", "920.00")] });
+    expect(JSON.stringify(again)).toBe(JSON.stringify(r));
+  });
+
+  it("ne présente jamais un résultat sans ventes comme réel", () => {
+    const r = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales: [], expenses: [exp("rent", "2026-11-01", "2026-11-30", "300")] });
+    expect(r.operatingResult.value).toBeNull();
+    expect(r.operatingResult.status).toBe("missing");
+    expect(r.revenueHt.status).toBe("missing");
+    expect(r.operatingResult.reliability).toBe("none");
+  });
+
+  it("signale les catégories essentielles manquantes et dégrade la fiabilité", () => {
+    const r = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales: [sale("2026-11-02", "100", "110")], expenses: [] });
+    expect(r.missingCategories).toEqual(["food", "beverage", "payroll", "rent", "energy"]);
+    expect(r.operatingResult.reliability).toBe("low");
+    expect(r.foodCostRatio.value).toBeNull();
+    expect(r.foodCostRatio.status).toBe("missing");
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/surestimé/);
+  });
+
+  it("ignore les ventes et charges hors période", () => {
+    const r = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null,
+      sales: [sale("2026-10-31", "999", "1098.90"), sale("2026-11-30", "100", "110")],
+      expenses: [exp("rent", "2026-12-01", "2026-12-31", "300")] });
+    expect(r.revenueHt.value).toBe("100.00");
+    expect(r.chargesHt.value).toBeNull();
+  });
+
+  it("ne calcule pas le panier moyen si des couverts manquent", () => {
+    const r = computeOperatingResult({ period, now, isDemo: false, lastSyncAt: null, sales: [sale("2026-11-02", "100", "110", 4), sale("2026-11-02", "50", "55", null)], expenses: [] });
+    expect(r.averageTicketTtc.value).toBeNull();
+    expect(r.covers.warnings[0]).toMatch(/sans nombre de couverts/);
+  });
+
+  it("propage le statut le moins fiable", () => {
+    const r = computeOperatingResult({ period, now, isDemo: true, lastSyncAt: null, sales: [{ ...sale("2026-11-02", "100", "110"), status: "provisional" }, sale("2026-11-03", "1", "1.10")], expenses: [] });
+    expect(r.revenueHt.status).toBe("provisional");
+    expect(r.revenueHt.isDemo).toBe(true);
+  });
+});

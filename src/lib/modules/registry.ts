@@ -1,0 +1,69 @@
+/**
+ * Registre des modules ALTAIR (MODULE_REGISTRY.md).
+ * Le statut affiché dans l'interface provient exclusivement de ce registre :
+ * un module « not_started » n'expose aucun bouton fonctionnel.
+ */
+export type ModuleStatus = "operational" | "partial" | "not_started" | "blocked";
+
+export interface ModuleDef {
+  slug: string;
+  label: string;
+  group: "Pilotage" | "Finance" | "Opérations" | "Équipe" | "Clients" | "Croissance" | "Système";
+  icon: string;
+  phase: number;
+  status: ModuleStatus;
+  href: string;
+  specSection: number;
+  summary: string;
+}
+
+const ns = (slug: string, label: string, group: ModuleDef["group"], icon: string, phase: number, specSection: number, summary: string): ModuleDef =>
+  ({ slug, label, group, icon, phase, status: "not_started", href: `/modules/${slug}`, specSection, summary });
+
+export const MODULES: readonly ModuleDef[] = [
+  { slug: "accueil", label: "Accueil", group: "Pilotage", icon: "LayoutDashboard", phase: 1, status: "partial", href: "/", specSection: 9, summary: "Centre de commande : indicateurs traçables issus des ventes importées et des charges saisies." },
+  ns("intelligence", "Intelligence", "Pilotage", "Sparkles", 9, 8, "Assistants IA spécialisés, orchestrés sur les moteurs de calcul déterministes."),
+  { slug: "finance", label: "Finance", group: "Finance", icon: "LineChart", phase: 2, status: "partial", href: "/finance/resultat", specSection: 10, summary: "Résultat opérationnel estimé, ratios food/beverage/labor/prime cost." },
+  { slug: "charges", label: "Charges", group: "Finance", icon: "Receipt", phase: 2, status: "partial", href: "/finance/charges", specSection: 10, summary: "Saisie et suppression tracée des charges d'exploitation." },
+  ns("comptabilite", "Comptabilité", "Finance", "BookOpen", 2, 11, "Synchronisation Pennylane (référence comptable officielle)."),
+  ns("banque", "Banque", "Finance", "Landmark", 2, 12, "Trésorerie, soldes, prévisions 7/30/90/365 jours."),
+  { slug: "ventes", label: "Ventes", group: "Finance", icon: "ShoppingCart", phase: 2, status: "partial", href: "/ventes", specSection: 13, summary: "Import CSV des ventes (format ALTAIR) ; API Cashpad à vérifier." },
+  ns("achats", "Achats", "Opérations", "PackageSearch", 3, 14, "Centrale d'achats, historique des prix, ALTAIR Negotiator."),
+  ns("fournisseurs", "Fournisseurs", "Opérations", "Truck", 3, 14, "Base fournisseurs, catalogues, contrats."),
+  ns("stocks", "Stocks", "Opérations", "Boxes", 3, 15, "Inventaires, DLC, stock théorique/réel."),
+  ns("menus", "Menus", "Opérations", "ChefHat", 3, 16, "Fiches techniques, coûts matières, menu engineering."),
+  ns("rh", "Ressources humaines", "Équipe", "Users", 4, 17, "Dossiers salariés, convention HCR, variables de paie."),
+  ns("planning", "Planning", "Équipe", "CalendarRange", 4, 19, "Planning intelligent et coût prévisionnel."),
+  ns("pointeuse", "Pointeuse", "Équipe", "Timer", 4, 18, "Pointage PIN/badge/QR, mode hors ligne."),
+  ns("haccp", "HACCP", "Opérations", "ShieldCheck", 5, 20, "Plan de maîtrise sanitaire, relevés, traçabilité."),
+  ns("taches", "Tâches", "Opérations", "ListChecks", 5, 21, "Checklists d'ouverture/fermeture, procédures."),
+  ns("maintenance", "Maintenance", "Opérations", "Wrench", 5, 22, "Registre des équipements et interventions."),
+  ns("marketing", "Marketing", "Croissance", "Megaphone", 8, 23, "Stratégie, campagnes, ROI marketing."),
+  ns("studio", "Studio", "Croissance", "Palette", 8, 24, "Création visuelle et vidéo assistée par IA."),
+  ns("reseaux-sociaux", "Réseaux sociaux", "Croissance", "Share2", 8, 25, "Publication multicanal avec validation."),
+  ns("reputation", "Réputation", "Croissance", "Star", 8, 26, "Avis clients et Google Business Profile."),
+  ns("reservations", "Réservations", "Clients", "CalendarCheck", 7, 27, "Réservation 360, moteur anti-double réservation."),
+  ns("plan-de-salle", "Plan de salle", "Clients", "LayoutGrid", 7, 27, "Espaces, tables, fusions, attribution."),
+  ns("clientele", "Clientèle", "Clients", "Contact", 7, 29, "CRM restauration avec consentements."),
+  ns("gmail", "Gmail", "Clients", "Mail", 6, 30, "Messagerie multicomptes via OAuth Google."),
+  ns("commercial", "Commercial", "Clients", "Briefcase", 6, 31, "Pipeline groupes et privatisations."),
+  ns("devis", "Devis", "Clients", "FileSignature", 6, 31, "Devis HT/TTC, acomptes, signature."),
+  ns("documents", "Documents", "Système", "FolderOpen", 6, 35, "GED, OCR, échéances."),
+  ns("automatisations", "Automatisations", "Système", "Workflow", 6, 33, "Scénarios SI/ALORS avec arrêt d'urgence."),
+  ns("rapports", "Rapports", "Pilotage", "FileBarChart", 9, 34, "Rapports programmés PDF/Excel/CSV."),
+  ns("investissements", "Investissements", "Finance", "TrendingUp", 10, 36, "Simulations d'acquisition, DSCR, EBE."),
+  { slug: "groupe", label: "Groupe", group: "Pilotage", icon: "Network", phase: 1, status: "partial", href: "/administration", specSection: 37, summary: "Sociétés, participations, établissements ; consolidation en mode « tous les établissements »." },
+  { slug: "integrations", label: "Intégrations", group: "Système", icon: "Plug", phase: 1, status: "partial", href: "/connect", specSection: 38, summary: "ALTAIR Connect : registre et état de chaque connecteur." },
+  { slug: "administration", label: "Administration", group: "Système", icon: "Settings", phase: 1, status: "partial", href: "/administration", specSection: 37, summary: "Structure multi-sociétés, membres et rôles, journal d'audit." },
+];
+
+export const MODULE_STATUS_LABEL: Record<ModuleStatus, string> = {
+  operational: "Opérationnel",
+  partial: "Partiel",
+  not_started: "Non commencé",
+  blocked: "Bloqué",
+};
+
+export function findModule(slug: string): ModuleDef | undefined {
+  return MODULES.find((m) => m.slug === slug);
+}

@@ -1,0 +1,82 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { writeAudit } from "./audit";
+
+export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
+  const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return o ?? null;
+}
+
+/** Établissements visibles par l'utilisateur (filtrés par tenant ET par périmètre). */
+export async function listEstablishments(ctx: AccessContext, dbx: DB = defaultDb) {
+  const where = ctx.establishmentIds === null
+    ? eq(schema.establishments.organizationId, ctx.organizationId)
+    : and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, ctx.establishmentIds.length ? [...ctx.establishmentIds] : ["00000000-0000-0000-0000-000000000000"]));
+  return dbx.select({ e: schema.establishments, companyName: schema.companies.legalName })
+    .from(schema.establishments)
+    .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(where)
+    .orderBy(schema.establishments.name);
+}
+
+export async function listCompanies(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.view");
+  const companies = await dbx.select().from(schema.companies).where(eq(schema.companies.organizationId, ctx.organizationId)).orderBy(schema.companies.legalName);
+  const holdings = await dbx.select().from(schema.companyHoldings).where(eq(schema.companyHoldings.organizationId, ctx.organizationId));
+  return { companies, holdings };
+}
+
+export const companySchema = z.object({
+  legalName: z.string().trim().min(2, "Raison sociale obligatoire").max(160),
+  legalForm: z.string().trim().max(40).optional().transform((v) => v || null),
+  siren: z.string().optional().transform((v) => (v ?? "").replace(/\s/g, "") || null)
+    .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres"),
+  isHolding: z.boolean().default(false),
+});
+
+export async function createCompany(ctx: AccessContext, input: z.input<typeof companySchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  const data = companySchema.parse(input);
+  const [c] = await dbx.insert(schema.companies).values({ ...data, organizationId: ctx.organizationId }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "company.create", entityType: "company", entityId: c!.id, after: c });
+  return c!;
+}
+
+export const establishmentSchema = z.object({
+  companyId: z.string().uuid("Société invalide"),
+  name: z.string().trim().min(2, "Nom obligatoire").max(120),
+  kind: z.enum(["restaurant", "brasserie", "cafe", "bar", "autre"]).default("restaurant"),
+  addressLine: z.string().trim().max(200).optional().transform((v) => v || null),
+  postalCode: z.string().trim().max(10).optional().transform((v) => v || null),
+  city: z.string().trim().max(80).optional().transform((v) => v || null),
+});
+
+export async function createEstablishment(ctx: AccessContext, input: z.input<typeof establishmentSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  const data = establishmentSchema.parse(input);
+  const [company] = await dbx.select().from(schema.companies)
+    .where(and(eq(schema.companies.id, data.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
+  if (!company) throw new Error("Société introuvable dans cette organisation");
+  const [e] = await dbx.insert(schema.establishments).values({ ...data, organizationId: ctx.organizationId }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.create", entityType: "establishment", entityId: e!.id, after: e });
+  return e!;
+}
+
+export const holdingSchema = z.object({
+  parentCompanyId: z.string().uuid(),
+  childCompanyId: z.string().uuid(),
+  ownershipPct: z.string().transform((v) => v.trim().replace(",", ".")).refine((v) => /^\d{1,3}(\.\d{1,4})?$/.test(v) && Number(v) > 0 && Number(v) <= 100, "Pourcentage entre 0 et 100"),
+}).refine((v) => v.parentCompanyId !== v.childCompanyId, "Une société ne peut pas se détenir elle-même");
+
+export async function createHolding(ctx: AccessContext, input: z.input<typeof holdingSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  const data = holdingSchema.parse(input);
+  const owned = await dbx.select({ id: schema.companies.id }).from(schema.companies)
+    .where(and(eq(schema.companies.organizationId, ctx.organizationId), inArray(schema.companies.id, [data.parentCompanyId, data.childCompanyId])));
+  if (owned.length !== 2) throw new Error("Sociétés introuvables dans cette organisation");
+  const [h] = await dbx.insert(schema.companyHoldings).values({ ...data, organizationId: ctx.organizationId }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "holding.create", entityType: "company_holding", entityId: h!.id, after: h });
+  return h!;
+}

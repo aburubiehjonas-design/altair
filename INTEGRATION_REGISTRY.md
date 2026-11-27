@@ -1,0 +1,33 @@
+# Registre des intégrations
+
+Règle : aucune capacité n'est considérée comme disponible sans vérification datée. Code : `src/lib/integrations/registry.ts`.
+Légende vérification : **V** vérifiée par un appel réel · **D** documentée publiquement, accès non vérifié · **?** non confirmée.
+
+| Connecteur | Priorité | Phase | API officielle | Vérif. | Authentification | Mode de secours | État |
+|---|---|---|---|---|---|---|---|
+| Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io) | D | Jeton / OAuth à confirmer | — | Non configuré |
+| Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR (opérationnel)** | Non configuré |
+| Gmail | 1 | 6 | Gmail API, OAuth 2.0 | D | OAuth 2.0 (+ vérification Google possible) | — | Non configuré |
+| Google Calendar / Drive | 2 | 6 | API Google | D | OAuth 2.0 | — | Non configuré |
+| Google Business Profile | 1 | 8 | API sur demande d'accès | D | OAuth 2.0 | Préparation manuelle | Non configuré |
+| Google Analytics / Search Console | 3 | 8 | GA4 Data API / Search Console API | D | OAuth 2.0 | — | Non configuré |
+| Meta (Instagram, Facebook) | 2 | 8 | Graph API, revue d'application | D | OAuth 2.0 | Export manuel | Non configuré |
+| WhatsApp Business | 2 | 7 | Cloud API | D | Jeton système | — | Non configuré |
+| TikTok / YouTube | 3 | 8 | Content Posting API (audit) / Data API | D | OAuth 2.0 | Export manuel | Non configuré |
+| Stripe ou équivalent | 2 | 7 | API Stripe | D | Clés serveur | — | Non choisi |
+| SMS, téléphonie, signature | 3 | 6–7 | Prestataire à choisir | ? | — | — | Non choisi |
+| Fournisseurs IA | 2 | 9 | API fournisseurs via abstraction | D | Clés serveur | — | Non configuré |
+
+## Pennylane — à vérifier avec l'abonnement réel
+Sources consultées le 27/11/2026 : https://pennylane.readme.io/docs/v2-scopes, guides « Import a Supplier Invoice via API », changelog « V2 - New Scope : Transactions & Bank accounts ».
+Questions ouvertes : type d'accès disponible avec l'abonnement du pilote (jeton entreprise ou application partenaire), scopes accordés,
+limites de débit, webhooks, coût éventuel, accès lecture seule possible, accès expert-comptable.
+
+## Cashpad — à vérifier
+Sources consultées le 27/11/2026 : page d'intégration Cashpad sur pennylane.com ; documentation Chift « connectors/pos/cashpad » (agrégateur tiers, payant, non évalué).
+Questions à poser à Cashpad : existe-t-il une API partenaire ? conditions et coût ? format exact des exports de clôture et de tickets (CSV/Excel) ?
+Action immédiate possible sans API : fournir un export réel anonymisé pour créer un mappage dédié vers le format ALTAIR.
+
+## Pour chaque futur connecteur, documenter
+API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,
+gestion d'erreurs, webhooks, déduplication, dernière synchronisation, statut, mode de secours.

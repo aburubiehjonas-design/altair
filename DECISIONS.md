@@ -1,0 +1,16 @@
+# Registre des décisions (ADR)
+
+| N° | Date | Décision | Raison | Réversible |
+|---|---|---|---|---|
+| ADR-001 | 27/11/2026 | Monolithe modulaire Next.js | Simplicité, une seule base de code, extraction possible plus tard | Oui |
+| ADR-002 | 27/11/2026 | PostgreSQL + Drizzle (pas Supabase pour l'instant) | Pas de dépendance fournisseur ; SQL explicite ; hébergement UE au choix | Oui |
+| ADR-003 | 27/11/2026 | Authentification maison (argon2id + sessions en base) plutôt qu'Auth.js | Contrôle total des sessions, du verrouillage et de l'audit ; pas d'OAuth nécessaire en Phase 1 | Oui (coût moyen) |
+| ADR-004 | 27/11/2026 | decimal.js, NUMERIC(19,4) en base, arrondi demi-supérieur au centime | Exigence §7 : aucun flottant ; précision intermédiaire | Non sans migration |
+| ADR-005 | 27/11/2026 | TVA des ventes calculée depuis le TTC (le TTC encaissé fait foi) ; HT source accepté à ±0,01 € | Cohérence avec les tickets et les clôtures de caisse | Oui |
+| ADR-006 | 27/11/2026 | Charges proratisées au jour calendaire | Règle simple, explicable et reproductible ; alternatives (jours d'ouverture, CA) configurables plus tard | Oui |
+| ADR-007 | 27/11/2026 | Import CSV tout-ou-rien | Évite les imports partiels silencieux | Oui |
+| ADR-008 | 27/11/2026 | Format pivot CSV ALTAIR v1, faute d'export Cashpad analysé | Ne rien supposer du format Cashpad | Oui |
+| ADR-009 | 27/11/2026 | Données de démo dans une organisation dédiée `is_demo` | Aucune donnée fictive mélangée aux réelles | Oui |
+| ADR-010 | 27/11/2026 | Journal d'audit et lignes de ventes protégés par triggers PostgreSQL | Traçabilité indépendante du code applicatif | Oui |
+| ADR-011 | 27/11/2026 | Composants UI écrits à la main (style shadcn) plutôt que la CLI shadcn | Peu de composants nécessaires, pas de génération réseau | Oui |
+| ADR-012 | 27/11/2026 | pnpm | npm 10.9 échoue à résoudre l'arbre (bug arborist) | Oui |

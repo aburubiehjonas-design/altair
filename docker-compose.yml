@@ -1,0 +1,14 @@
+# Développement local uniquement. Les identifiants viennent de .env.local (variables POSTGRES_*).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-altair}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env.local}
+      POSTGRES_DB: altair_dev
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - altair-pg:/var/lib/postgresql/data
+      - ./scripts/docker-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+volumes:
+  altair-pg:

@@ -1,0 +1,200 @@
+/**
+ * Modèle de données initial ALTAIR (DATABASE_SCHEMA.md).
+ * Règle d'isolation : toute table métier porte `organization_id` (tenant).
+ * Montants : NUMERIC(19,4) — jamais de flottants.
+ */
+import { sql } from "drizzle-orm";
+import {
+  pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check,
+} from "drizzle-orm/pg-core";
+
+export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "viewer"]);
+export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
+export const importStatusEnum = pgEnum("import_status", ["completed", "rejected", "reverted"]);
+export const connectionStatusEnum = pgEnum("connection_status", ["not_configured", "pending_verification", "connected", "error", "disabled"]);
+
+const money = (name: string) => numeric(name, { precision: 19, scale: 4 });
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const organizations = pgTable("organizations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  displayName: text("display_name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  totpSecretEnc: text("totp_secret_enc"),
+  failedLoginCount: integer("failed_login_count").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`)]);
+
+export const sessions = pgTable("sessions", {
+  /** SHA-256 du jeton ; le jeton brut n'est jamais stocké. */
+  id: text("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+}, (t) => [index("sessions_user_idx").on(t.userId)]);
+
+export const memberships = pgTable("memberships", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  role: roleEnum("role").notNull(),
+  /** true = accès à tous les établissements ; false = limité à membership_establishments */
+  allEstablishments: boolean("all_establishments").notNull().default(true),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
+
+export const companies = pgTable("companies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  legalName: text("legal_name").notNull(),
+  legalForm: text("legal_form"),
+  siren: text("siren"),
+  vatNumber: text("vat_number"),
+  isHolding: boolean("is_holding").notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
+
+/** Participations entre sociétés (ex. holding AJM → filiales). */
+export const companyHoldings = pgTable("company_holdings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  parentCompanyId: uuid("parent_company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  childCompanyId: uuid("child_company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  ownershipPct: numeric("ownership_pct", { precision: 7, scale: 4 }).notNull(),
+  since: date("since"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("holdings_pair_uq").on(t.parentCompanyId, t.childCompanyId),
+  check("holdings_pct_ck", sql`${t.ownershipPct} > 0 AND ${t.ownershipPct} <= 100`),
+  check("holdings_self_ck", sql`${t.parentCompanyId} <> ${t.childCompanyId}`),
+]);
+
+export const establishments = pgTable("establishments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  kind: text("kind").notNull().default("restaurant"),
+  addressLine: text("address_line"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  country: text("country").notNull().default("FR"),
+  timezone: text("timezone").notNull().default("Europe/Paris"),
+  currency: text("currency").notNull().default("EUR"),
+  createdAt: createdAt(),
+}, (t) => [index("establishments_org_idx").on(t.organizationId)]);
+
+export const membershipEstablishments = pgTable("membership_establishments", {
+  membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.membershipId, t.establishmentId] })]);
+
+export const salesImportBatches = pgTable("sales_import_batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  source: text("source").notNull(),
+  fileName: text("file_name").notNull(),
+  fileSha256: text("file_sha256").notNull(),
+  rowCount: integer("row_count").notNull(),
+  totalHt: money("total_ht").notNull(),
+  totalTtc: money("total_ttc").notNull(),
+  periodFrom: date("period_from").notNull(),
+  periodTo: date("period_to").notNull(),
+  status: importStatusEnum("status").notNull(),
+  importedBy: uuid("imported_by").notNull().references(() => users.id),
+  revertedAt: timestamp("reverted_at", { withTimezone: true }),
+  revertedBy: uuid("reverted_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("sales_batches_file_uq").on(t.establishmentId, t.fileSha256)]);
+
+export const salesEntries = pgTable("sales_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  batchId: uuid("batch_id").notNull().references(() => salesImportBatches.id, { onDelete: "restrict" }),
+  businessDate: date("business_date").notNull(),
+  ticketRef: text("ticket_ref").notNull(),
+  category: text("category"),
+  amountHt: money("amount_ht").notNull(),
+  vatRate: numeric("vat_rate", { precision: 6, scale: 4 }).notNull(),
+  vatAmount: money("vat_amount").notNull(),
+  amountTtc: money("amount_ttc").notNull(),
+  covers: integer("covers"),
+  paymentMethod: text("payment_method"),
+  dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
+  rowHash: text("row_hash").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("sales_entries_row_uq").on(t.establishmentId, t.rowHash),
+  index("sales_entries_period_idx").on(t.organizationId, t.establishmentId, t.businessDate),
+  check("sales_ttc_consistency_ck", sql`${t.amountTtc} = ${t.amountHt} + ${t.vatAmount}`),
+]);
+
+export const expenseEntries = pgTable("expense_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  category: text("category").notNull(),
+  label: text("label").notNull(),
+  supplier: text("supplier"),
+  periodStart: date("period_start").notNull(),
+  periodEnd: date("period_end").notNull(),
+  amountHt: money("amount_ht").notNull(),
+  vatRate: numeric("vat_rate", { precision: 6, scale: 4 }).notNull(),
+  vatAmount: money("vat_amount").notNull(),
+  amountTtc: money("amount_ttc").notNull(),
+  dataStatus: dataStatusEnum("data_status").notNull(),
+  source: text("source").notNull().default("manual"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  deletedBy: uuid("deleted_by").references(() => users.id),
+  deletionReason: text("deletion_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("expenses_period_idx").on(t.organizationId, t.establishmentId, t.periodStart, t.periodEnd),
+  check("expenses_period_ck", sql`${t.periodStart} <= ${t.periodEnd}`),
+  check("expenses_ttc_consistency_ck", sql`${t.amountTtc} = ${t.amountHt} + ${t.vatAmount}`),
+]);
+
+export const integrationConnections = pgTable("integration_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  status: connectionStatusEnum("status").notNull().default("not_configured"),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  /** Configuration non secrète uniquement. Les secrets vont dans un coffre (voir SECURITY.md). */
+  publicConfig: jsonb("public_config").notNull().default({}),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("integration_conn_uq").on(t.organizationId, t.provider, t.establishmentId)]);
+
+/** Journal d'audit append-only (aucune mise à jour/suppression applicative). */
+export const auditLog = pgTable("audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "set null" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id"),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  ip: text("ip"),
+  createdAt: createdAt(),
+}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt)]);

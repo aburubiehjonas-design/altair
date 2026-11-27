@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { Money, formatEUR, FinancialInputError, toDecimal } from "@/lib/finance";
+
+describe("Money — précision et arrondis", () => {
+  it("évite l'erreur classique 0.1 + 0.2 des flottants", () => {
+    expect(Money.of("0.1").add(Money.of("0.2")).toFixed()).toBe("0.30");
+    expect(Money.of("0.1").add(Money.of("0.2")).equals(Money.of("0.3"))).toBe(true);
+  });
+  it("refuse les nombres flottants JavaScript", () => {
+    expect(() => Money.of(0.1)).toThrow(FinancialInputError);
+    expect(() => toDecimal(Number.NaN)).toThrow(FinancialInputError);
+    expect(Money.of(12).toFixed()).toBe("12.00");
+  });
+  it("refuse les chaînes mal formées", () => {
+    for (const bad of ["", "abc", "1,2", "1e5", "12.3.4", " "]) expect(() => Money.of(bad)).toThrow(FinancialInputError);
+  });
+  it("arrondit demi vers le haut (arrondi commercial), y compris en négatif", () => {
+    expect(Money.of("2.345").round().toFixed()).toBe("2.35");
+    expect(Money.of("2.344999").round().toFixed()).toBe("2.34");
+    expect(Money.of("-2.345").round().toFixed()).toBe("-2.35");
+  });
+  it("conserve la précision intermédiaire avant arrondi", () => {
+    // 1/3 × 3 doit redonner exactement 1,00 après arrondi
+    expect(Money.of("1").div(3).mul(3).round().toFixed()).toBe("1.00");
+    // somme de 1 000 lignes à 0,333 = 333,00 et non 330 (arrondi prématuré)
+    const sum = Money.sum(Array.from({ length: 1000 }, () => Money.of("0.333")));
+    expect(sum.round().toFixed()).toBe("333.00");
+  });
+  it("convertit en unités mineures sans perte", () => {
+    expect(Money.of("1234.565").toMinor()).toBe(123457n);
+    expect(Money.fromMinor(123456n).toFixed()).toBe("1234.56");
+  });
+  it("interdit la division par zéro", () => {
+    expect(() => Money.of("10").div(0)).toThrow(/zéro/);
+  });
+  it("formate en français", () => {
+    expect(formatEUR(Money.of("1234567.891"))).toBe("1 234 567,89 €");
+    expect(formatEUR(Money.of("-5"))).toBe("−5,00 €");
+  });
+});

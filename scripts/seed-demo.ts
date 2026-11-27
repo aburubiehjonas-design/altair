@@ -1,0 +1,100 @@
+/**
+ * Crée l'organisation de DÉMONSTRATION, isolée et marquée `is_demo = true`.
+ * Données 100 % fictives, générées de façon déterministe (graine fixe).
+ * Les ventes passent par le vrai parcours d'import CSV ; les charges par le vrai service.
+ * Refuse de s'exécuter en production.
+ */
+import "./env";
+import { randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createUser } from "@/lib/services/auth";
+import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
+import { importSalesFile } from "@/lib/services/sales";
+import { createExpense } from "@/lib/services/expenses";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
+
+const SLUG = "altair-demo";
+
+function prng(seed: number) {
+  return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+}
+const cents = (n: number) => (BigInt(Math.round(n)) / 100n).toString() + "." + String(Math.round(n) % 100).padStart(2, "0");
+function addDays(iso: string, n: number) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function monthBounds(iso: string, back: number) {
+  const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back);
+  const start = d.toISOString().slice(0, 10); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0);
+  return { start, end: d.toISOString().slice(0, 10) };
+}
+
+async function main() {
+  if (process.env.ALTAIR_ENV === "production" || process.env.NODE_ENV === "production") throw new Error("Seed de démonstration interdit en production.");
+  const [existing] = await db.select().from(schema.organizations).where(eq(schema.organizations.slug, SLUG));
+  if (existing) { console.log("L'organisation de démonstration existe déjà. Rien à faire."); return; }
+
+  const password = process.env.DEMO_PASSWORD || `Demo-${randomBytes(6).toString("base64url")}-2026`;
+  const [org] = await db.insert(schema.organizations).values({ name: "ALTAIR Démo", slug: SLUG, isDemo: true }).returning();
+  const users = {
+    owner: await createUser({ email: "demo.direction@altair.local", displayName: "Direction (démo)", password }),
+    manager: await createUser({ email: "demo.gerant@altair.local", displayName: "Gérant Café (démo)", password }),
+    viewer: await createUser({ email: "demo.lecture@altair.local", displayName: "Lecture seule (démo)", password }),
+  };
+  const [mOwner] = await db.insert(schema.memberships).values({ userId: users.owner, organizationId: org!.id, role: "owner" }).returning();
+  const ctx: AccessContext = { userId: users.owner, organizationId: org!.id, role: "owner", establishmentIds: null };
+
+  const holding = await createCompany(ctx, { legalName: "Holding Démo SAS", legalForm: "SAS", isHolding: true });
+  const brasserieCo = await createCompany(ctx, { legalName: "Brasserie Démo SAS", legalForm: "SAS" });
+  const cafeCo = await createCompany(ctx, { legalName: "Café Démo SARL", legalForm: "SARL" });
+  await createHolding(ctx, { parentCompanyId: holding.id, childCompanyId: brasserieCo.id, ownershipPct: "100" });
+  await createHolding(ctx, { parentCompanyId: holding.id, childCompanyId: cafeCo.id, ownershipPct: "60" });
+  const brasserie = await createEstablishment(ctx, { companyId: brasserieCo.id, name: "Brasserie Démo", kind: "brasserie", city: "Ville fictive A" });
+  const cafe = await createEstablishment(ctx, { companyId: cafeCo.id, name: "Café Démo", kind: "cafe", city: "Ville fictive B" });
+
+  const [mManager] = await db.insert(schema.memberships).values({ userId: users.manager, organizationId: org!.id, role: "manager", allEstablishments: false }).returning();
+  await db.insert(schema.membershipEstablishments).values({ membershipId: mManager!.id, establishmentId: cafe.id });
+  await db.insert(schema.memberships).values({ userId: users.viewer, organizationId: org!.id, role: "viewer" });
+  void mOwner;
+
+  const today = todayParis();
+  const rnd = prng(20261127);
+  for (const [est, scale] of [[brasserie, 1], [cafe, 0.45]] as const) {
+    const lines = ["date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement"];
+    for (let i = 95; i >= 1; i--) {
+      const date = addDays(today, -i);
+      const dow = new Date(date + "T00:00:00Z").getUTCDay();
+      if (dow === 0 && est === cafe) continue; // fermeture fictive le dimanche
+      const weekend = dow === 5 || dow === 6 ? 1.35 : 1;
+      const covers = Math.round((110 + rnd() * 60) * scale * weekend);
+      const food = covers * (2200 + rnd() * 700);
+      const soft = covers * (350 + rnd() * 200);
+      const alcohol = covers * (600 + rnd() * 400);
+      lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-C;Cuisine;${cents(food)};10;${covers};Mixte`);
+      lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-S;Boissons sans alcool;${cents(soft)};10;0;Mixte`);
+      lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-A;Boissons alcoolisées;${cents(alcohol)};20;0;Mixte`);
+    }
+    const r = await importSalesFile(ctx, { establishmentId: est.id, fileName: `demo-ventes-${est.name}.csv`, content: lines.join("\n"), today });
+    if (!r.ok) throw new Error("Import démo refusé : " + JSON.stringify(r.errors.slice(0, 3)));
+    console.log(`Ventes fictives importées pour ${est.name} : ${r.rows} lignes, TTC ${r.totals.ttc} €`);
+
+    for (let back = 0; back <= 3; back++) {
+      const { start, end } = monthBounds(today, back);
+      const k = scale;
+      const exp = async (category: Parameters<typeof createExpense>[1]["category"], label: string, ht: number, vatRate: string, dataStatus: "real_unvalidated" | "provisional" | "estimated") =>
+        createExpense(ctx, { establishmentId: est.id, category, label: `${label} (démo)`, supplier: "Fournisseur fictif", periodStart: start, periodEnd: end, amountHt: cents(ht * k * (0.95 + rnd() * 0.1)), vatRate, dataStatus });
+      const status = back === 0 ? "provisional" : "real_unvalidated";
+      await exp("food", "Achats alimentaires", 4_200_000, "0.055", status);
+      await exp("beverage", "Achats boissons", 1_100_000, "0.20", status);
+      await exp("payroll", "Masse salariale chargée", 5_200_000, "0", back === 0 ? "estimated" : "real_unvalidated");
+      await exp("rent", "Loyer", 1_200_000, "0.20", "real_unvalidated");
+      await exp("energy", "Électricité et gaz", 450_000, "0.20", back === 0 ? "estimated" : "real_unvalidated");
+      await exp("insurance", "Assurance multirisque", 80_000, "0", "real_unvalidated");
+      await exp("bank_fees", "Commissions CB", 200_000, "0.20", status);
+    }
+  }
+  console.log("\nOrganisation de démonstration créée (données fictives isolées).");
+  console.log("Comptes : demo.direction@altair.local (propriétaire), demo.gerant@altair.local (gérant, Café uniquement), demo.lecture@altair.local (lecture seule)");
+  if (!process.env.DEMO_PASSWORD) console.log(`Mot de passe généré (affiché une seule fois, local uniquement) : ${password}`);
+}
+
+main().then(() => pool.end()).catch(async (e) => { console.error(e); await pool.end(); process.exit(1); });

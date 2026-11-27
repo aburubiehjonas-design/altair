@@ -1,0 +1,10 @@
+{
+  "name": "ALTAIR — Restaurant Operating System",
+  "short_name": "ALTAIR",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#05070d",
+  "theme_color": "#05070d",
+  "icons": [{ "src": "/brand/altair-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,38 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { importSalesFile } from "@/lib/services/sales";
+import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
+
+export type ImportState =
+  | { status: "idle" }
+  | { status: "success"; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[]; fileName: string }
+  | { status: "error"; message: string; errors: ImportIssue[]; warnings: ImportIssue[] };
+
+export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
+  const s = await requirePage("sales.import");
+  const file = form.get("file");
+  const establishmentId = String(form.get("establishmentId") ?? "");
+  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Sélectionnez un fichier CSV.", errors: [], warnings: [] };
+  if (file.size > MAX_IMPORT_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum).", errors: [], warnings: [] };
+  if (!/\.(csv|txt)$/i.test(file.name)) return { status: "error", message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).", errors: [], warnings: [] };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  let content: string;
+  try {
+    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    content = new TextDecoder("windows-1252").decode(bytes); // exports Excel français historiques
+  }
+  try {
+    const r = await importSalesFile(s.ctx, { establishmentId, fileName: file.name, content, today: todayParis() });
+    if (!r.ok) return { status: "error", message: `Import refusé : ${r.errors.length} erreur(s). Aucune ligne n'a été enregistrée.`, errors: r.errors, warnings: r.warnings };
+    revalidatePath("/", "layout");
+    return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name };
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message, errors: [], warnings: [] };
+    console.error("[ventes] import", e);
+    return { status: "error", message: "Erreur technique pendant l'import. Aucune ligne n'a été enregistrée.", errors: [], warnings: [] };
+  }
+}

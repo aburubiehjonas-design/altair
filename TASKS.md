@@ -1,0 +1,33 @@
+# Tâches
+
+## Terminé (session du 27/11/2026)
+- [x] Inspection de l'environnement et vérification des versions
+- [x] Projet Next.js 16 / TypeScript strict / Tailwind 4 / Drizzle / PostgreSQL 16
+- [x] Migrations initiales + triggers d'intégrité (audit en ajout seul, ventes immuables)
+- [x] Logo aigle SVG original, favicon, manifeste PWA, design system sombre/clair
+- [x] Authentification argon2id, sessions, verrouillage, déconnexion, changement d'organisation
+- [x] RBAC 8 rôles + périmètre par établissement
+- [x] Organisations, sociétés, participations, établissements (création dans l'interface)
+- [x] ALTAIR Financial Engine (Money, TVA, répartition, prorata, résultat estimé, Figure)
+- [x] Import CSV des ventes (format ALTAIR v1) avec contrôles et anti-doublons
+- [x] Saisie et suppression tracée des charges
+- [x] Centre de commande, page Résultat, page Connect, pages modules non commencés
+- [x] Organisation de démonstration isolée + comptes de démonstration
+- [x] 62 tests unitaires/intégration, 11 scénarios e2e
+- [x] Documentation permanente (21 fichiers + docs/modules)
+
+## En cours / prochain
+- [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`
+- [ ] T-002 Créer le dépôt GitHub privé et la CI (accord requis)
+- [ ] T-003 Double authentification TOTP
+- [ ] T-004 Invitations de membres, réinitialisation de mot de passe (nécessite un prestataire e-mail)
+- [ ] T-005 Gestion des rôles et périmètres dans l'interface
+- [ ] T-006 Row Level Security PostgreSQL
+- [ ] T-007 CSP avec nonce, limitation de débit sur la connexion
+- [ ] T-008 Annulation d'un lot d'import (avec trace)
+- [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
+- [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
+
+## Bloqué
+- Cashpad API : existence non confirmée.
+- Pennylane API : accès du pilote non vérifié.

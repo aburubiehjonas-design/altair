@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listExpenses } from "@/lib/services/expenses";
+import { EXPENSE_CATEGORIES, Money, formatEUR, type DataStatus } from "@/lib/finance";
+import { Alert, Card, CardTitle, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { StatusBadge } from "@/components/finance/figure";
+import { ScopeFilter } from "@/components/shell/period-filter";
+import { loadScope } from "../../scope-data";
+import { ExpenseForm } from "./expense-form";
+import { deleteExpenseAction } from "./actions";
+
+export const metadata: Metadata = { title: "Charges" };
+const day = (d: string) => d.split("-").reverse().join("/");
+
+export default async function ChargesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("expenses.view");
+  const scope = await loadScope(s.ctx, await searchParams);
+  const rows = await listExpenses(s.ctx, scope.establishmentIds, scope.period);
+  const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
+  const canCreate = hasPermission(s.ctx.role, "expenses.create");
+  const canDelete = hasPermission(s.ctx.role, "expenses.delete");
+  const total = Money.sum(rows.map((r) => Money.of(r.amountHt)));
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Finance" title="Charges d'exploitation"
+        description="Saisie de gestion en attendant la synchronisation Pennylane. Ces charges alimentent le résultat opérationnel estimé ; elles ne constituent pas une écriture comptable."
+        actions={<ScopeFilter action="/finance/charges" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
+      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">
+        <Card>
+          <CardTitle hint="TVA et TTC calculés par le moteur financier.">Nouvelle charge</CardTitle>
+          {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : canCreate ? (
+            <ExpenseForm establishments={scope.establishments} defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, periodStart: scope.period.from, periodEnd: scope.period.to }} />
+          ) : <Alert tone="info" title="Votre rôle ne permet pas de saisir des charges." />}
+        </Card>
+        <Card>
+          <CardTitle hint={`Charges dont la période chevauche la sélection — total HT non proratisé : ${formatEUR(total)}`}>Charges enregistrées</CardTitle>
+          {rows.length === 0 ? <EmptyState title="Aucune charge sur cette période">Les catégories sans charge sont signalées comme manquantes dans le résultat estimé.</EmptyState> : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Période</th><th>Catégorie / libellé</th><th className="text-right">HT</th><th className="text-right">TTC</th><th>Statut</th>{canDelete && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="num whitespace-nowrap text-xs">{day(r.periodStart)}<br />{day(r.periodEnd)}</td>
+                      <td><p className="font-medium">{r.label}</p><p className="text-xs text-muted">{EXPENSE_CATEGORIES.find((c) => c.code === r.category)?.label}{r.supplier ? ` · ${r.supplier}` : ""}{scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}</p></td>
+                      <td className="num text-right">{formatEUR(Money.of(r.amountHt))}</td>
+                      <td className="num text-right text-muted">{formatEUR(Money.of(r.amountTtc))}</td>
+                      <td><StatusBadge status={r.dataStatus as DataStatus} /></td>
+                      {canDelete && (
+                        <td>
+                          <details className="relative">
+                            <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
+                            <form action={deleteExpenseAction} className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-lg border border-border bg-surface-2 p-3 shadow-xl">
+                              <input type="hidden" name="id" value={r.id} />
+                              <label htmlFor={`reason-${r.id}`} className="block text-xs text-muted">Motif (obligatoire, conservé dans l&apos;audit)</label>
+                              <Input id={`reason-${r.id}`} name="reason" required minLength={3} className="h-8 text-xs" />
+                              <button className={buttonClass("danger", "sm") + " w-full"}>Confirmer la suppression</button>
+                            </form>
+                          </details>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

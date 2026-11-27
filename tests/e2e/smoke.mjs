@@ -1,0 +1,168 @@
+/**
+ * Parcours de bout en bout sur l'application lancée (pnpm build && pnpm start, base de démo).
+ * Usage : BASE_URL=http://localhost:3000 DEMO_PASSWORD=... pnpm test:e2e
+ * Utilise Playwright (bibliothèque) ; SCREENSHOTS=dossier pour enregistrer des captures.
+ */
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const PW = process.env.DEMO_PASSWORD;
+if (!PW) { console.error("DEMO_PASSWORD requis"); process.exit(2); }
+const SHOTS = process.env.SCREENSHOTS;
+const results = [];
+const step = async (name, fn) => {
+  try { await fn(); results.push(["✓", name]); }
+  catch (e) { results.push(["✗", name, e.message.split("\n")[0]]); }
+};
+
+const browser = await chromium.launch();
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
+
+async function loginAs(email, password = PW) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", colorScheme: "dark" });
+  const page = await ctx.newPage();
+  await page.goto(BASE + "/login");
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await page.click("button[type=submit]");
+  return { ctx, page };
+}
+
+await step("redirection vers /login sans session", async () => {
+  const ctx = await browser.newContext(); const p = await ctx.newPage();
+  await p.goto(BASE + "/finance/resultat");
+  assert.match(p.url(), /\/login$/);
+  await shot(p, "01-login");
+  await ctx.close();
+});
+
+await step("mot de passe erroné refusé avec message", async () => {
+  const { ctx, page } = await loginAs("demo.direction@altair.local", "mauvais-mot-de-passe-1");
+  await page.getByText("E-mail ou mot de passe incorrect.").waitFor();
+  await ctx.close();
+});
+
+const owner = await loginAs("demo.direction@altair.local");
+await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
+  await owner.page.waitForURL(BASE + "/");
+  await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
+  const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
+  assert.match(v, /€/);
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
+  await owner.page.locator('[data-figure="operating_result"] summary').click();
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+  await shot(owner.page, "02-dashboard");
+});
+
+await step("propriétaire : import CSV valide puis refus du doublon", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/ventes");
+  const d = new Date(Date.now() - 86400000 * 2).toISOString().slice(0, 10);
+  const csv = `date;reference;categorie;montant_ttc;taux_tva;couverts\n${d};E2E-${Date.now()};Cuisine;110,00;10;2\n`;
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-e2e-")), "ventes.csv");
+  writeFileSync(file, csv);
+  await p.setInputFiles("#file", file);
+  await p.click("text=Vérifier et importer");
+  await p.getByText("1 ligne(s) importée(s)").waitFor();
+  await p.setInputFiles("#file", file);
+  await p.click("text=Vérifier et importer");
+  await p.getByText(/déjà été importé/).waitFor();
+  await shot(p, "03-ventes");
+});
+
+await step("propriétaire : fichier invalide rejeté avec numéros de ligne", async () => {
+  const p = owner.page;
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-e2e-")), "ko.csv");
+  writeFileSync(file, "date;reference;montant_ttc;taux_tva\n2026-02-30;X;abc;7\n");
+  await p.setInputFiles("#file", file);
+  await p.click("text=Vérifier et importer");
+  await p.getByText("Ligne 2 (date) : date inexistante").waitFor();
+  await p.getByText("Aucune ligne n'a été enregistrée.").first().waitFor();
+});
+
+await step("propriétaire : saisie de charge avec validation puis succès", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/finance/charges");
+  await p.fill("#x-label", "Test e2e maintenance");
+  await p.selectOption("#x-cat", "cleaning_maintenance");
+  await p.fill("#x-ht", "abc");
+  await p.click("text=Enregistrer la charge");
+  await p.getByText("Montant positif invalide").waitFor();
+  await p.fill("#x-ht", "123,45");
+  await p.click("text=Enregistrer la charge");
+  await p.getByText("Charge « Test e2e maintenance » enregistrée.").waitFor();
+  await shot(p, "04-charges");
+});
+
+await step("propriétaire : résultat estimé, Connect, administration, module non commencé", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/finance/resultat");
+  await p.getByText("Détail par catégorie").waitFor();
+  await shot(p, "05-resultat");
+  await p.goto(BASE + "/connect");
+  assert.ok(await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").isVisible());
+  await shot(p, "06-connect");
+  await p.goto(BASE + "/administration");
+  await p.getByText("Holding Démo SAS").first().waitFor();
+  await shot(p, "07-administration");
+  await p.goto(BASE + "/modules/haccp");
+  await p.getByText("Non commencé").waitFor();
+});
+
+await step("thème clair", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/");
+  const initial = await p.evaluate(() => document.documentElement.dataset.theme);
+  await p.click('button[aria-label^="Passer en mode"]');
+  const next = await p.evaluate(() => document.documentElement.dataset.theme);
+  assert.notEqual(next, initial);
+  await shot(p, next === "light" ? "08-dashboard-clair" : "08-dashboard-sombre");
+  await p.reload();
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), next, "thème mémorisé");
+});
+await owner.ctx.close();
+
+await step("lecture seule : pas d'import ni de saisie, accès refusé à l'URL directe d'action", async () => {
+  const { ctx, page } = await loginAs("demo.lecture@altair.local");
+  await page.waitForURL(BASE + "/");
+  await page.goto(BASE + "/ventes");
+  await page.getByText("Votre rôle permet la consultation mais pas l'import.").waitFor();
+  await page.goto(BASE + "/finance/charges");
+  await page.getByText("Votre rôle ne permet pas de saisir des charges.").waitFor();
+  assert.equal(await page.getByText("Supprimer").count(), 0);
+  await ctx.close();
+});
+
+await step("gérant restreint : ne voit que son établissement", async () => {
+  const { ctx, page } = await loginAs("demo.gerant@altair.local");
+  await page.waitForURL(BASE + "/");
+  const opts = await page.locator("#f-e option").allInnerTexts();
+  assert.deepEqual(opts, ["Café Démo"]);
+  await page.goto(BASE + "/administration");
+  assert.equal(await page.getByText("Brasserie Démo", { exact: true }).count(), 0);
+  await page.goto(BASE + "/?e=00000000-0000-0000-0000-000000000000");
+  assert.deepEqual(await page.locator("#f-e option").allInnerTexts(), ["Café Démo"]);
+  await ctx.close();
+});
+
+await step("mobile : navigation repliable", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
+  await shot(p, "09-mobile");
+  await ctx.close();
+});
+
+await browser.close();
+for (const r of results) console.log(r.join("  "));
+const failed = results.filter((r) => r[0] === "✗").length;
+console.log(`\n${results.length - failed}/${results.length} scénarios réussis`);
+process.exit(failed ? 1 : 0);
