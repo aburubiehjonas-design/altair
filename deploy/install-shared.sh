@@ -12,7 +12,9 @@
 #  - aucun fichier existant modifié : un site Nginx AJOUTÉ (/etc/nginx/sites-available/altair), certificat pour ce seul nom ;
 #  - ressources plafonnées pour TOUT ce que lance l'utilisateur altair : 3 vCPU, 6 Go de RAM.
 # Relançable sans risque : chaque étape déjà faite est sautée. Retour arrière : uninstall-shared.sh.
-set -euo pipefail
+set -Eeuo pipefail
+# Toute commande en échec est signalée avec sa ligne (texte de la commande non développé : aucun secret affiché).
+trap 'rc=$?; printf "\nARRÊT ligne %s (code %s) : %s\n" "$LINENO" "$rc" "$BASH_COMMAND" >&2' ERR
 log() { printf '\n== %s\n' "$*"; }
 die() { printf '\nARRÊT : %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "à lancer avec sudo"
@@ -38,7 +40,8 @@ if ss -ltnH "sport = :$PORT" | grep -q .; then
 fi
 if systemctl is-active --quiet docker 2>/dev/null; then die "un Docker système est déjà actif : installation à revoir avec le mainteneur"; fi
 
-snapshot() {   # empreinte de tout ce qui ne doit PAS changer
+snapshot() (   # empreinte de tout ce qui ne doit PAS changer (sous-shell tolérant : lecture seule)
+  set +e +o pipefail; trap - ERR
   {
     echo "## ufw"; (ufw status verbose 2>/dev/null || echo "ufw absent")
     echo "## iptables"; (iptables-save 2>/dev/null | grep -v '^#' | sed 's/\[[0-9]*:[0-9]*\]//') || true
@@ -50,9 +53,10 @@ snapshot() {   # empreinte de tout ce qui ne doit PAS changer
       [ -e "$f" ] && [ "$(basename "$f")" != altair ] && sha256sum "$(readlink -f "$f")"; done
     echo "## crontabs"; ls /var/spool/cron/crontabs 2>/dev/null | grep -v '^altair$' | while read -r u; do echo "$u $(sha256sum < "/var/spool/cron/crontabs/$u")"; done
   } 2>/dev/null
-}
-site_codes() { for d in $CHECK_DOMAINS; do printf '%s %s\n' "$d" "$(curl -s -o /dev/null -m 10 -w '%{http_code}' --resolve "$d:443:127.0.0.1" "https://$d/" || echo erreur)"; done; }
-[ -f "$STATE/avant.txt" ] || { snapshot > "$STATE/avant.txt"; site_codes > "$STATE/sites-avant.txt"; }
+  exit 0
+)
+site_codes() { for d in "$@"; do printf '%s %s\n' "$d" "$(curl -s -o /dev/null -m 10 -w '%{http_code}' --resolve "$d:443:127.0.0.1" "https://$d/" || echo erreur)"; done; }
+[ -f "$STATE/avant.txt" ] || { snapshot > "$STATE/avant.txt"; site_codes $CHECK_DOMAINS > "$STATE/sites-avant.txt"; }
 echo "Sites surveillés :"; cat "$STATE/sites-avant.txt"
 
 # ---------------------------------------------------------------- 1. Paquets Docker (sans démarrer de démon système)
@@ -175,7 +179,9 @@ AK=/home/altair/.ssh/authorized_keys; touch "$AK"
 KEYBODY=$(echo "$PUBKEY" | awk '{print $2}')
 grep -q "$KEYBODY" "$AK" || echo "restrict $PUBKEY" >> "$AK"   # restrict : ni tunnel, ni redirection, ni agent
 chown altair:altair "$AK"; chmod 600 "$AK"
-( crontab -u altair -l 2>/dev/null | grep -v altair/backup.sh; echo "0 3 * * * /opt/altair/backup.sh daily >> /opt/altair/backups/backup.log 2>&1" ) | crontab -u altair -
+CRON_CUR=$(crontab -u altair -l 2>/dev/null || true)   # aucune crontab au premier passage : pas une erreur
+{ printf '%s\n' "$CRON_CUR" | grep -v -e 'altair/backup.sh' -e '^$' || true
+  echo "0 3 * * * /opt/altair/backup.sh daily >> /opt/altair/backups/backup.log 2>&1"; } | crontab -u altair -
 if sshd -T 2>/dev/null | grep -Eqi '^(allowusers|allowgroups) '; then
   sshd -T | grep -Ei '^(allowusers|allowgroups) ' | grep -qw altair || echo "ATTENTION : sshd limite les comptes autorisés (AllowUsers/AllowGroups) ; « altair » n'y figure pas. Non modifié : à voir avec le mainteneur."
 fi
@@ -218,8 +224,8 @@ systemctl reload nginx
 if grep -q 'listen 443' "$SITE"; then echo "Certificat déjà en place."
 elif ! command -v certbot >/dev/null; then echo "certbot absent : HTTPS d'ALTAIR à mettre en place avec le mainteneur (Klencio non touché)."
 else
-  MYIPS=$(ip -o addr show scope global | awk '{print $4}' | cut -d/ -f1)
-  DNSIP=$(getent ahostsv4 "$DOMAIN" | awk 'NR==1{print $1}')
+  MYIPS=$(ip -o addr show scope global | awk '{print $4}' | cut -d/ -f1 || true)
+  DNSIP=$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR==1{print $1}' || true)
   if [ -z "$DNSIP" ] || ! grep -qx "$DNSIP" <<< "$MYIPS"; then
     echo "DNS : $DOMAIN ne pointe pas encore sur ce serveur (${DNSIP:-aucune adresse}). Certificat reporté : relancer ce script une fois le DNS actif."
   else
@@ -232,7 +238,7 @@ fi
 
 # ---------------------------------------------------------------- 6. Contrôle final : rien n'a changé pour les autres
 log "6. Contrôle de cohabitation"
-snapshot > "$STATE/apres.txt"; site_codes > "$STATE/sites-apres.txt"
+snapshot > "$STATE/apres.txt"; site_codes $(awk '{print $1}' "$STATE/sites-avant.txt") > "$STATE/sites-apres.txt"
 if diff -u "$STATE/avant.txt" "$STATE/apres.txt" > "$STATE/diff.txt"; then echo "Pare-feu, ports 80/443, configuration Nginx existante et crontabs : inchangés."
 else cat "$STATE/diff.txt"; die "différence détectée par rapport à l'état initial (détail ci-dessus, fichiers dans $STATE)"; fi
 if diff -q "$STATE/sites-avant.txt" "$STATE/sites-apres.txt" >/dev/null; then echo "Sites surveillés : mêmes réponses qu'avant."; cat "$STATE/sites-apres.txt"
