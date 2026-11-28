@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { CREDIT_STATUS_LABELS, listCreditRequests, pendingTotal, type CreditStatus } from "@/lib/services/credit-requests";
+import { listSuppliers } from "@/lib/services/purchases";
+import { Money, formatEUR } from "@/lib/finance";
+import { Badge, Card, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { creditTone } from "./ui";
+
+export const metadata: Metadata = { title: "Demandes d'avoir" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+
+export default async function CreditRequestsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("purchases.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const status = typeof sp.statut === "string" ? sp.statut : "";
+  const supplierId = typeof sp.fournisseur === "string" ? sp.fournisseur : "";
+  const [rows, all, suppliers] = await Promise.all([
+    listCreditRequests(s.ctx, scope.establishmentIds, { status: status || undefined, supplierId: supplierId || undefined }),
+    listCreditRequests(s.ctx, scope.establishmentIds, { status: "ouvertes" }),
+    listSuppliers(s.ctx, { includeArchived: true }),
+  ]);
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const pending = pendingTotal(all);
+  const toSend = all.filter((r) => r.req.status === "open").length;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title="Demandes d'avoir"
+        description="Réclamez au fournisseur les produits manquants, abîmés ou mal facturés, suivez sa réponse et rattachez l'avoir reçu. Une demande ne change ni le stock ni les achats : seul l'avoir saisi compte."
+        actions={canManage && <Link href="/achats/avoirs/nouvelle" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouvelle demande</Link>} />
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Card><p className="text-[11px] uppercase tracking-wider text-muted">En attente du fournisseur</p><p className="num mt-1 text-2xl font-semibold">{formatEUR(pending)}</p><p className="text-xs text-muted">HT, demandes à envoyer ou envoyées</p></Card>
+        <Card><p className="text-[11px] uppercase tracking-wider text-muted">Demandes en cours</p><p className="num mt-1 text-2xl font-semibold">{all.length}</p><p className="text-xs text-muted">{toSend ? `dont ${toSend} à envoyer` : "toutes envoyées"}</p></Card>
+      </div>
+      <Card>
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les demandes">
+          {scope.establishments.length > 1 && <div><label htmlFor="a-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+          <div><label htmlFor="a-s" className="mb-1 block text-[11px] text-muted">Statut</label><Select id="a-s" name="statut" defaultValue={status} className="h-9 text-[13px]"><option value="">Tous les statuts</option><option value="ouvertes">En cours</option>{Object.entries(CREDIT_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
+          <div><label htmlFor="a-f" className="mb-1 block text-[11px] text-muted">Fournisseur</label><Select id="a-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-[13px]"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+          <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
+        </form>
+        {!rows.length ? <EmptyState title="Aucune demande d'avoir">Créez une demande depuis une commande réceptionnée, une facture ou avec le bouton « Nouvelle demande ».</EmptyState> : (
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>N°</th><th>Date</th><th>Fournisseur</th><th>Commande</th><th className="text-right">Demandé HT</th><th className="text-right">Avoir obtenu HT</th><th>Statut</th></tr></thead>
+              <tbody>
+                {rows.map(({ req: r, supplierName, establishmentName, orderNumber, waitingDays }) => (
+                  <tr key={r.id}>
+                    <td><Link href={`/achats/avoirs/${r.id}`} className="font-medium text-accent hover:underline">{r.number}</Link>{scope.establishments.length > 1 && <p className="text-[11px] text-muted">{establishmentName}</p>}</td>
+                    <td className="num">{day(r.requestDate)}</td>
+                    <td>{supplierName}</td>
+                    <td className="text-muted">{orderNumber ?? ""}</td>
+                    <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
+                    <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>
+                    <td><Badge tone={creditTone[r.status as CreditStatus]}>{CREDIT_STATUS_LABELS[r.status as CreditStatus]}</Badge>{waitingDays !== null && waitingDays >= 7 && <p className="mt-0.5 text-[11px] text-warning">sans réponse depuis {waitingDays} jours</p>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

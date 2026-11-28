@@ -24,7 +24,7 @@ const decimalStr = (label: string, scale: number) => z.string().optional().nulla
 export const LOSS_REASONS = [
   { code: "peremption", label: "Péremption" }, { code: "casse", label: "Casse" }, { code: "erreur_production", label: "Erreur de production" },
   { code: "retour_client", label: "Retour client" }, { code: "repas_personnel", label: "Repas du personnel" }, { code: "offert", label: "Offert" },
-  { code: "vol", label: "Vol" }, { code: "autre", label: "Autre" },
+  { code: "vol", label: "Vol" }, { code: "retour_fournisseur", label: "Retour fournisseur" }, { code: "autre", label: "Autre" },
 ] as const;
 
 export const productSchema = z.object({

@@ -29,4 +29,6 @@
 | K-025 | Moyenne | Le stock en continu ne déduit pas encore les ventes (consommation théorique par plat) : entre deux inventaires, il ne baisse qu'avec les pertes | Ventes par plat (import caisse) + fiches techniques, étape ultérieure |
 | K-027 | Info | Aucun envoi automatique des commandes : e-mail prérempli ou bon imprimable | Envoi réel seulement avec un fournisseur d'e-mail validé par le porteur |
 | K-028 | Info | La pastille « Nouveautés » est mémorisée par navigateur (pas par compte) | Suffisant pour un usage personnel |
+| K-029 | Info | Pas encore de photo jointe à une demande d'avoir | Module Documents (stockage de fichiers) |
+| K-030 | Info | Une demande d'avoir créée depuis une facture sans réception pour un produit manquant : le stock reste surévalué jusqu'à la saisie de l'avoir | Saisir l'avoir dès réception, ou déclarer une perte |
 | K-026 | Info | Un produit non compté lors du dernier inventaire est considéré à 0 | Compter tous les produits stockés lors de chaque inventaire |

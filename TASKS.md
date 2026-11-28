@@ -43,7 +43,9 @@
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
-- [ ] Lot 3 bis étape 3 : demandes d'avoir ; étape 4 : recettes complètes ; étape 5 : valorisation CUMP/FIFO, import des tarifs, alertes
+- [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
+- [ ] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté, commande multi-fournisseurs, modèles
+- [ ] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication) ; étape 5 : valorisation CUMP/FIFO, import des tarifs, alertes
 - [ ] Lot 4 : équipe et planning (fiches salariés, plannings, coût de main-d'œuvre)
 - [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis

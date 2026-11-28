@@ -10,6 +10,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { CancelOrderForm, OrderEditor, ReceptionForm, type CatalogRow } from "../order-forms";
 import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
+import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
 
 export const metadata: Metadata = { title: "Bon de commande" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -33,6 +34,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   }
   const mail = supplier.email && o.number ? orderEmailText(data, s.org.name) : null;
   const mailto = mail ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
+  const requests = status === "received" ? await creditRequestsFor(s.ctx, { orderId: id }) : [];
   const receivedRows = lines.map((l) => ({ ...l, gap: l.line.receivedQuantity !== null && !new D(l.line.receivedQuantity).eq(l.line.quantity) }));
   return (
     <>
@@ -107,6 +109,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                     {hasPermission(s.ctx.role, "purchases.manage") && <Link href={`/achats/factures/nouvelle?commande=${id}`} className={buttonClass("primary", "sm")}>Saisir la facture</Link>}
                   </>
                 )}
+              </div>
+            )}
+            {status === "received" && (
+              <div className="mt-6 space-y-2 border-t border-border pt-4">
+                <CardTitle hint="Manquant, abîmé, erreur de prix">Demande d&apos;avoir</CardTitle>
+                {requests.map((r) => <p key={r.id} className="text-sm"><Link href={`/achats/avoirs/${r.id}`} className="font-medium text-accent hover:underline">{r.number}</Link> · {formatEUR(Money.of(r.totalHt))} HT · {CREDIT_STATUS_LABELS[r.status as CreditStatus]}</p>)}
+                {canManage && <Link href={`/achats/avoirs/nouvelle?commande=${id}`} className={buttonClass("secondary", "sm")}>Demander un avoir</Link>}
               </div>
             )}
             {status === "cancelled" && <p className="text-sm text-muted">Commande annulée : elle reste consultable mais n&apos;entre pas dans le stock.</p>}

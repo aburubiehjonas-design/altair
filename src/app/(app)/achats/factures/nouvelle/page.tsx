@@ -8,6 +8,7 @@ import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primi
 import { loadScope } from "../../../scope-data";
 import { InvoiceForm, type InvoicePrefill } from "./invoice-form";
 import { getOrder } from "@/lib/services/orders";
+import { getCreditRequest } from "@/lib/services/credit-requests";
 import { formatQuantity } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Nouvelle facture d'achat" };
@@ -27,6 +28,14 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       estDefault = o.order.establishmentId;
       prefill = { purchaseOrderId: o.order.id, orderNumber: o.order.number ?? "", lines: o.lines.filter((l) => l.line.receivedQuantity && Number(l.line.receivedQuantity) > 0)
         .map((l) => ({ label: l.name, category: l.category, quantity: formatQuantity(l.line.receivedQuantity!).replace(",", "."), unit: l.unit, unitPriceHt: l.line.receivedUnitPriceHt!.replace(/0+$/, "").replace(/\.$/, "") })) };
+    }
+  }
+  if (typeof sp.demande === "string") {
+    const r = await getCreditRequest(s.ctx, sp.demande);
+    if (r && (r.req.status === "open" || r.req.status === "sent")) {
+      wanted = r.req.supplierId;
+      estDefault = r.req.establishmentId;
+      prefill = { creditRequestId: r.req.id, requestNumber: r.req.number, kind: "credit_note", lines: r.lines.map(({ line: l }) => ({ label: l.label, category: l.category, quantity: l.quantity.replace(/0+$/, "").replace(/\.$/, ""), unit: l.unit, unitPriceHt: l.unitPriceHt.replace(/0+$/, "").replace(/\.$/, "") })) };
     }
   }
   return (
