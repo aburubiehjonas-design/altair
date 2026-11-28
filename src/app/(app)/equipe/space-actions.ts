@@ -1,4 +1,5 @@
 "use server";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
@@ -28,7 +29,8 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
     const r = await grantEmployeeAccess(s.ctx, id);
     revalidatePath(`/equipe/${id}`);
     if (!r.token) return { status: "success", message: "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
-    return { status: "success", message: "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
+    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+    return { status: "success", message: r.emailed ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :" : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
   } catch (e) { return fail(e); }
 }
 
@@ -64,6 +66,7 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("team.manage");
   const accept = str(f, "decision") === "accept";
   try { await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note")); } catch (e) { return fail(e); }
+  deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/equipe/demandes");
   revalidatePath("/planning");
   return { status: "success", message: accept ? "Demande acceptée : l'absence est posée au planning." : "Demande refusée." };

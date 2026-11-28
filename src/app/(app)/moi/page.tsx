@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, publishedWeek } from "@/lib/services/employee-space";
+import { mySignatures } from "@/lib/services/signatures";
 import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -30,7 +31,8 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
       </>
     );
   }
-  const w = await publishedWeek(s.ctx, date);
+  const [w, signatures] = await Promise.all([publishedWeek(s.ctx, date), mySignatures(s.ctx)]);
+  const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length;
   const mine = w.people.find((p) => p.isMe);
   const step = view === "jour" ? 1 : 7;
   const href = (d: string, v: View = view) => `/moi?vue=${v}&date=${d}`;
@@ -38,6 +40,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="Mon espace" title={`Bonjour ${me.firstName}`} description="Votre planning publié par votre responsable." />
+      {toSign > 0 && <div className="mb-4"><Alert tone="info" title={`${toSign} document${toSign > 1 ? "s" : ""} à signer`}><Link href="/moi/profil" className="text-accent underline">Les lire et les signer</Link></Alert></div>}
       <nav aria-label="Affichage" className="mb-4 flex gap-1 rounded-lg border border-border bg-surface p-1 text-sm sm:w-fit">
         {VIEWS.map((v) => (
           <Link key={v.key} href={href(date, v.key)} aria-current={view === v.key ? "page" : undefined}

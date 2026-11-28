@@ -36,6 +36,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence{pending ? ` (${pending})` : ""}</Link>
           <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
           {canManage && <Link href="/equipe/employeur" className={buttonClass("secondary", "sm") + " h-9"}>Mentions employeur</Link>}
+          {canManage && <Link href="/equipe/emails" className={buttonClass("secondary", "sm") + " h-9"}>E-mails et signature</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau salarié</Link>}
         </div>} />
       <Card>

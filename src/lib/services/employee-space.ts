@@ -16,6 +16,13 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "./auth";
 import { setAbsence } from "./planning";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { absenceDecisionMail, absenceRequestMail, invitationMail } from "@/lib/mail/messages";
+
+const frDay = (d: string) => d.split("-").reverse().join("/");
+/** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
+export const describeRequest = (r: { kind: string; startDate: string; endDate: string; part: string }) =>
+  `${ABSENCE_KINDS.find((k) => k.code === r.kind)?.label ?? r.kind} ${r.startDate === r.endDate ? `le ${frDay(r.startDate)}` : `du ${frDay(r.startDate)} au ${frDay(r.endDate)}`}${r.part === "matin" ? " (matin)" : r.part === "apres_midi" ? " (après-midi)" : ""}`;
 
 export class SpaceError extends Error {}
 
@@ -260,6 +267,8 @@ export async function requestAbsence(ctx: AccessContext, input: z.input<typeof a
     const [row] = await tx.insert(schema.absenceRequests).values({ organizationId: ctx.organizationId, employeeId: me.id, kind: v.kind, part: v.part,
       startDate: v.startDate, endDate: end, comment: v.comment, createdBy: ctx.userId }).returning({ id: schema.absenceRequests.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence_request.create", entityType: "employee", entityId: me.id, after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part } });
+    const cfg = await activeMailConfig(ctx.organizationId, tx);
+    if (cfg) await enqueueMail(tx, ctx.organizationId, { kind: "absence_demande", to: cfg.address, ...absenceRequestMail({ employee: `${me.firstName} ${me.lastName}`, what: describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part }), comment: v.comment, link: `${cfg.appUrl}/equipe/demandes`, sender: cfg.senderName }) }, cfg);
     return row!.id;
   });
 }
@@ -321,6 +330,9 @@ export async function decideAbsenceRequest(ctx: AccessContext, id: string, accep
   await dbx.transaction(async (tx) => {
     await tx.update(schema.absenceRequests).set({ status: accept ? "acceptee" : "refusee", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote }).where(eq(schema.absenceRequests.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "absence_request.accept" : "absence_request.refuse", entityType: "employee", entityId: r.r.employeeId, after: { id, note: decisionNote } });
+    const cfg = await activeMailConfig(ctx.organizationId, tx);
+    const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
+    if (cfg && e?.email) await enqueueMail(tx, ctx.organizationId, { kind: "absence_reponse", to: e.email, ...absenceDecisionMail({ firstName: e.firstName, what: describeRequest(r.r), accepted: accept, note: decisionNote, link: `${cfg.appUrl}/moi/profil`, sender: cfg.senderName }) }, cfg);
   });
 }
 
@@ -342,7 +354,7 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
  * et lien d'invitation valable 7 jours pour choisir son mot de passe. Un compte existant qui s'est déjà connecté
  * n'obtient jamais de lien (il garde son mot de passe) : impossible de prendre la main sur le compte d'un autre.
  */
-export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb): Promise<{ token: string | null; expiresAt: Date | null }> {
+export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb): Promise<{ token: string | null; expiresAt: Date | null; emailed: boolean }> {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
@@ -371,8 +383,14 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
       expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
       await tx.insert(schema.accountInvites).values({ organizationId: ctx.organizationId, userId: user.id, tokenHash: hashToken(token), expiresAt, createdBy: ctx.userId });
     }
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite } });
-    return { token, expiresAt };
+    let emailed = false;
+    if (token && expiresAt) {
+      const cfg = await activeMailConfig(ctx.organizationId, tx);
+      const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+      if (cfg) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "invitation", to: email, ...invitationMail({ firstName: e.firstName, organization: org?.name ?? "", link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed } });
+    return { token, expiresAt, emailed };
   });
 }
 

@@ -1,0 +1,189 @@
+/**
+ * E-mails envoyés par ALTAIR depuis la boîte Gmail du porteur (lot 4, étape 6).
+ * Connexion SMTP smtp.gmail.com:465 avec un mot de passe d'application Google, saisi dans ALTAIR et chiffré (secret-box).
+ * Chaque e-mail passe par la file `email_outbox` : il est écrit avec l'action qui le provoque, puis envoyé juste après
+ * (`deliverOutbox`), avec 5 essais au plus. Rien n'est envoyé tant que la boîte n'est pas configurée et testée.
+ *
+ * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
+ */
+import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import nodemailer, { type Transporter } from "nodemailer";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { writeAudit } from "./audit";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export class MailError extends Error {}
+
+export const MAIL_PROVIDER = "gmail";
+const MAX_ATTEMPTS = 5;
+
+export interface MailConfig { address: string; senderName: string; appUrl: string }
+
+export const mailSettingsSchema = z.object({
+  address: z.string().trim().toLowerCase().email("Adresse e-mail invalide").max(200),
+  senderName: z.string().trim().min(2, "Nom d'expéditeur obligatoire").max(80),
+  /** Vide : garder le mot de passe déjà enregistré. */
+  appPassword: z.string().optional().transform((v) => (v ?? "").replace(/\s+/g, "")),
+});
+
+async function connection(organizationId: string, dbx: DB | Tx) {
+  const [c] = await dbx.select().from(schema.integrationConnections)
+    .where(and(eq(schema.integrationConnections.organizationId, organizationId), eq(schema.integrationConnections.provider, MAIL_PROVIDER), isNull(schema.integrationConnections.establishmentId)));
+  return c ?? null;
+}
+
+/** Réglages affichables (jamais le mot de passe). */
+export async function getMailSettings(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const c = await connection(ctx.organizationId, dbx);
+  const cfg = (c?.publicConfig ?? {}) as Partial<MailConfig>;
+  return {
+    address: cfg.address ?? "", senderName: cfg.senderName ?? "", appUrl: cfg.appUrl ?? "",
+    hasPassword: !!c?.secretEnc, status: c?.status ?? "not_configured", verifiedAt: c?.lastSyncAt ?? null, lastError: c?.lastError ?? null,
+  };
+}
+
+/** Configuration utilisable pour envoyer, ou null : boîte non configurée, non testée ou désactivée. */
+export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
+  const c = await connection(organizationId, dbx);
+  if (!c || c.status !== "connected" || !c.secretEnc) return null;
+  const cfg = c.publicConfig as Partial<MailConfig>;
+  return cfg.address && cfg.senderName && cfg.appUrl ? { address: cfg.address, senderName: cfg.senderName, appUrl: cfg.appUrl } : null;
+}
+
+/** Enregistre la boîte puis la teste (connexion SMTP et e-mail de test à la boîte elle-même). */
+export async function saveMailSettings(ctx: AccessContext, input: z.input<typeof mailSettingsSchema>, appUrl: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  const v = mailSettingsSchema.parse(input);
+  if (!/^https?:\/\/[\w.-]+(:\d+)?$/.test(appUrl)) throw new MailError("Adresse de l'application inconnue.");
+  const existing = await connection(ctx.organizationId, dbx);
+  if (v.appPassword && !/^[a-z]{16}$/i.test(v.appPassword)) throw new MailError("Le mot de passe d'application Google compte 16 lettres (les espaces sont ignorés).");
+  if (!v.appPassword && !existing?.secretEnc) throw new MailError("Saisissez le mot de passe d'application Google.");
+  if (v.appPassword && !encryptionAvailable()) throw new MailError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+  const secretEnc = v.appPassword ? seal(v.appPassword) : existing!.secretEnc!;
+  const publicConfig: MailConfig = { address: v.address, senderName: v.senderName, appUrl };
+  const values = { status: "pending_verification" as const, publicConfig, secretEnc, lastError: null };
+  await dbx.transaction(async (tx) => {
+    if (existing) await tx.update(schema.integrationConnections).set(values).where(eq(schema.integrationConnections.id, existing.id));
+    else await tx.insert(schema.integrationConnections).values({ organizationId: ctx.organizationId, provider: MAIL_PROVIDER, ...values });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "mail.configure", entityType: "integration", entityId: null, after: { address: v.address, senderName: v.senderName, passwordChanged: !!v.appPassword } });
+  });
+  return testMail(ctx, dbx);
+}
+
+/** Vérifie la connexion à Gmail et s'envoie un e-mail de test. Le statut passe à « Connecté » ou « En erreur ». */
+export async function testMail(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ ok: boolean; error: string | null }> {
+  assertPermission(ctx, "connect.manage");
+  const c = await connection(ctx.organizationId, dbx);
+  if (!c?.secretEnc) throw new MailError("Aucune boîte configurée.");
+  const cfg = c.publicConfig as MailConfig;
+  try {
+    const t = transporter(cfg.address, open(c.secretEnc));
+    if (!logTransport()) await t.verify();
+    await t.sendMail({ from: { name: cfg.senderName, address: cfg.address }, to: cfg.address, subject: "ALTAIR : envoi d'e-mails activé",
+      text: `Bonjour,\n\nCet e-mail confirme qu'ALTAIR peut envoyer des messages depuis ${cfg.address} : invitations, plannings, réponses aux demandes d'absence et documents à signer.\n\n${cfg.senderName}` });
+    await dbx.update(schema.integrationConnections).set({ status: "connected", lastSyncAt: new Date(), lastError: null }).where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "mail.test", entityType: "integration", after: { ok: true } });
+    return { ok: true, error: null };
+  } catch (e) {
+    const error = explain(e);
+    await dbx.update(schema.integrationConnections).set({ status: "error", lastError: error }).where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "mail.test", entityType: "integration", after: { ok: false, error } });
+    return { ok: false, error };
+  }
+}
+
+/** Arrête les envois et efface le mot de passe enregistré. */
+export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  const c = await connection(ctx.organizationId, dbx);
+  if (!c) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.integrationConnections).set({ status: "disabled", secretEnc: null, lastError: null }).where(eq(schema.integrationConnections.id, c.id));
+    await tx.update(schema.emailOutbox).set({ status: "echec", lastError: "Envoi d'e-mails désactivé" }).where(and(eq(schema.emailOutbox.organizationId, ctx.organizationId), eq(schema.emailOutbox.status, "en_attente")));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "mail.disconnect", entityType: "integration" });
+  });
+}
+
+export interface OutgoingMail { kind: string; to: string; subject: string; text: string; signatureRequestId?: string | null }
+
+/**
+ * Met un e-mail en file, dans la transaction de l'action qui le provoque. Sans boîte active : rien (renvoie false).
+ * L'envoi se fait ensuite avec `deliverOutbox`.
+ */
+export async function enqueueMail(dbx: DB | Tx, organizationId: string, mail: OutgoingMail, cfg?: MailConfig | null): Promise<boolean> {
+  const active = cfg === undefined ? await activeMailConfig(organizationId, dbx) : cfg;
+  if (!active) return false;
+  const to = mail.to.trim().toLowerCase();
+  if (!z.string().email().safeParse(to).success) return false;
+  await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null });
+  return true;
+}
+
+const logTransport = () => process.env.ALTAIR_MAIL_TRANSPORT === "log";
+
+function transporter(user: string, pass: string): Transporter {
+  if (logTransport()) return nodemailer.createTransport({ jsonTransport: true });
+  return nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass }, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000 });
+}
+
+function explain(e: unknown): string {
+  const err = e as { code?: string; responseCode?: number; message?: string };
+  if (err.code === "EAUTH" || err.responseCode === 535 || err.responseCode === 534) return "Gmail refuse l'identification : vérifiez l'adresse et le mot de passe d'application (validation en deux étapes activée sur le compte Google).";
+  if (err.code === "ECONNECTION" || err.code === "ETIMEDOUT" || err.code === "ESOCKET" || err.code === "EDNS") return "Impossible de joindre le serveur de Gmail depuis ALTAIR pour l'instant.";
+  if (err.responseCode === 550 || err.responseCode === 553) return "Adresse du destinataire refusée par Gmail.";
+  if (err.responseCode === 421 || err.responseCode === 454) return "Gmail limite temporairement les envois : nouvel essai plus tard.";
+  return (err.message ?? "Erreur inconnue").slice(0, 300);
+}
+
+/** Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail). Ne lève jamais d'erreur. */
+export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb): Promise<{ sent: number; failed: number }> {
+  let sent = 0, failed = 0;
+  try {
+    const c = await connection(organizationId, dbx);
+    if (!c?.secretEnc || c.status !== "connected") return { sent, failed };
+    const cfg = c.publicConfig as MailConfig;
+    const pending = await dbx.select().from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, organizationId), eq(schema.emailOutbox.status, "en_attente"), lt(schema.emailOutbox.attempts, MAX_ATTEMPTS)))
+      .orderBy(asc(schema.emailOutbox.createdAt)).limit(50);
+    if (!pending.length) return { sent, failed };
+    const t = transporter(cfg.address, open(c.secretEnc));
+    const signIds = pending.map((m) => m.signatureRequestId).filter((x): x is string => !!x);
+    const docs = signIds.length ? await dbx.select({ id: schema.signatureRequests.id, pdf: schema.signatureRequests.signedPdf, fileName: schema.signatureRequests.fileName })
+      .from(schema.signatureRequests).where(inArray(schema.signatureRequests.id, signIds)) : [];
+    for (const m of pending) {
+      const doc = docs.find((d) => d.id === m.signatureRequestId);
+      try {
+        await t.sendMail({
+          from: { name: cfg.senderName, address: cfg.address }, replyTo: cfg.address, to: m.toEmail, subject: m.subject, text: m.text,
+          attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }] : undefined,
+        });
+        // Un code de signature ne reste pas lisible en base une fois envoyé.
+        const scrub = m.kind === "signature_code" && !logTransport() ? { subject: "Votre code de signature", text: "(code masqué après envoi)" } : {};
+        await dbx.update(schema.emailOutbox).set({ status: "envoye", sentAt: new Date(), attempts: m.attempts + 1, lastError: null, ...scrub }).where(eq(schema.emailOutbox.id, m.id));
+        sent++;
+      } catch (e) {
+        const attempts = m.attempts + 1;
+        await dbx.update(schema.emailOutbox).set({ attempts, lastError: explain(e), status: attempts >= MAX_ATTEMPTS ? "echec" : "en_attente" }).where(eq(schema.emailOutbox.id, m.id));
+        failed++;
+        if ((e as { code?: string }).code === "EAUTH") {
+          await dbx.update(schema.integrationConnections).set({ status: "error", lastError: explain(e) }).where(eq(schema.integrationConnections.id, c.id));
+          break;
+        }
+      }
+    }
+  } catch (e) {
+    console.error("[mail] envoi", e);
+  }
+  return { sent, failed };
+}
+
+/** Derniers e-mails (page des réglages). */
+export async function recentMails(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  return dbx.select({ id: schema.emailOutbox.id, kind: schema.emailOutbox.kind, to: schema.emailOutbox.toEmail, subject: schema.emailOutbox.subject, status: schema.emailOutbox.status, lastError: schema.emailOutbox.lastError, createdAt: schema.emailOutbox.createdAt, sentAt: schema.emailOutbox.sentAt })
+    .from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, ctx.organizationId)).orderBy(desc(schema.emailOutbox.createdAt)).limit(30);
+}

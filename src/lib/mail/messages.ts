@@ -1,0 +1,65 @@
+/** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
+
+const sign = (sender: string) => `\n\n${sender}\n— Envoyé avec ALTAIR. Pour répondre, répondez simplement à cet e-mail.`;
+const frDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const frDateTime = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export function invitationMail(o: { firstName: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: `${o.organization} : votre accès à l'espace salarié`,
+    text: `Bonjour ${o.firstName},\n\nVotre responsable vous a ouvert un accès à l'espace salarié de ${o.organization} : planning, documents, bulletins de paie, demandes d'absence et messages.\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+  };
+}
+
+export interface PlanningLine { date: string; text: string }
+export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string }) {
+  const days = o.lines.length ? o.lines.map((l) => `- ${frDate(l.date)} : ${l.text}`).join("\n") : "- Aucun shift cette semaine.";
+  return {
+    subject: o.changed ? `Planning modifié : semaine du ${frDate(o.monday)}` : `Votre planning de la semaine du ${frDate(o.monday)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\nLe planning complet est dans votre espace : ${o.link}${sign(o.sender)}`,
+  };
+}
+
+export function absenceRequestMail(o: { employee: string; what: string; comment: string | null; link: string; sender: string }) {
+  return {
+    subject: `Demande d'absence : ${o.employee}`,
+    text: `Bonjour,\n\n${o.employee} demande : ${o.what}.${o.comment ? `\nMessage : « ${o.comment} »` : ""}\n\nAcceptez ou refusez la demande dans ALTAIR : ${o.link}${sign(o.sender)}`,
+  };
+}
+
+export function absenceDecisionMail(o: { firstName: string; what: string; accepted: boolean; note: string | null; link: string; sender: string }) {
+  return {
+    subject: o.accepted ? "Demande d'absence acceptée" : "Demande d'absence refusée",
+    text: `Bonjour ${o.firstName},\n\nVotre demande (${o.what}) a été ${o.accepted ? "acceptée : l'absence est posée sur le planning" : "refusée"}.${o.note ? `\nRéponse : « ${o.note} »` : ""}\n\nVotre espace : ${o.link}${sign(o.sender)}`,
+  };
+}
+
+export function signatureRequestMail(o: { firstName: string; title: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: `Document à signer : ${o.title}`,
+    text: `Bonjour ${o.firstName},\n\n${o.organization} vous adresse un document à signer électroniquement : ${o.title}.\n\n1. Ouvrez ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}) :\n${o.link}\n2. Lisez le document.\n3. Demandez votre code de signature : il vous est envoyé par e-mail à cette même adresse.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
+  };
+}
+
+export function signatureCodeMail(o: { code: string; title: string; sender: string }) {
+  return {
+    subject: `Votre code de signature : ${o.code}`,
+    text: `Bonjour,\n\nVotre code pour signer « ${o.title} » : ${o.code}\n\nIl est valable 15 minutes. Si vous n'êtes pas à l'origine de cette demande, ne le communiquez à personne.${sign(o.sender)}`,
+  };
+}
+
+export function signatureDoneMail(o: { firstName: string; title: string; signedAt: Date; forEmployer: boolean; employee: string; sender: string }) {
+  return {
+    subject: o.forEmployer ? `Document signé par ${o.employee} : ${o.title}` : `Document signé : ${o.title}`,
+    text: o.forEmployer
+      ? `Bonjour,\n\n${o.employee} a signé « ${o.title} » le ${frDateTime(o.signedAt)}.\nLe document signé, avec son certificat de signature, est joint et rangé sur la fiche du salarié (onglet Documents).${sign(o.sender)}`
+      : `Bonjour ${o.firstName},\n\nVous avez signé « ${o.title} » le ${frDateTime(o.signedAt)}. Votre exemplaire signé est joint à cet e-mail et reste disponible dans votre espace salarié (Mon profil).${sign(o.sender)}`,
+  };
+}
+
+export function signatureRefusedMail(o: { employee: string; title: string; note: string | null; sender: string }) {
+  return {
+    subject: `Signature refusée par ${o.employee} : ${o.title}`,
+    text: `Bonjour,\n\n${o.employee} a refusé de signer « ${o.title} ».${o.note ? `\nMotif : « ${o.note} »` : ""}${sign(o.sender)}`,
+  };
+}

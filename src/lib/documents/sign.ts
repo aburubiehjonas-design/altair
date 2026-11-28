@@ -1,0 +1,91 @@
+/**
+ * Scellement d'un document signé électroniquement (signature électronique simple) :
+ * mention de signature en bas de chaque page et page « Certificat de signature » ajoutée à la fin
+ * (empreinte SHA-256 du document d'origine, signataire, méthode, journal horodaté).
+ */
+import { createHash } from "node:crypto";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+
+export const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+
+export interface SealInput {
+  requestId: string;
+  title: string;
+  originalSha256: string;
+  /** « Société X, représentée par Y » */
+  issuer: string;
+  sentAt: Date;
+  signer: { name: string; typedName: string; email: string };
+  signedAt: Date;
+  ip: string | null;
+  userAgent: string | null;
+  events: { at: string; event: string; ip?: string | null }[];
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  envoi: "Document envoyé pour signature",
+  renvoi: "Nouveau lien envoyé",
+  ouverture: "Lien ouvert par le signataire",
+  lecture: "Document consulté",
+  code_envoye: "Code de signature envoyé par e-mail",
+  code_errone: "Code erroné saisi",
+  signature: "Document signé",
+  refus: "Signature refusée",
+  annulation: "Demande annulée",
+};
+export const signatureEventLabel = (e: string) => EVENT_LABEL[e] ?? e;
+
+const paris = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " (heure de Paris)";
+
+export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(original);
+  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const charset = new Set(reg.getCharacterSet());
+  const clean = (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'")].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+  const stamp = clean(`Signé électroniquement par ${s.signer.name} le ${paris(s.signedAt)} · réf. ${s.requestId.slice(0, 8)}`);
+  for (const p of doc.getPages()) p.drawText(stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
+
+  const page = doc.addPage([595.28, 841.89]);
+  const left = 56, width = 595.28 - 112;
+  let y = 841.89 - 64;
+  const wrap = (text: string, size: number, font = reg) => {
+    const out: string[] = [];
+    let line = "";
+    for (const w of clean(text).split(/ +/)) {
+      const t = line ? `${line} ${w}` : w;
+      if (font.widthOfTextAtSize(t, size) <= width - 150 || !line) line = t; else { out.push(line); line = w; }
+    }
+    out.push(line);
+    return out;
+  };
+  const title = (t: string) => { page.drawText(clean(t), { x: left, y, size: 15, font: bold }); y -= 28; };
+  const row = (label: string, value: string) => {
+    page.drawText(clean(label), { x: left, y, size: 9, font: bold, color: rgb(0.35, 0.35, 0.4) });
+    for (const l of wrap(value, 9)) { page.drawText(l, { x: left + 150, y, size: 9, font: reg }); y -= 13; }
+    y -= 4;
+  };
+  title("CERTIFICAT DE SIGNATURE ÉLECTRONIQUE");
+  row("Document", s.title);
+  row("Référence", s.requestId);
+  row("Empreinte SHA-256", `${s.originalSha256} (document envoyé)`);
+  row("Émis par", `${s.issuer}, le ${paris(s.sentAt)}`);
+  row("Signataire", `${s.signer.name} <${s.signer.email}>`);
+  row("Mention saisie", `« Lu et approuvé », ${s.signer.typedName}`);
+  row("Date de signature", paris(s.signedAt));
+  row("Adresse IP", s.ip ?? "non transmise");
+  row("Appareil", (s.userAgent ?? "non transmis").slice(0, 180));
+  row("Méthode", "Signature électronique simple (règlement eIDAS n° 910/2014, art. 3 ; Code civil, art. 1366 et 1367) : lien personnel envoyé à l'adresse e-mail du signataire, code à usage unique envoyé à la même adresse, consentement exprès et saisie du nom.");
+  y -= 6;
+  page.drawText(clean("Journal"), { x: left, y, size: 11, font: bold }); y -= 18;
+  for (const e of s.events.slice(-30)) {
+    if (y < 70) break;
+    page.drawText(clean(paris(new Date(e.at))), { x: left, y, size: 8, font: reg, color: rgb(0.35, 0.35, 0.4) });
+    page.drawText(clean(`${signatureEventLabel(e.event)}${e.ip ? ` · IP ${e.ip}` : ""}`), { x: left + 180, y, size: 8, font: reg });
+    y -= 12;
+  }
+  page.drawText(clean("Les pages précédentes sont identiques au document envoyé, à la mention de signature près. Document généré par ALTAIR."), { x: left, y: 40, size: 7, font: reg, color: rgb(0.45, 0.45, 0.5) });
+  page.drawText(stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
+  doc.setSubject(`Signé électroniquement · ${s.title}`);
+  doc.setModificationDate(s.signedAt);
+  return doc.save();
+}

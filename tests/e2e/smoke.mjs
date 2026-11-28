@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import pg from "pg";
+import { PDFDocument } from "pdf-lib";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PW = process.env.DEMO_PASSWORD;
@@ -506,6 +508,55 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await p.locator("li", { hasText: `${first} Testeur` }).getByText("Acceptée").waitFor();
   await p.goto(BASE + "/messages");
   await p.getByText(`Bonjour, c'est ${first}`).waitFor();
+});
+
+await step("e-mails Gmail et signature électronique d'un contrat", async () => {
+  const p = owner.page;
+  // Envoi simulé (ALTAIR_MAIL_TRANSPORT=log) : la file d'e-mails est lue en base pour récupérer le lien et le code.
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  const mail = async (kind, to) => (await sql.query("SELECT subject, text FROM email_outbox WHERE kind = $1 AND to_email = $2 ORDER BY created_at DESC LIMIT 1", [kind, to])).rows[0];
+  try {
+    await p.goto(BASE + "/equipe/emails");
+    await p.fill("#ml-address", "restaurant.demo@gmail.com");
+    await p.fill("#ml-sender", "Restaurant démo");
+    await p.fill("#ml-password", "abcd efgh ijkl mnop");
+    await p.click("button:has-text('Enregistrer et tester')");
+    await p.getByText(/Connexion réussie/).waitFor();
+    await shot(p, "30-emails-gmail");
+    await p.goto(BASE + "/equipe?q=" + first);
+    await p.getByRole("link", { name: `${first} Testeur` }).click();
+    await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
+    await p.locator("li", { hasText: "Contrat de travail" }).first().getByRole("button", { name: "Envoyer pour signature" }).click();
+    await p.getByText("Document envoyé pour signature : le salarié a reçu le lien par e-mail.").waitFor();
+    const to = `${first.toLowerCase()}@exemple.test`;
+    const link = /#jeton=([\w-]+)/.exec((await mail("signature_demande", to)).text)[1];
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+    const m = await ctx.newPage();
+    await m.goto(`${BASE}/signer#jeton=${link}`);
+    await m.getByText(`Signataire : ${first} Testeur`).waitFor();
+    assert.ok(!m.url().includes("jeton"), "jeton retiré de l'adresse");
+    const [popup] = await Promise.all([m.waitForEvent("popup"), m.getByRole("button", { name: "Ouvrir le document (PDF)" }).click()]);
+    await popup.waitForLoadState().catch(() => {});
+    await popup.close();
+    await m.getByRole("button", { name: "Recevoir mon code" }).click();
+    await m.getByText(/Code envoyé à/).waitFor();
+    const code = /(\d{6})/.exec((await mail("signature_code", to)).subject)[1];
+    await m.fill("#sg-code", code);
+    await m.fill("#sg-name", `${first} Testeur`);
+    await m.check("input[name=consent]");
+    await shot(m, "31-signature-salarie");
+    await m.click("button:has-text('Signer le document')");
+    await m.getByText(/Document signé/).first().waitFor();
+    await ctx.close();
+    await p.reload();
+    await p.locator("#signatures").getByText("Signé", { exact: true }).waitFor();
+    const href = await p.locator("#signatures").getByRole("link", { name: "Voir l'exemplaire signé" }).first().getAttribute("href");
+    const r = await p.request.get(BASE + href);
+    assert.equal(r.headers()["content-type"], "application/pdf");
+    assert.match((await PDFDocument.load(await r.body())).getSubject() ?? "", /^Signé électroniquement/, "exemplaire scellé");
+    assert.ok((await mail("signature_faite", "restaurant.demo@gmail.com")).subject.includes(first), "copie à l'employeur");
+  } finally { await sql.end(); }
 });
 
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {

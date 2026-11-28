@@ -195,6 +195,8 @@ export const integrationConnections = pgTable("integration_connections", {
   lastError: text("last_error"),
   /** Configuration non secrète uniquement. Les secrets vont dans un coffre (voir SECURITY.md). */
   publicConfig: jsonb("public_config").notNull().default({}),
+  /** Identifiant saisi par le porteur (ex. mot de passe d'application Gmail), chiffré AES-256-GCM (secret-box). Jamais renvoyé à l'écran. */
+  secretEnc: text("secret_enc"),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("integration_conn_uq").on(t.organizationId, t.provider, t.establishmentId)]);
 
@@ -874,3 +876,67 @@ export const employeeFiles = pgTable("employee_files", {
   uploadedBy: uuid("uploaded_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [index("employee_files_emp_idx").on(t.employeeId), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);
+
+/** E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. */
+export const emailOutbox = pgTable("email_outbox", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** test, invitation, planning, absence_demande, absence_reponse, signature_demande, signature_code, signature_faite */
+  kind: text("kind").notNull(),
+  toEmail: text("to_email").notNull(),
+  subject: text("subject").notNull(),
+  text: text("text").notNull(),
+  /** Pièce jointe : document signé (référence, le contenu est lu à l'envoi). */
+  signatureRequestId: uuid("signature_request_id"),
+  /** en_attente, envoye, echec */
+  status: text("status").notNull().default("en_attente"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("email_outbox_pending_idx").on(t.organizationId, t.status),
+  check("email_outbox_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec')`),
+]);
+
+/**
+ * Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base),
+ * code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), journal de preuve.
+ */
+export const signatureRequests = pgTable("signature_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  contractId: uuid("contract_id"),
+  title: text("title").notNull(),
+  fileName: text("file_name").notNull(),
+  documentPdf: bytea("document_pdf").notNull(),
+  documentSha256: text("document_sha256").notNull(),
+  /** en_attente, signe, refuse, annule */
+  status: text("status").notNull().default("en_attente"),
+  signerEmail: text("signer_email").notNull(),
+  employerName: text("employer_name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  codeHash: text("code_hash"),
+  codeExpiresAt: timestamp("code_expires_at", { withTimezone: true }),
+  codeSentAt: timestamp("code_sent_at", { withTimezone: true }),
+  codesSent: integer("codes_sent").notNull().default(0),
+  codeAttempts: integer("code_attempts").notNull().default(0),
+  signedAt: timestamp("signed_at", { withTimezone: true }),
+  signedName: text("signed_name"),
+  signedPdf: bytea("signed_pdf"),
+  signedSha256: text("signed_sha256"),
+  refusalNote: text("refusal_note"),
+  /** Journal de preuve : [{ at, event, ip, ua }] */
+  events: jsonb("events").$type<{ at: string; event: string; ip?: string | null; ua?: string | null }[]>().notNull().default([]),
+  fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("signature_requests_token_uq").on(t.tokenHash),
+  index("signature_requests_emp_idx").on(t.employeeId),
+  check("signature_requests_status_ck", sql`${t.status} IN ('en_attente', 'signe', 'refuse', 'annule')`),
+]);

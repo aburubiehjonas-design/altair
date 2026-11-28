@@ -55,7 +55,8 @@
 - [x] Lot 4 étape 4 (v0.16.0) : contrats, avenants, attestation employeur et certificat de travail générés en PDF
 - [x] Lot 4 étape 5 (v0.17.0) : accès salarié par invitation, espace salarié (planning publié, annuaire, profil, bulletins, documents), demandes d'absence, messagerie d'équipe
 - [x] Lot 4 étape 4 bis (v0.18.0) : documents générés à partir des 20 modèles du porteur (contrats par poste et durée, extras, attestations de travail, avenants, avertissements, période d'essai, acompte)
-- [ ] Lot 4 étape 6 : e-mails (Gmail) et signature électronique
+- [x] Lot 4 étape 6 (v0.19.0) : e-mails depuis Gmail (invitation, planning publié ou modifié, absences) et signature électronique (lien, code par e-mail, certificat, exemplaire rangé sur la fiche)
+- [ ] Configurer la boîte Gmail dans Équipe › E-mails et signature (porteur, mot de passe d'application à coller soi-même)
 - [ ] Faire relire les modèles de contrat, avertissement et période d'essai par l'expert-comptable (porteur)
 - [ ] Compléter les nouvelles mentions employeur : civilité du représentant, ville du RCS, n° de cotisant URSSAF (porteur)
 - [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)

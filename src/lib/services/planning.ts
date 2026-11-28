@@ -9,9 +9,11 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
-  ABSENCE_KINDS, TIME_RE, addDays, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
+  ABSENCE_KINDS, TIME_RE, absenceLabel, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
+import { planningMail, type PlanningLine } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
+import { activeMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 
 export class PlanningError extends Error {}
@@ -227,16 +229,45 @@ export async function duplicateWeek(ctx: AccessContext, establishmentId: string,
   return { copied: toInsert.length, skipped };
 }
 
-/** Publie (ou retire) la semaine. La notification par e-mail des salariés arrive avec l'étape 6. */
+/** Publie (ou retire) la semaine. À la publication, chaque salarié ayant un e-mail reçoit ses horaires (« modifié » si la semaine l'était déjà). */
 export async function setWeekPublished(ctx: AccessContext, establishmentId: string, anyDate: string, published: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
+  let emailed = 0;
   await dbx.transaction(async (tx) => {
+    const [prior] = await tx.select({ publishedAt: schema.planningWeeks.publishedAt }).from(schema.planningWeeks)
+      .where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
     await tx.insert(schema.planningWeeks).values({ organizationId: ctx.organizationId, establishmentId, weekStart: monday, publishedAt: published ? new Date() : null, publishedBy: published ? ctx.userId : null, changedAt: null })
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set: { publishedAt: published ? new Date() : null, publishedBy: published ? ctx.userId : null, changedAt: null } });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: published ? "planning.publish" : "planning.unpublish", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday } });
+    if (published) emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, !!prior?.publishedAt);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: published ? "planning.publish" : "planning.unpublish", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday, emailed } });
   });
+  return { emailed };
+}
+
+async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean) {
+  const cfg = await activeMailConfig(organizationId, tx);
+  if (!cfg) return 0;
+  const sunday = addDays(monday, 6);
+  const [ss, abs, emps] = await Promise.all([
+    tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
+    tx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId))),
+  ]);
+  let n = 0;
+  for (const e of emps) {
+    if (!e.email || e.archivedAt) continue;
+    const mine = ss.filter((x) => x.employeeId === e.id), off = abs.filter((a) => a.employeeId === e.id);
+    if (!mine.length && !off.length) continue;
+    const lines: PlanningLine[] = weekDates(monday).flatMap((d) => {
+      const parts = [...mine.filter((x) => x.date === d).map((x) => `${x.startTime} – ${x.endTime}${x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""}`), ...off.filter((a) => a.date === d).map((a) => absenceLabel(a.kind))];
+      return parts.length ? [{ date: d, text: parts.join(", ") }] : [];
+    });
+    const m = planningMail({ firstName: e.firstName, monday, sunday, changed, lines, total: fmtHours(mine.reduce((t, x) => t + workedMinutes(x), 0)), link: `${cfg.appUrl}/moi?date=${monday}`, sender: cfg.senderName });
+    if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
+  }
+  return n;
 }
 
 /** Qui travaille un jour donné : shifts du jour triés par heure, tous établissements accessibles. */
