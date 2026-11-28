@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.15.0] — 28/11/2026 — Lot 4, étape 3 : heures réelles et budget
+### Ajouté
+- **Validation des shifts** : heures réelles (arrivée, départ, pause), repas pris (avantage en nature), « n'est pas venu(e) » ; annulation possible ; validation d'une journée passée « telle que prévue ». Jamais de validation d'un jour futur ni d'un shift à pourvoir. Audit `shift.validate`, `shift.unvalidate`, `planning.validate_day`.
+- **Budget de la semaine** (`planning_weeks.sales_forecast_ht`, `hours_budget`) et vue **« Heures et budget »** du planning : CA HT importé par jour (si le rôle voit les ventes, sinon « Donnée manquante »), heures planifiées/réelles, coût brut estimé, productivité (CA HT / heure) et coût en % du CA, prévu vs réel, détail par salarié (heures validées, repas).
+- `realWorkedMinutes`, `productivity`, `costPct` (décimal) dans `src/lib/team/planning.ts` ; `weekPerformance` dans le service planning.
+- Migration `0012_real_hours`.
+### Tests
+- 203 tests unitaires et d'intégration, 21 scénarios e2e (validation d'un shift, budget de la semaine).
+
 ## [0.14.0] — 28/11/2026 — Lot 4, étape 2 : planning
 ### Ajouté
 - **Planning** (`/planning`, module « Planning » passé en partiel) : grille semaine par équipe avec ligne « À pourvoir », vue jour en frise (6 h → 2 h), navigation par semaine, panneau d'édition par paramètres d'URL.

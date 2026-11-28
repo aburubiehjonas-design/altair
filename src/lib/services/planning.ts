@@ -5,11 +5,11 @@
 import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
-  ABSENCE_KINDS, TIME_RE, addDays, checkEmployeeWeek, grossCost, hourlyRate, mondayOf, span, weekDates, workedMinutes, type ComplianceAlert,
+  ABSENCE_KINDS, TIME_RE, addDays, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -165,11 +165,14 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     const contract = days.map((d) => byDay[d]).find(Boolean) ?? null;
     const empShifts = shiftRows.filter((s) => s.employeeId === e.id);
     const minutes = empShifts.reduce((n, s) => n + workedMinutes(s), 0);
+    const realMinutes = empShifts.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
+    const meals = empShifts.reduce((n, s) => n + (s.validatedAt ? s.meals : 0), 0);
     const rate = hourlyRate(contract);
     const contractMinutes = contract?.weeklyHours ? Math.round(Number(new D(contract.weeklyHours).times(60).toFixed(0))) : null;
     return {
       employee: e, contract, contractByDay: byDay, shifts: empShifts, absences: absences.filter((a) => a.employeeId === e.id),
-      minutes, contractMinutes, diffMinutes: contractMinutes === null ? null : minutes - contractMinutes,
+      minutes, contractMinutes, diffMinutes: contractMinutes === null ? null : minutes - contractMinutes, rate, realMinutes, meals,
+      validated: empShifts.filter((x) => x.validatedAt).length,
       cost: rate ? grossCost(minutes, rate) : null, hiredOn: contract ? contractChains(own).find((ch) => ch.versions.some((v) => v.id === contract.id))?.root.startDate ?? null : null,
     };
   }).filter((r) => r.shifts.length || r.absences.length || (!r.employee.archivedAt && r.contract));
@@ -187,6 +190,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     monday, days, rows, unassigned, teams, alerts, plannedMinutes, cost: costKnown ? cost : null, costPartial: !costKnown ? cost : null,
     status: week?.publishedAt ? (week.changedAt ? "modifie" : "publie") : "brouillon" as "brouillon" | "publie" | "modifie",
     publishedAt: week?.publishedAt ?? null, shiftCount: shiftRows.length,
+    budget: { salesForecastHt: week?.salesForecastHt ? new D(week.salesForecastHt) : null, hoursBudget: week?.hoursBudget ? new D(week.hoursBudget) : null },
   };
 }
 
@@ -245,4 +249,137 @@ export async function whoWorks(ctx: AccessContext, establishmentIds: string[], d
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.shifts.establishmentId))
     .where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.establishmentId, establishmentIds), eq(schema.shifts.date, isoDate.parse(date))))
     .orderBy(asc(schema.shifts.team), asc(schema.shifts.startTime));
+}
+
+/* ───────────── Étape 3 : heures réelles, budget, productivité ───────────── */
+
+const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+export const validationSchema = z.object({
+  noShow: z.union([z.boolean(), z.literal("on"), z.literal("")]).optional().transform((v) => v === true || v === "on"),
+  actualStart: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || TIME_RE.test(v), "Heure au format HH:MM"),
+  actualEnd: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || TIME_RE.test(v), "Heure au format HH:MM"),
+  actualBreakMinutes: z.union([z.number(), z.string()]).optional().nullable().transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 240), "Pause entre 0 et 240 minutes"),
+  meals: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 3, "Repas : 0 à 3"),
+});
+export type ValidationInput = z.input<typeof validationSchema>;
+
+/** Valide un shift passé avec ses heures réelles (par défaut celles prévues). Ne modifie pas le planning publié. */
+export async function validateShift(ctx: AccessContext, id: string, input: ValidationInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const before = await loadShift(ctx, id, dbx);
+  if (!before.employeeId) throw new PlanningError("Un shift à pourvoir ne se valide pas : affectez d'abord un salarié.");
+  if (before.date > todayParis()) throw new PlanningError("Un shift ne se valide qu'une fois le jour arrivé.");
+  const v = validationSchema.parse(input);
+  const actual = { startTime: v.actualStart ?? before.startTime, endTime: v.actualEnd ?? before.endTime };
+  if (actual.startTime === actual.endTime && !v.noShow) throw new PlanningError("Heures réelles : la fin doit différer du début.");
+  if (!v.noShow && (v.actualBreakMinutes ?? before.breakMinutes) >= span(actual).end - span(actual).start) throw new PlanningError("La pause dépasse la durée travaillée.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.shifts).set({
+      actualStart: v.noShow ? null : actual.startTime, actualEnd: v.noShow ? null : actual.endTime, actualBreakMinutes: v.noShow ? null : v.actualBreakMinutes ?? before.breakMinutes,
+      meals: v.noShow ? 0 : v.meals, noShow: v.noShow, validatedAt: new Date(), validatedBy: ctx.userId, updatedAt: new Date(),
+    }).where(eq(schema.shifts.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.validate", entityType: "shift", entityId: id, before, after: row });
+    return row!;
+  });
+}
+
+export async function unvalidateShift(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const before = await loadShift(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.shifts).set({ actualStart: null, actualEnd: null, actualBreakMinutes: null, meals: 0, noShow: false, validatedAt: null, validatedBy: null, updatedAt: new Date() }).where(eq(schema.shifts.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.unvalidate", entityType: "shift", entityId: id, before });
+  });
+}
+
+/** Valide « tel que prévu » tous les shifts affectés et non validés d'une journée passée. */
+export async function validateDay(ctx: AccessContext, establishmentId: string, date: string, opts: { mealsPerShift?: number } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = isoDate.parse(date);
+  if (d > todayParis()) throw new PlanningError("Une journée ne se valide qu'une fois arrivée.");
+  const meals = Math.min(3, Math.max(0, opts.mealsPerShift ?? 0));
+  return dbx.transaction(async (tx) => {
+    const rows = await tx.update(schema.shifts).set({
+      actualStart: sql`${schema.shifts.startTime}`, actualEnd: sql`${schema.shifts.endTime}`, actualBreakMinutes: sql`${schema.shifts.breakMinutes}`,
+      meals, noShow: false, validatedAt: new Date(), validatedBy: ctx.userId, updatedAt: new Date(),
+    }).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), eq(schema.shifts.date, d),
+      sql`${schema.shifts.employeeId} is not null`, sql`${schema.shifts.validatedAt} is null`)).returning({ id: schema.shifts.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.validate_day", entityType: "establishment", entityId: establishmentId, after: { date: d, count: rows.length, meals } });
+    return rows.length;
+  });
+}
+
+const moneyInput = (label: string) => z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €h]/g, "").replace(",", ".") : null))
+  .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), `${label} invalide`);
+
+/** Budget de la semaine : chiffre d'affaires HT prévu et heures prévues. */
+export async function setWeekBudget(ctx: AccessContext, establishmentId: string, anyDate: string, input: { salesForecastHt?: string | null; hoursBudget?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate));
+  const v = z.object({ salesForecastHt: moneyInput("Chiffre d'affaires prévu"), hoursBudget: moneyInput("Heures prévues") }).parse(input);
+  await dbx.transaction(async (tx) => {
+    await tx.insert(schema.planningWeeks).values({ organizationId: ctx.organizationId, establishmentId, weekStart: monday, salesForecastHt: v.salesForecastHt, hoursBudget: v.hoursBudget })
+      .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set: { salesForecastHt: v.salesForecastHt, hoursBudget: v.hoursBudget } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.budget", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday, ...v } });
+  });
+}
+
+/**
+ * Budget vs réel de la semaine, par jour : heures planifiées et réelles (shifts validés), coût brut estimé,
+ * chiffre d'affaires HT importé (si le rôle voit les ventes), productivité et coût en % du CA.
+ * Coût et CA absents = null (« Donnée manquante »), jamais 0.
+ */
+export async function weekPerformance(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
+  const w = await getWeek(ctx, establishmentId, anyDate, dbx);
+  const canSales = hasPermission(ctx.role, "sales.view");
+  const sales = canSales ? await dbx.select({ date: schema.salesEntries.businessDate, ht: sql<string>`sum(${schema.salesEntries.amountHt})` }).from(schema.salesEntries)
+    .where(and(eq(schema.salesEntries.organizationId, ctx.organizationId), eq(schema.salesEntries.establishmentId, establishmentId), gte(schema.salesEntries.businessDate, w.monday), lte(schema.salesEntries.businessDate, addDays(w.monday, 6))))
+    .groupBy(schema.salesEntries.businessDate) : [];
+  const salesBy = new Map(sales.map((x) => [x.date, new D(x.ht)]));
+  const rateOf = new Map(w.rows.map((r) => [r.employee.id, r.rate]));
+  const days = w.days.map((date) => {
+    const list = w.rows.flatMap((r) => r.shifts).filter((x) => x.date === date);
+    const planned = list.reduce((n, x) => n + workedMinutes(x), 0);
+    const validated = list.filter((x) => x.validatedAt);
+    const real = validated.reduce((n, x) => n + (realWorkedMinutes(x) ?? 0), 0);
+    const costOf = (pick: (x: (typeof list)[number]) => number) => {
+      let t = new D(0);
+      for (const x of list) { const m = pick(x); if (!m) continue; const r = rateOf.get(x.employeeId!); if (!r) return null; t = t.plus(grossCost(m, r)); }
+      return t;
+    };
+    const plannedCost = costOf((x) => workedMinutes(x));
+    const realCost = validated.length ? costOf((x) => realWorkedMinutes(x) ?? 0) : null;
+    const salesHt = salesBy.get(date) ?? null;
+    const allValidated = list.length > 0 && validated.length === list.length;
+    return {
+      date, plannedMinutes: planned, realMinutes: validated.length ? real : null, shiftCount: list.length, validatedCount: validated.length, allValidated,
+      plannedCost, realCost, salesHt,
+      productivity: productivity(salesHt, allValidated ? real : planned), costPct: costPct(allValidated ? realCost : plannedCost, salesHt),
+    };
+  });
+  const sum = (xs: (D | null)[]) => (xs.every((x) => x !== null) ? xs.reduce<D>((t, x) => t.plus(x!), new D(0)) : null);
+  const plannedMinutes = days.reduce((n, d) => n + d.plannedMinutes, 0);
+  const realMinutes = days.reduce((n, d) => n + (d.realMinutes ?? 0), 0);
+  const salesDays = days.filter((d) => d.salesHt);
+  const salesHt = salesDays.length ? sum(salesDays.map((d) => d.salesHt)) : null;
+  const plannedCost = sum(days.map((d) => d.plannedCost));
+  const realCost = days.some((d) => d.realCost) ? sum(days.filter((d) => d.validatedCount).map((d) => d.realCost)) : null;
+  const allValidated = days.every((d) => d.shiftCount === 0 || d.allValidated) && days.some((d) => d.shiftCount);
+  const hoursBudgetMin = w.budget.hoursBudget ? Number(w.budget.hoursBudget.times(60).toFixed(0)) : null;
+  return {
+    week: w, canSales, days, salesDaysCount: salesDays.length,
+    totals: {
+      plannedMinutes, realMinutes, validatedShifts: days.reduce((n, d) => n + d.validatedCount, 0), shifts: days.reduce((n, d) => n + d.shiftCount, 0), allValidated,
+      plannedCost, realCost, salesHt, meals: w.rows.reduce((n, r) => n + r.meals, 0),
+      productivity: productivity(salesHt, allValidated ? realMinutes : plannedMinutes), costPct: costPct(allValidated ? realCost : plannedCost, salesHt),
+    },
+    forecast: {
+      salesHt: w.budget.salesForecastHt, hoursMinutes: hoursBudgetMin,
+      productivity: productivity(w.budget.salesForecastHt, hoursBudgetMin ?? plannedMinutes), costPct: costPct(plannedCost, w.budget.salesForecastHt),
+    },
+  };
 }

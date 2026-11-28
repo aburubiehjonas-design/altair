@@ -3,14 +3,14 @@ import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getWeek } from "@/lib/services/planning";
-import { formatEUR, Money } from "@/lib/finance";
+import { weekPerformance } from "@/lib/services/planning";
+import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate, span, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, ShiftEditor, WeekActions } from "./editors";
+import { AbsenceEditor, BudgetForm, ShiftEditor, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
 
 export const metadata: Metadata = { title: "Planning" };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -24,12 +24,13 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Planning" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
   const today = todayParis();
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
-  const vue = sp.vue === "jour" ? "jour" : "semaine";
+  const vue = sp.vue === "jour" ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
-  const w = await getWeek(s.ctx, est.id, monday);
+  const perf = await weekPerformance(s.ctx, est.id, monday);
+  const w = perf.week;
   const canManage = hasPermission(s.ctx.role, "team.manage");
   const base = `/planning?e=${est.id}`;
-  const weekHref = (m: string) => `${base}&semaine=${m}${vue === "jour" ? `&vue=jour&jour=${addDays(m, (Date.parse(jour) - Date.parse(monday)) / 86_400_000)}` : ""}`;
+  const weekHref = (m: string) => `${base}&semaine=${m}${vue === "jour" ? `&vue=jour&jour=${addDays(m, (Date.parse(jour) - Date.parse(monday)) / 86_400_000)}` : vue === "heures" ? "&vue=heures" : ""}`;
   const c = { establishmentId: est.id, vue };
   const employees = w.rows.filter((r) => !r.employee.archivedAt).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
   const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
@@ -39,7 +40,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
   const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
   const editDate = isDate(sp.date) ? sp.date : jour;
-  const closeHref = vue === "jour" ? `${base}&semaine=${monday}&vue=jour&jour=${jour}` : `${base}&semaine=${monday}`;
+  const closeHref = vue === "jour" ? `${base}&semaine=${monday}&vue=jour&jour=${jour}` : vue === "heures" ? `${base}&semaine=${monday}&vue=heures` : `${base}&semaine=${monday}`;
   const panel = canManage && (editShift || addFor || absFor) ? (
     <Card className="mb-6 max-w-3xl">
       <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>}>
@@ -49,8 +50,11 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <AbsenceEditor c={c} employee={{ id: absFor.employee.id, name: absFor.employee.firstName }} date={editDate}
           existing={absFor.absences.filter((a) => a.date === editDate).map((a) => ({ id: a.id, label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}` }))} />
       ) : (
-        <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
-          defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+        <>
+          <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
+            defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+          {editShift && editShift.employeeId && editShift.date <= today && <div className="mt-4"><ValidationForm c={c} shift={{ ...editShift, validated: !!editShift.validatedAt }} /></div>}
+        </>
       )}
     </Card>
   ) : null;
@@ -62,7 +66,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const chip = (x: (typeof allShifts)[number]) => (
     <Link key={x.id} href={canManage ? `${base}&semaine=${monday}&shift=${x.id}${vue === "jour" ? `&vue=jour&jour=${jour}` : ""}` : "#"}
       className={cn("block rounded-md border px-1.5 py-1 text-[11px] leading-tight", x.tag && /ferm/i.test(x.tag) ? "border-accent/50 bg-accent/10" : "border-border bg-surface-2", canManage && "hover:border-accent")}>
-      <span className="num font-medium">{x.startTime}–{x.endTime}</span>
+      <span className="num font-medium">{x.startTime}–{x.endTime}</span>{x.validatedAt && <span className={x.noShow ? "ml-1 text-danger" : "ml-1 text-success"} title={x.noShow ? "Absent" : `Validé : ${x.actualStart}–${x.actualEnd}`}>{x.noShow ? "absent" : "✓"}</span>}
       {x.tag && <span className="block text-muted">{x.tag}</span>}
     </Link>
   );
@@ -86,6 +90,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <div className="flex gap-1 rounded-lg border border-border p-0.5 text-sm">
           <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "semaine" ? "bg-surface-2 font-medium" : "text-muted")}>Semaine</Link>
           <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "jour" ? "bg-surface-2 font-medium" : "text-muted")}>Jour</Link>
+          <Link href={`${base}&semaine=${monday}&vue=heures`} aria-current={vue === "heures" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "heures" ? "bg-surface-2 font-medium" : "text-muted")}>Heures et budget</Link>
         </div>
       </div>
 
@@ -132,8 +137,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </Card>
-      ) : (
+      ) : vue === "jour" ? (
         <DayView />
+      ) : (
+        <HoursView />
       )}
 
       {w.alerts.length > 0 && (
@@ -258,6 +265,83 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           </div>
         )}
       </Card>
+    );
+  }
+
+  function HoursView() {
+    const eur = (d: D | null) => (d ? formatEUR(Money.of(d.toFixed(2))) : "Donnée manquante");
+    const pct = (d: D | null) => (d ? `${d.toString().replace(".", ",")} %` : "Donnée manquante");
+    const eph = (d: D | null) => (d ? `${formatEUR(Money.of(d.toFixed(2)))}/h` : "Donnée manquante");
+    const t = perf.totals, f = perf.forecast;
+    const missingSales = perf.canSales ? "Aucune vente importée" : "Ventes non visibles avec votre rôle";
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-4 md:grid-cols-4">
+          {[
+            { label: "Chiffre d'affaires HT", prev: f.salesHt ? eur(f.salesHt) : "Non saisi", real: t.salesHt ? eur(t.salesHt) : missingSales, hint: perf.salesDaysCount ? `${perf.salesDaysCount} jour(s) importé(s)` : "" },
+            { label: "Heures", prev: f.hoursMinutes !== null ? fmtHours(f.hoursMinutes) : "Non saisi", real: `${fmtHours(t.allValidated ? t.realMinutes : t.plannedMinutes)}`, hint: t.allValidated ? "réelles (tout est validé)" : `planifiées · ${t.validatedShifts}/${t.shifts} shift(s) validé(s)` },
+            { label: "Productivité (CA HT / heure)", prev: f.productivity ? eph(f.productivity) : "Donnée manquante", real: eph(t.productivity), hint: "" },
+            { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)}` },
+          ].map((k) => (
+            <Card key={k.label}>
+              <p className="text-[11px] uppercase tracking-wider text-muted">{k.label}</p>
+              <p className="num mt-1 text-xl font-semibold">{k.real}</p>
+              <p className="num text-xs text-muted">Prévu : {k.prev}</p>
+              {k.hint && <p className="mt-1 text-[11px] text-muted">{k.hint}</p>}
+            </Card>
+          ))}
+        </div>
+        {canManage && (
+          <Card>
+            <CardTitle hint="Sert à comparer le prévu au réel ; le CA réel vient des ventes importées">Budget de la semaine</CardTitle>
+            <BudgetForm c={c} week={monday} salesForecastHt={w.budget.salesForecastHt ? w.budget.salesForecastHt.toFixed(2).replace(".", ",") : ""} hoursBudget={w.budget.hoursBudget ? w.budget.hoursBudget.toString().replace(".", ",") : ""} />
+          </Card>
+        )}
+        <Card className="overflow-x-auto">
+          <CardTitle hint="Coût brut estimé = heures × taux horaire du contrat, hors charges, majorations et primes. Estimation de gestion, pas la paie.">Jour par jour</CardTitle>
+          <table className="w-full min-w-[860px] border-collapse text-sm [&_td]:border-b [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
+            <thead><tr><th>Jour</th><th className="text-right">Planifié</th><th className="text-right">Réel</th><th>Validation</th><th className="text-right">CA HT</th><th className="text-right">Coût brut</th><th className="text-right">€ / h</th><th className="text-right">% du CA</th></tr></thead>
+            <tbody>
+              {perf.days.map((d, i) => {
+                const pending = d.shiftCount - d.validatedCount;
+                return (
+                  <tr key={d.date}>
+                    <td>{DAY_LABELS[i]} {shortDate(d.date)}</td>
+                    <td className="num text-right">{fmtHours(d.plannedMinutes)}</td>
+                    <td className="num text-right">{d.realMinutes !== null ? fmtHours(d.realMinutes) : "—"}</td>
+                    <td className="text-xs">{!d.shiftCount ? <span className="text-muted">Aucun shift</span> : d.allValidated ? <span className="text-success">Tout validé</span>
+                      : d.date > today ? <span className="text-muted">À venir</span>
+                      : canManage ? <ValidateDayButton c={c} date={d.date} pending={pending} /> : <span className="text-warning">{pending} à valider</span>}</td>
+                    <td className="num text-right">{d.salesHt ? eur(d.salesHt) : <span className="text-muted">Donnée manquante</span>}</td>
+                    <td className="num text-right">{eur(d.allValidated ? d.realCost : d.plannedCost)}</td>
+                    <td className="num text-right">{d.productivity ? eph(d.productivity) : "—"}</td>
+                    <td className="num text-right">{d.costPct ? pct(d.costPct) : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Card>
+        <Card className="overflow-x-auto">
+          <CardTitle>Par salarié</CardTitle>
+          <table className="w-full min-w-[720px] border-collapse text-sm [&_td]:border-b [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
+            <thead><tr><th>Salarié</th><th className="text-right">Contrat</th><th className="text-right">Planifié</th><th className="text-right">Réel validé</th><th className="text-right">Shifts validés</th><th className="text-right">Repas</th><th className="text-right">Coût brut estimé</th></tr></thead>
+            <tbody>
+              {w.rows.map((r) => (
+                <tr key={r.employee.id}>
+                  <td>{r.employee.firstName} {r.employee.lastName}<span className="ml-1 text-[11px] text-muted">{r.employee.team}</span></td>
+                  <td className="num text-right">{r.contractMinutes !== null ? fmtHours(r.contractMinutes) : "—"}</td>
+                  <td className="num text-right">{fmtHours(r.minutes)}</td>
+                  <td className="num text-right">{r.validated ? fmtHours(r.realMinutes) : "—"}</td>
+                  <td className="num text-right">{r.validated}/{r.shifts.length}</td>
+                  <td className="num text-right">{r.meals || "—"}</td>
+                  <td className="num text-right">{r.cost ? eur(r.cost) : "Donnée manquante"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </div>
     );
   }
 }

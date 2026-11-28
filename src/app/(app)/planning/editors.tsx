@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { deleteShiftAction, duplicateWeekAction, publishWeekAction, removeAbsenceAction, saveShiftAction, setAbsenceAction, type ActionState } from "./actions";
+import { deleteShiftAction, duplicateWeekAction, publishWeekAction, removeAbsenceAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_TAGS } from "@/lib/team/planning";
 
@@ -114,5 +114,61 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
       </div>
       <Msg s={ds.message ? ds : ps} />
     </div>
+  );
+}
+
+export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; meals: number; noShow: boolean; validated: boolean } }) {
+  const [s, a, p] = useActionState(validateShiftAction, init);
+  const [us, ua, up] = useActionState(unvalidateShiftAction, init);
+  return (
+    <div className="space-y-3 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
+      <form action={a} className="space-y-3">
+        <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div><Label htmlFor="va-start">Arrivée</Label><Input id="va-start" name="actualStart" type="time" defaultValue={shift.actualStart ?? shift.startTime} /></div>
+          <div><Label htmlFor="va-end">Départ</Label><Input id="va-end" name="actualEnd" type="time" defaultValue={shift.actualEnd ?? shift.endTime} /></div>
+          <div><Label htmlFor="va-break">Pause (min)</Label><Input id="va-break" name="actualBreakMinutes" inputMode="numeric" defaultValue={String(shift.actualBreakMinutes ?? shift.breakMinutes)} /></div>
+          <div><Label htmlFor="va-meals">Repas pris</Label><Select id="va-meals" name="meals" defaultValue={String(shift.meals)}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n}</option>)}</Select></div>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="noShow" defaultChecked={shift.noShow} /> N&apos;est pas venu(e)</label>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" disabled={p}>{shift.validated ? "Mettre à jour la validation" : "Valider le shift"}</Button>
+        </div>
+        <Msg s={s} />
+      </form>
+      {shift.validated && (
+        <form action={ua}><Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><Button type="submit" size="sm" variant="ghost" disabled={up}>Annuler la validation</Button><Msg s={us} /></form>
+      )}
+    </div>
+  );
+}
+
+export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; pending: number }) {
+  const [s, a, p] = useActionState(validateDayAction, init);
+  return (
+    <form action={a} className="space-y-1">
+      <Hidden c={c} /><input type="hidden" name="date" value={date} />
+      <div className="flex items-center gap-1">
+        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-[11px]"><option value="0">0 repas</option><option value="1">1 repas</option><option value="2">2 repas</option></Select>
+        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-[11px]">Valider {pending} shift(s)</Button>
+      </div>
+      {s.message && <p className={s.status === "success" ? "text-[11px] text-success" : "text-[11px] text-danger"}>{s.message}</p>}
+    </form>
+  );
+}
+
+export function BudgetForm({ c, week, salesForecastHt, hoursBudget }: { c: Ctx; week: string; salesForecastHt: string; hoursBudget: string }) {
+  const [s, a, p] = useActionState(setBudgetAction, init);
+  return (
+    <form action={a} className="space-y-2">
+      <Hidden c={c} /><input type="hidden" name="week" value={week} />
+      <div className="flex flex-wrap items-end gap-2">
+        <div><Label htmlFor="bu-sales">CA HT prévu (€)</Label><Input id="bu-sales" name="salesForecastHt" inputMode="decimal" defaultValue={salesForecastHt} className="h-9 w-36" /></div>
+        <div><Label htmlFor="bu-hours">Heures prévues</Label><Input id="bu-hours" name="hoursBudget" inputMode="decimal" defaultValue={hoursBudget} className="h-9 w-28" /></div>
+        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-9">Enregistrer le budget</Button>
+      </div>
+      <Msg s={s} />
+    </form>
   );
 }

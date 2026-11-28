@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.15.0",
+    date: "2026-11-28",
+    title: "Heures réelles et budget",
+    highlights: [
+      { text: "Validez chaque shift passé avec les heures réelles (arrivée, départ, pause), les repas pris sur place, ou « n'est pas venu(e) ». Un ✓ apparaît sur le planning. Une journée entière se valide aussi en un clic, telle que prévue.", href: "/planning" },
+      { text: "Nouvel onglet « Heures et budget » : chiffre d'affaires HT de vos ventes importées, heures, productivité (CA par heure travaillée) et coût brut en % du CA, jour par jour et sur la semaine." },
+      { text: "Saisissez le CA prévu et les heures prévues de la semaine pour comparer le prévu au réel." },
+      { text: "Le coût affiché est une estimation de gestion (heures × taux du contrat, hors charges) : la paie reste celle de votre cabinet." },
+    ],
+  },
+  {
     version: "0.14.0",
     date: "2026-11-28",
     title: "Planning de l'équipe",

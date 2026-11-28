@@ -385,7 +385,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 24/11` }).click();
   await p.fill("#sh-start", "08:00"); await p.fill("#sh-end", "12:00");
   await p.click("button:has-text('Ajouter le shift')");
-  await p.getByText(/Repos de 8h30 avant le 24\/11/).waitFor();
+  await p.getByText(`${first} Testeur : Repos de 8h30 avant le 24/11 : 11 h minimum`).waitFor();
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
   await row.getByRole("link", { name: "Repos" }).nth(2).click();
   await p.click("button:has-text('Poser pour')");
@@ -398,6 +398,20 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByRole("link", { name: "Lun 23/11" }).click();
   await p.getByText("Qui travaille le lundi 23/11").waitFor();
   await shot(p, "24-planning-jour");
+  // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
+  await p.getByRole("link", { name: "Semaine", exact: true }).click();
+  await row.getByRole("link", { name: /10:00–23:30/ }).click();
+  await p.fill("#va-end", "23:45");
+  await p.click("button:has-text('Valider le shift')");
+  await row.getByText("✓").waitFor();
+  await p.getByRole("link", { name: "Heures et budget" }).click();
+  await p.fill("#bu-sales", "12 000");
+  await p.fill("#bu-hours", "180");
+  await p.click("button:has-text('Enregistrer le budget')");
+  await p.getByText("Budget de la semaine enregistré.").waitFor();
+  await p.getByText("Prévu : 12 000,00 €").waitFor();
+  await p.getByText("Par salarié").waitFor();
+  await shot(p, "25-heures-budget");
 });
 
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {
