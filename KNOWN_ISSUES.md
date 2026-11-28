@@ -25,4 +25,6 @@
 | K-021 | Info | Factures d'achat saisies à la main : pas encore d'OCR ni de rapprochement Pennylane | Lots 7–8 |
 | K-022 | Info | Coût des fiches techniques au dernier prix d'achat, tous établissements confondus (pas de prix moyen pondéré ni de prix par établissement) | ADR-024 |
 | K-023 | Info | Pas encore de stock théorique (ventes × fiches), de DLC, de sous-recettes ni de menu engineering | Suite du lot 3 après import des ventes par plat |
-| K-024 | Info | Seuls les articles suivis dans les factures d'achat (case « Suivi prix ») peuvent être inventoriés ou utilisés en fiche | Cocher « Suivi prix » à la saisie |
+| ~~K-024~~ | Résolu 28/11 | Les produits peuvent être créés sans facture (v0.7.0) | — |
+| K-025 | Moyenne | Le stock en continu ne déduit pas encore les ventes (consommation théorique par plat) : entre deux inventaires, il ne baisse qu'avec les pertes | Ventes par plat (import caisse) + fiches techniques, étape ultérieure |
+| K-026 | Info | Un produit non compté lors du dernier inventaire est considéré à 0 | Compter tous les produits stockés lors de chaque inventaire |

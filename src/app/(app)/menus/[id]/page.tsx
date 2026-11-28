@@ -57,7 +57,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
                     <tr key={l.line.id}>
                       <td>{l.name}</td>
                       <td className="num text-right">{formatQuantity(l.line.quantity)} {l.line.unit}</td>
-                      <td className="num text-right">{l.price ? <span title={`${l.price.supplier}, facture du ${day(l.price.date)}`}>{formatUnitPrice(l.price.price)} / {l.itemUnit}</span> : <span className="text-warning">Donnée manquante</span>}</td>
+                      <td className="num text-right">{l.price ? <span title={l.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${l.price.supplier}, facture du ${day(l.price.date)}`}>{formatUnitPrice(l.price.price)} / {l.itemUnit}{l.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-warning">Donnée manquante</span>}</td>
                       <td className="num text-right">{cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}</td>
                     </tr>
                   ))}

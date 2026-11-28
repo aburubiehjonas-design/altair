@@ -20,9 +20,13 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-
 const qtyStr = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
-/** Dernier prix unitaire HT d'achat par article, à une date donnée, sur les établissements indiqués. */
+export type PriceSource = "facture" | "catalogue";
+/**
+ * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
+ * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
+ */
 export async function lastPrices(ctx: AccessContext, establishmentIds: string[], asOf: string | null, itemIds?: string[], dbx: DB = defaultDb) {
-  const out = new Map<string, { price: string; date: string; supplier: string }>();
+  const out = new Map<string, { price: string; date: string; supplier: string; source: PriceSource }>();
   if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
   const rows = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name })
     .from(schema.purchaseInvoiceLines)
@@ -35,7 +39,15 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
       itemIds ? inArray(schema.purchaseInvoiceLines.itemId, itemIds) : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
     ))
     .orderBy(desc(schema.purchaseInvoices.invoiceDate), desc(schema.purchaseInvoiceLines.createdAt));
-  for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier });
+  for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "facture" });
+  const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name })
+    .from(schema.purchaseItems).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
+    .where(and(
+      eq(schema.purchaseItems.organizationId, ctx.organizationId), sql`${schema.purchaseItems.catalogPriceHt} IS NOT NULL`,
+      asOf ? sql`coalesce(${schema.purchaseItems.catalogPriceDate}, '0001-01-01') <= ${asOf}` : undefined,
+      itemIds ? inArray(schema.purchaseItems.id, itemIds) : undefined,
+    ));
+  for (const c of catalog) if (!out.has(c.id)) out.set(c.id, { price: c.price!, date: c.date ?? "", supplier: c.supplier ?? "Prix catalogue", source: "catalogue" });
   return out;
 }
 
@@ -45,6 +57,7 @@ async function accessibleEstablishmentIds(ctx: AccessContext, dbx: DB) {
 
 /** Articles actifs de l'organisation (base des inventaires et des fiches techniques). */
 export async function listItems(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
   return dbx.select().from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
     .orderBy(asc(schema.purchaseItems.category), asc(sql`lower(${schema.purchaseItems.name})`));

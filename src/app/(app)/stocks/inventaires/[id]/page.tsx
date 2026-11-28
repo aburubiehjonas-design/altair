@@ -6,8 +6,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getInventory, lastPrices, listItems } from "@/lib/services/stock";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { CountForm } from "../forms";
-import { deleteDraftAction } from "../actions";
+import { CountForm } from "../../forms";
+import { deleteDraftAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Inventaire" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -31,7 +31,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader eyebrow="Inventaire" title={`${data.establishmentName} · ${day(inv.countDate)}`} description={inv.label ?? undefined}
-        actions={<div className="flex items-center gap-3">{draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}<Link href="/stocks" className="text-sm text-muted hover:text-fg">← Stocks</Link></div>} />
+        actions={<div className="flex items-center gap-3">{draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}<Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">← Inventaires</Link></div>} />
       {draft && canManage ? (
         <Card>
           <CardTitle hint="Saisissez les quantités réellement présentes ce jour-là.">Comptage</CardTitle>

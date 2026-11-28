@@ -1,93 +1,95 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { consumptionBetween, listInventories, StockError } from "@/lib/services/stock";
-import { EXPENSE_CATEGORIES, Money, formatEUR } from "@/lib/finance";
+import { stockLevels, productVocabulary, type StockRow } from "@/lib/services/products";
+import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { NewInventoryForm } from "./forms";
 
-export const metadata: Metadata = { title: "Stocks" };
+export const metadata: Metadata = { title: "Stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+const STALE_DAYS = 90;
 
-export default async function StocksPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+const statusBadge = (r: StockRow) => ({
+  inconnu: <Badge>Inconnu</Badge>, rupture: <Badge tone="danger">Rupture</Badge>,
+  sous_minimum: <Badge tone="warning">Sous le minimum</Badge>, ok: <Badge tone="success">OK</Badge>,
+})[r.status];
+
+export default async function StockPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("stock.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp);
-  const inventories = await listInventories(s.ctx, scope.establishmentIds);
-  const validated = inventories.filter((i) => i.inv.status === "validated");
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishmentIds[0];
   const canManage = hasPermission(s.ctx.role, "stock.manage");
-  const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
-  const b = typeof sp.fin === "string" ? sp.fin : validated[0]?.inv.id;
-  let calc: Awaited<ReturnType<typeof consumptionBetween>> | null = null;
-  let calcError: string | null = null;
-  if (a && b && a !== b) {
-    try { calc = await consumptionBetween(s.ctx, a, b); } catch (e) { calcError = e instanceof StockError ? e.message : "Calcul impossible."; }
-  }
+  if (!est) return <><PageHeader eyebrow="ALTAIR Stocks" title="Stock" /><EmptyState title="Aucun établissement accessible" /></>;
+  const today = todayParis();
+  const [all, vocab] = await Promise.all([stockLevels(s.ctx, est), productVocabulary(s.ctx)]);
+  const q = one("q").trim().toLowerCase(), fam = one("famille"), zone = one("zone"), view = one("vue") || "tous";
+  const rows = all.filter((r) =>
+    (!q || r.item.name.toLowerCase().includes(q) || (r.item.supplierRef ?? "").toLowerCase().includes(q))
+    && (!fam || r.item.family === fam) && (!zone || r.item.storageZone === zone)
+    && (view === "tous" || (view === "alertes" && (r.status === "rupture" || r.status === "sous_minimum"))
+      || (view === "sans-mouvement" && (!r.lastMovement || daysBetween(r.lastMovement, today) > STALE_DAYS))));
+  const known = all.filter((r) => r.quantity !== null);
+  const totalValue = Money.sum(known.map((r) => r.value ?? Money.zero()));
+  const alerts = all.filter((r) => r.status === "rupture" || r.status === "sous_minimum").length;
+  const noInventory = all.length > 0 && !known.length;
+  const exportQs = new URLSearchParams({ e: est }).toString();
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Stocks" title="Stocks et inventaires"
-        description="Inventaires physiques valorisés au dernier prix d'achat, et consommation réelle entre deux inventaires : stock initial + achats − stock final." />
-      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <Card>
-          <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>
-          {validated.length < 2 ? (
-            <EmptyState title="Deux inventaires validés sont nécessaires">Comptez votre stock aujourd&apos;hui, puis à nouveau en fin de période : ALTAIR calcule ce que vous avez réellement consommé.</EmptyState>
-          ) : (
-            <>
-              <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-                {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
-                <div><label htmlFor="c-a" className="mb-1 block text-[11px] text-muted">Inventaire initial</label><Select id="c-a" name="debut" defaultValue={a} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
-                <div><label htmlFor="c-b" className="mb-1 block text-[11px] text-muted">Inventaire final</label><Select id="c-b" name="fin" defaultValue={b} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
-                <button className={buttonClass("secondary", "sm") + " h-9"}>Calculer</button>
-              </form>
-              {calcError && <Alert tone="warning" title={calcError} />}
-              {calc && (
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead><tr><th>Catégorie</th><th className="text-right">Stock initial</th><th className="text-right">+ Achats</th><th className="text-right">− Stock final</th><th className="text-right">= Consommation</th></tr></thead>
-                    <tbody>
-                      {calc.byCategory.map((c) => <tr key={c.category}><td>{catLabel(c.category)}</td><td className="num text-right">{formatEUR(c.opening)}</td><td className="num text-right">{formatEUR(c.purchases)}</td><td className="num text-right">{formatEUR(c.closing)}</td><td className="num text-right font-medium">{formatEUR(c.consumption)}</td></tr>)}
-                      <tr className="font-semibold"><td>Total</td><td className="num text-right">{formatEUR(calc.total.opening)}</td><td className="num text-right">{formatEUR(calc.total.purchases)}</td><td className="num text-right">{formatEUR(calc.total.closing)}</td><td className="num text-right">{formatEUR(calc.total.consumption)}</td></tr>
-                    </tbody>
-                  </table>
-                  <p className="mt-3 text-[11px] text-muted">Du {day(calc.opening.inv.countDate)} au {day(calc.closing.inv.countDate)} · achats datés après l&apos;inventaire initial et jusqu&apos;au final inclus · statut : estimation de gestion (non validée par la comptabilité).</p>
-                  {calc.total.consumption.isNegative() && <div className="mt-3"><Alert tone="warning" title="Consommation négative">Le stock final dépasse le stock initial plus les achats : une facture manque probablement, ou un comptage est erroné.</Alert></div>}
-                </div>
-              )}
-            </>
-          )}
-        </Card>
-        {canManage && (
-          <Card>
-            <CardTitle>Nouvel inventaire</CardTitle>
-            {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
-              <NewInventoryForm establishments={scope.establishments} defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, countDate: todayParis() }} />
-            )}
-          </Card>
-        )}
+      <PageHeader eyebrow="ALTAIR Stocks" title="Stock"
+        description="Stock en continu : dernier inventaire validé + achats − pertes. Les seuils déclenchent les alertes et les quantités à commander."
+        actions={<div className="flex flex-wrap gap-2">
+          <a href={`/stocks/export?${exportQs}`} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Exporter</a>
+          {canManage && <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau produit</Link>}
+        </div>} />
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-1 text-2xl font-semibold">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Au dernier prix connu · estimation de gestion</p></Card>
+        <Card><p className="text-xs text-muted">Produits en alerte</p><p className="num mt-1 text-2xl font-semibold">{known.length ? alerts : "—"}</p><p className="mt-1 text-[11px] text-muted">Rupture ou sous le minimum</p></Card>
+        <Card><p className="text-xs text-muted">Produits suivis</p><p className="num mt-1 text-2xl font-semibold">{all.length}</p><p className="mt-1 text-[11px] text-muted">Actifs</p></Card>
       </div>
-      <Card className="mt-6">
-        <CardTitle hint={`${inventories.length} inventaire(s)`}>Historique des inventaires</CardTitle>
-        {!inventories.length ? <EmptyState title="Aucun inventaire">Les articles proposés au comptage sont ceux suivis dans vos factures d&apos;achat.</EmptyState> : (
+      <Card>
+        <form method="get" className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]" aria-label="Filtrer le stock">
+          <div><label htmlFor="s-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="s-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          <div><label htmlFor="s-q" className="mb-1 block text-[11px] text-muted">Rechercher</label><Input id="s-q" name="q" defaultValue={one("q")} className="h-9 text-[13px]" placeholder="Nom ou référence" /></div>
+          <div><label htmlFor="s-f" className="mb-1 block text-[11px] text-muted">Famille</label><Select id="s-f" name="famille" defaultValue={fam} className="h-9 text-[13px]"><option value="">Toutes</option>{vocab.families.map((f) => <option key={f}>{f}</option>)}</Select></div>
+          <div><label htmlFor="s-z" className="mb-1 block text-[11px] text-muted">Zone</label><Select id="s-z" name="zone" defaultValue={zone} className="h-9 text-[13px]"><option value="">Toutes</option>{vocab.zones.map((z) => <option key={z}>{z}</option>)}</Select></div>
+          <div><label htmlFor="s-v" className="mb-1 block text-[11px] text-muted">Afficher</label><Select id="s-v" name="vue" defaultValue={view} className="h-9 text-[13px]"><option value="tous">Tous les produits</option><option value="alertes">En alerte</option><option value="sans-mouvement">Sans mouvement ({STALE_DAYS} j)</option></Select></div>
+          <div className="flex items-end"><button className={buttonClass("secondary", "sm") + " h-9 w-full"}>Filtrer</button></div>
+        </form>
+        {noInventory && <p className="mb-4 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-info">Aucun inventaire validé pour cet établissement : le stock part d&apos;un premier comptage. <Link href="/stocks/inventaires" className="underline">Faire un inventaire</Link></p>}
+        {!all.length ? (
+          <EmptyState title="Aucun produit" action={canManage ? <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm")}>Créer un produit</Link> : undefined}>
+            Créez vos produits ici, ou ils seront ajoutés automatiquement depuis vos factures d&apos;achat (case « Suivi prix »).
+          </EmptyState>
+        ) : !rows.length ? <p className="py-6 text-center text-sm text-muted">Aucun produit ne correspond aux filtres.</p> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Date</th><th>Établissement</th><th>Statut</th><th className="text-right">Articles</th><th className="text-right">Valeur HT</th></tr></thead>
+              <thead><tr><th>Produit</th><th className="text-right">En stock</th><th className="text-right">Minimum</th><th className="text-right">Cible</th><th className="text-right">À commander</th><th className="text-right">Dernier prix HT</th><th className="text-right">Valeur HT</th><th>État</th></tr></thead>
               <tbody>
-                {inventories.map(({ inv, establishmentName, lines }) => (
-                  <tr key={inv.id}>
-                    <td><Link href={`/stocks/${inv.id}`} className="font-medium hover:text-accent">{day(inv.countDate)}</Link>{inv.label && <p className="text-xs text-muted">{inv.label}</p>}</td>
-                    <td className="text-xs">{establishmentName}</td>
-                    <td>{inv.status === "validated" ? <Badge tone="success">Validé</Badge> : <Badge tone="warning">Brouillon</Badge>}</td>
-                    <td className="num text-right">{lines}</td>
-                    <td className="num text-right">{inv.totalValue ? formatEUR(Money.of(inv.totalValue)) : "—"}</td>
+                {rows.map((r) => (
+                  <tr key={r.item.id}>
+                    <td>
+                      <Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link>
+                      <div className="mt-0.5 flex flex-wrap gap-1">{r.item.family && <Badge>{r.item.family}</Badge>}{r.item.storageZone && <span className="text-[11px] text-muted">{r.item.storageZone}</span>}</div>
+                    </td>
+                    <td className="num text-right font-medium">{r.quantity === null ? <span className="text-xs font-normal text-muted">Donnée manquante</span> : `${formatQuantity(r.quantity)} ${r.item.unit}`}</td>
+                    <td className="num text-right text-muted">{r.minStock ? formatQuantity(r.minStock) : "—"}</td>
+                    <td className="num text-right text-muted">{r.targetStock ? formatQuantity(r.targetStock) : "—"}</td>
+                    <td className="num text-right">{r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}</td>
+                    <td className="num text-right">{r.price ? <span title={r.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${r.price.supplier}, facture du ${day(r.price.date)}`}>{formatUnitPrice(r.price.price)}{r.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-xs text-muted">Donnée manquante</span>}</td>
+                    <td className="num text-right">{r.value ? formatEUR(r.value) : "—"}</td>
+                    <td>{statusBadge(r)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p className="mt-3 text-[11px] text-muted">{rows.length} produit{rows.length > 1 ? "s" : ""} · stock au {day(today)} · « cat. » = prix catalogue saisi sur la fiche, faute de facture.</p>
           </div>
         )}
       </Card>

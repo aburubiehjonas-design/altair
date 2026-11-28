@@ -27,3 +27,5 @@
 | ADR-023 | 28/11/2026 | Les achats alimentent le résultat estimé à la date de facture | Meilleure estimation disponible avant le suivi des stocks (K-019) | Oui |
 | ADR-024 | 28/11/2026 | Inventaires et fiches techniques valorisés au dernier prix d'achat (pas de CMUP ni de FIFO) | Simple, compréhensible en cuisine, suffisant pour un établissement ; la valeur est figée à la validation | Oui (CMUP possible plus tard) |
 | ADR-025 | 28/11/2026 | Les ingrédients des fiches sont les articles achetés (pas de référentiel produits séparé) | Le coût vient directement des factures, sans double saisie | Oui |
+| ADR-026 | 28/11/2026 | Stock en continu calculé à la lecture (inventaire + factures − pertes), sans table de mouvements | Une seule source de vérité par fait (factures, pertes, inventaires), aucun double enregistrement à resynchroniser | Oui (table de mouvements si transferts ou ventes par plat) |
+| ADR-027 | 28/11/2026 | Prix catalogue sur la fiche produit, utilisé seulement à défaut de facture | Le porteur saisit ses prix avant d'avoir des factures ; la facture reste prioritaire et la source est affichée | Oui |

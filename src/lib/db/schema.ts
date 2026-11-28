@@ -268,10 +268,24 @@ export const purchaseItems = pgTable("purchase_items", {
   name: text("name").notNull(),
   unit: text("unit").notNull(),
   category: text("category").notNull(),
+  /** Famille libre (ex. Fruits, Bière) et zone de stockage (ex. Chambre froide). */
+  family: text("family"),
+  storageZone: text("storage_zone"),
+  /** Conditionnement d'achat : libellé (Colis, Carton…) et nombre d'unités de stock qu'il contient. */
+  packLabel: text("pack_label"),
+  packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  defaultSupplierId: uuid("default_supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  supplierRef: text("supplier_ref"),
+  /** Prix catalogue HT par unité de stock, saisi à la main ; utilisé seulement en l'absence de facture. */
+  catalogPriceHt: numeric("catalog_price_ht", { precision: 19, scale: 6 }),
+  catalogPriceDate: date("catalog_price_date"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   index("purchase_items_org_idx").on(t.organizationId),
+  check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+  check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
 ]);
 
@@ -394,3 +408,42 @@ export const recipeLines = pgTable("recipe_lines", {
   unit: text("unit").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("recipe_lines_recipe_idx").on(t.recipeId), check("recipe_lines_qty_ck", sql`${t.quantity} > 0`)]);
+
+/* ──────────────── Stock en continu et pertes (lot 3 bis, étape 1) ──────────────── */
+
+/** Seuils de stock d'un produit pour un établissement (en unité de stock). */
+export const itemStockSettings = pgTable("item_stock_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  minStock: numeric("min_stock", { precision: 19, scale: 4 }),
+  targetStock: numeric("target_stock", { precision: 19, scale: 4 }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("item_stock_settings_uq").on(t.establishmentId, t.itemId),
+  check("item_stock_settings_ck", sql`(${t.minStock} IS NULL OR ${t.minStock} >= 0) AND (${t.targetStock} IS NULL OR ${t.targetStock} >= 0)`),
+]);
+
+/** Perte déclarée (casse, péremption…) : quantité en unité de stock, valorisée au dernier prix connu. Annulable, jamais modifiée. */
+export const stockLosses = pgTable("stock_losses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  lossDate: date("loss_date").notNull(),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  reason: text("reason").notNull(),
+  comment: text("comment"),
+  unitCost: numeric("unit_cost", { precision: 19, scale: 6 }),
+  value: money("value"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("stock_losses_est_idx").on(t.organizationId, t.establishmentId, t.lossDate),
+  check("stock_losses_qty_ck", sql`${t.quantity} > 0`),
+  check("stock_losses_reason_ck", sql`${t.reason} IN ('peremption', 'casse', 'erreur_production', 'retour_client', 'repas_personnel', 'offert', 'vol', 'autre')`),
+]);
