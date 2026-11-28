@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.16.0",
+    date: "2026-11-28",
+    title: "Contrats et attestations en PDF",
+    highlights: [
+      { text: "Renseignez une fois les mentions de l'employeur (représentant, SIRET, code APE, URSSAF, caisses, médecine du travail) dans « Mentions employeur ».", href: "/equipe/employeur" },
+      { text: "Sur chaque fiche salarié, onglet « Documents » : le contrat de travail (CDI, CDD, extra, saisonnier), chaque avenant, l'attestation employeur et, après le départ, le certificat de travail sont générés automatiquement en PDF, à voir ou télécharger." },
+      { text: "S'il manque une information (adresse, date de naissance, salaire…), ALTAIR la liste au lieu de produire un document incomplet." },
+      { text: "Faites relire une fois ces modèles par votre expert-comptable. L'attestation pour France Travail reste celle transmise par la DSN de votre cabinet." },
+    ],
+  },
+  {
     version: "0.15.0",
     date: "2026-11-28",
     title: "Heures réelles et budget",

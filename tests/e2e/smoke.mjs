@@ -343,6 +343,10 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#e-firstName", first);
   await p.fill("#e-birthName", "Testeur");
   await p.fill("#e-ss", "2 90 02 2A 004 011 19");
+  await p.fill("#e-birthDate", "1990-02-15");
+  await p.fill("#e-addressLine", "2 avenue Fictive");
+  await p.fill("#e-postalCode", "75000");
+  await p.fill("#e-city", "Paris");
   await p.fill("#c_k-position", "Commis de cuisine");
   await p.fill("#c_k-startDate", "2026-01-05");
   await p.fill("#c_k-weeklyHours", "39");
@@ -412,6 +416,32 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByText("Prévu : 12 000,00 €").waitFor();
   await p.getByText("Par salarié").waitFor();
   await shot(p, "25-heures-budget");
+});
+
+await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/equipe/employeur");
+  await p.fill("#em-representativeName", "Direction Démo");
+  await p.fill("#em-representativeTitle", "Gérant");
+  await p.fill("#em-siret", "123 456 789 00011");
+  await p.fill("#em-addressLine", "1 rue de l'Exemple");
+  await p.fill("#em-postalCode", "75000");
+  await p.fill("#em-city", "Paris");
+  await p.click("button:has-text('Enregistrer')");
+  await p.getByText("Mentions employeur enregistrées.").waitFor();
+  await p.goto(BASE + "/equipe?q=" + first);
+  await p.getByRole("link", { name: `${first} Testeur` }).click();
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
+  await p.getByText("Attestation employeur", { exact: true }).waitFor();
+  await shot(p, "26-documents-rh");
+  const links = await p.getByRole("link", { name: "Voir le PDF" }).evaluateAll((els) => els.map((a) => a.getAttribute("href")));
+  assert.equal(links.length, 3, "contrat, avenant, attestation");
+  for (const href of links) {
+    const r = await p.request.get(BASE + href);
+    assert.equal(r.status(), 200);
+    assert.equal(r.headers()["content-type"], "application/pdf");
+    assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
+  }
 });
 
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {

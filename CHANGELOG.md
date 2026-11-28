@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.16.0] — 28/11/2026 — Lot 4, étape 4 : documents RH
+### Ajouté
+- **Documents RH générés en PDF** à la demande depuis la fiche salarié (onglet « Documents », `/equipe/[id]/document?type=…`) : contrat de travail (CDI, CDD avec motif, extra, saisonnier ; essai, durée, temps partiel, heures supplémentaires, rémunération, précarité, repas, protection sociale), avenant n° (liste des changements par rapport à la version précédente), attestation employeur, certificat de travail (mention de portabilité). Accords selon le genre.
+- Apprentissage, professionnalisation, stage et dirigeant refusés avec explication (Cerfa, convention de stage, pas de contrat).
+- **Mentions employeur** (`/equipe/employeur`) : représentant, siège, URSSAF, caisses, prévoyance, mutuelle, médecine du travail (`companies.hr_settings`), SIRET et code APE de l'établissement. Migration `0013_hr_documents`.
+- Génération refusée tant qu'une information requise manque, avec la liste et un lien pour la compléter ; audit `document.generate`.
+- `src/lib/documents/pdf.ts` : rendu PDF A4 par blocs (pdf-lib), coupure de page, pied de page numéroté.
+### Tests
+- 213 tests unitaires et d'intégration, 22 scénarios e2e (mentions employeur, contrat et avenant en PDF).
+
 ## [0.15.0] — 28/11/2026 — Lot 4, étape 3 : heures réelles et budget
 ### Ajouté
 - **Validation des shifts** : heures réelles (arrivée, départ, pause), repas pris (avantage en nature), « n'est pas venu(e) » ; annulation possible ; validation d'une journée passée « telle que prévue ». Jamais de validation d'un jour futur ni d'un shift à pourvoir. Audit `shift.validate`, `shift.unvalidate`, `planning.validate_day`.

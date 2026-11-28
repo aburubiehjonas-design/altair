@@ -1,0 +1,27 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { HrDocumentError, updateEmployer } from "@/lib/services/hr-documents";
+
+export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
+const FIELDS = ["representativeName", "representativeTitle", "siret", "apeCode", "addressLine", "postalCode", "city", "urssaf", "pensionFund", "welfareFund", "healthInsurer", "occupationalHealth"] as const;
+
+export async function updateEmployerAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try {
+    await updateEmployer(s.ctx, String(f.get("establishmentId") ?? ""), Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "")])));
+    revalidatePath("/equipe", "layout");
+    return { status: "success", message: "Mentions employeur enregistrées.", fieldErrors: {} };
+  } catch (e) {
+    if (e instanceof ZodError) {
+      const fieldErrors: Record<string, string> = {};
+      for (const i of e.issues) fieldErrors[i.path.join(".")] ??= i.message;
+      return { status: "error", message: Object.values(fieldErrors).join(" · "), fieldErrors };
+    }
+    if (e instanceof HrDocumentError || e instanceof PermissionDeniedError) return { status: "error", message: e.message, fieldErrors: {} };
+    console.error("[employeur]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  }
+}

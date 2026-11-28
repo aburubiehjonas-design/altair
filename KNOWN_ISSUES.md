@@ -43,4 +43,7 @@
 | K-039 | Info | Les alertes HCR sont une aide : pas de moyenne sur 12 semaines, pas de règles mineurs, veilleurs ou cadres au forfait | Compléter si besoin avec l'expert-comptable |
 | K-040 | Info | La publication du planning ne prévient pas encore les salariés | Étape 6 (e-mails via Gmail) |
 | K-041 | Info | Les heures réelles sont saisies par le responsable : pas encore de pointeuse (badge, QR, PIN) | Module Pointeuse (phase 4) |
+| K-043 | Info | Les documents RH sont générés à la demande et non archivés ; pas encore de signature électronique | Étape 6 (signature électronique, PDF scellé conservé) |
+| K-044 | Info | L'attestation pour France Travail n'est pas produite : elle est transmise par la DSN du cabinet de paie | Hors périmètre (DSN) |
+| K-045 | Info | Le contrat à temps partiel ne détaille pas la répartition des heures par jour : à compléter à la main si nécessaire avant signature | Modèles relus par l'expert-comptable |
 | K-042 | Info | Le CA par jour provient des ventes importées (date de service) ; un service après minuit est compté sur la date du ticket | Ventes Cashpad par service quand l'export réel sera disponible |

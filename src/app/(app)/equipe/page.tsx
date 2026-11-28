@@ -32,6 +32,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         description="Fiches salariés, contrats et avenants selon la convention HCR, registre unique du personnel. Le planning, les documents RH et la signature électronique arrivent dans les prochaines étapes."
         actions={<div className="flex flex-wrap gap-2">
           <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
+          {canManage && <Link href="/equipe/employeur" className={buttonClass("secondary", "sm") + " h-9"}>Mentions employeur</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau salarié</Link>}
         </div>} />
       <Card>

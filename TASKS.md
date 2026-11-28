@@ -52,7 +52,8 @@
 - [x] Lot 4 étape 1 : fiches salariés, contrats et avenants HCR, NIR/IBAN chiffrés, registre unique du personnel (v0.13.0)
 - [x] Lot 4 étape 2 (v0.14.0) : planning semaine/jour, étiquettes, repos et congés, dupliquer, publier, compteurs, alertes HCR (48 h, 11 h de repos)
 - [x] Lot 4 étape 3 (v0.15.0) : heures réelles et validation des shifts, budget vs réel, productivité, coût en % des ventes
-- [ ] Lot 4 étape 4 : contrats, avenants et attestation employeur générés en PDF (modèles à faire relire par l'expert-comptable)
+- [x] Lot 4 étape 4 (v0.16.0) : contrats, avenants, attestation employeur et certificat de travail générés en PDF
+- [ ] Faire relire les modèles de contrat par l'expert-comptable (porteur)
 - [ ] Lot 4 étape 5 : espace salarié (Mes shifts, profil, absences, documents) et messagerie d'équipe
 - [ ] Lot 4 étape 6 : envoi d'e-mails via Gmail (mot de passe d'application saisi dans ALTAIR) et signature électronique simple
 - [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)
