@@ -19,7 +19,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | OpenTable | 3 | 7 | Programme partenaire (à confirmer) | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
 | Digichef | 3 | 7 | Inconnue | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
 | SMS, téléphonie, signature | 3 | 6–7 | Prestataire à choisir | ? | — | — | Non choisi |
-| Fournisseurs IA | 2 | 9 | API fournisseurs via abstraction | D | Clés serveur | — | Non configuré |
+| IA : Claude (Anthropic) | 2 | 9 | Messages API (`@anthropic-ai/sdk` 1.14), modèle `claude-opus-5-5`, outils ALTAIR en lecture seule ; vérification de clé par la fiche du modèle | D | Clé API collée dans ALTAIR (chiffrée), plafond mensuel | Assistant désactivé | Documentation lue le 28/11/2026 (modèle, tarif 4 $/20 $ par million de jetons, repli automatique en cas de refus) ; aucun appel réel depuis la production tant que le porteur n'a pas ajouté de clé |
 
 ## Pennylane — à vérifier avec l'abonnement réel
 Lu le 28/11/2026 (pennylane.readme.io : generating-my-api-token, v2-scopes, using-cursor-based-pagination, rate-limiting-1, 2026-api-changes-guide) :

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.33.0] — 28/11/2026 — IA, étape 1 : assistant
+### Ajouté
+- **Assistant** (`/intelligence`) : conversations en français ; réponses appuyées sur quatre outils en lecture seule qui reprennent les moteurs d'ALTAIR avec les droits de la personne (rapport de gestion d'une période, alertes, réservations du jour, devis) ; sources affichées sous chaque réponse ; historique par personne, suppression.
+- Modèle Claude (`claude-opus-5-5`, effort moyen) par la Messages API (`@anthropic-ai/sdk`), repli automatique côté Anthropic en cas de refus ; consignes : aucun chiffre inventé, statut des données repris, estimation jamais présentée comme comptable, textes saisis traités comme des données.
+- **Réglages** (`/intelligence/reglages`, `connect.manage`) : clé Anthropic collée dans ALTAIR, chiffrée, vérifiée sans frais ; plafond mensuel en dollars ; coût estimé de chaque réponse au tarif public ; 60 questions par personne et par jour ; jamais relié pour l'organisation de démonstration.
+- Migration `0030_ai_assistant` : tables `ai_conversations` et `ai_messages` (outils utilisés, jetons, coût). Permission `ai.use` (direction, gérant, comptable).
+### Tests
+- Coût sans flottant ; intégration avec un transport simulé (clé refusée ou vérifiée, outil avec les droits, isolation entre personnes et organisations, plafond, suppression de la clé) ; scénario e2e.
+
 ## [0.32.0] — 28/11/2026 — Marketing, étape 1 : campagnes e-mail
 ### Ajouté
 - **Campagnes** (`/marketing`, `/marketing/nouvelle`, `/marketing/[id]`, `/marketing/[id]/modifier`) ; migration `0029_marketing_campaigns` : tables `marketing_campaigns` et `campaign_recipients` (destinataires figés à l'envoi, empreinte du jeton de désabonnement).

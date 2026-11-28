@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -25,6 +25,7 @@
     "db:disable-2fa": "tsx scripts/disable-2fa.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@node-rs/argon2": "2.2.2",
     "decimal.js": "10.6.0",
     "drizzle-orm": "0.45.4",

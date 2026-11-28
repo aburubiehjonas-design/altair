@@ -1,0 +1,17 @@
+import type { ReactNode } from "react";
+import { SubNav } from "@/components/shell/sub-nav";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+
+export default async function IntelligenceLayout({ children }: { children: ReactNode }) {
+  const s = await requirePage("ai.use");
+  return (
+    <>
+      <SubNav label="Sections assistant" items={[
+        { href: "/intelligence", label: "Assistant", exact: true },
+        ...(hasPermission(s.ctx.role, "connect.manage") ? [{ href: "/intelligence/reglages", label: "Réglages" }] : []),
+      ]} />
+      {children}
+    </>
+  );
+}

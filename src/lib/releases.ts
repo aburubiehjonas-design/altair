@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.33.0",
+    date: "2026-11-28",
+    title: "Assistant",
+    highlights: [
+      { text: "Posez vos questions en français : « Comment s'est passé le mois dernier ? », « Quelles alertes aujourd'hui ? », « Combien de couverts ce soir ? ». L'assistant répond à partir des chiffres d'ALTAIR et cite ses sources.", href: "/intelligence" },
+      { text: "Il ne voit que ce que vous pouvez déjà voir et ne modifie jamais rien. Un chiffre qu'ALTAIR n'a pas reste « Donnée manquante »." },
+      { text: "La direction l'active avec une clé Anthropic et choisit un plafond de dépense par mois.", href: "/intelligence/reglages" },
+    ],
+  },
+  {
     version: "0.32.0",
     date: "2026-11-28",
     title: "Campagnes e-mail",
