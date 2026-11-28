@@ -1,0 +1,70 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PlanningError } from "@/lib/services/planning";
+import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, uploadEmployeeFile } from "@/lib/services/employee-space";
+import type { FormState } from "@/components/ui/action-form";
+
+function fail(e: unknown): FormState {
+  if (e instanceof SpaceError || e instanceof PlanningError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[équipe, espace salarié]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+/** Adresse publique du site pour le lien d'invitation (variable d'environnement, sinon l'hôte de la requête). */
+async function origin() {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+
+export async function grantAccessAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  try {
+    const r = await grantEmployeeAccess(s.ctx, id);
+    revalidatePath(`/equipe/${id}`);
+    if (!r.token) return { status: "success", message: "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
+    return { status: "success", message: "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
+  } catch (e) { return fail(e); }
+}
+
+export async function revokeAccessAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  try { await revokeEmployeeAccess(s.ctx, id); } catch (e) { return fail(e); }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Accès retiré : la personne ne peut plus se connecter à votre organisation." };
+}
+
+export async function uploadFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez un fichier." };
+  try {
+    await uploadEmployeeFile(s.ctx, id, { category: str(f, "category"), title: str(f, "title"), period: str(f, "period"), fileName: file.name,
+      bytes: new Uint8Array(await file.arrayBuffer()), visibleToEmployee: f.get("hidden") !== "on" });
+  } catch (e) { return fail(e); }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: "Fichier déposé." };
+}
+
+export async function deleteFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  try { await deleteEmployeeFile(s.ctx, str(f, "fileId")); } catch (e) { return fail(e); }
+  revalidatePath(`/equipe/${str(f, "employeeId")}`);
+  return { status: "success", message: "Fichier supprimé." };
+}
+
+export async function decideRequestAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const accept = str(f, "decision") === "accept";
+  try { await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note")); } catch (e) { return fail(e); }
+  revalidatePath("/equipe/demandes");
+  revalidatePath("/planning");
+  return { status: "success", message: accept ? "Demande acceptée : l'absence est posée au planning." : "Demande refusée." };
+}

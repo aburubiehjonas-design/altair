@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -15,6 +16,9 @@ export const metadata: Metadata = { title: "Centre de commande" };
 const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"]];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s0 = await requirePage();
+  // Compte « Employé » : son espace remplace le centre de commande.
+  if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "self.view")) redirect("/moi");
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canFinance = hasPermission(s.ctx.role, "finance.view");

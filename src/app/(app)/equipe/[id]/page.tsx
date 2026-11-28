@@ -6,8 +6,12 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/structure";
 import { END_REASONS, getEmployee, teamNames } from "@/lib/services/team";
 import { availableDocuments } from "@/lib/services/hr-documents";
+import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFiles } from "@/lib/services/employee-space";
+import { ROLE_LABEL } from "@/lib/auth/permissions";
+import { ActionForm } from "@/components/ui/action-form";
+import { deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
 import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabel, contractKindLabel, formatIban } from "@/lib/team/hr";
-import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { EmployeeForm } from "../employee-form";
 import { AddContractForm, ArchiveEmployeeForm, EndContractForm } from "../contract-forms";
@@ -36,6 +40,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const latest = contracts[0];
   const chains = contractChains(contracts);
   const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
+  const files = tab === "documents" ? await listEmployeeFiles(s.ctx, e.id) : [];
+  const access = tab === "informations" ? await employeeAccess(s.ctx, e.id) : null;
   return (
     <>
       <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
@@ -100,6 +106,26 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </dl>
           </Card>
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
+          {access && (
+            <Card className="xl:col-span-2">
+              <CardTitle hint="Planning publié, profil, bulletins et documents, demandes d'absence, messages">Accès salarié</CardTitle>
+              {access.linked && access.active ? (
+                <p className="mb-3 text-sm">Accès ouvert pour <strong>{access.email}</strong>{access.role ? ` (${ROLE_LABEL[access.role as keyof typeof ROLE_LABEL]})` : ""}. {access.lastLoginAt ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : access.pendingInviteUntil ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.` : "Pas encore connecté."}</p>
+              ) : (
+                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte « Employé » sera créé pour ${access.email}, limité à son établissement : il ne voit que son planning publié, ses documents et l'équipe.` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
+              )}
+              {canManage && !e.archivedAt && (
+                <div className="flex flex-wrap items-start gap-3">
+                  {(!access.linked || !access.active || !access.lastLoginAt) && access.email && (
+                    <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Nouveau lien d'invitation" : "Ouvrir l'accès salarié"} pending="Ouverture…" className="min-w-0 flex-1" />
+                  )}
+                  {access.linked && access.active && access.role === "staff" && (
+                    <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger" />
+                  )}
+                </div>
+              )}
+            </Card>
+          )}
           {canManage && (
             <Card className="xl:col-span-2">
               <CardTitle>Effectifs</CardTitle>
@@ -141,6 +167,36 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </ul>
           )}
           <p className="mt-4 text-[11px] text-muted">Modèles établis selon le Code du travail et la convention HCR : faites-les relire une fois par votre expert-comptable. La signature électronique par e-mail arrive avec la dernière étape.</p>
+        </Card>
+      )}
+
+      {tab === "documents" && (
+        <Card className="mt-6 max-w-3xl">
+          <CardTitle hint="Bulletins de paie, contrats signés, pièces : PDF ou image, 5 Mo maximum">Fichiers du salarié</CardTitle>
+          {files.length ? (
+            <ul className="mb-4 divide-y divide-border">
+              {files.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span className="min-w-0"><span className="block truncate font-medium">{f.title}</span><span className="text-xs text-muted">{fileCategoryLabel(f.category)} · {Math.max(1, Math.round(f.size / 1024))} Ko · {f.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}{!f.visibleToEmployee && " · non visible par le salarié"}</span></span>
+                  <span className="flex items-center gap-2">
+                    <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir</a>
+                    {canManage && <ActionForm action={deleteFileAction} hidden={{ fileId: f.id, employeeId: e.id }} submit="Supprimer" confirm="Supprimer ce fichier ?" className="space-y-0" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:border-danger hover:text-danger" />}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mb-4 text-sm text-muted">Aucun fichier déposé.</p>}
+          {canManage && (
+            <ActionForm action={uploadFileAction} hidden={{ employeeId: e.id }} submit="Déposer le fichier" pending="Envoi…" reset>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div><Label htmlFor="f-cat" required>Catégorie</Label><Select id="f-cat" name="category" defaultValue="bulletin">{FILE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+                <div><Label htmlFor="f-period">Mois (bulletin)</Label><Input id="f-period" name="period" type="month" /></div>
+                <div><Label htmlFor="f-title">Titre</Label><Input id="f-title" name="title" maxLength={120} placeholder="Automatique pour un bulletin" /></div>
+              </div>
+              <div><Label htmlFor="f-file" required>Fichier</Label><Input id="f-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="pt-2" /></div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="hidden" /> Ne pas montrer ce fichier au salarié</label>
+            </ActionForm>
+          )}
         </Card>
       )}
 

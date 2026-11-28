@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.17.0] — 28/11/2026 — Lot 4, étape 5 : espace salarié et messagerie
+### Ajouté
+- **Accès salarié** depuis la fiche : compte « Employé » limité à l'établissement de la fiche, lien d'invitation à usage unique valable 7 jours (`/bienvenue#jeton=…`, jeton dans le fragment, seul son SHA-256 est stocké), retrait de l'accès (sessions fermées). Un compte existant déjà utilisé n'obtient jamais de lien (pas de prise de contrôle d'un autre compte). Table `account_invites`.
+- **Espace salarié** (`/moi`, `/moi/equipe`, `/moi/profil`) : planning publié seulement (Mes shifts, Jour, Semaine ; sans taux ni coût), annuaire sans coordonnées personnelles, profil masqué (NIR, IBAN), coordonnées modifiables par le salarié (audit `employee.self_update`), attestation employeur (et certificat après départ) générée par le salarié lui-même.
+- **Fichiers du salarié** (`employee_files`, contenu en base, 5 Mo, type vérifié sur les premiers octets : PDF, JPEG, PNG, WebP) : bulletins de paie par mois, contrats signés, pièces ; visibles ou non par le salarié ; téléchargement `/fichiers/[id]`.
+- **Demandes d'absence** (`absence_requests`) : demande et annulation par le salarié, acceptation (pose l'absence au planning) ou refus motivé par la direction (`/equipe/demandes`).
+- **Messagerie d'équipe** (`/messages`) : conversations à deux (réutilisées) ou en groupe, non-lus, rafraîchissement automatique, quitter un groupe ; l'audit trace l'envoi sans le contenu. Tables `conversations`, `conversation_members`, `messages`.
+- Permissions `self.view` et `messages.use` (tous les rôles) ; le rôle « Employé » est redirigé vers son espace, menu et barre d'onglets réduits.
+- Migration `0014_employee_space`.
+### Tests
+- 226 tests unitaires et d'intégration, 23 scénarios e2e (invitation, planning publié sur téléphone, bulletin, demande d'absence acceptée, message).
+
 ## [0.16.0] — 28/11/2026 — Lot 4, étape 4 : documents RH
 ### Ajouté
 - **Documents RH générés en PDF** à la demande depuis la fiche salarié (onglet « Documents », `/equipe/[id]/document?type=…`) : contrat de travail (CDI, CDD avec motif, extra, saisonnier ; essai, durée, temps partiel, heures supplémentaires, rémunération, précarité, repas, protection sociale), avenant n° (liste des changements par rapport à la version précédente), attestation employeur, certificat de travail (mention de portabilité). Accords selon le genre.

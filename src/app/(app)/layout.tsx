@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { LogOut, Menu, ShieldAlert, UserRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { ROLE_LABEL } from "@/lib/auth/permissions";
+import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
+import { unreadTotal } from "@/lib/services/messaging";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
@@ -12,11 +13,13 @@ import { logoutAction } from "../login/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
+  const limited = !hasPermission(s.ctx.role, "dashboard.view");
+  const unread = await unreadTotal(s.ctx);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
-        <ActiveSidebar />
+        <ActiveSidebar limited={limited} unread={unread} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
@@ -57,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8"><InstallHint />{children}</main>
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
-      <TabBar />
+      <TabBar limited={limited} unread={unread} />
     </div>
   );
 }

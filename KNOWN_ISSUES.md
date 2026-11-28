@@ -46,4 +46,7 @@
 | K-043 | Info | Les documents RH sont générés à la demande et non archivés ; pas encore de signature électronique | Étape 6 (signature électronique, PDF scellé conservé) |
 | K-044 | Info | L'attestation pour France Travail n'est pas produite : elle est transmise par la DSN du cabinet de paie | Hors périmètre (DSN) |
 | K-045 | Info | Le contrat à temps partiel ne détaille pas la répartition des heures par jour : à compléter à la main si nécessaire avant signature | Modèles relus par l'expert-comptable |
+| K-046 | Info | Le lien d'invitation du salarié est à transmettre à la main (copier-coller) : l'envoi par e-mail arrive avec l'étape 6 | Étape 6 (Gmail) |
+| K-047 | Info | Messagerie rafraîchie toutes les 8 à 15 s (pas de temps réel) et sans notification hors de l'application | Notifications e-mail (étape 6), temps réel si besoin |
+| K-048 | Info | Les fichiers des salariés sont stockés dans PostgreSQL (5 Mo maximum) : volume à surveiller, sauvegardés avec la base | Stockage objet si le volume grandit |
 | K-042 | Info | Le CA par jour provient des ventes importées (date de service) ; un service après minuit est compté sur la date du ticket | Ventes Cashpad par service quand l'export réel sera disponible |

@@ -1,0 +1,229 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee, updateEmployee } from "@/lib/services/team";
+import { createShift, setWeekPublished } from "@/lib/services/planning";
+import { updateEmployer, generateOwnDocument } from "@/lib/services/hr-documents";
+import { loadAccessContext } from "@/lib/services/access";
+import { login } from "@/lib/services/auth";
+import {
+  SpaceError, acceptInvite, cancelAbsenceRequest, decideAbsenceRequest, deleteEmployeeFile, directory, employeeAccess, grantEmployeeAccess, inviteInfo,
+  listAbsenceRequests, myAbsenceRequests, myFiles, myProfile, pendingRequestCount, publishedWeek, readEmployeeFile, requestAbsence, revokeEmployeeAccess,
+  sniffMime, updateMyContact, uploadEmployeeFile,
+} from "@/lib/services/employee-space";
+import { MessagingError, contacts, getConversation, leaveConversation, listConversations, sendMessage, startConversation, unreadTotal } from "@/lib/services/messaging";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, est2: string, cook: string, waiter: string, other: string;
+let cookCtx: AccessContext, waiterCtx: AccessContext;
+const META = { ip: "203.0.113.9", userAgent: "vitest" };
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]);
+const future = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+
+async function activate(employeeId: string, password: string) {
+  const r = await grantEmployeeAccess(A.ctx, employeeId);
+  expect(r.token).toBeTruthy();
+  const s = await acceptInvite(r.token!, password, META);
+  const ctx = await loadAccessContext(s.userId, A.org.id);
+  return ctx!;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Espace");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Espace Restauration SAS", legalForm: "SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Espace Paris", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" })).id;
+  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Espace Lyon" })).id;
+  const mk = (firstName: string, team: string, email: string | null, e = est) => createEmployee(A.ctx, { establishmentId: e, team, gender: "F", firstName, birthName: "Exemple", email,
+    birthDate: "1995-03-01", addressLine: "2 rue Fictive", postalCode: "75000", city: "Paris",
+    contract: { kind: "cdi", startDate: "2026-01-05", position: team === "Cuisine" ? "Commis" : "Serveuse", weeklyHours: "35", hourlyRateGross: "12,5" } }).then((r) => r.id);
+  cook = await mk("Inès", "Cuisine", "ines@test.local");
+  waiter = await mk("Lou", "Salle", "lou@test.local");
+  other = await mk("Zoé", "Salle", "zoe@test.local", est2);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Accès salarié", () => {
+  it("refuse sans e-mail et pour un rôle sans team.manage", async () => {
+    const noMail = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Sans", birthName: "Mail" })).id;
+    await expect(grantEmployeeAccess(A.ctx, noMail)).rejects.toThrow(/e-mail/);
+    await expect(grantEmployeeAccess({ ...A.ctx, role: "chef" }, cook)).rejects.toThrow(PermissionDeniedError);
+    await expect(grantEmployeeAccess(B.ctx, cook)).rejects.toThrow(SpaceError);
+  });
+
+  it("crée le compte « Employé » limité à son établissement, lien d'invitation à usage unique", async () => {
+    const r = await grantEmployeeAccess(A.ctx, cook);
+    expect(r.token).toMatch(/^[\w-]{40,}$/);
+    expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local", organization: "Espace" });
+    // Un nouveau lien annule le précédent.
+    const r2 = await grantEmployeeAccess(A.ctx, cook);
+    expect(await inviteInfo(r.token!)).toBeNull();
+    await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/12 caractères/);
+    const s = await acceptInvite(r2.token!, "MotDePasseInes-2026", META);
+    expect(s.ok).toBe(true);
+    await expect(acceptInvite(r2.token!, "MotDePasseInes-2026", META)).rejects.toThrow(SpaceError);
+    cookCtx = (await loadAccessContext(s.userId, A.org.id))!;
+    expect(cookCtx.role).toBe("staff");
+    expect(cookCtx.establishmentIds).toEqual([est]);
+    expect((await login("ines@test.local", "MotDePasseInes-2026", META)).ok).toBe(true);
+    // Compte déjà utilisé : plus jamais de lien (pas de prise de contrôle).
+    expect((await grantEmployeeAccess(A.ctx, cook)).token).toBeNull();
+    expect(await employeeAccess(A.ctx, cook)).toMatchObject({ linked: true, role: "staff", active: true, pendingInviteUntil: null });
+  });
+
+  it("ne génère jamais de lien pour un compte existant (ex. le gérant)", async () => {
+    const boss = (await createEmployee(A.ctx, { establishmentId: est, team: "Direction", firstName: "Patron", birthName: "Exemple", email: "espace-1@test.local" })).id;
+    const r = await grantEmployeeAccess(A.ctx, boss);
+    expect(r.token).toBeNull();
+    const [m] = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, A.userId));
+    expect(m!.role).toBe("owner");
+    await expect(revokeEmployeeAccess(A.ctx, boss)).rejects.toThrow(/propre accès/);
+  });
+
+  it("un salarié n'accède à rien de la direction", async () => {
+    await expect(createShift(cookCtx, { establishmentId: est, employeeId: cook, date: "2026-11-23", startTime: "09:00", endTime: "15:00" })).rejects.toThrow(PermissionDeniedError);
+    await expect(listAbsenceRequests(cookCtx, [est])).rejects.toThrow(PermissionDeniedError);
+    await expect(uploadEmployeeFile(cookCtx, cook, { category: "autre", fileName: "x.pdf", bytes: PDF })).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("Planning publié et annuaire", () => {
+  it("rien tant que la semaine n'est pas publiée, puis tout le planning sans coût", async () => {
+    await createShift(A.ctx, { establishmentId: est, employeeId: cook, date: "2026-11-23", startTime: "09:00", endTime: "15:00", breakMinutes: "30", tag: "Matin" });
+    await createShift(A.ctx, { establishmentId: est, employeeId: waiter, date: "2026-11-23", startTime: "18:00", endTime: "23:30" });
+    const draft = await publishedWeek(cookCtx, "2026-11-25");
+    expect(draft.published).toBe(false);
+    expect(draft.people).toEqual([]);
+    await setWeekPublished(A.ctx, est, "2026-11-23", true);
+    const w = await publishedWeek(cookCtx, "2026-11-25");
+    expect(w.published).toBe(true);
+    expect(w.people.map((p) => [p.firstName, p.isMe, p.minutes])).toEqual([["Inès", true, 330], ["Lou", false, 330]]);
+    expect(JSON.stringify(w)).not.toMatch(/hourlyRate|cost|12\.5/);
+  });
+
+  it("annuaire : collègues de son établissement seulement, sans coordonnées", async () => {
+    const d = await directory(cookCtx);
+    expect(d.map((p) => p.firstName)).toEqual(["Inès", "Lou"]);
+    expect(d[1]).toMatchObject({ position: "Serveuse", team: "Salle", userId: null });
+    expect(Object.keys(d[0]!)).not.toContain("phone");
+    expect((await directory(A.ctx, "zoé")).map((p) => p.firstName)).toEqual(["Zoé"]);
+  });
+});
+
+describe("Profil, fichiers, attestation", () => {
+  it("profil masqué, coordonnées modifiables et tracées", async () => {
+    await updateEmployee(A.ctx, cook, { establishmentId: est, team: "Cuisine", gender: "F", firstName: "Inès", birthName: "Exemple", email: "ines@test.local", iban: "FR76 3000 6000 0112 3456 7890 189", notes: "note interne" });
+    const p = await myProfile(cookCtx);
+    expect(p!.iban).toMatch(/^•+0189$/);
+    expect(p!.employee).not.toHaveProperty("notes");
+    expect(p!.current?.position).toBe("Commis");
+    await updateMyContact(cookCtx, { phone: "06 00 00 00 00", city: "Paris", emergencyContact: "Contact fictif" });
+    expect((await myProfile(cookCtx))!.employee.phone).toBe("06 00 00 00 00");
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "employee.self_update"));
+    expect(logs).toHaveLength(1);
+    expect(await myProfile(B.ctx)).toBeNull();
+    expect((await myProfile(A.ctx))!.employee.firstName).toBe("Patron");
+  });
+
+  it("fichiers : format contrôlé, visibles par le salarié concerné uniquement", async () => {
+    expect(sniffMime(PDF)).toBe("application/pdf");
+    expect(sniffMime(new Uint8Array([0x4d, 0x5a, 0, 0]))).toBeNull();
+    await expect(uploadEmployeeFile(A.ctx, cook, { category: "bulletin", fileName: "b.pdf", bytes: PDF })).rejects.toThrow(/mois/);
+    await expect(uploadEmployeeFile(A.ctx, cook, { category: "autre", fileName: "x.exe", bytes: new Uint8Array([0x4d, 0x5a, 0, 0]) })).rejects.toThrow(/Format/);
+    await expect(uploadEmployeeFile(A.ctx, cook, { category: "autre", fileName: "big.pdf", bytes: new Uint8Array(5 * 1024 * 1024 + 1).fill(0x25) })).rejects.toThrow(/5 Mo/);
+    const f1 = await uploadEmployeeFile(A.ctx, cook, { category: "bulletin", period: "2026-10", fileName: "bulletin-octobre.pdf", bytes: PDF });
+    const hidden = await uploadEmployeeFile(A.ctx, cook, { category: "autre", title: "Note interne", fileName: "n.pdf", bytes: PDF, visibleToEmployee: false });
+    const mine = await myFiles(cookCtx);
+    expect(mine.map((f) => f.title)).toEqual(["Bulletin de paie 10/2026"]);
+    expect((await readEmployeeFile(cookCtx, f1)).mime).toBe("application/pdf");
+    await expect(readEmployeeFile(cookCtx, hidden)).rejects.toThrow(SpaceError);
+    const waiterCtxTmp = await activate(waiter, "MotDePasseLou-2026");
+    waiterCtx = waiterCtxTmp;
+    await expect(readEmployeeFile(waiterCtx, f1)).rejects.toThrow(SpaceError);
+    await expect(readEmployeeFile(B.ctx, f1)).rejects.toThrow(SpaceError);
+    await deleteEmployeeFile(A.ctx, hidden);
+    await expect(readEmployeeFile(A.ctx, hidden)).rejects.toThrow(SpaceError);
+  });
+
+  it("le salarié télécharge son attestation employeur", async () => {
+    await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Président", siret: "12345678900011", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" });
+    const r = await generateOwnDocument(cookCtx, "attestation");
+    expect(Buffer.from(r.bytes.slice(0, 5)).toString()).toBe("%PDF-");
+    expect(r.fileName).toMatch(/^attestation-employeur-ines-/);
+    await expect(generateOwnDocument(cookCtx, "certificat")).rejects.toThrow(/fin du contrat/);
+  });
+});
+
+describe("Demandes d'absence", () => {
+  it("demande, annulation, acceptation qui pose l'absence, refus motivé", async () => {
+    await expect(requestAbsence(cookCtx, { kind: "maladie", startDate: future(3) })).rejects.toThrow();
+    await expect(requestAbsence(cookCtx, { kind: "conge_paye", startDate: "2020-01-01" })).rejects.toThrow(/passée/);
+    await expect(requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(5), endDate: future(3) })).rejects.toThrow(/précède/);
+    const r1 = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(10), endDate: future(12), comment: "Vacances" });
+    const r2 = await requestAbsence(cookCtx, { kind: "indisponibilite", startDate: future(20), part: "matin" });
+    const r3 = await requestAbsence(cookCtx, { kind: "recuperation", startDate: future(30) });
+    expect(await pendingRequestCount(A.ctx)).toBe(3);
+    expect(await pendingRequestCount(cookCtx)).toBe(0);
+    await cancelAbsenceRequest(cookCtx, r3);
+    await expect(cancelAbsenceRequest(cookCtx, r3)).rejects.toThrow(/en attente/);
+    await expect(cancelAbsenceRequest(waiterCtx, r1)).rejects.toThrow(SpaceError);
+    await decideAbsenceRequest(A.ctx, r1, true);
+    await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà/);
+    await decideAbsenceRequest(A.ctx, r2, false, "Service complet ce jour-là");
+    const abs = await db.select().from(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, cook));
+    expect(abs.map((a) => a.kind)).toEqual(["conge_paye", "conge_paye", "conge_paye"]);
+    const mine = await myAbsenceRequests(cookCtx);
+    expect(Object.fromEntries(mine.map((m) => [m.id, m.status]))).toEqual({ [r1]: "acceptee", [r2]: "refusee", [r3]: "annulee" });
+    expect(mine.find((m) => m.id === r2)!.decisionNote).toBe("Service complet ce jour-là");
+    const list = await listAbsenceRequests(A.ctx, [est]);
+    expect(list.pending).toHaveLength(0);
+    expect(list.decided).toHaveLength(3);
+  });
+});
+
+describe("Messagerie", () => {
+  let dm: string, group: string;
+  it("conversation à deux réutilisée, groupe, non-lus", async () => {
+    const people = await contacts(cookCtx);
+    expect(people.map((p) => p.name)).toEqual(expect.arrayContaining(["Espace", "Lou Exemple"]));
+    expect(people.map((p) => p.name)).not.toContain("Inès Exemple");
+    dm = await startConversation(cookCtx, { userIds: [waiterCtx.userId] });
+    expect(await startConversation(waiterCtx, { userIds: [cookCtx.userId] })).toBe(dm);
+    await sendMessage(cookCtx, dm, "  Tu peux me remplacer samedi ?  ");
+    await expect(sendMessage(cookCtx, dm, "   ")).rejects.toThrow(/vide/);
+    await expect(sendMessage(cookCtx, dm, "x".repeat(2001))).rejects.toThrow(/2000/);
+    expect(await unreadTotal(waiterCtx)).toBe(1);
+    const list = await listConversations(waiterCtx);
+    expect(list[0]).toMatchObject({ id: dm, title: "Inès Exemple", unread: 1, last: { body: "Tu peux me remplacer samedi ?", mine: false } });
+    const c = await getConversation(waiterCtx, dm);
+    expect(c.messages.map((m) => [m.author, m.mine])).toEqual([["Inès Exemple", false]]);
+    expect(await unreadTotal(waiterCtx)).toBe(0);
+    group = await startConversation(A.ctx, { userIds: [cookCtx.userId, waiterCtx.userId], title: "Équipe du soir" });
+    await sendMessage(A.ctx, group, "Réunion à 15 h");
+    expect((await listConversations(cookCtx)).map((x) => x.title)).toEqual(["Équipe du soir", "Lou Exemple"]);
+  });
+
+  it("isolement : non-participant et autre organisation refusés ; audit sans contenu", async () => {
+    await expect(getConversation(B.ctx, dm)).rejects.toThrow(MessagingError);
+    await expect(sendMessage(A.ctx, dm, "intrusion")).rejects.toThrow(MessagingError);
+    await expect(startConversation(cookCtx, { userIds: [B.userId] })).rejects.toThrow(/membre/);
+    await expect(leaveConversation(cookCtx, dm)).rejects.toThrow(/groupe/);
+    await leaveConversation(cookCtx, group);
+    await expect(getConversation(cookCtx, group)).rejects.toThrow(MessagingError);
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "message.send"));
+    expect(logs).toHaveLength(2);
+    expect(JSON.stringify(logs)).not.toMatch(/remplacer|Réunion/);
+  });
+
+  it("retirer l'accès ferme la porte", async () => {
+    await revokeEmployeeAccess(A.ctx, waiter);
+    expect(await loadAccessContext(waiterCtx.userId, A.org.id)).toBeNull();
+    expect(await employeeAccess(A.ctx, waiter)).toMatchObject({ linked: true, active: false });
+    void other;
+  });
+});
