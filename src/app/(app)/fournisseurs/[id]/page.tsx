@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getSupplier, listInvoices } from "@/lib/services/purchases";
@@ -23,12 +23,14 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const canPrices = hasPermission(s.ctx.role, "stock.manage");
   const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
   return (
     <>
       <PageHeader eyebrow="Fournisseur" title={sup.name} description={[sup.contactName, sup.phone, sup.email].filter(Boolean).join(" · ") || "Coordonnées non renseignées"}
         actions={<div className="flex items-center gap-3">
           <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg">← Fournisseurs</Link>
+          {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer des tarifs</Link>}
           {canManage && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
         </div>} />
       {cree && <div className="mb-4"><Alert tone="success" title="Fournisseur créé." /></div>}

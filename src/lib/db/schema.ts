@@ -21,8 +21,12 @@ export const organizations = pgTable("organizations", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   isDemo: boolean("is_demo").notNull().default(false),
+  /** Méthode de valorisation du stock (src/lib/finance/valuation.ts) : dernier_prix, cump ou fifo. */
+  stockValuation: text("stock_valuation").notNull().default("dernier_prix"),
   createdAt: createdAt(),
-});
+}, (t) => [
+  check("organizations_stock_valuation_ck", sql`${t.stockValuation} IN ('dernier_prix', 'cump', 'fifo')`),
+]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -603,4 +607,24 @@ export const creditRequestLines = pgTable("credit_request_lines", {
   index("credit_request_lines_req_idx").on(t.requestId),
   check("credit_request_lines_amount_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} > 0 AND ${t.amountHt} > 0`),
   check("credit_request_lines_reason_ck", sql`${t.reason} IN ('manquant', 'abime', 'non_conforme', 'erreur_prix', 'erreur_quantite', 'dlc_courte', 'autre')`),
+]);
+
+/** Historique des changements de prix catalogue (import d'une mercuriale ou saisie) : alimente les alertes de hausse. */
+export const catalogPriceChanges = pgTable("catalog_price_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  /** Prix HT par unité de stock avant et après. Ancien prix null = premier prix connu. */
+  oldPriceHt: numeric("old_price_ht", { precision: 19, scale: 6 }),
+  newPriceHt: numeric("new_price_ht", { precision: 19, scale: 6 }).notNull(),
+  effectiveDate: date("effective_date").notNull(),
+  source: text("source").notNull(),
+  fileName: text("file_name"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("catalog_price_changes_org_idx").on(t.organizationId, t.effectiveDate),
+  check("catalog_price_changes_source_ck", sql`${t.source} IN ('import', 'manual')`),
+  check("catalog_price_changes_price_ck", sql`${t.newPriceHt} >= 0 AND (${t.oldPriceHt} IS NULL OR ${t.oldPriceHt} >= 0)`),
 ]);

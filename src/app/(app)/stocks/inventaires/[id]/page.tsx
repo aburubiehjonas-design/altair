@@ -87,7 +87,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
               </table>
             </div>
           )}
-          <p className="mt-3 text-[11px] text-muted">Valeur = quantité × dernier prix d&apos;achat HT connu à la date du comptage (factures non annulées de cet établissement), arrondie au centime par ligne.</p>
+          <p className="mt-3 text-[11px] text-muted">Valeur = quantité × coût unitaire HT retenu à la validation selon la méthode de valorisation de l&apos;organisation (dernier prix, CUMP ou FIFO), arrondie au centime par ligne.</p>
         </Card>
       )}
     </>

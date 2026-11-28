@@ -305,6 +305,35 @@ await step("menus : fiche technique avec coût par portion et food cost exacts",
   await p.getByText("Salade E2E").first().waitFor();
 });
 
+await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valorisation CUMP", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/fournisseurs");
+  await p.getByRole("link", { name: e2eSupplier }).first().click();
+  await p.click("text=Importer des tarifs");
+  await p.waitForURL(/\/fournisseurs\/[0-9a-f-]{36}\/tarifs$/);
+  await p.setInputFiles("#t-file", { name: "mercuriale.csv", mimeType: "text/csv", buffer: Buffer.from("Mercuriale E2E\nDésignation;Prix HT\nTomates E2E;15,90\nProduit inconnu E2E;3,00\n", "utf8") });
+  await p.click("button:has-text('Lire le fichier')");
+  await p.getByText("Hausse > 20 %").first().waitFor();
+  await p.getByText("+28,8 %").waitFor(); // 12,345 → 15,90
+  await p.getByText("Produit non reconnu", { exact: true }).waitFor();
+  await shot(p, "19-mercuriale");
+  await p.click("button:has-text('Appliquer 1 prix')");
+  await p.getByText(/1 prix mis à jour, dont 1 hausse/).waitFor();
+  await p.goto(BASE + "/alertes");
+  await p.getByText("Tomates E2E : +28,8 %").waitFor();
+  await shot(p, "20-alertes");
+  await p.goto(BASE + "/stocks/inventaires");
+  await p.getByText("Coût moyen pondéré (CUMP)").click();
+  await p.click("button:has-text('Enregistrer la méthode')");
+  await p.getByText("Méthode de valorisation enregistrée").waitFor();
+  await p.goto(BASE + "/stocks");
+  await p.getByText("Coût moyen pondéré (CUMP) · estimation de gestion").waitFor();
+  await p.goto(BASE + "/stocks/inventaires");
+  await p.getByText("Dernier prix d'achat", { exact: true }).click();
+  await p.click("button:has-text('Enregistrer la méthode')");
+  await p.getByText("Méthode de valorisation enregistrée").waitFor();
+});
+
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {
   const manifest = await owner.page.request.get(BASE + "/manifest.webmanifest");
   const m = await manifest.json();
@@ -383,11 +412,13 @@ await step("lecture seule : pas d'import ni de saisie, accès refusé à l'URL d
 await step("gérant restreint : ne voit que son établissement", async () => {
   const { ctx, page } = await loginAs("demo.gerant@altair.local");
   await page.waitForURL(BASE + "/");
+  await page.locator("#f-e").waitFor();
   const opts = await page.locator("#f-e option").allInnerTexts();
   assert.deepEqual(opts, ["Café Démo"]);
   await page.goto(BASE + "/administration");
   assert.equal(await page.getByText("Brasserie Démo", { exact: true }).count(), 0);
   await page.goto(BASE + "/?e=00000000-0000-0000-0000-000000000000");
+  await page.locator("#f-e").waitFor();
   assert.deepEqual(await page.locator("#f-e option").allInnerTexts(), ["Café Démo"]);
   await ctx.close();
 });

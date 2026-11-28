@@ -7,11 +7,12 @@ import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, EXPENSE_CATEGORIES, Money, compatibleUnits, convertQuantity } from "@/lib/finance";
+import { D, EXPENSE_CATEGORIES, Money, compatibleUnits, convertQuantity, valueStock, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { PURCHASE_UNITS } from "./purchases";
 import { lastPrices, type PriceSource } from "./stock";
+import { getValuationMethod, stockLots } from "./valuation";
 
 export class ProductError extends Error {}
 
@@ -94,6 +95,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
         ...data, updatedAt: new Date(),
         catalogPriceDate: data.catalogPriceHt === null ? null : priceChanged ? today() : before.catalogPriceDate,
       }).where(eq(schema.purchaseItems.id, id)).returning();
+      if (priceChanged) await tx.insert(schema.catalogPriceChanges).values({ organizationId: ctx.organizationId, itemId: id, supplierId: row!.defaultSupplierId, oldPriceHt: before.catalogPriceHt, newPriceHt: data.catalogPriceHt!, effectiveDate: today(), source: "manual", createdBy: ctx.userId });
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before, after: row });
       return row!;
     });
@@ -168,7 +170,11 @@ export interface StockRow {
   purchased: D;
   lost: D;
   price: { price: string; date: string; supplier: string; source: PriceSource } | null;
+  /** Valeur selon la méthode de l'organisation (null = prix inconnu ou stock inconnu). */
   value: Money | null;
+  /** Coût unitaire HT retenu par la méthode de valorisation. */
+  unitCost: D | null;
+  method: ValuationMethod;
   minStock: D | null;
   targetStock: D | null;
   status: StockStatus;
@@ -193,8 +199,8 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
   const [inv] = await dbx.select().from(schema.inventories)
     .where(and(eq(schema.inventories.organizationId, ctx.organizationId), eq(schema.inventories.establishmentId, establishmentId), eq(schema.inventories.status, "validated"), lte(schema.inventories.countDate, asOf)))
     .orderBy(desc(schema.inventories.countDate)).limit(1);
-  const counted = new Map<string, D>();
-  if (inv) for (const l of await dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, inv.id))) counted.set(l.itemId, new D(l.quantity));
+  const counted = new Map<string, D>(), countedCost = new Map<string, string | null>();
+  if (inv) for (const l of await dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, inv.id))) { counted.set(l.itemId, new D(l.quantity)); countedCost.set(l.itemId, l.unitCost); }
   const since = inv?.countDate ?? "0001-01-01";
 
   const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
@@ -212,6 +218,8 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
     .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, asOf)));
   const settings = new Map((await dbx.select().from(schema.itemStockSettings).where(eq(schema.itemStockSettings.establishmentId, establishmentId))).map((s) => [s.itemId, s]));
   const prices = await lastPrices(ctx, [establishmentId], asOf, items.map((i) => i.id), dbx);
+  const method = await getValuationMethod(ctx, dbx);
+  const lots = method === "dernier_prix" ? new Map() : await stockLots(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
 
   const purchased = new Map<string, D>(), lost = new Map<string, D>(), last = new Map<string, string>();
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
@@ -235,10 +243,14 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
     const s = settings.get(item.id);
     const minStock = s?.minStock ? new D(s.minStock) : null, targetStock = s?.targetStock ? new D(s.targetStock) : null;
     const price = prices.get(item.id) ?? null;
+    const val = quantity === null ? null : valueStock(method, quantity, {
+      baseline: base !== null ? { quantity: base, unitCost: countedCost.get(item.id) ?? null } : null,
+      lots: lots.get(item.id) ?? [], lastPrice: price?.price ?? null,
+    });
     const status: StockStatus = quantity === null ? "inconnu" : quantity.lte(0) ? "rupture" : minStock && quantity.lt(minStock) ? "sous_minimum" : "ok";
     return {
       item, quantity, baseline: inv && base ? { date: inv.countDate, quantity: base } : null, purchased: p, lost: l, price,
-      value: quantity !== null && price && quantity.gt(0) ? Money.of(quantity.times(price.price)).round() : quantity !== null && price ? Money.zero() : null,
+      value: val?.value ?? null, unitCost: val?.unitCost ?? null, method,
       minStock, targetStock, status,
       toOrder: quantity !== null && targetStock ? D.max(targetStock.minus(quantity), 0) : null,
       lastMovement: last.get(item.id) ?? null,

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.12.0",
+    date: "2026-11-28",
+    title: "Tarifs fournisseurs, valorisation et alertes",
+    highlights: [
+      { text: "Importez la mercuriale d'un fournisseur (Excel .xlsx ou CSV) depuis sa fiche : ALTAIR reconnaît vos produits par référence ou par nom, montre l'ancien et le nouveau prix, et signale en rouge toute hausse de plus de 20 % avant que vous n'appliquiez les prix.", href: "/fournisseurs" },
+      { text: "Vos fiches techniques sont recalculées au prix du jour dès qu'une mercuriale plus récente que la dernière facture est appliquée." },
+      { text: "Choisissez comment valoriser votre stock : dernier prix d'achat, coût moyen pondéré (CUMP) ou premier entré, premier sorti (FIFO). La valeur du stock et des prochains inventaires suit ce choix.", href: "/stocks/inventaires" },
+      { text: "Nouvelle page Alertes : hausses de prix, ruptures et stocks bas, commandes en retard, demandes d'avoir sans réponse depuis 7 jours, fiches sous leur marge objectif ou au coût incomplet. Le nombre d'alertes apparaît aussi sur l'accueil.", href: "/alertes" },
+    ],
+  },
+  {
     version: "0.11.0",
     date: "2026-11-28",
     title: "Recettes complètes",

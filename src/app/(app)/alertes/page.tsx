@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AlertTriangle, ChevronRight } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { CREDIT_WAIT_ALERT_DAYS, PRICE_ALERT_DAYS, listAlerts, type AlertKind } from "@/lib/services/alerts";
+import { PRICE_ALERT_PCT } from "@/lib/imports/price-list";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { loadScope } from "../scope-data";
+
+export const metadata: Metadata = { title: "Alertes" };
+
+const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
+  { kind: "prix", title: "Hausses de prix", hint: `Plus de ${PRICE_ALERT_PCT} % sur ${PRICE_ALERT_DAYS} jours (factures et mercuriales)` },
+  { kind: "stock", title: "Ruptures et stocks bas", hint: "Selon les seuils de chaque produit" },
+  { kind: "commande", title: "Commandes en retard", hint: "Envoyées ou confirmées, date de livraison dépassée" },
+  { kind: "avoir", title: "Demandes d'avoir sans réponse", hint: `Envoyées depuis ${CREDIT_WAIT_ALERT_DAYS} jours ou plus` },
+  { kind: "marge", title: "Marges sous l'objectif", hint: "Marge brute de la fiche technique inférieure à son objectif" },
+  { kind: "fiche", title: "Fiches au coût incomplet", hint: "Un ingrédient sans prix d'achat connu" },
+];
+
+export default async function AlertsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("dashboard.view");
+  const scope = await loadScope(s.ctx, await searchParams);
+  const alerts = await listAlerts(s.ctx, scope.establishmentIds, todayParis());
+  const danger = alerts.filter((a) => a.severity === "danger").length;
+  return (
+    <>
+      <PageHeader eyebrow="Pilotage" title="Alertes"
+        description="Ce qui demande votre attention aujourd'hui, calculé à partir de vos factures, mercuriales, stocks, commandes et fiches techniques."
+        actions={scope.establishments.length > 1 ? (
+          <form method="get" className="flex items-end gap-2">
+            <div><label htmlFor="a-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+              <Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+          </form>) : undefined} />
+      {!alerts.length ? (
+        <EmptyState title="Aucune alerte">Rien à signaler : pas de hausse de prix marquée, pas de rupture, pas de commande en retard.</EmptyState>
+      ) : (
+        <div className="space-y-6">
+          {danger > 0 && <Alert tone="danger" title={`${danger} alerte(s) importante(s) sur ${alerts.length}`} />}
+          {SECTIONS.map((sec) => {
+            const list = alerts.filter((a) => a.kind === sec.kind);
+            if (!list.length) return null;
+            return (
+              <Card key={sec.kind}>
+                <CardTitle hint={sec.hint} action={<Badge tone={list.some((a) => a.severity === "danger") ? "danger" : "warning"}>{list.length}</Badge>}>{sec.title}</CardTitle>
+                <ul className="divide-y divide-border/60">
+                  {list.map((a, i) => (
+                    <li key={`${a.href}-${i}`}>
+                      <Link href={a.href} className="flex items-center gap-3 py-2.5 hover:text-accent">
+                        <AlertTriangle className={cn("h-4 w-4 shrink-0", a.severity === "danger" ? "text-danger" : "text-warning")} aria-hidden />
+                        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{a.title}</span><span className="block text-xs text-muted">{a.detail}</span></span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}

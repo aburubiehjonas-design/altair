@@ -3,14 +3,15 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D, MAX_RECIPE_DEPTH, Money, PORTION_UNIT, compatibleUnits, consumption, costRecipeGraph, costShares, createsCycle, inventoryLineValue,
-  parseVatRate, recipeDepth, subRecipeUnits, toDecimal,
+  parseVatRate, recipeDepth, subRecipeUnits, toDecimal, valueStock,
 } from "@/lib/finance";
+import { getValuationMethod, stockLots } from "./valuation";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -26,8 +27,10 @@ export type PriceSource = "facture" | "reception" | "catalogue";
 /**
  * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
  * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
+ * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue plus récent que le dernier achat
+ * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
  */
-export async function lastPrices(ctx: AccessContext, establishmentIds: string[], asOf: string | null, itemIds?: string[], dbx: DB = defaultDb) {
+export async function lastPrices(ctx: AccessContext, establishmentIds: string[], asOf: string | null, itemIds?: string[], dbx: DB = defaultDb, opts: { preferNewerCatalog?: boolean } = {}) {
   const out = new Map<string, { price: string; date: string; supplier: string; source: PriceSource }>();
   if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
   const rows = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name })
@@ -67,7 +70,10 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
       asOf ? sql`coalesce(${schema.purchaseItems.catalogPriceDate}, '0001-01-01') <= ${asOf}` : undefined,
       itemIds ? inArray(schema.purchaseItems.id, itemIds) : undefined,
     ));
-  for (const c of catalog) if (!out.has(c.id)) out.set(c.id, { price: c.price!, date: c.date ?? "", supplier: c.supplier ?? "Prix catalogue", source: "catalogue" });
+  for (const c of catalog) {
+    const cur = out.get(c.id);
+    if (!cur || (opts.preferNewerCatalog && c.date && c.date > cur.date)) out.set(c.id, { price: c.price!, date: c.date ?? "", supplier: c.supplier ?? "Prix catalogue", source: "catalogue" });
+  }
   return out;
 }
 
@@ -150,7 +156,7 @@ export async function saveInventoryCounts(ctx: AccessContext, id: string, counts
   return parsed.length;
 }
 
-/** Valide : chaque ligne est valorisée au dernier prix d'achat ≤ date d'inventaire, puis l'inventaire est figé. */
+/** Valide : chaque ligne est valorisée selon la méthode de l'organisation (dernier prix, CUMP ou FIFO) à la date d'inventaire, puis l'inventaire est figé. */
 export async function validateInventory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const data = await getInventory(ctx, id, dbx);
@@ -160,17 +166,28 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const prices = await lastPrices(ctx, [data.inv.establishmentId], data.inv.countDate, data.lines.map((l) => l.line.itemId), dbx);
   const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);
   if (missing.length) throw new StockError(`Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}. Saisissez la facture correspondante ou retirez ces articles.`);
+  const method = await getValuationMethod(ctx, dbx);
+  // Stock de départ du CUMP / FIFO : inventaire validé précédent du même établissement.
+  const [prev] = method === "dernier_prix" ? [] : await dbx.select().from(schema.inventories)
+    .where(and(eq(schema.inventories.organizationId, ctx.organizationId), eq(schema.inventories.establishmentId, data.inv.establishmentId),
+      eq(schema.inventories.status, "validated"), lt(schema.inventories.countDate, data.inv.countDate)))
+    .orderBy(desc(schema.inventories.countDate)).limit(1);
+  const prevLines = new Map(prev ? (await dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, prev.id))).map((l) => [l.itemId, l]) : []);
+  const lots = method === "dernier_prix" ? new Map() : await stockLots(ctx, data.inv.establishmentId, prev?.countDate ?? null, data.inv.countDate, data.lines.map((l) => l.line.itemId), dbx);
   let total = Money.zero();
   try {
     await dbx.transaction(async (tx) => {
       for (const l of data.lines) {
-        const cost = prices.get(l.line.itemId)!.price;
-        const value = inventoryLineValue(l.line.quantity, cost)!;
+        const last = prices.get(l.line.itemId)!.price;
+        const pl = prevLines.get(l.line.itemId);
+        const v = valueStock(method, l.line.quantity, { baseline: pl ? { quantity: pl.quantity, unitCost: pl.unitCost } : null, lots: lots.get(l.line.itemId) ?? [], lastPrice: last });
+        const cost = (v.unitCost ?? toDecimal(last)).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
+        const value = v.value ?? inventoryLineValue(l.line.quantity, last)!;
         total = total.add(value);
         await tx.update(schema.inventoryLines).set({ unitCost: cost, value: value.toFixed() }).where(eq(schema.inventoryLines.id, l.line.id));
       }
       await tx.update(schema.inventories).set({ status: "validated", totalValue: total.toFixed(), validatedBy: ctx.userId, validatedAt: new Date() }).where(eq(schema.inventories.id, id));
-      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.validate", entityType: "inventory", entityId: id, after: { totalValue: total.toFixed(), lines: data.lines.length } });
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.validate", entityType: "inventory", entityId: id, after: { totalValue: total.toFixed(), lines: data.lines.length, method } });
     });
   } catch (e) {
     if (/inventories_validated_day_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw new StockError("Un inventaire est déjà validé pour cet établissement à cette date.");
@@ -377,7 +394,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
   const items = itemIds.length ? await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds))) : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx);
+  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx, { preferNewerCatalog: true });
   const costs = costRecipeGraph(graph.map((g) => ({ ...g.recipe, lines: g.lines })),
     new Map(items.map((i) => [i.id, { unit: i.unit, price: prices.get(i.id)?.price ?? null }])));
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g]));
@@ -439,7 +456,7 @@ export const FOOD_COST_ALERT_PCT = new D(32);
 export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.view");
   const items = await listItems(ctx, dbx);
-  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx);
+  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx, { preferNewerCatalog: true });
   return items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, price: prices.get(i.id)?.price ?? null, allergens: i.allergens, allergenTraces: i.allergenTraces }));
 }
 
