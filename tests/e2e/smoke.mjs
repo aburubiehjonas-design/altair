@@ -928,6 +928,67 @@ await step("réservations : horaires, fermeture exceptionnelle et lecture seule"
   await ro.ctx.close();
 });
 
+await step("service en direct sur téléphone : client sans réservation, changement de table, départ ; fiches clients", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/reservations/service");
+  await p.getByRole("heading", { name: "Service en direct" }).waitFor();
+  // Table 3 : jamais réservée dans la démo, donc libre.
+  await p.getByRole("button", { name: "Table 3 : Libre" }).click();
+  await p.getByRole("heading", { name: "Client sans réservation" }).waitFor();
+  await p.getByRole("button", { name: /^Retirer 1 — Couverts du client/ }).click(); // 2 → 1
+  await p.getByRole("button", { name: /^Ajouter 1 — Couverts du client/ }).click(); // 1 → 2
+  await p.fill("input[aria-label='Nom du client (facultatif)']", "Passage E2E");
+  await p.getByRole("button", { name: "Installer à la table 3" }).click();
+  await p.getByText(/2 couvert\(s\) installé\(s\) table 3/).waitFor();
+  await p.getByRole("button", { name: "Table 3 : Occupée" }).waitFor();
+  await shot(p, "32-service-en-direct-telephone");
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  // Changer de table : 3 → 2 (table 2 jamais réservée dans la démo).
+  await p.getByRole("button", { name: "Table 3 : Occupée" }).click();
+  await p.getByText("Passage E2E").first().waitFor();
+  await p.getByRole("button", { name: "Changer de table" }).click();
+  await p.getByText(/Touchez la nouvelle table pour/).waitFor();
+  await p.getByRole("button", { name: "Table 2 : Libre" }).click();
+  await p.getByText("Passage E2E : table 2.").waitFor();
+  await p.getByRole("button", { name: "Table 2 : Occupée" }).waitFor();
+  await p.getByRole("button", { name: "Table 3 : Libre" }).waitFor();
+  await p.getByRole("button", { name: "Partie : libérer la table" }).click();
+  await p.getByText(/Passage E2E parti\(e\)/).waitFor();
+  await p.getByRole("button", { name: "Table 2 : Libre" }).waitFor();
+  // Fiches clients : l'habitué VIP de la démo, ses allergies et ses visites.
+  await p.goto(BASE + "/clients");
+  await p.getByRole("link", { name: /Claire Lefèvre \(démo\)/ }).click();
+  await p.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  await p.getByText("Allergies : Fruits à coque").waitFor();
+  await p.getByText("Table habituelle : 1").waitFor();
+  await p.fill("#c-pref", "Table près de la fenêtre, eau plate");
+  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await p.getByText("Fiche enregistrée.").waitFor();
+  await p.getByRole("checkbox", { name: /Accepte les e-mails/ }).check();
+  await p.getByRole("button", { name: "Enregistrer les consentements" }).click();
+  await p.getByText(/Ajoutez d'abord l'e-mail du client/).waitFor();
+  const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow2 <= 1, `fiche client : pas de défilement horizontal (${overflow2} px)`);
+  await shot(p, "33-fiche-client-telephone");
+  const csv = await p.evaluate(async () => { const r = await fetch("/clients/export"); return { ok: r.ok, type: r.headers.get("content-type"), text: await r.text() }; });
+  assert.ok(csv.ok && csv.type?.startsWith("text/csv"), "export CSV");
+  assert.match(csv.text, /Lefèvre \(démo\);Claire;06 00 00 00 91/);
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/reservations/service");
+  await ro.page.getByRole("button", { name: "Table 3 : Libre" }).click();
+  assert.equal(await ro.page.getByRole("button", { name: /^Installer/ }).count(), 0, "lecture seule : pas d'installation");
+  const denied = await ro.page.request.get(BASE + "/clients/export");
+  assert.equal(denied.status(), 403);
+  await ro.ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

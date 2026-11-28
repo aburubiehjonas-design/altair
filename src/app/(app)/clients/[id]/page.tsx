@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AlertTriangle, Star } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { CONSENT_SOURCES, CustomerError, consentSourceLabel, getCustomer } from "@/lib/services/customers";
+import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { fmtDateTime } from "../../haccp/ui";
+import { anonymizeAction, consentAction, updateCustomerAction } from "../actions";
+import { CustomerFields } from "../customer-fields";
+
+export const metadata: Metadata = { title: "Fiche client" };
+type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${iso}T12:00:00Z`));
+const btn = "inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold lg:h-10";
+
+export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("customers.view");
+  const { id } = await params;
+  const sp = await searchParams;
+  const today = todayParis();
+  let g;
+  try { g = await getCustomer(s.ctx, id, today); } catch (e) { if (e instanceof CustomerError) notFound(); throw e; }
+  const c = g.customer, st = g.stats;
+  const canManage = hasPermission(s.ctx.role, "customers.manage") && !c.anonymizedAt;
+  const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
+  const tiles: [string, string][] = [
+    ["Visites", String(st.visits)], ["Couverts servis", String(st.covers)], ["Non venues", String(st.noShows)], ["Annulations", String(st.cancelled)],
+    ["Première visite", st.firstVisit ? fmt(st.firstVisit) : "—"], ["Dernière visite", st.lastVisit ? fmt(st.lastVisit) : "—"],
+  ];
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Clientèle" title={name}
+        description={<span className="flex flex-wrap items-center gap-2">
+          {c.vip && <Badge tone="accent"><Star className="mr-0.5 inline h-3 w-3" aria-hidden />VIP</Badge>}
+          {c.anonymizedAt && <Badge tone="neutral">Anonymisée le {fmtDateTime(c.anonymizedAt)}</Badge>}
+          {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
+        </span>}
+        actions={hasPermission(s.ctx.role, "reservations.manage") && !c.anonymizedAt ? <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link> : undefined} />
+      {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
+      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
+      {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${st.next.covers} couvert(s).`} /></div>}
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {tiles.map(([k, v]) => <div key={k} className="rounded-xl border border-border bg-surface p-3"><p className="text-xs text-muted">{k}</p><p className="mt-1 text-lg font-semibold num">{v}</p></div>)}
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardTitle hint={st.favouriteTable ? `Table habituelle : ${st.favouriteTable}` : undefined}>Fiche</CardTitle>
+            {canManage ? (
+              <ActionForm action={updateCustomerAction} hidden={{ id: c.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white sm:w-auto`}>
+                <CustomerFields c={c} />
+              </ActionForm>
+            ) : (
+              <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                {([["Anniversaire", c.birthday ? fmt(c.birthday, { day: "numeric", month: "long" }) : "—"], ["Préférences", c.preferences ?? "—"], ["Notes", c.notes ?? "—"]] as [string, string][]).map(([k, v]) => (
+                  <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="mt-0.5">{v}</dd></div>
+                ))}
+              </dl>
+            )}
+          </Card>
+          <Card>
+            <h2 className="mb-2 font-semibold">Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span></h2>
+            {g.history.length ? <ul className="divide-y divide-border">{g.history.map((h) => (
+              <li key={h.id}><Link href={`/reservations/${h.id}`} className="flex flex-wrap items-center gap-2 py-2 text-sm hover:text-accent">
+                <span className="w-40 text-muted first-letter:uppercase">{fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {h.time}</span>
+                <Badge tone="neutral">{h.covers} couv.</Badge>
+                {h.tables.length > 0 && <Badge tone="accent">T. {h.tables.join(" + ")}</Badge>}
+                <Badge tone={statusTone(h.status) as Tone}>{statusLabel(h.status)}</Badge>
+                <span className="text-xs text-muted">{sourceLabel(h.source)}{h.request ? ` · ${h.request}` : ""}</span>
+              </Link></li>
+            ))}</ul> : <p className="text-sm text-muted">Aucune réservation.</p>}
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <h2 className="mb-1 font-semibold">Consentements marketing</h2>
+            <p className="mb-3 text-xs text-muted">Sans accord, le client ne reçoit que les messages liés à ses réservations (confirmation, modification, annulation).</p>
+            <p className="mb-3 text-sm">
+              E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b>
+              {c.consentAt && <span className="block text-xs text-muted">Mis à jour le {fmtDateTime(c.consentAt)}{c.consentSource ? ` · ${c.consentSource === "retrait" ? "retrait de l'accord" : consentSourceLabel(c.consentSource)}` : ""}</span>}
+            </p>
+            {canManage && (
+              <ActionForm action={consentAction} hidden={{ id: c.id }} submit="Enregistrer les consentements" buttonClass={`${btn} w-full border border-border`}>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentEmail" value="1" defaultChecked={c.consentEmail} className="h-5 w-5" />Accepte les e-mails (offres, événements)</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentSms" value="1" defaultChecked={c.consentSms} className="h-5 w-5" />Accepte les SMS</label>
+                <div><Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
+                  <select id="c-src" name="source" defaultValue={c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""} className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9">
+                    <option value="">—</option>{CONSENT_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+                  </select></div>
+              </ActionForm>
+            )}
+          </Card>
+          {canManage && (
+            <Card>
+              <h2 className="mb-1 font-semibold">Effacer les données (RGPD)</h2>
+              <p className="mb-3 text-xs text-muted">À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la fiche et de ses réservations. Les réservations restent dans les chiffres, sans nom. Irréversible.</p>
+              <ActionForm action={anonymizeAction} hidden={{ id: c.id }} submit="Anonymiser la fiche" buttonClass={`${btn} w-full border border-danger/50 text-danger`} confirm="Anonymiser définitivement cette fiche client ?">
+                <div><Label htmlFor="c-confirm" required>Tapez ANONYMISER pour confirmer</Label><Input id="c-confirm" name="confirm" required autoComplete="off" /></div>
+              </ActionForm>
+            </Card>
+          )}
+          <p className="text-xs text-muted">Fiche créée le {fmtDateTime(c.createdAt)}.</p>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Réservation" };
 const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 const ACTION_LABEL: Record<string, string> = {
-  "reservation.create": "Réservation prise", "reservation.update": "Modifiée", "reservation.status": "Statut changé", "reservation.email": "E-mail de confirmation envoyé",
+  "reservation.create": "Réservation prise", "reservation.update": "Modifiée", "reservation.status": "Statut changé", "reservation.email": "E-mail de confirmation envoyé", "reservation.walk_in": "Client sans réservation installé", "reservation.tables": "Changement de table",
 };
 
 export default async function ReservationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -47,7 +47,10 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     <>
       <PageHeader eyebrow="ALTAIR Réservations" title={r.name}
         description={<span className="flex flex-wrap items-center gap-2"><Badge tone={statusTone(r.status) as Tone}>{statusLabel(r.status)}</Badge>{g.visits > 0 && <span>{g.visits} visite(s)</span>}{g.noShows > 0 && <span className="text-danger">{g.noShows} non-venue(s)</span>}</span>}
-        actions={<Link href={`/reservations?e=${r.establishmentId}&d=${r.day}`} className={`${btn} border-border`}>Voir le jour</Link>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {r.customerId && hasPermission(s.ctx.role, "customers.view") && <Link href={`/clients/${r.customerId}`} className={`${btn} border-border`}>Fiche client</Link>}
+          <Link href={`/reservations?e=${r.establishmentId}&d=${r.day}`} className={`${btn} border-border`}>Voir le jour</Link>
+        </div>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0">
           <CardTitle action={canManage && isActive(r.status) ? <Link href={`/reservations/${r.id}/modifier`} className="text-sm text-accent hover:underline">Modifier</Link> : undefined}>Réservation</CardTitle>

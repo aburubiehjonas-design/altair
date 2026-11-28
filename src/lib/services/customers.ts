@@ -1,0 +1,233 @@
+/**
+ * Clientèle (lot 6, étape 3) : fiches clients de l'organisation, historique des réservations, consentements marketing,
+ * export et anonymisation (droit à l'effacement).
+ * Les fiches sont créées automatiquement à la réservation (téléphone ou e-mail) ou à la main.
+ * Un compte limité à certains établissements ne voit que les clients venus (ou attendus) dans ses établissements.
+ */
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { normalizePhone } from "@/lib/reservations/rules";
+import { writeAudit } from "./audit";
+
+export class CustomerError extends Error {}
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+
+export const CONSENT_SOURCES = [
+  { code: "oral", label: "Accord oral (téléphone ou sur place)" },
+  { code: "ecrit", label: "Accord écrit (formulaire, carte)" },
+  { code: "email", label: "Accord par e-mail" },
+  { code: "site", label: "Case cochée sur le site" },
+] as const;
+export const consentSourceLabel = (c: string | null) => CONSENT_SOURCES.find((x) => x.code === c)?.label ?? c ?? "";
+
+export const CUSTOMER_FILTERS = [
+  { code: "tous", label: "Tous" },
+  { code: "vip", label: "VIP" },
+  { code: "habitues", label: "Habitués (3 visites et +)" },
+  { code: "allergies", label: "Allergies" },
+  { code: "non_venus", label: "Déjà non venus" },
+  { code: "accord_email", label: "Accord e-mail" },
+] as const;
+export type CustomerFilter = (typeof CUSTOMER_FILTERS)[number]["code"];
+
+export const customerSchema = z.object({
+  firstName: optText(60),
+  lastName: z.string().trim().min(1, "Nom obligatoire").max(80),
+  phone: optText(30),
+  email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+  birthday: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'anniversaire invalide"),
+  vip: z.boolean().default(false),
+  allergies: optText(500),
+  preferences: optText(500),
+  notes: optText(1000),
+});
+export type CustomerInput = z.input<typeof customerSchema>;
+
+export const consentSchema = z.object({
+  email: z.boolean(),
+  sms: z.boolean(),
+  source: z.string().optional().nullable().transform((v) => v || null),
+}).refine((v) => !(v.email || v.sms) || CONSENT_SOURCES.some((s) => s.code === v.source), { message: "Indiquez comment le client a donné son accord." });
+
+/** Statistiques par client sur les établissements accessibles. */
+function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
+  const r = schema.reservations;
+  const scope = ctx.establishmentIds === null ? undefined : ctx.establishmentIds.length ? inArray(r.establishmentId, [...ctx.establishmentIds]) : sql`false`;
+  return dbx.select({
+    customerId: r.customerId,
+    bookings: sql<number>`count(*)::int`.as("bookings"),
+    visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee'))::int`.as("visits"),
+    covers: sql<number>`coalesce(sum(${r.covers}) filter (where ${r.status} in ('arrivee','terminee')), 0)::int`.as("covers"),
+    noShows: sql<number>`count(*) filter (where ${r.status} = 'no_show')::int`.as("no_shows"),
+    cancelled: sql<number>`count(*) filter (where ${r.status} = 'annulee')::int`.as("cancelled"),
+    firstVisit: sql<string | null>`min(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as("first_visit"),
+    lastVisit: sql<string | null>`max(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as("last_visit"),
+    nextBooking: sql<string | null>`min(${r.day}) filter (where ${r.status} in ('en_attente','confirmee') and ${r.day} >= ${today})`.as("next_booking"),
+  }).from(r).where(and(eq(r.organizationId, ctx.organizationId), sql`${r.customerId} is not null`, scope)).groupBy(r.customerId).as("st");
+}
+
+/** Liste des clients avec leur historique (visites, non-venues, dernière visite). 50 par page. */
+export async function listCustomers(ctx: AccessContext, opts: { q?: string; filter?: CustomerFilter; page?: number; today: string; includeAnonymized?: boolean }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.view");
+  const c = schema.customers;
+  const st = statsQuery(ctx, dbx, opts.today);
+  const term = (opts.q ?? "").trim().slice(0, 60);
+  const like = `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
+  const digits = /^[\d\s.+()-]+$/.test(term) ? term.replace(/\D/g, "").replace(/^0033|^0/, "") : "";
+  const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
+  if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
+  if (ctx.establishmentIds !== null) conds.push(sql`${st.bookings} is not null`);
+  if (term.length >= 2) conds.push(or(ilike(c.lastName, like), ilike(c.firstName, like), ilike(c.email, like), digits.length >= 2 ? ilike(c.phone, `%${digits}%`) : undefined));
+  switch (opts.filter) {
+    case "vip": conds.push(eq(c.vip, true)); break;
+    case "habitues": conds.push(sql`coalesce(${st.visits}, 0) >= 3`); break;
+    case "allergies": conds.push(sql`coalesce(${c.allergies}, '') <> ''`); break;
+    case "non_venus": conds.push(sql`coalesce(${st.noShows}, 0) > 0`); break;
+    case "accord_email": conds.push(and(eq(c.consentEmail, true), sql`${c.email} is not null`)); break;
+  }
+  const where = and(...conds);
+  const page = Math.max(1, Math.min(1000, Math.floor(opts.page ?? 1)));
+  const [rows, totals] = await Promise.all([
+    dbx.select({ c, bookings: st.bookings, visits: st.visits, noShows: st.noShows, lastVisit: st.lastVisit, nextBooking: st.nextBooking }).from(c).leftJoin(st, eq(st.customerId, c.id)).where(where)
+      .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id)).limit(50).offset((page - 1) * 50),
+    dbx.select({ total: sql<number>`count(*)::int` }).from(c).leftJoin(st, eq(st.customerId, c.id)).where(where),
+  ]);
+  const total = totals[0]?.total ?? 0;
+  return { rows: rows.map((r) => ({ ...r.c, bookings: r.bookings ?? 0, visits: r.visits ?? 0, noShows: r.noShows ?? 0, lastVisit: r.lastVisit, nextBooking: r.nextBooking })), total, page, pages: Math.max(1, Math.ceil(total / 50)) };
+}
+
+async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new CustomerError("Client introuvable.");
+  const c = schema.customers;
+  const [row] = await dbx.select().from(c).where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
+  if (!row) throw new CustomerError("Client introuvable.");
+  if (ctx.establishmentIds !== null) {
+    const r = schema.reservations;
+    const [seen] = await dbx.select({ id: r.id }).from(r).where(and(eq(r.customerId, id), ctx.establishmentIds.length ? inArray(r.establishmentId, [...ctx.establishmentIds]) : sql`false`)).limit(1);
+    if (!seen) throw new CustomerError("Client introuvable.");
+  }
+  return row;
+}
+
+/** Fiche client : coordonnées, préférences, consentements, statistiques et historique des réservations. */
+export async function getCustomer(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.view");
+  const customer = await loadCustomer(ctx, id, dbx);
+  const r = schema.reservations;
+  const scope = ctx.establishmentIds === null ? undefined : ctx.establishmentIds.length ? inArray(r.establishmentId, [...ctx.establishmentIds]) : sql`false`;
+  const history = await dbx.select({ r, establishment: schema.establishments.name }).from(r).innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+    .where(and(eq(r.organizationId, ctx.organizationId), eq(r.customerId, id), scope)).orderBy(desc(r.day), desc(r.time)).limit(200);
+  const ids = history.map((h) => h.r.id);
+  const tables = ids.length ? await dbx.select({ reservationId: schema.reservationTables.reservationId, label: schema.floorItems.label, released: schema.reservationTables.releasedAt })
+    .from(schema.reservationTables).innerJoin(schema.floorItems, eq(schema.floorItems.id, schema.reservationTables.tableId)).where(inArray(schema.reservationTables.reservationId, ids)) : [];
+  const done = history.filter((h) => h.r.status === "arrivee" || h.r.status === "terminee");
+  const labelsOf = (rid: string) => [...new Set(tables.filter((t) => t.reservationId === rid).map((t) => t.label ?? ""))];
+  const favourite = (() => {
+    const n = new Map<string, number>();
+    for (const h of done) for (const l of labelsOf(h.r.id)) n.set(l, (n.get(l) ?? 0) + 1);
+    const best = [...n.entries()].sort((a, b) => b[1] - a[1])[0];
+    return best && best[1] >= 2 ? best[0] : null;
+  })();
+  return {
+    customer,
+    history: history.map((h) => ({ ...h.r, establishment: h.establishment, tables: labelsOf(h.r.id) })),
+    stats: {
+      bookings: history.length, visits: done.length, covers: done.reduce((a, h) => a + h.r.covers, 0),
+      noShows: history.filter((h) => h.r.status === "no_show").length, cancelled: history.filter((h) => h.r.status === "annulee").length,
+      firstVisit: done.at(-1)?.r.day ?? null, lastVisit: done[0]?.r.day ?? null,
+      next: history.filter((h) => (h.r.status === "confirmee" || h.r.status === "en_attente") && h.r.day >= today).at(-1)?.r ?? null,
+      favouriteTable: favourite,
+    },
+  };
+}
+
+async function duplicateOf(dbx: DB, organizationId: string, phone: string | null, email: string | null, exceptId: string | null) {
+  if (!phone && !email) return null;
+  const c = schema.customers;
+  const [d] = await dbx.select({ id: c.id, firstName: c.firstName, lastName: c.lastName }).from(c)
+    .where(and(eq(c.organizationId, organizationId), isNull(c.anonymizedAt), or(phone ? eq(c.phone, phone) : undefined, email ? eq(c.email, email) : undefined), exceptId ? sql`${c.id} <> ${exceptId}` : undefined)).limit(1);
+  return d ?? null;
+}
+
+export async function createCustomer(ctx: AccessContext, input: CustomerInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const d = customerSchema.parse(input);
+  const phone = normalizePhone(d.phone);
+  const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, null);
+  if (dup) throw new CustomerError(`Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.customers).values({ organizationId: ctx.organizationId, ...d, phone }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.create", entityType: "customer", entityId: row!.id, after: { id: row!.id } });
+    return row!;
+  });
+}
+
+export async function updateCustomer(ctx: AccessContext, id: string, input: CustomerInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const d = customerSchema.parse(input);
+  const before = await loadCustomer(ctx, id, dbx);
+  if (before.anonymizedAt) throw new CustomerError("Fiche anonymisée : elle ne peut plus être modifiée.");
+  const phone = normalizePhone(d.phone);
+  const dup = await duplicateOf(dbx, ctx.organizationId, phone, d.email, id);
+  if (dup) throw new CustomerError(`Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.customers).set({ ...d, phone, updatedAt: new Date() }).where(eq(schema.customers.id, id)).returning();
+    const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) => (k === "phone" ? phone : d[k]) !== before[k]);
+    // Le journal garde quels champs ont changé, pas les données personnelles elles-mêmes.
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.update", entityType: "customer", entityId: id, after: { fields: changed } });
+    return row!;
+  });
+}
+
+/** Consentements marketing : chaque changement enregistre la date et l'origine de l'accord. */
+export async function setConsent(ctx: AccessContext, id: string, input: z.input<typeof consentSchema>, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const d = consentSchema.parse(input);
+  const before = await loadCustomer(ctx, id, dbx);
+  if (before.anonymizedAt) throw new CustomerError("Fiche anonymisée : elle ne peut plus être modifiée.");
+  if (d.email && !before.email) throw new CustomerError("Ajoutez d'abord l'e-mail du client.");
+  if (d.sms && !before.phone) throw new CustomerError("Ajoutez d'abord le téléphone du client.");
+  if (d.email === before.consentEmail && d.sms === before.consentSms) return before;
+  const any = d.email || d.sms;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.customers).set({ consentEmail: d.email, consentSms: d.sms, consentAt: now, consentSource: any ? d.source : "retrait", updatedAt: now }).where(eq(schema.customers.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.consent", entityType: "customer", entityId: id,
+      before: { email: before.consentEmail, sms: before.consentSms }, after: { email: d.email, sms: d.sms, source: any ? d.source : "retrait" } });
+    return row!;
+  });
+}
+
+/**
+ * Anonymisation (droit à l'effacement, RGPD art. 17) : nom, coordonnées, notes, allergies et préférences sont effacés de la fiche
+ * et de ses réservations. Les réservations restent (date, couverts, statut) pour les statistiques. Irréversible.
+ */
+export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const before = await loadCustomer(ctx, id, dbx);
+  if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
+  return dbx.transaction(async (tx) => {
+    const label = "Client anonymisé";
+    await tx.update(schema.customers).set({ firstName: null, lastName: label, phone: null, email: null, notes: null, allergies: null, preferences: null, birthday: null, vip: false,
+      consentEmail: false, consentSms: false, consentAt: now, consentSource: "effacement", anonymizedAt: now, updatedAt: now }).where(eq(schema.customers.id, id));
+    const res = await tx.update(schema.reservations).set({ name: label, phone: null, email: null, request: null, internalNote: null, updatedAt: now })
+      .where(and(eq(schema.reservations.customerId, id), eq(schema.reservations.organizationId, ctx.organizationId))).returning({ id: schema.reservations.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.anonymize", entityType: "customer", entityId: id, after: { reservations: res.length } });
+    return { reservations: res.length };
+  });
+}
+
+/** Lignes d'export (fiches non anonymisées, établissements accessibles). */
+export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const all: Awaited<ReturnType<typeof listCustomers>>["rows"] = [];
+  for (let page = 1; page <= 200; page++) {
+    const p = await listCustomers(ctx, { today, page }, dbx);
+    all.push(...p.rows);
+    if (page >= p.pages) break;
+  }
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.export", entityType: "customer", entityId: null, after: { count: all.length } });
+  return all;
+}

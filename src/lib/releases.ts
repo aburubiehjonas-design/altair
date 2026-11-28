@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.26.0",
+    date: "2026-11-28",
+    title: "Service en direct et fiches clients",
+    highlights: [
+      { text: "Service en direct : votre plan de salle avec la couleur de chaque table (libre, attendue, en retard, occupée, réservée plus tard). Touchez une table pour voir le client, ses allergies et sa demande, puis « Arrivée », « Partie » ou « Non venue ».", href: "/reservations/service" },
+      { text: "Client sans réservation : touchez une table libre, choisissez le nombre de couverts, « Installer ». Si la table est réservée plus tard, ALTAIR vous dit jusqu'à quelle heure elle est libre." },
+      { text: "Changer de table en deux touches, et placer les réservations du jour qui n'ont pas encore de table." },
+      { text: "Fiches clients : chaque réservation avec téléphone ou e-mail crée ou complète la fiche. Visites, non-venues, table habituelle, allergies, préférences, anniversaire, VIP et historique, avec recherche et filtres.", href: "/clients" },
+      { text: "Consentements e-mail et SMS enregistrés avec leur date et leur origine, export Excel des clients, et effacement des données d'un client qui le demande (RGPD)." },
+    ],
+  },
+  {
     version: "0.25.0",
     date: "2026-11-28",
     title: "Réservations",

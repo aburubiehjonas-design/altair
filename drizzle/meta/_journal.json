@@ -162,6 +162,13 @@
       "when": 1795896124439,
       "tag": "0022_reservations",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795897205067,
+      "tag": "0023_customers_crm",
+      "breakpoints": true
     }
   ]
 }

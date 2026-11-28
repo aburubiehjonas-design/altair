@@ -1,0 +1,53 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { CustomerError, anonymizeCustomer, createCustomer, setConsent, updateCustomer, type CustomerInput } from "@/lib/services/customers";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof CustomerError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[clients]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const input = (f: FormData): CustomerInput => ({
+  firstName: str(f, "firstName"), lastName: str(f, "lastName"), phone: str(f, "phone"), email: str(f, "email"), birthday: str(f, "birthday"),
+  vip: str(f, "vip") === "1", allergies: str(f, "allergies"), preferences: str(f, "preferences"), notes: str(f, "notes"),
+});
+
+export async function createCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  let id: string;
+  try { id = (await createCustomer(s.ctx, input(f))).id; } catch (e) { return fail(e); }
+  revalidatePath("/clients", "layout");
+  redirect(`/clients/${id}?ok=1`);
+}
+
+export async function updateCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  try { await updateCustomer(s.ctx, str(f, "id"), input(f)); } catch (e) { return fail(e); }
+  revalidatePath("/clients", "layout");
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Fiche enregistrée." };
+}
+
+export async function consentAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  try { await setConsent(s.ctx, str(f, "id"), { email: str(f, "consentEmail") === "1", sms: str(f, "consentSms") === "1", source: str(f, "source") }); } catch (e) { return fail(e); }
+  revalidatePath("/clients", "layout");
+  return { status: "success", message: "Consentements enregistrés." };
+}
+
+export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  if (str(f, "confirm").trim().toUpperCase() !== "ANONYMISER") return { status: "error", message: "Tapez ANONYMISER pour confirmer." };
+  let r;
+  try { r = await anonymizeCustomer(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/clients", "layout");
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: `Fiche anonymisée (${r.reservations} réservation(s) effacée(s) des coordonnées).` };
+}

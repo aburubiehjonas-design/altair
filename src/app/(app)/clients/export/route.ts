@@ -1,0 +1,30 @@
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { consentSourceLabel, exportCustomers } from "@/lib/services/customers";
+import { formatPhone } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
+
+const cell = (v: string | number | null | undefined) => {
+  const s = v === null || v === undefined ? "" : String(v);
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
+const stamp = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" }).format(d) : "");
+
+/** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). L'export est tracé dans le journal. */
+export async function GET() {
+  const s = await currentSession();
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  if (!hasPermission(s.ctx.role, "customers.manage")) return new Response("Accès refusé", { status: 403 });
+  const today = todayParis();
+  const rows = await exportCustomers(s.ctx, today);
+  const head = ["Nom", "Prénom", "Téléphone", "E-mail", "VIP", "Anniversaire", "Allergies", "Préférences", "Réservations", "Visites", "Non venues", "Dernière visite", "Prochaine réservation",
+    "Accord e-mail", "Accord SMS", "Date de l'accord", "Origine de l'accord", "Fiche créée le"];
+  const lines = rows.map((c) => [
+    cell(c.lastName), cell(c.firstName), cell(formatPhone(c.phone)), cell(c.email), c.vip ? "Oui" : "Non", day(c.birthday), cell(c.allergies), cell(c.preferences),
+    c.bookings, c.visits, c.noShows, day(c.lastVisit), day(c.nextBooking), c.consentEmail ? "Oui" : "Non", c.consentSms ? "Oui" : "Non", stamp(c.consentAt), cell(consentSourceLabel(c.consentSource)), stamp(c.createdAt),
+  ].join(";"));
+  const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
+  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-clients-${today}.csv"`, "Cache-Control": "no-store" } });
+}
