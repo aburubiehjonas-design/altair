@@ -13,4 +13,6 @@
 | ADR-009 | 27/11/2026 | Données de démo dans une organisation dédiée `is_demo` | Aucune donnée fictive mélangée aux réelles | Oui |
 | ADR-010 | 27/11/2026 | Journal d'audit et lignes de ventes protégés par triggers PostgreSQL | Traçabilité indépendante du code applicatif | Oui |
 | ADR-011 | 27/11/2026 | Composants UI écrits à la main (style shadcn) plutôt que la CLI shadcn | Peu de composants nécessaires, pas de génération réseau | Oui |
+| ADR-013 | 28/11/2026 | VPS OVH unique : Docker Compose + Caddy + PostgreSQL conteneurisé | Choix du porteur ; simple, HTTPS automatique, hébergement France | Oui |
+| ADR-014 | 28/11/2026 | Déploiement continu par GitHub Actions → GHCR → SSH, avec sauvegarde et retour arrière automatiques | Mise à jour sans action manuelle, sûre | Oui |
 | ADR-012 | 27/11/2026 | pnpm | npm 10.9 échoue à résoudre l'arbre (bug arborist) | Oui |

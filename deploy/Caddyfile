@@ -1,0 +1,19 @@
+# HTTPS automatique (Let's Encrypt) pour le domaine défini dans .env (ALTAIR_DOMAIN).
+{
+	email {$ACME_EMAIL}
+}
+
+{$ALTAIR_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy app:3000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+	log {
+		output stdout
+		format json
+	}
+}

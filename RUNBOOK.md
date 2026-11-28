@@ -19,6 +19,12 @@ Attendre 15 minutes, ou en base : `UPDATE users SET locked_until = NULL, failed_
 Les lignes de ventes sont immuables. Tant que T-008 (annulation tracée) n'est pas livré : documenter l'incident, puis intervention manuelle
 par un administrateur base de données en désactivant temporairement le trigger, avec trace écrite dans le journal d'incidents.
 
+## Production (VPS)
+- État : `cd /opt/altair && docker compose -f docker-compose.prod.yml --env-file .env ps`
+- Journaux : `... logs -f app` / `... logs caddy`
+- Revenir à une version : `./deploy.sh ghcr.io/<owner>/altair:<sha> ghcr.io/<owner>/altair-tools:<sha>` (après `docker login ghcr.io`)
+- Sauvegarde manuelle : `./backup.sh manual`
+
 ## Port 3000 occupé
 `fuser -k 3000/tcp` puis relancer.
 

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Déploiement d'une version sur le serveur. Appelé par GitHub Actions via SSH :
+#   deploy.sh <image_app> <image_tools>
+# 1) sauvegarde de la base  2) migrations  3) redémarrage de l'app  4) contrôle de santé
+# En cas d'échec du contrôle de santé, l'image précédente est relancée.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+APP_IMAGE="$1"; TOOLS_IMAGE="$2"
+[[ "$APP_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
+[[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
+
+PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
+set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
+
+docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
+./backup.sh pre-deploy
+set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
+COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
+$COMPOSE up -d db
+$COMPOSE --profile tools run --rm migrate
+$COMPOSE up -d app caddy
+
+for i in $(seq 1 30); do
+  if $COMPOSE exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+    echo "Déploiement réussi : $APP_IMAGE"; docker image prune -f >/dev/null; exit 0
+  fi
+  sleep 2
+done
+echo "Contrôle de santé en échec : retour à $PREVIOUS_IMAGE" >&2
+if [ -n "$PREVIOUS_IMAGE" ]; then set_var ALTAIR_IMAGE "$PREVIOUS_IMAGE"; $COMPOSE up -d app; fi
+exit 1

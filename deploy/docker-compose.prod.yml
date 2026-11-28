@@ -1,0 +1,68 @@
+# ALTAIR — pile de production pour un VPS unique.
+# Usage sur le serveur (dossier /opt/altair) : voir DEPLOYMENT.md.
+# Les secrets viennent de /opt/altair/.env (jamais versionné).
+name: altair
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-altair}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:-altair_prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-altair} -d ${POSTGRES_DB:-altair_prod}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # Aucun port publié : la base n'est joignable que depuis le réseau interne.
+
+  migrate:
+    image: ${ALTAIR_TOOLS_IMAGE:?ALTAIR_TOOLS_IMAGE manquant}
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-altair}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-altair_prod}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    restart: "no"
+    profiles: [tools]
+
+  app:
+    image: ${ALTAIR_IMAGE:?ALTAIR_IMAGE manquant}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-altair}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-altair_prod}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      ALTAIR_ENV: production
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ALTAIR_DOMAIN: ${ALTAIR_DOMAIN:?ALTAIR_DOMAIN manquant}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL manquant (e-mail pour les certificats Let's Encrypt)}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    networks: [internal]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:

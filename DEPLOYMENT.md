@@ -1,23 +1,70 @@
-# Déploiement
+# Déploiement — VPS OVH
 
-**Aucun déploiement public n'a été effectué.** Tout déploiement nécessite l'accord explicite du porteur du projet (coût, hébergeur, données).
+**État : préparé et testé localement, rien n'est déployé.** Le premier déploiement nécessite l'accord explicite du porteur du projet.
 
-## Cible recommandée (à valider)
-Hébergement dans l'Union européenne : application Node 22 en conteneur (Docker) + PostgreSQL 16 managé avec sauvegardes chiffrées et PITR,
-stockage objet UE pour les documents, TLS obligatoire. Exemples à comparer : Scaleway, OVHcloud, Clever Cloud (non choisis, non évalués en coût).
+## Architecture de production (un seul VPS)
 
-## Pré-requis avant production
-1. KNOWN_ISSUES K-001 à K-004 résolus.
-2. CI verte (typecheck, tests, build, e2e) sur la branche déployée.
-3. Variables : `ALTAIR_ENV=production`, `DATABASE_URL`, `SESSION_TTL_HOURS` ; secrets dans le gestionnaire de secrets de l'hébergeur.
-4. `pnpm db:migrate` exécuté avant le démarrage de la nouvelle version.
-5. Sauvegarde vérifiée et restauration testée.
-6. Le seed de démonstration ne doit jamais être lancé (il refuse en production).
-
-## Commandes
-```bash
-pnpm install --frozen-lockfile
-pnpm build
-pnpm db:migrate
-pnpm start   # port 3000 derrière un reverse proxy TLS
 ```
+Internet ──443/80──▶ Caddy (HTTPS Let's Encrypt automatique, HSTS)
+                        │ réseau Docker interne
+                        ▼
+                     app  (image ghcr.io/<owner>/altair, Next.js autonome, utilisateur non root, système de fichiers en lecture seule)
+                        │
+                        ▼
+                     db   (PostgreSQL 16, aucun port exposé, volume persistant)
+migrate (image ghcr.io/<owner>/altair-tools) : migrations Drizzle à chaque déploiement, création d'administrateur
+```
+
+Fichiers : `Dockerfile` (cibles `app` et `tools`), `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`,
+`deploy/deploy.sh`, `deploy/backup.sh`, `deploy/bootstrap-server.sh`, `deploy/.env.production.example`, `.github/workflows/ci.yml`.
+
+## Déploiement automatique (chaque push sur `main`)
+1. **verify** : typecheck, 62 tests sur PostgreSQL 16, build. Un échec arrête tout.
+2. **images** : construction et publication des images `app` et `tools` sur GitHub Container Registry, étiquetées par commit.
+3. **deploy** (seulement si la variable de dépôt `DEPLOY_ENABLED` = `true`, environnement GitHub `production`) :
+   copie de la configuration sur le VPS par SSH, puis `deploy.sh` :
+   sauvegarde de la base → migrations → redémarrage de l'application → contrôle `/api/health` pendant 60 s →
+   **retour automatique à la version précédente** si le contrôle échoue.
+
+Testé localement le 28/11/2026 : HTTPS, en-têtes de sécurité, cookie `__Host-` sécurisé, migrations, création d'administrateur,
+sauvegarde, déploiement réussi, retour arrière sur image défectueuse, refus du seed de démonstration en production.
+
+## Mise en place (une seule fois)
+### Sur OVH
+1. Commander un VPS : Debian 12 ou Ubuntu 24.04, **au moins 2 vCPU, 4 Go de RAM, 40 Go de disque**, centre de données en France.
+2. Activer la sauvegarde automatique du VPS proposée par OVH (option) et, idéalement, un conteneur Object Storage pour copier les sauvegardes hors du serveur.
+3. Domaine : créer un enregistrement DNS `A` (et `AAAA` si IPv6) de `altair.<domaine>` vers l'IP du VPS.
+
+### Sur le serveur (connexion root initiale fournie par OVH)
+```bash
+# 1. Préparer le serveur (lire le script avant de l'exécuter)
+bash bootstrap-server.sh
+# 2. Ajouter la clé publique de déploiement GitHub dans /home/deploy/.ssh/authorized_keys
+# 3. Créer /opt/altair/.env depuis deploy/.env.production.example (chmod 600), avec un mot de passe généré sur place :
+openssl rand -base64 36 | tr -d '/+='
+```
+
+### Sur GitHub (dépôt privé)
+- Secrets de l'environnement `production` : `VPS_HOST` (IP ou nom), `VPS_SSH_KEY` (clé privée dédiée au déploiement, générée pour l'occasion),
+  `VPS_KNOWN_HOSTS` (sortie de `ssh-keyscan -t ed25519 <IP>` vérifiée).
+- Variable de dépôt `DEPLOY_ENABLED=true` quand on est prêt.
+- Recommandé : règle de protection sur `main` et « Required reviewers » sur l'environnement `production` si l'on veut valider chaque mise en ligne.
+
+### Premier compte administrateur (sur le serveur)
+```bash
+cd /opt/altair
+docker compose -f docker-compose.prod.yml --env-file .env --profile tools run --rm migrate node_modules/.bin/tsx scripts/create-admin.ts
+```
+
+## Sauvegardes
+- Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `deploy`), conservation 14 jours, fichiers chiffrables à copier hors serveur.
+- Restauration : `gunzip -c backups/<fichier>.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env exec -T db psql -U altair -d altair_prod`
+  (sur une base vide ; tester régulièrement sur une copie).
+
+## Avant d'y mettre des données réelles (KNOWN_ISSUES)
+K-001 double authentification, K-002 CSP, K-004 limitation de débit, K-003 RLS (recommandé). Sans ces points, l'instance peut servir de
+préproduction avec des données fictives, accès restreint.
+
+## Test local de la pile de production
+Construire les images (`docker build --target app -t altair-local:app .` et `--target tools`), copier `deploy/` dans un dossier,
+créer `.env` avec `ALTAIR_DOMAIN=localhost` et les images locales, puis `docker compose ... up` (certificat interne Caddy).

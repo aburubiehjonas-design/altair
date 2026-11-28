@@ -1,9 +1,17 @@
-name: CI
+name: CI et déploiement
+
+# Chaque push sur main : tests → images Docker (GHCR) → déploiement automatique sur le VPS.
+# Le déploiement ne s'exécute que si les tests passent ET si la variable de dépôt DEPLOY_ENABLED vaut "true".
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -37,3 +45,77 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  images:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      app: ${{ steps.names.outputs.app }}
+      tools: ${{ steps.names.outputs.tools }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: names
+        run: |
+          repo="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          echo "app=${repo}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tools=${repo}-tools:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "repo=${repo}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: app
+          push: true
+          tags: ${{ steps.names.outputs.app }},${{ steps.names.outputs.repo }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: tools
+          push: true
+          tags: ${{ steps.names.outputs.tools }},${{ steps.names.outputs.repo }}-tools:latest
+          cache-from: type=gha
+
+  deploy:
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer la clé SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Copier la configuration de déploiement
+        run: |
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            deploy/docker-compose.prod.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh \
+            "deploy@${{ secrets.VPS_HOST }}:/opt/altair/"
+      - name: Déployer
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Le jeton passe par l'entrée standard : il n'apparaît ni dans la ligne de commande ni dans les journaux.
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "deploy@${{ secrets.VPS_HOST }}" \
+            "chmod +x /opt/altair/*.sh && docker login ghcr.io -u '${{ github.actor }}' --password-stdin >/dev/null \
+             && /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"

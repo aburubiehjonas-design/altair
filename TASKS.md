@@ -16,7 +16,13 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
+## Terminé (28/11/2026)
+- [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
+
 ## En cours / prochain
+- [ ] T-011 Mise en service du VPS OVH (attend : VPS, domaine, dépôt GitHub, accord de mise en ligne)
+- [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié
+- [ ] T-013 Supervision (alerte si /api/health échoue) et journaux centralisés
 - [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`
 - [ ] T-002 Créer le dépôt GitHub privé et la CI (accord requis)
 - [ ] T-003 Double authentification TOTP

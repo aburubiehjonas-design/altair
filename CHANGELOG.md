@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.2.0] — 28/11/2026 — Préparation de la mise en production (VPS OVH)
+### Ajouté
+- Dockerfile multi-étapes (cibles `app` autonome et `tools`), sonde `/api/health`.
+- Pile `deploy/` : Docker Compose (PostgreSQL privé, Caddy HTTPS automatique), sauvegardes, préparation du serveur, script de déploiement avec retour arrière.
+- GitHub Actions : tests → images GHCR → déploiement SSH automatique sur push `main` (activable par `DEPLOY_ENABLED`).
+### Modifié
+- Connexion base créée à la première utilisation (le build ne requiert plus de base).
+- `create-admin` accepte une entrée redirigée (usage en conteneur).
+
 ## [0.1.0] — 27/11/2026 — Fondations
 ### Ajouté
 - Socle applicatif Next.js 16, TypeScript strict, PostgreSQL 16, Drizzle, pnpm.
