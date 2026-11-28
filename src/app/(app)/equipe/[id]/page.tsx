@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/structure";
 import { END_REASONS, getEmployee, teamNames } from "@/lib/services/team";
+import { availableDocuments } from "@/lib/services/hr-documents";
 import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabel, contractKindLabel, formatIban } from "@/lib/team/hr";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -14,7 +15,7 @@ import { AddContractForm, ArchiveEmployeeForm, EndContractForm } from "../contra
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
 const dec = (v: string | null, unit: string) => (v ? `${String(Number(v)).replace(".", ",")} ${unit}` : "Donnée manquante");
-const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }] as const;
+const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }, { key: "documents", label: "Documents" }] as const;
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -25,7 +26,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const s = await requirePage("team.view");
   const { id } = await params;
   const sp = await searchParams;
-  const tab = sp.onglet === "contrats" ? "contrats" : "informations";
+  const tab = sp.onglet === "contrats" ? "contrats" : sp.onglet === "documents" ? "documents" : "informations";
   let data;
   try { data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" }); } catch { notFound(); }
   if (!data) notFound();
@@ -34,6 +35,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const [ests, teams] = canManage && tab === "informations" && sp.modifier === "1" ? await Promise.all([listEstablishments(s.ctx), teamNames(s.ctx)]) : [[], []];
   const latest = contracts[0];
   const chains = contractChains(contracts);
+  const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
   return (
     <>
       <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
@@ -107,6 +109,40 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           )}
         </div>
       ))}
+
+      {tab === "documents" && (
+        <Card className="max-w-3xl">
+          <CardTitle hint="Générés à partir de la fiche et du contrat, sans ressaisie">Documents RH</CardTitle>
+          {!docs.length ? <p className="text-sm text-muted">Saisissez d&apos;abord un contrat pour générer des documents.</p> : (
+            <ul className="divide-y divide-border">
+              {docs.map((d) => {
+                const href = `/equipe/${e.id}/document?type=${d.kind}${d.contractId ? `&c=${d.contractId}` : ""}`;
+                return (
+                  <li key={`${d.kind}-${d.contractId}`} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                    <div>
+                      <p className="text-sm font-medium">{d.label}</p>
+                      <p className="text-xs text-muted">{d.detail}</p>
+                      {d.blocked && <p className="mt-1 text-xs text-muted">{d.blocked}</p>}
+                      {!d.blocked && d.missing.length > 0 && (
+                        <div className="mt-1 text-xs text-warning">À compléter : {d.missing.join(" ; ")}.{" "}
+                          {canManage && <Link href="/equipe/employeur" className="text-accent hover:underline">Mentions employeur</Link>}
+                        </div>
+                      )}
+                    </div>
+                    {canManage && !d.blocked && !d.missing.length && (
+                      <div className="flex gap-2">
+                        <a href={href} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir le PDF</a>
+                        <a href={`${href}&dl=1`} className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Télécharger</a>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="mt-4 text-[11px] text-muted">Modèles établis selon le Code du travail et la convention HCR : faites-les relire une fois par votre expert-comptable. La signature électronique par e-mail arrive avec la dernière étape.</p>
+        </Card>
+      )}
 
       {tab === "contrats" && (
         <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
