@@ -157,3 +157,24 @@ describe("Authentification", () => {
     expect(u!.passwordHash.startsWith("$argon2id$")).toBe(true);
   });
 });
+
+describe("Installation initiale", () => {
+  it("refuse de créer un premier propriétaire quand des comptes existent déjà", async () => {
+    const { createFirstOwner, hasAnyUser } = await import("@/lib/services/setup");
+    expect(await hasAnyUser()).toBe(true);
+    const r = await createFirstOwner({ orgName: "Intrus", email: "intrus@example.test", displayName: "Intrus", password: "motdepasse-solide-42" });
+    expect(r.ok).toBe(false);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "intrus@example.test"));
+    expect(u).toBeUndefined();
+  });
+  it("le script d'administration peut créer une organisation supplémentaire, avec audit", async () => {
+    const { createFirstOwner } = await import("@/lib/services/setup");
+    const r = await createFirstOwner({ orgName: "Groupe Été", email: "owner@example.test", displayName: "Owner", password: "motdepasse-solide-42" }, db, { allowExisting: true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, r.organizationId));
+    expect(org!.slug).toBe("groupe-ete");
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, r.organizationId));
+    expect(audit.length).toBe(1);
+  });
+});

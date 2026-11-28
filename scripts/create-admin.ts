@@ -6,9 +6,9 @@
 import "./env";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
-import { db, pool, schema } from "@/lib/db/pool";
-import { createUser, validatePasswordPolicy } from "@/lib/services/auth";
-import { writeAudit } from "@/lib/services/audit";
+import { db, pool } from "@/lib/db/pool";
+import { validatePasswordPolicy } from "@/lib/services/auth";
+import { createFirstOwner } from "@/lib/services/setup";
 
 async function askHidden(rl: ReturnType<typeof createInterface>, q: string): Promise<string> {
   const out = rl as unknown as { _writeToOutput?: (s: string) => void; output: NodeJS.WriteStream };
@@ -44,11 +44,8 @@ async function main() {
   if (password !== confirm) throw new Error("Les mots de passe ne correspondent pas.");
   const policy = validatePasswordPolicy(password);
   if (policy) throw new Error(policy);
-  const slug = orgName.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const userId = await createUser({ email, displayName, password });
-  const [org] = await db.insert(schema.organizations).values({ name: orgName, slug, isDemo: false }).returning();
-  await db.insert(schema.memberships).values({ userId, organizationId: org!.id, role: "owner" });
-  await writeAudit(db, { organizationId: org!.id, userId, action: "organization.create", entityType: "organization", entityId: org!.id, after: { name: orgName } });
+  const result = await createFirstOwner({ orgName, email, displayName, password }, db, { allowExisting: true });
+  if (!result.ok) throw new Error(result.message);
   console.log(`Organisation « ${orgName} » créée. Connectez-vous avec ${email}, puis créez sociétés et établissements dans Administration.`);
 }
 main().then(() => pool.end()).catch(async (e) => { console.error(e instanceof Error ? e.message : e); await pool.end(); process.exit(1); });

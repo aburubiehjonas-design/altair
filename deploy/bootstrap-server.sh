@@ -3,11 +3,14 @@
 #   curl -fsSL <fichier> -o bootstrap.sh && less bootstrap.sh && bash bootstrap.sh
 # Effets : mises à jour de sécurité automatiques, pare-feu (22, 80, 443), Docker, utilisateur « altair »,
 # connexion SSH par clé uniquement, dossier /opt/altair, sauvegarde quotidienne.
-# Option --shared : serveur DÉJÀ en service (ex. Klencio). Ne modifie ni le pare-feu, ni SSH, ni les paquets,
-# n'installe Docker que s'il est absent ; crée seulement l'utilisateur altair, /opt/altair et la sauvegarde.
+# Serveur DÉJÀ en service (ex. Klencio) : ne pas utiliser ce script, voir install-shared.sh.
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "À exécuter en root"; exit 1; }
-SHARED=false; [ "${1:-}" = "--shared" ] && SHARED=true
+SHARED=false
+if [ "${1:-}" = "--shared" ]; then
+  echo "Serveur partagé : utiliser install-shared.sh (Docker sans droits root, aucun changement de pare-feu ni de Nginx existant)." >&2
+  exit 1
+fi
 
 if ! $SHARED; then
 

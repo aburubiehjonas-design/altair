@@ -16,7 +16,7 @@
 | 11 | Applications mobiles, partenaires, international | À faire |
 
 ## Prochaines étapes recommandées (ordre)
-1. Dépôt GitHub privé (accord donné le 28/11) + mise en service du VPS OVH avec déploiement automatique (pile prête).
+1. Mise en service sur le VPS de Klencio (altair.klencio.com) avec déploiement automatique : installation unique prête (`deploy/install-shared.sh`).
 2. Clôture Phase 1 : TOTP, invitations et réinitialisation de mot de passe, gestion des rôles dans l'interface, RLS, CSP, limitation de débit.
 3. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.
 4. Vérifier l'accès API Pennylane du pilote (jeton créé par le porteur dans Pennylane, stocké dans `.env.local`) → connecteur lecture seule : comptes bancaires, transactions, factures fournisseurs.

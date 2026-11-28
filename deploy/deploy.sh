@@ -4,10 +4,22 @@
 # 1) sauvegarde de la base  2) migrations  3) redémarrage de l'app  4) contrôle de santé
 # En cas d'échec du contrôle de santé, l'image précédente est relancée.
 set -euo pipefail
+# Docker sans droits root (mode partagé) : socket propre à l'utilisateur altair.
+[ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 cd "$(dirname "$(readlink -f "$0")")"
 APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$APP_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
+
+# Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
+if [ ! -t 0 ]; then
+  GHCR_TOKEN=$(cat)
+  if [ -n "$GHCR_TOKEN" ]; then
+    printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
+    trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+  fi
+  unset GHCR_TOKEN
+fi
 
 PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
@@ -28,6 +40,9 @@ $COMPOSE up -d $SERVICES
 
 for i in $(seq 1 30); do
   if $COMPOSE exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+    if [ "$MODE" = "shared" ] && ! ./check-coexistence.sh; then
+      echo "Cohabitation non respectée : arrêt d'ALTAIR par précaution" >&2; $COMPOSE stop app; exit 1
+    fi
     echo "Déploiement réussi : $APP_IMAGE"; docker image prune -f >/dev/null; exit 0
   fi
   sleep 2

@@ -15,3 +15,5 @@
 | K-012 | Moyenne | Sauvegardes stockées sur le même VPS | Activer la sauvegarde OVH et copier vers Object Storage (T-012) |
 | K-013 | Info | Pas encore de supervision externe | T-013 |
 | K-011 | Info | Le texte intégral du cahier des charges n'est pas encore versionné (synthèse uniquement) | T-001 |
+| K-013 | Moyenne | `install-shared.sh` (Docker rootless, Ubuntu 26.04) n'a pas pu être exécuté de bout en bout hors du vrai serveur (pas de systemd dans l'environnement de test) | Contrôles avant/après intégrés : le script s'arrête au premier écart ; retour arrière `uninstall-shared.sh` |
+| K-014 | Info | Serveur partagé avec Klencio : le jeton `/installation` reste dans `.env` après création du compte (sans effet, la page se ferme) | Le retirer du `.env` après la première connexion |

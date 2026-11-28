@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.3.0] — 28/11/2026 — Installation sur le serveur de Klencio
+### Ajouté
+- `deploy/install-shared.sh` : installation unique sur un serveur partagé (Ubuntu 26.04) — Docker sans droits root pour l'utilisateur `altair`, aucun démon Docker système ni règle de pare-feu, site Nginx ajouté et certificat pour le seul sous-domaine, `.env` généré sur place, plafonds CPU/RAM, contrôle avant/après de tout ce qui appartient à Klencio. `uninstall-shared.sh` pour le retour arrière.
+- `deploy/check-coexistence.sh`, exécuté à chaque déploiement partagé : arrêt d'ALTAIR si un conteneur écoute hors de 127.0.0.1 ou sur 80/443.
+- Page `/installation` : création du premier compte propriétaire avec un jeton généré sur le serveur (fragment d'URL, comparaison à temps constant, verrou transactionnel), fermée dès qu'un compte existe.
+- `deploy/KLENCIO-COHABITATION.md` : règles de Klencio et leur mise en œuvre.
+### Modifié
+- `deploy.sh` reçoit le jeton GHCR sur l'entrée standard et gère lui-même la connexion au registre ; scripts compatibles Docker sans root.
+- `bootstrap-server.sh --shared` remplacé par `install-shared.sh`.
+- `create-admin` utilise le même service que la page d'installation.
+
 ## [0.2.1] — 28/11/2026
 ### Ajouté
 - Variante de déploiement « VPS partagé » (`ALTAIR_MODE=shared`) pour cohabiter avec Klencio derrière son reverse proxy ; exemples Nginx, Caddy, Traefik.

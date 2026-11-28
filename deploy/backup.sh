@@ -2,6 +2,8 @@
 # Sauvegarde PostgreSQL compressée, conservation 14 jours (quotidiennes) — cron : 0 3 * * * /opt/altair/backup.sh daily
 # Copie hors serveur recommandée (OVH Object Storage) : voir DEPLOYMENT.md.
 set -euo pipefail
+# Docker sans droits root (mode partagé) : socket propre à l'utilisateur altair.
+[ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 cd "$(dirname "$(readlink -f "$0")")"
 LABEL="${1:-manual}"
 mkdir -p backups && chmod 700 backups

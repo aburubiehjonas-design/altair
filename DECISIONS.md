@@ -17,3 +17,5 @@
 | ADR-014 | 28/11/2026 | Déploiement continu par GitHub Actions → GHCR → SSH, avec sauvegarde et retour arrière automatiques | Mise à jour sans action manuelle, sûre | Oui |
 | ADR-015 | 28/11/2026 | Cohabitation possible avec Klencio sur le même VPS, derrière son reverse proxy, ressources limitées | Serveur existant largement dimensionné | Oui |
 | ADR-012 | 27/11/2026 | pnpm | npm 10.9 échoue à résoudre l'arbre (bug arborist) | Oui |
+| ADR-016 | 28/11/2026 | Serveur partagé : Docker rootless pour l'utilisateur `altair` (pas de démon système, pas de groupe docker), Nginx de Klencio en frontal | Règles de Klencio : pare-feu inchangé, aucun accès à ses fichiers, ports 80/443 à Nginx | Oui |
+| ADR-017 | 28/11/2026 | Premier compte créé par une page `/installation` protégée par un jeton généré sur le serveur | Aucune commande à saisir par le porteur ; aucun secret dans une conversation | Oui |
