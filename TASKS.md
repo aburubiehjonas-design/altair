@@ -47,7 +47,8 @@
 - [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
 - [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel, scan de code-barres
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
-- [ ] Lot 3 bis étape 5 : valorisation CUMP/FIFO, import des tarifs, alertes
+- [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
+- [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
 - [ ] Lot 4 : équipe et planning (fiches salariés, plannings, coût de main-d'œuvre)
 - [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis

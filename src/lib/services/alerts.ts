@@ -1,0 +1,88 @@
+/**
+ * Centre d'alertes : calculé à la demande à partir des services existants (aucune donnée copiée).
+ * Chaque section n'apparaît que si le rôle peut consulter les données correspondantes.
+ */
+import { D } from "@/lib/finance";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PRICE_ALERT_PCT } from "@/lib/imports/price-list";
+import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { listCreditRequests } from "./credit-requests";
+import { lateOrders } from "./orders";
+import { recentPriceChanges } from "./price-import";
+import { stockLevels } from "./products";
+import { listTrackedItems } from "./purchases";
+import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
+import { listEstablishments } from "./structure";
+
+export const PRICE_ALERT_DAYS = 30;
+export const CREDIT_WAIT_ALERT_DAYS = 7;
+
+export type AlertKind = "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche";
+export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
+
+const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const pct = (d: D) => `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`;
+
+export async function listAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<AlertItem[]> {
+  const out: AlertItem[] = [];
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const since = minusDays(today, PRICE_ALERT_DAYS);
+
+  // Hausses de prix > 20 % sur 30 jours : factures (prix payé vs achat précédent) et mercuriales importées.
+  const priceByItem = new Map<string, AlertItem>();
+  if (can("purchases.view")) {
+    for (const t of await listTrackedItems(ctx, dbx)) {
+      if (!t.changePct || !t.previous || t.last.date < since || !new D(t.changePct).gt(PRICE_ALERT_PCT)) continue;
+      priceByItem.set(t.itemId, { kind: "prix", severity: "danger", title: `${t.name} : ${pct(new D(t.changePct))}`, detail: `Facture ${t.last.supplier} du ${t.last.date.split("-").reverse().join("/")} : ${t.previous.price.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",")} → ${t.last.price.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",")} € HT / ${t.unit}`, href: `/achats/prix/${t.itemId}`, date: t.last.date });
+    }
+  }
+  if (can("stock.view")) {
+    for (const c of await recentPriceChanges(ctx, { since }, dbx)) {
+      if (!c.variation?.gt(PRICE_ALERT_PCT)) continue;
+      const cur = priceByItem.get(c.item.id);
+      if (cur && cur.date && cur.date >= c.c.effectiveDate) continue;
+      priceByItem.set(c.item.id, { kind: "prix", severity: "danger", title: `${c.item.name} : ${pct(c.variation)}`, detail: `${c.c.source === "import" ? "Mercuriale" : "Prix catalogue"}${c.supplier ? ` ${c.supplier}` : ""} au ${c.c.effectiveDate.split("-").reverse().join("/")}`, href: `/stocks/produits/${c.item.id}`, date: c.c.effectiveDate });
+    }
+  }
+  out.push(...priceByItem.values());
+
+  // Ruptures et produits sous le minimum, par établissement.
+  if (can("stock.view")) {
+    const ests = (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id));
+    for (const { e } of ests) {
+      for (const r of await stockLevels(ctx, e.id, { asOf: today }, dbx)) {
+        if (r.status !== "rupture" && r.status !== "sous_minimum") continue;
+        const q = r.quantity!.toDecimalPlaces(4).toString().replace(".", ",");
+        out.push({ kind: "stock", severity: r.status === "rupture" ? "danger" : "warning", title: `${r.item.name} : ${r.status === "rupture" ? "rupture" : "sous le minimum"}`,
+          detail: `${e.name} · ${q} ${r.item.unit} en stock${r.minStock ? `, minimum ${r.minStock.toString().replace(".", ",")}` : ""}${r.toOrder?.gt(0) ? ` · à commander : ${r.toOrder.toString().replace(".", ",")} ${r.item.unit}` : ""}`,
+          href: `/stocks/produits/${r.item.id}?e=${e.id}`, date: null });
+      }
+    }
+  }
+
+  if (can("purchases.view")) {
+    for (const o of await lateOrders(ctx, establishmentIds, dbx)) {
+      out.push({ kind: "commande", severity: o.daysLate > 2 ? "danger" : "warning", title: `Commande ${o.order.number ?? ""} ${o.supplierName ?? ""} en retard`.replace(/\s+/g, " ").trim(),
+        detail: `Livraison prévue le ${o.order.expectedDate.split("-").reverse().join("/")} · ${o.daysLate} jour(s) de retard`, href: `/achats/commandes/${o.order.id}`, date: o.order.expectedDate });
+    }
+    for (const c of await listCreditRequests(ctx, establishmentIds, { status: "sent" }, dbx)) {
+      if (c.waitingDays === null || c.waitingDays < CREDIT_WAIT_ALERT_DAYS) continue;
+      out.push({ kind: "avoir", severity: "warning", title: `Demande d'avoir ${c.req.number} sans réponse`, detail: `${c.supplierName ?? "Fournisseur"} · envoyée il y a ${c.waitingDays} jours`, href: `/achats/avoirs/${c.req.id}`, date: null });
+    }
+  }
+
+  if (can("recipes.view")) {
+    for (const r of await listRecipes(ctx, {}, dbx)) {
+      if (r.cost.cycle || r.cost.tooDeep) continue;
+      if (r.cost.totalCost === null && r.lines.length) {
+        out.push({ kind: "fiche", severity: "warning", title: `${r.recipe.name} : coût incomplet`, detail: "Un ingrédient n'a aucun prix d'achat connu.", href: `/menus/${r.recipe.id}`, date: null });
+        continue;
+      }
+      if (r.cost.foodCostPct === null) continue;
+      const target = new D(r.recipe.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT);
+      const margin = new D(100).minus(r.cost.foodCostPct);
+      if (margin.lt(target)) out.push({ kind: "marge", severity: margin.lt(target.minus(10)) ? "danger" : "warning", title: `${r.recipe.name} : marge ${margin.toString().replace(".", ",")} %`, detail: `Objectif ${target.toString().replace(".", ",")} % · food cost ${r.cost.foodCostPct.toString().replace(".", ",")} %`, href: `/menus/${r.recipe.id}`, date: null });
+    }
+  }
+  return out;
+}

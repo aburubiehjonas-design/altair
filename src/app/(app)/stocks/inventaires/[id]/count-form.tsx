@@ -144,7 +144,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         {invalid && <p className="mt-2 text-xs text-danger">Une quantité est invalide (ex. 2,5).</p>}
         <div aria-live="polite" className="empty:hidden mt-2">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
       </div>
-      <p className="text-[11px] text-muted">La validation valorise chaque produit au dernier prix d&apos;achat connu à la date du comptage, puis fige l&apos;inventaire.</p>
+      <p className="text-[11px] text-muted">La validation valorise chaque produit selon la méthode choisie (dernier prix, CUMP ou FIFO) à la date du comptage, puis fige l&apos;inventaire.</p>
     </form>
   );
 }

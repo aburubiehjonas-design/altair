@@ -8,12 +8,13 @@ import { FinancialInputError } from "@/lib/finance";
 import {
   StockError, createInventory, deleteDraftInventory, duplicateRecipe, saveInventoryCounts, saveRecipe, setRecipeArchived, validateInventory, type RecipeInput,
 } from "@/lib/services/stock";
+import { ValuationError, setValuationMethod } from "@/lib/services/valuation";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
 
 function toError(e: unknown, scope: string): StockState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof StockError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof StockError || e instanceof ValuationError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -73,4 +74,12 @@ export async function duplicateRecipeAction(f: FormData): Promise<void> {
   const copy = await duplicateRecipe(s.ctx, String(f.get("id") ?? ""));
   revalidatePath("/menus", "layout");
   redirect(`/menus/${copy.id}?copie=1`);
+}
+
+export async function setValuationAction(_p: StockState, f: FormData): Promise<StockState> {
+  const s = await requirePage("structure.manage");
+  try { await setValuationMethod(s.ctx, String(f.get("method") ?? "")); } catch (e) { return toError(e, "valorisation"); }
+  revalidatePath("/stocks", "layout");
+  revalidatePath("/");
+  return { status: "success", message: "Méthode de valorisation enregistrée. Les inventaires déjà validés gardent leur valeur." };
 }

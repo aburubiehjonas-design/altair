@@ -22,6 +22,7 @@ const ns = (slug: string, label: string, group: ModuleDef["group"], icon: string
 
 export const MODULES: readonly ModuleDef[] = [
   { slug: "accueil", label: "Accueil", group: "Pilotage", icon: "LayoutDashboard", phase: 1, status: "partial", href: "/", specSection: 9, summary: "Centre de commande : indicateurs traçables issus des ventes importées et des charges saisies." },
+  { slug: "alertes", label: "Alertes", group: "Pilotage", icon: "Bell", phase: 3, status: "partial", href: "/alertes", specSection: 9, summary: "Hausses de prix, ruptures et stocks bas, commandes en retard, avoirs sans réponse, marges sous l'objectif ; notifications à venir." },
   ns("intelligence", "Intelligence", "Pilotage", "Sparkles", 9, 8, "Assistants IA spécialisés, orchestrés sur les moteurs de calcul déterministes."),
   { slug: "finance", label: "Finance", group: "Finance", icon: "LineChart", phase: 2, status: "partial", href: "/finance/resultat", specSection: 10, summary: "Résultat opérationnel estimé, ratios food/beverage/labor/prime cost." },
   { slug: "charges", label: "Charges", group: "Finance", icon: "Receipt", phase: 2, status: "partial", href: "/finance/charges", specSection: 10, summary: "Saisie et suppression tracée des charges d'exploitation." },

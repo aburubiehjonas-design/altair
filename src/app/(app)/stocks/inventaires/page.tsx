@@ -3,11 +3,12 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { consumptionBetween, listInventories, StockError } from "@/lib/services/stock";
-import { EXPENSE_CATEGORIES, Money, formatEUR } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { NewInventoryForm } from "../forms";
+import { NewInventoryForm, ValuationForm } from "../forms";
+import { getValuationMethod } from "@/lib/services/valuation";
 
 export const metadata: Metadata = { title: "Inventaires" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -20,6 +21,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   const inventories = await listInventories(s.ctx, scope.establishmentIds);
   const validated = inventories.filter((i) => i.inv.status === "validated");
   const canManage = hasPermission(s.ctx.role, "stock.manage");
+  const canSetMethod = hasPermission(s.ctx.role, "structure.manage");
+  const method = await getValuationMethod(s.ctx);
   const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
   const b = typeof sp.fin === "string" ? sp.fin : validated[0]?.inv.id;
   let calc: Awaited<ReturnType<typeof consumptionBetween>> | null = null;
@@ -30,7 +33,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Inventaires et consommation"
-        description="Inventaires physiques valorisés au dernier prix d'achat, et consommation réelle entre deux inventaires : stock initial + achats − stock final." />
+        description={`Inventaires physiques valorisés selon la méthode choisie (${valuationLabel(method).toLowerCase()}), et consommation réelle entre deux inventaires : stock initial + achats − stock final.`} />
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>
@@ -90,6 +93,11 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
             </table>
           </div>
         )}
+      </Card>
+      <Card className="mt-6">
+        <CardTitle hint="Estimation de gestion, pas une écriture comptable">Méthode de valorisation du stock</CardTitle>
+        {canSetMethod ? <ValuationForm current={method} /> : <p className="text-sm">Méthode actuelle : <strong>{valuationLabel(method)}</strong>. Seul le dirigeant peut la changer.</p>}
+        <p className="mt-3 text-[11px] text-muted">S&apos;applique à la valeur du stock en continu et aux prochains inventaires validés. Les fiches techniques restent calculées au dernier prix d&apos;achat, pour suivre les prix du jour.</p>
       </Card>
     </>
   );

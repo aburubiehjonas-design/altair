@@ -64,6 +64,13 @@
       "when": 1795876564247,
       "tag": "0008_recipes_full",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795877835037,
+      "tag": "0009_valuation_prices",
+      "breakpoints": true
     }
   ]
 }

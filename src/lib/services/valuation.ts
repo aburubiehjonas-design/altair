@@ -1,0 +1,56 @@
+/**
+ * Méthode de valorisation du stock de l'organisation et entrées datées servant au CUMP / FIFO (FINANCIAL_RULES §15).
+ */
+import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { DEFAULT_VALUATION_METHOD, isValuationMethod, type StockLot, type ValuationMethod } from "@/lib/finance";
+import { writeAudit } from "./audit";
+
+export class ValuationError extends Error {}
+
+export async function getValuationMethod(ctx: AccessContext, dbx: DB = defaultDb): Promise<ValuationMethod> {
+  const [o] = await dbx.select({ m: schema.organizations.stockValuation }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return o && isValuationMethod(o.m) ? o.m : DEFAULT_VALUATION_METHOD;
+}
+
+/** Change la méthode. Les inventaires déjà validés gardent la valeur figée à leur validation. */
+export async function setValuationMethod(ctx: AccessContext, method: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  if (!isValuationMethod(method)) throw new ValuationError("Méthode de valorisation inconnue.");
+  const before = await getValuationMethod(ctx, dbx);
+  if (before === method) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.organizations).set({ stockValuation: method }).where(eq(schema.organizations.id, ctx.organizationId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "organization.stock_valuation", entityType: "organization", entityId: ctx.organizationId, before: { method: before }, after: { method } });
+  });
+}
+
+/**
+ * Entrées en stock d'un établissement dans ]since ; asOf] : réceptions de commandes (prix livré)
+ * et factures saisies hors commande (une facture issue d'une réception ne compte pas deux fois). Les avoirs ne sont pas des entrées.
+ */
+export async function stockLots(ctx: AccessContext, establishmentId: string, since: string | null, asOf: string, itemIds: string[] | undefined, dbx: DB = defaultDb) {
+  const out = new Map<string, StockLot[]>();
+  if (itemIds && !itemIds.length) return out;
+  const push = (id: string, lot: StockLot) => out.set(id, [...(out.get(id) ?? []), lot]);
+  const inv = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, quantity: schema.purchaseInvoiceLines.quantity, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate })
+    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .where(and(
+      eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId),
+      isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice"), isNull(schema.purchaseInvoices.purchaseOrderId),
+      since ? gt(schema.purchaseInvoices.invoiceDate, since) : undefined, lte(schema.purchaseInvoices.invoiceDate, asOf),
+      itemIds ? inArray(schema.purchaseInvoiceLines.itemId, itemIds) : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
+    ));
+  for (const r of inv) if (r.itemId) push(r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.price });
+  const rec = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, quantity: schema.purchaseOrderLines.receivedQuantity, price: schema.purchaseOrderLines.receivedUnitPriceHt, date: schema.purchaseOrders.receivedDate })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .where(and(
+      eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, establishmentId), eq(schema.purchaseOrders.status, "received"),
+      sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
+      since ? gt(schema.purchaseOrders.receivedDate, since) : undefined, lte(schema.purchaseOrders.receivedDate, asOf),
+      itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
+    ));
+  for (const r of rec) if (r.quantity && r.date) push(r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.price });
+  return out;
+}

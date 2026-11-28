@@ -7,9 +7,12 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/c
 import { FigureCard, MissingFigureCard } from "@/components/finance/figure";
 import { RevenueChart } from "@/components/finance/revenue-chart";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { listAlerts, type AlertKind } from "@/lib/services/alerts";
+import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "./scope-data";
 
 export const metadata: Metadata = { title: "Centre de commande" };
+const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"]];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("dashboard.view");
@@ -27,6 +30,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
   const r = canFinance ? await getOperatingResult(s.ctx, scope.establishmentIds, scope.period) : null;
+  const alerts = await listAlerts(s.ctx, scope.establishmentIds, todayParis());
+  const alertDanger = alerts.some((a) => a.severity === "danger");
+  const alertSummary = ALERT_KIND_LABELS.map(([k, l]) => [alerts.filter((a) => a.kind === k).length, l] as const).filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(" · ");
   const scopeLabel = scope.selection === "all" ? `Groupe — ${scope.establishments.length} établissements` : scope.establishments.find((e) => e.id === scope.selection)?.name;
 
   return (
@@ -67,9 +73,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <CardTitle hint={`Ventes présentes sur ${r.salesDaysCovered} jour(s) sur ${r.periodDays}`}>Chiffre d&apos;affaires HT par jour</CardTitle>
             <RevenueChart data={r.dailyRevenueHt} />
           </Card>
-          <section aria-label="Modules à venir" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="Alertes et modules à venir" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MissingFigureCard label="Réservations et taux de remplissage" reason="Module Réservations prévu en phase 7." href="/modules/reservations" />
-            <MissingFigureCard label="Stocks critiques" reason="Module Stocks prévu en phase 3." href="/modules/stocks" />
+            <Link href="/alertes" className="block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent">
+              <p className="text-xs text-muted">Alertes</p>
+              <p className={`num mt-1 text-2xl font-semibold ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
+              <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary : "Rien à signaler"}</p>
+            </Link>
             <MissingFigureCard label="Factures à payer / impayées" reason="Dépend de la synchronisation Pennylane (phase 2)." href="/connect" />
             <MissingFigureCard label="Avis clients" reason="Module Réputation prévu en phase 8." href="/modules/reputation" />
           </section>

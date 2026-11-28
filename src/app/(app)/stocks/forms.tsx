@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
-import { createInventoryAction, type StockState } from "./actions";
+import { createInventoryAction, setValuationAction, type StockState } from "./actions";
+import { VALUATION_METHODS, type ValuationMethod } from "@/lib/finance/valuation";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 
 const idle: StockState = { status: "idle", message: null };
@@ -16,6 +17,26 @@ export function NewInventoryForm({ establishments, defaults }: { establishments:
         <div><Label htmlFor="n-label">Libellé</Label><Input id="n-label" name="label" placeholder="Ex. Fin de mois" /></div>
       </div>
       <Button type="submit" size="sm" disabled={p}>Commencer l&apos;inventaire</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+/** Choix de la méthode de valorisation du stock (dirigeant). */
+export function ValuationForm({ current }: { current: ValuationMethod }) {
+  const [s, a, p] = useActionState(setValuationAction, idle);
+  return (
+    <form action={a} className="space-y-3">
+      <fieldset className="space-y-2">
+        <legend className="sr-only">Méthode de valorisation</legend>
+        {VALUATION_METHODS.map((m) => (
+          <label key={m.code} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+            <input type="radio" name="method" value={m.code} defaultChecked={m.code === current} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
+            <span><span className="block text-sm font-medium">{m.label}</span><span className="block text-xs text-muted">{m.hint}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>Enregistrer la méthode</Button>
       <Result s={s} />
     </form>
   );

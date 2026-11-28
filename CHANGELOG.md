@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.12.0] — 28/11/2026 — Lot 3 bis, étape 5 : valorisation, tarifs fournisseurs, alertes
+### Ajouté
+- **Méthode de valorisation du stock** par organisation (`organizations.stock_valuation`) : dernier prix, CUMP ou FIFO (`src/lib/finance/valuation.ts`, FINANCIAL_RULES §15). Appliquée au stock en continu et à la validation des inventaires (coût unitaire figé) ; réservée au dirigeant, auditée. Les fiches techniques restent au dernier prix.
+- **Import de mercuriale** (`/fournisseurs/[id]/tarifs`) : .xlsx (lecteur interne sur `fflate`) ou CSV (séparateur et encodage détectés), en-tête repéré dans les 15 premières lignes, prix par unité ou par colis, rapprochement par référence fournisseur puis par désignation, aperçu avec variations et alerte > 20 %, application auditée qui renseigne le prix catalogue, le fournisseur et la référence manquants. Historique dans `catalog_price_changes` (y compris les changements manuels de prix catalogue).
+- Le coût des fiches techniques retient un prix catalogue plus récent que le dernier achat (`lastPrices(..., { preferNewerCatalog })`).
+- **Page Alertes** (`/alertes`, module « Alertes ») et tuile sur l'accueil à la place de « Stocks critiques — phase 3 ».
+- Migration `0009_valuation_prices`.
+### Tests
+- 175 tests unitaires et d'intégration, 19 scénarios e2e (mercuriale CSV avec hausse signalée, alerte, changement de méthode).
+
 ## [0.11.0] — 28/11/2026 — Lot 3 bis, étape 4 : recettes complètes
 ### Ajouté
 - **Sous-recettes** : une ligne de fiche utilise un produit ou une autre fiche (préparation). Unité « portion », ou unité compatible avec le **rendement** de la préparation (ex. 2 L de fond → L ou cl). Coût propagé sans arrondi intermédiaire ; boucles refusées, 5 niveaux au maximum ; changement de rendement refusé s'il casse une fiche qui l'utilise. Section « Utilisée dans ».

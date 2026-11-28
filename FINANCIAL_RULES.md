@@ -79,5 +79,14 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Part d'une ligne = coût de la ligne ÷ coût total × 100, arrondi à 0,1.
 - Prix conseillé HT = coût par portion ÷ (1 − marge minimum) ; TTC = HT × (1 + TVA), arrondi aux 10 centimes supérieurs. Marge minimum par défaut : 70 %.
 
+## 15. Valorisation du stock et mercuriales (FIN-STOCK-003, `src/lib/finance/valuation.ts`, `src/lib/services/price-import.ts`)
+- Méthode choisie par l'organisation (dernier prix par défaut). Stock de départ = dernier inventaire validé (quantité et coût unitaire figé) ; entrées = réceptions (prix livré) et factures hors commande datées après lui, jusqu'à la date ; les avoirs ne sont pas des entrées.
+- Dernier prix : quantité × dernier prix d'achat connu à la date.
+- CUMP : coût = (Qd × Cd + Σ q × p) ÷ (Qd + Σ q) ; sans entrée valorisable, le dernier prix. Valeur = quantité × coût, arrondie au centime.
+- FIFO : la quantité restante est valorisée aux entrées les plus récentes, puis au stock de départ, puis au dernier prix pour le surplus. Entrée sans prix : dernier prix.
+- Prix inconnu : « Donnée manquante » (jamais 0). Stock nul ou négatif : valeur 0. Inventaire validé : coût unitaire = valeur ÷ quantité (6 décimales), figé ; changer de méthode ne le modifie pas.
+- Estimation de gestion : la valeur comptable du stock reste celle de Pennylane.
+- Mercuriale : prix HT par unité de stock (ou prix du colis ÷ contenu du colis), 6 décimales. Variation = (nouveau − ancien) ÷ ancien × 100, arrondie à 0,1 ; ancien = dernier prix connu. Alerte au-delà de +20 %. Le coût des fiches techniques retient un prix catalogue plus récent que le dernier achat ; la valorisation du stock reste aux prix payés.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

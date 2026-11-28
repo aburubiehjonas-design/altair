@@ -1,0 +1,111 @@
+"use client";
+import { useActionState, useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { applyPriceListAction, previewPriceListAction, type ApplyState, type PreviewRow, type PriceImportState } from "./actions";
+import { Alert, Badge, Button, Input, Label } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+
+const idle: PriceImportState = { status: "idle" };
+const applyIdle: ApplyState = { status: "idle", message: null };
+const fr = (v: string) => v.replace(".", ",");
+const eur = (v: string | null) => {
+  if (v === null) return "—";
+  const [i = "0", f = ""] = v.split(".");
+  return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${f.replace(/0+$/, "").padEnd(2, "0")} €`;
+};
+
+const STATUS: Record<PreviewRow["status"], { label: string; tone: "danger" | "warning" | "success" | "neutral" | "info" }> = {
+  hausse_forte: { label: "Hausse > 20 %", tone: "danger" },
+  hausse: { label: "Hausse", tone: "warning" },
+  baisse: { label: "Baisse", tone: "success" },
+  identique: { label: "Inchangé", tone: "neutral" },
+  nouveau: { label: "Premier prix", tone: "info" },
+  non_reconnu: { label: "Produit non reconnu", tone: "neutral" },
+  prix_illisible: { label: "Prix illisible", tone: "neutral" },
+  sans_colis: { label: "Colis non renseigné", tone: "neutral" },
+};
+const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
+
+export function PriceImportForm({ supplierId, today }: { supplierId: string; today: string }) {
+  const [s, a, p] = useActionState(previewPriceListAction, idle);
+  return (
+    <div className="space-y-5">
+      <form action={a} className="space-y-3" encType="multipart/form-data">
+        <input type="hidden" name="supplierId" value={supplierId} />
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+          <div><Label htmlFor="t-file" required>Fichier de tarifs</Label><Input id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt" required className="h-auto py-2" /></div>
+          <div><Label htmlFor="t-date" required>Prix applicables au</Label><Input id="t-date" name="effectiveDate" type="date" defaultValue={today} required /></div>
+        </div>
+        <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <legend className="mb-1 text-[11px] text-muted">Les prix du fichier sont</legend>
+          <label className="flex items-center gap-2"><input type="radio" name="basis" value="unit" defaultChecked className="h-4 w-4 accent-[var(--accent)]" /> par unité de stock (kg, L, pièce…)</label>
+          <label className="flex items-center gap-2"><input type="radio" name="basis" value="pack" className="h-4 w-4 accent-[var(--accent)]" /> par colis (divisés par le contenu du colis)</label>
+        </fieldset>
+        <Button type="submit" size="sm" disabled={p}>{p ? "Lecture…" : "Lire le fichier"}</Button>
+        {s.status === "error" && <Alert tone="danger" title={s.message} />}
+      </form>
+      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} />}
+    </div>
+  );
+}
+
+function Preview({ supplierId, state }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }> }) {
+  const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
+  const [checked, setChecked] = useState<Set<number>>(() => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)));
+  const counts = useMemo(() => {
+    const c = { strong: 0, up: 0, down: 0, unknown: 0 };
+    for (const x of state.rows) { if (x.status === "hausse_forte") c.strong++; if (x.status === "hausse") c.up++; if (x.status === "baisse") c.down++; if (!applicable(x)) c.unknown++; }
+    return c;
+  }, [state.rows]);
+  const selected = state.rows.filter((x) => checked.has(x.line) && applicable(x));
+  const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref })));
+  const toggle = (line: number) => setChecked((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
+
+  if (r.status === "success") return <Alert tone="success" title={r.message!}><a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a></Alert>;
+  return (
+    <form action={a} className="space-y-3">
+      <input type="hidden" name="supplierId" value={supplierId} />
+      <input type="hidden" name="fileName" value={state.fileName} />
+      <input type="hidden" name="effectiveDate" value={state.effectiveDate} />
+      <input type="hidden" name="lines" value={payload} />
+      <p className="text-xs text-muted">
+        {state.fileName} · en-tête ligne {state.headerLine} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
+      </p>
+      <div className="flex flex-wrap gap-2 text-xs">
+        {counts.strong > 0 && <Badge tone="danger">{counts.strong} hausse(s) &gt; 20 %</Badge>}
+        <Badge tone="warning">{counts.up} hausse(s)</Badge>
+        <Badge tone="success">{counts.down} baisse(s)</Badge>
+        {counts.unknown > 0 && <Badge>{counts.unknown} ligne(s) non applicable(s)</Badge>}
+      </div>
+      {counts.strong > 0 && <Alert tone="danger" title={`${counts.strong} produit(s) augmentent de plus de 20 %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
+          <thead><tr><th className="w-8"><span className="sr-only">Appliquer</span></th><th>Ligne du fichier</th><th>Produit ALTAIR</th><th className="text-right">Ancien prix</th><th className="text-right">Nouveau prix</th><th className="text-right">Variation</th><th>État</th></tr></thead>
+          <tbody>
+            {state.rows.map((x) => {
+              const ok = applicable(x);
+              return (
+                <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/5", !ok && "text-muted")}>
+                  <td>{ok && <input type="checkbox" aria-label={`Appliquer ${x.itemName}`} checked={checked.has(x.line)} onChange={() => toggle(x.line)} className="h-4 w-4 accent-[var(--accent)]" />}</td>
+                  <td><span className="font-medium">{x.name ?? x.ref}</span>{x.ref && x.name && <span className="ml-1.5 text-[11px] text-muted">{x.ref}</span>}<span className="block text-[11px] text-muted">ligne {x.line} · {x.rawPrice || "sans prix"}</span></td>
+                  <td>{x.itemName ? <>{x.itemName}<span className="block text-[11px] text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></> : "—"}</td>
+                  <td className="num text-right">{x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}</td>
+                  <td className="num text-right font-medium">{x.newPrice ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}` : "—"}</td>
+                  <td className={cn("num text-right", x.status === "hausse_forte" && "font-semibold text-danger", x.status === "baisse" && "text-success")}>
+                    {x.variation !== null ? <>{x.status === "hausse_forte" && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />}{x.variation.startsWith("-") ? "−" + fr(x.variation.slice(1)) : "+" + fr(x.variation)} %</> : "—"}
+                  </td>
+                  <td><Badge tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Badge></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-muted">Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis relancez l&apos;import. Les factures restent la référence pour la valeur du stock.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={p || !selected.length}>Appliquer {selected.length} prix</Button>
+        {r.status === "error" && <Alert tone="danger" title={r.message!} />}
+      </div>
+    </form>
+  );
+}

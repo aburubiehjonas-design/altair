@@ -4,7 +4,7 @@ import { Download, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { stockLevels, productVocabulary, type StockRow } from "@/lib/services/products";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatQuantity, formatUnitPrice, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -49,7 +49,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           {canManage && <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau produit</Link>}
         </div>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-1 text-2xl font-semibold">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Au dernier prix connu · estimation de gestion</p></Card>
+        <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-1 text-2xl font-semibold">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">{all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion</p></Card>
         <Card><p className="text-xs text-muted">Produits en alerte</p><p className="num mt-1 text-2xl font-semibold">{known.length ? alerts : "—"}</p><p className="mt-1 text-[11px] text-muted">Rupture ou sous le minimum</p></Card>
         <Card><p className="text-xs text-muted">Produits suivis</p><p className="num mt-1 text-2xl font-semibold">{all.length}</p><p className="mt-1 text-[11px] text-muted">Actifs</p></Card>
       </div>
@@ -83,7 +83,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                     <td className="num text-right text-muted">{r.targetStock ? formatQuantity(r.targetStock) : "—"}</td>
                     <td className="num text-right">{r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}</td>
                     <td className="num text-right">{r.price ? <span title={r.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${r.price.supplier}, facture du ${day(r.price.date)}`}>{formatUnitPrice(r.price.price)}{r.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-xs text-muted">Donnée manquante</span>}</td>
-                    <td className="num text-right">{r.value ? formatEUR(r.value) : "—"}</td>
+                    <td className="num text-right">{r.value ? <span title={r.unitCost && r.method !== "dernier_prix" ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}` : undefined}>{formatEUR(r.value)}</span> : "—"}</td>
                     <td>{statusBadge(r)}</td>
                   </tr>
                 ))}
