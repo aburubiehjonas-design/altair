@@ -5,7 +5,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 
 | Connecteur | Priorité | Phase | API officielle | Vérif. | Authentification | Mode de secours | État |
 |---|---|---|---|---|---|---|---|
-| Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io) | D | Jeton / OAuth à confirmer | — | Non configuré |
+| Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io), lue le 28/11/2026 | D | Jeton d'entreprise « Lecture seule » saisi dans ALTAIR (chiffré) | — | **Connecteur lecture seule livré (v0.28.0)**, accès réel à confirmer |
 | Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR (opérationnel)** | Non configuré |
 | Gmail (envoi) | 1 | 6 | SMTP smtp.gmail.com:465 avec mot de passe d'application (support.google.com/mail/answer/185833 lu le 28/11/2026 : 16 caractères, validation en deux étapes obligatoire, révoqué au changement de mot de passe, « non recommandé » par Google ; hôte et port SMTP absents des pages d'aide lues, confirmés par le test réel) | **V** (28/11/2026, e-mail de test reçu depuis la production) | Mot de passe d'application chiffré dans ALTAIR | Liens copiables | **Opérationnel** (Équipe › E-mails et signature) |
 | Google Calendar / Drive | 2 | 6 | API Google | D | OAuth 2.0 | — | Non configuré |
@@ -22,6 +22,11 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Fournisseurs IA | 2 | 9 | API fournisseurs via abstraction | D | Clés serveur | — | Non configuré |
 
 ## Pennylane — à vérifier avec l'abonnement réel
+Lu le 28/11/2026 (pennylane.readme.io : generating-my-api-token, v2-scopes, using-cursor-based-pagination, rate-limiting-1, 2026-api-changes-guide) :
+jeton d'entreprise créé dans Paramètres › Connectivité › Développeurs (abonnement Essentiel ou plus, rôle administrateur), droits API V2 « Lecture seule » ou « Lecture et écriture »,
+durée 1, 6, 12 mois ou illimitée, affiché une seule fois ; `Authorization: Bearer` ; base `https://app.pennylane.com/api/external/v2` ; `GET /me` pour tout jeton valide ;
+scopes `supplier_invoices:readonly`, `customer_invoices:readonly`, `transactions:readonly`, `bank_accounts:readonly` ; pagination `limit`/`cursor` → `items`, `has_more`, `next_cursor` ;
+25 requêtes / 5 s par jeton (429 + retry-after). Non confirmé : chemins exacts des listes et noms des champs (lecture tolérante dans `src/lib/pennylane/client.ts`).
 Sources consultées le 27/11/2026 : https://pennylane.readme.io/docs/v2-scopes, guides « Import a Supplier Invoice via API », changelog « V2 - New Scope : Transactions & Bank accounts ».
 Questions ouvertes : type d'accès disponible avec l'abonnement du pilote (jeton entreprise ou application partenaire), scopes accordés,
 limites de débit, webhooks, coût éventuel, accès lecture seule possible, accès expert-comptable.

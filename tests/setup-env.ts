@@ -6,3 +6,5 @@ if (process.env.TEST_DATABASE_URL) process.env.DATABASE_URL = process.env.TEST_D
 process.env.ALTAIR_ENCRYPTION_KEY ??= "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 // Aucun envoi réel d'e-mail pendant les tests.
 process.env.ALTAIR_MAIL_TRANSPORT = "log";
+// Aucune requête vers Pennylane pendant les tests.
+process.env.ALTAIR_PENNYLANE_TRANSPORT = "mock";

@@ -1620,3 +1620,32 @@ export const cashPlanItems = pgTable("cash_plan_items", {
   check("cash_plan_amount_ck", sql`${t.amount} <> 0`),
   check("cash_plan_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
 ]);
+
+/**
+ * Copie en lecture seule des pièces Pennylane (lot 7, étape 2) : factures fournisseurs, factures clients, transactions.
+ * Pennylane reste la comptabilité officielle : rien n'est jamais renvoyé vers Pennylane. Montants TTC signés comme dans Pennylane (positifs pour les factures).
+ */
+export const pennylaneRecords = pgTable("pennylane_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** supplier_invoice, customer_invoice, transaction. */
+  kind: text("kind").notNull(),
+  externalId: text("external_id").notNull(),
+  number: text("number"),
+  label: text("label"),
+  thirdParty: text("third_party"),
+  date: date("date", { mode: "string" }),
+  dueDate: date("due_date", { mode: "string" }),
+  amount: money("amount"),
+  remaining: money("remaining"),
+  /** paid, unpaid, partial, unknown. */
+  paymentStatus: text("payment_status").notNull().default("unknown"),
+  currency: text("currency"),
+  raw: jsonb("raw").notNull().default({}),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
+  index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
+  check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction')`),
+]);

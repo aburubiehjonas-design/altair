@@ -12,7 +12,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Groupe / Administration | 37 | 1 | Partiel | Sociétés, participations, établissements, membres (lecture), audit |
 | Intégrations (Connect) | 38 | 1 | Partiel | Registre et états réels |
 | Intelligence | 8 | 9 | Non commencé | |
-| Comptabilité (Pennylane) | 11 | 2 | Non commencé | Bloqué par vérification d'accès API |
+| Comptabilité (Pennylane) | 11 | 2 | Partiel (v0.28.0) | Lecture seule : factures fournisseurs/clients, transactions, comparaison avec ALTAIR ; accès réel à confirmer avec le jeton du pilote |
 | Banque | 12 | 2 | Partiel (v0.27.0) | Relevés CSV/OFX, classement, rapprochement, prévision ; connexion bancaire directe non commencée |
 | Achats | 14 | 3 | Partiel | Factures et avoirs fournisseurs (lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée), synthèse par fournisseur/catégorie, historique et alertes de prix, intégration au résultat estimé. Bons de commande avec conditions fournisseur (minimum, frais de port, délai), réception et facture préremplie, demandes d'avoir. Import de mercuriales Excel/CSV avec alerte de hausse > 20 % (v0.12.0). À venir : OCR, Negotiator |
 | Fournisseurs | 14 | 3 | Partiel | Fiches, délais de paiement, archivage, historique des pièces. À venir : catalogues, contrats |

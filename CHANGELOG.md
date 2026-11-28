@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.28.0] — 28/11/2026 — Lot 7, étape 2 : Pennylane en lecture seule
+### Ajouté
+- **Pennylane** (`/banque/pennylane`, onglet « Pennylane » de la banque, lien depuis ALTAIR Connect) ; migration `0025_pennylane_readonly` : table `pennylane_records` (copie des factures fournisseurs, factures clients et transactions, pièce brute conservée, unique par établissement, type et identifiant Pennylane).
+- **Connexion** par jeton d'entreprise Pennylane « Lecture seule » (API v2), un par établissement, saisi par le propriétaire, chiffré AES-256-GCM, jamais réaffiché (4 derniers caractères seulement) ; test par `GET /me` (nom de la société) ; déconnexion avec ou sans effacement de la copie.
+- **Lecture** : uniquement des requêtes GET, pagination par curseur (100 par page, 50 pages au plus), un nouvel essai après un 429, erreurs expliquées en français ; un droit manquant sur une liste (403) n'empêche pas de lire les autres ; lecture tolérante des champs (montants en chaînes décimales, jamais de flottant).
+- **Comparaison** avec les factures d'achat d'ALTAIR (numéro, sinon même TTC à 5 jours près) : absente d'ALTAIR, payée dans Pennylane mais à payer dans ALTAIR (bouton « Marquer payée dans ALTAIR »), montant différent, facture d'ALTAIR introuvable dans Pennylane ; chiffres « Reste à payer fournisseurs » et « Reste à encaisser clients » selon Pennylane (donnée réelle non validée, « Donnée manquante » sans lecture).
+- `ALTAIR_PENNYLANE_TRANSPORT=mock` : aucune requête réseau (tests, e2e, développement).
+### Tests
+- Client (pagination, jeton, erreurs, lecture des champs) ; intégration (droits, jeton refusé, chiffrement, droit manquant par liste, mise à jour sans doublon, comparaison, chiffres, déconnexion) ; scénario e2e.
+
 ## [0.27.0] — 28/11/2026 — Lot 7, étape 1 : banque et trésorerie
 ### Ajouté
 - **Banque** (`/banque`, `/banque/operations`, `/banque/operations/[id]`, `/banque/import`, `/banque/previsions`, `/banque/comptes`) ; migration `0024_bank_treasury` : tables `bank_accounts` (solde d'ouverture daté, seuil d'alerte, 4 derniers caractères de l'IBAN seulement), `bank_imports`, `bank_transactions` (montant signé, empreinte de ligne unique par compte), `bank_rules`, `cash_plan_items` ; colonne `purchase_invoices.paid_at`.

@@ -1,0 +1,174 @@
+/**
+ * Client Pennylane en lecture seule (lot 7, étape 2) : uniquement des requêtes GET, jamais d'écriture.
+ *
+ * Documentation lue le 28/11/2026 (pennylane.readme.io) :
+ * - jeton d'entreprise créé dans Pennylane › Paramètres › Connectivité › Développeurs, droits « Lecture seule » (API V2) ;
+ * - en-tête `Authorization: Bearer <jeton>`, base https://app.pennylane.com/api/external/v2 ;
+ * - GET /me (accessible à tout jeton valide) ; listes paginées par curseur : `limit`, `cursor` → `items`, `has_more`, `next_cursor` ;
+ * - limite : 25 requêtes toutes les 5 secondes par jeton (429 + en-tête retry-after).
+ * Les chemins /supplier_invoices, /customer_invoices et /transactions et les noms de champs des pièces ne sont pas
+ * confirmés par un appel réel : la lecture des champs est tolérante et la pièce brute est conservée.
+ *
+ * ALTAIR_PENNYLANE_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
+ */
+import { Money } from "@/lib/finance";
+import { parseAmount, parseBankDate } from "@/lib/bank/statement";
+
+export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
+export const PENNYLANE_KINDS = [
+  { kind: "supplier_invoice", path: "/supplier_invoices", label: "Factures fournisseurs", scope: "supplier_invoices:readonly" },
+  { kind: "customer_invoice", path: "/customer_invoices", label: "Factures clients", scope: "customer_invoices:readonly" },
+  { kind: "transaction", path: "/transactions", label: "Transactions bancaires", scope: "transactions:readonly" },
+] as const;
+export type PennylaneKind = (typeof PENNYLANE_KINDS)[number]["kind"];
+export const MAX_PAGES = 50;
+export const PAGE_SIZE = 100;
+
+export class PennylaneError extends Error {
+  constructor(message: string, readonly status: number | null = null) { super(message); }
+}
+
+export type Fetcher = (url: string, init: { headers: Record<string, string> }) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
+
+export function explainStatus(status: number): string {
+  if (status === 401) return "Jeton refusé par Pennylane (invalide, expiré ou supprimé). Créez-en un nouveau.";
+  if (status === 403) return "Droit manquant sur ce jeton : cochez la lecture de cette donnée en créant le jeton dans Pennylane.";
+  if (status === 404) return "Adresse introuvable chez Pennylane (API modifiée ?).";
+  if (status === 429) return "Trop de requêtes : Pennylane demande de patienter. Réessayez dans une minute.";
+  if (status >= 500) return "Pennylane ne répond pas correctement pour le moment. Réessayez plus tard.";
+  return `Réponse inattendue de Pennylane (code ${status}).`;
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** GET JSON avec le jeton ; un seul nouvel essai après un 429 (attente retry-after, 10 s au plus). */
+export async function pennylaneGet(token: string, path: string, params: Record<string, string> = {}, fetcher: Fetcher = defaultFetcher()): Promise<unknown> {
+  const url = `${PENNYLANE_BASE}${path}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ""}`;
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      res = await fetcher(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    } catch {
+      throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau).");
+    }
+    if (res.status === 429 && attempt === 0) { await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000); continue; }
+    if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
+    try { return JSON.parse(await res.text()); } catch { throw new PennylaneError("Réponse illisible de Pennylane."); }
+  }
+}
+
+/** Toutes les pages d'une liste (curseur), dans la limite de MAX_PAGES. */
+export async function pennylaneList(token: string, path: string, fetcher?: Fetcher): Promise<{ items: Record<string, unknown>[]; truncated: boolean }> {
+  const items: Record<string, unknown>[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const body = (await pennylaneGet(token, path, { limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) }, fetcher)) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
+    if (!Array.isArray(body?.items)) throw new PennylaneError("Format de liste inattendu (champ « items » absent).");
+    items.push(...(body.items.filter((x) => x && typeof x === "object") as Record<string, unknown>[]));
+    cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
+    if (!body.has_more || !cursor) return { items, truncated: false };
+  }
+  return { items, truncated: true };
+}
+
+export interface PennylaneMe { companyId: string | null; companyName: string | null; userName: string | null }
+
+export function parseMe(body: unknown): PennylaneMe {
+  const b = (body ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const company = b.company ?? {};
+  const user = b.user ?? {};
+  const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
+  const name = [str(user.first_name), str(user.last_name)].filter(Boolean).join(" ");
+  return { companyId: str(company.id), companyName: str(company.name), userName: name || null };
+}
+
+/* ───────── Lecture tolérante d'une pièce ───────── */
+
+const pick = (o: Record<string, unknown>, keys: string[]): unknown => {
+  for (const k of keys) {
+    const v = k.split(".").reduce<unknown>((acc, p) => (acc && typeof acc === "object" ? (acc as Record<string, unknown>)[p] : undefined), o);
+    if (v !== undefined && v !== null && v !== "") return v;
+  }
+  return null;
+};
+const text = (v: unknown, max = 300) => (typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, max) || null : null);
+/** Montant JSON (chaîne décimale, ou nombre converti tel qu'écrit) → chaîne décimale ; null si illisible. */
+function amount(v: unknown): string | null {
+  if (typeof v !== "string" && typeof v !== "number") return null;
+  try { return parseAmount(String(v)); } catch { return null; }
+}
+function day(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  try { return parseBankDate(v.slice(0, 10)); } catch { return null; }
+}
+
+export interface PennylaneRecord {
+  kind: PennylaneKind; externalId: string; number: string | null; label: string | null; thirdParty: string | null;
+  date: string | null; dueDate: string | null; amount: string | null; remaining: string | null;
+  paymentStatus: "paid" | "unpaid" | "partial" | "unknown"; currency: string | null; raw: Record<string, unknown>;
+}
+
+export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): PennylaneRecord | null {
+  const id = text(pick(o, ["id", "v2_id", "source_id"]), 100);
+  if (!id) return null;
+  const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
+  let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
+  const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
+  const paidFlag = pick(o, ["paid", "is_paid", "fully_paid"]);
+  let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";
+  if (kind !== "transaction") {
+    if (paidFlag === true || /^(paid|fully_paid|payée?)$/.test(st)) paymentStatus = "paid";
+    else if (/partial/.test(st)) paymentStatus = "partial";
+    else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st)) paymentStatus = "unpaid";
+    else if (remaining) paymentStatus = Money.of(remaining).isZero() ? "paid" : "unpaid";
+    if (paymentStatus === "paid" && !remaining) remaining = "0.0000";
+  }
+  return {
+    kind, externalId: id,
+    number: text(pick(o, ["invoice_number", "number"]), 100),
+    label: text(pick(o, ["label", "filename", "description"])),
+    thirdParty: text(pick(o, kind === "supplier_invoice" ? ["supplier.name", "supplier_name", "thirdparty.name"] : kind === "customer_invoice" ? ["customer.name", "customer_name", "thirdparty.name"] : ["thirdparty.name", "bank_account.name"]), 150),
+    date: day(pick(o, ["date", "invoice_date", "emitted_at"])),
+    dueDate: kind === "transaction" ? null : day(pick(o, ["deadline", "due_date"])),
+    amount: amt, remaining, paymentStatus,
+    currency: text(pick(o, ["currency"]), 3),
+    raw: o,
+  };
+}
+
+/* ───────── Transport fictif ───────── */
+
+function mockBody(path: string, token: string, params: Record<string, string>): { status: number; body: unknown } {
+  if (token === "refuse") return { status: 401, body: { error: "unauthorized" } };
+  if (path === "/me") return { status: 200, body: { user: { id: 1, first_name: "Démo", last_name: "ALTAIR", locale: "fr" }, company: { id: 4242, name: "Société de démonstration" } } };
+  const now = new Date();
+  const iso = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10);
+  if (path === "/supplier_invoices") {
+    if (!params.cursor) return { status: 200, body: { has_more: true, next_cursor: "page2", items: [
+      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1 } },
+      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2 } },
+    ] } };
+    return { status: 200, body: { has_more: false, next_cursor: null, items: [
+      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", supplier: { id: 3 } },
+    ] } };
+  }
+  if (path === "/customer_invoices") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", remaining_amount: "2400.00", paid: false, currency: "EUR", customer: { id: 1 } },
+  ] } };
+  if (path === "/transactions") return { status: 403, body: { error: "forbidden" } };
+  return { status: 404, body: {} };
+}
+
+function defaultFetcher(): Fetcher {
+  if (process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock") {
+    return async (url, init) => {
+      const u = new URL(url);
+      const { status, body } = mockBody(u.pathname.replace(/^.*\/api\/external\/v2/, ""), init.headers.Authorization!.replace(/^Bearer /, ""), Object.fromEntries(u.searchParams));
+      return { status, headers: { get: () => null }, text: async () => JSON.stringify(body) };
+    };
+  }
+  return async (url, init) => {
+    const r = await fetch(url, { headers: init.headers, signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    return { status: r.status, headers: r.headers, text: () => r.text() };
+  };
+}

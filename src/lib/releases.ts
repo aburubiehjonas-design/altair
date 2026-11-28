@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.28.0",
+    date: "2026-11-28",
+    title: "Pennylane en lecture seule",
+    highlights: [
+      { text: "Connectez Pennylane avec un jeton « Lecture seule » créé dans Pennylane (Paramètres › Connectivité › Développeurs). ALTAIR lit, n'écrit jamais : Pennylane reste votre comptabilité officielle.", href: "/banque/pennylane" },
+      { text: "Vos factures fournisseurs Pennylane sont comparées à celles d'ALTAIR : absentes d'ALTAIR, payées dans Pennylane mais encore « à payer » ici (marquées payées en une touche), montant différent, ou oubliées dans Pennylane." },
+      { text: "Le reste à payer aux fournisseurs et le reste à encaisser des clients selon Pennylane s'affichent à côté de votre trésorerie, avec la date de la dernière lecture." },
+      { text: "Le jeton est chiffré et ne s'affiche plus jamais. Un bouton le supprime, avec ou sans la copie des pièces lues." },
+    ],
+  },
+  {
     version: "0.27.0",
     date: "2026-11-28",
     title: "Banque et trésorerie",
