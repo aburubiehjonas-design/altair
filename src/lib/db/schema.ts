@@ -940,3 +940,100 @@ export const signatureRequests = pgTable("signature_requests", {
   index("signature_requests_emp_idx").on(t.employeeId),
   check("signature_requests_status_ck", sql`${t.status} IN ('en_attente', 'signe', 'refuse', 'annule')`),
 ]);
+
+/* ──────────────── HACCP (lot 5, étape 1) ──────────────── */
+
+/** Équipements de l'établissement (froid, maintien au chaud…). Plage de température modifiable ; un équipement n'est jamais supprimé (historique), il est archivé. */
+export const equipment = pgTable("equipment", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  /** refrigerateur, chambre_positive, congelateur, chambre_negative, vitrine, saladette, cellule, maintien_chaud, autre */
+  kind: text("kind").notNull(),
+  location: text("location"),
+  /** Relevé de température suivi (HACCP). */
+  tempTracked: boolean("temp_tracked").notNull().default(true),
+  tempMin: numeric("temp_min", { precision: 5, scale: 1 }),
+  tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
+  /** Nombre de relevés attendus par jour (1 à 4). */
+  readingsPerDay: integer("readings_per_day").notNull().default(2),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("equipment_est_idx").on(t.organizationId, t.establishmentId),
+  check("equipment_range_ck", sql`${t.tempMin} IS NULL OR ${t.tempMax} IS NULL OR ${t.tempMin} <= ${t.tempMax}`),
+  check("equipment_rpd_ck", sql`${t.readingsPerDay} BETWEEN 1 AND 4`),
+]);
+
+/** Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule avec un motif (trace). Plage figée au moment du relevé. */
+export const temperatureReadings = pgTable("temperature_readings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+  temperature: numeric("temperature", { precision: 5, scale: 1 }).notNull(),
+  tempMin: numeric("temp_min", { precision: 5, scale: 1 }),
+  tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
+  conform: boolean("conform").notNull(),
+  correctiveAction: text("corrective_action"),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("temperature_readings_est_idx").on(t.organizationId, t.establishmentId, t.readAt),
+  index("temperature_readings_eq_idx").on(t.equipmentId, t.readAt),
+  check("temperature_readings_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
+]);
+
+/** Contrôles à réception des livraisons : température du camion et des produits, DLC, emballage, décision. */
+export const receptionControls = pgTable("reception_controls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "restrict" }),
+  supplierName: text("supplier_name").notNull(),
+  purchaseOrderId: uuid("purchase_order_id").references(() => purchaseOrders.id, { onDelete: "set null" }),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  deliveryNote: text("delivery_note"),
+  truckTemperature: numeric("truck_temperature", { precision: 5, scale: 1 }),
+  vehicleClean: boolean("vehicle_clean"),
+  conform: boolean("conform").notNull(),
+  /** accepte, accepte_reserve, refuse */
+  decision: text("decision").notNull(),
+  correctiveAction: text("corrective_action"),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reception_controls_est_idx").on(t.organizationId, t.establishmentId, t.receivedAt),
+  check("reception_controls_decision_ck", sql`${t.decision} IN ('accepte', 'accepte_reserve', 'refuse')`),
+  check("reception_controls_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
+]);
+
+export const receptionControlLines = pgTable("reception_control_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  controlId: uuid("control_id").notNull().references(() => receptionControls.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "set null" }),
+  label: text("label").notNull(),
+  category: text("category").notNull(),
+  temperature: numeric("temperature", { precision: 5, scale: 1 }),
+  tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
+  dlc: date("dlc"),
+  lotNumber: text("lot_number"),
+  packagingOk: boolean("packaging_ok").notNull().default(true),
+  labelOk: boolean("label_ok").notNull().default(true),
+  conform: boolean("conform").notNull(),
+  note: text("note"),
+}, (t) => [index("reception_control_lines_ctl_idx").on(t.controlId)]);

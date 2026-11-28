@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.20.0] — 28/11/2026 — Lot 5, étape 1 : HACCP, relevés de température et contrôles à réception
+### Ajouté
+- **Équipements** (`/haccp/equipements`, table `equipment`) : frigos, chambres froides, congélateurs, vitrines, saladettes, cellules, maintien au chaud ; plage proposée par type (arrêté du 21/12/2009 : 0 à 4 °C, ≤ −18 °C, ≥ 63 °C…), modifiable ; relevés attendus par jour (1 à 4) ; archivage sans perte d'historique.
+- **Tournée des températures sur téléphone** (`/haccp/releves`) : un grand champ par équipement, signe − prérempli pour le froid négatif (bouton ±), conformité affichée en direct, action corrective obligatoire hors plage (suggestions), commentaire. Heure et auteur enregistrés automatiquement, aucune saisie antidatée.
+- **Historique des relevés** (`/haccp/temperatures`) : filtres période, établissement, équipement, hors plage ; export CSV ; annulation tracée avec motif (relevé barré, jamais supprimé).
+- **Contrôles à réception** (`/haccp/receptions`) : fournisseur (liste ou saisie libre), bon de livraison, température du camion, propreté, produits contrôlés (catégorie avec seuil réglementaire, température, DLC/DDM, lot, emballage, étiquetage), décision acceptée / avec réserves / refusée, action corrective obligatoire en cas de non-conformité ; fiche imprimable ; export CSV ligne par produit.
+- **Tableau de bord HACCP** (`/haccp`) : relevés du jour faits / attendus, équipements restant à relever, non-conformités des 7 derniers jours, fraîcheur du dernier enregistrement par établissement (vert < 2 jours, orange < 4 jours, rouge au-delà, « Donnée manquante » sinon).
+- **Alertes** : section HACCP (non-conformités, relevés du jour manquants).
+- **Droits** `haccp.view`, `haccp.record`, `haccp.manage` ; le compte « Employé » fait les relevés et contrôles (onglet HACCP sur téléphone et dans « Mon espace »).
+- Base : migration `0016_haccp_temperatures` ; relevés et contrôles non modifiables ni supprimables (déclencheurs), seulement annulables avec motif.
+### Modifié
+- Gmail (envoi) passe à « vérifié » dans ALTAIR Connect : e-mail de test reçu depuis la production le 28/11/2026 (K-051 levé).
+### Tests
+- 263 tests unitaires et d'intégration (règles de température, seuils à réception, tournée, annulation, garde en base, isolation), 25 scénarios e2e (tournée et contrôle à réception sur iPhone).
+
 ## [0.19.0] — 28/11/2026 — Lot 4, étape 6 : e-mails Gmail et signature électronique
 ### Ajouté
 - **Boîte d'envoi Gmail** (`/equipe/emails`) : adresse, nom d'expéditeur, mot de passe d'application Google (16 lettres) chiffré AES-256-GCM (`integration_connections.secret_enc`, jamais réaffiché), test de connexion avec e-mail de test, désactivation (mot de passe effacé), historique des 30 derniers e-mails. Droit `connect.manage`.

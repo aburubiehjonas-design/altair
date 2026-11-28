@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.20.0",
+    date: "2026-11-28",
+    title: "HACCP : relevés de température et contrôles à réception",
+    highlights: [
+      { text: "Nouveau menu HACCP. Ajoutez d'abord vos frigos, chambres froides et congélateurs : ALTAIR propose la bonne plage de température pour chacun (0 à 4 °C, −18 °C…), modifiable.", href: "/haccp/equipements" },
+      { text: "Sur téléphone, « Faire les relevés » affiche tous vos équipements : le cuisinier tape la température, l'heure et son nom sont enregistrés tout seuls. Hors plage, ALTAIR demande ce qui a été fait (porte refermée, produits déplacés…).", href: "/haccp/releves" },
+      { text: "« Contrôler une livraison » : température du camion et des produits, DLC, lot, emballage. Les seuils réglementaires sont appliqués (viande hachée 2 °C, surgelés −18 °C…) et une livraison non conforme est acceptée avec réserves ou refusée.", href: "/haccp/receptions/nouvelle" },
+      { text: "La page HACCP montre les relevés du jour faits et à faire, les non-conformités de la semaine et un code couleur : vert, orange ou rouge selon l'ancienneté du dernier enregistrement. Historique et export CSV pour un contrôle sanitaire.", href: "/haccp" },
+      { text: "Vos salariés avec un accès « Employé » ont un onglet HACCP pour faire les relevés et contrôles depuis leur téléphone." },
+    ],
+    fixes: ["L'envoi d'e-mails par Gmail est marqué comme vérifié dans État des intégrations."],
+  },
+  {
     version: "0.19.0",
     date: "2026-11-28",
     title: "E-mails et signature électronique",

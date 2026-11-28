@@ -1,0 +1,380 @@
+/**
+ * HACCP (lot 5, étape 1) : équipements, relevés de température, contrôles à réception, tableau de bord.
+ * Règles : un relevé n'est jamais inventé ni modifié (spec §20) ; l'heure est celle de l'enregistrement ;
+ * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
+ */
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  EQUIPMENT_KINDS, RECEPTION_CATEGORIES, TemperatureInputError, dlcExpired, freshness, isConform, parseTemperature, type EquipmentKind, type Freshness, type ReceptionCategory,
+} from "@/lib/haccp/rules";
+import type { Period } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class HaccpError extends Error {}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const optTemp = z.string().optional().nullable().transform((v, c) => {
+  if (!v || !v.trim()) return null;
+  try { return parseTemperature(v); } catch (e) { c.addIssue({ code: "custom", message: (e as Error).message }); return z.NEVER; }
+});
+/** Jour civil à Paris d'un horodatage (colonne timestamptz). */
+const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+
+/* ──────────────── Équipements ──────────────── */
+
+export const equipmentSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  name: z.string().trim().min(1, "Nom obligatoire").max(80),
+  kind: z.enum(EQUIPMENT_KINDS.map((k) => k.code) as [EquipmentKind, ...EquipmentKind[]], { message: "Type d'équipement invalide" }),
+  location: optText(80),
+  tempTracked: z.boolean().default(true),
+  tempMin: optTemp,
+  tempMax: optTemp,
+  readingsPerDay: z.coerce.number().int().min(1, "1 à 4 relevés par jour").max(4, "1 à 4 relevés par jour").default(2),
+}).superRefine((v, c) => {
+  if (v.tempMin !== null && v.tempMax !== null && Number(v.tempMin) > Number(v.tempMax)) c.addIssue({ code: "custom", message: "La température minimale doit être inférieure à la maximale." });
+  if (v.tempTracked && v.tempMin === null && v.tempMax === null) c.addIssue({ code: "custom", message: "Indiquez au moins une limite de température (minimum ou maximum) pour un équipement suivi." });
+});
+export type EquipmentInput = z.input<typeof equipmentSchema>;
+
+async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Équipement introuvable.");
+  const [e] = await dbx.select().from(schema.equipment).where(and(eq(schema.equipment.id, id), eq(schema.equipment.organizationId, ctx.organizationId)));
+  if (!e) throw new HaccpError("Équipement introuvable.");
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  return e;
+}
+
+export async function listEquipment(ctx: AccessContext, establishmentIds: string[], opts: { includeArchived?: boolean } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  return dbx.select().from(schema.equipment)
+    .where(and(eq(schema.equipment.organizationId, ctx.organizationId), inArray(schema.equipment.establishmentId, establishmentIds), opts.includeArchived ? undefined : isNull(schema.equipment.archivedAt)))
+    .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
+}
+
+export async function saveEquipment(ctx: AccessContext, id: string | null, input: EquipmentInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const data = equipmentSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const values = { name: data.name, kind: data.kind, location: data.location, tempTracked: data.tempTracked, tempMin: data.tempMin, tempMax: data.tempMax, readingsPerDay: data.readingsPerDay };
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      const before = await loadEquipment(ctx, id, tx as unknown as DB);
+      if (before.establishmentId !== data.establishmentId) throw new HaccpError("Un équipement ne change pas d'établissement : archivez-le et créez-en un nouveau.");
+      const [row] = await tx.update(schema.equipment).set(values).where(eq(schema.equipment.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "equipment.update", entityType: "equipment", entityId: id, before, after: row });
+      return row!;
+    }
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${schema.equipment.position}), 0)` }).from(schema.equipment)
+      .where(eq(schema.equipment.establishmentId, data.establishmentId)) as [{ max: number }];
+    const [row] = await tx.insert(schema.equipment).values({ ...values, organizationId: ctx.organizationId, establishmentId: data.establishmentId, position: Number(max) + 1, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "equipment.create", entityType: "equipment", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function setEquipmentArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const before = await loadEquipment(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.equipment).set({ archivedAt: archived ? new Date() : null }).where(eq(schema.equipment.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "equipment.archive" : "equipment.restore", entityType: "equipment", entityId: id, before, after: row });
+  });
+}
+
+/* ──────────────── Relevés de température ──────────────── */
+
+export const readingsSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  entries: z.array(z.object({
+    equipmentId: z.string().uuid("Équipement invalide"),
+    temperature: z.string(),
+    correctiveAction: optText(500),
+    comment: optText(500),
+  })).max(200),
+});
+export type ReadingsInput = z.input<typeof readingsSchema>;
+
+/** Tournée des équipements : enregistre les températures saisies (lignes vides ignorées). L'heure est celle de l'enregistrement. */
+export async function recordTemperatures(ctx: AccessContext, input: ReadingsInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const data = readingsSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const filled = data.entries.filter((e) => e.temperature.trim() !== "");
+  if (!filled.length) throw new HaccpError("Saisissez au moins une température.");
+  if (new Set(filled.map((e) => e.equipmentId)).size !== filled.length) throw new HaccpError("Un équipement apparaît deux fois.");
+  const eqs = await dbx.select().from(schema.equipment).where(and(eq(schema.equipment.organizationId, ctx.organizationId), inArray(schema.equipment.id, filled.map((e) => e.equipmentId))));
+  const byId = new Map(eqs.map((e) => [e.id, e]));
+  const rows = filled.map((e) => {
+    const q = byId.get(e.equipmentId);
+    if (!q || q.establishmentId !== data.establishmentId || q.archivedAt) throw new HaccpError("Un équipement est introuvable ou archivé : rechargez la page.");
+    let t: string;
+    try { t = parseTemperature(e.temperature); } catch (err) { throw new HaccpError(`${q.name} : ${(err as TemperatureInputError).message}`); }
+    const conform = isConform(t, q.tempMin, q.tempMax);
+    if (!conform && !e.correctiveAction) throw new HaccpError(`${q.name} : température hors plage, indiquez l'action corrective (ex. porte fermée, produits déplacés, technicien appelé).`);
+    return { organizationId: ctx.organizationId, establishmentId: data.establishmentId, equipmentId: q.id, temperature: t, tempMin: q.tempMin, tempMax: q.tempMax, conform,
+      correctiveAction: conform ? null : e.correctiveAction, comment: e.comment, recordedBy: ctx.userId };
+  });
+  return dbx.transaction(async (tx) => {
+    const inserted = await tx.insert(schema.temperatureReadings).values(rows).returning();
+    for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "temperature.record", entityType: "temperature_reading", entityId: r.id, after: r });
+    return { count: inserted.length, nonConform: inserted.filter((r) => !r.conform).length };
+  });
+}
+
+export async function cancelReading(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  if (!isUuid(id)) throw new HaccpError("Relevé introuvable.");
+  const [r] = await dbx.select().from(schema.temperatureReadings).where(and(eq(schema.temperatureReadings.id, id), eq(schema.temperatureReadings.organizationId, ctx.organizationId)));
+  if (!r) throw new HaccpError("Relevé introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.cancelledAt) throw new HaccpError("Ce relevé est déjà annulé.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.temperatureReadings).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(schema.temperatureReadings.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "temperature.cancel", entityType: "temperature_reading", entityId: id, before: r, after: row });
+  });
+}
+
+export async function listReadings(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { equipmentId?: string | null; nonConformOnly?: boolean } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const r = schema.temperatureReadings;
+  return dbx.select({ reading: r, equipmentName: schema.equipment.name, equipmentKind: schema.equipment.kind, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .from(r)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds),
+      sql`${dayOf(r.readAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+      opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
+      opts.nonConformOnly ? eq(r.conform, false) : undefined))
+    .orderBy(desc(r.readAt), asc(schema.equipment.position))
+    .limit(5000);
+}
+
+export type RoundItem = {
+  equipment: typeof schema.equipment.$inferSelect;
+  todayCount: number;
+  expected: number;
+  last: { temperature: string; readAt: Date; conform: boolean; by: string } | null;
+};
+
+/** Tournée du jour (jour civil à Paris) : équipements suivis, relevés faits aujourd'hui et dernier relevé. */
+export async function todayRound(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<RoundItem[]> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const eqs = (await listEquipment(ctx, [establishmentId], {}, dbx)).filter((e) => e.tempTracked);
+  if (!eqs.length) return [];
+  const r = schema.temperatureReadings;
+  const today = parisDay(now);
+  const counts = await dbx.select({ id: r.equipmentId, n: sql<number>`count(*)::int` }).from(r)
+    .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), sql`${dayOf(r.readAt)} = ${today}::date`)).groupBy(r.equipmentId);
+  const last = await dbx.selectDistinctOn([r.equipmentId], { id: r.equipmentId, temperature: r.temperature, readAt: r.readAt, conform: r.conform, by: schema.users.displayName })
+    .from(r).innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), inArray(r.equipmentId, eqs.map((e) => e.id))))
+    .orderBy(r.equipmentId, desc(r.readAt));
+  const c = new Map(counts.map((x) => [x.id, Number(x.n)]));
+  const l = new Map(last.map((x) => [x.id, x]));
+  return eqs.map((e) => {
+    const x = l.get(e.id);
+    return { equipment: e, todayCount: c.get(e.id) ?? 0, expected: e.readingsPerDay, last: x ? { temperature: x.temperature, readAt: x.readAt, conform: x.conform, by: x.by } : null };
+  });
+}
+
+/* ──────────────── Contrôles à réception ──────────────── */
+
+export const DECISIONS = [
+  { code: "accepte", label: "Livraison acceptée" },
+  { code: "accepte_reserve", label: "Acceptée avec réserves" },
+  { code: "refuse", label: "Livraison refusée" },
+] as const;
+export type Decision = (typeof DECISIONS)[number]["code"];
+export const decisionLabel = (c: string) => DECISIONS.find((d) => d.code === c)?.label ?? c;
+
+export const receptionSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  supplierId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Fournisseur invalide"),
+  supplierName: optText(120),
+  purchaseOrderId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Commande invalide"),
+  deliveryNote: optText(80),
+  truckTemperature: optTemp,
+  vehicleClean: z.boolean().nullable().default(null),
+  decision: z.enum(DECISIONS.map((d) => d.code) as [Decision, ...Decision[]], { message: "Décision invalide" }),
+  correctiveAction: optText(1000),
+  comment: optText(1000),
+  lines: z.array(z.object({
+    itemId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Produit invalide"),
+    label: z.string().trim().min(1, "Produit obligatoire").max(160),
+    category: z.enum(RECEPTION_CATEGORIES.map((c) => c.code) as [ReceptionCategory, ...ReceptionCategory[]], { message: "Catégorie invalide" }),
+    temperature: optTemp,
+    dlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
+    lotNumber: optText(60),
+    packagingOk: z.boolean().default(true),
+    labelOk: z.boolean().default(true),
+    note: optText(300),
+  })).min(1, "Ajoutez au moins un produit contrôlé").max(100, "100 produits au maximum"),
+});
+export type ReceptionInput = z.input<typeof receptionSchema>;
+
+/** Conformité d'une ligne : température sous le maximum de sa catégorie, DLC non dépassée, emballage et étiquetage corrects. */
+export function receptionLineCheck(l: { category: ReceptionCategory; temperature: string | null; dlc: string | null; packagingOk: boolean; labelOk: boolean }, day: string) {
+  const max = RECEPTION_CATEGORIES.find((c) => c.code === l.category)!.max;
+  const problems: string[] = [];
+  if (max !== null && l.temperature === null) problems.push("température manquante");
+  if (max !== null && l.temperature !== null && !isConform(l.temperature, null, max)) problems.push("température trop élevée");
+  if (l.dlc && dlcExpired(l.dlc, day)) problems.push("DLC dépassée");
+  if (!l.packagingOk) problems.push("emballage abîmé");
+  if (!l.labelOk) problems.push("étiquetage absent ou illisible");
+  return { max, conform: problems.length === 0, problems };
+}
+
+export async function createReceptionControl(ctx: AccessContext, input: ReceptionInput, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const data = receptionSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  let supplierName = data.supplierName;
+  if (data.supplierId) {
+    const [s] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    if (!s) throw new HaccpError("Fournisseur introuvable.");
+    supplierName = s.name;
+  }
+  if (!supplierName) throw new HaccpError("Indiquez le fournisseur.");
+  if (data.purchaseOrderId) {
+    const [po] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, data.purchaseOrderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+    if (!po || po.establishmentId !== data.establishmentId) throw new HaccpError("Commande introuvable pour cet établissement.");
+  }
+  const itemIds = [...new Set(data.lines.map((l) => l.itemId).filter((v): v is string => !!v))];
+  if (itemIds.length) {
+    const found = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)));
+    if (found.length !== itemIds.length) throw new HaccpError("Un produit est introuvable.");
+  }
+  const day = parisDay(now);
+  const checks = data.lines.map((l) => receptionLineCheck(l, day));
+  const missingTemp = checks.findIndex((c) => c.problems.includes("température manquante"));
+  if (missingTemp >= 0) throw new HaccpError(`Ligne ${missingTemp + 1} (${data.lines[missingTemp]!.label}) : température obligatoire pour un produit frais ou surgelé.`);
+  const conform = checks.every((c) => c.conform) && data.vehicleClean !== false;
+  if (!conform && !data.correctiveAction) throw new HaccpError("Non-conformité constatée : indiquez l'action corrective (refus, reprise par le livreur, avoir demandé, produit isolé…).");
+  if (!conform && data.decision === "accepte") throw new HaccpError("Non-conformité constatée : choisissez « Acceptée avec réserves » ou « Livraison refusée ».");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.receptionControls).values({
+      organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, supplierName, purchaseOrderId: data.purchaseOrderId,
+      receivedAt: now, deliveryNote: data.deliveryNote, truckTemperature: data.truckTemperature, vehicleClean: data.vehicleClean, conform, decision: data.decision,
+      correctiveAction: data.correctiveAction, comment: data.comment, recordedBy: ctx.userId,
+    }).returning();
+    await tx.insert(schema.receptionControlLines).values(data.lines.map((l, i) => ({
+      organizationId: ctx.organizationId, controlId: row!.id, position: i + 1, itemId: l.itemId, label: l.label, category: l.category, temperature: l.temperature,
+      tempMax: checks[i]!.max, dlc: l.dlc, lotNumber: l.lotNumber, packagingOk: l.packagingOk, labelOk: l.labelOk, conform: checks[i]!.conform, note: l.note,
+    })));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: data.lines.length } });
+    return row!;
+  });
+}
+
+export async function cancelReceptionControl(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  const c = await getReceptionControl(ctx, id, dbx);
+  if (c.control.cancelledAt) throw new HaccpError("Ce contrôle est déjà annulé.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.receptionControls).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(schema.receptionControls.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.cancel", entityType: "reception_control", entityId: id, before: c.control, after: row });
+  });
+}
+
+export async function getReceptionControl(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.");
+  const [row] = await dbx.select({ control: schema.receptionControls, by: schema.users.displayName, establishmentName: schema.establishments.name })
+    .from(schema.receptionControls)
+    .innerJoin(schema.users, eq(schema.users.id, schema.receptionControls.recordedBy))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.receptionControls.establishmentId))
+    .where(and(eq(schema.receptionControls.id, id), eq(schema.receptionControls.organizationId, ctx.organizationId)));
+  if (!row) throw new HaccpError("Contrôle introuvable.");
+  await requireEstablishment(ctx, row.control.establishmentId, dbx);
+  const lines = await dbx.select().from(schema.receptionControlLines).where(eq(schema.receptionControlLines.controlId, id)).orderBy(asc(schema.receptionControlLines.position));
+  return { ...row, lines };
+}
+
+export async function listReceptionControls(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const c = schema.receptionControls;
+  return dbx.select({ control: c, by: schema.users.displayName, establishmentName: schema.establishments.name,
+    lines: sql<number>`(select count(*)::int from ${schema.receptionControlLines} l where l.control_id = ${c.id})`,
+    nonConformLines: sql<number>`(select count(*)::int from ${schema.receptionControlLines} l where l.control_id = ${c.id} and not l.conform)` })
+    .from(c)
+    .innerJoin(schema.users, eq(schema.users.id, c.recordedBy))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, c.establishmentId))
+    .where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), sql`${dayOf(c.receivedAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
+    .orderBy(desc(c.receivedAt))
+    .limit(2000);
+}
+
+/* ──────────────── Tableau de bord ──────────────── */
+
+export type ModuleStat = { last: Date | null; total: number; freshness: Freshness };
+export type HaccpEstablishmentStatus = {
+  establishmentId: string; name: string;
+  temperatures: ModuleStat; receptions: ModuleStat;
+  /** Tournée du jour : relevés attendus et faits (équipements suivis). */
+  today: { equipment: number; expected: number; done: number; missing: string[] };
+  nonConform7d: number;
+};
+
+export async function haccpDashboard(ctx: AccessContext, establishmentIds: string[], now: Date = new Date(), dbx: DB = defaultDb): Promise<HaccpEstablishmentStatus[]> {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  const ests = await dbx.select({ id: schema.establishments.id, name: schema.establishments.name }).from(schema.establishments)
+    .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, establishmentIds))).orderBy(asc(schema.establishments.name));
+  const r = schema.temperatureReadings, c = schema.receptionControls;
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const out: HaccpEstablishmentStatus[] = [];
+  for (const e of ests) {
+    await requireEstablishment(ctx, e.id, dbx);
+    const [t] = await dbx.select({ last: sql<Date | null>`max(${r.readAt})`, total: sql<number>`count(*)::int` }).from(r).where(and(eq(r.establishmentId, e.id), isNull(r.cancelledAt)));
+    const [rc] = await dbx.select({ last: sql<Date | null>`max(${c.receivedAt})`, total: sql<number>`count(*)::int` }).from(c).where(and(eq(c.establishmentId, e.id), isNull(c.cancelledAt)));
+    const [nc1] = await dbx.select({ n: sql<number>`count(*)::int` }).from(r).where(and(eq(r.establishmentId, e.id), isNull(r.cancelledAt), eq(r.conform, false), gte(r.readAt, since), lte(r.readAt, now)));
+    const [nc2] = await dbx.select({ n: sql<number>`count(*)::int` }).from(c).where(and(eq(c.establishmentId, e.id), isNull(c.cancelledAt), eq(c.conform, false), gte(c.receivedAt, since), lte(c.receivedAt, now)));
+    const round = await todayRound(ctx, e.id, now, dbx);
+    const toDate = (v: Date | string | null) => (v ? new Date(v) : null);
+    const tl = toDate(t!.last), rl = toDate(rc!.last);
+    out.push({
+      establishmentId: e.id, name: e.name,
+      temperatures: { last: tl, total: Number(t!.total), freshness: freshness(tl, now) },
+      receptions: { last: rl, total: Number(rc!.total), freshness: freshness(rl, now) },
+      today: {
+        equipment: round.length,
+        expected: round.reduce((s, x) => s + x.expected, 0),
+        done: round.reduce((s, x) => s + Math.min(x.todayCount, x.expected), 0),
+        missing: round.filter((x) => x.todayCount < x.expected).map((x) => x.equipment.name),
+      },
+      nonConform7d: Number(nc1!.n) + Number(nc2!.n),
+    });
+  }
+  return out;
+}
+
+/** Listes de choix pour la saisie à réception (noms seulement, aucune donnée d'achat) : accessibles à qui fait les contrôles. */
+export async function receptionChoices(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const [suppliers, items] = await Promise.all([
+    dbx.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers)
+      .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt))).orderBy(asc(schema.suppliers.name)),
+    dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name }).from(schema.purchaseItems)
+      .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt))).orderBy(asc(schema.purchaseItems.name)),
+  ]);
+  return { suppliers, items };
+}

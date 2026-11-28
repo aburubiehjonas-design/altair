@@ -115,7 +115,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   await shot(p, "07-administration");
-  await p.goto(BASE + "/modules/haccp");
+  await p.goto(BASE + "/modules/maintenance");
   await p.getByText("Non commencé").waitFor();
 });
 
@@ -607,6 +607,47 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
   await p.click("button:has-text('Supprimer le brouillon')");
+  await ctx.close();
+});
+
+await step("HACCP sur téléphone : tournée des températures, hors plage avec action corrective, contrôle à réception", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/haccp/releves");
+  if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  await p.getByLabel("Température Frigo cuisine (démo)").fill("7");
+  await p.getByText("Hors plage : que faites-vous ?").waitFor();
+  await p.getByLabel("Température Congélateur (démo)").fill("19");
+  await p.click("button:has-text('Enregistrer les relevés')");
+  assert.equal(await p.getByText("relevé(s) enregistré(s)").count(), 0, "bloqué tant que l'action corrective manque");
+  await p.getByLabel("Action corrective Frigo cuisine (démo)").fill("Porte mal fermée : refermée, contrôle refait 30 min après");
+  await p.click("button:has-text('Enregistrer les relevés')");
+  await p.getByText("2 relevé(s) enregistré(s), dont 1 hors plage avec action corrective.").waitFor();
+  const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
+  await shot(p, "40-haccp-releves-mobile");
+  await p.goto(BASE + "/haccp/temperatures?e=all&nc=1");
+  await p.getByText("Hors plage", { exact: true }).first().waitFor();
+  await p.goto(BASE + "/haccp/temperatures?e=all");
+  await p.getByText("−19 °C").first().waitFor();
+  await p.goto(BASE + "/haccp/receptions/nouvelle");
+  await p.selectOption("#rc-sup", "__autre");
+  await p.getByLabel("Nom du fournisseur").fill("Marée fictive");
+  await p.getByLabel("Produit 1", { exact: true }).fill("Filet de poisson (démo)");
+  await p.getByLabel("Catégorie du produit 1").selectOption("poisson");
+  await p.fill("#rc-t-0", "5");
+  await p.getByText("Non conforme : au-dessus de 2 °C").waitFor();
+  await p.click("button:has-text('Refusée')");
+  await p.fill("#rc-action", "Produit refusé, repris par le livreur");
+  await p.click("button:has-text('Enregistrer le contrôle')");
+  await p.waitForURL(/\/haccp\/receptions\/[0-9a-f-]+\?ok=1/);
+  await p.getByText("Livraison refusée").waitFor();
+  await shot(p, "41-haccp-reception-mobile");
+  await p.goto(BASE + "/haccp");
+  await p.getByText("État des enregistrements").waitFor();
   await ctx.close();
 });
 
