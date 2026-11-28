@@ -33,7 +33,7 @@ export const MODULES: readonly ModuleDef[] = [
   { slug: "fournisseurs", label: "Fournisseurs", group: "Opérations", icon: "Truck", phase: 3, status: "partial", href: "/fournisseurs", specSection: 14, summary: "Base fournisseurs, coordonnées, délais de paiement ; catalogues et contrats à venir." },
   { slug: "stocks", label: "Stocks", group: "Opérations", icon: "Boxes", phase: 3, status: "partial", href: "/stocks", specSection: 15, summary: "Produits, stock en continu, seuils et alertes, pertes, inventaires valorisés et consommation réelle ; commandes et DLC à venir." },
   { slug: "menus", label: "Menus", group: "Opérations", icon: "ChefHat", phase: 3, status: "partial", href: "/menus", specSection: 16, summary: "Fiches techniques, coût matière par portion, food cost et coefficient ; menu engineering à venir." },
-  ns("rh", "Ressources humaines", "Équipe", "Users", 4, 17, "Dossiers salariés, convention HCR, variables de paie."),
+  { slug: "rh", label: "Équipe", group: "Équipe", icon: "Users", phase: 4, status: "partial", href: "/equipe", specSection: 17, summary: "Fiches salariés, contrats et avenants (convention HCR), registre unique du personnel ; documents RH et signature électronique à venir." },
   ns("planning", "Planning", "Équipe", "CalendarRange", 4, 19, "Planning intelligent et coût prévisionnel."),
   ns("pointeuse", "Pointeuse", "Équipe", "Timer", 4, 18, "Pointage PIN/badge/QR, mode hors ligne."),
   ns("haccp", "HACCP", "Opérations", "ShieldCheck", 5, 20, "Plan de maîtrise sanitaire, relevés, traçabilité."),

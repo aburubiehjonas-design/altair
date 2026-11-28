@@ -1,0 +1,128 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { ZodError } from "zod";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { TeamError, addContract, createEmployee, endContract, getEmployee, listEmployees, personnelRegister, setEmployeeArchived, teamNames, updateEmployee } from "@/lib/services/team";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const NIR = "185057800608491", IBAN = "FR7630006000011234567890189";
+const base = () => ({ establishmentId: est, team: "Cuisine", firstName: "Lucie", birthName: "Martin" });
+const cdi = { kind: "cdi", startDate: "2026-01-05", position: "Commis de cuisine", weeklyHours: "39", hourlyRateGross: "12,50", level: "I", step: "2" } as const;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Equipe");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Equipe SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Equipe Paris" })).id;
+  const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Autre Lyon" })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Fiches salariés", () => {
+  let id: string;
+  it("crée la fiche avec matricule automatique, contrat initial, NIR et IBAN chiffrés", async () => {
+    const e = await createEmployee(A.ctx, { ...base(), socialSecurity: "1 85 05 78 006 084 91", iban: IBAN.toLowerCase(), contract: cdi });
+    id = e.id;
+    expect(e.registryNumber).toBe(1);
+    expect(e.lastName).toBe("Martin");
+    expect(e.socialSecurityEnc).not.toContain("1850578");
+    expect(e.ibanEnc).not.toContain("FR76");
+    const e2 = await createEmployee(A.ctx, { ...base(), firstName: "Hugo", birthName: "Bernard", team: "Salle" });
+    expect(e2.registryNumber).toBe(2);
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.create")));
+    expect(JSON.stringify(audit!.after)).not.toContain("185057");
+  });
+
+  it("masque NIR et IBAN, sauf consultation autorisée (tracée)", async () => {
+    const masked = (await getEmployee(as("manager"), id, { reveal: true }))!;
+    expect(masked.socialSecurity).toMatch(/^•+91$|91$/);
+    expect(masked.socialSecurity).not.toContain("1850578");
+    expect(masked.canSeeSensitive).toBe(false);
+    const clear = (await getEmployee(as("accountant"), id, { reveal: true }))!;
+    expect(clear.socialSecurity).toBe(NIR);
+    expect(clear.iban).toBe(IBAN);
+    const reveals = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, id), eq(schema.auditLog.action, "employee.reveal_sensitive")));
+    expect(reveals).toHaveLength(1);
+  });
+
+  it("refuse un NIR invalide et la saisie sensible sans permission", async () => {
+    await expect(createEmployee(A.ctx, { ...base(), socialSecurity: "185057800608492" })).rejects.toThrow(TeamError);
+    await expect(createEmployee(as("manager"), { ...base(), iban: IBAN })).rejects.toThrow(/NIR ou l'IBAN/);
+    await expect(updateEmployee(as("manager"), id, { ...base(), iban: "" })).rejects.toThrow(/NIR ou l'IBAN/);
+  });
+
+  it("met à jour sans toucher aux données sensibles non transmises", async () => {
+    await updateEmployee(A.ctx, id, { ...base(), lastName: "Martin-Durand", phone: "06 00 00 00 00", bic: "agri frpp 882", disability: "on" as never, emergencyContact: "Parent" });
+    const e = (await getEmployee(A.ctx, id, { reveal: true }))!;
+    expect(e.employee.lastName).toBe("Martin-Durand");
+    expect(e.employee.bic).toBe("AGRIFRPP882");
+    expect(e.employee.disability).toBe(true);
+    expect(e.socialSecurity).toBe(NIR);
+    await expect(updateEmployee(A.ctx, id, { ...base(), bic: "XX" })).rejects.toThrow(ZodError);
+  });
+
+  it("liste par équipe, filtre et recherche ; le chef consulte sans pouvoir modifier", async () => {
+    expect((await listEmployees(A.ctx, [est])).map((r) => r.employee.firstName)).toEqual(["Hugo", "Lucie"]);
+    expect((await listEmployees(A.ctx, [est], { team: "Cuisine" })).map((r) => r.employee.firstName)).toEqual(["Lucie"]);
+    expect((await listEmployees(A.ctx, [est], { q: "durand" }))[0]!.contract!.position).toBe("Commis de cuisine");
+    expect((await listEmployees(A.ctx, [est], { kind: "cdi" }))).toHaveLength(1);
+    expect(await teamNames(A.ctx)).toEqual(["Cuisine", "Salle"]);
+    expect(await listEmployees(as("chef"), [est])).toHaveLength(2);
+    await expect(updateEmployee(as("chef"), id, base())).rejects.toThrow(PermissionDeniedError);
+    await expect(listEmployees(as("staff"), [est])).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("isole les organisations", async () => {
+    expect(await getEmployee(B.ctx, id)).toBeNull();
+    await expect(updateEmployee(B.ctx, id, { ...base(), establishmentId: estB })).rejects.toThrow(TeamError);
+    await expect(createEmployee(B.ctx, base())).rejects.toThrow(PermissionDeniedError);
+    expect(await listEmployees(B.ctx, [est])).toHaveLength(0);
+  });
+
+  describe("Contrats, avenants et registre", () => {
+    it("valide les règles du contrat", async () => {
+      await expect(addContract(A.ctx, id, { ...cdi, kind: "cdd", startDate: "2027-01-01" })).rejects.toThrow(/fin obligatoire/);
+      await expect(addContract(A.ctx, id, { ...cdi, kind: "cdd", startDate: "2027-01-01", endDate: "2027-02-01" })).rejects.toThrow(/Motif du CDD/);
+      await expect(addContract(A.ctx, id, { ...cdi, weeklyHours: "50", startDate: "2027-01-01" })).rejects.toThrow(/48 h/);
+      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2026-06-01" })).rejects.toThrow(/couvre déjà/);
+    });
+
+    it("un avenant clôt la version précédente la veille, et s'enchaîne", async () => {
+      const [c0] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
+      const a1 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-04-01", weeklyHours: "35", amendsId: c0!.id });
+      const a2 = await addContract(A.ctx, id, { ...cdi, startDate: "2026-09-01", position: "Chef de partie", level: "III", step: "1", amendsId: a1.id });
+      const rows = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
+      expect(rows.find((r) => r.id === c0!.id)!.endDate).toBe("2026-03-31");
+      expect(rows.find((r) => r.id === a1.id)!.endDate).toBe("2026-08-31");
+      expect((await getEmployee(A.ctx, id))!.current!.id).toBe(a2.id);
+      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2026-03-01", amendsId: a2.id })).rejects.toThrow(/après le début/);
+    });
+
+    it("registre : une ligne par embauche, sortie = fin de la dernière version", async () => {
+      const reg = await personnelRegister(A.ctx, [est]);
+      expect(reg).toHaveLength(1);
+      expect(reg[0]!.c.startDate).toBe("2026-01-05");
+      expect(reg[0]!.lastEndDate).toBeNull();
+      const cur = (await getEmployee(A.ctx, id))!.current!;
+      await expect(setEmployeeArchived(A.ctx, id, true)).rejects.toThrow(/encore en cours/);
+      await endContract(A.ctx, cur.id, { endDate: "2026-10-31", endReason: "demission" });
+      const after = await personnelRegister(A.ctx, [est]);
+      expect(after[0]!.lastEndDate).toBe("2026-10-31");
+      expect((await getEmployee(A.ctx, id))!.employee.archivedAt).not.toBeNull();
+      expect((await listEmployees(A.ctx, [est])).map((r) => r.employee.firstName)).toEqual(["Hugo"]);
+      expect((await listEmployees(A.ctx, [est], { status: "sortis" })).map((r) => r.employee.firstName)).toEqual(["Lucie"]);
+      await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01" })).rejects.toThrow(/sorti des effectifs/);
+      await setEmployeeArchived(A.ctx, id, false);
+      await addContract(A.ctx, id, { ...cdi, kind: "extra", startDate: "2027-01-01", endDate: "2027-01-01", cddReason: "usage" });
+      expect(await personnelRegister(A.ctx, [est])).toHaveLength(2);
+    });
+  });
+});

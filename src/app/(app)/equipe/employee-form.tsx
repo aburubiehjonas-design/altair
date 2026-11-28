@@ -1,0 +1,124 @@
+"use client";
+import { useActionState, useState, type ReactNode } from "react";
+import { createEmployeeAction, updateEmployeeAction, type ActionState } from "./actions";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { ContractFields } from "./contract-fields";
+
+export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "nationality" | "familySituation"
+  | "workPermitType" | "workPermitNumber" | "workPermitExpiry" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "emergencyContact" | "emergencyPhone"
+  | "bic" | "accountHolder" | "medicalVisitDate" | "notes", string | null>> & { disability?: boolean; reinforcedMedical?: boolean };
+
+const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorcé(e)", "Veuf / veuve"];
+
+function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border p-4">
+      <legend className="px-1 text-sm font-semibold">{title}</legend>
+      {hint && <p className="text-xs text-muted">{hint}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+export function EmployeeForm({ employee, establishments, teams, canSensitive, masked }: {
+  employee?: EmployeeValues & { id: string };
+  establishments: { id: string; name: string }[];
+  teams: string[];
+  canSensitive: boolean;
+  masked?: { socialSecurity: string | null; iban: string | null };
+}) {
+  const [s, a, p] = useActionState<ActionState, FormData>(employee ? updateEmployeeAction : createEmployeeAction, { status: "idle", message: null, fieldErrors: {} });
+  const [withContract, setWithContract] = useState(true);
+  const fe = s.fieldErrors;
+  const v = (k: keyof EmployeeValues) => (employee?.[k] ?? "") as string;
+  const field = (k: keyof EmployeeValues, label: string, props: Record<string, unknown> = {}, required = false) => (
+    <div>
+      <Label htmlFor={`e-${k}`} required={required}>{label}</Label>
+      <Input id={`e-${k}`} name={k} defaultValue={v(k)} aria-invalid={!!fe[k]} {...props} />
+      {fe[k] && <p className="mt-1 text-xs text-danger">{fe[k]}</p>}
+    </div>
+  );
+  return (
+    <form action={a} className="space-y-4">
+      {employee && <input type="hidden" name="id" value={employee.id} />}
+      <Section title="Affectation">
+        <div>
+          <Label htmlFor="e-establishmentId" required>Établissement</Label>
+          <Select id="e-establishmentId" name="establishmentId" defaultValue={v("establishmentId") || establishments[0]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+        </div>
+        <div>
+          <Label htmlFor="e-team" required>Équipe</Label>
+          <Input id="e-team" name="team" list="e-teams" defaultValue={v("team")} placeholder="Ex. Cuisine, Salle" aria-invalid={!!fe.team} />
+          <datalist id="e-teams">{teams.map((t) => <option key={t} value={t} />)}</datalist>
+          {fe.team && <p className="mt-1 text-xs text-danger">{fe.team}</p>}
+        </div>
+      </Section>
+      <Section title="Identité et situation">
+        {field("firstName", "Prénom", { autoComplete: "off" }, true)}
+        {field("birthName", "Nom de naissance", { autoComplete: "off" }, true)}
+        {field("lastName", "Nom d'usage (si différent)", { autoComplete: "off" })}
+        <div>
+          <Label htmlFor="e-gender">Genre</Label>
+          <Select id="e-gender" name="gender" defaultValue={v("gender")}><option value="">Non renseigné</option><option value="F">Femme</option><option value="M">Homme</option><option value="X">Autre</option></Select>
+        </div>
+        {field("birthDate", "Date de naissance", { type: "date" })}
+        {field("birthPlace", "Commune de naissance")}
+        {field("birthCountry", "Pays de naissance")}
+        {field("nationality", "Nationalité")}
+        <div>
+          <Label htmlFor="e-familySituation">Situation familiale</Label>
+          <Select id="e-familySituation" name="familySituation" defaultValue={v("familySituation")}><option value="">Non renseignée</option>{FAMILY.map((x) => <option key={x}>{x}</option>)}</Select>
+        </div>
+        {field("workPermitType", "Titre de séjour / autorisation de travail", { placeholder: "Si salarié hors UE" })}
+        {field("workPermitNumber", "N° du titre")}
+        {field("workPermitExpiry", "Fin de validité du titre", { type: "date" })}
+      </Section>
+      <Section title="Coordonnées">
+        {field("email", "E-mail", { type: "email", autoComplete: "off" })}
+        {field("phone", "Téléphone", { type: "tel", autoComplete: "off" })}
+        <div className="sm:col-span-2">{field("addressLine", "Adresse")}</div>
+        {field("postalCode", "Code postal", { inputMode: "numeric" })}
+        {field("city", "Ville")}
+      </Section>
+      <Section title="Données sensibles" hint={canSensitive ? "Chiffrées sur le serveur. Laissez vide pour ne rien changer." : "Réservées aux rôles direction et comptable."}>
+        {canSensitive ? (
+          <>
+            <div>
+              <Label htmlFor="e-ss">N° de sécurité sociale</Label>
+              <Input id="e-ss" name="socialSecurity" autoComplete="off" placeholder={masked?.socialSecurity ?? "15 caractères"} aria-invalid={!!fe.socialSecurity} />
+              {masked?.socialSecurity && <label className="mt-1 flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" name="socialSecurityClear" /> Effacer</label>}
+            </div>
+            <div>
+              <Label htmlFor="e-iban">IBAN</Label>
+              <Input id="e-iban" name="iban" autoComplete="off" placeholder={masked?.iban ?? "FR76…"} aria-invalid={!!fe.iban} />
+              {masked?.iban && <label className="mt-1 flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" name="ibanClear" /> Effacer</label>}
+            </div>
+          </>
+        ) : <p className="text-xs text-muted sm:col-span-2">NIR et IBAN : {masked?.socialSecurity || masked?.iban ? "renseignés" : "non renseignés"}.</p>}
+        {field("bic", "BIC", { autoComplete: "off" })}
+        {field("accountHolder", "Titulaire du compte")}
+      </Section>
+      <Section title="Santé et urgence">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="disability" defaultChecked={employee?.disability} /> Travailleur handicapé (RQTH)</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reinforcedMedical" defaultChecked={employee?.reinforcedMedical} /> Suivi médical renforcé</label>
+        {field("medicalVisitDate", "Dernière visite médicale", { type: "date" })}
+        <div />
+        {field("emergencyContact", "Contact d'urgence (nom, lien)")}
+        {field("emergencyPhone", "Téléphone du contact d'urgence", { type: "tel" })}
+      </Section>
+      {!employee && (
+        <fieldset className="space-y-3 rounded-lg border border-border p-4">
+          <legend className="px-1 text-sm font-semibold">Contrat de travail</legend>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="withContract" checked={withContract} onChange={(e) => setWithContract(e.target.checked)} /> Saisir le contrat maintenant</label>
+          {withContract && <ContractFields prefix="c_" errors={fe} />}
+        </fieldset>
+      )}
+      <div>
+        <Label htmlFor="e-notes">Notes internes</Label>
+        <textarea id="e-notes" name="notes" defaultValue={v("notes")} rows={2} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg" />
+      </div>
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : employee ? "Enregistrer la fiche" : "Créer le salarié"}</Button>
+      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+    </form>
+  );
+}

@@ -1,0 +1,290 @@
+/**
+ * Équipe (lot 4, étape 1) : fiches salariés, contrats et avenants, registre unique du personnel.
+ * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
+ * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
+ */
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_STEPS, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class TeamError extends Error {}
+
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const optDate = z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+const optDecimal = (label: string, scale: number) => z.string().optional().nullable()
+  .transform((v) => (v ? v.replace(/[\s €h]/g, "").replace(",", ".") : null))
+  .refine((v) => v === null || new RegExp(`^\\d{1,10}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
+
+export const employeeSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  team: z.string().trim().min(2, "Équipe obligatoire").max(40),
+  gender: z.enum(["F", "M", "X"]).optional().nullable().or(z.literal("")).transform((v) => v || null),
+  firstName: z.string().trim().min(1, "Prénom obligatoire").max(80),
+  birthName: z.string().trim().min(1, "Nom de naissance obligatoire").max(80),
+  lastName: z.string().trim().max(80).optional().nullable().transform((v) => v || null),
+  birthDate: optDate,
+  birthPlace: optText(120),
+  nationality: optText(60),
+  birthCountry: optText(60),
+  familySituation: optText(40),
+  workPermitType: optText(80),
+  workPermitNumber: optText(40),
+  workPermitExpiry: optDate,
+  email: z.string().trim().max(160).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "E-mail invalide"),
+  phone: optText(30),
+  addressLine: optText(160),
+  postalCode: optText(10),
+  city: optText(80),
+  emergencyContact: optText(160),
+  emergencyPhone: optText(30),
+  bic: z.string().trim().max(20).optional().nullable().transform((v) => (v ? v.replace(/\s/g, "").toUpperCase() : null)).refine((v) => v === null || /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(v), "BIC invalide"),
+  accountHolder: optText(120),
+  disability: z.union([z.boolean(), z.literal("on"), z.literal("")]).optional().transform((v) => v === true || v === "on"),
+  medicalVisitDate: optDate,
+  reinforcedMedical: z.union([z.boolean(), z.literal("on"), z.literal("")]).optional().transform((v) => v === true || v === "on"),
+  notes: optText(1000),
+  /** Non transmis = inchangé ; chaîne vide = effacé. */
+  socialSecurity: z.string().optional(),
+  iban: z.string().optional(),
+});
+export type EmployeeInput = z.input<typeof employeeSchema>;
+
+export const contractSchema = z.object({
+  kind: z.enum(CONTRACT_KINDS.map((k) => k.code) as [ContractKind, ...ContractKind[]], { message: "Type de contrat obligatoire" }),
+  startDate: isoDate,
+  endDate: optDate,
+  trialEndDate: optDate,
+  position: z.string().trim().min(2, "Poste obligatoire").max(80),
+  level: z.enum(HCR_LEVELS).optional().nullable().or(z.literal("")).transform((v) => v || null),
+  step: z.enum(HCR_STEPS).optional().nullable().or(z.literal("")).transform((v) => v || null),
+  category: z.enum(["employe", "agent_maitrise", "cadre"]).default("employe"),
+  weeklyHours: optDecimal("Durée hebdomadaire", 2),
+  hourlyRateGross: optDecimal("Taux horaire brut", 4),
+  monthlyGross: optDecimal("Salaire mensuel brut", 2),
+  cddReason: z.enum(CDD_REASONS.map((r) => r.code) as [string, ...string[]]).optional().nullable().or(z.literal("")).transform((v) => v || null),
+  replacedPerson: optText(120),
+  mealBenefit: z.enum(["nature", "indemnite", "aucun"]).optional().nullable().or(z.literal("")).transform((v) => v || null),
+}).superRefine((c, ctx) => {
+  const fixed = FIXED_TERM.includes(c.kind);
+  if (fixed && !c.endDate) ctx.addIssue({ code: "custom", path: ["endDate"], message: "Date de fin obligatoire pour ce type de contrat" });
+  if (c.kind === "cdi" && c.endDate) ctx.addIssue({ code: "custom", path: ["endDate"], message: "Un CDI n'a pas de date de fin à la signature (utilisez « Fin de contrat »)" });
+  if (c.endDate && c.endDate < c.startDate) ctx.addIssue({ code: "custom", path: ["endDate"], message: "La fin précède le début" });
+  if (c.trialEndDate && c.trialEndDate < c.startDate) ctx.addIssue({ code: "custom", path: ["trialEndDate"], message: "La période d'essai finit avant le début" });
+  if (c.kind === "cdd" && !c.cddReason) ctx.addIssue({ code: "custom", path: ["cddReason"], message: "Motif du CDD obligatoire" });
+  if (c.cddReason === "remplacement" && !c.replacedPerson) ctx.addIssue({ code: "custom", path: ["replacedPerson"], message: "Nom de la personne remplacée obligatoire" });
+  if (c.weeklyHours && Number(c.weeklyHours) > 48) ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "48 h par semaine au maximum" });
+  if (c.kind !== "dirigeant" && c.kind !== "stage" && !c.hourlyRateGross && !c.monthlyGross) ctx.addIssue({ code: "custom", path: ["hourlyRateGross"], message: "Taux horaire ou salaire mensuel brut obligatoire" });
+});
+export type ContractInput = z.input<typeof contractSchema>;
+
+function sealSensitive(kind: "nir" | "iban", raw: string | undefined): string | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw.trim()) return null;
+  const v = kind === "nir" ? normalizeNir(raw) : normalizeIban(raw);
+  if (!v) throw new TeamError(kind === "nir" ? "Numéro de sécurité sociale invalide (15 caractères, clé de contrôle)." : "IBAN invalide.");
+  if (!encryptionAvailable()) throw new TeamError("Chiffrement indisponible sur ce serveur : impossible d'enregistrer une donnée sensible.");
+  return seal(v);
+}
+
+async function loadEmployee(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) return null;
+  const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, id), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e) return null;
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  return e;
+}
+
+export async function createEmployee(ctx: AccessContext, input: EmployeeInput & { contract?: ContractInput }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const data = employeeSchema.parse(input);
+  const contract = input.contract ? contractSchema.parse(input.contract) : null;
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  if ((data.socialSecurity || data.iban) && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
+  const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
+  const { socialSecurity: _s, iban: _i, ...fields } = data;
+  return dbx.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + ctx.organizationId}))`);
+    const [m] = await tx.select({ n: max(schema.employees.registryNumber) }).from(schema.employees).where(eq(schema.employees.organizationId, ctx.organizationId));
+    const [row] = await tx.insert(schema.employees).values({
+      ...fields, lastName: fields.lastName ?? fields.birthName, organizationId: ctx.organizationId, registryNumber: (m?.n ?? 0) + 1,
+      socialSecurityEnc: nir ?? null, ibanEnc: iban ?? null,
+    }).returning();
+    if (contract) await tx.insert(schema.employeeContracts).values({ ...contract, organizationId: ctx.organizationId, employeeId: row!.id, createdBy: ctx.userId });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.create", entityType: "employee", entityId: row!.id,
+      after: { ...row, socialSecurityEnc: row!.socialSecurityEnc ? "[chiffré]" : null, ibanEnc: row!.ibanEnc ? "[chiffré]" : null, contract } });
+    return row!;
+  });
+}
+
+export async function updateEmployee(ctx: AccessContext, id: string, input: EmployeeInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const before = await loadEmployee(ctx, id, dbx);
+  if (!before) throw new TeamError("Salarié introuvable.");
+  const data = employeeSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const sensitive = hasPermission(ctx.role, "team.sensitive");
+  if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined)) throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
+  const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
+  const { socialSecurity: _s, iban: _i, ...fields } = data;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.employees).set({
+      ...fields, lastName: fields.lastName ?? fields.birthName, updatedAt: new Date(),
+      ...(nir !== undefined ? { socialSecurityEnc: nir } : {}), ...(iban !== undefined ? { ibanEnc: iban } : {}),
+    }).where(eq(schema.employees.id, id)).returning();
+    const redact = (r: typeof before) => ({ ...r, socialSecurityEnc: r.socialSecurityEnc ? "[chiffré]" : null, ibanEnc: r.ibanEnc ? "[chiffré]" : null });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.update", entityType: "employee", entityId: id, before: redact(before), after: redact(row!) });
+    return row!;
+  });
+}
+
+/** Ajoute un contrat, ou un avenant si `amendsId` est fourni (l'avenant met fin à la version précédente la veille de son effet). */
+export async function addContract(ctx: AccessContext, employeeId: string, input: ContractInput & { amendsId?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const emp = await loadEmployee(ctx, employeeId, dbx);
+  if (!emp) throw new TeamError("Salarié introuvable.");
+  if (emp.archivedAt) throw new TeamError("Ce salarié est sorti des effectifs.");
+  const data = contractSchema.parse(input);
+  const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, employeeId));
+  let amended: (typeof contracts)[number] | undefined;
+  if (input.amendsId) {
+    amended = contracts.find((c) => c.id === input.amendsId);
+    if (!amended) throw new TeamError("Contrat d'origine introuvable.");
+    if (data.startDate <= amended.startDate) throw new TeamError("L'avenant doit prendre effet après le début du contrat qu'il modifie.");
+    if (amended.endDate && amended.endDate < data.startDate) throw new TeamError("Le contrat d'origine est déjà terminé à cette date.");
+  }
+  // Pas deux contrats qui se chevauchent (hors version amendée, close la veille).
+  const overlap = contracts.filter((c) => c.id !== amended?.id).find((c) => c.startDate <= (data.endDate ?? "9999-12-31") && (c.endDate ?? "9999-12-31") >= data.startDate);
+  if (overlap) throw new TeamError(`Un contrat couvre déjà cette période (depuis le ${overlap.startDate.split("-").reverse().join("/")}).`);
+  return dbx.transaction(async (tx) => {
+    if (amended) {
+      const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+      await tx.update(schema.employeeContracts).set({ endDate: dayBefore, endReason: "avenant", updatedAt: new Date() }).where(eq(schema.employeeContracts.id, amended.id));
+    }
+    const [row] = await tx.insert(schema.employeeContracts).values({ ...data, amendsId: amended?.id ?? null, organizationId: ctx.organizationId, employeeId, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: amended ? "contract.amend" : "contract.create", entityType: "employee_contract", entityId: row!.id, before: amended ?? null, after: row });
+    return row!;
+  });
+}
+
+export const END_REASONS = [
+  { code: "fin_cdd", label: "Fin de CDD" }, { code: "demission", label: "Démission" }, { code: "rupture_conventionnelle", label: "Rupture conventionnelle" },
+  { code: "licenciement", label: "Licenciement" }, { code: "fin_periode_essai", label: "Rupture de la période d'essai" }, { code: "retraite", label: "Départ à la retraite" },
+  { code: "autre", label: "Autre" },
+] as const;
+
+/** Fin de contrat : fixe la date de fin et le motif. Le salarié sort des effectifs si plus aucun contrat ne court après cette date. */
+export async function endContract(ctx: AccessContext, contractId: string, input: { endDate: string; endReason: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  const [c] = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
+  if (!c || !(await loadEmployee(ctx, c.employeeId, dbx))) throw new TeamError("Contrat introuvable.");
+  const endDate = isoDate.parse(input.endDate);
+  if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
+  if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.employeeContracts).set({ endDate, endReason: input.endReason, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
+    const later = await tx.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts)
+      .where(and(eq(schema.employeeContracts.employeeId, c.employeeId), sql`${schema.employeeContracts.startDate} > ${endDate}`));
+    if (!later.length && endDate < today()) await tx.update(schema.employees).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(schema.employees.id, c.employeeId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.end", entityType: "employee_contract", entityId: contractId, before: c, after: row });
+  });
+}
+
+/** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs. */
+export async function setEmployeeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const e = await loadEmployee(ctx, id, dbx);
+  if (!e) throw new TeamError("Salarié introuvable.");
+  if (archived) {
+    const open = await dbx.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts)
+      .where(and(eq(schema.employeeContracts.employeeId, id), sql`coalesce(${schema.employeeContracts.endDate}, '9999-12-31') >= ${today()}`));
+    if (open.length) throw new TeamError("Un contrat est encore en cours : saisissez d'abord sa fin.");
+  }
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.employees).set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() }).where(eq(schema.employees.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "employee.archive" : "employee.restore", entityType: "employee", entityId: id });
+  });
+}
+
+export type EmployeeListFilter = { status?: "actifs" | "sortis" | "tous"; team?: string; kind?: string; q?: string };
+
+/** Liste des salariés des établissements donnés, avec leur contrat en cours (ou le dernier). */
+export async function listEmployees(ctx: AccessContext, establishmentIds: string[], f: EmployeeListFilter = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  if (!establishmentIds.length) return [];
+  const status = f.status ?? "actifs";
+  const rows = await dbx.select({ e: schema.employees, establishmentName: schema.establishments.name })
+    .from(schema.employees).innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.establishmentId, establishmentIds),
+      status === "actifs" ? isNull(schema.employees.archivedAt) : status === "sortis" ? isNotNull(schema.employees.archivedAt) : undefined,
+      f.team ? eq(schema.employees.team, f.team) : undefined))
+    .orderBy(asc(sql`lower(${schema.employees.lastName})`), asc(sql`lower(${schema.employees.firstName})`));
+  if (!rows.length) return [];
+  const contracts = await dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, rows.map((r) => r.e.id))).orderBy(desc(schema.employeeContracts.startDate));
+  const t = today();
+  const q = f.q?.trim().toLowerCase();
+  return rows.map((r) => {
+    const own = contracts.filter((c) => c.employeeId === r.e.id);
+    const current = own.find((c) => isActiveOn(c, t)) ?? own.find((c) => c.startDate > t) ?? own[0] ?? null;
+    // Date d'embauche : début du contrat initial dont la version affichée est un avenant.
+    const hiredOn = current ? contractChains(own).find((ch) => ch.versions.some((v) => v.id === current.id))?.root.startDate ?? current.startDate : null;
+    return { employee: r.e, establishmentName: r.establishmentName, contract: current, hiredOn, contractCount: own.length };
+  }).filter((r) => (!f.kind || r.contract?.kind === f.kind)
+    && (!q || `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`.toLowerCase().includes(q)));
+}
+
+/** Fiche complète. NIR et IBAN : en clair avec team.sensitive (et audit de la consultation), sinon masqués. */
+export async function getEmployee(ctx: AccessContext, id: string, opts: { reveal?: boolean } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const e = await loadEmployee(ctx, id, dbx);
+  if (!e) return null;
+  const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id)).orderBy(desc(schema.employeeContracts.startDate));
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, e.establishmentId));
+  const canSee = hasPermission(ctx.role, "team.sensitive");
+  const read = (v: string | null) => {
+    if (!v) return null;
+    try { const plain = open(v); return opts.reveal && canSee ? plain : mask(plain); } catch { return "Illisible (clé de chiffrement)"; }
+  };
+  if (opts.reveal && canSee && (e.socialSecurityEnc || e.ibanEnc)) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.reveal_sensitive", entityType: "employee", entityId: id });
+  const t = today();
+  const { socialSecurityEnc: _n, ibanEnc: _i, ...rest } = e;
+  return {
+    employee: rest, establishmentName: est?.name ?? "", contracts, current: contracts.find((c) => isActiveOn(c, t)) ?? null,
+    socialSecurity: read(e.socialSecurityEnc), iban: read(e.ibanEnc), canSeeSensitive: canSee,
+  };
+}
+
+export async function teamNames(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const rows = await dbx.selectDistinct({ team: schema.employees.team }).from(schema.employees).where(eq(schema.employees.organizationId, ctx.organizationId));
+  return rows.map((r) => r.team).sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+/**
+ * Registre unique du personnel (C. trav. L1221-13, D1221-23) : une ligne par contrat, dans l'ordre des embauches,
+ * salariés sortis compris. Conservation 5 ans après le départ.
+ */
+export async function personnelRegister(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  if (!establishmentIds.length) return [];
+  const rows = await dbx.select({ e: schema.employees, c: schema.employeeContracts, establishmentName: schema.establishments.name })
+    .from(schema.employeeContracts)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeContracts.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.establishmentId, establishmentIds)));
+  // Une ligne par embauche (contrat initial) ; sortie = fin de la dernière version, avenants compris.
+  return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
+    .map(({ root, versions }) => {
+      const last = versions[versions.length - 1]!;
+      return { e: root.e, c: root.c, establishmentName: root.establishmentName, lastEndDate: last.c.endDate, lastPosition: last.c.position };
+    })
+    .sort((a, b) => a.c.startDate.localeCompare(b.c.startDate) || a.e.registryNumber - b.e.registryNumber);
+}

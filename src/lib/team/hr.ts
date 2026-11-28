@@ -1,0 +1,101 @@
+/**
+ * Référentiels RH (convention collective HCR, IDCC 1979) et contrôles de saisie purs.
+ * Les montants légaux (SMIC, minima conventionnels) ne sont pas codés en dur : ils changent par avenant.
+ */
+
+export const CONTRACT_KINDS = [
+  { code: "cdi", label: "CDI" },
+  { code: "cdd", label: "CDD" },
+  { code: "extra", label: "Extra (CDD d'usage)" },
+  { code: "saisonnier", label: "Saisonnier" },
+  { code: "apprentissage", label: "Apprentissage" },
+  { code: "professionnalisation", label: "Professionnalisation" },
+  { code: "stage", label: "Stage (convention)" },
+  { code: "dirigeant", label: "Dirigeant non salarié" },
+] as const;
+export type ContractKind = (typeof CONTRACT_KINDS)[number]["code"];
+export const contractKindLabel = (k: string) => CONTRACT_KINDS.find((x) => x.code === k)?.label ?? k;
+/** Contrats qui exigent une date de fin. */
+export const FIXED_TERM: readonly ContractKind[] = ["cdd", "extra", "saisonnier", "apprentissage", "professionnalisation", "stage"];
+
+export const CATEGORIES = [
+  { code: "employe", label: "Employé" },
+  { code: "agent_maitrise", label: "Agent de maîtrise" },
+  { code: "cadre", label: "Cadre" },
+] as const;
+export const categoryLabel = (c: string) => CATEGORIES.find((x) => x.code === c)?.label ?? c;
+
+/** Grille HCR : niveaux I à V, échelons 1 à 3. */
+export const HCR_LEVELS = ["I", "II", "III", "IV", "V"] as const;
+export const HCR_STEPS = ["1", "2", "3"] as const;
+
+export const CDD_REASONS = [
+  { code: "remplacement", label: "Remplacement d'un salarié absent" },
+  { code: "accroissement", label: "Accroissement temporaire d'activité" },
+  { code: "saisonnier", label: "Emploi saisonnier" },
+  { code: "usage", label: "Emploi d'usage (extra)" },
+] as const;
+
+export const MEAL_BENEFITS = [
+  { code: "nature", label: "Avantage en nature (repas pris sur place)" },
+  { code: "indemnite", label: "Indemnité compensatrice de repas" },
+  { code: "aucun", label: "Aucun" },
+] as const;
+
+export const DEFAULT_TEAMS = ["Cuisine", "Salle", "Bar", "Plonge", "Direction"] as const;
+
+const onlyDigits = (s: string) => s.replace(/[\s.-]/g, "").toUpperCase();
+
+/**
+ * Numéro de sécurité sociale (NIR) : 13 caractères + clé de 2 chiffres.
+ * Corse : « 2A » / « 2B » remplacés par 19 / 18 pour le calcul de la clé.
+ */
+export function normalizeNir(raw: string): string | null {
+  const s = onlyDigits(raw);
+  if (!/^[123478]\d{4}(\d{2}|2A|2B)\d{6}\d{2}$/.test(s)) return null;
+  const body = s.slice(0, 13).replace("2A", "19").replace("2B", "18");
+  const key = Number(s.slice(13));
+  const mod = Number(BigInt(body) % 97n);
+  return 97 - mod === key ? s : null;
+}
+
+/** IBAN : contrôle modulo 97 (ISO 13616). */
+export function normalizeIban(raw: string): string | null {
+  const s = raw.replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s)) return null;
+  const moved = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let rest = 0;
+  for (const ch of moved) rest = (rest * 10 + Number(ch)) % 97;
+  return rest === 1 ? s : null;
+}
+
+/** Affichage masqué : seuls les 4 derniers caractères restent visibles. */
+export const mask = (v: string) => `${"•".repeat(Math.max(0, v.length - 4))}${v.slice(-4)}`;
+export const formatIban = (v: string) => v.replace(/(.{4})/g, "$1 ").trim();
+
+/** Contrat en cours à une date : début ≤ date et (pas de fin ou fin ≥ date). */
+export function isActiveOn(c: { startDate: string; endDate: string | null }, day: string) {
+  return c.startDate <= day && (c.endDate === null || c.endDate >= day);
+}
+
+/**
+ * Regroupe contrats et avenants par embauche : un avenant pointe vers la version qu'il modifie (qui peut elle-même être un avenant).
+ * Retourne, pour chaque contrat initial, ses versions dans l'ordre chronologique.
+ */
+export function contractChains<C extends { id: string; amendsId: string | null; startDate: string }>(contracts: C[]): { root: C; versions: C[] }[] {
+  const byId = new Map(contracts.map((c) => [c.id, c]));
+  const rootOf = (c: C): C => {
+    let cur = c;
+    for (let i = 0; i < 100 && cur.amendsId && byId.has(cur.amendsId); i++) cur = byId.get(cur.amendsId)!;
+    return cur;
+  };
+  const chains = new Map<string, { root: C; versions: C[] }>();
+  for (const c of contracts) {
+    const r = rootOf(c);
+    const ch = chains.get(r.id) ?? { root: r, versions: [] };
+    ch.versions.push(c);
+    chains.set(r.id, ch);
+  }
+  for (const ch of chains.values()) ch.versions.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  return [...chains.values()].sort((a, b) => b.root.startDate.localeCompare(a.root.startDate));
+}

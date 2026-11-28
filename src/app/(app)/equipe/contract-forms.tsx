@@ -1,0 +1,49 @@
+"use client";
+import { useActionState } from "react";
+import { addContractAction, archiveEmployeeAction, endContractAction, type ActionState } from "./actions";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { ContractFields, type ContractValues } from "./contract-fields";
+
+const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
+const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
+
+export function AddContractForm({ employeeId, amends }: { employeeId: string; amends?: { id: string; values: ContractValues } }) {
+  const [s, a, p] = useActionState(addContractAction, init);
+  return (
+    <form action={a} className="space-y-4">
+      <input type="hidden" name="employeeId" value={employeeId} />
+      {amends && <input type="hidden" name="amendsId" value={amends.id} />}
+      {amends && <p className="text-xs text-muted">L&apos;avenant reprend le contrat en cours : modifiez ce qui change et indiquez sa date d&apos;effet. La version précédente se termine la veille.</p>}
+      <ContractFields errors={s.fieldErrors} initial={amends ? { ...amends.values, startDate: "", trialEndDate: "" } : undefined} />
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : amends ? "Enregistrer l'avenant" : "Ajouter le contrat"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function EndContractForm({ contractId, reasons, defaultDate }: { contractId: string; reasons: readonly { code: string; label: string }[]; defaultDate?: string }) {
+  const [s, a, p] = useActionState(endContractAction, init);
+  return (
+    <form action={a} className="space-y-3">
+      <input type="hidden" name="contractId" value={contractId} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label htmlFor={`end-${contractId}`} required>Dernier jour travaillé</Label><Input id={`end-${contractId}`} name="endDate" type="date" defaultValue={defaultDate ?? ""} /></div>
+        <div><Label htmlFor={`reason-${contractId}`} required>Motif</Label><Select id={`reason-${contractId}`} name="endReason" defaultValue=""><option value="">—</option>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
+      </div>
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>{p ? "Enregistrement…" : "Enregistrer la fin de contrat"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function ArchiveEmployeeForm({ id, archived }: { id: string; archived: boolean }) {
+  const [s, a, p] = useActionState(archiveEmployeeAction, init);
+  return (
+    <form action={a} className="space-y-2">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="archived" value={archived ? "0" : "1"} />
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>{archived ? "Réintégrer dans les effectifs" : "Sortir des effectifs"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}

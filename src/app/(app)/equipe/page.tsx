@@ -1,0 +1,82 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Download, Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listEmployees, teamNames } from "@/lib/services/team";
+import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
+import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../scope-data";
+
+export const metadata: Metadata = { title: "Équipe" };
+const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
+const hours = (v: string | null) => (v ? `${String(Number(v)).replace(".", ",")} h` : "");
+
+export default async function TeamPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("team.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const status = (["actifs", "sortis", "tous"].includes(p("statut")) ? p("statut") : "actifs") as "actifs" | "sortis" | "tous";
+  const [rows, teams] = await Promise.all([
+    listEmployees(s.ctx, scope.establishmentIds, { status, team: p("equipe") || undefined, kind: p("contrat") || undefined, q: p("q") || undefined }),
+    teamNames(s.ctx),
+  ]);
+  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const byTeam = new Map<string, typeof rows>();
+  for (const r of rows) byTeam.set(r.employee.team, [...(byTeam.get(r.employee.team) ?? []), r]);
+  const registerHref = `/equipe/registre${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Équipe" title="Équipe"
+        description="Fiches salariés, contrats et avenants selon la convention HCR, registre unique du personnel. Le planning, les documents RH et la signature électronique arrivent dans les prochaines étapes."
+        actions={<div className="flex flex-wrap gap-2">
+          <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
+          {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau salarié</Link>}
+        </div>} />
+      <Card>
+        <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer l'équipe">
+          {scope.establishments.length > 1 && <div><label htmlFor="t-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="t-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+          <div><label htmlFor="t-q" className="mb-1 block text-[11px] text-muted">Rechercher</label><Input id="t-q" name="q" defaultValue={p("q")} placeholder="Nom, prénom, matricule" className="h-9 w-48 text-[13px]" /></div>
+          <div><label htmlFor="t-t" className="mb-1 block text-[11px] text-muted">Équipe</label><Select id="t-t" name="equipe" defaultValue={p("equipe")} className="h-9 text-[13px]"><option value="">Toutes</option>{teams.map((t) => <option key={t}>{t}</option>)}</Select></div>
+          <div><label htmlFor="t-c" className="mb-1 block text-[11px] text-muted">Contrat</label><Select id="t-c" name="contrat" defaultValue={p("contrat")} className="h-9 text-[13px]"><option value="">Tous</option>{CONTRACT_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
+          <div><label htmlFor="t-s" className="mb-1 block text-[11px] text-muted">Statut</label><Select id="t-s" name="statut" defaultValue={status} className="h-9 text-[13px]"><option value="actifs">Dans les effectifs</option><option value="sortis">Sortis</option><option value="tous">Tous</option></Select></div>
+          <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
+        </form>
+        {!rows.length ? (
+          <EmptyState title={status === "actifs" && !p("q") ? "Aucun salarié" : "Aucun résultat"} action={canManage ? <Link href="/equipe/nouveau" className={buttonClass("secondary", "sm")}>Créer une fiche salarié</Link> : undefined}>
+            {status === "actifs" && !p("q") ? "Créez la fiche de chaque salarié : elle alimentera le planning, les contrats et le registre du personnel." : undefined}
+          </EmptyState>
+        ) : (
+          <div className="space-y-6">
+            {[...byTeam].map(([team, list]) => (
+              <div key={team}>
+                <h2 className="mb-2 text-sm font-semibold">{team} <span className="font-normal text-muted">· {list.length}</span></h2>
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead><tr><th>Salarié</th><th>Poste</th><th>Contrat</th><th className="text-right">Heures / sem.</th><th>Contact</th></tr></thead>
+                    <tbody>
+                      {list.map(({ employee: e, contract: c, hiredOn, establishmentName }) => (
+                        <tr key={e.id}>
+                          <td>
+                            <Link href={`/equipe/${e.id}`} className="font-medium hover:text-accent">{e.firstName} {e.lastName}</Link>
+                            {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
+                            <p className="text-[11px] text-muted">Matricule {e.registryNumber}{scope.establishments.length > 1 ? ` · ${establishmentName}` : ""}</p>
+                          </td>
+                          <td>{c?.position ?? <span className="text-muted">Donnée manquante</span>}</td>
+                          <td>{c ? <>{contractKindLabel(c.kind)}<p className="text-[11px] text-muted">depuis le {day(hiredOn)}{c.endDate ? ` · fin ${day(c.endDate)}` : ""}</p></> : <span className="text-muted">Aucun contrat</span>}</td>
+                          <td className="num text-right">{hours(c?.weeklyHours ?? null)}</td>
+                          <td className="text-xs">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-fg">{e.phone}</a>}{e.email && <p className="text-muted"><a href={`mailto:${e.email}`} className="hover:text-fg">{e.email}</a></p>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

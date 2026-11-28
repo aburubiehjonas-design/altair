@@ -49,7 +49,12 @@
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
 - [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
-- [ ] Lot 4 : équipe et planning (fiches salariés, plannings, coût de main-d'œuvre)
+- [x] Lot 4 étape 1 : fiches salariés, contrats et avenants HCR, NIR/IBAN chiffrés, registre unique du personnel (v0.13.0)
+- [ ] Lot 4 étape 2 : planning semaine/jour, étiquettes, repos et congés, dupliquer, publier, compteurs, alertes HCR (48 h, 11 h de repos)
+- [ ] Lot 4 étape 3 : heures réelles et validation des shifts, budget vs réel, productivité, coût en % des ventes
+- [ ] Lot 4 étape 4 : contrats, avenants et attestation employeur générés en PDF (modèles à faire relire par l'expert-comptable)
+- [ ] Lot 4 étape 5 : espace salarié (Mes shifts, profil, absences, documents) et messagerie d'équipe
+- [ ] Lot 4 étape 6 : envoi d'e-mails via Gmail (mot de passe d'application saisi dans ALTAIR) et signature électronique simple
 - [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
