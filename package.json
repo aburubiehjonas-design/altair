@@ -20,7 +20,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:migrate:test": "tsx scripts/migrate.ts --test",
     "db:seed-demo": "tsx scripts/seed-demo.ts",
-    "db:create-admin": "tsx scripts/create-admin.ts"
+    "db:create-admin": "tsx scripts/create-admin.ts",
+    "db:reset-password": "tsx scripts/reset-password.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",

@@ -1,6 +1,8 @@
 # Journal des modifications
 
 ## [0.3.1] — 28/11/2026 — Mise en ligne sur altair.klencio.fr
+### Ajouté
+- `pnpm db:reset-password` (`scripts/reset-password.ts`) : nouveau mot de passe et, en option, nouvel e-mail d'un compte existant, lus sur l'entrée standard (jamais en argument) ; déverrouille le compte, ferme ses sessions, trace dans l'audit.
 ### Corrigé
 - `install-shared.sh` : utilise le profil AppArmor `rootlesskit` fourni par Ubuntu (un second profil bloquait Docker sans root) ; crontab vide et DNS non résolu ne sont plus des erreurs ; ligne affichée en cas d'échec ; changement d'adresse possible avant certificat.
 - `deploy.sh` : images exportées pour Docker Compose au premier déploiement et lors du retour arrière.
