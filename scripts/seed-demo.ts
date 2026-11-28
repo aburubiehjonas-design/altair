@@ -12,6 +12,7 @@ import { createUser } from "@/lib/services/auth";
 import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
+import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
@@ -119,6 +120,19 @@ async function main() {
     await setAbsence(ctx, { employeeId: emp.id, date: monday, kind: "repos_hebdo" });
     await setAbsence(ctx, { employeeId: emp.id, date: addDays(monday, 6), kind: "repos_hebdo" });
   }
+
+  // HACCP fictif : équipements de la brasserie et une tournée de relevés conforme.
+  const eqs = [
+    { name: "Frigo cuisine (démo)", kind: "refrigerateur", tempMin: "0", tempMax: "4", t: "3" },
+    { name: "Chambre froide positive (démo)", kind: "chambre_positive", tempMin: "0", tempMax: "3", t: "2,5" },
+    { name: "Congélateur (démo)", kind: "congelateur", tempMin: null, tempMax: "-18", t: "-20" },
+  ] as const;
+  const entries = [];
+  for (const e of eqs) {
+    const q = await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: e.name, kind: e.kind, tempMin: e.tempMin, tempMax: e.tempMax, location: "Cuisine" });
+    entries.push({ equipmentId: q.id, temperature: e.t });
+  }
+  await recordTemperatures(ctx, { establishmentId: brasserie.id, entries });
 
   console.log("\nOrganisation de démonstration créée (données fictives isolées).");
   console.log("Comptes : demo.direction@altair.local (propriétaire), demo.gerant@altair.local (gérant, Café uniquement), demo.lecture@altair.local (lecture seule)");

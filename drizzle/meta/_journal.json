@@ -113,6 +113,13 @@
       "when": 1795885205788,
       "tag": "0015_mail_signatures",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795887697298,
+      "tag": "0016_haccp_temperatures",
+      "breakpoints": true
     }
   ]
 }

@@ -22,6 +22,15 @@
 - [x] Installation partagée sur le serveur de Klencio préparée : `install-shared.sh`, Docker rootless, page `/installation`
 - [x] T-011 Mise en service sur https://altair.klencio.fr avec déploiement automatique (28/11/2026)
 
+## Terminé (28/11/2026, lot 5 « HACCP », étape 1)
+- [x] Équipements avec plages de température, tournée des relevés sur téléphone, action corrective obligatoire hors plage
+- [x] Contrôles à réception (seuils réglementaires, DLC, lot, décision), historique, exports CSV, tableau de bord et alertes HACCP
+
+## À faire (lot 5)
+- [ ] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture
+- [ ] Étape 3 : traçabilité (étiquettes en photo, lots, DLC), températures produit (refroidissement, remise en température), export du dossier HACCP
+- [ ] Étape 4 : tâches planifiées et maintenance (équipements, pannes, interventions)
+
 ## Terminé (28/11/2026, lot 1 « sécurité du compte »)
 - [x] Page Profil : changement de mot de passe, sessions ouvertes, fermeture des autres sessions
 - [x] T-003 Double authentification TOTP + 10 codes de secours, `pnpm db:disable-2fa`

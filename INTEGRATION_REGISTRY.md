@@ -7,7 +7,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 |---|---|---|---|---|---|---|---|
 | Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io) | D | Jeton / OAuth à confirmer | — | Non configuré |
 | Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR (opérationnel)** | Non configuré |
-| Gmail (envoi) | 1 | 6 | SMTP smtp.gmail.com:465 avec mot de passe d'application (support.google.com/mail/answer/185833 lu le 28/11/2026 : 16 caractères, validation en deux étapes obligatoire, révoqué au changement de mot de passe, « non recommandé » par Google ; hôte et port SMTP absents des pages d'aide lues, confirmés par le test réel) | D | Mot de passe d'application chiffré dans ALTAIR | Liens copiables | Configurable dans Équipe › E-mails et signature ; connexion réelle testée par le bouton de test |
+| Gmail (envoi) | 1 | 6 | SMTP smtp.gmail.com:465 avec mot de passe d'application (support.google.com/mail/answer/185833 lu le 28/11/2026 : 16 caractères, validation en deux étapes obligatoire, révoqué au changement de mot de passe, « non recommandé » par Google ; hôte et port SMTP absents des pages d'aide lues, confirmés par le test réel) | **V** (28/11/2026, e-mail de test reçu depuis la production) | Mot de passe d'application chiffré dans ALTAIR | Liens copiables | **Opérationnel** (Équipe › E-mails et signature) |
 | Google Calendar / Drive | 2 | 6 | API Google | D | OAuth 2.0 | — | Non configuré |
 | Google Business Profile | 1 | 8 | API sur demande d'accès | D | OAuth 2.0 | Préparation manuelle | Non configuré |
 | Google Analytics / Search Console | 3 | 8 | GA4 Data API / Search Console API | D | OAuth 2.0 | — | Non configuré |

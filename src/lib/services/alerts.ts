@@ -13,11 +13,12 @@ import { stockLevels } from "./products";
 import { listTrackedItems } from "./purchases";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
 import { listEstablishments } from "./structure";
+import { haccpDashboard } from "./haccp";
 
 export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
-export type AlertKind = "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche";
+export type AlertKind = "haccp" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -26,6 +27,14 @@ const pct = (d: D) => `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString
 export async function listAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<AlertItem[]> {
   const out: AlertItem[] = [];
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+
+  // HACCP : non-conformités des 7 derniers jours et relevés de température du jour non faits.
+  if (can("haccp.view")) {
+    for (const h of await haccpDashboard(ctx, establishmentIds, new Date(), dbx)) {
+      if (h.nonConform7d > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${h.nonConform7d} non-conformité(s) HACCP`, detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.", href: `/haccp/temperatures?e=${h.establishmentId}&nc=1`, date: null });
+      if (h.today.missing.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${h.today.expected - h.today.done} relevé(s) de température à faire aujourd'hui`, detail: h.today.missing.join(", "), href: `/haccp/releves?e=${h.establishmentId}`, date: null });
+    }
+  }
   const since = minusDays(today, PRICE_ALERT_DAYS);
 
   // Hausses de prix > 20 % sur 30 jours : factures (prix payé vs achat précédent) et mercuriales importées.

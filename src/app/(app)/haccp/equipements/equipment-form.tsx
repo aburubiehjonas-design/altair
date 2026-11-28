@@ -1,0 +1,46 @@
+"use client";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { saveEquipmentAction } from "../actions";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import type { FormState } from "@/components/ui/action-form";
+
+const idle: FormState = { status: "idle", message: null };
+type Kind = { code: string; label: string; min: string | null; max: string | null };
+export type EquipmentInitial = { id?: string; name: string; kind: string; location: string; tempTracked: boolean; tempMin: string; tempMax: string; readingsPerDay: number };
+
+/** Ajout ou modification d'un équipement : le type propose la plage réglementaire, modifiable. */
+export function EquipmentForm({ establishmentId, kinds, initial }: { establishmentId: string; kinds: readonly Kind[]; initial: EquipmentInitial }) {
+  const [s, a, p] = useActionState(saveEquipmentAction, idle);
+  const [min, setMin] = useState(initial.tempMin);
+  const [max, setMax] = useState(initial.tempMax);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setMin(kinds[0]!.min ?? ""); setMax(kinds[0]!.max ?? ""); } }, [s, initial.id, kinds]);
+  const f = (v: string | null) => (v ?? "").replace(".", ",");
+  return (
+    <form ref={ref} action={a} className="space-y-4">
+      <input type="hidden" name="establishmentId" value={establishmentId} />
+      {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      <div><Label htmlFor="eq-name" required>Nom</Label><Input id="eq-name" name="name" required maxLength={80} defaultValue={initial.name} placeholder="Ex. Frigo cuisine 1, Chambre négative" /></div>
+      <div>
+        <Label htmlFor="eq-kind" required>Type</Label>
+        <Select id="eq-kind" name="kind" defaultValue={initial.kind} onChange={(e) => { const k = kinds.find((x) => x.code === e.target.value); if (k) { setMin(f(k.min)); setMax(f(k.max)); } }}>
+          {kinds.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
+        </Select>
+      </div>
+      <div><Label htmlFor="eq-loc">Emplacement</Label><Input id="eq-loc" name="location" maxLength={80} defaultValue={initial.location} placeholder="Ex. Cuisine, Sous-sol, Bar" /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="eq-min">Minimum (°C)</Label><Input id="eq-min" name="tempMin" inputMode="text" value={min} onChange={(e) => setMin(e.target.value)} placeholder="aucun" /></div>
+        <div><Label htmlFor="eq-max">Maximum (°C)</Label><Input id="eq-max" name="tempMax" inputMode="text" value={max} onChange={(e) => setMax(e.target.value)} placeholder="aucun" /></div>
+      </div>
+      <div>
+        <Label htmlFor="eq-rpd">Relevés attendus par jour</Label>
+        <Select id="eq-rpd" name="readingsPerDay" defaultValue={String(initial.readingsPerDay)}>
+          <option value="1">1 (ex. à l&apos;ouverture)</option><option value="2">2 (ouverture et fermeture)</option><option value="3">3</option><option value="4">4</option>
+        </Select>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="tempTracked" defaultChecked={initial.tempTracked} />Suivre la température (apparaît dans la tournée des relevés)</label>
+      <Button type="submit" disabled={p}>{p ? "Enregistrement…" : initial.id ? "Enregistrer" : "Ajouter l'équipement"}</Button>
+      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+    </form>
+  );
+}

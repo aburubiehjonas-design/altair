@@ -18,6 +18,7 @@ const PERSONAL = [
   { href: "/moi", label: "Mon planning", icon: CalendarDays, match: (p: string) => p === "/moi" },
   { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
+  { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
   { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
 ];
 
@@ -31,7 +32,7 @@ export function Sidebar({ activePath, limited = false, unread = 0 }: { activePat
         <div className="mt-4">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>
           <ul>
-            {PERSONAL.filter((x) => limited || x.href !== "/moi/equipe").map((x) => {
+            {PERSONAL.filter((x) => limited || (x.href !== "/moi/equipe" && x.href !== "/haccp")).map((x) => {
               const active = x.match(activePath);
               return (
                 <li key={x.href}>
