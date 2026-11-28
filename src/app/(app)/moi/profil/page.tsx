@@ -87,6 +87,15 @@ export default async function MyProfile() {
                 <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Générer</a>
               </li>
             )}
+            <li className="py-2 text-sm">
+              <form method="get" action="/moi/document" target="_blank" className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="type" value="acompte" />
+                <span className="flex min-w-0 flex-1 items-center gap-2"><FileText className="h-4 w-4 text-muted" aria-hidden />Demande d&apos;acompte</span>
+                <label className="text-[11px] text-muted">Montant (€)<input name="amount" inputMode="decimal" className="block h-8 w-24 rounded-md border border-border bg-surface-2 px-2 text-xs" /></label>
+                <label className="text-[11px] text-muted">Mois<input type="month" name="month" className="block h-8 rounded-md border border-border bg-surface-2 px-2 text-xs" /></label>
+                <button type="submit" className="h-8 rounded-md border border-border px-2.5 text-xs hover:border-accent">Générer</button>
+              </form>
+            </li>
             {others.map(fileLink)}
           </ul>
           {others.length > 0 && <p className="mt-2 text-[11px] text-muted">{[...new Set(others.map((f) => FILE_CATEGORIES.find((x) => x.code === f.category)?.label))].join(" · ")}</p>}

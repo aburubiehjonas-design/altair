@@ -30,13 +30,13 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   let page: PDFPage = doc.addPage([A4.w, A4.h]);
   let y = A4.h - M.top;
   const ensure = (h: number) => { if (y - h < M.bottom) { page = doc.addPage([A4.w, A4.h]); y = A4.h - M.top; } };
-  const wrap = (text: string, font: PDFFont, size: number) => {
+  const wrap = (text: string, font: PDFFont, size: number, w = width) => {
     const lines: string[] = [];
     for (const raw of clean(text).split("\n")) {
       let line = "";
       for (const word of raw.split(/ +/)) {
         const tryLine = line ? `${line} ${word}` : word;
-        if (font.widthOfTextAtSize(tryLine, size) <= width || !line) line = tryLine;
+        if (font.widthOfTextAtSize(tryLine, size) <= w || !line) line = tryLine;
         else { lines.push(line); line = word; }
       }
       lines.push(line);
@@ -64,9 +64,12 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
       case "signatures": {
         ensure(110); y -= 16;
         const colW = width / 2 - 10, top = y;
-        b.left.forEach((t, i) => page.drawText(clean(t), { x: M.left, y: top - 10 - i * 14, size: 10, font: i === 0 ? bold : reg, maxWidth: colW }));
-        b.right.forEach((t, i) => page.drawText(clean(t), { x: M.left + width / 2 + 10, y: top - 10 - i * 14, size: 10, font: i === 0 ? bold : reg, maxWidth: colW }));
-        y = top - 10 - Math.max(b.left.length, b.right.length) * 14 - 60;
+        const column = (items: string[], x: number) => {
+          let cy = top - 10;
+          items.forEach((t, i) => { for (const l of wrap(t, i === 0 ? bold : reg, 10, colW)) { page.drawText(l, { x, y: cy, size: 10, font: i === 0 ? bold : reg }); cy -= 14; } });
+          return cy;
+        };
+        y = Math.min(column(b.left, M.left), column(b.right, M.left + width / 2 + 10)) - 60;
         break;
       }
     }

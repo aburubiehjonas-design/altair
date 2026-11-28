@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/structure";
 import { END_REASONS, getEmployee, teamNames } from "@/lib/services/team";
 import { availableDocuments } from "@/lib/services/hr-documents";
+import { WARNING_KINDS } from "@/lib/team/templates";
 import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFiles } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
@@ -21,6 +22,29 @@ const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("
 const dec = (v: string | null, unit: string) => (v ? `${String(Number(v)).replace(".", ",")} ${unit}` : "Donnée manquante");
 const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }, { key: "documents", label: "Documents" }] as const;
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
+
+const small = "h-8 rounded-md border border-border bg-surface-2 px-2 text-xs";
+/** Saisie au moment de la génération : le PDF s'ouvre dans un nouvel onglet, rien n'est enregistré hormis la trace d'audit. */
+function DocInputForm({ employeeId, kind, contractId, today }: { employeeId: string; kind: string; contractId: string | null; today: string }) {
+  return (
+    <form method="get" action={`/equipe/${employeeId}/document`} target="_blank" className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+      <input type="hidden" name="type" value={kind} />
+      {contractId && <input type="hidden" name="c" value={contractId} />}
+      {kind === "avertissement" && (<>
+        <label className="text-[11px] text-muted">Motif<select name="warningKind" className={`${small} block`}>{WARNING_KINDS.map((w) => <option key={w.code} value={w.code}>{w.label}</option>)}</select></label>
+        <label className="text-[11px] text-muted">Rang<select name="rank" className={`${small} block`}><option value="1">1er</option><option value="2">2e</option><option value="3">3e</option></select></label>
+        <label className="text-[11px] text-muted">Date des faits<input type="date" name="date" max={today} required className={`${small} block`} /></label>
+        <label className="min-w-[14rem] flex-1 text-[11px] text-muted">Faits (durée du retard, description)<input name="detail" maxLength={1500} className={`${small} block w-full`} /></label>
+      </>)}
+      {kind === "fin_essai" && <label className="text-[11px] text-muted">Fin de l&apos;essai le<input type="date" name="endDate" min={today} required className={`${small} block`} /></label>}
+      {kind === "acompte" && (<>
+        <label className="text-[11px] text-muted">Montant (€)<input name="amount" inputMode="decimal" className={`${small} block w-24`} /></label>
+        <label className="text-[11px] text-muted">Mois<input type="month" name="month" className={`${small} block`} /></label>
+      </>)}
+      <button type="submit" className="h-8 rounded-md border border-border px-2.5 text-xs hover:border-accent">Générer le PDF</button>
+    </form>
+  );
+}
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="grid grid-cols-[11rem_1fr] gap-2 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd>{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
@@ -40,6 +64,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const latest = contracts[0];
   const chains = contractChains(contracts);
   const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const files = tab === "documents" ? await listEmployeeFiles(s.ctx, e.id) : [];
   const access = tab === "informations" ? await employeeAccess(s.ctx, e.id) : null;
   return (
@@ -155,7 +180,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                         </div>
                       )}
                     </div>
-                    {canManage && !d.blocked && !d.missing.length && (
+                    {canManage && !d.blocked && !d.missing.length && d.needsInput && <DocInputForm employeeId={e.id} kind={d.kind} contractId={d.contractId} today={today} />}
+                    {canManage && !d.blocked && !d.missing.length && !d.needsInput && (
                       <div className="flex gap-2">
                         <a href={href} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir le PDF</a>
                         <a href={`${href}&dl=1`} className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Télécharger</a>
@@ -166,7 +192,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               })}
             </ul>
           )}
-          <p className="mt-4 text-[11px] text-muted">Modèles établis selon le Code du travail et la convention HCR : faites-les relire une fois par votre expert-comptable. La signature électronique par e-mail arrive avec la dernière étape.</p>
+          <p className="mt-4 text-[11px] text-muted">Modèles repris de vos documents, remplis avec la fiche et les mentions employeur : faites-les relire une fois par votre expert-comptable. La signature électronique par e-mail arrive avec la dernière étape.</p>
         </Card>
       )}
 

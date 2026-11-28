@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.18.0] — 28/11/2026 — Lot 4, étape 4 bis : modèles de documents du porteur
+### Ajouté
+- **Modèles réécrits** (`src/lib/team/templates.ts`) d'après les 20 documents fournis par le porteur, sans aucune donnée de l'ancienne société : société, établissement, représentant, salarié, poste et rémunération viennent de la fiche et des mentions employeur.
+- **CDI** en 17 articles (temps plein 35 h, au-delà de 35 h avec heures majorées, temps partiel), missions selon la famille de poste (salle, cuisine, polyvalent), congés, mobilité, outils numériques et signature électronique (ALTAIR).
+- **CDD d'usage (extra)** avec missions selon le poste (serveur, chef de rang, commis, chef de partie).
+- **Attestation de travail** choisie automatiquement : période d'essai en cours, essai terminé ou salarié parti.
+- **Avenants** : durée du travail et rémunération (quand seules les heures ou le salaire changent), intitulé de poste (quand seul le poste change), sinon l'avenant général.
+- **Courriers** : avertissement (retard, vol, autre ; 1er, 2e, 3e), notification de fin de période d'essai, renouvellement de la période d'essai, demande d'acompte sur salaire (montant en lettres) — aussi générable par le salarié depuis son profil.
+- **Mentions employeur** : civilité du représentant, ville du RCS, numéro de cotisant URSSAF, secteur de mobilité. La ville de l'établissement est requise pour un contrat ou un avenant.
+### Corrigé
+- Bloc de signatures du PDF : les lignes longues passent à la ligne dans leur colonne au lieu de chevaucher la suivante.
+### Tests
+- 234 tests unitaires et d'intégration (modèles : familles de poste, variantes de durée, attestation, avertissement, acompte), 23 scénarios e2e (avertissement et acompte en PDF, date des faits obligatoire).
+
 ## [0.17.0] — 28/11/2026 — Lot 4, étape 5 : espace salarié et messagerie
 ### Ajouté
 - **Accès salarié** depuis la fiche : compte « Employé » limité à l'établissement de la fiche, lien d'invitation à usage unique valable 7 jours (`/bienvenue#jeton=…`, jeton dans le fragment, seul son SHA-256 est stocké), retrait de l'accès (sessions fermées). Un compte existant déjà utilisé n'obtient jamais de lien (pas de prise de contrôle d'un autre compte). Table `account_invites`.
