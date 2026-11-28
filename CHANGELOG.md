@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.3.1] — 28/11/2026 — Mise en ligne sur altair.klencio.fr
+### Corrigé
+- `install-shared.sh` : utilise le profil AppArmor `rootlesskit` fourni par Ubuntu (un second profil bloquait Docker sans root) ; crontab vide et DNS non résolu ne sont plus des erreurs ; ligne affichée en cas d'échec ; changement d'adresse possible avant certificat.
+- `deploy.sh` : images exportées pour Docker Compose au premier déploiement et lors du retour arrière.
+### Mise en service
+- ALTAIR déployé sur le VPS de Klencio (Ubuntu 26.04, Docker sans root), https://altair.klencio.fr, certificat valable jusqu'au 26/02/2027. Déploiement automatique actif (GitHub Actions, run 46140710616 réussi). Klencio vérifié inchangé avant/après.
+
 ## [0.3.0] — 28/11/2026 — Installation sur le serveur de Klencio
 ### Ajouté
 - `deploy/install-shared.sh` : installation unique sur un serveur partagé (Ubuntu 26.04) — Docker sans droits root pour l'utilisateur `altair`, aucun démon Docker système ni règle de pare-feu, site Nginx ajouté et certificat pour le seul sous-domaine, `.env` généré sur place, plafonds CPU/RAM, contrôle avant/après de tout ce qui appartient à Klencio. `uninstall-shared.sh` pour le retour arrière.

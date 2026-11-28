@@ -56,7 +56,7 @@ cd /opt/altair
 docker compose -f docker-compose.prod.yml --env-file .env --profile tools run --rm migrate node_modules/.bin/tsx scripts/create-admin.ts
 ```
 
-## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`) — altair.klencio.com
+## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`) — https://altair.klencio.fr (en service depuis le 28/11/2026)
 Serveur : OVH VPS-4 (8 vCores, 24 Go, 200 Go), Ubuntu 26.04 LTS, Klencio sans Docker (Nginx → PHP-FPM → MariaDB).
 Détail complet et règles de Klencio : [`deploy/KLENCIO-COHABITATION.md`](deploy/KLENCIO-COHABITATION.md).
 

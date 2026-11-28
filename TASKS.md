@@ -20,9 +20,11 @@
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
 - [x] Installation partagée sur le serveur de Klencio préparée : `install-shared.sh`, Docker rootless, page `/installation`
+- [x] T-011 Mise en service sur https://altair.klencio.fr avec déploiement automatique (28/11/2026)
 
 ## En cours / prochain
-- [ ] T-011 Mise en service sur le VPS de Klencio (altair.klencio.com) : DNS A, exécution d'install-shared.sh, secrets GitHub, premier compte
+- [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
+- [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
 - [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié
 - [ ] T-013 Supervision (alerte si /api/health échoue) et journaux centralisés
 - [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`

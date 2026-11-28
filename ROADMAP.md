@@ -16,7 +16,7 @@
 | 11 | Applications mobiles, partenaires, international | À faire |
 
 ## Prochaines étapes recommandées (ordre)
-1. Mise en service sur le VPS de Klencio (altair.klencio.com) avec déploiement automatique : installation unique prête (`deploy/install-shared.sh`).
+1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
 2. Clôture Phase 1 : TOTP, invitations et réinitialisation de mot de passe, gestion des rôles dans l'interface, RLS, CSP, limitation de débit.
 3. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.
 4. Vérifier l'accès API Pennylane du pilote (jeton créé par le porteur dans Pennylane, stocké dans `.env.local`) → connecteur lecture seule : comptes bancaires, transactions, factures fournisseurs.
