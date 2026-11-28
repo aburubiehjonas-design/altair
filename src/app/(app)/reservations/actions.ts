@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  ReservationError, addException, availability, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveService, sendConfirmation,
+  ReservationError, addException, assignTables, availability, seatWalkIn, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveService, sendConfirmation,
   setReservationStatus, updateReservation, type ReservationInput,
 } from "@/lib/services/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -106,4 +106,33 @@ export async function removeExceptionAction(_p: FormState, f: FormData): Promise
   try { await removeException(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/reservations", "layout");
   return { status: "success", message: "Exception retirée." };
+}
+
+/* ───────── Service en direct ───────── */
+type LiveResult = { ok: boolean; message: string };
+
+export async function walkInAction(input: { establishmentId: string; tableIds: string[]; covers: number; name?: string; phone?: string; durationMinutes: number }): Promise<LiveResult> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = await seatWalkIn(s.ctx, input); } catch (e) { return { ok: false, message: fail(e).message ?? "Erreur." }; }
+  revalidatePath("/reservations", "layout");
+  const until = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(r.reservation.endsAt).replace(":", " h ");
+  return { ok: true, message: `${r.reservation.covers} couvert(s) installé(s) table ${r.tables.join(" + ")}${r.shortened ? ` · table à libérer à ${until}` : ""}.` };
+}
+
+export async function assignAction(id: string, tableIds: string[]): Promise<LiveResult> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = await assignTables(s.ctx, id, tableIds); } catch (e) { return { ok: false, message: fail(e).message ?? "Erreur." }; }
+  revalidatePath("/reservations", "layout");
+  return { ok: true, message: `${r.reservation.name} : table ${r.tables.join(" + ")}.` };
+}
+
+export async function liveStatusAction(id: string, status: ReservationStatus): Promise<LiveResult> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = await setReservationStatus(s.ctx, id, status); } catch (e) { return { ok: false, message: fail(e).message ?? "Erreur." }; }
+  revalidatePath("/reservations", "layout");
+  const verb: Record<string, string> = { arrivee: "installé(e)", terminee: "parti(e) : table libérée", no_show: "non venu(e) : table libérée" };
+  return { ok: true, message: `${r.reservation.name} ${verb[status] ?? "mis à jour"}.` };
 }

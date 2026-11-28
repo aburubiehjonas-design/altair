@@ -1432,7 +1432,18 @@ export const customers = pgTable("customers", {
   email: text("email"),
   notes: text("notes"),
   allergies: text("allergies"),
+  /** Préférences (table, vin, place au calme…). */
+  preferences: text("preferences"),
+  /** Anniversaire (l'année peut être inconnue : on garde la date saisie). */
+  birthday: date("birthday", { mode: "string" }),
   vip: boolean("vip").notNull().default(false),
+  /** Consentements marketing (RGPD) : accord explicite, date et origine. Sans accord, aucun envoi promotionnel. */
+  consentEmail: boolean("consent_email").notNull().default(false),
+  consentSms: boolean("consent_sms").notNull().default(false),
+  consentAt: timestamp("consent_at", { withTimezone: true }),
+  consentSource: text("consent_source"),
+  /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
+  anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

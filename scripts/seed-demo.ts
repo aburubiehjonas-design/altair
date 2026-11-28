@@ -18,7 +18,8 @@ import { recordTrace, startProductTemperature } from "@/lib/services/haccp-trace
 import { saveTask } from "@/lib/services/tasks";
 import { saveEquipmentDetails } from "@/lib/services/maintenance";
 import { createRoom, establishmentTables, saveLayout } from "@/lib/services/floor-plan";
-import { createDefaultServices, createReservation } from "@/lib/services/reservations";
+import { createDefaultServices, createReservation, setReservationStatus } from "@/lib/services/reservations";
+import { setConsent, updateCustomer } from "@/lib/services/customers";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
@@ -163,9 +164,17 @@ async function main() {
   const tbl = Object.fromEntries((await establishmentTables(ctx, brasserie.id)).map((t) => [t.label, t.id]));
   const R = (day: string, time: string, covers: number, name: string, table: string | null, extra: Record<string, unknown> = {}) =>
     createReservation(ctx, { establishmentId: brasserie.id, day, time, covers, name: `${name} (démo)`, phone: null, tableIds: table ? [tbl[table]!] : [], force: true, ...extra });
-  await R(today, "12:00", 2, "Lefèvre", "1", { source: "telephone" });
+  // Fiches clients de démonstration (numéros fictifs 06 00 00 00 9x) : un habitué VIP avec allergie, venu deux fois.
+  for (const ago of [21, 7]) {
+    const past = await R(addDays(today, -ago), "12:30", 2, "Lefèvre", "1", { source: "telephone", phone: "0600000091" });
+    await setReservationStatus(ctx, past.reservation.id, "arrivee");
+    await setReservationStatus(ctx, past.reservation.id, "terminee");
+  }
+  const lefevre = await R(today, "12:00", 2, "Lefèvre", "1", { source: "telephone", phone: "0600000091", firstName: "Claire" });
+  await updateCustomer(ctx, lefevre.reservation.customerId!, { lastName: "Lefèvre (démo)", firstName: "Claire", phone: "0600000091", vip: true, allergies: "Fruits à coque", preferences: "Table près de la fenêtre" });
+  await setConsent(ctx, lefevre.reservation.customerId!, { email: false, sms: true, source: "oral" });
   await R(today, "12:30", 4, "Moreau", "4", { source: "site", request: "Chaise haute" });
-  await R(today, "20:00", 6, "Garnier", "6", { source: "thefork", request: "Anniversaire" });
+  await R(today, "20:00", 6, "Garnier", "6", { source: "thefork", request: "Anniversaire", phone: "0600000092" });
   await R(today, "20:30", 2, "Roux", null, { status: "en_attente", source: "email" });
   await R(addDays(today, 1), "19:30", 5, "Fournier", "12", { source: "telephone" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });

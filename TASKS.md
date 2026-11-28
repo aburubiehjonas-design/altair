@@ -52,8 +52,8 @@
 ## Lot 6 « réservations, plan de salle, clientèle »
 - [x] Étape 1 : plan de salle modifiable (salles, tables rondes/carrées/rectangulaires au numéro libre, structure, téléphone) (v0.24.0)
 - [x] Étape 2 : réservations (agenda jour/semaine, créneaux et places restantes, horaires d'ouverture et exceptions, provenance, table attribuée sans double réservation, e-mail de confirmation) (v0.25.0)
-- [ ] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
-- [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables
+- [x] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
+- [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables, fusion de fiches clients en double, campagnes marketing (lot marketing)
 
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)

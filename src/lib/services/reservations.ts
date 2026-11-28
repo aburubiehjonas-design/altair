@@ -16,6 +16,7 @@ import {
   RESERVATION_SOURCES, addDays, canTransition, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
   type ReservationSource, type ReservationStatus,
 } from "@/lib/reservations/rules";
+import { tableState, walkInEnd } from "@/lib/reservations/live";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -502,7 +503,126 @@ export async function findCustomers(ctx: AccessContext, q: string, dbx: DB = def
   const c = schema.customers;
   const like = `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
   const phone = phoneFragment(term);
-  return dbx.select({ id: c.id, firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email, vip: c.vip, allergies: c.allergies, notes: c.notes }).from(c)
-    .where(and(eq(c.organizationId, ctx.organizationId), or(ilike(c.lastName, like), ilike(c.firstName, like), ilike(c.email, like), phone ? ilike(c.phone, `%${phone}%`) : undefined)))
+  return dbx.select({ id: c.id, firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email, vip: c.vip, allergies: c.allergies, notes: c.notes, preferences: c.preferences }).from(c)
+    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), or(ilike(c.lastName, like), ilike(c.firstName, like), ilike(c.email, like), phone ? ilike(c.phone, `%${phone}%`) : undefined)))
     .orderBy(asc(c.lastName)).limit(8);
+}
+
+/* ───────── Service en direct (étape 3) ───────── */
+
+/**
+ * Salle en direct : salles et éléments du plan, état de chaque table à l'instant `now`, réservations du jour sans table.
+ * Les réservations prises en compte sont celles de la journée de service (jour de Paris) et de la veille encore en cours après minuit.
+ */
+export async function liveFloor(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const day = todayParisOf(now);
+  const r = schema.reservations, rt = schema.reservationTables, fi = schema.floorItems, fr = schema.floorRooms;
+  const [rooms, items, rows, links] = await Promise.all([
+    dbx.select().from(fr).where(and(eq(fr.organizationId, ctx.organizationId), eq(fr.establishmentId, establishmentId), isNull(fr.archivedAt))).orderBy(asc(fr.sortOrder), asc(fr.createdAt)),
+    dbx.select().from(fi).innerJoin(fr, eq(fr.id, fi.roomId)).where(and(eq(fi.organizationId, ctx.organizationId), eq(fi.establishmentId, establishmentId), isNull(fi.archivedAt), isNull(fr.archivedAt))),
+    dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, addDays(day, -1)), lte(r.day, day),
+      or(eq(r.day, day), and(inArray(r.status, ["en_attente", "confirmee", "arrivee"]), sql`${r.endsAt} > ${now.toISOString()}::timestamptz`)))).orderBy(asc(r.startsAt)),
+    dbx.select({ reservationId: rt.reservationId, tableId: rt.tableId }).from(rt).innerJoin(r, eq(r.id, rt.reservationId))
+      .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), gte(r.day, addDays(day, -1)), lte(r.day, day))),
+  ]);
+  const byId = new Map(rows.map((x) => [x.id, x]));
+  const tableLabels = new Map(items.filter((x) => x.floor_items.kind === "table").map((x) => [x.floor_items.id, x.floor_items.label ?? ""]));
+  const tablesOf = (id: string) => links.filter((l) => l.reservationId === id).map((l) => ({ id: l.tableId, label: tableLabels.get(l.tableId) ?? "" }));
+  const view = (x: typeof rows[number]) => ({ id: x.id, name: x.name, time: x.time, day: x.day, covers: x.covers, status: x.status, source: x.source, phone: x.phone, request: x.request, internalNote: x.internalNote,
+    startsAt: x.startsAt, endsAt: x.endsAt, arrivedAt: x.arrivedAt, customerId: x.customerId, tables: tablesOf(x.id) });
+  const tables = items.filter((x) => x.floor_items.kind === "table").map((x) => {
+    const bookings = links.filter((l) => l.tableId === x.floor_items.id).map((l) => byId.get(l.reservationId)).filter((b): b is typeof rows[number] => !!b && isActive(b.status));
+    const st = tableState(bookings, now);
+    return { id: x.floor_items.id, roomId: x.floor_items.roomId, label: x.floor_items.label ?? "", seats: x.floor_items.seats ?? 0, state: st.state, freeUntil: st.freeUntil,
+      current: st.current ? view(st.current) : null, next: st.next ? view(st.next) : null, later: bookings.filter((b) => b.status !== "arrivee" && b.endsAt > now).map(view) };
+  });
+  const customerIds = [...new Set(rows.map((x) => x.customerId).filter((x): x is string => !!x))];
+  const customers = customerIds.length ? await dbx.select({ id: schema.customers.id, vip: schema.customers.vip, allergies: schema.customers.allergies, preferences: schema.customers.preferences })
+    .from(schema.customers).where(and(eq(schema.customers.organizationId, ctx.organizationId), inArray(schema.customers.id, customerIds))) : [];
+  const active = rows.filter((x) => isActive(x.status));
+  return {
+    day, now, rooms, items: items.map((x) => x.floor_items), tables,
+    unassigned: active.filter((x) => !links.some((l) => l.reservationId === x.id)).map(view),
+    customers: Object.fromEntries(customers.map((c) => [c.id, c])),
+    totals: {
+      seated: active.filter((x) => x.status === "arrivee").reduce((a, x) => a + x.covers, 0),
+      expected: active.filter((x) => x.status !== "arrivee" && x.day === day).reduce((a, x) => a + x.covers, 0),
+      done: rows.filter((x) => x.status === "terminee" && x.day === day).reduce((a, x) => a + x.covers, 0),
+    },
+  };
+}
+function todayParisOf(now: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+const parisHHMM = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+
+export const walkInSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  tableIds: z.array(z.string().refine(isUuid, "Table invalide")).min(1, "Choisissez une table.").max(12),
+  covers: z.coerce.number().int().min(1, "Au moins 1 couvert").max(500),
+  name: optText(80),
+  phone: optText(30),
+  durationMinutes: z.coerce.number().int().min(15).max(720).default(90),
+  internalNote: optText(500),
+});
+
+/** Client sans réservation installé maintenant : réservation « Sur place », déjà « Arrivée ». */
+export async function seatWalkIn(ctx: AccessContext, input: z.input<typeof walkInSchema>, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const d = walkInSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const start = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
+  const day = todayParisOf(start), time = parisHHMM(start);
+  const rt = schema.reservationTables;
+  const [nextRow] = await dbx.select({ startsAt: rt.startsAt, label: schema.floorItems.label, time: schema.reservations.time }).from(rt)
+    .innerJoin(schema.floorItems, eq(schema.floorItems.id, rt.tableId)).innerJoin(schema.reservations, eq(schema.reservations.id, rt.reservationId))
+    .where(and(inArray(rt.tableId, d.tableIds), isNull(rt.releasedAt), sql`${rt.endsAt} > ${start.toISOString()}::timestamptz`)).orderBy(asc(rt.startsAt)).limit(1);
+  if (nextRow && nextRow.startsAt <= start) throw new ReservationError(`Table ${nextRow.label} déjà occupée ou attendue (${nextRow.time.replace(":", " h ")}).`);
+  const endsAt = walkInEnd(start, d.durationMinutes, nextRow?.startsAt ?? null);
+  if (!endsAt) throw new ReservationError(`Table ${nextRow!.label} réservée à ${nextRow!.time.replace(":", " h ")} : moins de 20 minutes, choisissez une autre table.`);
+  const services = await listServices(ctx, d.establishmentId, dbx);
+  const svc = services.find((s) => serviceOpensOn(s, day) && timeInService(time, s)) ?? null;
+  const phone = normalizePhone(d.phone);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const name = d.name ?? "Client sans réservation";
+      const customerId = phone ? await upsertCustomer(tx, ctx.organizationId, { name, firstName: null, phone, email: null }) : null;
+      const [row] = await tx.insert(schema.reservations).values({
+        organizationId: ctx.organizationId, establishmentId: d.establishmentId, serviceId: svc?.id ?? null, customerId, day, time, startsAt: start, endsAt, covers: d.covers,
+        status: "arrivee", arrivedAt: start, source: "sur_place", name, phone, internalNote: d.internalNote, createdBy: ctx.userId,
+      }).returning();
+      const labels = await attachTables(tx, ctx, d.establishmentId, row!.id, d.tableIds, start, endsAt);
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.walk_in", entityType: "reservation", entityId: row!.id, after: { ...row, tables: labels } });
+      return { reservation: row!, tables: labels, shortened: endsAt.getTime() - start.getTime() < d.durationMinutes * 60_000 };
+    });
+  } catch (e) {
+    if (isExclusion(e)) throw new ReservationError("Cette table vient d'être prise : choisissez-en une autre.");
+    throw e;
+  }
+}
+
+/** Place (ou déplace) une réservation active sur d'autres tables, sans toucher à l'heure ni aux couverts. */
+export async function assignTables(ctx: AccessContext, id: string, tableIds: string[], now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const ids = z.array(z.string().refine(isUuid, "Table invalide")).min(1, "Choisissez une table.").max(12).parse(tableIds);
+  const r = await loadReservation(ctx, id, dbx);
+  if (!isActive(r.status)) throw new ReservationError(`Réservation ${statusLabel(r.status).toLowerCase()} : impossible de changer de table.`);
+  // Client installé : la table n'est prise qu'à partir de maintenant (l'ancienne est libérée).
+  const startsAt = r.status === "arrivee" && r.startsAt < now ? new Date(Math.floor(now.getTime() / 60_000) * 60_000) : r.startsAt;
+  const endsAt = r.endsAt > startsAt ? r.endsAt : new Date(startsAt.getTime() + 30 * 60_000);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const rt = schema.reservationTables;
+      const before = await tx.select({ label: schema.floorItems.label }).from(rt).innerJoin(schema.floorItems, eq(schema.floorItems.id, rt.tableId)).where(and(eq(rt.reservationId, id), isNull(rt.releasedAt)));
+      await tx.delete(rt).where(and(eq(rt.reservationId, id), isNull(rt.releasedAt)));
+      const labels = await attachTables(tx, ctx, r.establishmentId, id, ids, startsAt, endsAt);
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.tables", entityType: "reservation", entityId: id, before: { tables: before.map((b) => b.label) }, after: { tables: labels } });
+      return { reservation: r, tables: labels };
+    });
+  } catch (e) {
+    if (isExclusion(e)) throw new ReservationError("Cette table vient d'être prise : choisissez-en une autre.");
+    throw e;
+  }
 }

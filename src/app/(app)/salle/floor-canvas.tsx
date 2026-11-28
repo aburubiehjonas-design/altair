@@ -1,5 +1,5 @@
 "use client";
-import type { CSSProperties, PointerEvent as ReactPointerEvent, Ref } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, Ref } from "react";
 import { layerOf, type FloorItemDraft, type FloorKind } from "@/lib/floor/rules";
 
 export type CanvasItem = FloorItemDraft & { key: string };
@@ -41,10 +41,35 @@ const STRUCT_CLASS: Record<Exclude<FloorKind, "table" | "zone" | "text">, string
   plant: "fill-success/35 stroke-success",
 };
 
-function Shape({ i, warn }: { i: CanvasItem; warn: boolean }) {
+/** Couleurs du service en direct (état de la table). */
+const LIVE_CLASS: Record<string, string> = {
+  libre: "fill-surface-2 stroke-border-strong",
+  reservee: "fill-accent/15 stroke-accent",
+  attendue: "fill-warning/25 stroke-warning",
+  retard: "fill-danger/20 stroke-danger",
+  occupee: "fill-success/30 stroke-success",
+};
+export type LiveMark = { state: string; caption?: string | null; title?: string };
+
+function Shape({ i, warn, live, picked }: { i: CanvasItem; warn: boolean; live?: LiveMark; picked?: boolean }) {
   const fs = (k: number, min: number, max: number) => Math.max(min, Math.min(max, Math.min(i.w, i.h) * k));
   if (i.kind === "table") {
     const stroke = warn ? "stroke-warning" : "stroke-border-strong";
+    if (live) {
+      const cls = LIVE_CLASS[live.state] ?? LIVE_CLASS.libre;
+      return (
+        <>
+          {chairs(i).map((c, k) => <circle key={k} cx={c.x} cy={c.y} r={10} className="fill-surface-3 stroke-border-strong" strokeWidth={2} />)}
+          {i.shape === "round"
+            ? <circle r={i.w / 2} className={cls} strokeWidth={picked ? 9 : 4} />
+            : <rect x={-i.w / 2} y={-i.h / 2} width={i.w} height={i.h} rx={6} className={cls} strokeWidth={picked ? 9 : 4} />}
+          <g transform={`rotate(${-i.rotation})`}>
+            <text textAnchor="middle" dominantBaseline="central" y={live.caption ? -fs(0.12, 6, 14) : 0} className="fill-fg font-semibold" style={{ fontSize: fs(0.32, 16, 36) }}>{i.label}</text>
+            {live.caption && <text textAnchor="middle" dominantBaseline="central" y={fs(0.22, 12, 26)} className="fill-fg" style={{ fontSize: fs(0.17, 10, 18) }}>{live.caption}</text>}
+          </g>
+        </>
+      );
+    }
     return (
       <>
         {chairs(i).map((c, k) => <circle key={k} cx={c.x} cy={c.y} r={10} className="fill-surface-3 stroke-border-strong" strokeWidth={2} />)}
@@ -96,8 +121,10 @@ function Shape({ i, warn }: { i: CanvasItem; warn: boolean }) {
  * Dessin d'une salle en SVG (unités : centimètres). Sans `onPointerDown` : simple aperçu.
  * `px` = pixels par centimètre à l'écran (taille des poignées).
  */
-export function FloorCanvas({ width, height, items, selected, overlaps, onItemPointerDown, onBackgroundPointerDown, svgRef, px = 1, className, title, style }: {
+export function FloorCanvas({ width, height, items, selected, overlaps, onItemPointerDown, onBackgroundPointerDown, svgRef, px = 1, className, title, style, live, onTableClick, picked }: {
   width: number; height: number; items: CanvasItem[]; selected?: string | null; overlaps?: Set<string>;
+  /** Service en direct : état de chaque table (clé = identifiant), table touchée et table choisie. */
+  live?: Record<string, LiveMark>; onTableClick?: (key: string) => void; picked?: string | null;
   onItemPointerDown?: (e: ReactPointerEvent, key: string, handle: Handle) => void; onBackgroundPointerDown?: (e: ReactPointerEvent) => void;
   svgRef?: Ref<SVGSVGElement>; px?: number; className?: string; title?: string; style?: CSSProperties;
 }) {
@@ -117,8 +144,12 @@ export function FloorCanvas({ width, height, items, selected, overlaps, onItemPo
       {sorted.map((i) => (
         <g key={i.key} transform={`translate(${i.x} ${i.y}) rotate(${i.rotation})`} data-item={i.kind} data-label={i.label ?? undefined}
           onPointerDown={editable ? (e) => onItemPointerDown!(e, i.key, "move") : undefined}
-          style={editable ? { cursor: "move", touchAction: "none" } : undefined}>
-          <Shape i={i} warn={!!overlaps?.has(i.key)} />
+          {...(onTableClick && i.kind === "table" ? {
+            role: "button", tabIndex: 0, "aria-label": `Table ${i.label ?? ""}${live?.[i.key] ? ` : ${live[i.key]!.title ?? live[i.key]!.state}` : ""}`, "data-state": live?.[i.key]?.state,
+            onClick: () => onTableClick(i.key), onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTableClick(i.key); } },
+          } : {})}
+          style={editable ? { cursor: "move", touchAction: "none" } : onTableClick && i.kind === "table" ? { cursor: "pointer" } : undefined}>
+          <Shape i={i} warn={!!overlaps?.has(i.key)} live={i.kind === "table" ? live?.[i.key] : undefined} picked={picked === i.key} />
         </g>
       ))}
       {editable && sel && (

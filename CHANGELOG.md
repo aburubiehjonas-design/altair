@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.26.0] — 28/11/2026 — Lot 6, étape 3 : service en direct et fiches clients
+### Ajouté
+- **Service en direct** (`/reservations/service`) : plan de la salle avec l'état de chaque table à l'instant (libre, réservée plus tard, attendue dans les 45 min, en retard de plus de 15 min, occupée), heure de la prochaine arrivée ou durée d'installation sur la table, légende avec les compteurs, mise à jour toutes les 30 secondes ; panneau de la table touchée : client, couverts, allergies et préférences de la fiche, demande, note, boutons Arrivée / Non venue / Partie ; réservations du jour sans table, placées en deux touches.
+- **Client sans réservation** : installé sur une table libre (couverts −/+, nom facultatif, durée), réservation « Sur place » déjà « Arrivée » ; durée raccourcie automatiquement si la table est réservée plus tard, refus à moins de 20 minutes.
+- **Changement de table** d'une réservation ou d'un client installé (l'ancienne table est libérée, la nouvelle prise à partir de maintenant ; la contrainte d'exclusion reste la garantie).
+- **Fiches clients** (`/clients`, `/clients/nouveau`, `/clients/[id]`, export `/clients/export`) ; migration `0023_customers_crm` (préférences, anniversaire, consentements e-mail/SMS avec date et origine, date d'anonymisation) : liste avec recherche (nom, téléphone, e-mail) et filtres (VIP, habitués, allergies, déjà non venus, accord e-mail), visites, réservations, dernière visite et prochaine réservation ; fiche avec statistiques, table habituelle, historique, modification (doublon de téléphone ou d'e-mail refusé), consentements datés, nouvelle réservation préremplie.
+- **RGPD** : anonymisation irréversible (fiche et réservations : nom, coordonnées, demandes, notes, allergies, préférences effacés ; chiffres conservés) après saisie de « ANONYMISER » ; le journal d'audit ne recopie pas les données personnelles des fiches ; export CSV tracé.
+- Permissions `customers.view` (direction, gérant, chef) et `customers.manage` (direction, gérant). Démo : un habitué VIP avec allergie et deux visites passées (numéro fictif).
+### Tests
+- Règles du service en direct (états, durée d'un client sans réservation) et intégration (états à différentes heures, client sans réservation, placement et changement de table, liste et filtres clients, doublons, consentements, anonymisation, droits et isolation) ; scénario e2e sur iPhone (installation, changement de table, départ, fiche client, export, lecture seule).
+
 ## [0.25.0] — 28/11/2026 — Lot 6, étape 2 : réservations
 ### Ajouté
 - **Réservations** (`/reservations`, `/reservations/nouvelle`, `/reservations/[id]`, `/reservations/[id]/modifier`, `/reservations/horaires`) ; migration `0022_reservations` : tables `reservation_services`, `reservation_exceptions`, `customers`, `reservations`, `reservation_tables`, extension `btree_gist`.
