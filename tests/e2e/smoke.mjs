@@ -127,6 +127,41 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
   assert.deepEqual(violations, [], "aucune violation CSP");
 });
 
+await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, historique des prix", async () => {
+  const p = owner.page;
+  const name = `Primeur E2E ${Date.now()}`;
+  await p.goto(BASE + "/fournisseurs");
+  await p.fill("#s-name", name);
+  await p.fill("#s-paymentTermsDays", "30");
+  await p.click("button:has-text('Créer le fournisseur')");
+  await p.waitForURL(/\/fournisseurs\/[0-9a-f-]{36}/);
+  await p.click("text=Saisir une facture");
+  await p.waitForURL(/achats\/factures\/nouvelle/);
+  await p.fill("#i-num", `E2E-${Date.now()}`);
+  await p.fill("#i-date", "2026-11-05");
+  await p.fill('[aria-label="Désignation ligne 1"]', "Tomates E2E");
+  await p.fill('[aria-label="Quantité ligne 1"]', "2,5");
+  await p.fill('[aria-label="Prix unitaire HT ligne 1"]', "12,345");
+  await p.click("text=Ajouter une ligne");
+  await p.fill('[aria-label="Désignation ligne 2"]', "Vin E2E");
+  await p.selectOption('[aria-label="Catégorie ligne 2"]', "beverage");
+  await p.selectOption('[aria-label="Unité ligne 2"]', "bouteille");
+  await p.fill('[aria-label="Quantité ligne 2"]', "6");
+  await p.fill('[aria-label="Prix unitaire HT ligne 2"]', "8,90");
+  await p.selectOption('[aria-label="TVA ligne 2"]', "0.20");
+  await p.getByText("100,00 €").first().waitFor().catch(() => {});
+  await shot(p, "09-saisie-facture");
+  await p.click("button:has-text('Enregistrer la facture')");
+  await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
+  // 30,86 + 53,40 = 84,26 HT ; TVA 1,70 + 10,68 = 12,38 ; TTC 96,64
+  await p.getByText("96,64 €").first().waitFor();
+  await p.getByText("Échéance").waitFor();
+  assert.ok(await p.getByText("05/12/2026").isVisible(), "échéance = date + 30 j");
+  await shot(p, "10-facture");
+  await p.goto(BASE + "/achats/prix");
+  await p.getByText("Tomates E2E").waitFor();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

@@ -1,0 +1,76 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FinancialInputError } from "@/lib/finance";
+import {
+  PurchaseError, cancelInvoice, createInvoice, createSupplier, setSupplierArchived, updateSupplier, type InvoiceInput,
+} from "@/lib/services/purchases";
+
+export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
+const idle: ActionState = { status: "idle", message: null, fieldErrors: {} };
+
+function toError(e: unknown, scope: string): ActionState {
+  if (e instanceof ZodError) {
+    const fieldErrors: Record<string, string> = {};
+    for (const i of e.issues) fieldErrors[i.path.join(".") || "form"] ??= i.message;
+    return { status: "error", message: "Le formulaire contient des erreurs : " + [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "), fieldErrors };
+  }
+  if (e instanceof PurchaseError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message, fieldErrors: {} };
+  console.error(`[${scope}]`, e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+}
+
+const SUPPLIER_FIELDS = ["name", "siret", "vatNumber", "contactName", "email", "phone", "addressLine", "postalCode", "city", "paymentTermsDays", "defaultCategory", "notes"] as const;
+const supplierValues = (f: FormData) => Object.fromEntries(SUPPLIER_FIELDS.map((k) => [k, String(f.get(k) ?? "")]));
+
+export async function createSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("purchases.manage");
+  let id: string;
+  try {
+    id = (await createSupplier(s.ctx, supplierValues(f) as never)).id;
+  } catch (e) { return toError(e, "fournisseurs"); }
+  revalidatePath("/fournisseurs");
+  redirect(`/fournisseurs/${id}?cree=1`);
+}
+
+export async function updateSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never);
+    revalidatePath("/fournisseurs", "layout");
+    return { ...idle, status: "success", message: "Fiche fournisseur enregistrée." };
+  } catch (e) { return toError(e, "fournisseurs"); }
+}
+
+export async function archiveSupplierAction(f: FormData): Promise<void> {
+  const s = await requirePage("purchases.manage");
+  const id = String(f.get("id") ?? "");
+  await setSupplierArchived(s.ctx, id, f.get("archived") === "1");
+  revalidatePath("/fournisseurs", "layout");
+}
+
+export async function createInvoiceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("purchases.manage");
+  let payload: InvoiceInput;
+  try {
+    payload = JSON.parse(String(f.get("payload") ?? "{}")) as InvoiceInput;
+  } catch { return { status: "error", message: "Formulaire illisible : rechargez la page.", fieldErrors: {} }; }
+  let id: string;
+  try {
+    id = (await createInvoice(s.ctx, payload)).id;
+  } catch (e) { return toError(e, "achats"); }
+  revalidatePath("/", "layout");
+  redirect(`/achats/factures/${id}?cree=1`);
+}
+
+export async function cancelInvoiceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("purchases.cancel");
+  try {
+    await cancelInvoice(s.ctx, { id: String(f.get("id") ?? ""), reason: String(f.get("reason") ?? "") });
+  } catch (e) { return toError(e, "achats"); }
+  revalidatePath("/", "layout");
+  return { ...idle, status: "success", message: "Facture annulée. Elle reste consultable avec son motif." };
+}

@@ -27,6 +27,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
         description="Saisie de gestion en attendant la synchronisation Pennylane. Ces charges alimentent le résultat opérationnel estimé ; elles ne constituent pas une écriture comptable."
         actions={<ScopeFilter action="/finance/charges" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      <div className="mb-4"><Alert tone="info" title="Achats alimentaires et boissons : saisissez les factures dans Achats">Elles sont déjà comptées dans le résultat estimé. Les saisir aussi ici les compterait deux fois.</Alert></div>
       <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">
         <Card>
           <CardTitle hint="TVA et TTC calculés par le moteur financier.">Nouvelle charge</CardTitle>

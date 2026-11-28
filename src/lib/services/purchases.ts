@@ -1,0 +1,323 @@
+/**
+ * ALTAIR Achats : fournisseurs, articles achetés, factures et avoirs d'achat, historique des prix.
+ * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
+ * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
+ */
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { EXPENSE_CATEGORY_CODES, Money, computePurchaseTotals, dueDateFrom, parseVatRate, priceChangePct, type Period } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class PurchaseError extends Error {}
+
+const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const decimal = (label: string, places: number) => z.string().trim()
+  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+  .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${places}})?$`).test(v), `${label} invalide (ex. 12,50)`);
+
+export const PURCHASE_UNITS = ["kg", "g", "L", "cl", "pièce", "botte", "carton", "colis", "bouteille", "fût", "lot", "heure", "forfait"] as const;
+
+export const supplierSchema = z.object({
+  name: z.string().trim().min(2, "Nom du fournisseur obligatoire").max(120),
+  siret: z.string().trim().optional().transform((v) => (v ? v.replace(/\s/g, "") : null))
+    .refine((v) => v === null || /^\d{14}$/.test(v), "Le SIRET compte 14 chiffres"),
+  vatNumber: optText(20),
+  contactName: optText(120),
+  email: z.string().trim().optional().transform((v) => v || null).refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+  phone: optText(30),
+  addressLine: optText(200),
+  postalCode: optText(10),
+  city: optText(80),
+  paymentTermsDays: z.union([z.string(), z.number()]).optional()
+    .transform((v) => (v === undefined || v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 365), "Délai de paiement : nombre de jours entre 0 et 365"),
+  defaultCategory: z.enum(EXPENSE_CATEGORY_CODES).default("food"),
+  notes: optText(2000),
+});
+
+function uniqueViolation(e: unknown): boolean {
+  const s = e instanceof Error ? e.message + String((e as { cause?: unknown }).cause ?? "") : String(e);
+  return /duplicate key|unique constraint/i.test(s);
+}
+
+/* ───────────── Fournisseurs ───────────── */
+
+export async function listSuppliers(ctx: AccessContext, opts: { includeArchived?: boolean } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  return dbx.select().from(schema.suppliers)
+    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), opts.includeArchived ? undefined : isNull(schema.suppliers.archivedAt)))
+    .orderBy(asc(sql`lower(${schema.suppliers.name})`));
+}
+
+export async function getSupplier(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!z.string().uuid().safeParse(id).success) return null;
+  const [s] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  return s ?? null;
+}
+
+export async function createSupplier(ctx: AccessContext, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = supplierSchema.parse(input);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const [row] = await tx.insert(schema.suppliers).values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.create", entityType: "supplier", entityId: row!.id, after: row });
+      return row!;
+    });
+  } catch (e) {
+    if (uniqueViolation(e)) throw new PurchaseError("Un fournisseur porte déjà ce nom.");
+    throw e;
+  }
+}
+
+export async function updateSupplier(ctx: AccessContext, id: string, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const before = await getSupplier(ctx, id, dbx);
+  if (!before) throw new PurchaseError("Fournisseur introuvable.");
+  const data = supplierSchema.parse(input);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const [row] = await tx.update(schema.suppliers).set(data)
+        .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId))).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.update", entityType: "supplier", entityId: id, before, after: row });
+      return row!;
+    });
+  } catch (e) {
+    if (uniqueViolation(e)) throw new PurchaseError("Un fournisseur porte déjà ce nom.");
+    throw e;
+  }
+}
+
+export async function setSupplierArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const before = await getSupplier(ctx, id, dbx);
+  if (!before) throw new PurchaseError("Fournisseur introuvable.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.suppliers).set({ archivedAt: archived ? new Date() : null })
+      .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "supplier.archive" : "supplier.restore", entityType: "supplier", entityId: id });
+  });
+}
+
+/* ───────────── Factures d'achat ───────────── */
+
+const lineSchema = z.object({
+  label: z.string().trim().min(1, "Désignation obligatoire").max(160),
+  category: z.enum(EXPENSE_CATEGORY_CODES),
+  quantity: decimal("Quantité", 4),
+  unit: z.enum(PURCHASE_UNITS),
+  unitPriceHt: decimal("Prix unitaire HT", 6),
+  vatRate: z.string().trim().min(1, "Taux de TVA obligatoire"),
+  /** Suivre le prix de cet article dans l'historique (article créé s'il n'existe pas). */
+  trackPrice: z.boolean().default(true),
+});
+
+export const invoiceSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  supplierId: z.string().uuid("Fournisseur obligatoire"),
+  kind: z.enum(["invoice", "credit_note"]).default("invoice"),
+  invoiceNumber: z.string().trim().min(1, "Numéro de facture obligatoire").max(60),
+  invoiceDate: isoDate,
+  dueDate: z.string().optional().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Échéance au format AAAA-MM-JJ"),
+  printedTtc: z.string().optional().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || /^\d{1,13}(\.\d{1,2})?$/.test(v), "TTC imprimé invalide (ex. 1 250,40)"),
+  notes: optText(2000),
+  lines: z.array(lineSchema).min(1, "Ajoutez au moins une ligne").max(200, "200 lignes au maximum"),
+}).refine((v) => v.dueDate === null || v.dueDate >= v.invoiceDate, { message: "L'échéance ne peut pas précéder la date de facture", path: ["dueDate"] });
+
+export type InvoiceInput = z.input<typeof invoiceSchema>;
+
+/** Aperçu des montants calculés (même moteur que l'enregistrement). */
+export function previewInvoice(lines: { quantity: string; unitPriceHt: string; vatRate: string }[]) {
+  const t = computePurchaseTotals(lines.map((l) => ({ ...l, vatRate: parseVatRate(l.vatRate).toString() })));
+  return { ht: t.ht.toFixed(), vat: t.vat.toFixed(), ttc: t.ttc.toFixed(), byRate: t.byRate.map((r) => ({ rate: r.rate.toString(), ht: r.ht.toFixed(), vat: r.vat.toFixed() })) };
+}
+
+async function findOrCreateItem(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], ctx: AccessContext, name: string, unit: string, category: string) {
+  const [found] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(
+    eq(schema.purchaseItems.organizationId, ctx.organizationId), sql`lower(${schema.purchaseItems.name}) = ${name.toLowerCase()}`, eq(schema.purchaseItems.unit, unit)));
+  if (found) return found.id;
+  const [created] = await tx.insert(schema.purchaseItems).values({ organizationId: ctx.organizationId, name, unit, category }).returning({ id: schema.purchaseItems.id });
+  return created!.id;
+}
+
+export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = invoiceSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const supplier = await getSupplier(ctx, data.supplierId, dbx);
+  if (!supplier) throw new PurchaseError("Fournisseur introuvable.");
+  const rates = data.lines.map((l) => parseVatRate(l.vatRate));
+  const totals = computePurchaseTotals(data.lines.map((l, i) => ({ quantity: l.quantity, unitPriceHt: l.unitPriceHt, vatRate: rates[i]!.toString() })));
+  const dueDate = data.dueDate ?? dueDateFrom(data.invoiceDate, supplier.paymentTermsDays);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const [inv] = await tx.insert(schema.purchaseInvoices).values({
+        organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, kind: data.kind,
+        invoiceNumber: data.invoiceNumber, invoiceDate: data.invoiceDate, dueDate,
+        totalHt: totals.ht.toFixed(), totalVat: totals.vat.toFixed(), totalTtc: totals.ttc.toFixed(),
+        printedTtc: data.printedTtc, notes: data.notes, createdBy: ctx.userId,
+      }).returning();
+      const lines = [];
+      for (const [i, l] of data.lines.entries()) {
+        const itemId = l.trackPrice ? await findOrCreateItem(tx, ctx, l.label, l.unit, l.category) : null;
+        lines.push({
+          organizationId: ctx.organizationId, invoiceId: inv!.id, position: i + 1, itemId, label: l.label, category: l.category,
+          quantity: totals.lines[i]!.quantity.toFixed(4), unit: l.unit, unitPriceHt: totals.lines[i]!.unitPriceHt.toFixed(6),
+          vatRate: rates[i]!.toFixed(4), lineHt: totals.lines[i]!.lineHt.toFixed(),
+        });
+      }
+      await tx.insert(schema.purchaseInvoiceLines).values(lines);
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: data.kind === "invoice" ? "purchase_invoice.create" : "purchase_credit_note.create", entityType: "purchase_invoice", entityId: inv!.id, after: { ...inv, lines: lines.length } });
+      return inv!;
+    });
+  } catch (e) {
+    if (uniqueViolation(e)) throw new PurchaseError(`Ce fournisseur a déjà un${data.kind === "invoice" ? "e facture" : " avoir"} n° ${data.invoiceNumber} enregistré${data.kind === "invoice" ? "e" : ""}.`);
+    throw e;
+  }
+}
+
+export async function cancelInvoice(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.cancel");
+  const reason = input.reason.trim();
+  if (reason.length < 3) throw new PurchaseError("Un motif d'annulation est obligatoire.");
+  const [before] = await dbx.select().from(schema.purchaseInvoices).where(and(
+    eq(schema.purchaseInvoices.id, input.id), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), isNull(schema.purchaseInvoices.cancelledAt)));
+  if (!before) throw new PurchaseError("Facture introuvable ou déjà annulée.");
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.purchaseInvoices).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: reason.slice(0, 300) })
+      .where(eq(schema.purchaseInvoices.id, input.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_invoice.cancel", entityType: "purchase_invoice", entityId: input.id, before, after: { reason } });
+  });
+}
+
+export async function listInvoices(
+  ctx: AccessContext, establishmentIds: string[], period: Period, opts: { supplierId?: string; includeCancelled?: boolean } = {}, dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  return dbx.select({ inv: schema.purchaseInvoices, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name })
+    .from(schema.purchaseInvoices)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseInvoices.establishmentId))
+    .where(and(
+      eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
+      inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
+      gte(schema.purchaseInvoices.invoiceDate, period.from), lte(schema.purchaseInvoices.invoiceDate, period.to),
+      opts.supplierId ? eq(schema.purchaseInvoices.supplierId, opts.supplierId) : undefined,
+      opts.includeCancelled ? undefined : isNull(schema.purchaseInvoices.cancelledAt),
+    ))
+    .orderBy(desc(schema.purchaseInvoices.invoiceDate), desc(schema.purchaseInvoices.createdAt));
+}
+
+export async function getInvoice(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!z.string().uuid().safeParse(id).success) return null;
+  const [row] = await dbx.select({ inv: schema.purchaseInvoices, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, createdByName: schema.users.displayName })
+    .from(schema.purchaseInvoices)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseInvoices.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.purchaseInvoices.createdBy))
+    .where(and(eq(schema.purchaseInvoices.id, id), eq(schema.purchaseInvoices.organizationId, ctx.organizationId)));
+  if (!row) return null;
+  await requireEstablishment(ctx, row.inv.establishmentId, dbx);
+  const lines = await dbx.select().from(schema.purchaseInvoiceLines)
+    .where(and(eq(schema.purchaseInvoiceLines.invoiceId, id), eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId)))
+    .orderBy(asc(schema.purchaseInvoiceLines.position));
+  const printedGap = row.inv.printedTtc ? Money.of(row.inv.printedTtc).sub(Money.of(row.inv.totalTtc)) : null;
+  return { ...row, lines, printedGap: printedGap && !printedGap.isZero() ? printedGap.toFixed() : null };
+}
+
+/** Signe comptable : un avoir diminue les achats. */
+export const signed = (kind: string, amount: string) => (kind === "credit_note" ? Money.of(amount).negate() : Money.of(amount));
+
+/** Achats HT de la période par catégorie et par fournisseur (factures − avoirs, hors annulées). */
+export async function purchasesSummary(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return { totalHt: Money.zero(), byCategory: new Map<string, Money>(), bySupplier: [] as { name: string; ht: Money; count: number }[], invoiceCount: 0 };
+  const rows = await dbx.select({ kind: schema.purchaseInvoices.kind, category: schema.purchaseInvoiceLines.category, lineHt: schema.purchaseInvoiceLines.lineHt, supplier: schema.suppliers.name, invoiceId: schema.purchaseInvoices.id })
+    .from(schema.purchaseInvoiceLines)
+    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(
+      eq(schema.purchaseInvoices.organizationId, ctx.organizationId), inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
+      gte(schema.purchaseInvoices.invoiceDate, period.from), lte(schema.purchaseInvoices.invoiceDate, period.to), isNull(schema.purchaseInvoices.cancelledAt),
+    ));
+  const byCategory = new Map<string, Money>();
+  const bySup = new Map<string, { ht: Money; invoices: Set<string> }>();
+  let total = Money.zero();
+  for (const r of rows) {
+    const v = signed(r.kind, r.lineHt);
+    total = total.add(v);
+    byCategory.set(r.category, (byCategory.get(r.category) ?? Money.zero()).add(v));
+    const s = bySup.get(r.supplier) ?? { ht: Money.zero(), invoices: new Set<string>() };
+    s.ht = s.ht.add(v); s.invoices.add(r.invoiceId); bySup.set(r.supplier, s);
+  }
+  const bySupplier = [...bySup.entries()].map(([name, s]) => ({ name, ht: s.ht, count: s.invoices.size })).sort((a, b) => b.ht.compare(a.ht));
+  return { totalHt: total, byCategory, bySupplier, invoiceCount: new Set(rows.map((r) => r.invoiceId)).size };
+}
+
+/* ───────────── Historique des prix ───────────── */
+
+export interface PricePoint { date: string; unitPriceHt: string; supplier: string; invoiceId: string; invoiceNumber: string; establishment: string }
+
+export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!z.string().uuid().safeParse(itemId).success) return null;
+  const [item] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!item) return null;
+  const scope = ctx.establishmentIds;
+  const rows = await dbx.select({
+    date: schema.purchaseInvoices.invoiceDate, unitPriceHt: schema.purchaseInvoiceLines.unitPriceHt, supplier: schema.suppliers.name,
+    invoiceId: schema.purchaseInvoices.id, invoiceNumber: schema.purchaseInvoices.invoiceNumber, establishment: schema.establishments.name,
+  })
+    .from(schema.purchaseInvoiceLines)
+    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseInvoices.establishmentId))
+    .where(and(
+      eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId), eq(schema.purchaseInvoiceLines.itemId, itemId),
+      isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice"),
+      scope ? inArray(schema.purchaseInvoices.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
+    ))
+    .orderBy(asc(schema.purchaseInvoices.invoiceDate), asc(schema.purchaseInvoiceLines.createdAt));
+  const points = rows.map((r, i) => ({ ...r, changePct: i > 0 ? priceChangePct(rows[i - 1]!.unitPriceHt, r.unitPriceHt)?.toFixed(1) ?? null : null }));
+  return { item, points };
+}
+
+/** Articles suivis avec dernier prix, prix précédent et variation. */
+export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const scope = ctx.establishmentIds;
+  const rows = await dbx.select({
+    itemId: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category,
+    date: schema.purchaseInvoices.invoiceDate, price: schema.purchaseInvoiceLines.unitPriceHt, supplier: schema.suppliers.name,
+  })
+    .from(schema.purchaseItems)
+    .innerJoin(schema.purchaseInvoiceLines, eq(schema.purchaseInvoiceLines.itemId, schema.purchaseItems.id))
+    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(
+      eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt),
+      isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice"),
+      scope ? inArray(schema.purchaseInvoices.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
+    ))
+    .orderBy(asc(schema.purchaseItems.name), asc(schema.purchaseInvoices.invoiceDate), asc(schema.purchaseInvoiceLines.createdAt));
+  const out = new Map<string, { itemId: string; name: string; unit: string; category: string; purchases: number; last: { date: string; price: string; supplier: string }; previous: { date: string; price: string } | null; changePct: string | null }>();
+  for (const r of rows) {
+    const cur = out.get(r.itemId);
+    const last = { date: r.date, price: r.price, supplier: r.supplier };
+    if (!cur) { out.set(r.itemId, { itemId: r.itemId, name: r.name, unit: r.unit, category: r.category, purchases: 1, last, previous: null, changePct: null }); continue; }
+    cur.previous = { date: cur.last.date, price: cur.last.price };
+    cur.last = last;
+    cur.purchases++;
+    cur.changePct = priceChangePct(cur.previous.price, last.price)?.toFixed(1) ?? null;
+  }
+  return [...out.values()];
+}

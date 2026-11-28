@@ -22,3 +22,6 @@
 | ADR-018 | 28/11/2026 | TOTP implémenté localement (node:crypto, testé sur les vecteurs RFC 4226/6238), secret chiffré AES-256-GCM avec une clé d'environnement générée sur le serveur | Aucune dépendance ni service externe ; KMS à envisager pour la commercialisation | Oui |
 | ADR-019 | 28/11/2026 | Limitation de débit stockée dans PostgreSQL (table `auth_throttle`) plutôt que Redis | Instance unique ; pas de nouveau service à exploiter | Oui (Redis si plusieurs instances) |
 | ADR-020 | 28/11/2026 | CSP : nonce + `strict-dynamic` pour les scripts, styles en ligne autorisés | Les attributs `style` de React sont nécessaires ; le risque majeur (exécution de script) est couvert | Oui |
+| ADR-021 | 28/11/2026 | Factures d'achat saisies dans ALTAIR (lignes détaillées) plutôt qu'attendre Pennylane | Le prix unitaire par article (historique, alertes, futur coût matière) n'existe pas dans une écriture comptable ; Pennylane reste la référence comptable | Oui |
+| ADR-022 | 28/11/2026 | TVA des achats calculée par taux sur la base, pas par ligne | Conforme à la présentation des factures françaises, réduit les écarts avec le TTC imprimé | Oui |
+| ADR-023 | 28/11/2026 | Les achats alimentent le résultat estimé à la date de facture | Meilleure estimation disponible avant le suivi des stocks (K-019) | Oui |

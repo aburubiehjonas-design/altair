@@ -1,0 +1,23 @@
+# Achats et fournisseurs (lot 2, v0.5.0)
+
+## Écrans
+- `/fournisseurs` : liste (archivés masqués par défaut), création ; `/fournisseurs/[id]` : fiche modifiable, archivage, pièces du fournisseur.
+- `/achats` : synthèse de la période (achats HT, alimentaires, boissons, nombre de pièces), par fournisseur et catégorie, liste des pièces.
+- `/achats/factures/nouvelle` : saisie d'une facture ou d'un avoir ; `/achats/factures/[id]` : détail, écart avec le TTC imprimé, annulation.
+- `/achats/prix` et `/achats/prix/[itemId]` : historique des prix unitaires HT.
+
+## Règles
+Voir FINANCIAL_RULES §9. Service : `src/lib/services/purchases.ts` (permission, `organization_id`, `requireEstablishment`, `writeAudit`).
+
+## Permissions
+| Rôle | Consulter | Saisir / fournisseurs | Annuler |
+|---|---|---|---|
+| Propriétaire, administrateur, directeur, comptable | ✓ | ✓ | ✓ |
+| Gérant, chef de cuisine | ✓ | ✓ | — |
+| Lecture seule | ✓ | — | — |
+
+## Critères d'acceptation (vérifiés par les tests)
+- Totaux exacts au centime, TVA par taux ; une pièce ne peut pas être modifiée en base.
+- Doublon de numéro chez un même fournisseur refusé (hors pièces annulées) ; un avoir peut reprendre le numéro de la facture.
+- Aucune donnée d'une autre organisation ou d'un établissement hors périmètre n'est accessible.
+- Les pièces non annulées alimentent le résultat estimé.

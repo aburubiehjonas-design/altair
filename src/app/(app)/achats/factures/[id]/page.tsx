@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getInvoice } from "@/lib/services/purchases";
+import { EXPENSE_CATEGORIES, Money, computePurchaseTotals, formatEUR, formatQuantity, formatUnitPrice, formatVatRate, type DataStatus } from "@/lib/finance";
+import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { StatusBadge } from "@/components/finance/figure";
+import { CancelInvoiceForm } from "./cancel-form";
+
+export const metadata: Metadata = { title: "Facture d'achat" };
+const day = (d: string) => d.split("-").reverse().join("/");
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string }> }) {
+  const s = await requirePage("purchases.view");
+  const { id } = await params;
+  const { cree } = await searchParams;
+  const data = await getInvoice(s.ctx, id);
+  if (!data) notFound();
+  const { inv, lines } = data;
+  const totals = computePurchaseTotals(lines.map((l) => ({ quantity: l.quantity, unitPriceHt: l.unitPriceHt, vatRate: l.vatRate })));
+  const credit = inv.kind === "credit_note";
+  return (
+    <>
+      <PageHeader eyebrow={credit ? "Avoir fournisseur" : "Facture fournisseur"} title={`${data.supplierName} · n° ${inv.invoiceNumber}`}
+        description={<>Du {day(inv.invoiceDate)} · {data.establishmentName} · saisie par {data.createdByName} le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</>}
+        actions={<Link href="/achats" className="text-sm text-muted hover:text-fg">← Retour aux achats</Link>} />
+      <div className="mb-4 space-y-3">
+        {cree && <Alert tone="success" title={credit ? "Avoir enregistré." : "Facture enregistrée."}>Les montants sont maintenant pris en compte dans les achats et le résultat estimé.</Alert>}
+        {inv.cancelledAt && <Alert tone="danger" title="Pièce annulée">Le {inv.cancelledAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}. Motif : {inv.cancellationReason}. Elle n&apos;est plus comptée dans les achats.</Alert>}
+        {data.printedGap && <Alert tone="warning" title={`Écart de ${formatEUR(Money.of(data.printedGap))} avec le TTC imprimé (${formatEUR(Money.of(inv.printedTtc!))})`}>Vérifiez les lignes. Si la saisie est fausse, annulez cette pièce et ressaisissez-la.</Alert>}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardTitle hint={`${lines.length} ligne(s)`}>Lignes</CardTitle>
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>Désignation</th><th className="text-right">Qté</th><th className="text-right">PU HT</th><th className="text-right">TVA</th><th className="text-right">Total HT</th></tr></thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.id}>
+                    <td><p className="font-medium">{l.itemId ? <Link href={`/achats/prix/${l.itemId}`} className="hover:text-accent">{l.label}</Link> : l.label}</p><p className="text-xs text-muted">{EXPENSE_CATEGORIES.find((c) => c.code === l.category)?.label}</p></td>
+                    <td className="num text-right whitespace-nowrap">{formatQuantity(l.quantity)} {l.unit}</td>
+                    <td className="num text-right">{formatUnitPrice(l.unitPriceHt)}</td>
+                    <td className="num text-right">{formatVatRate(l.vatRate)}</td>
+                    <td className="num text-right">{formatEUR(Money.of(l.lineHt))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardTitle action={<StatusBadge status={inv.dataStatus as DataStatus} />}>Totaux {credit && <Badge tone="warning" className="ml-1">Avoir</Badge>}</CardTitle>
+            <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
+              {totals.byRate.map((r) => <div key={r.rate.toString()} className="contents text-muted"><dt>TVA {formatVatRate(r.rate)} sur {formatEUR(r.ht)}</dt><dd className="num text-right">{formatEUR(r.vat)}</dd></div>)}
+              <dt className="mt-2 font-medium">Total HT</dt><dd className="num mt-2 text-right font-medium">{formatEUR(Money.of(inv.totalHt))}</dd>
+              <dt>Total TVA</dt><dd className="num text-right">{formatEUR(Money.of(inv.totalVat))}</dd>
+              <dt className="font-semibold">Total TTC</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(inv.totalTtc))}</dd>
+              <dt className="mt-2 text-muted">Échéance</dt><dd className="num mt-2 text-right">{inv.dueDate ? day(inv.dueDate) : "—"}</dd>
+            </dl>
+            <p className="mt-3 text-[11px] text-muted">HT de ligne = quantité × prix unitaire, arrondi au centime ; TVA calculée par taux sur le total HT du taux.</p>
+            {inv.notes && <p className="mt-3 text-sm">{inv.notes}</p>}
+          </Card>
+          {!inv.cancelledAt && hasPermission(s.ctx.role, "purchases.cancel") && (
+            <Card>
+              <CardTitle hint="Une pièce n'est jamais modifiée ni effacée : annulez-la puis ressaisissez-la.">Annuler la pièce</CardTitle>
+              <CancelInvoiceForm id={inv.id} />
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

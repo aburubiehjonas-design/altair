@@ -25,6 +25,9 @@ export const PERMISSIONS = [
   "expenses.view",
   "expenses.create",
   "expenses.delete",
+  "purchases.view",
+  "purchases.manage",
+  "purchases.cancel",
   "connect.view",
   "connect.manage",
   "structure.view",
@@ -39,12 +42,12 @@ const ALL: readonly Permission[] = PERMISSIONS;
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   admin: ALL,
-  director: ["dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "connect.view", "structure.view", "audit.view"],
-  manager: ["dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "connect.view", "structure.view"],
-  accountant: ["dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "structure.view", "audit.view"],
-  chef: ["dashboard.view", "expenses.view"],
+  director: ["dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "connect.view", "structure.view", "audit.view"],
+  manager: ["dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "connect.view", "structure.view"],
+  accountant: ["dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
+  chef: ["dashboard.view", "expenses.view", "purchases.view", "purchases.manage"],
   staff: [],
-  viewer: ["dashboard.view", "finance.view", "sales.view", "expenses.view", "structure.view"],
+  viewer: ["dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
 };
 
 export function hasPermission(role: Role, permission: Permission): boolean {

@@ -37,6 +37,8 @@ export interface SaleInput {
 
 export interface ExpenseInput {
   id: string;
+  /** Origine : charge saisie (défaut) ou facture d'achat (montant HT signé, avoir négatif). */
+  source?: "expense" | "purchase";
   category: ExpenseCategory;
   periodStart: string;
   periodEnd: string;
@@ -134,9 +136,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     isDemo,
   };
   const salesSources = ["Ventes importées (CSV) — module ALTAIR Ventes"];
-  const expenseSources = ["Charges saisies — module ALTAIR Finance"];
+  const expenseSources = ["Charges saisies — module ALTAIR Finance", ...(usedExpenses.some((e) => e.source === "purchase") ? ["Factures et avoirs d'achat — module ALTAIR Achats"] : [])];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
-  const evidenceExp = usedExpenses.map((e) => `charge:${e.id}`);
+  const evidenceExp = usedExpenses.map((e) => `${e.source === "purchase" ? "achat" : "charge"}:${e.id}`);
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
   const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure => ({

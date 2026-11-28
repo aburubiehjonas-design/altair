@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listInvoices, purchasesSummary } from "@/lib/services/purchases";
+import { EXPENSE_CATEGORIES, Money, formatEUR, type Figure } from "@/lib/finance";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { FigureCard } from "@/components/finance/figure";
+import { ScopeFilter } from "@/components/shell/period-filter";
+import { loadScope } from "../scope-data";
+
+export const metadata: Metadata = { title: "Achats" };
+const day = (d: string) => d.split("-").reverse().join("/");
+const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
+
+export default async function PurchasesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("purchases.view");
+  const scope = await loadScope(s.ctx, await searchParams);
+  const [summary, invoices] = await Promise.all([
+    purchasesSummary(s.ctx, scope.establishmentIds, scope.period),
+    listInvoices(s.ctx, scope.establishmentIds, scope.period),
+  ]);
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to }).toString();
+  const base = { period: scope.period, lastSyncAt: null, computedAt: new Date().toISOString(), isDemo: s.org.isDemo, validation: "not_validated" as const, sources: ["Factures et avoirs d'achat saisis — module ALTAIR Achats"], evidence: invoices.map((i) => `achat:${i.inv.id}`) };
+  const has = summary.invoiceCount > 0;
+  const fig = (key: string, label: string, v: Money | null, formula: string): Figure => ({
+    ...base, key, label, value: has && v ? v.toFixed() : null, unit: "EUR", status: has ? "real_unvalidated" : "missing",
+    reliability: has ? "medium" : "none", formula, warnings: has ? ["Saisie manuelle non rapprochée de la comptabilité (Pennylane)."] : ["Aucune facture d'achat saisie sur la période."],
+  });
+  const dueSoon = invoices.filter((i) => i.inv.kind === "invoice" && i.inv.dueDate);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title="Achats"
+        description="Factures et avoirs fournisseurs saisis dans ALTAIR. Ils alimentent le food cost et le beverage cost du résultat estimé. Pennylane reste la comptabilité officielle."
+        actions={<div className="flex flex-wrap items-end gap-2">
+          <ScopeFilter action="/achats" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
+          <Link href="/achats/prix" className={buttonClass("secondary", "sm") + " h-9"}>Historique des prix</Link>
+          {canManage && <Link href={`/achats/factures/nouvelle?${qs}`} className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
+        </div>} />
+      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <FigureCard emphasis figure={fig("purchases_ht", "Achats HT de la période", summary.totalHt, "Σ HT des lignes de factures − Σ HT des lignes d'avoirs, hors pièces annulées")} />
+        <FigureCard figure={fig("purchases_food", "Achats alimentaires HT", summary.byCategory.get("food") ?? Money.zero(), "Σ HT des lignes de catégorie « Achats alimentaires »")} />
+        <FigureCard figure={fig("purchases_beverage", "Achats boissons HT", summary.byCategory.get("beverage") ?? Money.zero(), "Σ HT des lignes de catégorie « Achats boissons »")} />
+        <FigureCard figure={{ ...fig("purchases_count", "Pièces saisies", null, "Nombre de factures et avoirs non annulés"), value: has ? String(summary.invoiceCount) : null, unit: "count" }} />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[1fr_2fr]">
+        <Card>
+          <CardTitle hint="HT, factures moins avoirs">Par fournisseur</CardTitle>
+          {!summary.bySupplier.length ? <EmptyState title="Aucun achat sur la période" /> : (
+            <table className={tableClass}>
+              <thead><tr><th>Fournisseur</th><th className="text-right">Pièces</th><th className="text-right">HT</th></tr></thead>
+              <tbody>{summary.bySupplier.map((r) => <tr key={r.name}><td>{r.name}</td><td className="num text-right">{r.count}</td><td className="num text-right">{formatEUR(r.ht)}</td></tr>)}</tbody>
+            </table>
+          )}
+          {summary.byCategory.size > 0 && (
+            <>
+              <h3 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wider text-muted">Par catégorie</h3>
+              <ul className="space-y-1 text-sm">{[...summary.byCategory.entries()].sort((a, b) => b[1].compare(a[1])).map(([c, v]) => <li key={c} className="flex justify-between gap-4"><span>{catLabel(c)}</span><span className="num">{formatEUR(v)}</span></li>)}</ul>
+            </>
+          )}
+        </Card>
+        <Card>
+          <CardTitle hint={`${invoices.length} pièce(s) sur la période${dueSoon.length ? ` · ${dueSoon.length} avec échéance` : ""}`}>Factures et avoirs</CardTitle>
+          {!invoices.length ? (
+            <EmptyState title="Aucune facture saisie sur cette période" action={canManage ? <Link href={`/achats/factures/nouvelle?${qs}`} className={buttonClass("primary", "sm")}>Saisir la première</Link> : undefined}>Les factures fournisseurs saisies ici calculent votre coût matière réel.</EmptyState>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Date</th><th>Fournisseur / n°</th><th>Échéance</th><th className="text-right">HT</th><th className="text-right">TTC</th></tr></thead>
+                <tbody>
+                  {invoices.map(({ inv, supplierName, establishmentName }) => {
+                    const sign = inv.kind === "credit_note" ? -1 : 1;
+                    return (
+                      <tr key={inv.id}>
+                        <td className="num whitespace-nowrap">{day(inv.invoiceDate)}</td>
+                        <td>
+                          <Link href={`/achats/factures/${inv.id}`} className="font-medium hover:text-accent">{supplierName}</Link>
+                          <p className="text-xs text-muted">{inv.kind === "credit_note" ? <Badge tone="warning" className="mr-1">Avoir</Badge> : null}n° {inv.invoiceNumber}{scope.selection === "all" ? ` · ${establishmentName}` : ""}</p>
+                        </td>
+                        <td className="num whitespace-nowrap text-xs">{inv.dueDate ? day(inv.dueDate) : "—"}</td>
+                        <td className="num text-right">{formatEUR(sign < 0 ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}</td>
+                        <td className="num text-right text-muted">{formatEUR(sign < 0 ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc))}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

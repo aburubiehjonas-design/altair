@@ -27,7 +27,14 @@
 - [x] T-003 Double authentification TOTP + 10 codes de secours, `pnpm db:disable-2fa`
 - [x] T-007 CSP avec nonce, HSTS, limitation de débit par IP
 
+## Terminé (28/11/2026, lot 2 « achats et fournisseurs »)
+- [x] Fournisseurs : fiches, délais de paiement, archivage
+- [x] Factures et avoirs d'achat multi-lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée, montants immuables en base
+- [x] Historique des prix par article, alertes de hausse ≥ 5 %
+- [x] Intégration des achats au résultat estimé (food/beverage cost)
+
 ## En cours / prochain
+- [ ] Lot 3 : stocks (produits, inventaires, variation de stock) et fiches techniques (coût matière des plats)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
 - [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié

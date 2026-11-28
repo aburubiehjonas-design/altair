@@ -1,0 +1,12 @@
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+
+/** Articles connus (suggestions de saisie). */
+export async function listTrackedItemNames(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  return dbx.select({ name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
+    .from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(schema.purchaseItems.name)).limit(2000);
+}
