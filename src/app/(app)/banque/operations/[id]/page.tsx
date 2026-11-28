@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db/pool";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/scope";
+import { Money, formatEUR } from "@/lib/finance";
+import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
+import { BankError, matchSuggestions } from "@/lib/services/bank";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { matchAction, noteAction, ruleAction, unmatchAction } from "../../actions";
+
+export const metadata: Metadata = { title: "Opération bancaire" };
+const day = (iso: string) => iso.split("-").reverse().join("/");
+const btn = "inline-flex h-11 items-center justify-center rounded-xl border px-4 text-sm font-medium lg:h-9";
+
+export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("bank.view");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const [row] = await db.select({ t: schema.bankTransactions, account: schema.bankAccounts.name, invoiceNumber: schema.purchaseInvoices.invoiceNumber, supplier: schema.suppliers.name })
+    .from(schema.bankTransactions).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.accountId))
+    .leftJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.bankTransactions.purchaseInvoiceId)).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.organizationId, s.ctx.organizationId)));
+  if (!row) notFound();
+  await requireEstablishment(s.ctx, row.t.establishmentId);
+  const t = row.t;
+  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const neg = Money.of(t.amount).isNegative();
+  const sugg = manage && !t.purchaseInvoiceId ? await matchSuggestions(s.ctx, id).catch((e) => { if (e instanceof BankError) return []; throw e; }) : [];
+  const keyword = t.label.replace(/[0-9/.:-]+/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 3).join(" ");
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Banque" title={formatEUR(Money.of(t.amount))} description={`${day(t.bookingDate)} · ${row.account}`}
+        actions={<Link href={`/banque/operations?e=${t.establishmentId}`} className={`${btn} border-border`}>Toutes les opérations</Link>} />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card>
+          <h2 className="mb-2 font-semibold">Libellé de la banque</h2>
+          <p className="mb-3 break-words text-sm">{t.label}</p>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-xs text-muted">Date de valeur</dt><dd>{t.valueDate ? day(t.valueDate) : "—"}</dd></div>
+            <div><dt className="text-xs text-muted">Solde après opération (relevé)</dt><dd>{t.balanceAfter ? formatEUR(Money.of(t.balanceAfter)) : "—"}</dd></div>
+            <div><dt className="text-xs text-muted">Catégorie</dt><dd>{bankCategoryLabel(t.category)} {t.categorySource === "rule" && <Badge tone="neutral">règle</Badge>}{t.categorySource === "match" && <Badge tone="success">rapprochement</Badge>}</dd></div>
+            <div><dt className="text-xs text-muted">Facture</dt><dd>{t.purchaseInvoiceId ? <Link href={`/achats/factures/${t.purchaseInvoiceId}`} className="text-accent hover:underline">{row.supplier} · {row.invoiceNumber}</Link> : "—"}</dd></div>
+          </dl>
+          {manage && (
+            <ActionForm action={noteAction} hidden={{ id: t.id }} submit="Enregistrer" className="mt-4 space-y-3" buttonClass={`${btn} border-accent bg-accent text-white`}>
+              <div><Label htmlFor="o-cat">Catégorie</Label>
+                <select id="o-cat" name="category" defaultValue={t.category ?? ""} disabled={!!t.purchaseInvoiceId} className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9">
+                  <option value="">À classer</option>{BANK_CATEGORIES.filter((c) => c.dir === "any" || c.dir === (neg ? "out" : "in") || c.code === t.category).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select>
+                {t.purchaseInvoiceId && <input type="hidden" name="category" value="fournisseurs" />}
+              </div>
+              <div><Label htmlFor="o-note">Note</Label><Input id="o-note" name="note" maxLength={300} defaultValue={t.note ?? ""} /></div>
+            </ActionForm>
+          )}
+        </Card>
+        {manage && (
+          <div className="space-y-4">
+            <Card>
+              <h2 className="mb-2 font-semibold">Rapprochement avec une facture fournisseur</h2>
+              {t.purchaseInvoiceId ? (
+                <ActionForm action={unmatchAction} hidden={{ id: t.id }} submit="Retirer le rapprochement" buttonClass={`${btn} border-border`} confirm="Retirer le rapprochement ? La facture redeviendra à payer." />
+              ) : sugg.length ? (
+                <ul className="space-y-2">{sugg.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2 text-sm">
+                    <span className="min-w-0 flex-1">{i.supplier} · facture {i.invoiceNumber}<span className="block text-xs text-muted">du {day(i.invoiceDate)}{i.dueDate ? `, échéance ${day(i.dueDate)}` : ""}</span></span>
+                    <Badge tone={i.score >= 80 ? "success" : "neutral"}>{i.score >= 80 ? "très probable" : "même montant"}</Badge>
+                    <ActionForm action={matchAction} hidden={{ id: t.id, invoiceId: i.id }} submit="Rapprocher" className="space-y-1" buttonClass={`${btn} border-accent text-accent`} />
+                  </li>
+                ))}</ul>
+              ) : <p className="text-sm text-muted">Aucune facture non payée de ce montant exact.</p>}
+            </Card>
+            {!t.purchaseInvoiceId && (
+              <Card>
+                <h2 className="mb-2 font-semibold">Toujours classer ce libellé</h2>
+                <ActionForm action={ruleAction} hidden={{ direction: neg ? "out" : "in", apply: "1" }} submit="Créer la règle" buttonClass={`${btn} border-border`}>
+                  <div><Label htmlFor="r-kw" required>Mot du libellé</Label><Input id="r-kw" name="keyword" required minLength={2} maxLength={60} defaultValue={keyword} /></div>
+                  <div><Label htmlFor="r-cat" required>Catégorie</Label>
+                    <select id="r-cat" name="category" required defaultValue={t.category ?? ""} className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9">
+                      <option value="">—</option>{BANK_CATEGORIES.filter((c) => c.dir === "any" || c.dir === (neg ? "out" : "in")).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                    </select></div>
+                  <p className="text-xs text-muted">Les opérations à classer qui contiennent ce mot seront classées aussi.</p>
+                </ActionForm>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

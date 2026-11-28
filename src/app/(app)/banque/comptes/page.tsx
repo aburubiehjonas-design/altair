@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Money, formatEUR } from "@/lib/finance";
+import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
+import { listAccounts, listRules } from "@/lib/services/bank";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker } from "../../haccp/ui";
+import { archiveAccountAction, defaultRulesAction, removeRuleAction, ruleAction, saveAccountAction } from "../actions";
+
+export const metadata: Metadata = { title: "Comptes et règles" };
+const sel = "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9";
+const btn = "inline-flex h-12 w-full items-center justify-center rounded-xl px-4 text-sm font-semibold lg:h-10";
+const DIR: Record<string, string> = { in: "entrées", out: "sorties", any: "entrées et sorties" };
+
+function AccountFields({ a, today }: { a?: { id: string; name: string; bankName: string | null; ibanLast4: string | null; openingBalance: string; openingDate: string; alertThreshold: string }; today: string }) {
+  const k = a?.id ?? "new";
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div><Label htmlFor={`a-name-${k}`} required>Nom du compte</Label><Input id={`a-name-${k}`} name="name" required maxLength={80} defaultValue={a?.name ?? "Compte courant"} /></div>
+      <div><Label htmlFor={`a-bank-${k}`}>Banque</Label><Input id={`a-bank-${k}`} name="bankName" maxLength={80} defaultValue={a?.bankName ?? ""} /></div>
+      <div><Label htmlFor={`a-iban-${k}`}>4 derniers caractères de l&apos;IBAN</Label><Input id={`a-iban-${k}`} name="ibanLast4" maxLength={40} defaultValue={a?.ibanLast4 ?? ""} placeholder="Ex. 0143" autoComplete="off" /></div>
+      <div><Label htmlFor={`a-thr-${k}`}>Seuil d&apos;alerte (€)</Label><Input id={`a-thr-${k}`} name="alertThreshold" inputMode="decimal" defaultValue={a ? Money.of(a.alertThreshold).toFixed().replace(".", ",") : "0"} /></div>
+      <div><Label htmlFor={`a-ob-${k}`} required>Solde au début (€)</Label><Input id={`a-ob-${k}`} name="openingBalance" required inputMode="decimal" defaultValue={a ? Money.of(a.openingBalance).toFixed().replace(".", ",") : ""} placeholder="Ex. 12 450,30" /></div>
+      <div><Label htmlFor={`a-od-${k}`} required>À la date du</Label><Input id={`a-od-${k}`} name="openingDate" type="date" required defaultValue={a?.openingDate ?? today} /></div>
+    </div>
+  );
+}
+
+export default async function AccountsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("bank.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const today = todayParis();
+  const [accounts, rules] = await Promise.all([listAccounts(s.ctx, est.id, { includeArchived: true }), listRules(s.ctx)]);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Banque" title="Comptes et règles" actions={<EstablishmentPicker action="/banque/comptes" establishments={scope.establishments} selected={est.id} />}
+        description="ALTAIR ne se connecte pas à votre banque : il lit les relevés que vous importez. Le solde de départ et sa date servent de point de départ." />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="space-y-4">
+          {accounts.map((a) => (
+            <Card key={a.account.id}>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-semibold">{a.account.name}{a.account.archivedAt && <span className="ml-2 text-xs font-normal text-muted">(archivé)</span>}</h2>
+                <span className="num font-semibold">{formatEUR(Money.of(a.balance))}</span>
+              </div>
+              {manage && !a.account.archivedAt ? (
+                <ActionForm action={saveAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Enregistrer" buttonClass={`${btn} border border-border`}><AccountFields a={a.account} today={today} /></ActionForm>
+              ) : <p className="text-sm text-muted">Solde de départ {formatEUR(Money.of(a.account.openingBalance))} au {a.account.openingDate.split("-").reverse().join("/")}.</p>}
+              {manage && <ActionForm action={archiveAccountAction} hidden={{ id: a.account.id, archived: a.account.archivedAt ? "0" : "1" }} submit={a.account.archivedAt ? "Réactiver" : "Archiver le compte"} className="mt-2 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-muted hover:text-fg" />}
+            </Card>
+          ))}
+          {manage && (
+            <Card>
+              <h2 className="mb-3 font-semibold">{accounts.length ? "Ajouter un compte" : "Votre compte bancaire"}</h2>
+              <ActionForm action={saveAccountAction} hidden={{ establishmentId: est.id }} submit="Ajouter le compte" buttonClass={`${btn} bg-accent text-white`}><AccountFields today={today} /></ActionForm>
+            </Card>
+          )}
+        </div>
+        <Card>
+          <h2 className="mb-1 font-semibold">Règles de classement</h2>
+          <p className="mb-3 text-xs text-muted">Quand le libellé contient le mot, l&apos;opération est classée à l&apos;import. Le mot le plus long l&apos;emporte.</p>
+          {rules.length ? <ul className="mb-4 divide-y divide-border text-sm">{rules.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 flex-1">« {r.keyword} » <span className="text-muted">({DIR[r.direction]})</span> → {bankCategoryLabel(r.category)}</span>
+              {manage && <ActionForm action={removeRuleAction} hidden={{ id: r.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs" />}
+            </li>
+          ))}</ul> : <p className="mb-3 text-sm text-muted">Aucune règle.</p>}
+          {manage && (
+            <>
+              {!rules.length && <ActionForm action={defaultRulesAction} submit="Ajouter les règles courantes (URSSAF, remise carte, EDF…)" className="mb-4 space-y-1" buttonClass={`${btn} border border-accent text-accent`} />}
+              <ActionForm action={ruleAction} hidden={{ apply: "1" }} submit="Ajouter la règle" reset buttonClass={`${btn} border border-border`}>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div><Label htmlFor="r-kw" required>Mot du libellé</Label><Input id="r-kw" name="keyword" required minLength={2} maxLength={60} placeholder="Ex. METRO" /></div>
+                  <div><Label htmlFor="r-dir">Sens</Label><select id="r-dir" name="direction" className={sel}><option value="any">Les deux</option><option value="out">Sorties</option><option value="in">Entrées</option></select></div>
+                  <div><Label htmlFor="r-cat" required>Catégorie</Label><select id="r-cat" name="category" required className={sel}>{BANK_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>
+                </div>
+              </ActionForm>
+            </>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

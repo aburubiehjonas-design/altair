@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.27.0",
+    date: "2026-11-28",
+    title: "Banque et trésorerie",
+    highlights: [
+      { text: "Trésorerie : le solde de vos comptes et la courbe du solde prévu sur 7, 30, 90 jours ou un an, avec le point le plus bas et une alerte si vous passez sous votre seuil.", href: "/banque" },
+      { text: "Importez le relevé téléchargé depuis votre banque en ligne (CSV ou OFX). Une opération déjà importée n'est jamais ajoutée deux fois.", href: "/banque/import" },
+      { text: "Les opérations se classent toutes seules (remise carte, URSSAF, loyer, EDF…) grâce à des règles que vous pouvez compléter ; les autres se classent en une touche.", href: "/banque/operations" },
+      { text: "Un paiement fournisseur est rapproché de sa facture : la facture passe « payée » et sort de la prévision. Un chèque ou des espèces se marquent payés à la main." },
+      { text: "Flux prévus : loyer, salaires, URSSAF, TVA, emprunt… une fois, chaque semaine, chaque mois ou chaque trimestre. ALTAIR ne se connecte pas à votre banque : vos identifiants bancaires restent chez vous.", href: "/banque/previsions" },
+    ],
+  },
+  {
     version: "0.26.0",
     date: "2026-11-28",
     title: "Service en direct et fiches clients",

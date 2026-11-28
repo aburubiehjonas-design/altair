@@ -25,6 +25,7 @@ import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
+import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/bank";
 
 const SLUG = "altair-demo";
 
@@ -177,6 +178,26 @@ async function main() {
   await R(today, "20:00", 6, "Garnier", "6", { source: "thefork", request: "Anniversaire", phone: "0600000092" });
   await R(today, "20:30", 2, "Roux", null, { status: "en_attente", source: "email" });
   await R(addDays(today, 1), "19:30", 5, "Fournier", "12", { source: "telephone" });
+  // Banque de démonstration : compte ouvert il y a 70 jours, relevé fictif (remises carte, URSSAF, loyer, salaires, énergie), flux prévus.
+  const bank = await saveAccount(ctx, null, { establishmentId: brasserie.id, name: "Compte courant (démo)", bankName: "Banque fictive", ibanLast4: "0000", openingBalance: "18000.00", openingDate: addDays(today, -70), alertThreshold: "5000" });
+  await createDefaultRules(ctx);
+  const stmt = ["Date;Libellé;Montant"];
+  for (let i = 70; i >= 1; i--) {
+    const d = addDays(today, -i);
+    const dom = Number(d.slice(8, 10));
+    stmt.push(`${d.split("-").reverse().join("/")};REMISE CARTE DEMO ${d.replace(/-/g, "")};${cents(380_000 + rnd() * 160_000).replace(".", ",")}`);
+    if (dom === 5) stmt.push(`${d.split("-").reverse().join("/")};PRLV LOYER SCI FICTIVE;-14400,00`);
+    if (dom === 15) stmt.push(`${d.split("-").reverse().join("/")};PRLV SEPA URSSAF DEMO;-${cents(780_000 + rnd() * 60_000).replace(".", ",")}`);
+    if (dom === 20) stmt.push(`${d.split("-").reverse().join("/")};PRLV EDF DEMO;-${cents(160_000 + rnd() * 40_000).replace(".", ",")}`);
+    if (dom === 28) stmt.push(`${d.split("-").reverse().join("/")};VIR SALAIRES DEMO;-21500,00`);
+    if (i % 7 === 3) stmt.push(`${d.split("-").reverse().join("/")};VIR GROSSISTE FICTIF;-${cents(450_000 + rnd() * 150_000).replace(".", ",")}`);
+  }
+  await importStatement(ctx, { accountId: bank.id, fileName: "releve-demo.csv", content: stmt.join("\n") });
+  const nextMonthDay = (dom: number) => { const d = today.slice(0, 8) + String(dom).padStart(2, "0"); return d > today ? d : addDays(monthBounds(today, -1).start, dom - 1); };
+  await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "Loyer (démo)", category: "loyer", direction: "out", amount: "14400", startDate: nextMonthDay(5), recurrence: "monthly" });
+  await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "URSSAF (démo)", category: "charges_sociales", direction: "out", amount: "8100", startDate: nextMonthDay(15), recurrence: "monthly" });
+  await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "Salaires (démo)", category: "salaires", direction: "out", amount: "21500", startDate: nextMonthDay(28), recurrence: "monthly" });
+  await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "TVA (démo)", category: "impots_tva", direction: "out", amount: "9800", startDate: nextMonthDay(24), recurrence: "monthly" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Sortir les poubelles (démo)", frequency: "daily", dueTime: "23:30", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Commande boucher (démo)", frequency: "weekly", weekdays: [1, 4], dueTime: "10:00", category: "commandes" });

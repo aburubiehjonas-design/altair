@@ -333,6 +333,8 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
   creditRequestId: uuid("credit_request_id").references((): AnyPgColumn => creditRequests.id, { onDelete: "restrict" }),
   dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
   notes: text("notes"),
+  /** Payée (date de paiement) : posée par le rapprochement bancaire ou à la main. Sans date, la facture compte dans la prévision de trésorerie. */
+  paidAt: date("paid_at", { mode: "string" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
@@ -1511,4 +1513,110 @@ export const reservationTables = pgTable("reservation_tables", {
   index("reservation_tables_res_idx").on(t.reservationId),
   index("reservation_tables_table_idx").on(t.tableId, t.startsAt),
   check("reservation_tables_range_ck", sql`${t.endsAt} > ${t.startsAt}`),
+]);
+
+/* ──────────────── Banque et trésorerie (lot 7, étape 1) ──────────────── */
+
+/**
+ * Compte bancaire d'un établissement. Aucune connexion directe à la banque : les opérations viennent des relevés
+ * importés (CSV ou OFX). Seuls les 4 derniers caractères de l'IBAN sont conservés.
+ */
+export const bankAccounts = pgTable("bank_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  bankName: text("bank_name"),
+  ibanLast4: text("iban_last4"),
+  /** Solde d'ouverture à une date : le solde courant = ouverture + opérations datées à partir de cette date. */
+  openingBalance: money("opening_balance").notNull(),
+  openingDate: date("opening_date", { mode: "string" }).notNull(),
+  /** Seuil d'alerte : la prévision signale un passage sous ce solde. */
+  alertThreshold: money("alert_threshold").notNull().default("0"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("bank_accounts_org_idx").on(t.organizationId, t.establishmentId),
+  check("bank_accounts_iban_ck", sql`${t.ibanLast4} IS NULL OR ${t.ibanLast4} ~ '^[0-9A-Z]{4}$'`),
+]);
+
+/** Fichier de relevé importé (traçabilité : empreinte, période, nombre de lignes). */
+export const bankImports = pgTable("bank_imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  accountId: uuid("account_id").notNull().references(() => bankAccounts.id, { onDelete: "restrict" }),
+  fileName: text("file_name").notNull(),
+  fileSha256: text("file_sha256").notNull(),
+  format: text("format").notNull(),
+  rowsTotal: integer("rows_total").notNull(),
+  rowsInserted: integer("rows_inserted").notNull(),
+  periodFrom: date("period_from", { mode: "string" }),
+  periodTo: date("period_to", { mode: "string" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("bank_imports_account_idx").on(t.accountId, t.createdAt)]);
+
+/** Opération bancaire (montant signé : négatif = sortie). Jamais supprimée : une ligne en double est ignorée à l'import. */
+export const bankTransactions = pgTable("bank_transactions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  accountId: uuid("account_id").notNull().references(() => bankAccounts.id, { onDelete: "restrict" }),
+  importId: uuid("import_id").references(() => bankImports.id, { onDelete: "restrict" }),
+  bookingDate: date("booking_date", { mode: "string" }).notNull(),
+  valueDate: date("value_date", { mode: "string" }),
+  label: text("label").notNull(),
+  amount: money("amount").notNull(),
+  /** Solde après opération, s'il figure sur le relevé (contrôle). */
+  balanceAfter: money("balance_after"),
+  category: text("category"),
+  /** rule (règle automatique), manual (choisie), match (facture rapprochée). */
+  categorySource: text("category_source"),
+  /** Facture fournisseur payée par cette opération (rapprochement). */
+  purchaseInvoiceId: uuid("purchase_invoice_id").references(() => purchaseInvoices.id, { onDelete: "restrict" }),
+  note: text("note"),
+  rowHash: text("row_hash").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("bank_tx_row_uq").on(t.accountId, t.rowHash),
+  uniqueIndex("bank_tx_invoice_uq").on(t.purchaseInvoiceId).where(sql`${t.purchaseInvoiceId} IS NOT NULL`),
+  index("bank_tx_period_idx").on(t.organizationId, t.establishmentId, t.bookingDate),
+  check("bank_tx_amount_ck", sql`${t.amount} <> 0`),
+]);
+
+/** Règle de classement automatique : un mot du libellé → une catégorie. */
+export const bankRules = pgTable("bank_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  keyword: text("keyword").notNull(),
+  direction: text("direction").notNull().default("any"),
+  category: text("category").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("bank_rules_uq").on(t.organizationId, sql`lower(${t.keyword})`, t.direction),
+  check("bank_rules_direction_ck", sql`${t.direction} IN ('in', 'out', 'any')`),
+]);
+
+/** Flux prévus (loyer, salaires, URSSAF, TVA, emprunt…) : ponctuels, hebdomadaires ou mensuels. */
+export const cashPlanItems = pgTable("cash_plan_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  label: text("label").notNull(),
+  category: text("category").notNull(),
+  /** Montant signé : négatif = sortie. */
+  amount: money("amount").notNull(),
+  startDate: date("start_date", { mode: "string" }).notNull(),
+  recurrence: text("recurrence").notNull().default("once"),
+  endDate: date("end_date", { mode: "string" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cash_plan_org_idx").on(t.organizationId, t.establishmentId),
+  check("cash_plan_recurrence_ck", sql`${t.recurrence} IN ('once', 'weekly', 'monthly', 'quarterly')`),
+  check("cash_plan_amount_ck", sql`${t.amount} <> 0`),
+  check("cash_plan_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
 ]);
