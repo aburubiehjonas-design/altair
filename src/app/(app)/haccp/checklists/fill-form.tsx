@@ -1,0 +1,49 @@
+"use client";
+import { useActionState, useState } from "react";
+import { submitChecklistAction } from "../actions";
+import { Alert } from "@/components/ui/primitives";
+import type { FormState } from "@/components/ui/action-form";
+
+const idle: FormState = { status: "idle", message: null };
+type A = "oui" | "non" | "na";
+const OPTIONS: { v: A; label: string; on: string }[] = [
+  { v: "oui", label: "Oui", on: "border-success bg-success text-white" },
+  { v: "non", label: "Non", on: "border-danger bg-danger text-white" },
+  { v: "na", label: "Non évalué", on: "border-border-strong bg-surface-3 text-fg" },
+];
+
+/** Remplissage d'une check-list au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
+export function ChecklistFillForm({ templateId, items }: { templateId: string; items: string[] }) {
+  const [s, action, pending] = useActionState(submitChecklistAction, idle);
+  const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
+  const done = answers.filter(Boolean).length;
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="templateId" value={templateId} />
+      <input type="hidden" name="count" value={items.length} />
+      <button type="button" onClick={() => setAnswers((a) => a.map((x) => x ?? "oui"))} className="h-11 w-full rounded-xl border border-border text-sm text-muted hover:text-fg">Tout le reste en « Oui »</button>
+      <ol className="space-y-3">
+        {items.map((label, i) => (
+          <li key={i} className={`rounded-xl border bg-surface p-4 ${answers[i] === "non" ? "border-danger" : "border-border"}`}>
+            <p className="mb-3 font-medium text-fg"><span className="mr-2 text-muted">{i + 1}.</span>{label}</p>
+            <input type="hidden" name={`r:${i}`} value={answers[i] ?? ""} />
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
+              {OPTIONS.map((o) => (
+                <button key={o.v} type="button" role="radio" aria-checked={answers[i] === o.v} onClick={() => setAnswers((a) => a.map((x, j) => (j === i ? o.v : x)))}
+                  className={`h-12 rounded-lg border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}>{o.label}</button>
+              ))}
+            </div>
+            {answers[i] === "non" && <input name={`c:${i}`} required maxLength={300} aria-label={`Ce qui a été fait : ${label}`} placeholder="Ce qui a été fait (obligatoire)" className="mt-3 h-12 w-full rounded-xl border border-danger bg-surface-2 px-3 text-sm" />}
+          </li>
+        ))}
+      </ol>
+      <input name="comment" maxLength={1000} placeholder="Commentaire général (facultatif)" aria-label="Commentaire général" className="h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm" />
+      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
+        <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
+        <button type="submit" disabled={pending || done < items.length} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-lg hover:bg-accent-strong disabled:opacity-50">
+          {pending ? "Enregistrement…" : done < items.length ? `${done}/${items.length} points remplis` : "Valider la check-list"}
+        </button>
+      </div>
+    </form>
+  );
+}

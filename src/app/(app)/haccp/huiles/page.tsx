@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listFryers, listOilChecks } from "@/lib/services/haccp-routines";
+import { OIL_CHECK_KINDS, OIL_POLAR_MAX, OIL_TEMP_MAX, formatTemperature, oilCheckKindLabel } from "@/lib/haccp/rules";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { cancelOilAction } from "../actions";
+import { CancelForm } from "../cancel-form";
+import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { OilForm } from "./oil-form";
+
+export const metadata: Metadata = { title: "Huiles de friture" };
+const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+export default async function OilsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("haccp.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const canRecord = hasPermission(s.ctx.role, "haccp.record"), canManage = hasPermission(s.ctx.role, "haccp.manage");
+  const today = todayParis();
+  const [fryers, rows] = est ? await Promise.all([listFryers(s.ctx, est.id), listOilChecks(s.ctx, [est.id], { from: minus(today, 60), to: today })]) : [[], []];
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR HACCP" title="Huiles de friture"
+        description={`Contrôle des bacs : composés polaires ${OIL_POLAR_MAX} % au plus (décret n° 2008-184), friture à ${OIL_TEMP_MAX} °C au plus. Filtrages et changements d'huile tracés.`}
+        actions={<EstablishmentPicker action="/haccp/huiles" establishments={scope.establishments} selected={est?.id ?? ""} />} />
+      {!est ? <EmptyState title="Aucun établissement accessible" /> : !fryers.length ? (
+        <EmptyState title="Aucune friteuse" action={canManage ? <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">Ajouter une friteuse dans Équipements (type « Friteuse »)</Link> : undefined}>
+          Les bacs à huile sont des équipements de type « Friteuse ».
+        </EmptyState>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          {canRecord && <Card className="min-w-0 xl:self-start"><CardTitle>Nouveau contrôle</CardTitle>
+            <OilForm establishmentId={est.id} fryers={fryers.map((f) => ({ id: f.id, name: f.name }))} kinds={OIL_CHECK_KINDS} polarMax={OIL_POLAR_MAX} tempMax={OIL_TEMP_MAX} /></Card>}
+          <Card>
+            <CardTitle hint="60 derniers jours">Historique</CardTitle>
+            {!rows.length ? <EmptyState title="Aucun contrôle d'huile">Donnée manquante.</EmptyState> : (
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Date et heure</th><th>Bac</th><th>Type</th><th className="text-right">T°</th><th className="text-right">Polaires</th><th>Conformité</th><th>Fait par</th><th></th></tr></thead>
+                  <tbody>{rows.map(({ check: c, fryer, by }) => (
+                    <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
+                      <td className="num whitespace-nowrap">{fmtDateTime(c.checkedAt)}</td>
+                      <td>{fryer}</td>
+                      <td className="text-xs">{oilCheckKindLabel(c.kind).split(" (")[0]}</td>
+                      <td className="num text-right">{c.temperature ? formatTemperature(c.temperature) : "—"}</td>
+                      <td className="num text-right">{c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}</td>
+                      <td>{c.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
+                        {c.correctiveAction && <p className="text-[11px] text-muted">Action : {c.correctiveAction}</p>}{c.comment && <p className="text-[11px] text-muted">{c.comment}</p>}
+                        {c.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {c.cancelReason}</p>}</td>
+                      <td className="text-xs">{by}</td>
+                      <td className="text-right">{canManage && !c.cancelledAt && <CancelForm id={c.id} action={cancelOilAction} />}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

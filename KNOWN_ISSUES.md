@@ -56,4 +56,5 @@
 | K-053 | Info | Les e-mails partent juste après l'action ; en cas d'échec, ils sont retentés au prochain envoi ou au clic sur « Envoyer un e-mail de test » (pas de tâche planifiée) | Tâche planifiée si besoin |
 | K-042 | Info | Le CA par jour provient des ventes importées (date de service) ; un service après minuit est compté sur la date du ticket | Ventes Cashpad par service quand l'export réel sera disponible |
 | K-060 | Info | HACCP : les relevés sont horodatés à l'enregistrement ; un relevé oublié ne peut pas être saisi après coup avec une autre heure (choix d'intégrité). Pas encore de sonde connectée ni de rappel automatique par e-mail | Commentaire sur le relevé suivant ; sondes et rappels plus tard |
-| K-061 | Info | HACCP : pas encore de plan de nettoyage, check-lists, huiles, traçabilité (étiquettes, photos), températures produit ni export complet du dossier (lot 5, étapes 2 et 3) | En cours |
+| K-061 | Info | HACCP : pas encore de traçabilité (étiquettes, photos), températures produit ni export complet du dossier (lot 5, étape 3) ; nettoyage, check-lists et huiles livrés en v0.21.0 | En cours |
+| K-062 | Info | Check-lists et nettoyage : pas d'horaire imposé (ex. ouverture avant 10 h) ni de rappel ; « à faire » = pas encore faite aujourd'hui | Horaires et rappels avec les tâches planifiées (étape 4) |

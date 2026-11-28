@@ -1037,3 +1037,107 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   conform: boolean("conform").notNull(),
   note: text("note"),
 }, (t) => [index("reception_control_lines_ctl_idx").on(t.controlId)]);
+
+/* ──────────────── HACCP (lot 5, étape 2) : nettoyage, check-lists, huiles ──────────────── */
+
+/** Plan de nettoyage : zones (cuisine, plonge, bar…) et postes à nettoyer avec leur fréquence et leur méthode. */
+export const cleaningZones = pgTable("cleaning_zones", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("cleaning_zones_est_idx").on(t.organizationId, t.establishmentId)]);
+
+export const cleaningTasks = pgTable("cleaning_tasks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  zoneId: uuid("zone_id").notNull().references(() => cleaningZones.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  /** service, jour, semaine, mois */
+  frequency: text("frequency").notNull(),
+  /** Produit, dosage, méthode. */
+  method: text("method"),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cleaning_tasks_zone_idx").on(t.zoneId),
+  check("cleaning_tasks_freq_ck", sql`${t.frequency} IN ('service', 'jour', 'semaine', 'mois')`),
+]);
+
+/** Actes de nettoyage : qui a nettoyé quoi et quand. Jamais modifiés ni supprimés, annulables avec motif. */
+export const cleaningRecords = pgTable("cleaning_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  taskId: uuid("task_id").notNull().references(() => cleaningTasks.id, { onDelete: "restrict" }),
+  doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [index("cleaning_records_est_idx").on(t.organizationId, t.establishmentId, t.doneAt), index("cleaning_records_task_idx").on(t.taskId, t.doneAt)]);
+
+/** Modèles de check-lists (ouverture, fermeture…) et leurs points de contrôle. */
+export const checklistTemplates = pgTable("checklist_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  /** Points de contrôle, dans l'ordre. */
+  items: jsonb("items").$type<string[]>().notNull(),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("checklist_templates_est_idx").on(t.organizationId, t.establishmentId)]);
+
+/** Check-list remplie : réponses figées (libellé du point, oui / non / non évalué, commentaire). */
+export const checklistRuns = pgTable("checklist_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  templateId: uuid("template_id").notNull().references(() => checklistTemplates.id, { onDelete: "restrict" }),
+  templateName: text("template_name").notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
+  answers: jsonb("answers").$type<{ label: string; answer: "oui" | "non" | "na"; comment: string | null }[]>().notNull(),
+  yesCount: integer("yes_count").notNull(),
+  noCount: integer("no_count").notNull(),
+  naCount: integer("na_count").notNull(),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt)]);
+
+/** Contrôles des huiles de friture (bac = équipement « friteuse ») : contrôle, filtrage ou changement. */
+export const oilChecks = pgTable("oil_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  /** controle, filtrage, changement */
+  kind: text("kind").notNull(),
+  temperature: numeric("temperature", { precision: 5, scale: 1 }),
+  polarPct: numeric("polar_pct", { precision: 4, scale: 1 }),
+  conform: boolean("conform").notNull(),
+  correctiveAction: text("corrective_action"),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("oil_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
+  check("oil_checks_kind_ck", sql`${t.kind} IN ('controle', 'filtrage', 'changement')`),
+  check("oil_checks_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
+]);

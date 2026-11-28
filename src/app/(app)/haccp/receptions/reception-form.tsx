@@ -71,7 +71,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
             </div>
           </div>
         </div>
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="mb-1.5 text-xs font-medium text-muted">Camion propre, produits bien rangés ?</legend>
           <div className="flex gap-2">{(["oui", "non", ""] as const).map((v) => (
             <button key={v || "nc"} type="button" onClick={() => setVehicleClean(v)} aria-pressed={vehicleClean === v}

@@ -27,7 +27,7 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
         actions={<><PrintButton /><Link href="/haccp/receptions" className="text-sm text-muted hover:text-fg">Tous les contrôles</Link></>} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Contrôle enregistré." /></div>}
       {c.cancelledAt && <div className="mb-4"><Alert tone="warning" title={`Contrôle annulé le ${fmtDateTime(c.cancelledAt)}`}>{c.cancelReason}</Alert></div>}
-      <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2fr_1fr]">
         <Card>
           <CardTitle>Produits contrôlés</CardTitle>
           <div className="overflow-x-auto">

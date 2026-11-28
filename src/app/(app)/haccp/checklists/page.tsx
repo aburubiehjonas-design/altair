@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp-routines";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { loadScope } from "../../scope-data";
+import { archiveChecklistTemplateAction, checklistPresetsAction } from "../actions";
+import { EstablishmentPicker, fmtDateTime } from "../ui";
+
+export const metadata: Metadata = { title: "Check-lists" };
+const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+export default async function ChecklistsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("haccp.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const canRecord = hasPermission(s.ctx.role, "haccp.record"), canManage = hasPermission(s.ctx.role, "haccp.manage");
+  const today = todayParis();
+  const [templates, runs] = est ? await Promise.all([listChecklistTemplates(s.ctx, est.id, { includeArchived: canManage }), listChecklistRuns(s.ctx, [est.id], { from: minus(today, 30), to: today })]) : [[], []];
+  const active = templates.filter((t) => !t.template.archivedAt);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR HACCP" title="Check-lists"
+        description="Ouverture, fermeture, réception… Chaque point reçoit Oui, Non ou Non évalué ; un « Non » demande ce qui a été fait."
+        actions={<><EstablishmentPicker action="/haccp/checklists" establishments={scope.establishments} selected={est?.id ?? ""} />
+          {canManage && est && <Link href={`/haccp/checklists/modeles?e=${est.id}`} className={buttonClass("secondary")}>Nouvelle check-list</Link>}</>} />
+      {!est ? <EmptyState title="Aucun établissement accessible" /> : (
+        <div className="space-y-6">
+          {!active.length ? (
+            <EmptyState title="Aucune check-list">{canManage ? <div className="mt-3"><ActionForm action={checklistPresetsAction} hidden={{ establishmentId: est.id }} submit="Créer les check-lists Ouverture et Fermeture" /></div> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {active.map(({ template: t, lastDoneAt, doneToday }) => (
+                <div key={t.id} className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div><p className="font-semibold">{t.name}</p><p className="text-xs text-muted">{t.items.length} point(s) · {lastDoneAt ? `dernière le ${fmtDateTime(lastDoneAt)}` : "jamais remplie"}</p></div>
+                    {Number(doneToday) > 0 ? <Badge tone="success">Faite aujourd&apos;hui</Badge> : <Badge tone="warning">À faire</Badge>}
+                  </div>
+                  <div className="mt-auto flex items-center gap-3">
+                    {canRecord && <Link href={`/haccp/checklists/${t.id}`} className={buttonClass("primary")}>Remplir</Link>}
+                    {canManage && <Link href={`/haccp/checklists/modeles?e=${est.id}&edit=${t.id}`} className="text-xs text-muted hover:text-fg">Modifier</Link>}
+                    {canManage && <form action={archiveChecklistTemplateAction}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="archived" value="1" /><button className="text-xs text-muted hover:text-fg">Archiver</button></form>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {canManage && templates.some((t) => t.template.archivedAt) && (
+            <p className="text-xs text-muted">Archivées : {templates.filter((t) => t.template.archivedAt).map((t) => (
+              <form key={t.template.id} action={archiveChecklistTemplateAction} className="mr-3 inline"><input type="hidden" name="id" value={t.template.id} /><input type="hidden" name="archived" value="0" />
+                {t.template.name} <button className="text-accent hover:underline">réactiver</button></form>))}</p>
+          )}
+          <Card>
+            <CardTitle hint="30 derniers jours">Historique</CardTitle>
+            {!runs.length ? <EmptyState title="Aucune check-list remplie">Donnée manquante.</EmptyState> : (
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Date et heure</th><th>Check-list</th><th>Résumé</th><th>Fait par</th></tr></thead>
+                  <tbody>{runs.map(({ run: r, by }) => (
+                    <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                      <td className="num whitespace-nowrap"><Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">{fmtDateTime(r.doneAt)}</Link></td>
+                      <td><Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">{r.templateName}</Link>{r.cancelledAt && <p className="text-[11px]"><Badge>annulée</Badge> {r.cancelReason}</p>}</td>
+                      <td className="text-xs"><span className="text-success">{r.yesCount} oui</span> · <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> · {r.naCount} non évalué(s)</td>
+                      <td className="text-xs">{by}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

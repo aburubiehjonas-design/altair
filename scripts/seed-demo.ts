@@ -13,6 +13,7 @@ import { createCompany, createEstablishment, createHolding } from "@/lib/service
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
+import { createChecklistPresets, createCleaningPreset } from "@/lib/services/haccp-routines";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
@@ -133,6 +134,9 @@ async function main() {
     entries.push({ equipmentId: q.id, temperature: e.t });
   }
   await recordTemperatures(ctx, { establishmentId: brasserie.id, entries });
+  await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: "Friteuse (démo)", kind: "friteuse", tempTracked: false, location: "Cuisine" });
+  await createCleaningPreset(ctx, brasserie.id);
+  await createChecklistPresets(ctx, brasserie.id);
 
   console.log("\nOrganisation de démonstration créée (données fictives isolées).");
   console.log("Comptes : demo.direction@altair.local (propriétaire), demo.gerant@altair.local (gérant, Café uniquement), demo.lecture@altair.local (lecture seule)");

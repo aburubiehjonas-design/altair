@@ -1,0 +1,436 @@
+/**
+ * HACCP (lot 5, étape 2) : plan de nettoyage, check-lists, huiles de friture.
+ * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
+ */
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import {
+  CHECKLIST_PRESETS, CLEANING_FREQUENCIES, OIL_CHECK_KINDS, cleaningDue, freshness, oilConform, parsePercent, parseTemperature,
+  type CleaningFrequency, type Freshness, type OilCheckKind,
+} from "@/lib/haccp/rules";
+import type { Period } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+async function scopeAll(ctx: AccessContext, ids: string[], dbx: DB) { for (const id of ids) await requireEstablishment(ctx, id, dbx); }
+
+/** Annulation tracée commune (actes de nettoyage, check-lists, huiles). */
+async function cancelRow(ctx: AccessContext, table: typeof schema.cleaningRecords | typeof schema.checklistRuns | typeof schema.oilChecks, entity: string, id: string, reason: string, dbx: DB) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.");
+  const [r] = await dbx.select().from(table).where(and(eq(table.id, id), eq(table.organizationId, ctx.organizationId)));
+  if (!r) throw new HaccpError("Enregistrement introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(table).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(table.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `${entity}.cancel`, entityType: entity, entityId: id, before: r, after: row });
+  });
+}
+
+/* ──────────────── Plan de nettoyage ──────────────── */
+
+export const zoneSchema = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), name: z.string().trim().min(1, "Nom de la zone obligatoire").max(80) });
+export const cleaningTaskSchema = z.object({
+  zoneId: z.string().uuid("Zone obligatoire"),
+  name: z.string().trim().min(1, "Poste à nettoyer obligatoire").max(120),
+  frequency: z.enum(CLEANING_FREQUENCIES.map((f) => f.code) as [CleaningFrequency, ...CleaningFrequency[]], { message: "Fréquence invalide" }),
+  method: optText(300),
+});
+
+async function loadZone(ctx: AccessContext, id: string, dbx: DB | Tx) {
+  if (!isUuid(id)) throw new HaccpError("Zone introuvable.");
+  const [z0] = await dbx.select().from(schema.cleaningZones).where(and(eq(schema.cleaningZones.id, id), eq(schema.cleaningZones.organizationId, ctx.organizationId)));
+  if (!z0) throw new HaccpError("Zone introuvable.");
+  await requireEstablishment(ctx, z0.establishmentId, dbx as DB);
+  return z0;
+}
+
+export async function saveZone(ctx: AccessContext, id: string | null, input: z.input<typeof zoneSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const data = zoneSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      const before = await loadZone(ctx, id, tx);
+      const [row] = await tx.update(schema.cleaningZones).set({ name: data.name }).where(eq(schema.cleaningZones.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_zone.update", entityType: "cleaning_zone", entityId: id, before, after: row });
+      return row!;
+    }
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${schema.cleaningZones.position}), 0)` }).from(schema.cleaningZones).where(eq(schema.cleaningZones.establishmentId, data.establishmentId)) as [{ max: number }];
+    const [row] = await tx.insert(schema.cleaningZones).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, name: data.name, position: Number(max) + 1 }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_zone.create", entityType: "cleaning_zone", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function saveCleaningTask(ctx: AccessContext, id: string | null, input: z.input<typeof cleaningTaskSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const data = cleaningTaskSchema.parse(input);
+  const zone = await loadZone(ctx, data.zoneId, dbx);
+  if (zone.archivedAt) throw new HaccpError("Cette zone est archivée.");
+  const values = { zoneId: data.zoneId, name: data.name, frequency: data.frequency, method: data.method };
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
+      const [before] = await tx.select().from(schema.cleaningTasks).where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
+      if (!before) throw new HaccpError("Poste introuvable.");
+      const oldZone = await loadZone(ctx, before.zoneId, tx);
+      if (oldZone.establishmentId !== zone.establishmentId) throw new HaccpError("Un poste reste dans son établissement.");
+      const [row] = await tx.update(schema.cleaningTasks).set(values).where(eq(schema.cleaningTasks.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_task.update", entityType: "cleaning_task", entityId: id, before, after: row });
+      return row!;
+    }
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${schema.cleaningTasks.position}), 0)` }).from(schema.cleaningTasks).where(eq(schema.cleaningTasks.zoneId, data.zoneId)) as [{ max: number }];
+    const [row] = await tx.insert(schema.cleaningTasks).values({ ...values, organizationId: ctx.organizationId, position: Number(max) + 1 }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning_task.create", entityType: "cleaning_task", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function archiveCleaning(ctx: AccessContext, kind: "zone" | "task", id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  if (kind === "zone") {
+    const before = await loadZone(ctx, id, dbx);
+    await dbx.transaction(async (tx) => {
+      const [row] = await tx.update(schema.cleaningZones).set({ archivedAt: archived ? new Date() : null }).where(eq(schema.cleaningZones.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "cleaning_zone.archive" : "cleaning_zone.restore", entityType: "cleaning_zone", entityId: id, before, after: row });
+    });
+    return;
+  }
+  if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
+  const [before] = await dbx.select().from(schema.cleaningTasks).where(and(eq(schema.cleaningTasks.id, id), eq(schema.cleaningTasks.organizationId, ctx.organizationId)));
+  if (!before) throw new HaccpError("Poste introuvable.");
+  await loadZone(ctx, before.zoneId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.cleaningTasks).set({ archivedAt: archived ? new Date() : null }).where(eq(schema.cleaningTasks.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "cleaning_task.archive" : "cleaning_task.restore", entityType: "cleaning_task", entityId: id, before, after: row });
+  });
+}
+
+/** Plan type proposé à la création (modifiable) : zones et postes courants d'une brasserie. */
+export const CLEANING_PRESET: readonly { zone: string; tasks: readonly [string, CleaningFrequency, string][] }[] = [
+  { zone: "Cuisine", tasks: [
+    ["Plans de travail et planches", "service", "Dégraissant-désinfectant alimentaire, rinçage"],
+    ["Piano, plaques et fours", "jour", "Dégraissant four, à froid"],
+    ["Sols", "jour", "Balayage humide, détergent-désinfectant"],
+    ["Poignées, interrupteurs, lave-mains", "jour", "Désinfectant"],
+    ["Hotte et filtres", "semaine", "Filtres au lave-vaisselle ou trempage dégraissant"],
+    ["Chambres froides et frigos (intérieur)", "semaine", "Vider, nettoyer, désinfecter, ranger par DLC"],
+    ["Murs et plafonds", "mois", "Détergent-désinfectant"],
+  ] },
+  { zone: "Plonge", tasks: [
+    ["Lave-vaisselle (vidange et filtres)", "jour", "Selon notice du fabricant"],
+    ["Bacs et égouttoirs", "jour", "Détergent-désinfectant"],
+  ] },
+  { zone: "Salle et bar", tasks: [
+    ["Tables et chaises", "service", "Détergent"],
+    ["Comptoir, tireuse et machine à café", "jour", "Selon notice, rinçage des becs"],
+    ["Sols", "jour", "Détergent"],
+  ] },
+  { zone: "Sanitaires et vestiaires", tasks: [
+    ["Toilettes clients et personnel", "jour", "Détartrant-désinfectant"],
+    ["Poubelles et local poubelles", "semaine", "Lavage et désinfection"],
+  ] },
+];
+
+export async function createCleaningPreset(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [existing] = await dbx.select({ id: schema.cleaningZones.id }).from(schema.cleaningZones).where(and(eq(schema.cleaningZones.establishmentId, establishmentId), isNull(schema.cleaningZones.archivedAt))).limit(1);
+  if (existing) throw new HaccpError("Un plan de nettoyage existe déjà pour cet établissement.");
+  for (const z0 of CLEANING_PRESET) {
+    const zone = await saveZone(ctx, null, { establishmentId, name: z0.zone }, dbx);
+    for (const [name, frequency, method] of z0.tasks) await saveCleaningTask(ctx, null, { zoneId: zone.id, name, frequency, method }, dbx);
+  }
+}
+
+export type PlanTask = typeof schema.cleaningTasks.$inferSelect & { lastDoneAt: Date | null; lastBy: string | null; due: boolean; doneToday: number };
+
+/** Plan de nettoyage d'un établissement avec, pour chaque poste, le dernier passage et s'il est à faire aujourd'hui. */
+export async function cleaningPlan(ctx: AccessContext, establishmentId: string, opts: { includeArchived?: boolean; now?: Date } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const zones = await dbx.select().from(schema.cleaningZones)
+    .where(and(eq(schema.cleaningZones.establishmentId, establishmentId), opts.includeArchived ? undefined : isNull(schema.cleaningZones.archivedAt)))
+    .orderBy(asc(schema.cleaningZones.position), asc(schema.cleaningZones.name));
+  if (!zones.length) return [];
+  const tasks = await dbx.select().from(schema.cleaningTasks)
+    .where(and(inArray(schema.cleaningTasks.zoneId, zones.map((z0) => z0.id)), opts.includeArchived ? undefined : isNull(schema.cleaningTasks.archivedAt)))
+    .orderBy(asc(schema.cleaningTasks.position), asc(schema.cleaningTasks.name));
+  const r = schema.cleaningRecords;
+  const today = parisDay(opts.now ?? new Date());
+  const last = tasks.length ? await dbx.selectDistinctOn([r.taskId], { id: r.taskId, doneAt: r.doneAt, by: schema.users.displayName })
+    .from(r).innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(and(inArray(r.taskId, tasks.map((t) => t.id)), isNull(r.cancelledAt))).orderBy(r.taskId, desc(r.doneAt)) : [];
+  const counts = tasks.length ? await dbx.select({ id: r.taskId, n: sql<number>`count(*)::int` }).from(r)
+    .where(and(inArray(r.taskId, tasks.map((t) => t.id)), isNull(r.cancelledAt), sql`${dayOf(r.doneAt)} = ${today}::date`)).groupBy(r.taskId) : [];
+  const l = new Map(last.map((x) => [x.id, x])), c = new Map(counts.map((x) => [x.id, Number(x.n)]));
+  return zones.map((zone) => ({
+    zone,
+    tasks: tasks.filter((t) => t.zoneId === zone.id).map((t): PlanTask => {
+      const x = l.get(t.id);
+      const lastDoneAt = x ? new Date(x.doneAt) : null;
+      return { ...t, lastDoneAt, lastBy: x?.by ?? null, doneToday: c.get(t.id) ?? 0, due: !t.archivedAt && cleaningDue(t.frequency, lastDoneAt ? parisDay(lastDoneAt) : null, today) };
+    }),
+  }));
+}
+
+export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), taskIds: z.array(z.string().uuid("Poste invalide")).max(200), comment: optText(500) }).parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const ids = [...new Set(data.taskIds)];
+  if (!ids.length) throw new HaccpError("Cochez au moins un poste nettoyé.");
+  const rows = await dbx.select({ task: schema.cleaningTasks, zone: schema.cleaningZones }).from(schema.cleaningTasks)
+    .innerJoin(schema.cleaningZones, eq(schema.cleaningZones.id, schema.cleaningTasks.zoneId))
+    .where(and(eq(schema.cleaningTasks.organizationId, ctx.organizationId), inArray(schema.cleaningTasks.id, ids)));
+  if (rows.length !== ids.length || rows.some((r) => r.zone.establishmentId !== data.establishmentId || r.task.archivedAt || r.zone.archivedAt)) throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.");
+  return dbx.transaction(async (tx) => {
+    const inserted = await tx.insert(schema.cleaningRecords).values(ids.map((taskId) => ({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, taskId, comment: data.comment, recordedBy: ctx.userId }))).returning();
+    for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning.record", entityType: "cleaning_record", entityId: r.id, after: r });
+    return inserted.length;
+  });
+}
+
+export async function listCleaningRecords(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  await scopeAll(ctx, establishmentIds, dbx);
+  const r = schema.cleaningRecords;
+  return dbx.select({ record: r, task: schema.cleaningTasks.name, frequency: schema.cleaningTasks.frequency, zone: schema.cleaningZones.name, establishmentName: schema.establishments.name, by: schema.users.displayName })
+    .from(r)
+    .innerJoin(schema.cleaningTasks, eq(schema.cleaningTasks.id, r.taskId))
+    .innerJoin(schema.cleaningZones, eq(schema.cleaningZones.id, schema.cleaningTasks.zoneId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds), sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
+    .orderBy(desc(r.doneAt)).limit(5000);
+}
+
+export const cancelCleaningRecord = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.cleaningRecords, "cleaning_record", id, reason, dbx);
+
+/* ──────────────── Check-lists ──────────────── */
+
+export const checklistTemplateSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  name: z.string().trim().min(1, "Nom de la check-list obligatoire").max(80),
+  items: z.array(z.string().trim().max(200)).transform((a) => a.filter(Boolean)).refine((a) => a.length > 0, "Ajoutez au moins un point de contrôle").refine((a) => a.length <= 60, "60 points au maximum"),
+});
+
+async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Check-list introuvable.");
+  const [t] = await dbx.select().from(schema.checklistTemplates).where(and(eq(schema.checklistTemplates.id, id), eq(schema.checklistTemplates.organizationId, ctx.organizationId)));
+  if (!t) throw new HaccpError("Check-list introuvable.");
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  return t;
+}
+
+export async function listChecklistTemplates(ctx: AccessContext, establishmentId: string, opts: { includeArchived?: boolean; now?: Date } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.checklistTemplates;
+  const today = parisDay(opts.now ?? new Date());
+  return dbx.select({ template: t,
+    // Colonnes écrites en entier : dans une requête sur une seule table, Drizzle ne préfixe pas les colonnes et la sous-requête les confondrait.
+    lastDoneAt: sql<Date | null>`(select max(cr.done_at) from checklist_runs cr where cr.template_id = "checklist_templates"."id" and cr.cancelled_at is null)`,
+    doneToday: sql<number>`(select count(*)::int from checklist_runs cr where cr.template_id = "checklist_templates"."id" and cr.cancelled_at is null and (cr.done_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date)` })
+    .from(t).where(and(eq(t.establishmentId, establishmentId), opts.includeArchived ? undefined : isNull(t.archivedAt))).orderBy(asc(t.position), asc(t.name));
+}
+
+export async function getChecklistTemplate(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  return loadTemplate(ctx, id, dbx);
+}
+
+export async function saveChecklistTemplate(ctx: AccessContext, id: string | null, input: z.input<typeof checklistTemplateSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const data = checklistTemplateSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      const before = await loadTemplate(ctx, id, tx as unknown as DB);
+      if (before.establishmentId !== data.establishmentId) throw new HaccpError("Une check-list reste dans son établissement.");
+      const [row] = await tx.update(schema.checklistTemplates).set({ name: data.name, items: data.items }).where(eq(schema.checklistTemplates.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.update", entityType: "checklist_template", entityId: id, before, after: row });
+      return row!;
+    }
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${schema.checklistTemplates.position}), 0)` }).from(schema.checklistTemplates).where(eq(schema.checklistTemplates.establishmentId, data.establishmentId)) as [{ max: number }];
+    const [row] = await tx.insert(schema.checklistTemplates).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, name: data.name, items: data.items, position: Number(max) + 1, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.create", entityType: "checklist_template", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function archiveChecklistTemplate(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const before = await loadTemplate(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.checklistTemplates).set({ archivedAt: archived ? new Date() : null }).where(eq(schema.checklistTemplates.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "checklist_template.archive" : "checklist_template.restore", entityType: "checklist_template", entityId: id, before, after: row });
+  });
+}
+
+export async function createChecklistPresets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const existing = (await listChecklistTemplates(ctx, establishmentId, {}, dbx)).map((t) => t.template.name.toLowerCase());
+  let n = 0;
+  for (const p of CHECKLIST_PRESETS) if (!existing.includes(p.name.toLowerCase())) { await saveChecklistTemplate(ctx, null, { establishmentId, name: p.name, items: [...p.items] }, dbx); n++; }
+  return n;
+}
+
+export const checklistRunSchema = z.object({
+  templateId: z.string().uuid("Check-list invalide"),
+  answers: z.array(z.object({ answer: z.enum(["oui", "non", "na"], { message: "Répondez à chaque point" }), comment: optText(300) })),
+  comment: optText(1000),
+});
+
+/** Check-list remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés. */
+export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const data = checklistRunSchema.parse(input);
+  const t = await loadTemplate(ctx, data.templateId, dbx);
+  if (t.archivedAt) throw new HaccpError("Cette check-list est archivée.");
+  if (data.answers.length !== t.items.length) throw new HaccpError("La check-list a changé pendant la saisie : rechargez la page.");
+  const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
+  if (missing >= 0) throw new HaccpError(`« ${t.items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
+  const answers = t.items.map((label, i) => ({ label, answer: data.answers[i]!.answer, comment: data.answers[i]!.comment }));
+  const count = (k: string) => answers.filter((a) => a.answer === k).length;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.checklistRuns).values({
+      organizationId: ctx.organizationId, establishmentId: t.establishmentId, templateId: t.id, templateName: t.name, answers,
+      yesCount: count("oui"), noCount: count("non"), naCount: count("na"), comment: data.comment, recordedBy: ctx.userId,
+    }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist.submit", entityType: "checklist_run", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function listChecklistRuns(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  await scopeAll(ctx, establishmentIds, dbx);
+  const r = schema.checklistRuns;
+  return dbx.select({ run: r, establishmentName: schema.establishments.name, by: schema.users.displayName }).from(r)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds), sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
+    .orderBy(desc(r.doneAt)).limit(2000);
+}
+
+export const cancelChecklistRun = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.checklistRuns, "checklist_run", id, reason, dbx);
+
+/* ──────────────── Huiles de friture ──────────────── */
+
+export const oilCheckSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  equipmentId: z.string().uuid("Friteuse obligatoire"),
+  kind: z.enum(OIL_CHECK_KINDS.map((k) => k.code) as [OilCheckKind, ...OilCheckKind[]], { message: "Type de contrôle invalide" }),
+  temperature: z.string().optional().nullable(),
+  polarPct: z.string().optional().nullable(),
+  correctiveAction: optText(500),
+  comment: optText(500),
+});
+
+export async function listFryers(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.select().from(schema.equipment).where(and(eq(schema.equipment.establishmentId, establishmentId), eq(schema.equipment.kind, "friteuse"), isNull(schema.equipment.archivedAt)))
+    .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
+}
+
+export async function recordOilCheck(ctx: AccessContext, input: z.input<typeof oilCheckSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const data = oilCheckSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const [fryer] = await dbx.select().from(schema.equipment).where(and(eq(schema.equipment.id, data.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
+  if (!fryer || fryer.establishmentId !== data.establishmentId || fryer.kind !== "friteuse" || fryer.archivedAt) throw new HaccpError("Friteuse introuvable ou archivée.");
+  let temperature: string | null = null, polarPct: string | null = null;
+  try {
+    if (data.temperature?.trim()) temperature = parseTemperature(data.temperature);
+    if (data.polarPct?.trim()) polarPct = parsePercent(data.polarPct);
+  } catch (e) { throw new HaccpError((e as Error).message); }
+  if (data.kind === "controle" && temperature === null && polarPct === null) throw new HaccpError("Contrôle : saisissez la température ou le taux de composés polaires.");
+  const check = oilConform(temperature, polarPct);
+  if (!check.conform && !data.correctiveAction) throw new HaccpError(`Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (huile changée, thermostat baissé…).`);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.oilChecks).values({
+      organizationId: ctx.organizationId, establishmentId: data.establishmentId, equipmentId: fryer.id, kind: data.kind, temperature, polarPct, conform: check.conform,
+      correctiveAction: check.conform ? null : data.correctiveAction, comment: data.comment, recordedBy: ctx.userId,
+    }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "oil_check.record", entityType: "oil_check", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function listOilChecks(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  await scopeAll(ctx, establishmentIds, dbx);
+  const o = schema.oilChecks;
+  return dbx.select({ check: o, fryer: schema.equipment.name, establishmentName: schema.establishments.name, by: schema.users.displayName }).from(o)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, o.equipmentId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, o.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, o.recordedBy))
+    .where(and(eq(o.organizationId, ctx.organizationId), inArray(o.establishmentId, establishmentIds), sql`${dayOf(o.checkedAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
+    .orderBy(desc(o.checkedAt)).limit(5000);
+}
+
+export const cancelOilCheck = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.oilChecks, "oil_check", id, reason, dbx);
+
+/* ──────────────── Tableau de bord ──────────────── */
+
+export type RoutineStats = {
+  cleaning: { last: Date | null; total: number; freshness: Freshness; dueToday: number; tasks: number };
+  checklists: { last: Date | null; total: number; freshness: Freshness; templates: number; notDoneToday: string[] };
+  oils: { last: Date | null; total: number; freshness: Freshness; fryers: number };
+  nonConform7d: number;
+};
+
+export async function routineStats(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<RoutineStats> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const c = schema.cleaningRecords, r = schema.checklistRuns, o = schema.oilChecks;
+  const since = new Date(now.getTime() - 7 * 86_400_000);
+  const toDate = (v: Date | string | null) => (v ? new Date(v) : null);
+  const [cs] = await dbx.select({ last: sql<Date | null>`max(${c.doneAt})`, total: sql<number>`count(*)::int` }).from(c).where(and(eq(c.establishmentId, establishmentId), isNull(c.cancelledAt)));
+  const [rs] = await dbx.select({ last: sql<Date | null>`max(${r.doneAt})`, total: sql<number>`count(*)::int`, nc: sql<number>`count(*) filter (where ${r.noCount} > 0 and ${r.doneAt} >= ${since.toISOString()})::int` })
+    .from(r).where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt)));
+  const [os] = await dbx.select({ last: sql<Date | null>`max(${o.checkedAt})`, total: sql<number>`count(*)::int`, nc: sql<number>`count(*) filter (where not ${o.conform} and ${o.checkedAt} >= ${since.toISOString()})::int` })
+    .from(o).where(and(eq(o.establishmentId, establishmentId), isNull(o.cancelledAt)));
+  const plan = await cleaningPlan(ctx, establishmentId, { now }, dbx);
+  const tasks = plan.flatMap((z0) => z0.tasks);
+  const templates = await listChecklistTemplates(ctx, establishmentId, { now }, dbx);
+  const fryers = await listFryers(ctx, establishmentId, dbx);
+  const cl = toDate(cs!.last), rl = toDate(rs!.last), ol = toDate(os!.last);
+  return {
+    cleaning: { last: cl, total: Number(cs!.total), freshness: tasks.length || cl ? freshness(cl, now) : "missing", dueToday: tasks.filter((t) => t.due).length, tasks: tasks.length },
+    checklists: { last: rl, total: Number(rs!.total), freshness: freshness(rl, now), templates: templates.length, notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name) },
+    oils: { last: ol, total: Number(os!.total), freshness: freshness(ol, now), fryers: fryers.length },
+    nonConform7d: Number(rs!.nc) + Number(os!.nc),
+  };
+}
+
+export async function getChecklistRun(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!isUuid(id)) throw new HaccpError("Check-list introuvable.");
+  const r = schema.checklistRuns;
+  const [row] = await dbx.select({ run: r, establishmentName: schema.establishments.name, by: schema.users.displayName }).from(r)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
+  if (!row) throw new HaccpError("Check-list introuvable.");
+  await requireEstablishment(ctx, row.run.establishmentId, dbx);
+  return row;
+}
