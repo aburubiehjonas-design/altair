@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.25.0",
+    date: "2026-11-28",
+    title: "Réservations",
+    highlights: [
+      { text: "Agenda des réservations au jour et à la semaine : pour chaque service, le nombre de réservations et de couverts, le statut et la table. Boutons « Arrivée », « Partie » et « Non venue » au doigt pendant le service.", href: "/reservations" },
+      { text: "Nouvelle réservation en quelques touches : couverts, bandeau de dates, service, créneau avec les places restantes, puis la table proposée sur votre plan de salle. Une table ne peut jamais être réservée deux fois au même moment.", href: "/reservations/nouvelle" },
+      { text: "Horaires et capacité : services (midi, soir…) par jour, créneaux de 15, 30 ou 60 minutes, couverts acceptés par créneau et par service, durée d'une table, fermetures exceptionnelles et capacités différentes certains jours.", href: "/reservations/horaires" },
+      { text: "Provenance de chaque réservation (téléphone, site, TheFork, OpenTable, Digichef…), demande du client et note interne. Le client est retrouvé par son téléphone ou son e-mail." },
+      { text: "E-mails au client depuis la boîte Gmail d'ALTAIR : confirmation, modification et annulation, seulement quand vous cochez la case." },
+    ],
+  },
+  {
     version: "0.24.0",
     date: "2026-11-28",
     title: "Plan de salle modifiable",

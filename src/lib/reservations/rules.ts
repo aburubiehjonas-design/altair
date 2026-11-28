@@ -1,0 +1,125 @@
+/**
+ * Réservations (lot 6, étape 2) : statuts, provenances, créneaux et conversions d'heure de Paris.
+ * Fonctions pures, partagées par le service et les écrans.
+ */
+import { isoWeekday } from "@/lib/ops/rules";
+
+export const RESERVATION_STATUSES = [
+  { code: "en_attente", label: "À confirmer", tone: "warning" },
+  { code: "confirmee", label: "Confirmée", tone: "accent" },
+  { code: "arrivee", label: "Arrivée", tone: "success" },
+  { code: "terminee", label: "Partie", tone: "neutral" },
+  { code: "no_show", label: "Non venue", tone: "danger" },
+  { code: "annulee", label: "Annulée", tone: "neutral" },
+] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number]["code"];
+export const statusLabel = (s: string) => RESERVATION_STATUSES.find((x) => x.code === s)?.label ?? s;
+export const statusTone = (s: string) => RESERVATION_STATUSES.find((x) => x.code === s)?.tone ?? "neutral";
+/** Statuts qui occupent des places et des tables. */
+export const ACTIVE_STATUSES: readonly ReservationStatus[] = ["en_attente", "confirmee", "arrivee"];
+export const isActive = (s: string) => (ACTIVE_STATUSES as readonly string[]).includes(s);
+/** Statuts qui comptent dans les couverts du jour (une table partie a bien mangé). */
+export const COUNTED_STATUSES: readonly ReservationStatus[] = ["en_attente", "confirmee", "arrivee", "terminee"];
+export const isCounted = (s: string) => (COUNTED_STATUSES as readonly string[]).includes(s);
+
+/** Passages de statut autorisés. */
+const TRANSITIONS: Record<ReservationStatus, readonly ReservationStatus[]> = {
+  en_attente: ["confirmee", "arrivee", "no_show", "annulee"],
+  confirmee: ["en_attente", "arrivee", "no_show", "annulee"],
+  arrivee: ["terminee", "confirmee"],
+  terminee: ["arrivee"],
+  no_show: ["confirmee", "arrivee"],
+  annulee: ["confirmee"],
+};
+export const canTransition = (from: string, to: string) => (TRANSITIONS[from as ReservationStatus] ?? []).includes(to as ReservationStatus);
+
+export const RESERVATION_SOURCES = [
+  { code: "telephone", label: "Téléphone" },
+  { code: "sur_place", label: "Sur place" },
+  { code: "email", label: "E-mail" },
+  { code: "site", label: "Site internet" },
+  { code: "reseaux", label: "Réseaux sociaux" },
+  { code: "thefork", label: "TheFork" },
+  { code: "opentable", label: "OpenTable" },
+  { code: "digichef", label: "Digichef" },
+  { code: "autre", label: "Autre" },
+] as const;
+export type ReservationSource = (typeof RESERVATION_SOURCES)[number]["code"];
+export const sourceLabel = (s: string) => RESERVATION_SOURCES.find((x) => x.code === s)?.label ?? s;
+
+export const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const fromMinutes = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** Créneaux d'arrivée d'un service, de la première à la dernière heure (incluses). Un service peut finir après minuit. */
+export function serviceSlots(s: { firstTime: string; lastTime: string; slotMinutes: number }): string[] {
+  const a = toMinutes(s.firstTime);
+  let b = toMinutes(s.lastTime);
+  if (b < a) b += 24 * 60;
+  const out: string[] = [];
+  for (let m = a; m <= b && out.length < 200; m += s.slotMinutes) out.push(fromMinutes(m));
+  return out;
+}
+
+/** Créneau d'appartenance d'une heure d'arrivée (pour compter les couverts par créneau). */
+export function slotOf(time: string, s: { firstTime: string; slotMinutes: number }): string {
+  const a = toMinutes(s.firstTime);
+  let t = toMinutes(time);
+  if (t < a) t += 24 * 60;
+  return fromMinutes(a + Math.floor((t - a) / s.slotMinutes) * s.slotMinutes);
+}
+
+/** L'heure tombe-t-elle dans le service (entre première et dernière heure d'arrivée) ? */
+export function timeInService(time: string, s: { firstTime: string; lastTime: string }): boolean {
+  const a = toMinutes(s.firstTime);
+  let b = toMinutes(s.lastTime), t = toMinutes(time);
+  if (b < a) { b += 1440; if (t < a) t += 1440; }
+  return t >= a && t <= b;
+}
+
+export const serviceOpensOn = (s: { weekdays: number[]; active: boolean }, iso: string) => s.active && s.weekdays.includes(isoWeekday(iso));
+
+/** Décalage de Paris par rapport à UTC (en minutes) à un instant donné. */
+function parisOffset(at: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Paris", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at);
+  const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  return (Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - Math.floor(at.getTime() / 60000) * 60000) / 60000;
+}
+
+/** Instant UTC d'une date et d'une heure de Paris (gère l'heure d'été). Une heure avant la première heure du service tombe le lendemain. */
+export function parisInstant(day: string, time: string, nextDay = false): Date {
+  const guess = new Date(`${day}T${time}:00Z`);
+  if (nextDay) guess.setUTCDate(guess.getUTCDate() + 1);
+  const first = new Date(guess.getTime() - parisOffset(guess) * 60000);
+  return new Date(guess.getTime() - parisOffset(first) * 60000);
+}
+
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/** Lundi de la semaine d'une date. */
+export const mondayOf = (iso: string) => addDays(iso, 1 - isoWeekday(iso));
+
+/** Téléphone normalisé : chiffres et « + » ; numéro français à 10 chiffres → +33. */
+export function normalizePhone(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let p = raw.replace(/[^\d+]/g, "");
+  if (p.startsWith("00")) p = `+${p.slice(2)}`;
+  if (/^0\d{9}$/.test(p)) p = `+33${p.slice(1)}`;
+  return p.length >= 6 ? p : null;
+}
+/** Affichage d'un numéro français : 06 12 34 56 78. */
+export function formatPhone(p: string | null | undefined): string {
+  if (!p) return "";
+  if (/^\+33\d{9}$/.test(p)) return `0${p.slice(3)}`.replace(/(\d{2})(?=\d)/g, "$1 ");
+  return p;
+}
+
+/** Places restantes : null = illimité. */
+export const remaining = (capacity: number | null, used: number) => (capacity === null ? null : capacity - used);
+
+/** Tables proposées pour un nombre de couverts : la plus petite qui suffit d'abord, puis les plus grandes. */
+export function suggestTables<T extends { id: string; seats: number | null }>(free: T[], covers: number): T[] {
+  return [...free].filter((t) => (t.seats ?? 0) >= covers).sort((a, b) => (a.seats ?? 0) - (b.seats ?? 0));
+}

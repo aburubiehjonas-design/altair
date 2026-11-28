@@ -1,0 +1,18 @@
+import type { ReactNode } from "react";
+import { SubNav } from "@/components/shell/sub-nav";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+
+export default async function ReservationsLayout({ children }: { children: ReactNode }) {
+  const s = await requirePage("reservations.view");
+  return (
+    <>
+      <SubNav label="Sections réservations" items={[
+        { href: "/reservations", label: "Agenda", exact: true },
+        ...(hasPermission(s.ctx.role, "reservations.manage") ? [{ href: "/reservations/nouvelle", label: "Nouvelle réservation" }] : []),
+        { href: "/reservations/horaires", label: "Horaires et capacité" },
+      ]} />
+      {children}
+    </>
+  );
+}

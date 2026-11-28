@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.25.0] — 28/11/2026 — Lot 6, étape 2 : réservations
+### Ajouté
+- **Réservations** (`/reservations`, `/reservations/nouvelle`, `/reservations/[id]`, `/reservations/[id]/modifier`, `/reservations/horaires`) ; migration `0022_reservations` : tables `reservation_services`, `reservation_exceptions`, `customers`, `reservations`, `reservation_tables`, extension `btree_gist`.
+- **Anti double réservation** : contrainte d'exclusion `reservation_tables_no_overlap` (même table, créneaux `[début, fin)` qui se chevauchent, attribution non libérée) ; message clair avant l'insertion, la base reste la garantie finale.
+- **Services** par jour de la semaine (première et dernière arrivée, service après minuit possible, créneaux 15/30/60 min, couverts par créneau et par service, durée d'occupation d'une table) ; **exceptions** (fermeture du jour ou d'un service, capacité différente) ; services Midi/Soir proposés au démarrage.
+- **Prise de réservation** au téléphone : couverts −/+, bandeau de 62 jours, service, créneaux avec places restantes ou « Complet », table la plus petite suffisante proposée, plusieurs tables possibles, client connu retrouvé (nom, téléphone, e-mail), provenance, statut « À confirmer », demande, note interne ; dépassement de capacité ou service fermé seulement en cochant « Accepter quand même » (tracé dans l'audit).
+- **Statuts** : à confirmer, confirmée, arrivée (heure posée), partie (tables libérées), non venue, annulée (motif obligatoire, tables libérées) ; retour en confirmée avec reprise des tables si elles sont libres ; historique sur la fiche ; visites et non-venues du client.
+- **Heure de Paris** convertie en instant UTC (heure d'été comprise) ; téléphones normalisés (+33).
+- **E-mails** de confirmation, modification et annulation (file Gmail existante, envoyés après la réponse), uniquement sur demande.
+- Permissions `reservations.view` (direction, gérant, chef, lecture seule), `reservations.manage` et `reservations.settings` (direction, gérant). Démo : services et réservations fictives.
+### Tests
+- Règles (créneaux, minuit, heure d'été, téléphones, statuts) et intégration (capacité, exceptions, contrainte d'exclusion en base, statuts, modification, droits et isolation) ; 2 scénarios e2e (réservation sur iPhone, horaires et lecture seule).
+
 ## [0.24.0] — 28/11/2026 — Lot 6, étape 1 : plan de salle
 ### Ajouté
 - **Plan de salle** (`/salle`, `/salle/[id]`, tables `floor_rooms`, `floor_items`, migration `0021_floor_plan`) : salles par établissement (nom, largeur et profondeur en cm, ordre) ; éléments positionnés par leur centre en cm avec rotation : tables `round`/`square`/`rect` (numéro libre de 24 caractères, 1 à 40 couverts, chaises dessinées), murs, bar, portes, fenêtres, piliers, plantes, zones colorées, textes.

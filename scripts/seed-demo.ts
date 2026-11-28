@@ -17,7 +17,8 @@ import { createChecklistPresets, createCleaningPreset } from "@/lib/services/hac
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { saveTask } from "@/lib/services/tasks";
 import { saveEquipmentDetails } from "@/lib/services/maintenance";
-import { createRoom, saveLayout } from "@/lib/services/floor-plan";
+import { createRoom, establishmentTables, saveLayout } from "@/lib/services/floor-plan";
+import { createDefaultServices, createReservation } from "@/lib/services/reservations";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
@@ -157,6 +158,16 @@ async function main() {
     T("1", "square", 2, 180, 180), T("2", "square", 2, 180, 360), T("3", "square", 2, 180, 540), T("4", "round", 4, 450, 220), T("5", "round", 4, 450, 470),
     T("6", "rect", 6, 450, 720, 180, 80), T("10", "rect", 4, 950, 360), T("11", "rect", 4, 950, 560), T("12", "round", 6, 1200, 650, 120),
   ] });
+  // Réservations de démonstration : services Midi et Soir, quelques tables réservées aujourd'hui et demain (clients fictifs).
+  await createDefaultServices(ctx, brasserie.id);
+  const tbl = Object.fromEntries((await establishmentTables(ctx, brasserie.id)).map((t) => [t.label, t.id]));
+  const R = (day: string, time: string, covers: number, name: string, table: string | null, extra: Record<string, unknown> = {}) =>
+    createReservation(ctx, { establishmentId: brasserie.id, day, time, covers, name: `${name} (démo)`, phone: null, tableIds: table ? [tbl[table]!] : [], force: true, ...extra });
+  await R(today, "12:00", 2, "Lefèvre", "1", { source: "telephone" });
+  await R(today, "12:30", 4, "Moreau", "4", { source: "site", request: "Chaise haute" });
+  await R(today, "20:00", 6, "Garnier", "6", { source: "thefork", request: "Anniversaire" });
+  await R(today, "20:30", 2, "Roux", null, { status: "en_attente", source: "email" });
+  await R(addDays(today, 1), "19:30", 5, "Fournier", "12", { source: "telephone" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Sortir les poubelles (démo)", frequency: "daily", dueTime: "23:30", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Commande boucher (démo)", frequency: "weekly", weekdays: [1, 4], dueTime: "10:00", category: "commandes" });

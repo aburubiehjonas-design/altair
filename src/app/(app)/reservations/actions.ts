@@ -1,0 +1,109 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import {
+  ReservationError, addException, availability, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveService, sendConfirmation,
+  setReservationStatus, updateReservation, type ReservationInput,
+} from "@/lib/services/reservations";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { parisInstant, suggestTables, timeInService, toMinutes, type ReservationStatus } from "@/lib/reservations/rules";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ReservationError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[reservations]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+
+/** Créneaux d'un jour pour un nombre de couverts (formulaire de réservation). */
+export async function availabilityAction(establishmentId: string, day: string, covers: number, excludeId?: string | null) {
+  const s = await requirePage("reservations.manage");
+  try {
+    const a = await availability(s.ctx, establishmentId, day, Math.max(1, Math.min(500, Math.round(covers) || 1)), { excludeReservationId: excludeId ?? undefined });
+    return { ok: true as const, services: a.map((x) => ({ id: x.service.id, name: x.service.name, closed: x.closed, closedNote: x.closedNote, serviceLeft: x.serviceLeft, durationMinutes: x.service.durationMinutes, slots: x.slots })) };
+  } catch (e) { return { ok: false as const, message: fail(e).message }; }
+}
+
+/** Tables du plan avec leur disponibilité sur le créneau choisi. */
+export async function tablesAction(establishmentId: string, day: string, time: string, durationMinutes: number, covers: number, excludeId?: string | null, firstTime?: string | null, lastTime?: string | null) {
+  const s = await requirePage("reservations.manage");
+  try {
+    const nextDay = !!firstTime && !!lastTime && toMinutes(lastTime) < toMinutes(firstTime) && toMinutes(time) < toMinutes(firstTime) && timeInService(time, { firstTime, lastTime });
+    const start = parisInstant(day, time, nextDay);
+    const end = new Date(start.getTime() + Math.max(15, Math.min(720, durationMinutes)) * 60_000);
+    const all = await freeTables(s.ctx, establishmentId, start, end, excludeId);
+    const best = suggestTables(all.filter((t) => t.free), covers)[0]?.id ?? null;
+    return { ok: true as const, tables: all.map((t) => ({ id: t.id, label: t.label ?? "", seats: t.seats ?? 0, room: t.room, free: t.free })), suggested: best };
+  } catch (e) { return { ok: false as const, message: fail(e).message }; }
+}
+
+export async function customersAction(q: string) {
+  const s = await requirePage("reservations.manage");
+  try { return await findCustomers(s.ctx, q); } catch { return []; }
+}
+
+export async function saveReservationAction(id: string | null, input: ReservationInput): Promise<FormState & { id?: string }> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = id ? await updateReservation(s.ctx, id, input) : await createReservation(s.ctx, input); } catch (e) { return fail(e); }
+  if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: `${id ? "Réservation modifiée" : "Réservation enregistrée"}${r.tables.length ? ` · table ${r.tables.join(" + ")}` : ""}${r.emailed ? " · e-mail envoyé au client" : ""}.`, id: r.reservation.id };
+}
+
+export async function statusAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = await setReservationStatus(s.ctx, str(f, "id"), str(f, "status") as ReservationStatus, { reason: str(f, "reason"), notify: str(f, "notify") === "1" }); } catch (e) { return fail(e); }
+  if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: r.emailed ? "Fait · e-mail envoyé au client." : "Fait." };
+}
+
+export async function resendAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.manage");
+  try { await sendConfirmation(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "E-mail de confirmation envoyé." };
+}
+
+export async function saveServiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  const id = str(f, "id") || null;
+  try {
+    await saveService(s.ctx, id, {
+      establishmentId: str(f, "establishmentId"), name: str(f, "name"), weekdays: f.getAll("weekday").map(Number), firstTime: str(f, "firstTime"), lastTime: str(f, "lastTime"),
+      slotMinutes: str(f, "slotMinutes"), slotCapacity: str(f, "slotCapacity"), serviceCapacity: str(f, "serviceCapacity"), durationMinutes: str(f, "durationMinutes"), active: str(f, "active") !== "0",
+    } as never);
+  } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: id ? "Service enregistré." : "Service ajouté." };
+}
+
+export async function defaultServicesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try { await createDefaultServices(s.ctx, str(f, "establishmentId")); } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Services Midi et Soir créés : ajustez-les ci-dessous." };
+}
+
+export async function addExceptionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try {
+    await addException(s.ctx, { establishmentId: str(f, "establishmentId"), day: str(f, "day"), serviceId: str(f, "serviceId"), closed: str(f, "kind") !== "capacite", serviceCapacity: str(f, "serviceCapacity"), note: str(f, "note") } as never);
+  } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Exception ajoutée." };
+}
+
+export async function removeExceptionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try { await removeException(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Exception retirée." };
+}

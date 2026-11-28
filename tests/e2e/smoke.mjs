@@ -854,6 +854,80 @@ await step("plan de salle : la lecture seule voit le plan sans pouvoir le modifi
   await ctx.close();
 });
 
+await step("réservations sur téléphone : agenda, nouvelle réservation en quelques touches, table proposée, double réservation impossible, arrivée et annulation", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/reservations");
+  await p.getByText("Lefèvre (démo)").waitFor();
+  await p.getByText("Midi", { exact: false }).first().waitFor();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+  const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 2);
+  const day = d.toISOString().slice(0, 10);
+  const label = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(d);
+  const book = async (name) => {
+    await p.goto(BASE + "/reservations/nouvelle");
+    await p.getByRole("button", { name: "Un couvert de plus" }).click(); // 3 couverts
+    await p.getByRole("button", { name: label, exact: true }).click();
+    await p.getByRole("button", { name: /^Soir/ }).click();
+    await p.getByRole("group", { name: "Heure d'arrivée" }).getByRole("button", { name: /^20:00/ }).click();
+    await p.fill("#b-name", name);
+    await p.fill("#b-phone", "06 00 00 00 01");
+  };
+  await book("Client E2E");
+  await p.getByRole("button", { name: /^Proposée : table 4/ }).click(); // plus petite table libre de 3 places ou plus
+  await shot(p, "31-reservation-telephone");
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await p.getByRole("button", { name: /^Réserver/ }).click();
+  await p.waitForURL(new RegExp(`/reservations\\?.*d=${day}`));
+  await p.getByText("Client E2E").waitFor();
+  await p.getByText("T. 4").first().waitFor();
+  // Même créneau : la table 4 n'est plus proposée et ne peut pas être choisie.
+  await book("Autre E2E");
+  const t4 = p.getByRole("group", { name: "Tables" }).getByRole("button", { name: /^4 / });
+  await t4.waitFor();
+  assert.equal(await t4.isDisabled(), true, "table 4 déjà prise");
+  // Ouvrir la réservation, arrivée puis retour, annulation avec motif.
+  await p.goto(BASE + `/reservations?d=${day}`);
+  await p.getByRole("link", { name: /Client E2E/ }).click();
+  await p.waitForURL(/\/reservations\/[0-9a-f-]{36}$/);
+  await p.getByRole("button", { name: "Arrivée" }).click();
+  await p.getByText("Arrivée", { exact: true }).first().waitFor();
+  await p.getByRole("button", { name: "Confirmer" }).click();
+  await p.fill("#c-reason", "Test e2e");
+  await p.getByRole("button", { name: "Annuler la réservation" }).click();
+  await p.getByText(/Annulée/).first().waitFor();
+  await p.getByText("Test e2e").first().waitFor();
+  // Vue semaine.
+  await p.goto(BASE + `/reservations?d=${day}&v=semaine`);
+  await p.getByText(/Semaine du/).waitFor();
+  await ctx.close();
+});
+
+await step("réservations : horaires, fermeture exceptionnelle et lecture seule", async () => {
+  const { ctx, page } = await loginAs("demo.direction@altair.local");
+  await page.waitForURL(BASE + "/");
+  await page.goto(BASE + "/reservations/horaires");
+  await page.locator("input[value='Soir']").waitFor();
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + 20);
+  await page.fill("#x-day", d.toISOString().slice(0, 10));
+  await page.fill("#x-note", "Privatisation E2E");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByText("Exception ajoutée.").waitFor();
+  await page.getByText(/Privatisation E2E/).waitFor();
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/reservations");
+  await ro.page.getByText("Lefèvre (démo)").waitFor();
+  assert.equal(await ro.page.getByRole("link", { name: "Nouvelle réservation" }).count(), 0);
+  assert.equal(await ro.page.getByRole("button", { name: /^Arrivée/ }).count(), 0);
+  await ro.ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

@@ -1369,3 +1369,135 @@ export const floorItems = pgTable("floor_items", {
   check("floor_items_table_ck", sql`${t.kind} <> 'table' OR (${t.shape} IN ('round', 'square', 'rect') AND ${t.label} IS NOT NULL AND ${t.seats} BETWEEN 1 AND 40)`),
   check("floor_items_size_ck", sql`${t.w} BETWEEN 5 AND 10000 AND ${t.h} BETWEEN 5 AND 10000 AND ${t.rotation} BETWEEN 0 AND 359`),
 ]);
+
+/* ──────────────── Réservations (lot 6, étape 2) ──────────────── */
+
+/**
+ * Service de réservation (Midi, Soir, Brunch…) : jours d'ouverture, première et dernière heure d'arrivée,
+ * pas des créneaux, couverts acceptés par créneau et par service, durée d'occupation d'une table.
+ */
+export const reservationServices = pgTable("reservation_services", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  /** Jours ouverts, 1 = lundi … 7 = dimanche. */
+  weekdays: jsonb("weekdays").$type<number[]>().notNull(),
+  /** Première et dernière heure d'arrivée « HH:MM » (heure de Paris). */
+  firstTime: text("first_time").notNull(),
+  lastTime: text("last_time").notNull(),
+  slotMinutes: integer("slot_minutes").notNull().default(30),
+  /** Couverts acceptés par créneau (null = pas de limite par créneau). */
+  slotCapacity: integer("slot_capacity"),
+  /** Couverts acceptés sur tout le service (null = pas de limite). */
+  serviceCapacity: integer("service_capacity"),
+  /** Durée d'occupation d'une table, en minutes. */
+  durationMinutes: integer("duration_minutes").notNull().default(120),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reservation_services_est_idx").on(t.organizationId, t.establishmentId),
+  check("reservation_services_time_ck", sql`${t.firstTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.lastTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("reservation_services_slot_ck", sql`${t.slotMinutes} IN (15, 30, 60) AND ${t.durationMinutes} BETWEEN 15 AND 720`),
+  check("reservation_services_cap_ck", sql`(${t.slotCapacity} IS NULL OR ${t.slotCapacity} > 0) AND (${t.serviceCapacity} IS NULL OR ${t.serviceCapacity} > 0)`),
+]);
+
+/** Exception du calendrier : fermeture (jour entier ou un service) ou capacité différente ce jour-là. */
+export const reservationExceptions = pgTable("reservation_exceptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  day: date("day", { mode: "string" }).notNull(),
+  /** null = toute la journée. */
+  serviceId: uuid("service_id").references(() => reservationServices.id, { onDelete: "cascade" }),
+  closed: boolean("closed").notNull().default(true),
+  serviceCapacity: integer("service_capacity"),
+  note: text("note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reservation_exceptions_day_idx").on(t.establishmentId, t.day),
+  check("reservation_exceptions_cap_ck", sql`${t.closed} OR ${t.serviceCapacity} > 0`),
+]);
+
+/** Fiche client (commune aux établissements de l'organisation). Complétée à l'étape 3 (préférences, consentements). */
+export const customers = pgTable("customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  firstName: text("first_name"),
+  lastName: text("last_name").notNull(),
+  /** Téléphone normalisé (+33…) pour retrouver le client. */
+  phone: text("phone"),
+  email: text("email"),
+  notes: text("notes"),
+  allergies: text("allergies"),
+  vip: boolean("vip").notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("customers_org_idx").on(t.organizationId, t.lastName),
+  index("customers_phone_idx").on(t.organizationId, t.phone),
+  index("customers_email_idx").on(t.organizationId, t.email),
+]);
+
+/**
+ * Réservation. Statuts : en_attente, confirmee, arrivee (installée), terminee, no_show, annulee.
+ * Les coordonnées sont recopiées sur la réservation (le client peut changer de téléphone).
+ */
+export const reservations = pgTable("reservations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  serviceId: uuid("service_id").references(() => reservationServices.id, { onDelete: "set null" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  day: date("day", { mode: "string" }).notNull(),
+  time: text("time").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  covers: integer("covers").notNull(),
+  status: text("status").notNull().default("confirmee"),
+  source: text("source").notNull().default("telephone"),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  /** Demande du client (anniversaire, chaise haute…). */
+  request: text("request"),
+  /** Note interne, jamais envoyée au client. */
+  internalNote: text("internal_note"),
+  arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelReason: text("cancel_reason"),
+  confirmationSentAt: timestamp("confirmation_sent_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("reservations_day_idx").on(t.organizationId, t.establishmentId, t.day),
+  index("reservations_customer_idx").on(t.customerId),
+  check("reservations_status_ck", sql`${t.status} IN ('en_attente', 'confirmee', 'arrivee', 'terminee', 'no_show', 'annulee')`),
+  check("reservations_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
+  check("reservations_time_ck", sql`${t.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endsAt} > ${t.startsAt}`),
+]);
+
+/**
+ * Tables attribuées à une réservation, sur un créneau [starts_at, ends_at).
+ * Contrainte d'exclusion (migration) : une table ne peut pas être occupée deux fois au même moment
+ * tant que l'attribution n'est pas libérée (annulation, no-show, départ).
+ */
+export const reservationTables = pgTable("reservation_tables", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  reservationId: uuid("reservation_id").notNull().references(() => reservations.id, { onDelete: "cascade" }),
+  tableId: uuid("table_id").notNull().references(() => floorItems.id, { onDelete: "restrict" }),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reservation_tables_res_idx").on(t.reservationId),
+  index("reservation_tables_table_idx").on(t.tableId, t.startsAt),
+  check("reservation_tables_range_ck", sql`${t.endsAt} > ${t.startsAt}`),
+]);
