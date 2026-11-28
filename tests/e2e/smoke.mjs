@@ -3,7 +3,7 @@
  * Usage : BASE_URL=http://localhost:3000 DEMO_PASSWORD=... pnpm test:e2e
  * Utilise Playwright (bibliothèque) ; SCREENSHOTS=dossier pour enregistrer des captures.
  */
-import { chromium } from "playwright";
+import { chromium, devices } from "playwright";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,10 @@ const results = [];
 let e2eSupplier = "";
 const step = async (name, fn) => {
   try { await fn(); results.push(["✓", name]); }
-  catch (e) { results.push(["✗", name, e.message.split("\n")[0]]); }
+  catch (e) {
+    results.push(["✗", name, e.message.split("\n")[0]]);
+    if (SHOTS) for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(SHOTS, `echec-${results.length}.png`), fullPage: true }).catch(() => {});
+  }
 };
 
 const browser = await chromium.launch();
@@ -170,7 +173,8 @@ await step("stocks : brouillon d'inventaire compté puis supprimé", async () =>
   await p.fill("#n-label", "E2E");
   await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
-  await p.locator("tr", { hasText: "Tomates E2E" }).first().locator("input").fill("2,5");
+  await p.fill('[aria-label="Quantité Tomates E2E"]', "2,5");
+  await p.getByText(/1 \/ \d+ produits comptés/).waitFor();
   await p.click("button:has-text('Enregistrer le brouillon')");
   await p.getByText(/enregistré/i).first().waitFor();
   await shot(p, "11-inventaire");
@@ -276,6 +280,57 @@ await step("menus : fiche technique avec coût par portion et food cost exacts",
   await shot(p, "12-fiche-technique");
   await p.goto(BASE + "/menus");
   await p.getByText("Salade E2E").first().waitFor();
+});
+
+await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {
+  const manifest = await owner.page.request.get(BASE + "/manifest.webmanifest");
+  const m = await manifest.json();
+  assert.ok(m.icons.some((i) => i.sizes === "512x512"), "icône 512 px");
+  assert.equal((await owner.page.request.get(BASE + "/brand/apple-touch-icon.png")).status(), 200);
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local");
+  await p.fill("#password", PW);
+  await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.locator('link[rel="apple-touch-icon"]').first().waitFor({ state: "attached" });
+  const tabs = p.getByRole("navigation", { name: "Raccourcis" });
+  await tabs.waitFor();
+  await p.getByText("Installez ALTAIR sur votre iPhone").waitFor();
+  await tabs.getByRole("link", { name: "Inventaire" }).click();
+  await p.waitForURL(/\/stocks\/inventaires$/);
+  await p.fill("#n-label", "E2E téléphone");
+  await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
+  await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
+  await p.fill('[aria-label="Rechercher un produit"]', "Tomates E2E");
+  const plus = p.getByRole("button", { name: "Ajouter 1 — Quantité Tomates E2E" });
+  await plus.click(); await plus.click();
+  assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "2");
+  await p.getByRole("button", { name: "Retirer 1 — Quantité Tomates E2E" }).click();
+  assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "1");
+  await shot(p, "17-inventaire-telephone");
+  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByText(/Brouillon enregistré : 1 article/).waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await p.click("button:has-text('Supprimer ce brouillon')");
+  await p.waitForURL(/\/stocks\/inventaires$/);
+  // Bon de commande au téléphone : boutons − / +, total en bas, pas de défilement horizontal.
+  await p.goto(BASE + "/achats/commandes/nouvelle");
+  await p.selectOption("#o-sup", { label: e2eSupplier });
+  await p.click("button:has-text('Continuer')");
+  await p.waitForURL(/\/achats\/commandes\/[0-9a-f-]{36}$/);
+  await p.fill('[aria-label="Rechercher un produit"]', "Tomates E2E");
+  const add = p.getByRole("button", { name: "Ajouter 1 — Quantité Tomates E2E" });
+  await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await add.click();
+  await p.getByText("12,35 €").first().waitFor(); // 1 × 12,345
+  await shot(p, "18-commande-telephone");
+  const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);
+  await p.click("button:has-text('Supprimer le brouillon')");
+  await ctx.close();
 });
 
 await step("thème clair", async () => {

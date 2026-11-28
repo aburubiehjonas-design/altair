@@ -3,13 +3,15 @@ import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { closeCreditRequestAction, createCreditRequestAction, type CreditState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Stepper } from "@/components/ui/stepper";
 import { D } from "@/lib/finance/decimal";
 import { Money, formatEUR } from "@/lib/finance/money";
 
 const idle: CreditState = { status: "idle", message: null };
 const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
 const fr = (v: string) => v.replace(".", ",");
-const cell = "h-9 text-[13px]";
+const cell = "h-10 text-[13px] lg:h-9";
+const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = { itemId: string | null; label: string; unit: string; category: string; reason: string; quantity: string; unitPriceHt: string; note: string };
 type Line = CreditLineInit & { key: number };
@@ -61,25 +63,27 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
         <div><Label htmlFor="cr-date" required>Date de la demande</Label><Input id="cr-date" type="date" value={head.requestDate} max={defaults.requestDate} onChange={(e) => setHead({ ...head, requestDate: e.target.value })} /></div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="text-[11px] uppercase tracking-wider text-muted"><tr className="[&>th]:pr-2"><th className="py-2 text-left">Produit</th><th className="text-left">Motif</th><th className="text-right">Quantité</th><th className="text-left">Unité</th><th className="text-right">Prix HT</th><th className="whitespace-nowrap text-right">Montant HT</th><th /></tr></thead>
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={l.key} className="border-t border-border/60 align-top">
-                <td className="py-1.5 pr-2"><Input aria-label={`Produit ${i + 1}`} list="cr-items" value={l.label} onChange={(e) => pickLabel(l.key, e.target.value)} className={cell} />
-                  <Input aria-label={`Précision ${i + 1}`} value={l.note} onChange={(e) => update(l.key, { note: e.target.value })} placeholder="Précision (facultatif)" className="mt-1 h-8 text-xs" /></td>
-                <td className="py-1.5 pr-2"><Select aria-label={`Motif ${i + 1}`} value={l.reason} onChange={(e) => update(l.key, { reason: e.target.value })} className={cell}>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></td>
-                <td className="py-1.5 pr-2"><Input aria-label={`Quantité ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} className={`${cell} w-24 text-right`} /></td>
-                <td className="py-1.5 pr-2"><Input aria-label={`Unité ${i + 1}`} value={l.unit} disabled={!!l.itemId} onChange={(e) => update(l.key, { unit: e.target.value })} className={`${cell} w-20`} /></td>
-                <td className="py-1.5 pr-2"><Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="0,00" className={`${cell} w-24 text-right`} /></td>
-                <td className="num py-2 pr-2 text-right">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</td>
-                <td className="py-1.5"><button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-danger"><Trash2 className="h-4 w-4" /></button></td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot><tr className="border-t border-border"><td colSpan={5} className="py-2 text-right font-semibold">Total demandé HT</td><td className="num py-2 text-right font-semibold">{total ? formatEUR(total) : "—"}</td><td /></tr></tfoot>
-        </table>
+      <div className="rounded-xl border border-border">
+        <div className={`${GRID} hidden gap-x-2 border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid`} aria-hidden>
+          <span>Produit</span><span>Motif</span><span>Quantité</span><span>Unité</span><span className="text-right">Prix HT</span><span className="text-right">Montant HT</span><span />
+        </div>
+        <ul className="divide-y divide-border/60">
+          {lines.map((l, i) => (
+            <li key={l.key} className={`${GRID} grid grid-cols-2 items-start gap-x-2 gap-y-2 px-3 py-2.5`}>
+              <div className="col-span-2 lg:col-span-1">
+                <Input aria-label={`Produit ${i + 1}`} list="cr-items" value={l.label} onChange={(e) => pickLabel(l.key, e.target.value)} placeholder="Produit" className={cell} />
+                <Input aria-label={`Précision ${i + 1}`} value={l.note} onChange={(e) => update(l.key, { note: e.target.value })} placeholder="Précision (facultatif)" className="mt-1 h-8 text-xs" />
+              </div>
+              <Select aria-label={`Motif ${i + 1}`} value={l.reason} onChange={(e) => update(l.key, { reason: e.target.value })} className={`${cell} col-span-2 lg:col-span-1`}>{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
+              <Stepper label={`Quantité ${i + 1}`} value={l.quantity} onChange={(v) => update(l.key, { quantity: v })} size="sm" />
+              <Input aria-label={`Unité ${i + 1}`} value={l.unit} disabled={!!l.itemId} onChange={(e) => update(l.key, { unit: e.target.value })} className={`${cell} w-20! justify-self-end lg:justify-self-auto`} />
+              <Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="Prix HT" className={`${cell} w-28! text-right lg:w-full!`} />
+              <p className="num self-center text-right font-medium lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
+              <button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-lg text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"><Trash2 className="h-4 w-4" aria-hidden /><span className="lg:hidden">Retirer la ligne</span></button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-between gap-3 border-t border-border px-3 py-2 font-semibold"><span>Total demandé HT</span><span className="num">{total ? formatEUR(total) : "—"}</span></div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={() => setLines((ls) => [...ls, withKey(blank())])}><Plus className="h-4 w-4" /> Ajouter une ligne</Button>

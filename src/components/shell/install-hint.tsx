@@ -1,0 +1,40 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Share, SquarePlus, X } from "lucide-react";
+
+const KEY = "altair.installation.masquee";
+
+/** Étapes d'installation (aussi affichées sur la page « Mon profil »). */
+export function InstallSteps() {
+  return (
+    <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+      <li>Ouvrez ALTAIR dans <span className="text-fg">Safari</span> sur l&apos;iPhone (pas depuis une autre application).</li>
+      <li>Touchez <span className="inline-flex items-center gap-1 text-fg"><Share className="h-3.5 w-3.5" aria-hidden />Partager</span> en bas de l&apos;écran.</li>
+      <li>Choisissez <span className="inline-flex items-center gap-1 text-fg"><SquarePlus className="h-3.5 w-3.5" aria-hidden />Sur l&apos;écran d&apos;accueil</span>, puis « Ajouter ».</li>
+      <li>ALTAIR s&apos;ouvre ensuite en plein écran depuis son icône, comme une application. Sur Android : menu ⋮ de Chrome, « Installer l&apos;application ».</li>
+    </ol>
+  );
+}
+
+/** Bandeau discret sur iPhone/iPad, tant que le site n'est pas installé et que l'utilisateur ne l'a pas masqué. */
+export function InstallHint() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    let dismissed = false;
+    try { dismissed = window.localStorage.getItem(KEY) === "1"; } catch { /* stockage indisponible */ }
+    setShow(ios && !standalone && !dismissed);
+  }, []);
+  if (!show) return null;
+  const hide = () => { try { window.localStorage.setItem(KEY, "1"); } catch { /* rien */ } setShow(false); };
+  return (
+    <div role="status" className="print:hidden mb-4 flex items-start gap-3 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm lg:hidden">
+      <div className="flex-1">
+        <p className="font-semibold">Installez ALTAIR sur votre iPhone</p>
+        <p className="mt-0.5 text-muted">Touchez <Share className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Partager" /> puis « Sur l&apos;écran d&apos;accueil » : ALTAIR s&apos;ouvrira en plein écran comme une application.</p>
+      </div>
+      <button type="button" onClick={hide} aria-label="Masquer" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"><X className="h-4 w-4" /></button>
+    </div>
+  );
+}

@@ -49,12 +49,14 @@ export function Badge({ tone = "neutral", children, className, title }: { tone?:
 export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
   return <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-medium text-muted">{children}{required && <span className="text-danger" aria-hidden> *</span>}</label>;
 }
-const field = "h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none aria-[invalid=true]:border-danger";
+const field = "h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none aria-[invalid=true]:border-danger";
+/** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
+const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(field, className)} {...props} />;
+  return <input className={cn(field, width(className), className)} {...props} />;
 }
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(field, "pr-8", className)} {...props} />;
+  return <select className={cn(field, width(className), "pr-8", className)} {...props} />;
 }
 export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
   return message ? <p id={id} className="mt-1 text-xs text-danger" role="alert">{message}</p> : null;

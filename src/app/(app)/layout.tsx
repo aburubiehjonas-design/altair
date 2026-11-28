@@ -4,6 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { CURRENT_RELEASE } from "@/lib/releases";
+import { TabBar } from "@/components/shell/tab-bar";
+import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
 import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
@@ -52,9 +54,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         </header>
-        <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
-        <footer className="print:hidden px-4 pb-6 text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
+        <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8"><InstallHint />{children}</main>
+        <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
+      <TabBar />
     </div>
   );
 }

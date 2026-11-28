@@ -1,0 +1,37 @@
+import { D } from "@/lib/finance";
+
+/**
+ * Saisie de quantités et de prix dans les formulaires (virgule française, espaces, symbole €).
+ * Utilisable côté client : uniquement des décimaux exacts (decimal.js), jamais de flottant.
+ */
+export const normNum = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
+export const isNum = (v: string) => /^\d+(\.\d+)?$/.test(normNum(v));
+/** Décimal affiché à la française, sans zéros inutiles (2.5000 → « 2,5 »). */
+export const frNum = (v: string | D) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
+
+/** Ajoute (ou retire) un pas à une saisie ; ne descend jamais sous 0. Une saisie vide décrémentée reste vide. */
+export function stepValue(value: string, delta: string): string {
+  const cur = isNum(value) ? new D(normNum(value)) : null;
+  const d = new D(delta);
+  if (cur === null) return d.gt(0) ? frNum(d) : value;
+  const next = cur.plus(d);
+  return frNum(next.lt(0) ? new D(0) : next);
+}
+
+/** Total en unités de stock d'un comptage « colis + unités » (null si rien n'est saisi ou si une saisie est invalide). */
+export function packTotal(packs: string, units: string, packSize: string | null): D | null {
+  const p = packs.trim(), u = units.trim();
+  if (!p && !u) return null;
+  if ((p && !isNum(p)) || (u && !isNum(u))) return null;
+  const fromPacks = p && packSize ? new D(normNum(p)).times(packSize) : new D(0);
+  return fromPacks.plus(u ? new D(normNum(u)) : 0);
+}
+
+/** Découpe une quantité en colis entiers + reste (pour reprendre un comptage enregistré). */
+export function splitPacks(quantity: string, packSize: string | null): { packs: string; units: string } {
+  if (!packSize) return { packs: "", units: frNum(quantity) };
+  const q = new D(quantity), size = new D(packSize);
+  const packs = q.dividedToIntegerBy(size);
+  const rest = q.minus(packs.times(size));
+  return { packs: packs.isZero() ? "" : frNum(packs), units: rest.isZero() && !packs.isZero() ? "" : frNum(rest) };
+}

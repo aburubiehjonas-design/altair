@@ -4,14 +4,18 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getInventory, lastPrices, listItems } from "@/lib/services/stock";
+import { stockLevels } from "@/lib/services/products";
+import { lateOrders } from "@/lib/services/orders";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { CountForm } from "../../forms";
+import { CountForm, type CountRow } from "./count-form";
 import { deleteDraftAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Inventaire" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
+/** Libellés courts pour les filtres du comptage (sur le modèle Solide / Liquide / Hygiène). */
+const SHORT: Record<string, string> = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Hygiène et entretien" };
 
 export default async function InventoryPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("stock.view");
@@ -21,12 +25,24 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
   const { inv, lines } = data;
   const draft = inv.status === "draft";
   const canManage = hasPermission(s.ctx.role, "stock.manage");
-  let rows: Parameters<typeof CountForm>[0]["rows"] = [];
+  let rows: CountRow[] = [];
+  let late: Awaited<ReturnType<typeof lateOrders>> = [];
   if (draft && canManage) {
     const items = await listItems(s.ctx);
-    const prices = await lastPrices(s.ctx, [inv.establishmentId], inv.countDate, items.map((i) => i.id));
+    const [prices, levels] = await Promise.all([
+      lastPrices(s.ctx, [inv.establishmentId], inv.countDate, items.map((i) => i.id)),
+      stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate }),
+    ]);
+    late = await lateOrders(s.ctx, [inv.establishmentId]);
+    const theo = new Map(levels.map((l) => [l.item.id, l.quantity]));
     const counted = new Map(lines.map((l) => [l.line.itemId, l.line.quantity]));
-    rows = items.map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, categoryLabel: catLabel(i.category), quantity: counted.has(i.id) ? formatQuantity(counted.get(i.id)!) : "", lastPrice: prices.has(i.id) ? `${formatUnitPrice(prices.get(i.id)!.price)} / ${i.unit}` : null }));
+    rows = items.map((i) => ({
+      itemId: i.id, name: i.name, unit: i.unit, category: i.category, categoryLabel: SHORT[i.category] ?? catLabel(i.category),
+      family: i.family, zone: i.storageZone, packLabel: i.packLabel, packSize: i.packSize,
+      quantity: counted.get(i.id) ?? "",
+      theoretical: theo.get(i.id)?.toString() ?? null,
+      lastPrice: prices.has(i.id) ? `${formatUnitPrice(prices.get(i.id)!.price)} / ${i.unit}` : null,
+    }));
   }
   return (
     <>
@@ -35,7 +51,15 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
       {draft && canManage ? (
         <Card>
           <CardTitle hint="Saisissez les quantités réellement présentes ce jour-là.">Comptage</CardTitle>
-          {!rows.length ? <EmptyState title="Aucun article à compter">Les articles viennent des lignes de factures d&apos;achat avec « Suivi prix ». Saisissez d&apos;abord vos factures.</EmptyState> : <CountForm id={inv.id} rows={rows} />}
+          <div className="mb-4 space-y-2">
+            {late.length > 0 && (
+              <Alert tone="warning" title={`${late.length} commande${late.length > 1 ? "s" : ""} en retard de réception`}>
+                Si la marchandise est déjà arrivée, <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">réceptionnez-la</Link> avant de compter, sinon le stock théorique sera faux.
+              </Alert>
+            )}
+            <p className="text-xs text-muted">Comptez de préférence à la fermeture, avant les livraisons du lendemain. Le stock théorique = dernier inventaire validé + achats − pertes.</p>
+          </div>
+          {!rows.length ? <EmptyState title="Aucun produit à compter" action={<Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link>}>Créez vos produits (ou saisissez une facture d&apos;achat) pour pouvoir les compter.</EmptyState> : <CountForm id={inv.id} rows={rows} />}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
             <input type="hidden" name="id" value={inv.id} />
             <Button type="submit" variant="ghost" size="sm">Supprimer ce brouillon</Button>
