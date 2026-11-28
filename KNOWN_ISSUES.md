@@ -46,9 +46,12 @@
 | K-043 | Info | Les documents RH sont générés à la demande et non archivés ; pas encore de signature électronique | Étape 6 (signature électronique, PDF scellé conservé) |
 | K-044 | Info | L'attestation pour France Travail n'est pas produite : elle est transmise par la DSN du cabinet de paie | Hors périmètre (DSN) |
 | K-045 | Info | Le contrat à temps partiel ne détaille pas la répartition des heures par jour : à compléter à la main si nécessaire avant signature | Modèles relus par l'expert-comptable |
-| K-046 | Info | Le lien d'invitation du salarié est à transmettre à la main (copier-coller) : l'envoi par e-mail arrive avec l'étape 6 | Étape 6 (Gmail) |
-| K-047 | Info | Messagerie rafraîchie toutes les 8 à 15 s (pas de temps réel) et sans notification hors de l'application | Notifications e-mail (étape 6), temps réel si besoin |
+| K-046 | Résolu (v0.19.0) | Le lien d'invitation est envoyé par e-mail dès que la boîte Gmail est configurée ; il reste copiable | — |
+| K-047 | Info | Messagerie rafraîchie toutes les 8 à 15 s (pas de temps réel) et sans notification e-mail des nouveaux messages | Notification des messages non lus si besoin |
 | K-048 | Info | Les fichiers des salariés sont stockés dans PostgreSQL (5 Mo maximum) : volume à surveiller, sauvegardés avec la base | Stockage objet si le volume grandit |
 | K-049 | Info | Les avertissements et la fin de période d'essai sont générés à la demande sans registre des sanctions ni contrôle des délais de la procédure disciplinaire (convocation, 2 jours ouvrables, 1 mois) ni du délai de prévenance | Registre et rappels de délais si besoin |
 | K-050 | Info | Le RCS est imprimé avec le SIREN (9 premiers chiffres du SIRET), et les heures mensuelles de l'avenant sont recalculées à partir des heures hebdomadaires plutôt que reprises du modèle | Faire valider par l'expert-comptable |
+| K-051 | Moyen | L'envoi par Gmail (SMTP, mot de passe d'application) n'a pas encore été testé depuis le serveur de production : le bouton « Enregistrer et tester » le confirmera. Google révoque le mot de passe d'application si le mot de passe du compte change | Tester dès la configuration ; recoller un nouveau mot de passe si besoin |
+| K-052 | Info | Signature électronique simple (eIDAS art. 3, Code civil 1366-1367), sans certificat qualifié ni horodatage par un tiers : suffisante pour un contrat de travail, à compléter par un prestataire qualifié en cas de besoin de preuve renforcée | Prestataire qualifié si besoin |
+| K-053 | Info | Les e-mails partent juste après l'action ; en cas d'échec, ils sont retentés au prochain envoi ou au clic sur « Envoyer un e-mail de test » (pas de tâche planifiée) | Tâche planifiée si besoin |
 | K-042 | Info | Le CA par jour provient des ventes importées (date de service) ; un service après minuit est compté sur la date du ticket | Ventes Cashpad par service quand l'export réel sera disponible |

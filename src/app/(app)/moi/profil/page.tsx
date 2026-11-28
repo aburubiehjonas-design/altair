@@ -9,6 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { cancelRequestAction, requestAbsenceAction, updateContactAction } from "../actions";
+import { mySignatures } from "@/lib/services/signatures";
 
 export const metadata: Metadata = { title: "Mon profil" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -30,7 +31,8 @@ export default async function MyProfile() {
       </>
     );
   }
-  const [files, requests] = await Promise.all([myFiles(s.ctx), myAbsenceRequests(s.ctx)]);
+  const [files, requests, signatures] = await Promise.all([myFiles(s.ctx), myAbsenceRequests(s.ctx), mySignatures(s.ctx)]);
+  const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   const e = p.employee, c = p.current;
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "bulletin");
@@ -46,6 +48,19 @@ export default async function MyProfile() {
     <>
       <PageHeader eyebrow="Mon espace" title={`${e.firstName} ${e.lastName}`} description={<>{e.team} · {p.establishmentName}{c ? ` · ${c.position}` : ""}</>}
         actions={<Link href="/profil" className="text-sm text-muted hover:text-fg">Mot de passe et sécurité</Link>} />
+      {toSign.length > 0 && (
+        <Card className="mb-6 border-accent/50">
+          <CardTitle hint="Lisez-les, puis signez avec le code reçu par e-mail">Documents à signer</CardTitle>
+          <ul className="divide-y divide-border">
+            {toSign.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span>{x.title}<span className="block text-xs text-muted">À signer avant le {x.expiresAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span></span>
+                <Link href={`/moi/signer/${x.id}`} className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-strong">Lire et signer</Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint="Votre responsable reçoit la demande et l'accepte ou la refuse">Demander une absence</CardTitle>

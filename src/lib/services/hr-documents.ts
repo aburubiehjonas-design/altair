@@ -219,5 +219,5 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
   const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${t}.pdf`;
   const bytes = await renderPdf(blocks, { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`, author: employer.companyName, footer: `${employer.companyName} · ${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}` });
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "document.generate", entityType: "employee", entityId: e.id, after: { kind, contractId, fileName, ...(kind === "avertissement" ? { warningKind: options.warningKind, rank: options.rank, date: options.date } : {}) } });
-  return { bytes, fileName };
+  return { bytes, fileName, info: { title: `${HR_DOC_LABELS[kind]} · ${e.firstName} ${e.lastName}`, companyName: employer.companyName, representative: employer.representativeName || employer.companyName, establishmentId: e.establishmentId, email: e.email, firstName: e.firstName, lastName: e.lastName } };
 }

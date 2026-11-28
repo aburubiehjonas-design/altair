@@ -11,6 +11,10 @@ import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFiles }
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
+import { cancelSignatureAction, resendSignatureAction, sendForSignatureAction } from "../signature-actions";
+import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures } from "@/lib/services/signatures";
+import { activeMailConfig } from "@/lib/services/mail";
+import { signatureEventLabel } from "@/lib/documents/sign";
 import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabel, contractKindLabel, formatIban } from "@/lib/team/hr";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -25,10 +29,11 @@ const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
 
 const small = "h-8 rounded-md border border-border bg-surface-2 px-2 text-xs";
 /** Saisie au moment de la génération : le PDF s'ouvre dans un nouvel onglet, rien n'est enregistré hormis la trace d'audit. */
-function DocInputForm({ employeeId, kind, contractId, today }: { employeeId: string; kind: string; contractId: string | null; today: string }) {
+function DocInputForm({ employeeId, kind, contractId, today, canSign }: { employeeId: string; kind: string; contractId: string | null; today: string; canSign: boolean }) {
   return (
     <form method="get" action={`/equipe/${employeeId}/document`} target="_blank" className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
       <input type="hidden" name="type" value={kind} />
+      <input type="hidden" name="employeeId" value={employeeId} />
       {contractId && <input type="hidden" name="c" value={contractId} />}
       {kind === "avertissement" && (<>
         <label className="text-[11px] text-muted">Motif<select name="warningKind" className={`${small} block`}>{WARNING_KINDS.map((w) => <option key={w.code} value={w.code}>{w.label}</option>)}</select></label>
@@ -42,6 +47,7 @@ function DocInputForm({ employeeId, kind, contractId, today }: { employeeId: str
         <label className="text-[11px] text-muted">Mois<input type="month" name="month" className={`${small} block`} /></label>
       </>)}
       <button type="submit" className="h-8 rounded-md border border-border px-2.5 text-xs hover:border-accent">Générer le PDF</button>
+      {canSign && <button type="submit" formAction={sendForSignatureAction} formTarget="_self" className="h-8 rounded-md bg-accent px-2.5 text-xs font-medium text-white hover:bg-accent-strong">Envoyer pour signature</button>}
     </form>
   );
 }
@@ -66,6 +72,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const files = tab === "documents" ? await listEmployeeFiles(s.ctx, e.id) : [];
+  const signatures = tab === "documents" ? await listSignatures(s.ctx, e.id) : [];
+  const mailReady = tab === "documents" && canManage && !!(await activeMailConfig(s.ctx.organizationId));
+  const canSign = (kind: string) => mailReady && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
   const access = tab === "informations" ? await employeeAccess(s.ctx, e.id) : null;
   return (
     <>
@@ -180,11 +189,18 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                         </div>
                       )}
                     </div>
-                    {canManage && !d.blocked && !d.missing.length && d.needsInput && <DocInputForm employeeId={e.id} kind={d.kind} contractId={d.contractId} today={today} />}
+                    {canManage && !d.blocked && !d.missing.length && d.needsInput && <DocInputForm employeeId={e.id} kind={d.kind} contractId={d.contractId} today={today} canSign={canSign(d.kind)} />}
                     {canManage && !d.blocked && !d.missing.length && !d.needsInput && (
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <a href={href} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir le PDF</a>
                         <a href={`${href}&dl=1`} className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Télécharger</a>
+                        {canSign(d.kind) && (
+                          <form action={sendForSignatureAction}>
+                            <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="type" value={d.kind} />
+                            {d.contractId && <input type="hidden" name="c" value={d.contractId} />}
+                            <button type="submit" className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-strong">Envoyer pour signature</button>
+                          </form>
+                        )}
                       </div>
                     )}
                   </li>
@@ -192,7 +208,43 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               })}
             </ul>
           )}
-          <p className="mt-4 text-[11px] text-muted">Modèles repris de vos documents, remplis avec la fiche et les mentions employeur : faites-les relire une fois par votre expert-comptable. La signature électronique par e-mail arrive avec la dernière étape.</p>
+          <p className="mt-4 text-[11px] text-muted">Modèles repris de vos documents, remplis avec la fiche et les mentions employeur : faites-les relire une fois par votre expert-comptable.
+            {canManage && !mailReady && <> Pour les faire signer par e-mail, <Link href="/equipe/emails" className="text-accent hover:underline">activez l&apos;envoi d&apos;e-mails</Link>.</>}
+            {canManage && mailReady && !e.email && " Pour les faire signer, renseignez l'e-mail du salarié."}</p>
+        </Card>
+      )}
+
+      {tab === "documents" && (
+        <Card className="mt-6 max-w-3xl" id="signatures">
+          <CardTitle hint="Lien personnel et code à usage unique envoyés par e-mail ; l'exemplaire signé est rangé dans les fichiers du salarié">Signatures électroniques</CardTitle>
+          {sp.signature === "envoyee" && <div className="mb-3"><Alert tone="success" title="Document envoyé pour signature : le salarié a reçu le lien par e-mail." /></div>}
+          {sp.erreur && <div className="mb-3"><Alert tone="danger" title={sp.erreur.slice(0, 300)} /></div>}
+          {signatures.length ? (
+            <ul className="divide-y divide-border">
+              {signatures.map((x) => (
+                <li key={x.id} className="py-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{x.title}</p>
+                      <p className="text-xs text-muted">Envoyé le {x.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} à {x.signerEmail}
+                        {x.signedAt ? ` · signé le ${x.signedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : x.status === "en_attente" ? ` · lien valable jusqu'au ${x.expiresAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : ""}</p>
+                      {x.refusalNote && <p className="text-xs text-danger">Motif du refus : {x.refusalNote}</p>}
+                      {x.status === "en_attente" && x.events.length > 1 && <p className="text-xs text-muted">Dernière étape : {signatureEventLabel(x.events[x.events.length - 1]!.event).toLowerCase()}</p>}
+                    </div>
+                    <Badge tone={x.status === "signe" ? "success" : x.status === "en_attente" ? (x.expiresAt < new Date() ? "danger" : "warning") : "neutral"}>
+                      {x.status === "en_attente" && x.expiresAt < new Date() ? "Lien expiré" : SIGNATURE_STATUS_LABEL[x.status]}</Badge>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-start gap-2">
+                    <a href={`/equipe/signatures/${x.id}`} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">{x.status === "signe" ? "Voir l'exemplaire signé" : "Voir le document envoyé"}</a>
+                    {canManage && x.status === "en_attente" && <>
+                      <ActionForm action={resendSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Renvoyer le lien" pending="Envoi…" className="space-y-1" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent" />
+                      <ActionForm action={cancelSignatureAction} hidden={{ id: x.id, employeeId: e.id }} submit="Annuler" pending="…" className="space-y-1" confirm="Annuler cette demande de signature ?" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:text-fg" />
+                    </>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted">Aucun document envoyé pour signature. Utilisez « Envoyer pour signature » sur un contrat, un avenant ou un courrier ci-dessus.</p>}
         </Card>
       )}
 

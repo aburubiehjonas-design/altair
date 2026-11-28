@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.19.0] — 28/11/2026 — Lot 4, étape 6 : e-mails Gmail et signature électronique
+### Ajouté
+- **Boîte d'envoi Gmail** (`/equipe/emails`) : adresse, nom d'expéditeur, mot de passe d'application Google (16 lettres) chiffré AES-256-GCM (`integration_connections.secret_enc`, jamais réaffiché), test de connexion avec e-mail de test, désactivation (mot de passe effacé), historique des 30 derniers e-mails. Droit `connect.manage`.
+- **File d'e-mails** `email_outbox` : écrite avec l'action, envoyée juste après la réponse (`after()`), 5 essais, erreurs Gmail expliquées en français. `ALTAIR_MAIL_TRANSPORT=log` : aucun envoi réseau (tests, e2e).
+- **Notifications** : lien d'invitation à l'espace salarié, planning publié (horaires de la semaine de chaque salarié ; « Planning modifié » à la republication), demande d'absence (à la direction), réponse (au salarié). Sans NIR, IBAN ni salaire.
+- **Signature électronique simple** (`signature_requests`) des contrats, avenants, avertissements, fin et renouvellement de période d'essai : document figé (SHA-256), lien personnel par e-mail valable 14 jours (`/signer#jeton=…`, seul le SHA-256 est stocké), code à 6 chiffres par e-mail (15 min, 5 codes, 5 essais), saisie du nom et consentement ; signature aussi possible depuis l'espace salarié (`/moi/signer/[id]`). PDF scellé (mention sur chaque page + certificat avec empreinte, IP, appareil, journal), rangé dans les fichiers du salarié et envoyé aux deux parties ; refus motivé ; renvoi d'un nouveau lien ; annulation.
+- Fiche salarié › Documents : « Envoyer pour signature » et suivi des signatures ; espace salarié : « Documents à signer ».
+- Migration `0015_mail_signatures`. Dépendance `nodemailer` 10.4.1 ; `fflate` 0.8.3 (correctif de sécurité).
+### Tests
+- 243 tests unitaires et d'intégration (boîte Gmail, notifications, signature de bout en bout, isolation), 24 scénarios e2e (configuration Gmail, signature d'un contrat sur téléphone, exemplaire scellé).
+
 ## [0.18.0] — 28/11/2026 — Lot 4, étape 4 bis : modèles de documents du porteur
 ### Ajouté
 - **Modèles réécrits** (`src/lib/team/templates.ts`) d'après les 20 documents fournis par le porteur, sans aucune donnée de l'ancienne société : société, établissement, représentant, salarié, poste et rémunération viennent de la fiche et des mentions employeur.

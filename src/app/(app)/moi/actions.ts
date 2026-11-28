@@ -1,4 +1,5 @@
 "use server";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -26,6 +27,7 @@ export async function updateContactAction(_p: FormState, f: FormData): Promise<F
 }
 export async function requestAbsenceAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
+  deliverAfterResponse(s.ctx.organizationId);
   return run(() => requestAbsence(s.ctx, { kind: str(f, "kind"), part: (str(f, "part") || "journee") as "journee", startDate: str(f, "startDate"), endDate: str(f, "endDate"), comment: str(f, "comment") }),
     "Demande envoyée à votre responsable.", "/moi/profil");
 }

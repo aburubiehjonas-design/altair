@@ -1,0 +1,48 @@
+"use server";
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { MailError, deliverOutbox, disconnectMail, saveMailSettings, testMail } from "@/lib/services/mail";
+import type { FormState } from "@/components/ui/action-form";
+
+async function origin() {
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+
+function fail(e: unknown, where: string): FormState {
+  if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+  if (e instanceof MailError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error(`[e-mails] ${where}`, e);
+  return { status: "error", message: "Erreur technique : réessayez dans un instant." };
+}
+
+export async function saveMailAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("connect.manage");
+  try {
+    const r = await saveMailSettings(s.ctx, { address: String(f.get("address") ?? ""), senderName: String(f.get("senderName") ?? ""), appPassword: String(f.get("appPassword") ?? "") }, await origin());
+    revalidatePath("/equipe/emails");
+    return r.ok ? { status: "success", message: "Connexion réussie : un e-mail de test vient d'être envoyé à cette adresse." } : { status: "error", message: `Enregistré, mais le test a échoué : ${r.error}` };
+  } catch (e) { return fail(e, "enregistrement"); }
+}
+
+export async function testMailAction(_p: FormState): Promise<FormState> {
+  const s = await requirePage("connect.manage");
+  try {
+    const r = await testMail(s.ctx);
+    if (r.ok) await deliverOutbox(s.ctx.organizationId);
+    revalidatePath("/equipe/emails");
+    return r.ok ? { status: "success", message: "E-mail de test envoyé. Les e-mails en attente sont partis." } : { status: "error", message: r.error ?? "Échec du test." };
+  } catch (e) { return fail(e, "test"); }
+}
+
+export async function disconnectMailAction(_p: FormState): Promise<FormState> {
+  const s = await requirePage("connect.manage");
+  try {
+    await disconnectMail(s.ctx);
+    revalidatePath("/equipe/emails");
+    return { status: "success", message: "Envoi d'e-mails désactivé, mot de passe effacé." };
+  } catch (e) { return fail(e, "désactivation"); }
+}

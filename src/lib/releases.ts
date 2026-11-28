@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.19.0",
+    date: "2026-11-28",
+    title: "E-mails et signature électronique",
+    highlights: [
+      { text: "Reliez votre boîte Gmail dans Équipe › E-mails et signature : collez le mot de passe d'application Google, ALTAIR s'envoie un e-mail de test.", href: "/equipe/emails" },
+      { text: "Vos salariés reçoivent par e-mail leur lien d'accès, leurs horaires à chaque publication du planning (et « Planning modifié » si vous republiez), et votre réponse à leurs demandes d'absence. Vous recevez chaque demande." },
+      { text: "Faites signer contrats, avenants et courriers à distance : « Envoyer pour signature » sur la fiche. Le salarié lit le document, reçoit un code par e-mail et signe, sur son téléphone ou depuis son espace." },
+      { text: "Le document signé porte un certificat de signature (date, heure, adresse IP, empreinte). Il est rangé sur la fiche du salarié et envoyé à vous deux." },
+    ],
+  },
+  {
     version: "0.18.0",
     date: "2026-11-28",
     title: "Vos modèles de documents, remplis automatiquement",

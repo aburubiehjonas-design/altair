@@ -1,4 +1,5 @@
 "use server";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -72,9 +73,11 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
 export async function publishWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   const publish = str(f, "publish") === "1";
-  try { await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish); } catch (e) { return toError(e); }
+  let emailed = 0;
+  try { ({ emailed } = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish)); } catch (e) { return toError(e); }
+  if (emailed) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/planning");
-  return { status: "success", message: publish ? "Planning publié." : "Planning repassé en brouillon.", fieldErrors: {} };
+  return { status: "success", message: publish ? `Planning publié.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : ""}` : "Planning repassé en brouillon.", fieldErrors: {} };
 }
 
 export async function validateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
