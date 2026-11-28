@@ -92,7 +92,11 @@ details > summary::-webkit-details-marker { display: none; }
 /* Téléphone (étape « téléphone », v0.10) */
 :root { --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
 @media (min-width: 1024px) { :root { --tabbar-h: 0px; } }
-@media print { :root { --tabbar-h: 0px; } }
+/* Impression : toujours sur fond blanc, quel que soit le thème. */
+@media print {
+  :root, :root[data-theme="light"] { --tabbar-h: 0px; --bg: #fff; --surface: #fff; --surface-2: #fff; --surface-3: #eee; --border: #ccc; --border-strong: #999; --text: #000; --text-muted: #333; color-scheme: light; }
+  .sticky { position: static !important; }
+}
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 /* iOS agrandit la page quand un champ a une police < 16 px : on l'évite sur téléphone. */
 @media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; } }

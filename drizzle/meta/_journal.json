@@ -57,6 +57,13 @@
       "when": 1795874222325,
       "tag": "0007_credit_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795876564247,
+      "tag": "0008_recipes_full",
+      "breakpoints": true
     }
   ]
 }

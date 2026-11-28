@@ -3,6 +3,7 @@ import { useActionState, useEffect, useState } from "react";
 import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsAction, type ProductState } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
+import { ALLERGENS } from "@/lib/recipes/allergens";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -10,7 +11,7 @@ const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.messag
 type Opt = { code: string; label: string };
 export type ProductInitial = {
   id?: string; name: string; unit: string; category: string; family: string; storageZone: string; packLabel: string; packSize: string;
-  defaultSupplierId: string; supplierRef: string; catalogPriceHt: string;
+  defaultSupplierId: string; supplierRef: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[];
 };
 
 export function ProductForm({ initial, units, categories, suppliers, families, zones, unitLocked }: {
@@ -43,6 +44,10 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
         <div><Label htmlFor="p-price">Prix catalogue HT / {unit}</Label><Input id="p-price" name="catalogPriceHt" inputMode="decimal" defaultValue={initial.catalogPriceHt} placeholder="0,00" aria-describedby="p-price-hint" />
           <p id="p-price-hint" className="mt-1 text-[11px] text-muted">Utilisé tant qu&apos;aucune facture ne donne un prix réel.</p></div>
       </div>
+      <details className="rounded-lg border border-border px-4 py-3" open={!!(initial.allergens?.length || initial.allergenTraces?.length)}>
+        <summary className="text-sm font-medium">Allergènes <span className="font-normal text-muted">(repris automatiquement dans les fiches techniques)</span></summary>
+        <AllergenPicker contains={initial.allergens ?? []} traces={initial.allergenTraces ?? []} />
+      </details>
       <Button type="submit" disabled={p}>{p ? "Enregistrement…" : initial.id ? "Enregistrer le produit" : "Créer le produit"}</Button>
       <Result s={s} />
     </form>
@@ -116,5 +121,26 @@ export function CancelLossForm({ id }: { id: string }) {
       <Button type="submit" variant="secondary" size="sm" disabled={p}>Confirmer</Button>
       {s.status === "error" && <span className="text-xs text-danger">{s.message}</span>}
     </form>
+  );
+}
+
+/** Cases « contient » / « traces » des 14 allergènes (champs allergens et allergenTraces). */
+function AllergenPicker({ contains, traces }: { contains: string[]; traces: string[] }) {
+  const [c, setC] = useState(contains);
+  const [t, setT] = useState(traces);
+  return (
+    <div className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+      {ALLERGENS.map((a) => (
+        <div key={a.code} className="flex items-center justify-between gap-3 border-b border-border/50 py-1.5 text-sm">
+          <span title={a.hint}>{a.label}</span>
+          <span className="flex items-center gap-4 text-xs text-muted">
+            <label className="flex items-center gap-1.5"><input type="checkbox" name="allergens" value={a.code} className="h-5 w-5" checked={c.includes(a.code)}
+              onChange={(e) => { setC((x) => (e.target.checked ? [...x, a.code] : x.filter((y) => y !== a.code))); if (e.target.checked) setT((x) => x.filter((y) => y !== a.code)); }} aria-label={`${a.label} : contient`} />contient</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" name="allergenTraces" value={a.code} className="h-5 w-5" checked={t.includes(a.code)} disabled={c.includes(a.code)}
+              onChange={(e) => setT((x) => (e.target.checked ? [...x, a.code] : x.filter((y) => y !== a.code)))} aria-label={`${a.label} : traces`} />traces</label>
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }

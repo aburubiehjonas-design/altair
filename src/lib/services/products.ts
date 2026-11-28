@@ -4,6 +4,7 @@
  */
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
+import { normalizeAllergens } from "@/lib/recipes/allergens";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, EXPENSE_CATEGORIES, Money, compatibleUnits, convertQuantity } from "@/lib/finance";
@@ -38,7 +39,9 @@ export const productSchema = z.object({
   defaultSupplierId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Fournisseur invalide"),
   supplierRef: optText(60),
   catalogPriceHt: decimalStr("Prix catalogue", 6),
-});
+  allergens: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
+  allergenTraces: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
+}).transform((d) => ({ ...d, allergenTraces: d.allergenTraces.filter((c) => !d.allergens.includes(c)) }));
 export type ProductInput = z.input<typeof productSchema>;
 
 async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {

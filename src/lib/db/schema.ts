@@ -289,6 +289,9 @@ export const purchaseItems = pgTable("purchase_items", {
   /** Prix catalogue HT par unité de stock, saisi à la main ; utilisé seulement en l'absence de facture. */
   catalogPriceHt: numeric("catalog_price_ht", { precision: 19, scale: 6 }),
   catalogPriceDate: date("catalog_price_date"),
+  /** Allergènes réglementaires (codes de src/lib/recipes/allergens.ts) : contient / peut contenir des traces. */
+  allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+  allergenTraces: text("allergen_traces").array().notNull().default(sql`'{}'::text[]`),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -403,6 +406,16 @@ export const recipes = pgTable("recipes", {
   sellingPriceTtc: money("selling_price_ttc"),
   vatRate: numeric("vat_rate", { precision: 6, scale: 4 }).notNull().default("0.10"),
   method: text("method"),
+  /** Rendement d'une préparation (ex. 2 L de fond) : permet de l'utiliser en sous-recette au poids ou au volume. */
+  yieldQuantity: numeric("yield_quantity", { precision: 19, scale: 4 }),
+  yieldUnit: text("yield_unit"),
+  /** Étapes de fabrication, dans l'ordre. */
+  steps: jsonb("steps").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  /** Marge brute minimum visée (% du prix de vente HT) ; null = valeur par défaut. */
+  targetMarginPct: numeric("target_margin_pct", { precision: 5, scale: 2 }),
+  /** Allergènes ajoutés à la main (en plus de ceux des ingrédients), ex. contamination en cuisine. */
+  allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+  allergenTraces: text("allergen_traces").array().notNull().default(sql`'{}'::text[]`),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -411,6 +424,8 @@ export const recipes = pgTable("recipes", {
   index("recipes_org_idx").on(t.organizationId),
   uniqueIndex("recipes_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("recipes_portions_ck", sql`${t.portions} > 0`),
+  check("recipes_yield_ck", sql`(${t.yieldQuantity} IS NULL AND ${t.yieldUnit} IS NULL) OR (${t.yieldQuantity} > 0 AND ${t.yieldUnit} IS NOT NULL)`),
+  check("recipes_margin_ck", sql`${t.targetMarginPct} IS NULL OR (${t.targetMarginPct} >= 0 AND ${t.targetMarginPct} < 100)`),
 ]);
 
 export const recipeLines = pgTable("recipe_lines", {
@@ -418,12 +433,20 @@ export const recipeLines = pgTable("recipe_lines", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   recipeId: uuid("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
   position: integer("position").notNull(),
-  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
-  /** Quantité brute pour la recette entière, dans l'unité indiquée (convertie vers l'unité d'achat). */
+  /** Soit un produit acheté, soit une autre fiche (sous-recette / préparation de base). */
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "restrict" }),
+  subRecipeId: uuid("sub_recipe_id").references((): AnyPgColumn => recipes.id, { onDelete: "restrict" }),
+  /** Quantité brute pour la recette entière, dans l'unité indiquée (convertie vers l'unité d'achat ou de rendement). */
   quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
   unit: text("unit").notNull(),
   createdAt: createdAt(),
-}, (t) => [index("recipe_lines_recipe_idx").on(t.recipeId), check("recipe_lines_qty_ck", sql`${t.quantity} > 0`)]);
+}, (t) => [
+  index("recipe_lines_recipe_idx").on(t.recipeId),
+  index("recipe_lines_sub_idx").on(t.subRecipeId),
+  check("recipe_lines_qty_ck", sql`${t.quantity} > 0`),
+  check("recipe_lines_source_ck", sql`(${t.itemId} IS NULL) <> (${t.subRecipeId} IS NULL)`),
+  check("recipe_lines_self_ck", sql`${t.subRecipeId} IS NULL OR ${t.subRecipeId} <> ${t.recipeId}`),
+]);
 
 /* ──────────────── Stock en continu et pertes (lot 3 bis, étape 1) ──────────────── */
 

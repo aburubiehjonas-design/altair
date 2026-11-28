@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.11.0",
+    date: "2026-11-28",
+    title: "Recettes complètes",
+    highlights: [
+      { text: "Préparations de base (fond, sauce, pâte…) utilisables comme ingrédient dans d'autres fiches, à la portion ou au poids/volume si vous indiquez leur rendement. Leur coût et leurs allergènes suivent automatiquement.", href: "/menus" },
+      { text: "Les 14 allergènes réglementaires et les traces : à cocher sur chaque fiche produit, repris tout seuls dans les recettes, avec les ajouts de la cuisine." },
+      { text: "Étapes de fabrication numérotées et fiche de fabrication imprimable, recalculée pour le nombre de portions à produire (quantités en g, kg, cl ou L)." },
+      { text: "Part de chaque ingrédient dans le coût, marge brute minimum par fiche (70 % par défaut) et prix de vente conseillé, applicable d'un clic." },
+      { text: "Dupliquer une fiche pour créer une variante en quelques secondes." },
+    ],
+  },
+  {
     version: "0.10.0",
     date: "2026-11-28",
     title: "ALTAIR au téléphone",
