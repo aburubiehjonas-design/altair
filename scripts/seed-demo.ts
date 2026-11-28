@@ -26,6 +26,7 @@ import { mondayOf } from "@/lib/team/planning";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/bank";
+import { createQuote, sendQuote } from "@/lib/services/quotes";
 
 const SLUG = "altair-demo";
 
@@ -198,6 +199,11 @@ async function main() {
   await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "URSSAF (démo)", category: "charges_sociales", direction: "out", amount: "8100", startDate: nextMonthDay(15), recurrence: "monthly" });
   await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "Salaires (démo)", category: "salaires", direction: "out", amount: "21500", startDate: nextMonthDay(28), recurrence: "monthly" });
   await savePlanItem(ctx, null, { establishmentId: brasserie.id, label: "TVA (démo)", category: "impots_tva", direction: "out", amount: "9800", startDate: nextMonthDay(24), recurrence: "monthly" });
+  // Devis fictif envoyé (aucun e-mail : la boîte d'envoi n'est pas configurée dans la démo).
+  const demoQuote = await createQuote(ctx, { establishmentId: brasserie.id, title: "Repas de fin d'année (démo)", eventKind: "seminaire", eventDate: addDays(today, 20), eventTime: "20:00", guests: 30,
+    clientName: "Paul Martin (démo)", clientCompany: "Société Exemple (démo)", clientEmail: "devis.demo@example.com", validUntil: addDays(today, 14), depositPercent: "30",
+    lines: [{ label: "Menu de fête (démo)", description: "Entrée, plat, dessert", quantity: "30", unitPriceTtc: "48", vatRate: "10" }, { label: "Forfait vins (démo)", quantity: "30", unitPriceTtc: "15", vatRate: "20" }] }, today);
+  await sendQuote(ctx, demoQuote.id, "http://localhost", { email: false });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Sortir les poubelles (démo)", frequency: "daily", dueTime: "23:30", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Commande boucher (démo)", frequency: "weekly", weekdays: [1, 4], dueTime: "10:00", category: "commandes" });
