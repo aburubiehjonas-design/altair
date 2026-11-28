@@ -1,0 +1,10 @@
+# À ajouter au Caddyfile existant du serveur (Caddy installé sur l'hôte), puis `caddy reload`.
+# Si Caddy tourne lui-même dans Docker, remplacer 127.0.0.1 par host.docker.internal
+# (et ajouter extra_hosts: ["host.docker.internal:host-gateway"] à son service).
+altair.example.fr {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy 127.0.0.1:3100 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

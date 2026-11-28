@@ -12,13 +12,19 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
 
+MODE=$(grep '^ALTAIR_MODE=' .env | cut -d= -f2- || true)
+COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
+SERVICES="app caddy"
+if [ "$MODE" = "shared" ]; then
+  COMPOSE="docker compose -f docker-compose.prod.yml -f docker-compose.shared.yml --env-file .env"
+  SERVICES="app"   # le reverse proxy existant du serveur gère le HTTPS
+fi
 docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
+$COMPOSE up -d --wait db
 ./backup.sh pre-deploy
 set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
-COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
-$COMPOSE up -d db
 $COMPOSE --profile tools run --rm migrate
-$COMPOSE up -d app caddy
+$COMPOSE up -d $SERVICES
 
 for i in $(seq 1 30); do
   if $COMPOSE exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then

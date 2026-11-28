@@ -39,7 +39,7 @@ sauvegarde, déploiement réussi, retour arrière sur image défectueuse, refus 
 ```bash
 # 1. Préparer le serveur (lire le script avant de l'exécuter)
 bash bootstrap-server.sh
-# 2. Ajouter la clé publique de déploiement GitHub dans /home/deploy/.ssh/authorized_keys
+# 2. Ajouter la clé publique de déploiement GitHub dans /home/altair/.ssh/authorized_keys
 # 3. Créer /opt/altair/.env depuis deploy/.env.production.example (chmod 600), avec un mot de passe généré sur place :
 openssl rand -base64 36 | tr -d '/+='
 ```
@@ -56,8 +56,27 @@ cd /opt/altair
 docker compose -f docker-compose.prod.yml --env-file .env --profile tools run --rm migrate node_modules/.bin/tsx scripts/create-admin.ts
 ```
 
+## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`)
+Serveur existant : OVH VPS-4, 8 vCores, 24 Go de RAM, 200 Go de disque — largement suffisant pour les deux projets.
+
+Principe : **ALTAIR ne touche à rien de ce qui fait tourner Klencio.**
+- Pas de port 80/443 : l'application écoute uniquement sur `127.0.0.1:3100` (configurable `ALTAIR_PORT`), invisible depuis Internet.
+- Le reverse proxy déjà en place pour Klencio (Nginx, Caddy ou Traefik) ajoute un sous-domaine `altair.<domaine>` → `127.0.0.1:3100`
+  (exemples prêts dans `deploy/proxy-examples/`). Le Caddy d'ALTAIR n'est pas démarré.
+- Projet Docker `altair` : conteneurs, réseau privé et volumes préfixés `altair-`, base PostgreSQL dédiée sans port exposé.
+- Limites de ressources : 1 vCPU / 1 Go pour l'app, 1 vCPU / 2 Go pour la base (ajustables dans `.env`).
+- Utilisateur système dédié `altair` et clé SSH dédiée : la clé de déploiement d'ALTAIR n'est pas celle de Klencio.
+  Attention : appartenir au groupe `docker` donne des droits équivalents à root sur le serveur ; la clé doit rester réservée à GitHub Actions.
+- Préparation : `bash bootstrap-server.sh --shared` (ne modifie ni pare-feu, ni SSH, ni paquets ; Docker installé seulement s'il est absent).
+
+Testé localement le 28/11/2026 : déploiement en mode partagé, ports 80/443 non utilisés, application joignable sur 127.0.0.1:3100 uniquement,
+limites mémoire appliquées, sauvegarde avant déploiement.
+
+À connaître avant la mise en place : ce qui gère aujourd'hui le HTTPS de Klencio (Nginx + certbot, Caddy, Traefik, autre), si Klencio
+tourne dans Docker, le système (Debian/Ubuntu et version), le nom de domaine voulu pour ALTAIR, et si le port 3100 est libre (`ss -ltnp`).
+
 ## Sauvegardes
-- Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `deploy`), conservation 14 jours, fichiers chiffrables à copier hors serveur.
+- Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `altair`), conservation 14 jours, fichiers chiffrables à copier hors serveur.
 - Restauration : `gunzip -c backups/<fichier>.sql.gz | docker compose -f docker-compose.prod.yml --env-file .env exec -T db psql -U altair -d altair_prod`
   (sur une base vide ; tester régulièrement sur une copie).
 

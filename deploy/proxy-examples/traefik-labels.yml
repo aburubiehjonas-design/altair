@@ -1,0 +1,16 @@
+# Si Klencio utilise Traefik (Docker) : ajouter ces éléments au service « app » via un fichier
+# docker-compose.traefik.yml supplémentaire, et rattacher l'app au réseau de Traefik.
+# Nom du réseau, de l'entrypoint et du certresolver à adapter à la configuration existante.
+services:
+  app:
+    networks: [internal, traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.altair.rule=Host(`altair.example.fr`)
+      - traefik.http.routers.altair.entrypoints=websecure
+      - traefik.http.routers.altair.tls.certresolver=letsencrypt
+      - traefik.http.services.altair.loadbalancer.server.port=3000
+networks:
+  traefik:
+    external: true

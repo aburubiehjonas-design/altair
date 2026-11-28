@@ -109,13 +109,13 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh \
-            "deploy@${{ secrets.VPS_HOST }}:/opt/altair/"
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh \
+            "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Le jeton passe par l'entrée standard : il n'apparaît ni dans la ligne de commande ni dans les journaux.
-          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "deploy@${{ secrets.VPS_HOST }}" \
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/*.sh && docker login ghcr.io -u '${{ github.actor }}' --password-stdin >/dev/null \
              && /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'; rc=\$?; docker logout ghcr.io >/dev/null; exit \$rc"

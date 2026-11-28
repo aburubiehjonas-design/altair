@@ -15,4 +15,5 @@
 | ADR-011 | 27/11/2026 | Composants UI écrits à la main (style shadcn) plutôt que la CLI shadcn | Peu de composants nécessaires, pas de génération réseau | Oui |
 | ADR-013 | 28/11/2026 | VPS OVH unique : Docker Compose + Caddy + PostgreSQL conteneurisé | Choix du porteur ; simple, HTTPS automatique, hébergement France | Oui |
 | ADR-014 | 28/11/2026 | Déploiement continu par GitHub Actions → GHCR → SSH, avec sauvegarde et retour arrière automatiques | Mise à jour sans action manuelle, sûre | Oui |
+| ADR-015 | 28/11/2026 | Cohabitation possible avec Klencio sur le même VPS, derrière son reverse proxy, ressources limitées | Serveur existant largement dimensionné | Oui |
 | ADR-012 | 27/11/2026 | pnpm | npm 10.9 échoue à résoudre l'arbre (bug arborist) | Oui |

@@ -1,0 +1,18 @@
+# Variante « VPS partagé » (ex. serveur hébergeant déjà Klencio).
+# S'ajoute à docker-compose.prod.yml : ALTAIR n'occupe NI le port 80 NI le 443.
+# Le reverse proxy déjà présent sur le serveur (Nginx, Caddy, Traefik…) transmet
+# le sous-domaine ALTAIR vers 127.0.0.1:${ALTAIR_PORT} (exemples dans deploy/proxy-examples/).
+# Activation : ALTAIR_MODE=shared dans /opt/altair/.env.
+services:
+  caddy:
+    profiles: [standalone-proxy]   # jamais démarré en mode partagé
+
+  app:
+    ports:
+      - "127.0.0.1:${ALTAIR_PORT:-3100}:3000"   # boucle locale uniquement, invisible depuis Internet
+    mem_limit: ${ALTAIR_APP_MEM:-1g}
+    cpus: ${ALTAIR_APP_CPUS:-1.0}
+
+  db:
+    mem_limit: ${ALTAIR_DB_MEM:-2g}
+    cpus: ${ALTAIR_DB_CPUS:-1.0}

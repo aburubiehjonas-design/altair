@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.2.1] — 28/11/2026
+### Ajouté
+- Variante de déploiement « VPS partagé » (`ALTAIR_MODE=shared`) pour cohabiter avec Klencio derrière son reverse proxy ; exemples Nginx, Caddy, Traefik.
+### Corrigé
+- Premier déploiement : la base est démarrée avant la sauvegarde préalable.
+- Utilisateur système dédié `altair` (au lieu de `deploy`) pour ne pas interférer avec un utilisateur existant.
+
 ## [0.2.0] — 28/11/2026 — Préparation de la mise en production (VPS OVH)
 ### Ajouté
 - Dockerfile multi-étapes (cibles `app` autonome et `tools`), sonde `/api/health`.
