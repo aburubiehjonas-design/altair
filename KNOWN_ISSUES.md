@@ -20,6 +20,9 @@
 | K-016 | Info | Actions GitHub sur Node 20 (déprécié) | T-015 |
 | K-017 | Moyenne | La 2FA reste facultative (bandeau d'alerte) : pas encore imposée par rôle | Rendre obligatoire pour propriétaire/administrateur une fois activée par le porteur |
 | K-018 | Info | Perte de `ALTAIR_ENCRYPTION_KEY` = secrets 2FA illisibles | RUNBOOK ; sauvegarde de la clé avec T-012 |
-| K-019 | Moyenne | Achats comptés à la date de facture : sans variation de stock, le food cost d'une période reflète les achats, pas la consommation | Lot 3 (inventaires) |
+| K-019 | Moyenne | Le résultat estimé compte les achats à la date de facture ; la consommation réelle entre deux inventaires est calculée sur la page Stocks mais n'alimente pas encore le résultat | Comparer avec la page Stocks ; intégration au résultat à faire |
 | K-020 | Moyenne | Double comptage possible si des achats alimentaires/boissons sont saisis à la fois en factures (Achats) et en charges (Charges) | Avertissement sur la page Charges ; saisir les achats uniquement dans Achats |
 | K-021 | Info | Factures d'achat saisies à la main : pas encore d'OCR ni de rapprochement Pennylane | Lots 7–8 |
+| K-022 | Info | Coût des fiches techniques au dernier prix d'achat, tous établissements confondus (pas de prix moyen pondéré ni de prix par établissement) | ADR-024 |
+| K-023 | Info | Pas encore de stock théorique (ventes × fiches), de DLC, de sous-recettes ni de menu engineering | Suite du lot 3 après import des ventes par plat |
+| K-024 | Info | Seuls les articles suivis dans les factures d'achat (case « Suivi prix ») peuvent être inventoriés ou utilisés en fiche | Cocher « Suivi prix » à la saisie |

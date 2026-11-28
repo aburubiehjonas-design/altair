@@ -7,3 +7,4 @@ export * from "./period";
 export * from "./operating-result";
 export * from "./purchase";
 export * from "./format";
+export * from "./stock";

@@ -16,7 +16,8 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Banque | 12 | 2 | Non commencé | Dépend de Pennylane |
 | Achats | 14 | 3 | Partiel | Factures et avoirs fournisseurs (lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée), synthèse par fournisseur/catégorie, historique et alertes de prix, intégration au résultat estimé. À venir : bons de commande, réception, OCR, Negotiator |
 | Fournisseurs | 14 | 3 | Partiel | Fiches, délais de paiement, archivage, historique des pièces. À venir : catalogues, contrats |
-| Stocks, Menus | 15–16 | 3 | Non commencé | Lot 3 |
+| Stocks | 15 | 3 | Partiel | Inventaires valorisés au dernier prix, figés à la validation, consommation réelle par catégorie. À venir : stock théorique, DLC, pertes |
+| Menus | 16 | 3 | Partiel | Fiches techniques, coût par portion, food cost, coefficient, marge. À venir : sous-recettes, allergènes structurés, menu engineering |
 | RH, Planning, Pointeuse | 17–19 | 4 | Non commencé | |
 | HACCP, Tâches, Maintenance | 20–22 | 5 | Non commencé | |
 | Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | Non commencé | |

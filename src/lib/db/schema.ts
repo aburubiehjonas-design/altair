@@ -326,3 +326,71 @@ export const purchaseInvoiceLines = pgTable("purchase_invoice_lines", {
   check("purchase_lines_qty_ck", sql`${t.quantity} > 0`),
   check("purchase_lines_price_ck", sql`${t.unitPriceHt} >= 0`),
 ]);
+
+/* ──────────────── Stocks et fiches techniques (Phase 3, lot 3) ──────────────── */
+
+/** Inventaire physique daté d'un établissement. Brouillon modifiable, puis validé (figé). */
+export const inventories = pgTable("inventories", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  countDate: date("count_date").notNull(),
+  label: text("label"),
+  status: text("status").notNull().default("draft"),
+  totalValue: money("total_value"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  validatedBy: uuid("validated_by").references(() => users.id),
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("inventories_est_idx").on(t.organizationId, t.establishmentId, t.countDate),
+  check("inventories_status_ck", sql`${t.status} IN ('draft', 'validated')`),
+  uniqueIndex("inventories_validated_day_uq").on(t.establishmentId, t.countDate).where(sql`${t.status} = 'validated'`),
+]);
+
+export const inventoryLines = pgTable("inventory_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  inventoryId: uuid("inventory_id").notNull().references(() => inventories.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  /** Coût unitaire HT retenu à la validation (dernier prix d'achat à la date d'inventaire). Null = prix inconnu. */
+  unitCost: numeric("unit_cost", { precision: 19, scale: 6 }),
+  value: money("value"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("inventory_lines_item_uq").on(t.inventoryId, t.itemId),
+  check("inventory_lines_qty_ck", sql`${t.quantity} >= 0`),
+]);
+
+/** Fiche technique : recette d'un plat ou d'une boisson vendue. */
+export const recipes = pgTable("recipes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  course: text("course").notNull().default("plat"),
+  portions: numeric("portions", { precision: 10, scale: 2 }).notNull().default("1"),
+  sellingPriceTtc: money("selling_price_ttc"),
+  vatRate: numeric("vat_rate", { precision: 6, scale: 4 }).notNull().default("0.10"),
+  method: text("method"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("recipes_org_idx").on(t.organizationId),
+  uniqueIndex("recipes_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+  check("recipes_portions_ck", sql`${t.portions} > 0`),
+]);
+
+export const recipeLines = pgTable("recipe_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  recipeId: uuid("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  /** Quantité brute pour la recette entière, dans l'unité indiquée (convertie vers l'unité d'achat). */
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unit: text("unit").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("recipe_lines_recipe_idx").on(t.recipeId), check("recipe_lines_qty_ck", sql`${t.quantity} > 0`)]);
