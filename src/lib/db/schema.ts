@@ -718,3 +718,57 @@ export const employeeContracts = pgTable("employee_contracts", {
   check("employee_contracts_rate_ck", sql`(${t.hourlyRateGross} IS NULL OR ${t.hourlyRateGross} >= 0) AND (${t.monthlyGross} IS NULL OR ${t.monthlyGross} >= 0)`),
   check("employee_contracts_meal_ck", sql`${t.mealBenefit} IS NULL OR ${t.mealBenefit} IN ('nature', 'indemnite', 'aucun')`),
 ]);
+
+/** Shift planifié (lot 4, étape 2). Fin < début = le service finit après minuit. Sans salarié = shift à pourvoir. */
+export const shifts = pgTable("shifts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "cascade" }),
+  team: text("team").notNull(),
+  date: date("date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  breakMinutes: integer("break_minutes").notNull().default(0),
+  /** Étiquette libre : Matin, Fermeture, Coupure… */
+  tag: text("tag"),
+  note: text("note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shifts_est_date_idx").on(t.establishmentId, t.date),
+  index("shifts_emp_date_idx").on(t.employeeId, t.date),
+  check("shifts_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
+  check("shifts_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
+]);
+
+/** Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). */
+export const planningAbsences = pgTable("planning_absences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  kind: text("kind").notNull(),
+  /** journee, matin, apres_midi */
+  part: text("part").notNull().default("journee"),
+  note: text("note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("planning_absences_uq").on(t.employeeId, t.date, t.part),
+  check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
+]);
+
+/** Publication d'une semaine de planning par établissement (semaine = lundi). */
+export const planningWeeks = pgTable("planning_weeks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  weekStart: date("week_start").notNull(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  publishedBy: uuid("published_by").references(() => users.id),
+  /** Modifié depuis la dernière publication. */
+  changedAt: timestamp("changed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("planning_weeks_uq").on(t.establishmentId, t.weekStart)]);

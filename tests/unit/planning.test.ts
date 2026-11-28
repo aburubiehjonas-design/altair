@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { D } from "@/lib/finance";
+import { checkEmployeeWeek, fmtHours, grossCost, hourlyRate, mondayOf, span, weekDates, workedMinutes, type PlannedShift } from "@/lib/team/planning";
+
+const sh = (date: string, startTime: string, endTime: string, breakMinutes = 0, id = `${date}${startTime}`): PlannedShift => ({ id, employeeId: "e", team: "Salle", date, startTime, endTime, breakMinutes });
+const MON = "2026-11-23";
+
+describe("planning", () => {
+  it("durées, minuit, semaines", () => {
+    expect(span({ startTime: "18:00", endTime: "01:30" })).toEqual({ start: 1080, end: 1530 });
+    expect(workedMinutes(sh(MON, "11:00", "22:00", 60))).toBe(600);
+    expect(fmtHours(450)).toBe("7h30");
+    expect(fmtHours(-60)).toBe("−1h");
+    expect(mondayOf("2026-11-29")).toBe(MON);
+    expect(mondayOf(MON)).toBe(MON);
+    expect(weekDates(MON)[6]).toBe("2026-11-29");
+  });
+
+  it("alerte 48 h, journée trop longue, repos de 11 h, chevauchement, 2 jours de repos", () => {
+    const week = weekDates(MON).slice(0, 5).map((d) => sh(d, "10:00", "23:30", 60)); // 12h30 × 5 = 62h30, repos 10h30
+    const a = checkEmployeeWeek("e", "Salle", MON, week, []);
+    expect(a.some((x) => x.message.includes("48 h maximum"))).toBe(true);
+    expect(a.filter((x) => x.message.includes("11h30 maximum par jour"))).toHaveLength(5);
+    expect(a.filter((x) => x.message.startsWith("Repos de 10h30 avant"))).toHaveLength(4);
+    const late = checkEmployeeWeek("e", "Salle", MON, [sh("2026-11-22", "18:00", "02:00"), sh(MON, "10:00", "15:00")], []);
+    expect(late.map((x) => x.message)).toContain("Repos de 8h avant le 23/11 : 11 h minimum");
+    const overlap = checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "15:00"), sh(MON, "14:00", "18:00")], []);
+    expect(overlap[0]!.message).toMatch(/chevauchent/);
+    const split = checkEmployeeWeek("e", "Cuisine", MON, [sh(MON, "10:00", "14:30"), sh(MON, "18:30", "23:00")], []);
+    expect(split).toEqual([]);
+    const six = weekDates(MON).slice(0, 6).map((d) => sh(d, "11:00", "15:00"));
+    expect(checkEmployeeWeek("e", "Salle", MON, six, []).map((x) => x.level)).toEqual(["warning"]);
+    expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "11:00", "15:00")], [{ employeeId: "e", date: MON, kind: "conge_paye", part: "journee" }])[0]!.message).toMatch(/Congé payé/);
+  });
+
+  it("taux horaire et coût brut sans flottant", () => {
+    expect(hourlyRate({ hourlyRateGross: "12.5", monthlyGross: null, weeklyHours: "39" })!.toString()).toBe("12.5");
+    expect(hourlyRate({ hourlyRateGross: null, monthlyGross: "1801.80", weeklyHours: "35" })!.toDecimalPlaces(4).toString()).toBe("11.88");
+    expect(hourlyRate({ hourlyRateGross: null, monthlyGross: null, weeklyHours: "35" })).toBeNull();
+    expect(grossCost(450, new D("12.5")).toFixed(2)).toBe("93.75");
+  });
+});

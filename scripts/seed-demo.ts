@@ -13,6 +13,8 @@ import { createCompany, createEstablishment, createHolding } from "@/lib/service
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
 import { createEmployee } from "@/lib/services/team";
+import { createShift, setAbsence } from "@/lib/services/planning";
+import { mondayOf } from "@/lib/team/planning";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 
@@ -101,11 +103,21 @@ async function main() {
     { est: brasserie, team: "Salle", firstName: "Noa", birthName: "Modèle", position: "Serveur", kind: "extra", level: "I", hours: "8", rate: "12,10" },
     { est: cafe, team: "Salle", firstName: "Lou", birthName: "Essai", position: "Barista", kind: "cdi", level: "II", hours: "24", rate: "12,60" },
   ] as const;
+  const monday = mondayOf(today);
   for (const p of staff) {
     const start = addDays(today, -200);
-    await createEmployee(ctx, { establishmentId: p.est.id, team: p.team, firstName: p.firstName, birthName: p.birthName, email: `${p.firstName.toLowerCase()}.demo@exemple.invalid`,
+    const emp = await createEmployee(ctx, { establishmentId: p.est.id, team: p.team, firstName: p.firstName, birthName: p.birthName, email: `${p.firstName.toLowerCase()}.demo@exemple.invalid`,
       contract: { kind: p.kind, startDate: p.kind === "extra" ? addDays(today, -3) : start, endDate: p.kind === "cdd" ? addDays(today, 60) : p.kind === "extra" ? addDays(today, -3) : null,
         cddReason: p.kind === "cdd" ? "accroissement" : p.kind === "extra" ? "usage" : null, position: p.position, level: p.level, step: "1", weeklyHours: p.hours, hourlyRateGross: p.rate } });
+    if (p.kind !== "cdi") continue;
+    // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi.
+    for (let i = 1; i <= 5; i++) {
+      const evening = p.team === "Salle" ? { startTime: "11:00", endTime: "15:00" } : { startTime: "09:30", endTime: "14:30" };
+      await createShift(ctx, { establishmentId: p.est.id, employeeId: emp.id, date: addDays(monday, i), ...evening, tag: "Matin" });
+      await createShift(ctx, { establishmentId: p.est.id, employeeId: emp.id, date: addDays(monday, i), startTime: "18:30", endTime: "23:00", tag: "Fermeture" });
+    }
+    await setAbsence(ctx, { employeeId: emp.id, date: monday, kind: "repos_hebdo" });
+    await setAbsence(ctx, { employeeId: emp.id, date: addDays(monday, 6), kind: "repos_hebdo" });
   }
 
   console.log("\nOrganisation de démonstration créée (données fictives isolées).");

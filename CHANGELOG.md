@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.14.0] — 28/11/2026 — Lot 4, étape 2 : planning
+### Ajouté
+- **Planning** (`/planning`, module « Planning » passé en partiel) : grille semaine par équipe avec ligne « À pourvoir », vue jour en frise (6 h → 2 h), navigation par semaine, panneau d'édition par paramètres d'URL.
+- Tables `shifts` (fin avant début = après minuit, pause, étiquette, shift sans salarié), `planning_absences` (repos, congés, absences ; journée ou demi-journée) et `planning_weeks` (publication, « modifié depuis publication »). Migration `0011_planning`.
+- Règles pures `src/lib/team/planning.ts` : durées, semaines, contrôles HCR (48 h/semaine, 11 h par jour en cuisine et 11 h 30 sinon, 11 h de repos entre deux journées hors coupure, 2 jours de repos, chevauchement, shift sur absence), taux horaire (taux ou mensuel / (h × 52 / 12)) et coût brut estimé en décimal.
+- Service `src/lib/services/planning.ts` : création/modification/suppression de shift, absences sur période, duplication de semaine avec conflits ignorés, publication, « qui travaille ».
+- Démo : semaine type pour les salariés fictifs en CDI.
+### Tests
+- 197 tests unitaires et d'intégration, 21 scénarios e2e (shift, alertes HCR, repos, publication, vue jour).
+
 ## [0.13.0] — 28/11/2026 — Lot 4, étape 1 : équipe
 ### Ajouté
 - **Fiches salariés** (`/equipe`, `/equipe/nouveau`, `/equipe/[id]`) : affectation établissement + équipe, identité et situation, titre de séjour, coordonnées, BIC et titulaire, santé (RQTH, suivi renforcé, visite médicale), contact d'urgence, notes. Matricule automatique par organisation (verrou consultatif).

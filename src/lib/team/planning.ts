@@ -1,0 +1,109 @@
+/**
+ * Règles de planning (pures, testées) : durées, semaines, contrôles HCR.
+ * Les heures sont manipulées en minutes entières ; les montants (coût estimé) en décimal.
+ * Repères HCR (IDCC 1979, avenant n° 2 du 5 février 2007, art. 21) : 48 h maximum sur une semaine,
+ * 11 h par jour en cuisine et 11 h 30 pour le reste du personnel, 11 h de repos consécutives entre deux journées,
+ * deux jours de repos par semaine. Ce sont des alertes d'aide : la décision reste à l'employeur.
+ */
+import { D } from "@/lib/finance";
+
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** Début et fin en minutes depuis minuit du jour du shift ; fin ≤ début = lendemain. */
+export function span(s: { startTime: string; endTime: string }) {
+  const a = toMinutes(s.startTime);
+  let b = toMinutes(s.endTime);
+  if (b <= a) b += 1440;
+  return { start: a, end: b };
+}
+export const workedMinutes = (s: { startTime: string; endTime: string; breakMinutes: number }) => {
+  const { start, end } = span(s);
+  return Math.max(0, end - start - s.breakMinutes);
+};
+export const fmtHours = (min: number) => {
+  const sign = min < 0 ? "−" : "";
+  const m = Math.abs(min);
+  return `${sign}${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
+};
+
+const dayMs = 86_400_000;
+export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().slice(0, 10);
+/** Lundi de la semaine de `iso`. */
+export const mondayOf = (iso: string) => {
+  const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return addDays(iso, -((dow + 6) % 7));
+};
+export const weekDates = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+export const DAY_LABELS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
+export const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+export const SHIFT_TAGS = ["Matin", "Midi", "Soir", "Fermeture", "Coupure", "Ouverture"] as const;
+
+export const ABSENCE_KINDS = [
+  { code: "repos_hebdo", label: "Repos hebdomadaire", short: "Repos" },
+  { code: "conge_paye", label: "Congé payé", short: "CP" },
+  { code: "maladie", label: "Arrêt maladie", short: "Maladie" },
+  { code: "evenement_familial", label: "Évènement familial", short: "Év. familial" },
+  { code: "sans_solde", label: "Congé sans solde", short: "Sans solde" },
+  { code: "indisponibilite", label: "Indisponibilité", short: "Indispo" },
+  { code: "recuperation", label: "Repos compensateur", short: "Récup" },
+  { code: "ferie", label: "Jour férié chômé", short: "Férié" },
+  { code: "formation", label: "Formation", short: "Formation" },
+] as const;
+export type AbsenceKind = (typeof ABSENCE_KINDS)[number]["code"];
+export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
+export const absenceShort = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k;
+export const ABSENCE_PARTS = [{ code: "journee", label: "Toute la journée" }, { code: "matin", label: "Matin" }, { code: "apres_midi", label: "Après-midi" }] as const;
+
+export const HCR_WEEKLY_MAX_MIN = 48 * 60;
+export const HCR_DAILY_REST_MIN = 11 * 60;
+export const dailyMaxMinutes = (team: string) => (/cuisine|kitchen|plonge/i.test(team) ? 11 * 60 : 11 * 60 + 30);
+
+export interface PlannedShift { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number }
+export interface PlannedAbsence { employeeId: string; date: string; kind: string; part: string }
+export interface ComplianceAlert { employeeId: string; date: string | null; level: "danger" | "warning"; message: string }
+
+/**
+ * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
+ */
+export function checkEmployeeWeek(employeeId: string, team: string, monday: string, shifts: PlannedShift[], absences: PlannedAbsence[]): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
+  const days = weekDates(monday);
+  const own = shifts.filter((s) => s.employeeId === employeeId)
+    .map((s) => { const sp = span(s); const base = (Date.parse(`${s.date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000; return { s, start: base + sp.start, end: base + sp.end }; })
+    .sort((a, b) => a.start - b.start);
+  const inWeek = own.filter((x) => days.includes(x.s.date));
+  const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
+  if (total > HCR_WEEKLY_MAX_MIN) out.push({ employeeId, date: null, level: "danger", message: `${fmtHours(total)} planifiées : 48 h maximum par semaine` });
+  const max = dailyMaxMinutes(team);
+  for (const d of days) {
+    const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
+    if (m > max) out.push({ employeeId, date: d, level: "danger", message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour` });
+  }
+  for (let i = 1; i < own.length; i++) {
+    const prev = own[i - 1]!, cur = own[i]!;
+    if (!days.includes(cur.s.date)) continue;
+    if (cur.start < prev.end) { out.push({ employeeId, date: cur.s.date, level: "danger", message: `Deux shifts se chevauchent le ${shortDate(cur.s.date)}` }); continue; }
+    // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
+    if (cur.s.date !== prev.s.date && cur.start - prev.end < HCR_DAILY_REST_MIN)
+      out.push({ employeeId, date: cur.s.date, level: "danger", message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : 11 h minimum` });
+  }
+  if (inWeek.length) {
+    const worked = new Set(inWeek.map((x) => x.s.date));
+    if (7 - worked.size < 2) out.push({ employeeId, date: null, level: "warning", message: `${7 - worked.size} jour de repos dans la semaine : 2 prévus par la convention HCR` });
+  }
+  for (const a of absences.filter((x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date))) {
+    if (inWeek.some((x) => x.s.date === a.date)) out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}` });
+  }
+  return out;
+}
+
+/** Taux horaire brut du contrat : taux saisi, sinon salaire mensuel / (durée hebdomadaire × 52 / 12). Null si inconnu. */
+export function hourlyRate(c: { hourlyRateGross: string | null; monthlyGross: string | null; weeklyHours: string | null } | null): D | null {
+  if (!c) return null;
+  if (c.hourlyRateGross) return new D(c.hourlyRateGross);
+  if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0)) return new D(c.monthlyGross).div(new D(c.weeklyHours).times(52).div(12));
+  return null;
+}
+/** Coût brut estimé (hors charges patronales) d'un nombre de minutes. */
+export const grossCost = (minutes: number, rate: D) => rate.times(minutes).div(60).toDecimalPlaces(2, D.ROUND_HALF_UP);
