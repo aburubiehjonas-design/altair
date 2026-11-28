@@ -19,3 +19,6 @@
 | ADR-012 | 27/11/2026 | pnpm | npm 10.9 échoue à résoudre l'arbre (bug arborist) | Oui |
 | ADR-016 | 28/11/2026 | Serveur partagé : Docker rootless pour l'utilisateur `altair` (pas de démon système, pas de groupe docker), Nginx de Klencio en frontal | Règles de Klencio : pare-feu inchangé, aucun accès à ses fichiers, ports 80/443 à Nginx | Oui |
 | ADR-017 | 28/11/2026 | Premier compte créé par une page `/installation` protégée par un jeton généré sur le serveur | Aucune commande à saisir par le porteur ; aucun secret dans une conversation | Oui |
+| ADR-018 | 28/11/2026 | TOTP implémenté localement (node:crypto, testé sur les vecteurs RFC 4226/6238), secret chiffré AES-256-GCM avec une clé d'environnement générée sur le serveur | Aucune dépendance ni service externe ; KMS à envisager pour la commercialisation | Oui |
+| ADR-019 | 28/11/2026 | Limitation de débit stockée dans PostgreSQL (table `auth_throttle`) plutôt que Redis | Instance unique ; pas de nouveau service à exploiter | Oui (Redis si plusieurs instances) |
+| ADR-020 | 28/11/2026 | CSP : nonce + `strict-dynamic` pour les scripts, styles en ligne autorisés | Les attributs `style` de React sont nécessaires ; le risque majeur (exécution de script) est couvert | Oui |

@@ -3,7 +3,7 @@
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Recherche, architecture, spécifications, vérification des API | **Largement fait** — API Pennylane/Cashpad documentées mais non vérifiées avec les accès réels |
-| 1 | Infrastructure, base, authentification, permissions, multi-sociétés, design system, navigation | **Fait en grande partie** — restent 2FA, invitations, RLS, CSP, CI |
+| 1 | Infrastructure, base, authentification, permissions, multi-sociétés, design system, navigation | **Fait en grande partie** — 2FA, CSP et limitation de débit faites (v0.4.0) ; restent invitations, rôles dans l'interface, RLS |
 | 2 | Moteur financier, Cashpad, Pennylane, imports, rapprochements | **Commencée** — moteur + import CSV + résultat estimé faits |
 | 3 | Achats, fournisseurs, stocks, fiches techniques | À faire |
 | 4 | RH, planning, pointeuse | À faire |
@@ -17,7 +17,8 @@
 
 ## Prochaines étapes recommandées (ordre)
 1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
-2. Clôture Phase 1 : TOTP, invitations et réinitialisation de mot de passe, gestion des rôles dans l'interface, RLS, CSP, limitation de débit.
-3. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.
-4. Vérifier l'accès API Pennylane du pilote (jeton créé par le porteur dans Pennylane, stocké dans `.env.local`) → connecteur lecture seule : comptes bancaires, transactions, factures fournisseurs.
-5. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs.
+2. ✓ Lot 1 « sécurité du compte » (v0.4.0) : profil, mot de passe, 2FA, CSP, limitation de débit. Reste de la Phase 1 : invitations, rôles dans l'interface, RLS.
+3. Plan par lots validé avec le porteur le 28/11 : 2) achats et fournisseurs, 3) stocks et fiches techniques, 4) équipe et planning, 5) HACCP/tâches/maintenance, 6) réservations/plan de salle/clientèle, 7) banque et trésorerie puis Pennylane, 8) documents/devis/rapports, puis marketing et IA.
+4. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.
+5. Vérifier l'accès API Pennylane du pilote (jeton créé par le porteur dans Pennylane, stocké dans `.env.local`) → connecteur lecture seule : comptes bancaires, transactions, factures fournisseurs.
+6. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs.

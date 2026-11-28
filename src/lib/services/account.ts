@@ -1,0 +1,193 @@
+/**
+ * Sécurité du compte de l'utilisateur connecté : mot de passe, double authentification (TOTP),
+ * codes de secours. Ces actions portent sur le propre compte de l'utilisateur : aucune permission
+ * d'organisation n'est requise, mais chaque action sensible redemande le mot de passe actuel
+ * et est inscrite au journal d'audit.
+ */
+import { randomBytes } from "node:crypto";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { open, seal } from "@/lib/auth/secret-box";
+import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
+import { writeAudit } from "./audit";
+import {
+  MFA_MAX_ATTEMPTS, createSession, hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy, verifyPassword,
+} from "./auth";
+
+type Meta = { ip: string | null; userAgent: string | null };
+export const RECOVERY_CODE_COUNT = 10;
+
+export class AccountError extends Error {}
+
+async function loadUser(userId: string, dbx: DB) {
+  const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!u || u.disabledAt) throw new AccountError("Compte introuvable ou désactivé.");
+  return u;
+}
+
+async function requireCurrentPassword(user: { passwordHash: string }, password: string) {
+  if (!(await verifyPassword(user.passwordHash, password))) throw new AccountError("Mot de passe actuel incorrect.");
+}
+
+export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
+  const u = await loadUser(userId, dbx);
+  const remaining = await dbx.select({ id: schema.recoveryCodes.id }).from(schema.recoveryCodes)
+    .where(and(eq(schema.recoveryCodes.userId, userId), isNull(schema.recoveryCodes.usedAt)));
+  const sessions = await dbx.select({ id: schema.sessions.id, createdAt: schema.sessions.createdAt, ip: schema.sessions.ip, userAgent: schema.sessions.userAgent })
+    .from(schema.sessions).where(and(eq(schema.sessions.userId, userId), gt(schema.sessions.expiresAt, new Date())));
+  return {
+    email: u.email, displayName: u.displayName,
+    totpEnabledAt: u.totpEnabledAt, totpPending: !!u.totpSecretEnc && !u.totpEnabledAt,
+    recoveryCodesRemaining: u.totpEnabledAt ? remaining.length : 0,
+    passwordChangedAt: u.passwordChangedAt, lastLoginAt: u.lastLoginAt,
+    sessions,
+  };
+}
+
+/** Change le mot de passe et ferme toutes les autres sessions du compte. */
+export async function changePassword(
+  userId: string, input: { current: string; next: string; keepSessionId: string }, meta: Meta, dbx: DB = defaultDb,
+): Promise<void> {
+  const u = await loadUser(userId, dbx);
+  await requireCurrentPassword(u, input.current);
+  const policy = validatePasswordPolicy(input.next);
+  if (policy) throw new AccountError(policy);
+  if (input.next === input.current) throw new AccountError("Le nouveau mot de passe doit être différent de l'actuel.");
+  if (input.next.toLowerCase().includes(u.email.split("@")[0]!.toLowerCase())) throw new AccountError("Le mot de passe ne doit pas contenir votre adresse e-mail.");
+  const passwordHash = await hashPassword(input.next);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.users).set({ passwordHash, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null }).where(eq(schema.users.id, userId));
+    await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, input.keepSessionId)));
+    await writeAudit(tx, { organizationId: null, userId, action: "account.password_changed", entityType: "user", entityId: userId, ip: meta.ip });
+  });
+}
+
+/** Étape 1 : génère un secret (non actif tant qu'un code n'a pas été confirmé). */
+export async function beginTotpEnrollment(userId: string, password: string, dbx: DB = defaultDb) {
+  const u = await loadUser(userId, dbx);
+  if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
+  await requireCurrentPassword(u, password);
+  const secret = generateTotpSecret();
+  await dbx.update(schema.users).set({ totpSecretEnc: seal(secret), totpLastStep: null }).where(eq(schema.users.id, userId));
+  return { secret, uri: otpauthUri(secret, u.email) };
+}
+
+/** Secret en attente (pour réafficher le QR code tant que l'activation n'est pas confirmée). */
+export async function pendingTotp(userId: string, dbx: DB = defaultDb) {
+  const u = await loadUser(userId, dbx);
+  if (!u.totpSecretEnc || u.totpEnabledAt) return null;
+  const secret = open(u.totpSecretEnc);
+  return { secret, uri: otpauthUri(secret, u.email) };
+}
+
+function newRecoveryCodes(): string[] {
+  // 10 caractères base32 sans ambiguïté, présentés en deux groupes : ABCDE-FGHJK
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: RECOVERY_CODE_COUNT }, () => {
+    const b = randomBytes(10);
+    const raw = Array.from(b, (x) => alphabet[x % alphabet.length]).join("");
+    return `${raw.slice(0, 5)}-${raw.slice(5)}`;
+  });
+}
+const normalizeRecovery = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+async function replaceRecoveryCodes(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], userId: string) {
+  const codes = newRecoveryCodes();
+  await tx.delete(schema.recoveryCodes).where(eq(schema.recoveryCodes.userId, userId));
+  await tx.insert(schema.recoveryCodes).values(codes.map((c) => ({ userId, codeHash: hashToken(normalizeRecovery(c)) })));
+  return codes;
+}
+
+/** Étape 2 : confirme avec un premier code, active la 2FA et renvoie les codes de secours (affichés une seule fois). */
+export async function confirmTotpEnrollment(userId: string, code: string, meta: Meta, dbx: DB = defaultDb): Promise<string[]> {
+  const u = await loadUser(userId, dbx);
+  if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
+  if (!u.totpSecretEnc) throw new AccountError("Commencez par générer un QR code.");
+  const step = verifyTotp(open(u.totpSecretEnc), code);
+  if (step === null) throw new AccountError("Code incorrect. Vérifiez l'heure de votre téléphone et saisissez le code affiché.");
+  return dbx.transaction(async (tx) => {
+    await tx.update(schema.users).set({ totpEnabledAt: new Date(), totpLastStep: step }).where(eq(schema.users.id, userId));
+    const codes = await replaceRecoveryCodes(tx, userId);
+    await writeAudit(tx, { organizationId: null, userId, action: "account.mfa_enabled", entityType: "user", entityId: userId, ip: meta.ip });
+    return codes;
+  });
+}
+
+export async function cancelTotpEnrollment(userId: string, dbx: DB = defaultDb) {
+  await dbx.update(schema.users).set({ totpSecretEnc: null, totpLastStep: null }).where(and(eq(schema.users.id, userId), isNull(schema.users.totpEnabledAt)));
+}
+
+export async function disableTotp(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
+  const u = await loadUser(userId, dbx);
+  if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
+  await requireCurrentPassword(u, password);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.users).set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null }).where(eq(schema.users.id, userId));
+    await tx.delete(schema.recoveryCodes).where(eq(schema.recoveryCodes.userId, userId));
+    await writeAudit(tx, { organizationId: null, userId, action: "account.mfa_disabled", entityType: "user", entityId: userId, ip: meta.ip });
+  });
+}
+
+export async function regenerateRecoveryCodes(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
+  const u = await loadUser(userId, dbx);
+  if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
+  await requireCurrentPassword(u, password);
+  return dbx.transaction(async (tx) => {
+    const codes = await replaceRecoveryCodes(tx, userId);
+    await writeAudit(tx, { organizationId: null, userId, action: "account.recovery_codes_regenerated", entityType: "user", entityId: userId, ip: meta.ip });
+    return codes;
+  });
+}
+
+export type MfaResult =
+  | { ok: true; token: string; expiresAt: Date; userId: string; usedRecoveryCode: boolean }
+  | { ok: false; reason: "expired" | "invalid" | "throttled"; attemptsLeft?: number };
+
+/** Deuxième étape de connexion : code TOTP à 6 chiffres ou code de secours. */
+export async function completeMfaLogin(challengeToken: string, code: string, meta: Meta, dbx: DB = defaultDb): Promise<MfaResult> {
+  if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
+  const id = hashToken(challengeToken);
+  const [ch] = await dbx.select().from(schema.mfaChallenges).where(and(eq(schema.mfaChallenges.id, id), gt(schema.mfaChallenges.expiresAt, new Date()))).limit(1);
+  if (!ch || ch.attempts >= MFA_MAX_ATTEMPTS) return { ok: false, reason: "expired" };
+  const u = await loadUser(ch.userId, dbx).catch(() => null);
+  if (!u?.totpEnabledAt || !u.totpSecretEnc) return { ok: false, reason: "expired" };
+
+  const trimmed = code.trim();
+  let usedRecoveryCode = false;
+  let accepted = false;
+  if (/^\d{3}\s?\d{3}$/.test(trimmed)) {
+    const step = verifyTotp(open(u.totpSecretEnc), trimmed, { lastStep: u.totpLastStep });
+    if (step !== null) {
+      // Mise à jour conditionnelle : deux requêtes simultanées ne peuvent pas consommer le même pas.
+      const upd = await dbx.update(schema.users).set({ totpLastStep: step })
+        .where(and(eq(schema.users.id, u.id), u.totpLastStep === null ? isNull(schema.users.totpLastStep) : eq(schema.users.totpLastStep, u.totpLastStep)))
+        .returning({ id: schema.users.id });
+      accepted = upd.length === 1;
+    }
+  } else {
+    const upd = await dbx.update(schema.recoveryCodes).set({ usedAt: new Date() })
+      .where(and(eq(schema.recoveryCodes.userId, u.id), eq(schema.recoveryCodes.codeHash, hashToken(normalizeRecovery(trimmed))), isNull(schema.recoveryCodes.usedAt)))
+      .returning({ id: schema.recoveryCodes.id });
+    accepted = upd.length === 1;
+    usedRecoveryCode = accepted;
+  }
+
+  if (!accepted) {
+    const attempts = ch.attempts + 1;
+    await dbx.update(schema.mfaChallenges).set({ attempts }).where(eq(schema.mfaChallenges.id, id));
+    await recordFailure(meta.ip, "mfa", dbx);
+    await writeAudit(dbx, { organizationId: null, userId: u.id, action: "auth.mfa_failed", entityType: "user", entityId: u.id, ip: meta.ip });
+    return attempts >= MFA_MAX_ATTEMPTS ? { ok: false, reason: "expired" } : { ok: false, reason: "invalid", attemptsLeft: MFA_MAX_ATTEMPTS - attempts };
+  }
+  await dbx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.id, id));
+  if (usedRecoveryCode) await writeAudit(dbx, { organizationId: null, userId: u.id, action: "auth.recovery_code_used", entityType: "user", entityId: u.id, ip: meta.ip });
+  const s = await createSession(u.id, meta, dbx);
+  return { ...s, usedRecoveryCode };
+}
+
+/** Ferme toutes les sessions du compte sauf la session courante. */
+export async function revokeOtherSessions(userId: string, keepSessionId: string, meta: Meta, dbx: DB = defaultDb) {
+  const del = await dbx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keepSessionId))).returning({ id: schema.sessions.id });
+  await writeAudit(dbx, { organizationId: null, userId, action: "account.sessions_revoked", entityType: "user", entityId: userId, after: { count: del.length }, ip: meta.ip });
+  return del.length;
+}

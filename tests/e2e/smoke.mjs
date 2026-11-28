@@ -113,6 +113,20 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.getByText("Non commencé").waitFor();
 });
 
+await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
+  const p = owner.page;
+  const violations = [];
+  p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
+  const res = await p.goto(BASE + "/profil");
+  assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+  await p.getByText("Double authentification").first().waitFor();
+  await p.getByText("Changer le mot de passe").first().waitFor();
+  await shot(p, "08-profil");
+  await p.goto(BASE + "/");
+  await p.goto(BASE + "/finance/resultat");
+  assert.deepEqual(violations, [], "aucune violation CSP");
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

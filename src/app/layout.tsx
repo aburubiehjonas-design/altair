@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
 import "./globals.css";
@@ -14,11 +15,13 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#05070d", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Nonce CSP posé par src/proxy.ts ; sa lecture rend toutes les pages dynamiques (nonce unique par requête).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="fr" data-theme="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className={inter.className}>{children}</body>
     </html>

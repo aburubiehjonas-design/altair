@@ -22,17 +22,20 @@
 - [x] Installation partagée sur le serveur de Klencio préparée : `install-shared.sh`, Docker rootless, page `/installation`
 - [x] T-011 Mise en service sur https://altair.klencio.fr avec déploiement automatique (28/11/2026)
 
+## Terminé (28/11/2026, lot 1 « sécurité du compte »)
+- [x] Page Profil : changement de mot de passe, sessions ouvertes, fermeture des autres sessions
+- [x] T-003 Double authentification TOTP + 10 codes de secours, `pnpm db:disable-2fa`
+- [x] T-007 CSP avec nonce, HSTS, limitation de débit par IP
+
 ## En cours / prochain
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
 - [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié
 - [ ] T-013 Supervision (alerte si /api/health échoue) et journaux centralisés
 - [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`
-- [ ] T-003 Double authentification TOTP
 - [ ] T-004 Invitations de membres, réinitialisation de mot de passe (nécessite un prestataire e-mail)
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
 - [ ] T-006 Row Level Security PostgreSQL
-- [ ] T-007 CSP avec nonce, limitation de débit sur la connexion
 - [ ] T-008 Annulation d'un lot d'import (avec trace)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)

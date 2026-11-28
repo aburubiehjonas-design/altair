@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.4.0] — 28/11/2026 — Lot 1 : sécurité du compte
+### Ajouté
+- Page **Mon profil** (`/profil`, lien sur le nom en haut à droite) : identité, changement de mot de passe (ferme les autres sessions), sessions ouvertes et fermeture des autres sessions.
+- **Double authentification** TOTP (application d'authentification, QR code), 10 codes de secours à usage unique, régénération et désactivation protégées par le mot de passe ; étape `/login/verification` ; bandeau d'alerte tant qu'elle n'est pas active.
+- `pnpm db:disable-2fa` pour un compte qui a perdu téléphone et codes de secours.
+- Migration `0002_account_security` : `mfa_challenges`, `recovery_codes`, `auth_throttle`, colonnes `totp_enabled_at`, `totp_last_step`, `password_changed_at`.
+### Sécurité
+- Content-Security-Policy avec nonce par requête (`src/proxy.ts`), HSTS, limitation de débit par IP sur la connexion et la vérification 2FA.
+- `deploy.sh` crée une fois `ALTAIR_ENCRYPTION_KEY` dans `/opt/altair/.env` (jamais remplacée).
+### Tests
+- 87 tests unitaires et d'intégration (vecteurs RFC, anti-rejeu, codes de secours, limitation de débit, changement de mot de passe), 12 scénarios e2e (dont CSP sans violation).
+
 ## [0.3.1] — 28/11/2026 — Mise en ligne sur altair.klencio.fr
 ### Ajouté
 - `pnpm db:reset-password` (`scripts/reset-password.ts`) : nouveau mot de passe et, en option, nouvel e-mail d'un compte existant, lus sur l'entrée standard (jamais en argument) ; déverrouille le compte, ferme ses sessions, trace dans l'audit.

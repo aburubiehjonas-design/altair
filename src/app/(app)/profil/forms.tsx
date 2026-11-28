@@ -1,0 +1,110 @@
+"use client";
+import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  changePasswordAction, disableMfaAction, enrollAction, regenerateCodesAction, type CodesState, type EnrollState, type FormState,
+} from "./actions";
+import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+
+const idle: FormState = { status: "idle", message: null };
+function Result({ s }: { s: FormState }) {
+  return <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
+}
+
+export function PasswordForm() {
+  const [s, a, p] = useActionState(changePasswordAction, idle);
+  return (
+    <form action={a} className="space-y-3" key={s.status === "success" ? "ok" + Date.now() : "f"}>
+      <input type="text" name="username" autoComplete="username" hidden readOnly />
+      <div><Label htmlFor="pw-cur" required>Mot de passe actuel</Label><Input id="pw-cur" name="current" type="password" autoComplete="current-password" required /></div>
+      <div><Label htmlFor="pw-new" required>Nouveau mot de passe</Label><Input id="pw-new" name="next" type="password" autoComplete="new-password" required minLength={12} aria-describedby="pw-hint" /></div>
+      <p id="pw-hint" className="text-xs text-muted">Au moins 12 caractères, avec des lettres et des chiffres. Une phrase de passe est idéale.</p>
+      <div><Label htmlFor="pw-conf" required>Confirmer le nouveau mot de passe</Label><Input id="pw-conf" name="confirm" type="password" autoComplete="new-password" required /></div>
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Changer le mot de passe"}</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+function RecoveryCodes({ codes }: { codes: string[] }) {
+  const router = useRouter();
+  const [noted, setNoted] = useState(false);
+  const text = codes.join("\n");
+  if (noted) return <p className="text-sm text-muted">Codes de secours enregistrés. Ils ne sont plus affichés.</p>;
+  return (
+    <div className="space-y-3">
+      <Alert tone="warning" title="Notez ces codes de secours maintenant">Ils ne seront plus jamais affichés. Chacun permet une connexion si vous perdez votre téléphone. Rangez-les hors de l&apos;ordinateur (papier, coffre-fort de mots de passe).</Alert>
+      <ol className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-2 p-3 font-mono text-sm sm:grid-cols-5">
+        {codes.map((c) => <li key={c} className="num">{c}</li>)}
+      </ol>
+      <div className="flex flex-wrap items-center gap-3">
+        <a className="text-xs text-accent hover:underline" download="altair-codes-de-secours.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent("Codes de secours ALTAIR (usage unique)\n\n" + text + "\n")}`}>Télécharger les codes (.txt)</a>
+        <Button type="button" size="sm" onClick={() => { setNoted(true); router.refresh(); }}>J&apos;ai noté mes codes</Button>
+      </div>
+    </div>
+  );
+}
+
+export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: string } | null }) {
+  const init: EnrollState = pending ? { step: "scan", status: "idle", message: null, ...pending } : { step: "start", status: "idle", message: null };
+  const [s, a, p] = useActionState(enrollAction, init);
+  if (s.step === "codes" && s.codes) return <div className="space-y-3"><Result s={s} /><RecoveryCodes codes={s.codes} /></div>;
+  if (s.step === "scan" && s.qrSvg && s.secret) {
+    return (
+      <div className="space-y-4">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+          <li>Ouvrez une application d&apos;authentification (Google Authenticator, Microsoft Authenticator, 1Password…).</li>
+          <li>Scannez ce QR code, ou saisissez la clé à la main.</li>
+          <li>Entrez le code à 6 chiffres affiché pour confirmer.</li>
+        </ol>
+        <div className="flex flex-wrap items-center gap-4">
+          {/* SVG produit côté serveur par la bibliothèque qrcode à partir de l'URI otpauth : aucun contenu utilisateur. */}
+          <div className="h-44 w-44 rounded-lg bg-white p-2" role="img" aria-label="QR code de la double authentification" dangerouslySetInnerHTML={{ __html: s.qrSvg }} />
+          <div className="min-w-0">
+            <p className="text-xs text-muted">Clé à saisir manuellement</p>
+            <p className="num break-all font-mono text-sm">{s.secret.replace(/(.{4})/g, "$1 ").trim()}</p>
+          </div>
+        </div>
+        <form action={a} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="intent" value="confirm" />
+          <div><Label htmlFor="mfa-code" required>Code à 6 chiffres</Label><Input id="mfa-code" name="code" autoComplete="one-time-code" inputMode="numeric" maxLength={7} required className="w-36 text-center tracking-[0.25em]" /></div>
+          <Button type="submit" size="sm" disabled={p}>{p ? "Vérification…" : "Activer"}</Button>
+          <Button type="submit" size="sm" variant="ghost" name="intent" value="cancel" formNoValidate>Annuler</Button>
+        </form>
+        <Result s={s} />
+      </div>
+    );
+  }
+  return (
+    <form action={a} className="space-y-3">
+      <input type="hidden" name="intent" value="begin" />
+      <input type="text" name="username" autoComplete="username" hidden readOnly />
+      <div><Label htmlFor="mfa-pw" required>Mot de passe actuel</Label><Input id="mfa-pw" name="password" type="password" autoComplete="current-password" required /></div>
+      <Button type="submit" size="sm" disabled={p}>{p ? "Préparation…" : "Configurer la double authentification"}</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+export function RegenerateCodes() {
+  const [s, a, p] = useActionState<CodesState, FormData>(regenerateCodesAction, idle);
+  if (s.codes) return <RecoveryCodes codes={s.codes} />;
+  return (
+    <form action={a} className="flex flex-wrap items-end gap-2">
+      <div><Label htmlFor="rc-pw" required>Mot de passe actuel</Label><Input id="rc-pw" name="password" type="password" autoComplete="current-password" required /></div>
+      <Button type="submit" size="sm" variant="secondary" disabled={p}>Générer de nouveaux codes</Button>
+      <div className="w-full"><Result s={s} /></div>
+    </form>
+  );
+}
+
+export function DisableMfa() {
+  const [s, a, p] = useActionState(disableMfaAction, idle);
+  return (
+    <form action={a} className="flex flex-wrap items-end gap-2">
+      <div><Label htmlFor="dis-pw" required>Mot de passe actuel</Label><Input id="dis-pw" name="password" type="password" autoComplete="current-password" required /></div>
+      <Button type="submit" size="sm" variant="danger" disabled={p}>Désactiver</Button>
+      <div className="w-full"><Result s={s} /></div>
+    </form>
+  );
+}

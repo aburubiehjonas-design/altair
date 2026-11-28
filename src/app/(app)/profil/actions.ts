@@ -1,0 +1,94 @@
+"use server";
+import QRCode from "qrcode";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requirePage, requestMeta } from "@/lib/auth/session";
+import {
+  AccountError, beginTotpEnrollment, cancelTotpEnrollment, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes, revokeOtherSessions,
+} from "@/lib/services/account";
+
+export type FormState = { status: "idle" | "success" | "error"; message: string | null };
+export type EnrollState = FormState & { step: "start" | "scan" | "codes"; secret?: string; qrSvg?: string; codes?: string[] };
+
+async function guard<T extends FormState>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof AccountError) return { ...fallback, status: "error", message: e.message };
+    console.error("[profil]", e);
+    return { ...fallback, status: "error", message: "Erreur technique : rien n'a été modifié." };
+  }
+}
+
+const pw = z.string().min(1, "Mot de passe actuel obligatoire").max(256);
+
+export async function changePasswordAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  const next = String(f.get("next") ?? "");
+  if (next !== String(f.get("confirm") ?? "")) return { status: "error", message: "La confirmation ne correspond pas au nouveau mot de passe." };
+  const cur = pw.safeParse(f.get("current"));
+  if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
+  return guard(async () => {
+    await changePassword(s.user.id, { current: cur.data, next, keepSessionId: s.sessionId }, await requestMeta());
+    revalidatePath("/profil");
+    return { status: "success", message: "Mot de passe modifié. Vos autres sessions ont été fermées." } as FormState;
+  }, { status: "idle", message: null });
+}
+
+async function qr(uri: string) {
+  return QRCode.toString(uri, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
+}
+
+export async function enrollAction(prev: EnrollState, f: FormData): Promise<EnrollState> {
+  const s = await requirePage();
+  const intent = String(f.get("intent") ?? "");
+  const meta = await requestMeta();
+  return guard(async (): Promise<EnrollState> => {
+    if (intent === "begin") {
+      const p = pw.safeParse(f.get("password"));
+      if (!p.success) return { step: "start", status: "error", message: p.error.issues[0]!.message };
+      const { secret, uri } = await beginTotpEnrollment(s.user.id, p.data);
+      return { step: "scan", status: "idle", message: null, secret, qrSvg: await qr(uri) };
+    }
+    if (intent === "confirm") {
+      // Pas de revalidation ici : la page serait redessinée et les codes de secours, affichés une seule fois, disparaîtraient.
+      // L'affichage est actualisé quand l'utilisateur confirme les avoir notés (router.refresh côté client).
+      const codes = await confirmTotpEnrollment(s.user.id, String(f.get("code") ?? ""), meta);
+      return { step: "codes", status: "success", message: "Double authentification activée.", codes };
+    }
+    if (intent === "cancel") {
+      await cancelTotpEnrollment(s.user.id);
+      return { step: "start", status: "idle", message: null };
+    }
+    return { ...prev, status: "error", message: "Action inconnue." };
+  }, prev);
+}
+
+export type CodesState = FormState & { codes?: string[] };
+
+export async function regenerateCodesAction(_p: CodesState, f: FormData): Promise<CodesState> {
+  const s = await requirePage();
+  const p = pw.safeParse(f.get("password"));
+  if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
+  return guard(async () => {
+    const codes = await regenerateRecoveryCodes(s.user.id, p.data, await requestMeta());
+    return { status: "success", message: "Nouveaux codes générés. Les anciens ne fonctionnent plus.", codes } as CodesState;
+  }, { status: "idle", message: null });
+}
+
+export async function disableMfaAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  const p = pw.safeParse(f.get("password"));
+  if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
+  return guard(async () => {
+    await disableTotp(s.user.id, p.data, await requestMeta());
+    revalidatePath("/", "layout");
+    return { status: "success", message: "Double authentification désactivée." } as FormState;
+  }, { status: "idle", message: null });
+}
+
+export async function revokeSessionsAction(): Promise<void> {
+  const s = await requirePage();
+  await revokeOtherSessions(s.user.id, s.sessionId, await requestMeta());
+  revalidatePath("/profil");
+}

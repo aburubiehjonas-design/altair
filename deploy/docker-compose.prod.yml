@@ -38,6 +38,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-altair}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-altair_prod}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       ALTAIR_SETUP_TOKEN: ${ALTAIR_SETUP_TOKEN:-}
+      ALTAIR_ENCRYPTION_KEY: ${ALTAIR_ENCRYPTION_KEY:-}
       ALTAIR_ENV: production
     depends_on:
       db: { condition: service_healthy }

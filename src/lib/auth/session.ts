@@ -16,6 +16,16 @@ export async function setSessionCookie(token: string, expiresAt: Date) {
 export async function clearSessionCookie() {
   (await cookies()).delete(SESSION_COOKIE);
 }
+const MFA_COOKIE = PROD ? "__Host-altair_mfa" : "altair_mfa";
+export async function setMfaCookie(token: string, expiresAt: Date) {
+  (await cookies()).set(MFA_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "strict", path: "/", expires: expiresAt });
+}
+export async function clearMfaCookie() {
+  (await cookies()).delete(MFA_COOKIE);
+}
+export async function readMfaToken() {
+  return (await cookies()).get(MFA_COOKIE)?.value ?? null;
+}
 export async function readSessionToken() {
   return (await cookies()).get(SESSION_COOKIE)?.value ?? null;
 }
@@ -34,7 +44,7 @@ export const currentSession = cache(async () => {
   const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   const org = ctx ? await getOrganization(ctx) : null;
-  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName }, sessionId: s.session.id, orgs, ctx, org };
+  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt }, sessionId: s.session.id, orgs, ctx, org };
 });
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
