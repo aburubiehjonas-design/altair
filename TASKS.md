@@ -55,6 +55,11 @@
 - [x] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
 - [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables, fusion de fiches clients en double, campagnes marketing (lot marketing)
 
+## Lot 7 « banque, trésorerie, Pennylane »
+- [x] Étape 1 : comptes, import des relevés CSV/OFX, classement par règles, rapprochement des factures fournisseurs, flux prévus, prévision 7/30/90/365 jours (v0.27.0)
+- [ ] Étape 2 : Pennylane en lecture seule (v0.28.0)
+- [ ] Plus tard : connexion bancaire directe (agrégateur DSP2 payant, accord du porteur), rapprochement des encaissements avec les ventes Cashpad
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

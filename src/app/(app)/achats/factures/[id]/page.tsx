@@ -62,6 +62,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <dt>Total TVA</dt><dd className="num text-right">{formatEUR(Money.of(inv.totalVat))}</dd>
               <dt className="font-semibold">Total TTC</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(inv.totalTtc))}</dd>
               <dt className="mt-2 text-muted">Échéance</dt><dd className="num mt-2 text-right">{inv.dueDate ? day(inv.dueDate) : "—"}</dd>
+              <dt className="mt-2 text-muted">Paiement</dt><dd className="mt-2 text-right">{inv.paidAt ? `Payée le ${day(inv.paidAt)}` : "À payer"}</dd>
             </dl>
             <p className="mt-3 text-[11px] text-muted">HT de ligne = quantité × prix unitaire, arrondi au centime ; TVA calculée par taux sur le total HT du taux.</p>
             {inv.notes && <p className="mt-3 text-sm">{inv.notes}</p>}

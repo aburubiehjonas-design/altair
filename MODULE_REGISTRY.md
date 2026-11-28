@@ -13,7 +13,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Intégrations (Connect) | 38 | 1 | Partiel | Registre et états réels |
 | Intelligence | 8 | 9 | Non commencé | |
 | Comptabilité (Pennylane) | 11 | 2 | Non commencé | Bloqué par vérification d'accès API |
-| Banque | 12 | 2 | Non commencé | Dépend de Pennylane |
+| Banque | 12 | 2 | Partiel (v0.27.0) | Relevés CSV/OFX, classement, rapprochement, prévision ; connexion bancaire directe non commencée |
 | Achats | 14 | 3 | Partiel | Factures et avoirs fournisseurs (lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée), synthèse par fournisseur/catégorie, historique et alertes de prix, intégration au résultat estimé. Bons de commande avec conditions fournisseur (minimum, frais de port, délai), réception et facture préremplie, demandes d'avoir. Import de mercuriales Excel/CSV avec alerte de hausse > 20 % (v0.12.0). À venir : OCR, Negotiator |
 | Fournisseurs | 14 | 3 | Partiel | Fiches, délais de paiement, archivage, historique des pièces. À venir : catalogues, contrats |
 | Stocks | 15 | 3 | Partiel | Produits, stock en continu, seuils et alertes, pertes, export, inventaires figés, consommation réelle. Réceptions intégrées au stock. À venir : DLC, stock théorique par les ventes |

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.27.0] — 28/11/2026 — Lot 7, étape 1 : banque et trésorerie
+### Ajouté
+- **Banque** (`/banque`, `/banque/operations`, `/banque/operations/[id]`, `/banque/import`, `/banque/previsions`, `/banque/comptes`) ; migration `0024_bank_treasury` : tables `bank_accounts` (solde d'ouverture daté, seuil d'alerte, 4 derniers caractères de l'IBAN seulement), `bank_imports`, `bank_transactions` (montant signé, empreinte de ligne unique par compte), `bank_rules`, `cash_plan_items` ; colonne `purchase_invoices.paid_at`.
+- **Import des relevés** CSV (en-têtes des banques françaises, Débit/Crédit ou Montant, libellés joints, lignes d'en-tête et de total ignorées, UTF-8 ou Windows-1252) et OFX (FITID) ; un réimport n'ajoute aucun doublon (deux opérations identiques le même jour restent distinctes) ; refus si trop de lignes illisibles ; empreinte du fichier dans l'audit.
+- **Classement** : 19 catégories, règles « mot du libellé → catégorie » (le plus long l'emporte, sens entrée/sortie, accents ignorés), règles courantes proposées, application aux opérations à classer ; classement en une touche sur téléphone.
+- **Rapprochement** avec les factures fournisseurs (montant TTC exact, avoir en entrée, date, nom du fournisseur) : automatique à l'import s'il n'y a qu'un candidat sûr, sinon proposé ; la facture est marquée payée à la date de l'opération ; retrait possible ; « Payée » à la main pour un chèque ou des espèces. La fiche facture affiche son paiement.
+- **Prévision de trésorerie** 7/30/90/365 jours : solde des relevés + factures à payer à leur échéance (ou date + délai du fournisseur) + flux prévus (une fois, chaque semaine, mois, trimestre ; fin de mois respectée) + encaissements de ventes estimés (moyenne par jour de la semaine sur 8 semaines, seulement avec 4 semaines d'historique) ; courbe, point le plus bas, alerte sous le seuil ; chiffres traçables (solde = donnée réelle non validée, prévision = donnée prévisionnelle) ; écart signalé avec le solde imprimé sur le relevé.
+- Permissions `bank.view` (direction, comptable, lecture seule) et `bank.manage` (direction, comptable). Démo : compte fictif, relevé de 70 jours, flux prévus.
+### Tests
+- Lecture des relevés (montants, dates, CSV, OFX, empreintes), règles, rapprochement, récurrences, courbe ; intégration (solde, doublons, rapprochement automatique et manuel, règles, factures payées, prévision, alerte, droits) ; scénario e2e sur iPhone.
+
 ## [0.26.0] — 28/11/2026 — Lot 6, étape 3 : service en direct et fiches clients
 ### Ajouté
 - **Service en direct** (`/reservations/service`) : plan de la salle avec l'état de chaque table à l'instant (libre, réservée plus tard, attendue dans les 45 min, en retard de plus de 15 min, occupée), heure de la prochaine arrivée ou durée d'installation sur la table, légende avec les compteurs, mise à jour toutes les 30 secondes ; panneau de la table touchée : client, couverts, allergies et préférences de la fiche, demande, note, boutons Arrivée / Non venue / Partie ; réservations du jour sans table, placées en deux touches.

@@ -989,6 +989,57 @@ await step("service en direct sur téléphone : client sans réservation, change
   await ro.ctx.close();
 });
 
+await step("banque sur téléphone : trésorerie, import d'un relevé sans doublon, classement, flux prévu ; lecture seule", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/banque");
+  await p.locator("[data-figure='bank.balance']").waitFor();
+  await p.getByText(/Solde prévu sur 30 jours/).waitFor();
+  await shot(p, "34-tresorerie-telephone");
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).split("-").reverse().join("/");
+  const csv = `Date;Libellé;Débit;Crédit\n${today};PRLV ASSURANCE E2E;-123,45;\n${today};VIREMENT RECU E2E;;50,00\n`;
+  const upload = async () => {
+    await p.goto(BASE + "/banque/import");
+    await p.setInputFiles("input[type=file]", { name: "releve-e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf-8") });
+    await p.getByRole("button", { name: "Importer le relevé" }).click();
+  };
+  await upload();
+  await p.getByText("2 opération(s) ajoutée(s).").waitFor();
+  await upload();
+  await p.getByText("0 opération(s) ajoutée(s), 2 déjà présente(s) ignorée(s).").waitFor();
+  await p.goto(BASE + "/banque/operations?q=E2E");
+  await p.getByText("PRLV ASSURANCE E2E").waitFor();
+  const row = p.locator("li", { hasText: "PRLV ASSURANCE E2E" });
+  await row.getByRole("combobox", { name: "Catégorie" }).selectOption("frais_generaux");
+  await p.waitForTimeout(500);
+  await p.reload();
+  assert.equal(await p.locator("li", { hasText: "PRLV ASSURANCE E2E" }).getByRole("combobox", { name: "Catégorie" }).inputValue(), "frais_generaux");
+  await p.goto(BASE + "/banque/previsions");
+  await p.fill("#p-label", "Échéance prêt E2E");
+  await p.fill("#p-amount", "1 200,00");
+  await p.selectOption("#p-cat", "emprunt");
+  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await p.getByText("Flux ajouté à la prévision.").waitFor();
+  await p.getByText("Échéance prêt E2E").first().waitFor();
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/banque");
+  await ro.page.locator("[data-figure='bank.balance']").waitFor();
+  assert.equal(await ro.page.getByRole("link", { name: /Importer un relevé/ }).count(), 0, "lecture seule : pas d'import");
+  await ro.ctx.close();
+  const gerant = await loginAs("demo.gerant@altair.local");
+  await gerant.page.waitForURL(BASE + "/");
+  await gerant.page.goto(BASE + "/banque");
+  assert.equal(await gerant.page.locator("[data-figure='bank.balance']").count(), 0, "le gérant n'a pas accès à la banque");
+  await gerant.ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");
