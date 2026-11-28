@@ -1141,3 +1141,67 @@ export const oilChecks = pgTable("oil_checks", {
   check("oil_checks_kind_ck", sql`${t.kind} IN ('controle', 'filtrage', 'changement')`),
   check("oil_checks_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
 ]);
+
+/* ──────────────── HACCP (lot 5, étape 3) : traçabilité, températures produit ──────────────── */
+
+/** Traçabilité : photo de l'étiquette d'un produit (lot, DLC, marque) et informations relevées. Photo en base (JPEG/PNG/WebP, 5 Mo). */
+export const traceLabels = pgTable("trace_labels", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  takenAt: timestamp("taken_at", { withTimezone: true }).notNull().defaultNow(),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  photoSize: integer("photo_size"),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "set null" }),
+  productLabel: text("product_label").notNull(),
+  brand: text("brand"),
+  supplierName: text("supplier_name"),
+  weight: text("weight"),
+  dlc: date("dlc"),
+  /** reception, ouverture, production */
+  usage: text("usage").notNull(),
+  lotNumber: text("lot_number"),
+  allergens: jsonb("allergens").$type<string[]>().notNull().default([]),
+  productionName: text("production_name"),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("trace_labels_est_idx").on(t.organizationId, t.establishmentId, t.takenAt),
+  check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production')`),
+  check("trace_labels_size_ck", sql`${t.photoSize} IS NULL OR ${t.photoSize} <= 5242880`),
+]);
+
+/** Températures produit : refroidissement et remise en température (début puis fin), contrôles à cœur (une mesure). */
+export const productTemperatures = pgTable("product_temperatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** refroidissement, remise_en_temperature, coeur_chaud, coeur_froid */
+  kind: text("kind").notNull(),
+  productLabel: text("product_label").notNull(),
+  startAt: timestamp("start_at", { withTimezone: true }).notNull().defaultNow(),
+  startTemp: numeric("start_temp", { precision: 5, scale: 1 }).notNull(),
+  endAt: timestamp("end_at", { withTimezone: true }),
+  endTemp: numeric("end_temp", { precision: 5, scale: 1 }),
+  /** en_cours, termine */
+  status: text("status").notNull(),
+  conform: boolean("conform"),
+  correctiveAction: text("corrective_action"),
+  comment: text("comment"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  completedBy: uuid("completed_by").references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("product_temperatures_est_idx").on(t.organizationId, t.establishmentId, t.startAt),
+  check("product_temperatures_kind_ck", sql`${t.kind} IN ('refroidissement', 'remise_en_temperature', 'coeur_chaud', 'coeur_froid')`),
+  check("product_temperatures_status_ck", sql`${t.status} IN ('en_cours', 'termine')`),
+  check("product_temperatures_action_ck", sql`${t.conform} IS NOT FALSE OR ${t.correctiveAction} IS NOT NULL`),
+]);

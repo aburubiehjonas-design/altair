@@ -1,6 +1,6 @@
 /**
  * Mise en page PDF minimale (pdf-lib, polices standard) : titres, paragraphes justifiés à gauche,
- * listes, blocs de signature, sauts de page automatiques et pied de page « page x / y ».
+ * listes, tableaux, blocs de signature, sauts de page automatiques et pied de page « page x / y ».
  * Aucun fichier de police embarqué : les caractères hors WinAnsi sont remplacés.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
@@ -12,7 +12,9 @@ export type Block =
   | { kind: "para"; text: string; bold?: boolean; align?: "left" | "right" | "center"; size?: number }
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
-  | { kind: "signatures"; left: string[]; right: string[] };
+  | { kind: "signatures"; left: string[]; right: string[] }
+  /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
+  | { kind: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: string[][]; size?: number };
 
 export interface PdfMeta { title: string; author: string; subject?: string; footer?: string }
 
@@ -25,7 +27,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   if (meta.subject) doc.setSubject(meta.subject);
   const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
-  const clean = (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'")].map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : "?")).join("");
+  const clean = (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/−/g, "-").replace(/≤/g, "<=").replace(/≥/g, ">=")].map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : "?")).join("");
   const width = A4.w - M.left - M.right;
   let page: PDFPage = doc.addPage([A4.w, A4.h]);
   let y = A4.h - M.top;
@@ -61,6 +63,35 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
       case "para": draw(b.text, b.bold ? bold : reg, b.size ?? 10, b.align); y -= 5; break;
       case "list": for (const it of b.items) { ensure(14); page.drawText("-", { x: M.left + 6, y: y - 10, size: 10, font: reg }); draw(it, reg, 10, "left", 16); } y -= 4; break;
       case "space": y -= b.size ?? 12; break;
+      case "table": {
+        const size = b.size ?? 7.5, lh = size * 1.3, pad = 3;
+        const total = b.columns.reduce((a, c) => a + c.width, 0);
+        const xs: number[] = []; let acc = M.left;
+        const ws = b.columns.map((c) => { xs.push(acc); const w = (c.width / total) * width; acc += w; return w; });
+        const row = (cells: string[], font: PDFFont, shade: boolean) => {
+          const wrapped = b.columns.map((_, i) => wrap(cells[i] ?? "", font, size, ws[i]! - pad * 2));
+          const h = Math.max(1, ...wrapped.map((l) => l.length)) * lh + pad * 2;
+          return { wrapped, h, font, shade };
+        };
+        const paint = (r: ReturnType<typeof row>) => {
+          if (r.shade) page.drawRectangle({ x: M.left, y: y - r.h, width, height: r.h, color: rgb(0.93, 0.93, 0.95) });
+          r.wrapped.forEach((lines, i) => lines.forEach((l, k) => {
+            const tw = r.font.widthOfTextAtSize(l, size);
+            const x = b.columns[i]!.align === "right" ? xs[i]! + ws[i]! - pad - tw : xs[i]! + pad;
+            page.drawText(l, { x, y: y - pad - size - k * lh + 1, size, font: r.font, color: rgb(0.08, 0.08, 0.1) });
+          }));
+          y -= r.h;
+          page.drawLine({ start: { x: M.left, y }, end: { x: M.left + width, y }, thickness: 0.4, color: rgb(0.8, 0.8, 0.84) });
+        };
+        const head = row(b.columns.map((c) => c.label), bold, true);
+        ensure(head.h + lh * 2); paint(head);
+        for (const cells of b.rows) {
+          const r = row(cells, reg, false);
+          if (y - r.h < M.bottom) { page = doc.addPage([A4.w, A4.h]); y = A4.h - M.top; paint(head); }
+          paint(r);
+        }
+        y -= 8; break;
+      }
       case "signatures": {
         ensure(110); y -= 16;
         const colW = width / 2 - 10, top = y;

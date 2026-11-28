@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listProductTemperatures, productTempChoices } from "@/lib/services/haccp-trace";
+import { PRODUCT_TEMP_KINDS, formatTemperature, productTempKindLabel } from "@/lib/haccp/rules";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { cancelProductTempAction } from "../actions";
+import { CancelForm } from "../cancel-form";
+import { EstablishmentPicker, fmtDateTime, fmtTime } from "../ui";
+import { FinishForm, StartForm } from "./product-temp-forms";
+
+export const metadata: Metadata = { title: "Températures produit" };
+const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const mins = (a: Date | string, b: Date | string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000);
+
+export default async function ProductTempPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("haccp.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const canRecord = hasPermission(s.ctx.role, "haccp.record"), canManage = hasPermission(s.ctx.role, "haccp.manage");
+  const today = todayParis();
+  const period = { from: minus(today, 30), to: today };
+  const [running, rows, recipes] = est ? await Promise.all([
+    listProductTemperatures(s.ctx, [est.id], period, { inProgressOnly: true }),
+    listProductTemperatures(s.ctx, [est.id], period),
+    canRecord ? productTempChoices(s.ctx) : [],
+  ]) : [[], [], []];
+  const history = rows.filter((r) => r.row.status !== "en_cours" || r.row.cancelledAt);
+  const fin = typeof sp.fin === "string" ? rows.find((r) => r.row.id === sp.fin && r.row.endAt)?.row : undefined;
+  const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR HACCP" title="Températures produit"
+        description="Refroidissement rapide (de 63 °C à moins de 10 °C en moins de 2 h), remise en température (63 °C en moins d'1 h), contrôles à cœur : arrêté du 21 décembre 2009."
+        actions={<EstablishmentPicker action="/haccp/temperatures-produit" establishments={scope.establishments} selected={est?.id ?? ""} />} />
+      {fin && <div className="mb-6"><Alert tone={fin.conform ? "success" : "warning"}
+        title={`${fin.productLabel} : terminé en ${dur(mins(fin.startAt, fin.endAt!))} à ${formatTemperature(fin.endTemp!)}, ${fin.conform ? "conforme." : "non conforme, action corrective enregistrée."}`} /></div>}
+      {!est ? <EmptyState title="Aucun établissement accessible" /> : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div className="min-w-0 space-y-6">
+            {running.length > 0 && <Card className="min-w-0 border-warning/50">
+              <CardTitle hint="à terminer">En cours ({running.length})</CardTitle>
+              <ul className="space-y-4">{running.map(({ row: p, by }) => (
+                <li key={p.id} className="rounded-lg border border-border p-3">
+                  <p className="font-medium">{p.productLabel} <span className="text-xs font-normal text-muted">· {productTempKindLabel(p.kind)}</span></p>
+                  <p className="mb-2 text-xs text-muted">Départ {formatTemperature(p.startTemp)} à {fmtTime(p.startAt)} par {by}</p>
+                  {canRecord ? <FinishForm id={p.id} kind={p.kind} startAt={new Date(p.startAt).toISOString()} establishmentId={est.id} /> : <p className="text-xs text-muted">En attente de la mesure de fin.</p>}
+                  {canManage && <div className="mt-2"><CancelForm id={p.id} action={cancelProductTempAction} /></div>}
+                </li>
+              ))}</ul>
+            </Card>}
+            {canRecord && <Card className="min-w-0"><CardTitle>Nouveau contrôle</CardTitle>
+              <StartForm establishmentId={est.id} kinds={PRODUCT_TEMP_KINDS} products={recipes} /></Card>}
+          </div>
+          <Card className="min-w-0">
+            <CardTitle hint="30 derniers jours">Historique</CardTitle>
+            {!history.length ? <EmptyState title="Aucun contrôle terminé">Donnée manquante.</EmptyState> : (
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Début</th><th>Produit</th><th className="text-right">Départ</th><th className="text-right">Fin</th><th className="text-right">Durée</th><th>Conformité</th><th>Fait par</th><th></th></tr></thead>
+                  <tbody>{history.map(({ row: p, by }) => (
+                    <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
+                      <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
+                      <td>{p.productLabel}<p className="text-[11px] text-muted">{productTempKindLabel(p.kind)}</p></td>
+                      <td className="num text-right">{formatTemperature(p.startTemp)}</td>
+                      <td className="num text-right">{p.endTemp ? formatTemperature(p.endTemp) : "—"}</td>
+                      <td className="num text-right">{p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}</td>
+                      <td>{p.conform === null ? <Badge>non terminé</Badge> : p.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
+                        {p.correctiveAction && <p className="text-[11px] text-muted">Action : {p.correctiveAction}</p>}{p.comment && <p className="text-[11px] text-muted">{p.comment}</p>}
+                        {p.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {p.cancelReason}</p>}</td>
+                      <td className="text-xs">{by}</td>
+                      <td className="text-right">{canManage && !p.cancelledAt && <CancelForm id={p.id} action={cancelProductTempAction} />}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,113 @@
+"use client";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { recordTraceAction } from "../actions";
+import { Alert, Input, Label } from "@/components/ui/primitives";
+import type { FormState } from "@/components/ui/action-form";
+
+const idle: FormState = { status: "idle", message: null };
+const MAX_SIDE = 1600;
+
+/** Réduit la photo dans le téléphone (JPEG, 1600 px au plus) : envoi rapide en cuisine, lisible pour le lot et la DLC. */
+async function shrink(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.82));
+    return blob ?? file;
+  } catch { return file; }
+}
+
+export function TraceForm({ establishmentId, usages, allergens, items, suppliers }: {
+  establishmentId: string; usages: readonly { code: string; label: string }[]; allergens: readonly { code: string; label: string }[]; items: string[]; suppliers: string[];
+}) {
+  const [s, dispatch, pending] = useActionState(recordTraceAction, idle);
+  const [usage, setUsage] = useState("reception");
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const ref = useRef<HTMLFormElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (s.status !== "success") return;
+    ref.current?.reset(); setPhoto(null); setPicked([]); setUsage("reception");
+    setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; });
+  }, [s]);
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    const b = await shrink(f);
+    setPhoto(b);
+    setPreview((p) => { if (p) URL.revokeObjectURL(p); return URL.createObjectURL(b); });
+    setBusy(false);
+  };
+  const submit = (fd: FormData) => {
+    fd.delete("photoInput");
+    if (photo) fd.set("photo", photo, "etiquette.jpg");
+    dispatch(fd);
+  };
+  const big = "h-12 text-base";
+  return (
+    <form ref={ref} action={submit} className="space-y-4">
+      <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input type="hidden" name="usage" value={usage} />
+      <div>
+        <input ref={fileRef} id="tr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+        {preview ? (
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview} alt="Photo de l'étiquette" className="h-28 w-28 rounded-lg border border-border object-cover" />
+            <div className="space-y-2 text-sm">
+              <p className="text-success">Photo prête ({Math.round((photo?.size ?? 0) / 1024)} Ko)</p>
+              <button type="button" onClick={() => fileRef.current?.click()} className="h-10 rounded-lg border border-border px-3 hover:border-accent">Reprendre</button>
+              <button type="button" onClick={() => { setPhoto(null); setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; }); if (fileRef.current) fileRef.current.value = ""; }} className="ml-2 h-10 rounded-lg px-3 text-muted hover:text-danger">Retirer</button>
+            </div>
+          </div>
+        ) : (
+          <label htmlFor="tr-photo" className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft text-accent touch-manipulation">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+            <span className="text-base font-semibold">{busy ? "Préparation de la photo…" : "Photographier l'étiquette"}</span>
+          </label>
+        )}
+      </div>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Moment</legend>
+        <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
+          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} className={`min-h-12 rounded-lg border px-2 text-xs font-medium ${usage === u.code ? "border-accent bg-accent-soft" : "border-border"}`}>{u.label}</button>
+        ))}</div>
+      </fieldset>
+      <div><Label htmlFor="tr-p" required>Produit</Label><Input id="tr-p" name="productLabel" required maxLength={160} list="tr-items" className={big} placeholder="Ex. crème fraîche 35 %" /></div>
+      <datalist id="tr-items">{items.map((i) => <option key={i} value={i} />)}</datalist>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="tr-l">N° de lot</Label><Input id="tr-l" name="lotNumber" maxLength={60} className={big} autoCapitalize="characters" /></div>
+        <div><Label htmlFor="tr-d">DLC / DDM</Label><Input id="tr-d" name="dlc" type="date" className={big} /></div>
+      </div>
+      {usage === "production" && <div><Label htmlFor="tr-pr">Préparation concernée</Label><Input id="tr-pr" name="productionName" maxLength={120} className={big} placeholder="Ex. blanquette du jour" /></div>}
+      <details className="rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-sm font-medium">Fournisseur, marque, poids</summary>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div><Label htmlFor="tr-s">Fournisseur</Label><Input id="tr-s" name="supplierName" maxLength={120} list="tr-sup" className={big} /></div>
+          <div><Label htmlFor="tr-b">Marque</Label><Input id="tr-b" name="brand" maxLength={80} className={big} /></div>
+          <div><Label htmlFor="tr-w">Poids / quantité</Label><Input id="tr-w" name="weight" maxLength={40} className={big} placeholder="Ex. 5 kg" /></div>
+        </div>
+        <datalist id="tr-sup">{suppliers.map((x) => <option key={x} value={x} />)}</datalist>
+      </details>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Allergènes indiqués sur l'étiquette</legend>
+        <div className="flex flex-wrap gap-2">{allergens.map((a) => {
+          const on = picked.includes(a.code);
+          return (
+            <label key={a.code} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full border px-3 text-xs font-medium ${on ? "border-warning bg-warning/10 text-warning" : "border-border"}`}>
+              <input type="checkbox" name="allergen" value={a.code} checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== a.code) : [...p, a.code]))} className="sr-only" />{a.label}
+            </label>
+          );
+        })}</div>
+      </fieldset>
+      <div><Label htmlFor="tr-c">Commentaire</Label><Input id="tr-c" name="comment" maxLength={500} className={big} /></div>
+      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+      <button type="submit" disabled={pending || busy} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : "Enregistrer"}</button>
+    </form>
+  );
+}

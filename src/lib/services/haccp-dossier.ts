@@ -1,0 +1,117 @@
+/**
+ * Dossier HACCP (lot 5, étape 3) : tous les enregistrements d'un établissement sur une période, en un PDF à présenter
+ * lors d'un contrôle sanitaire (DDPP). Les enregistrements annulés restent présents, marqués avec leur motif.
+ */
+import { and, eq } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { fmtDateTime } from "@/lib/haccp/format";
+import { HaccpError } from "@/lib/haccp/errors";
+import {
+  cleaningFrequencyLabel, equipmentKindLabel, formatRange, formatTemperature, oilCheckKindLabel, productTempKindLabel, receptionCategoryLabel, traceUsageLabel,
+} from "@/lib/haccp/rules";
+import { allergenLabel } from "@/lib/recipes/allergens";
+import type { Period } from "@/lib/finance";
+import { decisionLabel, getReceptionControl, listEquipment, listReadings, listReceptionControls } from "./haccp";
+import { listChecklistRuns, listCleaningRecords, listOilChecks } from "./haccp-routines";
+import { listProductTemperatures, listTraces } from "./haccp-trace";
+import { requireEstablishment } from "./scope";
+
+const MAX_DAYS = 366;
+const t = (v: string | null | undefined) => (v ? formatTemperature(v) : "-");
+const cancelled = (c: { cancelledAt: Date | string | null; cancelReason: string | null }) => (c.cancelledAt ? ` [ANNULÉ : ${c.cancelReason ?? ""}]` : "");
+const ok = (b: boolean | null) => (b === null ? "-" : b ? "Conforme" : "NON CONFORME");
+const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+
+export function dossierPeriodError(p: Period): string | null {
+  const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
+  if (!Number.isFinite(days) || days < 0) return "Période invalide.";
+  if (days >= MAX_DAYS) return "Période trop longue : un an au maximum par dossier.";
+  return null;
+}
+
+export async function haccpDossier(ctx: AccessContext, establishmentId: string, period: Period, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  const err = dossierPeriodError(period);
+  if (err) throw new HaccpError(err);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [est] = await dbx.select({ name: schema.establishments.name, org: schema.organizations.name }).from(schema.establishments)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+    .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+  if (!est) throw new HaccpError("Établissement introuvable.");
+  const ids = [establishmentId];
+  const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps] = await Promise.all([
+    listEquipment(ctx, ids, { includeArchived: true }, dbx), listReadings(ctx, ids, period, {}, dbx), listReceptionControls(ctx, ids, period, dbx),
+    listCleaningRecords(ctx, ids, period, dbx), listChecklistRuns(ctx, ids, period, dbx), listOilChecks(ctx, ids, period, dbx),
+    listTraces(ctx, ids, period, {}, dbx), listProductTemperatures(ctx, ids, period, {}, dbx),
+  ]);
+  const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
+  const asc = <T>(rows: T[]) => [...rows].reverse();
+  const nc = (rows: { conform: boolean | null; cancelledAt: unknown }[]) => rows.filter((r) => r.conform === false && !r.cancelledAt).length;
+
+  const counts = [
+    { label: "Relevés de température", n: readings.length, nc: nc(readings.map((r) => r.reading)) },
+    { label: "Contrôles à réception", n: receptions.length, nc: nc(receptions.map((r) => r.control)) },
+    { label: "Températures produit", n: productTemps.length, nc: nc(productTemps.map((r) => r.row)) },
+    { label: "Huiles de friture", n: oils.length, nc: nc(oils.map((r) => r.check)) },
+    { label: "Nettoyage", n: cleaning.length, nc: 0 },
+    { label: "Check-lists", n: checklists.length, nc: checklists.filter((c) => c.run.noCount > 0 && !c.run.cancelledAt).length },
+    { label: "Traçabilité (étiquettes)", n: traces.length, nc: 0 },
+  ];
+  const none = (label: string): Block => ({ kind: "para", text: `Aucun enregistrement sur la période (${label}) : donnée manquante.` });
+
+  const blocks: Block[] = [
+    { kind: "title", text: "Dossier HACCP" },
+    { kind: "subtitle", text: `${est.name} · du ${fr(period.from)} au ${fr(period.to)}` },
+    { kind: "para", text: `Plan de maîtrise sanitaire : enregistrements tenus dans ALTAIR (horodatage serveur, auteur enregistré, aucune modification ni suppression possible ; une erreur s'annule avec un motif et reste visible). Édité le ${fmtDateTime(now)}.`, size: 9 },
+    { kind: "heading", text: "Synthèse" },
+    { kind: "table", columns: [{ label: "Enregistrements", width: 3 }, { label: "Nombre", width: 1, align: "right" }, { label: "Non conformes", width: 1, align: "right" }],
+      rows: counts.map((c) => [c.label, String(c.n), c.label === "Nettoyage" || c.label.startsWith("Traçabilité") ? "-" : String(c.nc)]), size: 9 },
+
+    { kind: "heading", text: "Équipements suivis" },
+    ...(equipment.length ? [{ kind: "table" as const, columns: [{ label: "Équipement", width: 3 }, { label: "Type", width: 2 }, { label: "Plage", width: 2 }, { label: "Relevés / jour", width: 1, align: "right" as const }, { label: "État", width: 1 }],
+      rows: equipment.map((e) => [e.name, equipmentKindLabel(e.kind), e.tempTracked ? formatRange(e.tempMin, e.tempMax) : "non suivi", e.tempTracked ? String(e.readingsPerDay) : "-", e.archivedAt ? "archivé" : "actif"]) }] : [none("équipements")]),
+
+    { kind: "heading", text: "Relevés de température des équipements" },
+    ...(readings.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Équipement", width: 2.4 }, { label: "T°", width: 1, align: "right" as const }, { label: "Plage", width: 1.6 }, { label: "Résultat, action", width: 3.4 }, { label: "Par", width: 1.6 }],
+      rows: asc(readings).map(({ reading: r, equipmentName, by }) => [fmtDateTime(r.readAt), equipmentName, t(r.temperature), formatRange(r.tempMin, r.tempMax), join(ok(r.conform), r.correctiveAction, r.comment) + cancelled(r), by]) }] : [none("températures")]),
+
+    { kind: "heading", text: "Contrôles à réception" },
+    ...(receptionDetails.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Fournisseur, camion", width: 2.4 }, { label: "Produits contrôlés", width: 4.4 }, { label: "Décision, action", width: 2.4 }, { label: "Par", width: 1.4 }],
+      rows: asc(receptionDetails).map(({ control: c, lines, by }) => [fmtDateTime(c.receivedAt),
+        join(c.supplierName, c.deliveryNote ? `BL ${c.deliveryNote}` : null, c.truckTemperature ? `camion ${t(c.truckTemperature)}` : null, c.vehicleClean === false ? "camion sale" : null),
+        lines.map((l) => join(l.label, receptionCategoryLabel(l.category), l.temperature ? t(l.temperature) : null, l.dlc ? `DLC ${fr(l.dlc)}` : null, l.lotNumber ? `lot ${l.lotNumber}` : null, l.conform ? null : "NON CONFORME")).join("\n"),
+        join(decisionLabel(c.decision), c.correctiveAction, c.comment) + cancelled(c), by]) }] : [none("réceptions")]),
+
+    { kind: "heading", text: "Températures produit (refroidissement, remise en température, cuisson)" },
+    ...(productTemps.length ? [{ kind: "table" as const, columns: [{ label: "Début", width: 2 }, { label: "Produit, type", width: 3 }, { label: "Départ", width: 1, align: "right" as const }, { label: "Fin", width: 2.2 }, { label: "Résultat, action", width: 3 }, { label: "Par", width: 1.4 }],
+      rows: asc(productTemps).map(({ row: p, by }) => [fmtDateTime(p.startAt), `${p.productLabel}\n${productTempKindLabel(p.kind)}`, t(p.startTemp),
+        p.endAt ? `${t(p.endTemp)} à ${fmtDateTime(p.endAt).slice(-5)} (${Math.round((new Date(p.endAt).getTime() - new Date(p.startAt).getTime()) / 60_000)} min)` : p.status === "en_cours" ? "en cours" : "-",
+        join(ok(p.conform), p.correctiveAction, p.comment) + cancelled(p), by]) }] : [none("températures produit")]),
+
+    { kind: "heading", text: "Huiles de friture" },
+    ...(oils.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Bac", width: 2 }, { label: "Type", width: 1.8 }, { label: "T°", width: 1, align: "right" as const }, { label: "Polaires", width: 1, align: "right" as const }, { label: "Résultat, action", width: 3 }, { label: "Par", width: 1.4 }],
+      rows: asc(oils).map(({ check: c, fryer, by }) => [fmtDateTime(c.checkedAt), fryer, oilCheckKindLabel(c.kind).split(" (")[0]!, t(c.temperature), c.polarPct ? `${c.polarPct.replace(".", ",")} %` : "-", join(ok(c.conform), c.correctiveAction, c.comment) + cancelled(c), by]) }] : [none("huiles")]),
+
+    { kind: "heading", text: "Plan de nettoyage : postes réalisés" },
+    ...(cleaning.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Zone", width: 2 }, { label: "Poste", width: 3.4 }, { label: "Fréquence", width: 1.4 }, { label: "Commentaire", width: 2.2 }, { label: "Par", width: 1.4 }],
+      rows: asc(cleaning).map(({ record: r, zone, task, frequency, by }) => [fmtDateTime(r.doneAt), zone, task, cleaningFrequencyLabel(frequency), (r.comment ?? "") + cancelled(r), by]) }] : [none("nettoyage")]),
+
+    { kind: "heading", text: "Check-lists" },
+    ...(checklists.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Check-list", width: 2 }, { label: "Oui / Non / N.É.", width: 1.6 }, { label: "Points « Non »", width: 4.4 }, { label: "Par", width: 1.4 }],
+      rows: asc(checklists).map(({ run: r, by }) => [fmtDateTime(r.doneAt), r.templateName, `${r.yesCount} / ${r.noCount} / ${r.naCount}`,
+        (r.answers.filter((a) => a.answer === "non").map((a) => join(a.label, a.comment)).join("\n") || "-") + cancelled(r), by]) }] : [none("check-lists")]),
+
+    { kind: "heading", text: "Traçabilité des étiquettes" },
+    ...(traces.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Produit", width: 3 }, { label: "Lot, DLC", width: 2.2 }, { label: "Utilisation", width: 2 }, { label: "Allergènes", width: 2 }, { label: "Par", width: 1.4 }],
+      rows: asc(traces).map((x) => [fmtDateTime(x.takenAt), join(x.productLabel, x.brand, x.supplierName, x.weight) + cancelled(x), join(x.lotNumber ? `lot ${x.lotNumber}` : null, x.dlc ? `DLC ${fr(x.dlc)}` : null) || "-",
+        join(traceUsageLabel(x.usage), x.productionName, x.hasPhoto ? "photo" : null), (x.allergens ?? []).map(allergenLabel).join(", ") || "-", x.by]) }] : [none("traçabilité")]),
+    { kind: "space", size: 10 },
+    { kind: "para", text: "Les photos d'étiquettes sont consultables dans ALTAIR (HACCP, Traçabilité).", size: 8 },
+  ];
+  const bytes = await renderPdf(blocks, { title: `Dossier HACCP · ${est.name}`, author: est.org, subject: `Du ${period.from} au ${period.to}`, footer: `${est.name} · Dossier HACCP du ${fr(period.from)} au ${fr(period.to)}` });
+  return { bytes, establishmentName: est.name, counts };
+}
+
+function fr(iso: string) { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; }

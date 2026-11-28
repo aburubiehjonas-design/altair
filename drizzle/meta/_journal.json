@@ -127,6 +127,13 @@
       "when": 1795888630419,
       "tag": "0017_haccp_cleaning_checklists_oils",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795890158495,
+      "tag": "0018_haccp_traceability",
+      "breakpoints": true
     }
   ]
 }

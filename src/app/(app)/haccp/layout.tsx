@@ -11,6 +11,9 @@ export default function HaccpLayout({ children }: { children: ReactNode }) {
         { href: "/haccp/nettoyage", label: "Nettoyage" },
         { href: "/haccp/checklists", label: "Check-lists" },
         { href: "/haccp/huiles", label: "Huiles" },
+        { href: "/haccp/temperatures-produit", label: "T° produit" },
+        { href: "/haccp/tracabilite", label: "Traçabilité" },
+        { href: "/haccp/dossier", label: "Dossier PDF" },
         { href: "/haccp/equipements", label: "Équipements" },
       ]} />
       {children}

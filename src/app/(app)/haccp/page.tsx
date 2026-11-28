@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Droplets, ListChecks, Sparkles, Thermometer, Truck } from "lucide-react";
+import { Camera, Droplets, FileDown, Flame, ListChecks, Sparkles, Thermometer, Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
 import { routineStats } from "@/lib/services/haccp-routines";
+import { traceStats } from "@/lib/services/haccp-trace";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { BigLink, EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
@@ -19,13 +20,16 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const all = scope.establishments.map((e) => e.id);
   const board = await haccpDashboard(s.ctx, all);
   const routines = new Map(await Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)));
+  const traces = new Map(await Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)));
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
   const q = cur ? `?e=${cur.establishmentId}` : "";
   const rt = cur ? routines.get(cur.establishmentId)! : null;
+  const tr = cur ? traces.get(cur.establishmentId)! : null;
+  const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="HACCP du jour"
-        description="Relevés de température et contrôles à réception, faits sur téléphone par l'équipe. Chaque enregistrement est horodaté, signé par son auteur et ne peut pas être modifié."
+        description="Températures, réceptions, nettoyage, check-lists, huiles, températures produit et traçabilité, faits sur téléphone par l'équipe. Chaque enregistrement est horodaté, signé par son auteur et ne peut pas être modifié."
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={scope.selection} />} />
       {!cur ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
@@ -36,6 +40,8 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               <BigLink href={`/haccp/nettoyage${q}`} title="Nettoyage" hint={rt!.cleaning.tasks ? `${rt!.cleaning.dueToday} poste(s) à faire` : "Plan de nettoyage à créer"} icon={<Sparkles className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/checklists${q}`} title="Check-lists" hint={rt!.checklists.templates ? (rt!.checklists.notDoneToday.length ? `À faire : ${rt!.checklists.notDoneToday.join(", ")}` : "Toutes faites aujourd'hui") : "Check-lists à créer"} icon={<ListChecks className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/huiles${q}`} title="Huiles de friture" hint={rt!.oils.fryers ? `${rt!.oils.fryers} bac(s)` : "Aucune friteuse"} icon={<Droplets className="h-6 w-6" aria-hidden />} />
+              <BigLink href={`/haccp/temperatures-produit${q}`} title="Températures produit" hint={tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} refroidissement(s) ou remise(s) en T° en cours` : "Refroidissement, remise en T°, cœur"} icon={<Flame className="h-6 w-6" aria-hidden />} />
+              <BigLink href={`/haccp/tracabilite${q}`} title="Traçabilité" hint="Photo de l'étiquette, lot, DLC, allergènes" icon={<Camera className="h-6 w-6" aria-hidden />} />
             </div>
           )}
           {cur.today.equipment === 0 ? (
@@ -47,23 +53,28 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
           ) : (
             <Alert tone="success" title="Tous les relevés de température du jour sont faits." />
           )}
-          {cur.nonConform7d + rt!.nonConform7d > 0 && (
-            <Alert tone="danger" title={`${cur.nonConform7d + rt!.nonConform7d} non-conformité(s) sur les 7 derniers jours`}>
-              <Link href={`/haccp/temperatures${q}&nc=1`} className="underline underline-offset-2">Voir les relevés hors plage</Link> · <Link href={`/haccp/receptions${q}`} className="underline underline-offset-2">Voir les réceptions</Link> · <Link href={`/haccp/checklists${q}`} className="underline underline-offset-2">Check-lists</Link> · <Link href={`/haccp/huiles${q}`} className="underline underline-offset-2">Huiles</Link>
+          {tr!.productTemps.inProgress > 0 && (
+            <Alert tone="warning" title={`${tr!.productTemps.inProgress} refroidissement(s) ou remise(s) en température à terminer`}>
+              <Link href={`/haccp/temperatures-produit${q}`} className="underline underline-offset-2">Prendre la température de fin</Link>
+            </Alert>
+          )}
+          {nc > 0 && (
+            <Alert tone="danger" title={`${nc} non-conformité(s) sur les 7 derniers jours`}>
+              <Link href={`/haccp/temperatures${q}&nc=1`} className="underline underline-offset-2">Voir les relevés hors plage</Link> · <Link href={`/haccp/receptions${q}`} className="underline underline-offset-2">Voir les réceptions</Link> · <Link href={`/haccp/checklists${q}`} className="underline underline-offset-2">Check-lists</Link> · <Link href={`/haccp/huiles${q}`} className="underline underline-offset-2">Huiles</Link> · <Link href={`/haccp/temperatures-produit${q}`} className="underline underline-offset-2">Températures produit</Link>
             </Alert>
           )}
           <Card>
             <CardTitle hint="Vert : dernier enregistrement de moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">État des enregistrements</CardTitle>
             <div className="overflow-x-auto">
               <table className={tableClass}>
-                <thead><tr><th>Établissement</th><th>Températures</th><th>Réceptions</th><th>Nettoyage</th><th>Check-lists</th><th>Huiles</th><th>Relevés du jour</th></tr></thead>
+                <thead><tr><th>Établissement</th><th>Températures</th><th>Réceptions</th><th>Nettoyage</th><th>Check-lists</th><th>Huiles</th><th>T° produit</th><th>Traçabilité</th><th>Relevés du jour</th></tr></thead>
                 <tbody>
                   {board.map((b) => (
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
                       <td><FreshBadge f={b.temperatures.freshness} />{b.temperatures.last && <p className="mt-1 text-[11px] text-muted">{fmtDateTime(b.temperatures.last)} · total {b.temperatures.total}</p>}</td>
                       <td><FreshBadge f={b.receptions.freshness} />{b.receptions.last && <p className="mt-1 text-[11px] text-muted">{fmtDateTime(b.receptions.last)} · total {b.receptions.total}</p>}</td>
-                      {(() => { const r = routines.get(b.establishmentId)!; return [r.cleaning, r.checklists, r.oils].map((m, i) => (
+                      {(() => { const r = routines.get(b.establishmentId)!, t = traces.get(b.establishmentId)!; return [r.cleaning, r.checklists, r.oils, t.productTemps, t.traces].map((m, i) => (
                         <td key={i}><FreshBadge f={m.freshness} />{m.last && <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.last)} · total {m.total}</p>}</td>)); })()}
                       <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
                     </tr>
@@ -72,7 +83,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               </table>
             </div>
           </Card>
-          <p className="text-xs text-muted">Traçabilité (étiquettes, lots, DLC), températures produit et export du dossier HACCP arrivent dans la prochaine mise à jour.</p>
+          <Link href={`/haccp/dossier${q}`} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm hover:border-accent"><FileDown className="h-4 w-4" aria-hidden />Dossier HACCP en PDF pour un contrôle</Link>
         </div>
       )}
     </>

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.22.0] — 28/11/2026 — Lot 5, étape 3 : traçabilité, températures produit, dossier HACCP
+### Ajouté
+- **Traçabilité** (`/haccp/tracabilite`, table `trace_labels`) : photo de l'étiquette prise au téléphone (réduite à 1 600 px en JPEG dans le navigateur, 5 Mo max., type vérifié par signature, stockée en base), produit (suggestions des articles), lot, DLC/DDM, moment (réception, ouverture, production avec la préparation concernée), fournisseur, marque, poids, 14 allergènes ; sans photo, lot ou DLC obligatoire ; recherche par produit, lot, marque, fournisseur ou préparation (3 ans) ; photo servie seulement aux personnes ayant accès à l'établissement.
+- **Températures produit** (`/haccp/temperatures-produit`, table `product_temperatures`) : refroidissement rapide (63 °C → moins de 10 °C en 2 h au plus) et remise en température (63 °C au moins en 1 h au plus) en deux temps, durée calculée par le serveur ; contrôles à cœur chaud (≥ 63 °C) et froid (≤ 3 °C) ; action corrective obligatoire si non conforme ; liste « En cours » avec minuteur ; historique 30 jours.
+- **Dossier HACCP en PDF** (`/haccp/dossier`) : établissement et période (un an max.), synthèse, équipements, relevés, réceptions, températures produit, huiles, nettoyage, check-lists et traçabilité ; enregistrements annulés présents avec leur motif. Bloc « tableau » ajouté au moteur PDF (en-tête répété à chaque page).
+- **Tableau de bord HACCP et Alertes** : accès rapides températures produit et traçabilité, fraîcheur des 7 registres, refroidissements à terminer, non-conformités des températures produit.
+- Migration `0018_haccp_traceability` : étiquettes et températures produit non modifiables ni supprimables ; seule la mesure de fin d'un contrôle en cours s'ajoute une fois (déclencheur `altair_product_temp_guard`).
+### Tests
+- 285 tests unitaires et d'intégration, 27 scénarios e2e (étiquette photographiée, recherche par lot, refroidissement et dossier PDF sur iPhone).
+
 ## [0.21.0] — 28/11/2026 — Lot 5, étape 2 : plan de nettoyage, check-lists, huiles de friture
 ### Ajouté
 - **Plan de nettoyage** (`/haccp/nettoyage`, tables `cleaning_zones`, `cleaning_tasks`, `cleaning_records`) : zones, postes, fréquence (après chaque service, jour, semaine, mois), méthode et produit ; plan type en un clic (cuisine, plonge, salle et bar, sanitaires) ; sur téléphone, les postes à faire se cochent au doigt et se valident en une fois ; historique 14 jours ; modification du plan (`/haccp/nettoyage/plan`), archivage.
