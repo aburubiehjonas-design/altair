@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Circle, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { Bell, CalendarDays, Circle, MessageSquare, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -14,13 +14,39 @@ function Icon({ name }: { name: string }) {
   return <C className="h-4 w-4 shrink-0" aria-hidden />;
 }
 
-export function Sidebar({ activePath }: { activePath: string }) {
+const PERSONAL = [
+  { href: "/moi", label: "Mon planning", icon: CalendarDays, match: (p: string) => p === "/moi" },
+  { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
+  { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
+  { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
+];
+
+/** `limited` : compte « Employé », seul l'espace personnel est proposé. `unread` : messages non lus. */
+export function Sidebar({ activePath, limited = false, unread = 0 }: { activePath: string; limited?: boolean; unread?: number }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
       <div className="border-b border-border px-3 pb-2"><WhatsNewLink version={CURRENT_RELEASE.version} active={activePath.startsWith("/nouveautes")} /></div>
       <div className="flex-1 overflow-y-auto px-3 pb-6">
-        {GROUPS.map((g) => (
+        <div className="mt-4">
+          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>
+          <ul>
+            {PERSONAL.filter((x) => limited || x.href !== "/moi/equipe").map((x) => {
+              const active = x.match(activePath);
+              return (
+                <li key={x.href}>
+                  <Link href={x.href} aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${active ? "bg-accent-soft text-fg" : "text-fg/85 hover:bg-surface-2"}`}>
+                    <span className={active ? "text-accent" : ""}><x.icon className="h-4 w-4 shrink-0" aria-hidden /></span>
+                    <span className="flex-1 truncate">{x.label}</span>
+                    {x.href === "/messages" && unread > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-semibold text-white" aria-label={`${unread} message(s) non lu(s)`}>{unread}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {!limited && GROUPS.map((g) => (
           <div key={g} className="mt-4">
             <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">{g}</p>
             <ul>

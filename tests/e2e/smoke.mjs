@@ -347,6 +347,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#e-addressLine", "2 avenue Fictive");
   await p.fill("#e-postalCode", "75000");
   await p.fill("#e-city", "Paris");
+  await p.fill("#e-email", `${first.toLowerCase()}@exemple.test`);
   await p.fill("#c_k-position", "Commis de cuisine");
   await p.fill("#c_k-startDate", "2026-01-05");
   await p.fill("#c_k-weeklyHours", "39");
@@ -442,6 +443,60 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
     assert.equal(r.headers()["content-type"], "application/pdf");
     assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
   }
+});
+
+await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, messages", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/equipe?q=" + first);
+  await p.getByRole("link", { name: `${first} Testeur` }).click();
+  await p.getByRole("button", { name: "Ouvrir l'accès salarié" }).click();
+  const invite = await p.getByLabel("Lien d'invitation").inputValue();
+  assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
+  await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
+  await p.selectOption("#f-cat", "bulletin");
+  await p.fill("#f-period", "2026-10");
+  await p.setInputFiles("#f-file", { name: "bulletin-octobre.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%fictif\n") });
+  await p.click("button:has-text('Déposer le fichier')");
+  await p.getByText("Fichier déposé.").waitFor();
+  // Le salarié, sur téléphone.
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const m = await ctx.newPage();
+  await m.goto(invite.replace(/^https?:\/\/[^/]+/, BASE));
+  await m.getByText(`Bonjour ${first} Testeur`).waitFor();
+  await m.fill("#password", "MotDePasseSalarie-2026");
+  await m.fill("#confirm", "MotDePasseSalarie-2026");
+  await m.click("button:has-text('Créer mon accès')");
+  await m.waitForURL(/\/moi$/);
+  await m.goto(BASE + "/moi?date=2026-11-23");
+  await m.getByText("10:00 – 23:30").waitFor();
+  await m.getByText(/Shift validé/).waitFor();
+  await shot(m, "27-salarie-mes-shifts");
+  await m.goto(BASE + "/");
+  await m.waitForURL(/\/moi$/);
+  await m.goto(BASE + "/equipe");
+  await m.waitForURL(/acces-refuse/);
+  await m.goto(BASE + "/moi/profil");
+  await m.getByText("Bulletin de paie 10/2026").waitFor();
+  const d = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
+  await m.fill("#ab-start", d);
+  await m.click("button:has-text('Envoyer la demande')");
+  await m.getByText("Demande envoyée à votre responsable.").waitFor();
+  await shot(m, "28-salarie-profil");
+  await m.goto(BASE + "/messages/nouveau");
+  await m.getByLabel("Direction (démo)").check();
+  await m.fill("#first", `Bonjour, c'est ${first}`);
+  await m.click("button:has-text('Envoyer')");
+  await m.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
+  await m.getByText(`Bonjour, c'est ${first}`).waitFor();
+  await shot(m, "29-salarie-message");
+  await ctx.close();
+  // La direction accepte la demande et lit le message.
+  await p.goto(BASE + "/equipe/demandes");
+  const card = p.locator("section", { hasText: `${first} Testeur` });
+  await card.getByRole("button", { name: "Accepter" }).click();
+  await p.locator("li", { hasText: `${first} Testeur` }).getByText("Acceptée").waitFor();
+  await p.goto(BASE + "/messages");
+  await p.getByText(`Bonjour, c'est ${first}`).waitFor();
 });
 
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {

@@ -2,7 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -18,6 +18,10 @@ const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
 export async function getEmployer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
+  return loadEmployer(ctx, establishmentId, dbx);
+}
+
+async function loadEmployer(ctx: AccessContext, establishmentId: string, dbx: DB) {
   await requireEstablishment(ctx, establishmentId, dbx);
   const [r] = await dbx.select({ e: schema.establishments, c: schema.companies }).from(schema.establishments)
     .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
@@ -60,7 +64,7 @@ async function load(ctx: AccessContext, employeeId: string, dbx: DB) {
   if (!isUuid(employeeId)) throw new HrDocumentError("Salarié introuvable.");
   const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) throw new HrDocumentError("Salarié introuvable.");
-  const { employer } = await getEmployer(ctx, e.establishmentId, dbx);
+  const { employer } = await loadEmployer(ctx, e.establishmentId, dbx);
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, e.id));
   const person: Person = {
     gender: e.gender, firstName: e.firstName, lastName: e.lastName, birthName: e.birthName, birthDate: e.birthDate, birthPlace: e.birthPlace, birthCountry: e.birthCountry,
@@ -95,6 +99,27 @@ const toData = (c: typeof schema.employeeContracts.$inferSelect): ContractData =
 
 export async function generateHrDocument(ctx: AccessContext, employeeId: string, kind: HrDocKind, contractId: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
+  return generate(ctx, employeeId, kind, contractId, dbx);
+}
+
+/**
+ * Espace salarié : le salarié télécharge lui-même son attestation employeur (et son certificat de travail après son départ).
+ * Le contrat et les avenants lui sont remis signés par la direction (fichiers de sa fiche).
+ */
+export async function generateOwnDocument(ctx: AccessContext, kind: "attestation" | "certificat", dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const [me] = await dbx.select({ id: schema.employees.id }).from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId))).orderBy(desc(schema.employees.createdAt)).limit(1);
+  if (!me) throw new HrDocumentError("Votre compte n'est relié à aucune fiche salarié.");
+  let contractId: string | null = null;
+  if (kind === "certificat") {
+    const { chains } = await load(ctx, me.id, dbx);
+    contractId = chains[0]?.root.id ?? null;
+  }
+  return generate(ctx, me.id, kind, contractId, dbx);
+}
+
+async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind, contractId: string | null, dbx: DB) {
   const { e, employer, person, chains } = await load(ctx, employeeId, dbx);
   const t = todayParis();
   let blocks;

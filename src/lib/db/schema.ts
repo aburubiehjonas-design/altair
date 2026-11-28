@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, type AnyPgColumn,
+  pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "viewer"]);
@@ -789,3 +789,88 @@ export const planningWeeks = pgTable("planning_weeks", {
   hoursBudget: numeric("hours_budget", { precision: 8, scale: 2 }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("planning_weeks_uq").on(t.establishmentId, t.weekStart)]);
+
+/* ── Lot 4, étape 5 : espace salarié et messagerie ───────────────────────── */
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/** Invitation à créer son mot de passe (accès salarié). Seul le SHA-256 du jeton est stocké. */
+export const accountInvites = pgTable("account_invites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("account_invites_token_uq").on(t.tokenHash), index("account_invites_user_idx").on(t.userId)]);
+
+/** Demande d'absence faite par un salarié depuis son espace ; acceptée, elle pose l'absence au planning. */
+export const absenceRequests = pgTable("absence_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  part: text("part").notNull().default("journee"),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  comment: text("comment"),
+  /** en_attente, acceptee, refusee, annulee */
+  status: text("status").notNull().default("en_attente"),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("absence_requests_emp_idx").on(t.employeeId),
+  check("absence_requests_status_ck", sql`${t.status} IN ('en_attente', 'acceptee', 'refusee', 'annulee')`),
+  check("absence_requests_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
+]);
+
+/** Conversation de la messagerie d'équipe : à deux, ou groupe avec un titre. */
+export const conversations = pgTable("conversations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  title: text("title"),
+  isGroup: boolean("is_group").notNull().default(false),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("conversations_org_idx").on(t.organizationId)]);
+
+export const conversationMembers = pgTable("conversation_members", {
+  conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.conversationId, t.userId] }), index("conversation_members_user_idx").on(t.userId)]);
+
+export const messages = pgTable("messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  body: text("body").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("messages_conv_idx").on(t.conversationId, t.createdAt)]);
+
+/** Fichiers du salarié déposés par la direction (bulletins de paie, pièces, documents). Contenu en base, 5 Mo maximum. */
+export const employeeFiles = pgTable("employee_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** bulletin, contrat, identite, attestation, sante, autre */
+  category: text("category").notNull(),
+  title: text("title").notNull(),
+  /** Mois concerné pour un bulletin (AAAA-MM). */
+  period: text("period"),
+  fileName: text("file_name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  visibleToEmployee: boolean("visible_to_employee").notNull().default(true),
+  uploadedBy: uuid("uploaded_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("employee_files_emp_idx").on(t.employeeId), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);

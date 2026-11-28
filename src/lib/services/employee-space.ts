@@ -1,0 +1,420 @@
+/**
+ * Espace salarié (lot 4, étape 5) : accès du salarié, son planning publié, l'annuaire de l'équipe,
+ * son profil, ses fichiers (bulletins, documents) et ses demandes d'absence.
+ * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
+ * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
+ */
+import { randomBytes } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { mask, isActiveOn } from "@/lib/team/hr";
+import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
+import { open } from "@/lib/auth/secret-box";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "./auth";
+import { setAbsence } from "./planning";
+
+export class SpaceError extends Error {}
+
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+export const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+export const INVITE_DAYS = 7;
+
+/* ── Fiche du salarié connecté ─────────────────────────────────────────── */
+
+/** Fiche salarié reliée au compte connecté dans l'organisation active (la plus récente si plusieurs). */
+export async function myEmployee(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const rows = await dbx.select().from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
+  return rows[0] ?? null;
+}
+
+async function requireMe(ctx: AccessContext, dbx: DB) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) throw new SpaceError("Votre compte n'est relié à aucune fiche salarié.");
+  return me;
+}
+
+/* ── Planning publié ───────────────────────────────────────────────────── */
+
+/**
+ * Planning publié de l'établissement du salarié pour la semaine de `anyDate` : tous les shifts et absences, noms et équipes,
+ * sans taux ni coût. Rien n'est montré tant que la semaine n'est pas publiée.
+ */
+export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6), days = weekDates(monday);
+  const [week] = await dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.organizationId, ctx.organizationId),
+    eq(schema.planningWeeks.establishmentId, me.establishmentId), eq(schema.planningWeeks.weekStart, monday)));
+  const base = { me, monday, days, published: !!week?.publishedAt, changedAt: week?.changedAt ?? null, publishedAt: week?.publishedAt ?? null };
+  if (!week?.publishedAt) return { ...base, people: [], unassigned: [] };
+  const [emps, shiftRows] = await Promise.all([
+    dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, team: schema.employees.team, userId: schema.employees.userId })
+      .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, me.establishmentId)))
+      .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.firstName})`)),
+    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, me.establishmentId),
+      gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
+  ]);
+  const ids = emps.map((e) => e.id);
+  const absences = ids.length ? await dbx.select().from(schema.planningAbsences)
+    .where(and(inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))) : [];
+  const people = emps.map((e) => {
+    const shifts = shiftRows.filter((s) => s.employeeId === e.id).map((s) => ({
+      id: s.id, date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), breakMinutes: s.breakMinutes, team: s.team, tag: s.tag, note: s.note,
+      minutes: workedMinutes(s), validated: !!s.validatedAt, noShow: s.noShow,
+      actualStart: s.actualStart?.slice(0, 5) ?? null, actualEnd: s.actualEnd?.slice(0, 5) ?? null, realMinutes: s.validatedAt ? realWorkedMinutes(s) : null,
+    }));
+    return { id: e.id, name: `${e.firstName} ${e.lastName}`.trim(), firstName: e.firstName, team: e.team, isMe: e.id === me.id, shifts,
+      absences: absences.filter((a) => a.employeeId === e.id).map((a) => ({ date: a.date, kind: a.kind, part: a.part })),
+      minutes: shifts.reduce((n, s) => n + s.minutes, 0) };
+  }).filter((p) => p.shifts.length || p.absences.length);
+  const unassigned = shiftRows.filter((s) => !s.employeeId).map((s) => ({ id: s.id, date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), team: s.team, tag: s.tag }));
+  return { ...base, people, unassigned };
+}
+
+/* ── Annuaire ──────────────────────────────────────────────────────────── */
+
+/** Collègues en poste (contrat en cours) des établissements accessibles : nom, équipe, poste, compte pour écrire. Pas de coordonnées personnelles. */
+export async function directory(ctx: AccessContext, q = "", dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const rows = await dbx.select({ e: schema.employees, user: { id: schema.users.id, disabledAt: schema.users.disabledAt } }).from(schema.employees)
+    .leftJoin(schema.users, eq(schema.users.id, schema.employees.userId))
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), isNull(schema.employees.archivedAt)))
+    .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.firstName})`));
+  const visible = rows.filter((r) => canAccessEstablishment(ctx, r.e.establishmentId));
+  const ids = visible.map((r) => r.e.id);
+  const contracts = ids.length ? await dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)) : [];
+  const t = todayParis(), needle = q.trim().toLowerCase();
+  return visible.map((r) => {
+    const current = contracts.find((c) => c.employeeId === r.e.id && isActiveOn(c, t));
+    return { id: r.e.id, firstName: r.e.firstName, lastName: r.e.lastName, team: r.e.team, position: current?.position ?? null, active: !!current,
+      userId: r.user && !r.user.disabledAt ? r.user.id : null, isMe: r.e.userId === ctx.userId };
+  }).filter((p) => p.active && (!needle || `${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`.toLowerCase().includes(needle)));
+}
+
+/* ── Profil ────────────────────────────────────────────────────────────── */
+
+export async function myProfile(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return null;
+  const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, me.id)).orderBy(desc(schema.employeeContracts.startDate));
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, me.establishmentId));
+  const masked = (v: string | null) => { if (!v) return null; try { return mask(open(v)); } catch { return "Illisible"; } };
+  const { socialSecurityEnc, ibanEnc, notes: _notes, ...rest } = me;
+  const t = todayParis();
+  return { employee: rest, establishmentName: est?.name ?? "", current: contracts.find((c) => isActiveOn(c, t)) ?? null, contracts,
+    socialSecurity: masked(socialSecurityEnc), iban: masked(ibanEnc) };
+}
+
+export const selfContactSchema = z.object({
+  phone: z.string().trim().max(30).optional().transform((v) => v || null),
+  addressLine: z.string().trim().max(160).optional().transform((v) => v || null),
+  postalCode: z.string().trim().max(10).optional().transform((v) => v || null),
+  city: z.string().trim().max(80).optional().transform((v) => v || null),
+  emergencyContact: z.string().trim().max(160).optional().transform((v) => v || null),
+  emergencyPhone: z.string().trim().max(30).optional().transform((v) => v || null),
+});
+
+/** Le salarié met à jour ses coordonnées (téléphone, adresse, contact d'urgence). Le reste se modifie par la direction. */
+export async function updateMyContact(ctx: AccessContext, input: z.input<typeof selfContactSchema>, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  const v = selfContactSchema.parse(input);
+  const before = { phone: me.phone, addressLine: me.addressLine, postalCode: me.postalCode, city: me.city, emergencyContact: me.emergencyContact, emergencyPhone: me.emergencyPhone };
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.employees).set({ ...v, updatedAt: new Date() }).where(and(eq(schema.employees.id, me.id), eq(schema.employees.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.self_update", entityType: "employee", entityId: me.id, before, after: v });
+  });
+}
+
+/* ── Fichiers du salarié ───────────────────────────────────────────────── */
+
+export const FILE_CATEGORIES = [
+  { code: "bulletin", label: "Bulletin de paie" },
+  { code: "contrat", label: "Contrat et avenant signés" },
+  { code: "attestation", label: "Attestation" },
+  { code: "identite", label: "Pièce d'identité, titre de séjour" },
+  { code: "sante", label: "Santé, visite médicale" },
+  { code: "autre", label: "Autre document" },
+] as const;
+export const fileCategoryLabel = (c: string) => FILE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+/** Type réel du fichier d'après ses premiers octets (le type annoncé par le navigateur n'est pas fiable). */
+export function sniffMime(b: Uint8Array): string | null {
+  const starts = (...sig: number[]) => sig.every((x, i) => b[i] === x);
+  if (starts(0x25, 0x50, 0x44, 0x46, 0x2d)) return "application/pdf";
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (starts(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return null;
+}
+
+async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) {
+  if (!isUuid(employeeId)) throw new SpaceError("Salarié introuvable.");
+  const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e) throw new SpaceError("Salarié introuvable.");
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  return e;
+}
+
+export async function uploadEmployeeFile(ctx: AccessContext, employeeId: string,
+  input: { category: string; title?: string | null; period?: string | null; fileName: string; bytes: Uint8Array; visibleToEmployee?: boolean }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!FILE_CATEGORIES.some((c) => c.code === input.category)) throw new SpaceError("Catégorie obligatoire.");
+  if (!input.bytes.length) throw new SpaceError("Fichier vide.");
+  if (input.bytes.length > MAX_FILE_BYTES) throw new SpaceError("Fichier trop lourd : 5 Mo au maximum.");
+  const mime = sniffMime(input.bytes);
+  if (!mime) throw new SpaceError("Format accepté : PDF, JPEG, PNG ou WebP.");
+  const period = input.period?.trim() || null;
+  if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
+  if (input.category === "bulletin" && !period) throw new SpaceError("Indiquez le mois du bulletin.");
+  const title = (input.title?.trim() || (input.category === "bulletin" && period ? `Bulletin de paie ${period.split("-").reverse().join("/")}` : fileCategoryLabel(input.category))).slice(0, 120);
+  const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.employeeFiles).values({
+      organizationId: ctx.organizationId, employeeId: e.id, category: input.category, title, period, fileName, mime, size: input.bytes.length,
+      data: Buffer.from(input.bytes), visibleToEmployee: input.visibleToEmployee ?? true, uploadedBy: ctx.userId,
+    }).returning({ id: schema.employeeFiles.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.upload", entityType: "employee", entityId: e.id, after: { fileId: row!.id, category: input.category, title, size: input.bytes.length } });
+    return row!.id;
+  });
+}
+
+const fileColumns = { id: schema.employeeFiles.id, employeeId: schema.employeeFiles.employeeId, category: schema.employeeFiles.category, title: schema.employeeFiles.title,
+  period: schema.employeeFiles.period, fileName: schema.employeeFiles.fileName, mime: schema.employeeFiles.mime, size: schema.employeeFiles.size,
+  visibleToEmployee: schema.employeeFiles.visibleToEmployee, createdAt: schema.employeeFiles.createdAt };
+
+export async function listEmployeeFiles(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  return dbx.select(fileColumns).from(schema.employeeFiles).where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId), eq(schema.employeeFiles.employeeId, e.id)))
+    .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
+}
+
+export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return [];
+  return dbx.select(fileColumns).from(schema.employeeFiles).where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId),
+    eq(schema.employeeFiles.employeeId, me.id), eq(schema.employeeFiles.visibleToEmployee, true)))
+    .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
+}
+
+/** Téléchargement : la direction (team.view, établissement accessible) ou le salarié lui-même si le fichier lui est visible. */
+export async function readEmployeeFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
+  const [f] = await dbx.select({ f: schema.employeeFiles, est: schema.employees.establishmentId, userId: schema.employees.userId }).from(schema.employeeFiles)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
+    .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
+  if (!f) throw new SpaceError("Fichier introuvable.");
+  const manager = (() => { try { assertPermission(ctx, "team.view"); return canAccessEstablishment(ctx, f.est); } catch { return false; } })();
+  const self = f.userId === ctx.userId && f.f.visibleToEmployee;
+  if (!manager && !self) throw new SpaceError("Fichier introuvable.");
+  return { fileName: f.f.fileName, mime: f.f.mime, data: f.f.data };
+}
+
+export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
+  const [f] = await dbx.select({ ...fileColumns, est: schema.employees.establishmentId }).from(schema.employeeFiles)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
+    .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
+  if (!f) throw new SpaceError("Fichier introuvable.");
+  await requireEstablishment(ctx, f.est, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, fileId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.delete", entityType: "employee", entityId: f.employeeId, before: { fileId, category: f.category, title: f.title } });
+  });
+}
+
+/* ── Demandes d'absence ────────────────────────────────────────────────── */
+
+/** Ce qu'un salarié peut demander lui-même (la maladie se déclare par l'arrêt de travail transmis à la direction). */
+export const REQUESTABLE_KINDS = ABSENCE_KINDS.filter((k) => ["conge_paye", "repos_hebdo", "recuperation", "evenement_familial", "sans_solde", "indisponibilite"].includes(k.code));
+export const REQUEST_STATUS_LABEL: Record<string, string> = { en_attente: "En attente", acceptee: "Acceptée", refusee: "Refusée", annulee: "Annulée" };
+
+export const absenceRequestSchema = z.object({
+  kind: z.string().refine((k) => REQUESTABLE_KINDS.some((x) => x.code === k), "Type d'absence obligatoire"),
+  part: z.enum(["journee", "matin", "apres_midi"]).default("journee"),
+  startDate: isoDate,
+  endDate: z.string().optional().nullable().transform((v) => v || null),
+  comment: z.string().trim().max(500).optional().nullable().transform((v) => v || null),
+});
+
+export async function requestAbsence(ctx: AccessContext, input: z.input<typeof absenceRequestSchema>, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  const v = absenceRequestSchema.parse(input);
+  const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
+  if (end < v.startDate) throw new SpaceError("La fin précède le début.");
+  if (v.startDate < todayParis()) throw new SpaceError("La date de début est passée.");
+  const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
+  if (days > 62) throw new SpaceError("62 jours au maximum par demande.");
+  if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.absenceRequests).values({ organizationId: ctx.organizationId, employeeId: me.id, kind: v.kind, part: v.part,
+      startDate: v.startDate, endDate: end, comment: v.comment, createdBy: ctx.userId }).returning({ id: schema.absenceRequests.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence_request.create", entityType: "employee", entityId: me.id, after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part } });
+    return row!.id;
+  });
+}
+
+export async function myAbsenceRequests(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return [];
+  return dbx.select().from(schema.absenceRequests).where(and(eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.employeeId, me.id)))
+    .orderBy(desc(schema.absenceRequests.createdAt)).limit(30);
+}
+
+export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.");
+  await dbx.transaction(async (tx) => {
+    const [r] = await tx.update(schema.absenceRequests).set({ status: "annulee" })
+      .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.employeeId, me.id), eq(schema.absenceRequests.status, "en_attente")))
+      .returning({ id: schema.absenceRequests.id });
+    if (!r) throw new SpaceError("Seule une demande en attente peut être annulée.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence_request.cancel", entityType: "employee", entityId: me.id, after: { id } });
+  });
+}
+
+/** Demandes des établissements accessibles : en attente d'abord, puis les 20 dernières décisions. */
+export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return { pending: [], decided: [] };
+  const rows = await dbx.select({ r: schema.absenceRequests, firstName: schema.employees.firstName, lastName: schema.employees.lastName, team: schema.employees.team })
+    .from(schema.absenceRequests).innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .where(and(eq(schema.absenceRequests.organizationId, ctx.organizationId), inArray(schema.employees.establishmentId, allowed)))
+    .orderBy(asc(schema.absenceRequests.startDate));
+  return {
+    pending: rows.filter((x) => x.r.status === "en_attente"),
+    decided: rows.filter((x) => x.r.status !== "en_attente").sort((a, b) => (b.r.decidedAt ?? b.r.createdAt).getTime() - (a.r.decidedAt ?? a.r.createdAt).getTime()).slice(0, 20),
+  };
+}
+
+export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultDb) {
+  try { assertPermission(ctx, "team.view"); } catch { return 0; }
+  const rows = await dbx.select({ est: schema.employees.establishmentId }).from(schema.absenceRequests)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .where(and(eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.status, "en_attente")));
+  return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;
+}
+
+/** Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif. */
+export async function decideAbsenceRequest(ctx: AccessContext, id: string, accept: boolean, note?: string | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(id)) throw new SpaceError("Demande introuvable.");
+  const [r] = await dbx.select({ r: schema.absenceRequests, est: schema.employees.establishmentId }).from(schema.absenceRequests)
+    .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
+  if (!r) throw new SpaceError("Demande introuvable.");
+  await requireEstablishment(ctx, r.est, dbx);
+  if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
+  const decisionNote = note?.trim().slice(0, 500) || null;
+  if (accept) await setAbsence(ctx, { employeeId: r.r.employeeId, date: r.r.startDate, until: r.r.endDate, kind: r.r.kind, part: r.r.part, note: r.r.comment }, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.absenceRequests).set({ status: accept ? "acceptee" : "refusee", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote }).where(eq(schema.absenceRequests.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "absence_request.accept" : "absence_request.refuse", entityType: "employee", entityId: r.r.employeeId, after: { id, note: decisionNote } });
+  });
+}
+
+/* ── Accès salarié (compte et invitation) ──────────────────────────────── */
+
+export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) return { linked: false as const, email: e.email };
+  const [u] = await dbx.select({ email: schema.users.email, lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, e.userId));
+  const [m] = await dbx.select({ role: schema.memberships.role }).from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  const [inv] = await dbx.select({ expiresAt: schema.accountInvites.expiresAt }).from(schema.accountInvites)
+    .where(and(eq(schema.accountInvites.userId, e.userId), isNull(schema.accountInvites.usedAt), sql`${schema.accountInvites.expiresAt} > now()`)).orderBy(desc(schema.accountInvites.createdAt)).limit(1);
+  return { linked: true as const, email: u?.email ?? e.email, lastLoginAt: u?.lastLoginAt ?? null, role: m?.role ?? null, active: !!m && !u?.disabledAt, pendingInviteUntil: inv?.expiresAt ?? null };
+}
+
+/**
+ * Ouvre l'accès du salarié : compte (créé si besoin, rôle « Employé » limité à son établissement), lien avec la fiche,
+ * et lien d'invitation valable 7 jours pour choisir son mot de passe. Un compte existant qui s'est déjà connecté
+ * n'obtient jamais de lien (il garde son mot de passe) : impossible de prendre la main sur le compte d'un autre.
+ */
+export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb): Promise<{ token: string | null; expiresAt: Date | null }> {
+  assertPermission(ctx, "team.manage");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
+  if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
+  const email = e.email.trim().toLowerCase();
+  return dbx.transaction(async (tx) => {
+    let [u] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`).limit(1);
+    if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
+    const created = !u;
+    if (!u) {
+      [u] = await tx.insert(schema.users).values({ email, displayName: `${e.firstName} ${e.lastName}`.trim(), passwordHash: await hashPassword(randomBytes(32).toString("base64url")) }).returning();
+    }
+    const user = u!;
+    const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+    if (!m) {
+      const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: "staff", allEstablishments: false }).returning({ id: schema.memberships.id });
+      await tx.insert(schema.membershipEstablishments).values({ membershipId: nm!.id, establishmentId: e.establishmentId });
+    }
+    await tx.update(schema.employees).set({ userId: user.id, updatedAt: new Date() }).where(eq(schema.employees.id, e.id));
+    const [prior] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.accountInvites).where(eq(schema.accountInvites.userId, user.id));
+    const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0);
+    let token: string | null = null, expiresAt: Date | null = null;
+    if (canInvite) {
+      await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+      token = randomBytes(32).toString("base64url");
+      expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
+      await tx.insert(schema.accountInvites).values({ organizationId: ctx.organizationId, userId: user.id, tokenHash: hashToken(token), expiresAt, createdBy: ctx.userId });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite } });
+    return { token, expiresAt };
+  });
+}
+
+/** Retire l'accès : membre « Employé » supprimé de l'organisation, sessions fermées. Un responsable garde son rôle (à gérer dans l'administration). */
+export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");
+  if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
+  await dbx.transaction(async (tx) => {
+    const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
+    if (m && m.role !== "staff") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
+    if (m) await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
+    await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, e.userId!), isNull(schema.accountInvites.usedAt)));
+    await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, e.userId!), eq(schema.sessions.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_revoke", entityType: "employee", entityId: e.id, after: { userId: e.userId } });
+  });
+}
+
+/** Page publique /bienvenue : le jeton reçu permet de choisir son mot de passe une seule fois, puis ouvre une session. */
+export async function acceptInvite(token: string, password: string, meta: { ip: string | null; userAgent: string | null }, dbx: DB = defaultDb) {
+  const policy = validatePasswordPolicy(password);
+  if (policy) throw new SpaceError(policy);
+  const [inv] = await dbx.select().from(schema.accountInvites).where(eq(schema.accountInvites.tokenHash, hashToken(token))).limit(1);
+  if (!inv || inv.usedAt || inv.expiresAt < new Date()) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
+  const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, inv.userId));
+  if (!u || u.disabledAt || u.lastLoginAt) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
+  const passwordHash = await hashPassword(password);
+  await dbx.transaction(async (tx) => {
+    const [used] = await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.id, inv.id), isNull(schema.accountInvites.usedAt))).returning({ id: schema.accountInvites.id });
+    if (!used) throw new SpaceError("Ce lien a déjà été utilisé.");
+    await tx.update(schema.users).set({ passwordHash, passwordChangedAt: new Date() }).where(eq(schema.users.id, u.id));
+    await writeAudit(tx, { organizationId: inv.organizationId, userId: u.id, action: "auth.invite_accept", entityType: "user", entityId: u.id, ip: meta.ip });
+  });
+  return createSession(u.id, meta, dbx);
+}
+
+export async function inviteInfo(token: string, dbx: DB = defaultDb) {
+  const [inv] = await dbx.select({ inv: schema.accountInvites, name: schema.users.displayName, email: schema.users.email, lastLoginAt: schema.users.lastLoginAt, org: schema.organizations.name })
+    .from(schema.accountInvites).innerJoin(schema.users, eq(schema.users.id, schema.accountInvites.userId))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.accountInvites.organizationId))
+    .where(eq(schema.accountInvites.tokenHash, hashToken(token))).limit(1);
+  if (!inv || inv.inv.usedAt || inv.inv.expiresAt < new Date() || inv.lastLoginAt) return null;
+  return { name: inv.name, email: inv.email, organization: inv.org };
+}

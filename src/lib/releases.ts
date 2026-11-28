@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.17.0",
+    date: "2026-11-28",
+    title: "Espace salarié et messagerie",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, « Ouvrir l'accès salarié » crée son compte et donne un lien à lui transmettre : il y choisit son mot de passe. Il ne voit que son espace, jamais les chiffres ni les autres fiches.", href: "/equipe" },
+      { text: "Dans son espace, sur téléphone : ses shifts de la semaine (repos, « Shift validé »), le planning de l'équipe en vue Jour ou Semaine dès que vous l'avez publié, et l'annuaire de ses collègues.", href: "/moi" },
+      { text: "Son profil : contrat en cours, identité, coordonnées qu'il met à jour lui-même, attestation employeur à télécharger, bulletins de paie et documents que vous déposez sur sa fiche (onglet Documents)." },
+      { text: "Demandes d'absence : le salarié demande un congé depuis son profil ; vous l'acceptez dans Équipe › Demandes d'absence et l'absence se pose toute seule au planning." },
+      { text: "Messages : conversations à deux ou en groupe avec toute l'équipe, avec le nombre de messages non lus dans le menu.", href: "/messages" },
+    ],
+  },
+  {
     version: "0.16.0",
     date: "2026-11-28",
     title: "Contrats et attestations en PDF",
