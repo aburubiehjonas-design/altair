@@ -3,13 +3,17 @@ import { useActionState, useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import { cancelOrderAction, createOrderAction, receiveOrderAction, saveOrderAction, type OrderState } from "./actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/finance";
+import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 
 const idle: OrderState = { status: "idle", message: null };
 const Result = ({ s }: { s: OrderState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
-const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
-const okNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
-const fmtQ = (v: string | D) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
+const norm = normNum;
+const okNum = isNum;
+const fmtQ = frNum;
+/** Colonnes de la liste de commande sur ordinateur ; sur téléphone chaque produit devient une carte. */
+const GRID = "lg:grid-cols-[minmax(0,2fr)_6rem_6rem_7rem_13rem_8rem_7rem]";
 
 export function NewOrderForm({ establishments, suppliers, defaults }: { establishments: { id: string; name: string }[]; suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[]; defaults: { establishmentId: string; supplierId: string; expectedDate: string } }) {
   const [s, a, p] = useActionState(createOrderAction, idle);
@@ -100,35 +104,43 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
       </div>
       {!rows.length && <Alert tone="info" title="Aucun produit rattaché à ce fournisseur">Choisissez-le comme fournisseur habituel sur vos fiches produit, ou ajoutez un produit ci-dessous.</Alert>}
       {rows.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-surface-2 text-[11px] uppercase tracking-wider text-muted">
-              <tr><th className="px-3 py-2 text-left">Produit</th><th className="px-2 text-right">En stock</th><th className="px-2 text-right">En livraison</th><th className="px-2 text-right">Conseillé</th><th className="px-2 text-left">Quantité commandée</th><th className="px-2 text-left">Prix HT / unité</th><th className="px-3 text-right">Montant HT</th></tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => {
-                const v = values[r.itemId] ?? { amount: "", price: "" };
-                const ht = lineHt(r);
-                return (
-                  <tr key={r.itemId} className={`border-t border-border/60 ${ht ? "bg-success/5" : ""}`}>
-                    <td className="px-3 py-1.5"><span className="font-medium">{r.name}</span>{r.supplierRef && <span className="ml-2 text-[11px] text-muted">{r.supplierRef}</span>}{r.family && <p className="text-[11px] text-muted">{r.family}</p>}</td>
-                    <td className="num px-2 text-right">{r.stock === null ? <span className="text-[11px] text-muted">inconnu</span> : <span className={r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""}>{fmtQ(r.stock)} {r.unit}</span>}</td>
-                    <td className="num px-2 text-right text-muted">{new D(r.incoming).isZero() ? "—" : `${fmtQ(r.incoming)} ${r.unit}`}</td>
-                    <td className="num px-2 text-right">{r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? r.packLabel ?? "colis" : r.unit}` : "—"}</td>
-                    <td className="px-2 py-1.5"><div className="flex items-center gap-2">
-                      <Input aria-label={`Quantité ${r.name}`} value={v.amount} onChange={(e) => set(r.itemId, { amount: e.target.value })} inputMode="decimal" className="h-8 w-20 text-right" placeholder="0" />
-                      <span className="text-xs text-muted">{r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit}</span>
-                    </div></td>
-                    <td className="px-2"><div className="flex items-center gap-1">
-                      <Input aria-label={`Prix ${r.name}`} value={v.price} onChange={(e) => set(r.itemId, { price: e.target.value })} inputMode="decimal" className="h-8 w-24 text-right" placeholder="0,00" />
-                      {r.priceSource === "catalogue" && <span className="text-[10px] text-muted" title="Prix catalogue">cat.</span>}
-                    </div></td>
-                    <td className="num px-3 text-right">{ht ? formatEUR(ht) : ""}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="rounded-xl border border-border">
+          <div className={`${GRID} hidden border-b border-border bg-surface-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid`} aria-hidden>
+            <span>Produit</span><span className="text-right">En stock</span><span className="text-right">En livraison</span><span className="text-right">Conseillé</span><span>Quantité commandée</span><span>Prix HT / unité</span><span className="text-right">Montant HT</span>
+          </div>
+          <ul className="divide-y divide-border/60">
+            {shown.map((r) => {
+              const v = values[r.itemId] ?? { amount: "", price: "" };
+              const ht = lineHt(r);
+              const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit;
+              const bad = v.amount !== "" && !okNum(v.amount);
+              return (
+                <li key={r.itemId} className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/5" : ""}`}>
+                  <div className="order-1 min-w-0 lg:order-none">
+                    <span className="font-medium">{r.name}</span>{r.supplierRef && <span className="ml-2 text-[11px] text-muted">{r.supplierRef}</span>}
+                    {r.family && <p className="text-[11px] text-muted">{r.family}</p>}
+                    <p className="text-[11px] text-muted lg:hidden">
+                      Stock : {r.stock === null ? "inconnu" : <span className={r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""}>{fmtQ(r.stock)} {r.unit}</span>}
+                      {!new D(r.incoming).isZero() && ` · en livraison ${fmtQ(r.incoming)} ${r.unit}`}
+                      {r.suggested && <> · conseillé <button type="button" className="font-medium text-accent underline underline-offset-2" onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}>{fmtQ(r.suggested)} {r.packSize ? r.packLabel ?? "colis" : r.unit}</button></>}
+                    </p>
+                  </div>
+                  <span className="num hidden text-right lg:block">{r.stock === null ? <span className="text-[11px] text-muted">inconnu</span> : <span className={r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""}>{fmtQ(r.stock)} {r.unit}</span>}</span>
+                  <span className="num hidden text-right text-muted lg:block">{new D(r.incoming).isZero() ? "—" : `${fmtQ(r.incoming)} ${r.unit}`}</span>
+                  <span className="num hidden text-right lg:block">{r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? r.packLabel ?? "colis" : r.unit}` : "—"}</span>
+                  <div className="order-3 min-w-0 lg:order-none">
+                    <Stepper label={`Quantité ${r.name}`} value={v.amount} onChange={(x) => set(r.itemId, { amount: x })} invalid={bad} />
+                    <p className="mt-0.5 text-[11px] text-muted">{orderUnit}</p>
+                  </div>
+                  <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
+                    <Input aria-label={`Prix ${r.name}`} value={v.price} onChange={(e) => set(r.itemId, { price: e.target.value })} inputMode="decimal" className="h-11 w-20! text-right lg:h-8 lg:w-24!" placeholder="0,00" />
+                    {r.priceSource === "catalogue" && <span className="text-[10px] text-muted" title="Prix catalogue">cat.</span>}
+                  </div>
+                  <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">{ht ? formatEUR(ht) : ""}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
       {others.length > 0 && (
@@ -137,17 +149,19 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
           <Button type="button" variant="secondary" size="sm" onClick={addOther} disabled={!toAdd}>Ajouter</Button>
         </div>
       )}
-      <div className="flex flex-wrap items-start justify-between gap-6 border-t border-border pt-4">
-        <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm" aria-live="polite">
-          <dt className="text-muted">Produits ({filled.length})</dt><dd className="num text-right">{formatEUR(linesHt)}</dd>
-          <dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(fee)}</dd>
-          <dt className="font-semibold">Total HT</dt><dd className="num text-right font-semibold">{formatEUR(linesHt.add(fee))}</dd>
-          {supplier.minOrderHt && <><dt className="text-muted">Minimum de commande</dt><dd className="num text-right">{below ? <Badge tone="danger">{formatEUR(Money.of(supplier.minOrderHt))} non atteint</Badge> : <Badge tone="success">atteint</Badge>}</dd></>}
-          {supplier.cutoff && <><dt className="text-muted">Heure limite</dt><dd className="text-right">{supplier.cutoff}</dd></>}
-        </dl>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer le brouillon</Button>
-          <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>
+      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-6" aria-live="polite">
+            <dt className="text-muted">Produits ({filled.length})</dt><dd className="num text-right">{formatEUR(linesHt)}</dd>
+            <dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(fee)}</dd>
+            <dt className="font-semibold">Total HT</dt><dd className="num text-right font-semibold">{formatEUR(linesHt.add(fee))}</dd>
+            {supplier.minOrderHt && <><dt className="text-muted">Minimum {formatEUR(Money.of(supplier.minOrderHt))}</dt><dd className="text-right">{below ? <Badge tone="danger">manque {formatEUR(Money.of(supplier.minOrderHt).sub(linesHt))}</Badge> : <Badge tone="success">atteint</Badge>}</dd></>}
+            {supplier.cutoff && <><dt className="text-muted">Heure limite</dt><dd className="text-right">{supplier.cutoff}</dd></>}
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer</Button>
+            <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>
+          </div>
         </div>
       </div>
       {invalid && <p className="text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
@@ -172,28 +186,31 @@ export function ReceptionForm({ orderId, lines, today }: { orderId: string; toda
         <div><Label htmlFor="r-bl">N° de bon de livraison</Label><Input id="r-bl" name="deliveryNoteNumber" /></div>
         <div><Label htmlFor="r-comment">Commentaire</Label><Input id="r-comment" name="comment" /></div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="text-[11px] uppercase tracking-wider text-muted"><tr><th className="py-2 text-left">Produit</th><th className="text-right">Commandé</th><th className="px-2 text-left">Reçu</th><th className="text-left">Prix HT reçu</th><th className="text-left">Remarque</th></tr></thead>
-          <tbody>
-            {lines.map((l) => {
-              const v = vals[l.id]!;
-              const gap = okNum(v.q) && !new D(norm(v.q)).eq(l.quantity);
-              const priceGap = okNum(v.p) && !new D(norm(v.p)).eq(l.unitPriceHt);
-              return (
-                <tr key={l.id} className="border-t border-border/60">
-                  <td className="py-1.5">{l.name}</td>
-                  <td className="num text-right">{fmtQ(l.quantity)} {l.unit}{l.packs && <p className="text-[11px] text-muted">{fmtQ(l.packs)} {l.packLabel}</p>}</td>
-                  <td className="px-2"><div className="flex items-center gap-2"><Input aria-label={`Quantité reçue ${l.name}`} name={`rq:${l.id}`} value={v.q} onChange={(e) => setVals((x) => ({ ...x, [l.id]: { ...v, q: e.target.value } }))} inputMode="decimal" className={`h-8 w-24 text-right ${gap ? "border-warning" : ""}`} /><span className="text-xs text-muted">{l.unit}</span></div></td>
-                  <td><Input aria-label={`Prix reçu ${l.name}`} name={`rp:${l.id}`} value={v.p} onChange={(e) => setVals((x) => ({ ...x, [l.id]: { ...v, p: e.target.value } }))} inputMode="decimal" className={`h-8 w-24 text-right ${priceGap ? "border-warning" : ""}`} /></td>
-                  <td><Input aria-label={`Remarque ${l.name}`} name={`rn:${l.id}`} className="h-8 w-48 text-xs" placeholder={gap ? "Ex. manquant, abîmé" : ""} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3">
+      <ul className="divide-y divide-border/60 rounded-xl border border-border">
+        {lines.map((l) => {
+          const v = vals[l.id]!;
+          const gap = okNum(v.q) && !new D(norm(v.q)).eq(l.quantity);
+          const priceGap = okNum(v.p) && !new D(norm(v.p)).eq(l.unitPriceHt);
+          const setV = (patch: Partial<{ q: string; p: string }>) => setVals((x) => ({ ...x, [l.id]: { ...x[l.id]!, ...patch } }));
+          return (
+            <li key={l.id} className={`flex flex-col gap-2 px-3 py-2.5 lg:flex-row lg:items-center lg:gap-4 ${gap || priceGap ? "bg-warning/5" : ""}`}>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{l.name}</p>
+                <p className="num text-[11px] text-muted">Commandé : {fmtQ(l.quantity)} {l.unit}{l.packs && ` (${fmtQ(l.packs)} ${l.packLabel})`} à {fmtQ(l.unitPriceHt)} €</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Reçu</p>
+                  <Stepper label={`Quantité reçue ${l.name}`} name={`rq:${l.id}`} value={v.q} onChange={(x) => setV({ q: x })} unit={l.unit} invalid={(v.q !== "" && !okNum(v.q)) || undefined} className={gap ? "[&_input]:border-warning" : ""} /></div>
+                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Prix HT reçu</p>
+                  <Input aria-label={`Prix reçu ${l.name}`} name={`rp:${l.id}`} value={v.p} onChange={(e) => setV({ p: e.target.value })} inputMode="decimal" className={`h-11 w-24! text-right lg:h-9 ${priceGap ? "border-warning" : ""}`} /></div>
+                <div className="w-full sm:w-auto"><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Remarque</p>
+                  <Input aria-label={`Remarque ${l.name}`} name={`rn:${l.id}`} className="h-11 w-full text-xs sm:w-48! lg:h-9" placeholder={gap ? "Ex. manquant, abîmé" : ""} /></div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
         <p className="text-sm">Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT <span className="text-muted">· commandé {formatEUR(ordered)}</span>{!total.equals(ordered) && <Badge tone="warning" className="ml-2">écart {formatEUR(total.sub(ordered))}</Badge>}</p>
         <Button type="submit" disabled={p}>{p ? "Enregistrement…" : "Valider la réception"}</Button>
       </div>

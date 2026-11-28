@@ -60,7 +60,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
           </Card>
         </div>
         {canManage && (
-          <Card>
+          <Card className="order-first xl:order-none xl:self-start">
             <CardTitle>Déclarer une perte</CardTitle>
             {!items.length ? <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState> : !scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
               <LossForm establishments={scope.establishments} items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))} reasons={LOSS_REASONS}

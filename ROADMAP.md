@@ -5,7 +5,7 @@
 | 0 | Recherche, architecture, spécifications, vérification des API | **Largement fait** — API Pennylane/Cashpad documentées mais non vérifiées avec les accès réels |
 | 1 | Infrastructure, base, authentification, permissions, multi-sociétés, design system, navigation | **Fait en grande partie** — 2FA, CSP et limitation de débit faites (v0.4.0) ; restent invitations, rôles dans l'interface, RLS |
 | 2 | Moteur financier, Cashpad, Pennylane, imports, rapprochements | **Commencée** — moteur + import CSV + résultat estimé faits |
-| 3 | Achats, fournisseurs, stocks, fiches techniques | **Partielle** — achats et fournisseurs (v0.5.0), stocks et fiches techniques (v0.6.0), produits et pertes (v0.7.0), commandes et réceptions (v0.8.0), demandes d'avoir (v0.9.0) livrés ; stock théorique et menu engineering à venir |
+| 3 | Achats, fournisseurs, stocks, fiches techniques | **Partielle** — achats et fournisseurs (v0.5.0), stocks et fiches techniques (v0.6.0), produits et pertes (v0.7.0), commandes et réceptions (v0.8.0), demandes d'avoir (v0.9.0), écrans téléphone et installation sur l'écran d'accueil (v0.10.0) livrés ; stock théorique et menu engineering à venir |
 | 4 | RH, planning, pointeuse | À faire |
 | 5 | HACCP, tâches, maintenance | À faire |
 | 6 | Gmail, documents, devis, commercial, automatisations | À faire |

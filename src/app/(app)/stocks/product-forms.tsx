@@ -1,7 +1,8 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsAction, type ProductState } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Stepper } from "@/components/ui/stepper";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -81,6 +82,8 @@ export function LossForm({ establishments, items, reasons, defaults }: {
 }) {
   const [s, a, p] = useActionState(recordLossAction, idle);
   const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
+  const [qty, setQty] = useState("");
+  useEffect(() => { if (s.status === "success") setQty(""); }, [s]);
   const item = items.find((i) => i.id === itemId);
   const units = item ? COMPATIBLE[item.unit] ?? [item.unit] : [];
   return (
@@ -90,8 +93,8 @@ export function LossForm({ establishments, items, reasons, defaults }: {
         <div><Label htmlFor="l-date" required>Date</Label><Input id="l-date" type="date" name="lossDate" defaultValue={defaults.lossDate} required /></div>
       </div>
       <div><Label htmlFor="l-item" required>Produit</Label><Select id="l-item" name="itemId" value={itemId} onChange={(e) => setItemId(e.target.value)}>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</Select></div>
-      <div className="grid grid-cols-[1fr_6rem] gap-3">
-        <div><Label htmlFor="l-qty" required>Quantité perdue</Label><Input id="l-qty" name="quantity" inputMode="decimal" required placeholder="Ex. 1,5" /></div>
+      <div className="grid grid-cols-[1fr_6rem] items-end gap-3">
+        <div><Label htmlFor="l-qty" required>Quantité perdue</Label><Stepper id="l-qty" name="quantity" label="Quantité perdue" value={qty} onChange={setQty} /></div>
         <div><Label htmlFor="l-unit" required>Unité</Label><Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>{units.map((u) => <option key={u}>{u}</option>)}</Select></div>
       </div>
       <div><Label htmlFor="l-reason" required>Motif</Label><Select id="l-reason" name="reason">{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>

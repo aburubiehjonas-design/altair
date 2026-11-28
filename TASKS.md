@@ -44,7 +44,8 @@
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
-- [ ] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté, commande multi-fournisseurs, modèles
+- [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
+- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel, scan de code-barres
 - [ ] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication) ; étape 5 : valorisation CUMP/FIFO, import des tarifs, alertes
 - [ ] Lot 4 : équipe et planning (fiches salariés, plannings, coût de main-d'œuvre)
 - [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)

@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.10.0] — 28/11/2026 — Lot 3 bis, étape « téléphone »
+### Ajouté
+- **Installation sur l'écran d'accueil** (PWA, sans App Store) : icônes PNG 180/192/512 et masquable, `apple-touch-icon`, `appleWebApp`, raccourcis du manifeste (commande, stock, inventaires, pertes), bandeau d'aide sur iPhone (masquable) et étapes sur `/profil`.
+- **Barre d'onglets** en bas sur téléphone (Accueil, Stock, Inventaire, Commandes, Menu), avec marge de sécurité iOS (`safe-area-inset`).
+- Composant `Stepper` (boutons − / + de 44 px, calcul decimal.js) et utilitaires `src/lib/ui/quantity-input.ts`.
+- **Inventaire** réécrit : cartes par produit, comptage colis + détail quand le produit a un conditionnement, stock théorique à la date du comptage et écart, filtres par catégorie, recherche, « non comptés », regroupement par famille ou zone, progression par groupe et globale, barre d'actions fixe en bas, sauvegarde locale de secours de la saisie, alerte des commandes en retard.
+- **Commande, réception, demande d'avoir** : lignes en cartes sur téléphone, `Stepper` sur les quantités, résumé (total, minimum, manque, heure limite) fixé en bas de l'écran.
+- **Pertes** : formulaire en tête sur téléphone, quantité avec − / +.
+### Corrigé
+- Les champs avec une largeur fixée (`w-…`) gardent cette largeur (conflit avec `w-full`).
+- Plus de zoom automatique d'iOS sur les champs (police 16 px sur téléphone).
+### Tests
+- 142 tests unitaires et d'intégration, 18 scénarios e2e (dont un parcours iPhone : installation, inventaire et commande sans défilement horizontal).
+
 ## [0.9.0] — 28/11/2026 — Lot 3 bis, étape 3 : demandes d'avoir
 ### Ajouté
 - **Demandes d'avoir** (`/achats/avoirs`, onglet des achats) : numéro `DA-AAAA-NNNN`, lignes avec motif (manquant, abîmé, non conforme, erreur de prix, erreur de quantité, date courte, autre), quantité × prix HT arrondi au centime. Création depuis une commande réceptionnée (écarts proposés : manquant au prix commandé, hausse de prix sur la quantité livrée), depuis une facture (`?facture=`) ou à la main.

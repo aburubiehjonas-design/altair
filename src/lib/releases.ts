@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.10.0",
+    date: "2026-11-28",
+    title: "ALTAIR au téléphone",
+    highlights: [
+      { text: "ALTAIR s'installe sur l'écran d'accueil de l'iPhone, gratuitement et sans App Store : dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Les étapes sont aussi sur votre profil.", href: "/profil" },
+      { text: "Barre de raccourcis en bas de l'écran du téléphone : Accueil, Stock, Inventaire, Commandes et Menu." },
+      { text: "Inventaire au doigt : grands boutons − / +, comptage en colis et au détail, stock théorique et écart affichés, filtres par catégorie, recherche, regroupement par famille ou zone de stockage, progression.", href: "/stocks/inventaires" },
+      { text: "Une saisie d'inventaire non enregistrée est retrouvée sur le même appareil (onglet fermé, batterie vide). Les commandes en retard sont signalées avant de compter." },
+      { text: "Commande et réception confortables au téléphone : chaque produit devient une carte avec − / +, et le total, le minimum et l'heure limite restent visibles en bas.", href: "/achats/commandes" },
+      { text: "Pertes et demandes d'avoir adaptées au téléphone, avec les mêmes boutons − / +.", href: "/stocks/pertes" },
+    ],
+  },
+  {
     version: "0.9.0",
     date: "2026-11-28",
     title: "Demandes d'avoir",

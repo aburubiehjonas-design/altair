@@ -11,9 +11,16 @@ export const metadata: Metadata = {
   description: "Tout voir. Tout comprendre. Tout anticiper.",
   applicationName: "ALTAIR",
   manifest: "/manifest.webmanifest",
+  // Installation sur l'écran d'accueil (iPhone : Safari > Partager > « Sur l'écran d'accueil »).
+  appleWebApp: { capable: true, title: "ALTAIR", statusBarStyle: "black" },
+  icons: {
+    icon: [{ url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/brand/altair-app-icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  formatDetection: { telephone: false },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: "#05070d", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#05070d", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Nonce CSP posé par src/proxy.ts ; sa lecture rend toutes les pages dynamiques (nonce unique par requête).

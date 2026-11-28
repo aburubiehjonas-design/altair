@@ -32,3 +32,5 @@
 | K-029 | Info | Pas encore de photo jointe à une demande d'avoir | Module Documents (stockage de fichiers) |
 | K-030 | Info | Une demande d'avoir créée depuis une facture sans réception pour un produit manquant : le stock reste surévalué jusqu'à la saisie de l'avoir | Saisir l'avoir dès réception, ou déclarer une perte |
 | K-026 | Info | Un produit non compté lors du dernier inventaire est considéré à 0 | Compter tous les produits stockés lors de chaque inventaire |
+| K-031 | Info | Pas de mode hors ligne : sans réseau, la saisie reste sur l'appareil (inventaire) mais ne peut pas être enregistrée | Enregistrer dès le retour du réseau ; service worker à envisager |
+| K-032 | Info | Pas encore de commande multi-fournisseurs, de modèles de commande ni de scan de code-barres | Suite de l'étape téléphone |

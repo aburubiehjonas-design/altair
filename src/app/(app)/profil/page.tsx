@@ -5,6 +5,7 @@ import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { InstallSteps } from "@/components/shell/install-hint";
 import { DisableMfa, EnrollMfa, PasswordForm, RegenerateCodes } from "./forms";
 import { revokeSessionsAction } from "./actions";
 
@@ -87,6 +88,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           {st.sessions.length > 1 && (
             <form action={revokeSessionsAction} className="mt-4"><Button type="submit" size="sm" variant="secondary">Fermer les autres sessions</Button></form>
           )}
+        </Card>
+        <Card>
+          <CardTitle hint="Gratuit, sans App Store">ALTAIR sur votre téléphone</CardTitle>
+          <InstallSteps />
         </Card>
       </div>
     </>

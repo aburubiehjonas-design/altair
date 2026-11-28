@@ -1,10 +1,25 @@
 {
+  "id": "/",
   "name": "ALTAIR — Restaurant Operating System",
   "short_name": "ALTAIR",
+  "description": "Pilotage du restaurant : stock, commandes, inventaires, résultat.",
   "lang": "fr",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#05070d",
   "theme_color": "#05070d",
-  "icons": [{ "src": "/brand/altair-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/brand/altair-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Nouvelle commande", "short_name": "Commande", "url": "/achats/commandes/nouvelle", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Stock", "short_name": "Stock", "url": "/stocks", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Inventaires", "short_name": "Inventaire", "url": "/stocks/inventaires", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Déclarer une perte", "short_name": "Perte", "url": "/stocks/pertes", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] }
+  ]
 }
