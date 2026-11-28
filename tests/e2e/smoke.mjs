@@ -795,6 +795,65 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await shot(p, "49-maintenance-registre");
 });
 
+await step("plan de salle sur téléphone : salle créée, tables ronde et carrée, numéro libre, glisser, enregistré", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/salle");
+  await p.getByRole("heading", { name: "Salle (démo)" }).waitFor();
+  await p.fill("#n-name", "Terrasse E2E");
+  await p.fill("#n-w", "8"); await p.fill("#n-h", "5,5");
+  await p.click("button:has-text('Créer et dessiner')");
+  await p.waitForURL(/\/salle\/[0-9a-f-]{36}$/);
+  await p.getByRole("button", { name: "Ajouter : Table ronde" }).click();
+  // Numéro proposé : le premier libre dans l'établissement (1 à 6 et 10 à 12 sont pris par la salle de démo).
+  assert.equal(await p.inputValue("#it-label"), "7");
+  await p.getByRole("button", { name: "Plus — Couverts" }).click();
+  await p.getByRole("button", { name: "Ajouter : Table carrée" }).click();
+  await p.fill("#it-label", "T20"); await p.locator("#it-label").blur();
+  await p.getByRole("button", { name: "Ajouter : Mur" }).click();
+  await p.getByRole("button", { name: "+90°" }).click();
+  // Glisser la table 7 vers la gauche.
+  const t7 = p.locator('g[data-label="7"]');
+  await t7.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const b = await t7.boundingBox();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
+  await p.mouse.move(b.x + b.width / 2 - 60, b.y + b.height / 2 + 20, { steps: 6 }); await p.mouse.up();
+  const b2 = await t7.boundingBox();
+  assert.ok(b2.x < b.x - 30, "la table a été déplacée");
+  // Doublon signalé avant l'enregistrement.
+  await t7.click();
+  await p.fill("#it-label", "T20");
+  await p.getByText("Ce numéro est déjà pris dans cette salle.").waitFor();
+  await p.fill("#it-label", "3");
+  await p.getByText("Ce numéro est déjà pris dans « Salle (démo) ».").waitFor();
+  await p.fill("#it-label", "7"); await p.locator("#it-label").blur();
+  await shot(p, "30-plan-de-salle-telephone");
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await p.getByRole("button", { name: "Enregistrer le plan" }).click();
+  await p.getByText("Plan enregistré : 2 table(s), 7 couvert(s).").waitFor();
+  await p.reload();
+  await p.locator('g[data-label="T20"]').waitFor();
+  assert.equal(await p.locator('g[data-item="wall"]').count(), 1);
+  assert.equal(await p.locator('g[data-item="table"]').count(), 2);
+  await ctx.close();
+});
+
+await step("plan de salle : la lecture seule voit le plan sans pouvoir le modifier", async () => {
+  const { ctx, page } = await loginAs("demo.lecture@altair.local");
+  await page.waitForURL(BASE + "/");
+  await page.goto(BASE + "/salle");
+  await page.getByRole("heading", { name: "Salle (démo)" }).click();
+  await page.waitForURL(/\/salle\/[0-9a-f-]{36}$/);
+  await page.getByRole("heading", { name: "Tables" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: /Ajouter : Table/ }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Archiver" }).count(), 0);
+  await ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

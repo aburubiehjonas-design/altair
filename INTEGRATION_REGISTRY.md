@@ -15,6 +15,9 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | WhatsApp Business | 2 | 7 | Cloud API | D | Jeton système | — | Non configuré |
 | TikTok / YouTube | 3 | 8 | Content Posting API (audit) / Data API | D | OAuth 2.0 | Export manuel | Non configuré |
 | Stripe ou équivalent | 2 | 7 | API Stripe | D | Clés serveur | — | Non choisi |
+| TheFork | 2 | 7 | Accès partenaire agréé (à confirmer) | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
+| OpenTable | 3 | 7 | Programme partenaire (à confirmer) | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
+| Digichef | 3 | 7 | Inconnue | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
 | SMS, téléphonie, signature | 3 | 6–7 | Prestataire à choisir | ? | — | — | Non choisi |
 | Fournisseurs IA | 2 | 9 | API fournisseurs via abstraction | D | Clés serveur | — | Non configuré |
 

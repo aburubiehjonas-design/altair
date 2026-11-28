@@ -148,6 +148,13 @@
       "when": 1795892038896,
       "tag": "0020_role_cuisine",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795893635794,
+      "tag": "0021_floor_plan",
+      "breakpoints": true
     }
   ]
 }

@@ -1314,3 +1314,58 @@ export const maintenanceInterventions = pgTable("maintenance_interventions", {
   check("maintenance_interventions_kind_ck", sql`${t.kind} IN ('preventive', 'curative', 'reglementaire')`),
   check("maintenance_interventions_cost_ck", sql`${t.costHt} IS NULL OR ${t.costHt} >= 0`),
 ]);
+
+/* ──────────────── Plan de salle (lot 6, étape 1) ──────────────── */
+
+/** Salle d'un établissement (salle principale, terrasse, étage…). Dimensions en centimètres. */
+export const floorRooms = pgTable("floor_rooms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  widthCm: integer("width_cm").notNull().default(1200),
+  heightCm: integer("height_cm").notNull().default(800),
+  sortOrder: integer("sort_order").notNull().default(0),
+  /** Incrémenté à chaque enregistrement du plan : protège contre l'écrasement d'un plan modifié ailleurs. */
+  version: integer("version").notNull().default(1),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("floor_rooms_est_idx").on(t.organizationId, t.establishmentId),
+  check("floor_rooms_size_ck", sql`${t.widthCm} BETWEEN 200 AND 10000 AND ${t.heightCm} BETWEEN 200 AND 10000`),
+]);
+
+/**
+ * Élément d'une salle : table (ronde, carrée, rectangulaire) ou structure (mur, bar, porte, fenêtre, pilier, plante, zone, texte).
+ * Position = centre de l'élément, en centimètres depuis le coin haut gauche de la salle ; rotation en degrés.
+ * Une table retirée du plan est archivée (jamais supprimée) : les réservations passées y restent rattachées.
+ */
+export const floorItems = pgTable("floor_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  roomId: uuid("room_id").notNull().references(() => floorRooms.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  /** Tables : round, square, rect. */
+  shape: text("shape"),
+  /** Numéro ou nom de table choisi librement (« 12 », « T4 », « Bar 2 ») ; texte d'une zone ou d'une étiquette. */
+  label: text("label"),
+  seats: integer("seats"),
+  x: integer("x").notNull(),
+  y: integer("y").notNull(),
+  w: integer("w").notNull(),
+  h: integer("h").notNull(),
+  rotation: integer("rotation").notNull().default(0),
+  color: text("color"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("floor_items_room_idx").on(t.roomId),
+  uniqueIndex("floor_items_table_label_uq").on(t.establishmentId, sql`lower(${t.label})`).where(sql`${t.kind} = 'table' AND ${t.archivedAt} IS NULL`),
+  check("floor_items_kind_ck", sql`${t.kind} IN ('table', 'wall', 'bar', 'door', 'window', 'pillar', 'plant', 'zone', 'text')`),
+  check("floor_items_table_ck", sql`${t.kind} <> 'table' OR (${t.shape} IN ('round', 'square', 'rect') AND ${t.label} IS NOT NULL AND ${t.seats} BETWEEN 1 AND 40)`),
+  check("floor_items_size_ck", sql`${t.w} BETWEEN 5 AND 10000 AND ${t.h} BETWEEN 5 AND 10000 AND ${t.rotation} BETWEEN 0 AND 359`),
+]);

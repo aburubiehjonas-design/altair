@@ -17,6 +17,7 @@ import { createChecklistPresets, createCleaningPreset } from "@/lib/services/hac
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { saveTask } from "@/lib/services/tasks";
 import { saveEquipmentDetails } from "@/lib/services/maintenance";
+import { createRoom, saveLayout } from "@/lib/services/floor-plan";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
@@ -143,6 +144,19 @@ async function main() {
   await createChecklistPresets(ctx, brasserie.id);
   const lv = await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: "Lave-vaisselle (démo)", kind: "lave_vaisselle", tempTracked: false, location: "Plonge" });
   await saveEquipmentDetails(ctx, lv.id, { installedOn: addDays(today, -400), serviceEveryMonths: "6", servicePartner: "Plonge Service (démo)" });
+  // Plan de salle de démonstration : salle de 14 × 9 m avec bar, entrée, fenêtres et tables des trois formes.
+  const salle = await createRoom(ctx, { establishmentId: brasserie.id, name: "Salle (démo)", widthCm: 1400, heightCm: 900 });
+  const T = (label: string, shape: "round" | "square" | "rect", seats: number, x: number, y: number, w = shape === "rect" ? 140 : shape === "round" ? 90 : 75, h = shape === "rect" ? 80 : w) =>
+    ({ kind: "table" as const, shape, label, seats, x, y, w, h, rotation: 0 });
+  await saveLayout(ctx, salle.id, { version: salle.version, name: salle.name, widthCm: 1400, heightCm: 900, items: [
+    { kind: "bar", label: "Bar", x: 1150, y: 120, w: 400, h: 70, rotation: 0 },
+    { kind: "door", x: 700, y: 893, w: 120, h: 15, rotation: 0 },
+    { kind: "window", x: 350, y: 5, w: 300, h: 10, rotation: 0 }, { kind: "window", x: 5, y: 450, w: 300, h: 10, rotation: 90 },
+    { kind: "pillar", x: 700, y: 450, w: 40, h: 40, rotation: 0 }, { kind: "plant", x: 560, y: 830, w: 50, h: 50, rotation: 0 },
+    { kind: "zone", label: "Côté fenêtre", color: "#10b981", x: 330, y: 450, w: 560, h: 820, rotation: 0 },
+    T("1", "square", 2, 180, 180), T("2", "square", 2, 180, 360), T("3", "square", 2, 180, 540), T("4", "round", 4, 450, 220), T("5", "round", 4, 450, 470),
+    T("6", "rect", 6, 450, 720, 180, 80), T("10", "rect", 4, 950, 360), T("11", "rect", 4, 950, 560), T("12", "round", 6, 1200, 650, 120),
+  ] });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Sortir les poubelles (démo)", frequency: "daily", dueTime: "23:30", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Commande boucher (démo)", frequency: "weekly", weekdays: [1, 4], dueTime: "10:00", category: "commandes" });

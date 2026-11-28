@@ -44,7 +44,7 @@ export const MODULES: readonly ModuleDef[] = [
   ns("reseaux-sociaux", "Réseaux sociaux", "Croissance", "Share2", 8, 25, "Publication multicanal avec validation."),
   ns("reputation", "Réputation", "Croissance", "Star", 8, 26, "Avis clients et Google Business Profile."),
   ns("reservations", "Réservations", "Clients", "CalendarCheck", 7, 27, "Réservation 360, moteur anti-double réservation."),
-  ns("plan-de-salle", "Plan de salle", "Clients", "LayoutGrid", 7, 27, "Espaces, tables, fusions, attribution."),
+  { slug: "plan-de-salle", label: "Plan de salle", group: "Clients", icon: "LayoutGrid", phase: 7, status: "partial", href: "/salle", specSection: 27, summary: "Éditeur de salles sur téléphone et ordinateur : tables rondes, carrées ou rectangulaires au numéro libre, murs, bar, portes, fenêtres, zones ; attribution aux réservations à venir." },
   ns("clientele", "Clientèle", "Clients", "Contact", 7, 29, "CRM restauration avec consentements."),
   ns("gmail", "Gmail", "Clients", "Mail", 6, 30, "Messagerie multicomptes via OAuth Google."),
   ns("commercial", "Commercial", "Clients", "Briefcase", 6, 31, "Pipeline groupes et privatisations."),

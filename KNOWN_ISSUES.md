@@ -61,4 +61,5 @@
 | K-064 | Info | Températures produit et tâches : pas encore de rappel par notification ou e-mail à l'échéance (la page HACCP, la page Tâches et les Alertes le signalent) | Notifications plus tard |
 | K-065 | Info | Maintenance : pas de contrats de maintenance ni de pièces détachées ; le coût des interventions n'est pas encore repris dans le résultat estimé (les factures d'entretien passent par Achats/Charges) | Plus tard |
 | K-066 | Info | Compte Cuisine : créé depuis une fiche salarié (e-mail obligatoire) ; pas encore de compte partagé « tablette de cuisine » sans e-mail | Plus tard si besoin |
+| K-067 | Info | Plan de salle : pas encore de fusion de tables ni de sélection multiple ; le zoom au pincement passe par le zoom du navigateur (boutons − / + dans l'éditeur) ; une table retirée puis remise reçoit un nouvel identifiant | Étapes suivantes du lot 6 |
 | K-062 | Info | Check-lists et nettoyage : pas d'horaire imposé (ex. ouverture avant 10 h) ni de rappel ; « à faire » = pas encore faite aujourd'hui | Horaires et rappels avec les tâches planifiées (étape 4) |
