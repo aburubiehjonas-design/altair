@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 
-type V = Partial<Record<"representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
+type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
 
 export function EmployerForm({ establishmentId, values }: { establishmentId: string; values: V }) {
   const [s, a, p] = useActionState<ActionState, FormData>(updateEmployerAction, { status: "idle", message: null, fieldErrors: {} });
@@ -19,24 +19,33 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Signataire des documents</legend>
-        {f("representativeName", "Nom et prénom", { placeholder: "Ex. Prénom Nom" }, true)}
+        <div>
+          <Label htmlFor="em-representativeCivility">Civilité</Label>
+          <select id="em-representativeCivility" name="representativeCivility" defaultValue={values.representativeCivility ?? ""} className="h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm">
+            <option value="">—</option><option value="Monsieur">Monsieur</option><option value="Madame">Madame</option>
+          </select>
+        </div>
+        {f("representativeName", "Nom et prénom", { placeholder: "Ex. NOM Prénom" }, true)}
         {f("representativeTitle", "Qualité", { placeholder: "Ex. Gérant, Président" })}
       </fieldset>
       <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Établissement</legend>
         {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
         {f("apeCode", "Code APE", { placeholder: "Ex. 5610A" })}
+        {f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
         <div className="sm:col-span-2">{f("addressLine", "Adresse", {}, true)}</div>
         {f("postalCode", "Code postal", { inputMode: "numeric" })}
         {f("city", "Ville")}
       </fieldset>
       <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Organismes (facultatif, repris dans les contrats)</legend>
-        {f("urssaf", "URSSAF de rattachement")}
-        {f("pensionFund", "Caisse de retraite complémentaire")}
-        {f("welfareFund", "Prévoyance")}
+        {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" })}
+        {f("urssafNumber", "Numéro de cotisant URSSAF")}
+        {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
+        {f("welfareFund", "Prévoyance (nom et adresse)")}
         {f("healthInsurer", "Complémentaire santé (mutuelle)")}
         <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
+        <div className="sm:col-span-2">{f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", { placeholder: "Par défaut : la commune de Paris et la petite couronne" })}</div>
       </fieldset>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>

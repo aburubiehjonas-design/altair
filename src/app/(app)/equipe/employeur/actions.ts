@@ -6,7 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HrDocumentError, updateEmployer } from "@/lib/services/hr-documents";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
-const FIELDS = ["representativeName", "representativeTitle", "siret", "apeCode", "addressLine", "postalCode", "city", "urssaf", "pensionFund", "welfareFund", "healthInsurer", "occupationalHealth"] as const;
+const FIELDS = ["representativeCivility", "rcsCity", "urssafNumber", "mobilityArea", "representativeName", "representativeTitle", "siret", "apeCode", "addressLine", "postalCode", "city", "urssaf", "pensionFund", "welfareFund", "healthInsurer", "occupationalHealth"] as const;
 
 export async function updateEmployerAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");

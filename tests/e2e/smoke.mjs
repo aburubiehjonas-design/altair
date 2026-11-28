@@ -443,6 +443,15 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
     assert.equal(r.headers()["content-type"], "application/pdf");
     assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
   }
+  assert.equal(await p.getByRole("button", { name: "Générer le PDF" }).count(), 2, "avertissement, acompte");
+  const base = links[0].split("?")[0], c = new URL(BASE + links[0]).searchParams.get("c");
+  for (const q of [`type=avertissement&c=${c}&warningKind=retard&rank=1&date=2026-11-20&detail=40+minutes`, `type=acompte&c=${c}&amount=150&month=2026-12`]) {
+    const r = await p.request.get(`${BASE}${base}?${q}`);
+    assert.equal(r.status(), 200, q);
+    assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
+  }
+  const bad = await p.request.get(`${BASE}${base}?type=avertissement&c=${c}&warningKind=retard&rank=1`);
+  assert.notEqual(bad.status(), 200, "date des faits obligatoire");
 });
 
 await step("espace salarié : invitation, planning publié, bulletin, demande d'absence, messages", async () => {

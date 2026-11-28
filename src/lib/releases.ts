@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.18.0",
+    date: "2026-11-28",
+    title: "Vos modèles de documents, remplis automatiquement",
+    highlights: [
+      { text: "Les contrats suivent maintenant vos modèles : CDI 35 h, 39 h ou 42 h avec les missions du poste (salle, cuisine, polyvalent), et contrat d'extra. Votre société et le salarié sont remplis tout seuls depuis la fiche.", href: "/equipe" },
+      { text: "Attestation de travail qui s'adapte : période d'essai en cours, essai terminé ou salarié parti." },
+      { text: "Avenants : changement d'heures et de salaire, ou changement d'intitulé de poste, selon ce que vous avez modifié." },
+      { text: "Nouveaux courriers sur la fiche (onglet Documents) : avertissement pour retard ou vol, fin ou renouvellement de la période d'essai, demande d'acompte. Le salarié peut aussi faire sa demande d'acompte depuis son profil." },
+      { text: "À compléter une fois dans Équipe › Mentions employeur : civilité du gérant, ville du RCS et numéro URSSAF.", href: "/equipe/employeur" },
+    ],
+    fixes: ["Les signatures en bas des PDF ne se chevauchent plus."],
+  },
+  {
     version: "0.17.0",
     date: "2026-11-28",
     title: "Espace salarié et messagerie",

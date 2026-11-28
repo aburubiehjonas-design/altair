@@ -76,7 +76,7 @@ export const companies = pgTable("companies", {
   vatNumber: text("vat_number"),
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
-  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
+  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
   createdAt: createdAt(),
 }, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
 

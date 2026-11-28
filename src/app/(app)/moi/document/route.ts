@@ -7,9 +7,10 @@ export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const type = new URL(req.url).searchParams.get("type");
-  if (type !== "attestation" && type !== "certificat") return new Response("Type de document inconnu", { status: 400 });
+  if (type !== "attestation" && type !== "certificat" && type !== "acompte") return new Response("Type de document inconnu", { status: 400 });
+  const sp = new URL(req.url).searchParams;
   try {
-    const { bytes, fileName } = await generateOwnDocument(s.ctx, type);
+    const { bytes, fileName } = await generateOwnDocument(s.ctx, type, undefined, { amount: sp.get("amount") ?? undefined, month: sp.get("month") ?? undefined });
     return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${fileName}"`, "Cache-Control": "no-store" } });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });

@@ -10,19 +10,26 @@ import { CDD_REASONS, categoryLabel, contractKindLabel } from "./hr";
 export interface Employer {
   companyName: string; legalForm: string | null; siren: string | null; siret: string | null; apeCode: string | null;
   establishmentName: string; address: string | null; city: string | null;
-  representativeName: string | null; representativeTitle: string | null;
+  representativeName: string | null; representativeTitle: string | null; representativeCivility?: string | null; rcsCity?: string | null; urssafNumber?: string | null; mobilityArea?: string | null;
   urssaf: string | null; pensionFund: string | null; healthInsurer: string | null; welfareFund: string | null; occupationalHealth: string | null;
 }
 export interface Person {
   gender: string | null; firstName: string; lastName: string; birthName: string; birthDate: string | null; birthPlace: string | null; birthCountry: string | null;
   nationality: string | null; address: string | null; workPermitType: string | null; workPermitNumber: string | null; workPermitExpiry: string | null;
+  /** NIR en clair, seulement pour les documents qui l'exigent (contrat, avenant de durée). */
+  socialSecurity?: string | null;
 }
 export interface ContractData {
   id: string; kind: string; startDate: string; endDate: string | null; trialEndDate: string | null; position: string; level: string | null; step: string | null;
   category: string; weeklyHours: string | null; hourlyRateGross: string | null; monthlyGross: string | null; cddReason: string | null; replacedPerson: string | null; mealBenefit: string | null;
 }
-export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat";
-export const HR_DOC_LABELS: Record<HrDocKind, string> = { contrat: "Contrat de travail", avenant: "Avenant au contrat", attestation: "Attestation employeur", certificat: "Certificat de travail" };
+export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat" | "avertissement" | "fin_essai" | "renouvellement_essai" | "acompte";
+export const HR_DOC_LABELS: Record<HrDocKind, string> = {
+  contrat: "Contrat de travail", avenant: "Avenant au contrat", attestation: "Attestation employeur", certificat: "Certificat de travail",
+  avertissement: "Avertissement", fin_essai: "Rupture de la période d'essai", renouvellement_essai: "Renouvellement de la période d'essai", acompte: "Demande d'acompte sur salaire",
+};
+/** Documents qui demandent une saisie au moment de la génération (dates, faits, montant). */
+export const HR_DOC_INPUTS: Partial<Record<HrDocKind, true>> = { avertissement: true, fin_essai: true, acompte: true };
 /** Contrats encadrés par un formulaire officiel (Cerfa, convention de stage) : pas de génération. */
 export const NOT_GENERATED: Record<string, string> = {
   apprentissage: "Le contrat d'apprentissage se fait sur le Cerfa officiel (n° 10103) transmis à l'OPCO.",
@@ -72,6 +79,7 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
   if (!em.address) m.push("Adresse de l'établissement");
   if (kind === "contrat" || kind === "avenant") {
+    if (!em.city) m.push("Ville de l'établissement");
     if (!p.birthDate) m.push("Date de naissance du salarié");
     if (!p.address) m.push("Adresse du salarié");
     if (c && !c.weeklyHours && c.kind !== "extra") m.push("Durée hebdomadaire du contrat");
