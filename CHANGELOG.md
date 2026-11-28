@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.31.0] — 28/11/2026 — Lot 8, étape 3 : rapports
+### Ajouté
+- **Rapports** (`/rapports`, PDF `/rapports/pdf`, exports `/rapports/export/[code]`) : rapport de gestion d'une période (mois dernier, ce mois-ci, semaine dernière, cette semaine ou dates choisies, un an au plus) pour un établissement ou le groupe.
+- Sections selon les droits du rôle, chiffres repris des moteurs existants avec leur statut : ventes et résultat estimé comparés à la période précédente, charges par catégorie, trésorerie et mouvements bancaires par catégorie (un établissement), devis envoyés et acceptés, échéances à surveiller.
+- **Exports CSV pour Excel** (séparateur « ; », montants à virgule, BOM UTF-8, formules neutralisées) : ventes, factures d'achat, opérations bancaires, devis ; chaque export est journalisé.
+- **Envoi automatique** : migration `0028_report_schedules` ; chaque lundi (semaine écoulée) ou le 1er du mois (mois écoulé), à partir de 7 h, jusqu'à 10 destinataires ; une seule fois par période (réservation atomique) ; rapport établi avec les droits de la personne qui l'a programmé ; jamais pour l'organisation de démonstration ni sans boîte d'envoi.
+- Planificateur interne (`src/instrumentation.ts`, toutes les 15 minutes, serveur de production uniquement, désactivable par `ALTAIR_SCHEDULER=off`).
+- Permission `reports.manage` (direction, comptable).
+### Tests
+- Périodes, CSV, planificateur ; intégration (sections, comparaison, PDF, exports et droits, programmation, envoi unique par période) ; scénario e2e.
+
 ## [0.30.0] — 28/11/2026 — Lot 8, étape 2 : documents et échéances
 ### Ajouté
 - **Documents** (`/documents`, `/documents/nouveau`, `/documents/[id]`, fichier `/documents/[id]/fichier`) ; migration `0027_business_documents` : table `business_documents` (catégorie, organisme, référence, date, échéance, délai de rappel, coût annuel TTC, notes, fichier en base avec empreinte SHA-256, version suivante, archivage).

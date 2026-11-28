@@ -29,7 +29,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Réservations | 27 | 7 | Partiel (v0.26.0) | Agenda, créneaux, tables, e-mails, service en direct |
 | Clientèle (+ Voice) | 28–29 | 7 | Partiel (v0.26.0) | Fiches clients, consentements, export, RGPD ; téléphonie non commencée |
 | Marketing, Studio, Réseaux sociaux, Réputation | 23–26 | 8 | Non commencé | |
-| Rapports | 34 | 9 | Non commencé | |
+| Rapports | 34 | 9 | Partiel (v0.31.0) | Rapport de gestion PDF, exports CSV pour Excel, envoi automatique hebdomadaire ou mensuel ; pièce jointe et .xlsx plus tard |
 | Investissements | 36 | 10 | Non commencé | |
 
 Les spécifications détaillées sont dans `docs/modules/`.

@@ -1148,6 +1148,43 @@ await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans
   await ctx.close();
 });
 
+await step("rapports : rapport de gestion, PDF, export Excel, envoi automatique", async () => {
+  const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/rapports?p=mois");
+  await p.locator("[data-report-label]").waitFor();
+  assert.ok(await p.locator("[data-report-section]").count() >= 1, "au moins une section");
+  await shot(p, "39-rapports");
+  const pdfHref = await p.getByRole("link", { name: "Voir le PDF" }).getAttribute("href");
+  const pdf = await p.request.get(BASE + pdfHref);
+  assert.equal(pdf.headers()["content-type"], "application/pdf");
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  const csvHref = await p.getByRole("link", { name: "Ventes (lignes)" }).getAttribute("href");
+  const csv = await p.request.get(BASE + csvHref);
+  assert.match(csv.headers()["content-type"], /text\/csv/);
+  assert.ok((await csv.text()).replace(/^\uFEFF/, "").startsWith("Date;Établissement;Ticket"), "en-têtes CSV");
+  await p.selectOption("#sc-f", "weekly");
+  await p.fill("#sc-r", "rapport.e2e@example.com");
+  await p.getByRole("button", { name: "Programmer l'envoi" }).click();
+  await p.getByText("Envoi automatique enregistré.").waitFor();
+  await p.locator("[data-schedule]", { hasText: "rapport.e2e@example.com" }).waitFor();
+  p.once("dialog", (d) => void d.accept());
+  await p.locator("[data-schedule]", { hasText: "rapport.e2e@example.com" }).getByRole("button", { name: "Supprimer" }).click();
+  await p.locator("[data-schedule]", { hasText: "rapport.e2e@example.com" }).waitFor({ state: "detached" });
+  await ctx.close();
+  const g = await loginAs("demo.gerant@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  const r = await g.page.request.get(BASE + "/rapports/export/banque");
+  assert.equal(r.status(), 403, "gérant : pas d'export bancaire");
+  await g.page.goto(BASE + "/rapports");
+  await g.page.locator("[data-report-label]").waitFor();
+  assert.equal(await g.page.getByRole("button", { name: "Programmer l'envoi" }).count(), 0, "gérant : pas d'envoi automatique");
+  await g.ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

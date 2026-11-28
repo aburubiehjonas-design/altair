@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.31.0",
+    date: "2026-11-28",
+    title: "Rapports",
+    highlights: [
+      { text: "Le rapport de gestion d'une période en un clic : ventes, résultat estimé, trésorerie, devis et échéances, comparés à la période précédente. À consulter à l'écran ou en PDF.", href: "/rapports" },
+      { text: "Exports pour Excel ou votre comptable : ventes, factures d'achat, opérations bancaires et devis de la période (montants avec virgule, prêts à ouvrir).", href: "/rapports" },
+      { text: "Envoi automatique par e-mail : chaque lundi pour la semaine écoulée ou le 1er du mois pour le mois écoulé, à vous et à votre comptable." },
+    ],
+  },
+  {
     version: "0.30.0",
     date: "2026-11-28",
     title: "Documents et échéances",

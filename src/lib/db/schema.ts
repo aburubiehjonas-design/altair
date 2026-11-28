@@ -1737,3 +1737,22 @@ export const businessDocuments = pgTable("business_documents", {
   check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
   check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),
 ]);
+
+/** Rapports envoyés automatiquement par e-mail (lot 8, étape 3) : chaque lundi (semaine écoulée) ou le 1er du mois (mois écoulé). */
+export const reportSchedules = pgTable("report_schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** null = tous les établissements accessibles au créateur. */
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  frequency: text("frequency").notNull(),
+  recipients: jsonb("recipients").$type<string[]>().notNull().default([]),
+  /** Dernière période envoyée (AAAA-MM-JJ de début) : jamais deux envois pour la même période. */
+  lastPeriodFrom: date("last_period_from", { mode: "string" }),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("report_schedules_org_idx").on(t.organizationId),
+  check("report_schedules_freq_ck", sql`${t.frequency} IN ('weekly', 'monthly')`),
+]);
