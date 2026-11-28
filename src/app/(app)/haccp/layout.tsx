@@ -8,6 +8,9 @@ export default function HaccpLayout({ children }: { children: ReactNode }) {
         { href: "/haccp", label: "Aujourd'hui", exact: true, match: ["/haccp/releves"] },
         { href: "/haccp/temperatures", label: "Températures" },
         { href: "/haccp/receptions", label: "Réceptions" },
+        { href: "/haccp/nettoyage", label: "Nettoyage" },
+        { href: "/haccp/checklists", label: "Check-lists" },
+        { href: "/haccp/huiles", label: "Huiles" },
         { href: "/haccp/equipements", label: "Équipements" },
       ]} />
       {children}

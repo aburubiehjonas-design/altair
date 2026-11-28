@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.21.0",
+    date: "2026-11-28",
+    title: "HACCP : nettoyage, check-lists et huiles de friture",
+    highlights: [
+      { text: "Plan de nettoyage : créez un plan type en un clic (cuisine, plonge, salle, sanitaires) puis adaptez les postes, la fréquence et le produit. Sur téléphone, l'équipe coche ce qui est nettoyé.", href: "/haccp/nettoyage" },
+      { text: "Check-lists d'ouverture et de fermeture prêtes à l'emploi, modifiables. Trois gros boutons par point : Oui, Non, Non évalué. Un « Non » demande ce qui a été fait.", href: "/haccp/checklists" },
+      { text: "Huiles de friture : ajoutez vos friteuses dans Équipements (type « Friteuse »), puis notez contrôles, filtrages et changements d'huile. Au-delà de 25 % de composés polaires ou 180 °C, ALTAIR demande l'action corrective.", href: "/haccp/huiles" },
+      { text: "La page HACCP et les Alertes montrent ce qui reste à faire aujourd'hui : relevés, check-lists, nettoyage.", href: "/haccp" },
+    ],
+  },
+  {
     version: "0.20.0",
     date: "2026-11-28",
     title: "HACCP : relevés de température et contrôles à réception",

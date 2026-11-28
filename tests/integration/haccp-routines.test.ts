@@ -1,0 +1,125 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { db, pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { saveEquipment } from "@/lib/services/haccp";
+import {
+  archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, cleaningPlan, createChecklistPresets, createCleaningPreset, listChecklistRuns, listChecklistTemplates,
+  listCleaningRecords, listFryers, listOilChecks, recordCleaning, recordOilCheck, routineStats, saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
+} from "@/lib/services/haccp-routines";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, cook: AccessContext, fryer: string;
+const all = { from: "2020-01-01", to: "2030-12-31" };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Routines");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Routines SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
+  cook = { ...A.ctx, role: "staff" };
+});
+afterAll(async () => { await pool.end(); });
+
+describe("plan de nettoyage", () => {
+  it("plan type, puis zone et poste personnalisés", async () => {
+    await createCleaningPreset(A.ctx, est);
+    await expect(createCleaningPreset(A.ctx, est)).rejects.toThrow(/existe déjà/);
+    const z = await saveZone(A.ctx, null, { establishmentId: est, name: "Cave" });
+    await saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Rayonnages", frequency: "mois" });
+    const plan = await cleaningPlan(A.ctx, est);
+    expect(plan.map((p) => p.zone.name)).toEqual(["Cuisine", "Plonge", "Salle et bar", "Sanitaires et vestiaires", "Cave"]);
+    expect(plan.flatMap((p) => p.tasks).every((t) => t.due)).toBe(true);
+    await expect(saveZone(cook, null, { establishmentId: est, name: "X" })).rejects.toThrow(PermissionDeniedError);
+  });
+  it("un cuisinier coche les postes faits ; ils ne sont plus à faire", async () => {
+    const plan = await cleaningPlan(A.ctx, est);
+    const cuisine = plan[0]!.tasks;
+    expect(await recordCleaning(cook, { establishmentId: est, taskIds: [cuisine[0]!.id, cuisine[1]!.id] })).toBe(2);
+    await expect(recordCleaning(cook, { establishmentId: est, taskIds: [] })).rejects.toThrow(/au moins un/);
+    const after = (await cleaningPlan(A.ctx, est))[0]!.tasks;
+    expect(after[0]!.due).toBe(false);
+    expect(after[0]!.doneToday).toBe(1);
+    expect(after[2]!.due).toBe(true);
+    const week = await cleaningPlan(A.ctx, est, { now: new Date(Date.now() + 8 * 86_400_000) });
+    expect(week[0]!.tasks[0]!.due).toBe(true);
+  });
+  it("archivage, historique, annulation et garde en base", async () => {
+    const plan = await cleaningPlan(A.ctx, est);
+    await archiveCleaning(A.ctx, "task", plan[0]!.tasks[6]!.id, true);
+    await expect(recordCleaning(cook, { establishmentId: est, taskIds: [plan[0]!.tasks[6]!.id] })).rejects.toThrow(/archivé/);
+    const rows = await listCleaningRecords(A.ctx, [est], all);
+    expect(rows).toHaveLength(2);
+    await cancelCleaningRecord(A.ctx, rows[0]!.record.id, "Coché par erreur");
+    await expect(db.execute(sql`update cleaning_records set comment = 'x' where id = ${rows[1]!.record.id}`)).rejects.toThrow();
+    await expect(listCleaningRecords(B.ctx, [est], all)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("check-lists", () => {
+  it("check-lists types puis remplissage oui / non / non évalué", async () => {
+    expect(await createChecklistPresets(A.ctx, est)).toBe(2);
+    expect(await createChecklistPresets(A.ctx, est)).toBe(0);
+    const [open] = await listChecklistTemplates(A.ctx, est);
+    expect(open!.template.name).toBe("Ouverture");
+    const n = open!.template.items.length;
+    const answers: { answer: "oui" | "non" | "na"; comment?: string }[] = Array.from({ length: n }, () => ({ answer: "oui" }));
+    answers[1] = { answer: "non" as const };
+    await expect(submitChecklist(cook, { templateId: open!.template.id, answers })).rejects.toThrow(/indiquez ce qui a été fait/);
+    await expect(submitChecklist(cook, { templateId: open!.template.id, answers: answers.slice(1) })).rejects.toThrow(/rechargez/);
+    const run = await submitChecklist(cook, { templateId: open!.template.id, answers: answers.map((a, i) => (i === 1 ? { answer: "non" as const, comment: "Frigo 2 relevé à 10 h" } : i === 2 ? { answer: "na" as const } : a)) });
+    expect([run.yesCount, run.noCount, run.naCount]).toEqual([n - 2, 1, 1]);
+    expect(run.answers[1]!.comment).toBe("Frigo 2 relevé à 10 h");
+    const t = await listChecklistTemplates(A.ctx, est);
+    expect(Number(t[0]!.doneToday)).toBe(1);
+  });
+  it("modifier un modèle ne change pas les check-lists déjà remplies", async () => {
+    const [open] = await listChecklistTemplates(A.ctx, est);
+    await saveChecklistTemplate(A.ctx, open!.template.id, { establishmentId: est, name: "Ouverture cuisine", items: ["Point unique"] });
+    const runs = await listChecklistRuns(A.ctx, [est], all);
+    expect(runs[0]!.run.templateName).toBe("Ouverture");
+    expect(runs[0]!.run.answers.length).toBeGreaterThan(1);
+    await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Vide", items: [" "] })).rejects.toThrow(/au moins un point/);
+    await cancelChecklistRun(A.ctx, runs[0]!.run.id, "Doublon");
+  });
+});
+
+describe("huiles de friture", () => {
+  it("contrôle conforme, puis non conforme avec action", async () => {
+    fryer = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Friteuse 1", kind: "friteuse", tempTracked: false })).id;
+    expect((await listFryers(A.ctx, est)).map((f) => f.name)).toEqual(["Friteuse 1"]);
+    const ok = await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", temperature: "170", polarPct: "18" });
+    expect(ok.conform).toBe(true);
+    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", polarPct: "27,5" })).rejects.toThrow(/action corrective/);
+    const bad = await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle", polarPct: "27,5", correctiveAction: "Huile changée" });
+    expect(bad.conform).toBe(false);
+    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "controle" })).rejects.toThrow(/saisissez/);
+    expect((await recordOilCheck(cook, { establishmentId: est, equipmentId: fryer, kind: "changement" })).conform).toBe(true);
+  });
+  it("seule une friteuse accepte un contrôle d'huile", async () => {
+    const frigo = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo", kind: "refrigerateur", tempMax: "4" })).id;
+    await expect(recordOilCheck(cook, { establishmentId: est, equipmentId: frigo, kind: "changement" })).rejects.toThrow(/Friteuse introuvable/);
+  });
+  it("historique et annulation", async () => {
+    const rows = await listOilChecks(A.ctx, [est], all);
+    expect(rows).toHaveLength(3);
+    await expect(cancelOilCheck(cook, rows[0]!.check.id, "erreur")).rejects.toThrow(PermissionDeniedError);
+    await cancelOilCheck(A.ctx, rows[0]!.check.id, "Erreur de bac");
+  });
+});
+
+describe("tableau de bord", () => {
+  it("synthèse nettoyage, check-lists et huiles", async () => {
+    const s = await routineStats(A.ctx, est);
+    expect(s.cleaning.total).toBe(1);
+    expect(s.cleaning.freshness).toBe("ok");
+    expect(s.cleaning.dueToday).toBeGreaterThan(5);
+    expect(s.checklists.templates).toBe(2);
+    expect(s.checklists.notDoneToday).toEqual(["Ouverture cuisine", "Fermeture"]);
+    expect(s.oils.total).toBe(2);
+    expect(s.nonConform7d).toBe(1);
+  });
+});

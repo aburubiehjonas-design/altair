@@ -27,7 +27,7 @@
 - [x] Contrôles à réception (seuils réglementaires, DLC, lot, décision), historique, exports CSV, tableau de bord et alertes HACCP
 
 ## À faire (lot 5)
-- [ ] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture
+- [x] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture (v0.21.0)
 - [ ] Étape 3 : traçabilité (étiquettes en photo, lots, DLC), températures produit (refroidissement, remise en température), export du dossier HACCP
 - [ ] Étape 4 : tâches planifiées et maintenance (équipements, pannes, interventions)
 

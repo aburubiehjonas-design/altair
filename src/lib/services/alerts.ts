@@ -14,6 +14,7 @@ import { listTrackedItems } from "./purchases";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
 import { listEstablishments } from "./structure";
 import { haccpDashboard } from "./haccp";
+import { routineStats } from "./haccp-routines";
 
 export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
@@ -32,6 +33,10 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
   if (can("haccp.view")) {
     for (const h of await haccpDashboard(ctx, establishmentIds, new Date(), dbx)) {
       if (h.nonConform7d > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${h.nonConform7d} non-conformité(s) HACCP`, detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.", href: `/haccp/temperatures?e=${h.establishmentId}&nc=1`, date: null });
+      const r = await routineStats(ctx, h.establishmentId, new Date(), dbx);
+      if (r.nonConform7d > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${r.nonConform7d} check-list(s) avec « Non » ou huile(s) non conforme(s)`, detail: "Sur les 7 derniers jours.", href: `/haccp?e=${h.establishmentId}`, date: null });
+      if (r.checklists.notDoneToday.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : check-list(s) à faire aujourd'hui`, detail: r.checklists.notDoneToday.join(", "), href: `/haccp/checklists?e=${h.establishmentId}`, date: null });
+      if (r.cleaning.dueToday > 0) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${r.cleaning.dueToday} poste(s) de nettoyage à faire`, detail: "Selon la fréquence du plan de nettoyage.", href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
       if (h.today.missing.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${h.today.expected - h.today.done} relevé(s) de température à faire aujourd'hui`, detail: h.today.missing.join(", "), href: `/haccp/releves?e=${h.establishmentId}`, date: null });
     }
   }

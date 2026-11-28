@@ -40,3 +40,22 @@ describe("températures HACCP", () => {
     expect(receptionLineCheck({ category: "laitier", temperature: null, dlc: "2026-11-28", packagingOk: true, labelOk: true }, "2026-11-28").problems).toEqual(["température manquante"]);
   });
 });
+
+import { cleaningDue, oilConform, parsePercent } from "@/lib/haccp/rules";
+describe("nettoyage et huiles", () => {
+  it("échéance selon la fréquence", () => {
+    expect(cleaningDue("jour", null, "2026-11-28")).toBe(true);
+    expect(cleaningDue("jour", "2026-11-28", "2026-11-28")).toBe(false);
+    expect(cleaningDue("jour", "2026-11-27", "2026-11-28")).toBe(true);
+    expect(cleaningDue("semaine", "2026-11-22", "2026-11-28")).toBe(false);
+    expect(cleaningDue("semaine", "2026-11-21", "2026-11-28")).toBe(true);
+    expect(cleaningDue("mois", "2026-10-30", "2026-11-28")).toBe(false);
+  });
+  it("huile : 25 % de composés polaires et 180 °C au plus", () => {
+    expect(parsePercent("24,5 %")).toBe("24.5");
+    expect(() => parsePercent("120")).toThrow();
+    expect(oilConform("180.0", "25.0").conform).toBe(true);
+    expect(oilConform("181.0", null).problems).toEqual(["température au-dessus de 180 °C"]);
+    expect(oilConform(null, "25.1").conform).toBe(false);
+  });
+});

@@ -651,6 +651,41 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await ctx.close();
 });
 
+await step("HACCP sur téléphone : nettoyage, check-list d'ouverture avec un « Non », contrôle d'huile non conforme", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  await p.goto(BASE + "/haccp/nettoyage"); await pick();
+  await p.click("button:has-text('Plans de travail et planches')");
+  await p.locator("button:has-text('Sols')").first().click();
+  await p.click("button:has-text('Valider 2 poste(s) nettoyé(s)')");
+  await p.getByText("2 poste(s) nettoyé(s) enregistré(s).").waitFor();
+  await shot(p, "42-haccp-nettoyage-mobile");
+  await p.goto(BASE + "/haccp/checklists"); await pick();
+  await p.locator("a:has-text('Remplir')").first().click();
+  await p.waitForURL(/\/haccp\/checklists\/[0-9a-f-]+$/);
+  await p.click("button:has-text('Tout le reste en « Oui »')");
+  await p.locator('[role="radiogroup"]').nth(1).getByRole("radio", { name: "Non", exact: true }).click();
+  await p.getByPlaceholder("Ce qui a été fait (obligatoire)").fill("Frigo 2 relevé plus tard");
+  await p.click("button:has-text('Valider la check-list')");
+  await p.waitForURL(/resultats\/[0-9a-f-]+\?ok=1/);
+  await p.getByText("Check-list enregistrée.").waitFor();
+  await p.getByText("Frigo 2 relevé plus tard").waitFor();
+  await shot(p, "43-haccp-checklist-mobile");
+  await p.goto(BASE + "/haccp/huiles"); await pick();
+  await p.fill("#oil-p", "27");
+  await p.fill("#oil-a", "Huile changée");
+  await p.click("button:has-text('Enregistrer')");
+  await p.getByText("Enregistré : non conforme, avec l'action corrective.").waitFor();
+  const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `huiles : pas de défilement horizontal (${scrollW}px)`);
+  await shot(p, "44-haccp-huiles-mobile");
+  await ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

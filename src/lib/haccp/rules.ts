@@ -6,7 +6,7 @@
  */
 import { D } from "@/lib/finance";
 
-export type EquipmentKind = "refrigerateur" | "chambre_positive" | "congelateur" | "chambre_negative" | "vitrine" | "saladette" | "cellule" | "maintien_chaud" | "autre";
+export type EquipmentKind = "refrigerateur" | "chambre_positive" | "congelateur" | "chambre_negative" | "vitrine" | "saladette" | "cellule" | "maintien_chaud" | "friteuse" | "autre";
 
 export const EQUIPMENT_KINDS: readonly { code: EquipmentKind; label: string; min: string | null; max: string | null }[] = [
   { code: "refrigerateur", label: "Réfrigérateur", min: "0", max: "4" },
@@ -17,6 +17,7 @@ export const EQUIPMENT_KINDS: readonly { code: EquipmentKind; label: string; min
   { code: "saladette", label: "Saladette / table réfrigérée", min: "0", max: "4" },
   { code: "cellule", label: "Cellule de refroidissement", min: null, max: "3" },
   { code: "maintien_chaud", label: "Maintien au chaud (bain-marie, étuve)", min: "63", max: null },
+  { code: "friteuse", label: "Friteuse (bac à huile)", min: null, max: null },
   { code: "autre", label: "Autre", min: null, max: null },
 ];
 export const equipmentKindLabel = (c: string) => EQUIPMENT_KINDS.find((k) => k.code === c)?.label ?? c;
@@ -82,3 +83,71 @@ export const FRESHNESS_LABEL: Record<Freshness, string> = { ok: "À jour", late:
 
 /** Une date de livraison est conforme si la DLC n'est pas dépassée à la réception. */
 export const dlcExpired = (dlc: string, onDate: string) => dlc < onDate;
+
+/* ──────────────── Nettoyage, check-lists, huiles (étape 2) ──────────────── */
+
+export type CleaningFrequency = "service" | "jour" | "semaine" | "mois";
+export const CLEANING_FREQUENCIES: readonly { code: CleaningFrequency; label: string; days: number }[] = [
+  { code: "service", label: "Après chaque service", days: 1 },
+  { code: "jour", label: "Chaque jour", days: 1 },
+  { code: "semaine", label: "Chaque semaine", days: 7 },
+  { code: "mois", label: "Chaque mois", days: 30 },
+];
+export const cleaningFrequencyLabel = (c: string) => CLEANING_FREQUENCIES.find((f) => f.code === c)?.label ?? c;
+
+/** Une tâche de nettoyage est à faire si elle n'a jamais été faite, ou si son dernier passage date d'au moins sa période (jours civils à Paris). */
+export function cleaningDue(frequency: string, lastDay: string | null, today: string): boolean {
+  if (!lastDay) return true;
+  const days = CLEANING_FREQUENCIES.find((f) => f.code === frequency)?.days ?? 1;
+  const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastDay}T00:00:00Z`)) / 86_400_000);
+  return diff >= days;
+}
+
+/** Huile de friture : composés polaires ≤ 25 % (décret n° 2008-184), température de friture ≤ 180 °C. */
+export const OIL_POLAR_MAX = "25";
+export const OIL_TEMP_MAX = "180";
+export type OilCheckKind = "controle" | "filtrage" | "changement";
+export const OIL_CHECK_KINDS: readonly { code: OilCheckKind; label: string }[] = [
+  { code: "controle", label: "Contrôle (température, composés polaires)" },
+  { code: "filtrage", label: "Filtrage de l'huile" },
+  { code: "changement", label: "Changement d'huile" },
+];
+export const oilCheckKindLabel = (c: string) => OIL_CHECK_KINDS.find((k) => k.code === c)?.label ?? c;
+
+/** Lit un pourcentage de composés polaires (0 à 100, une décimale). */
+export function parsePercent(raw: string): string {
+  const v = raw.trim().replace(/\s|%/g, "").replace(",", ".");
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(v)) throw new TemperatureInputError(`Pourcentage illisible : « ${raw} »`);
+  const d = new D(v);
+  if (d.gt(100)) throw new TemperatureInputError(`Pourcentage supérieur à 100 : « ${raw} »`);
+  return d.toDecimalPlaces(1).toFixed(1);
+}
+
+export function oilConform(temperature: string | null, polarPct: string | null): { conform: boolean; problems: string[] } {
+  const problems: string[] = [];
+  if (temperature !== null && new D(temperature).gt(OIL_TEMP_MAX)) problems.push(`température au-dessus de ${OIL_TEMP_MAX} °C`);
+  if (polarPct !== null && new D(polarPct).gt(OIL_POLAR_MAX)) problems.push(`composés polaires au-dessus de ${OIL_POLAR_MAX} %`);
+  return { conform: problems.length === 0, problems };
+}
+
+/** Check-lists proposées à la création (modifiables ensuite). */
+export const CHECKLIST_PRESETS: readonly { name: string; items: readonly string[] }[] = [
+  { name: "Ouverture", items: [
+    "Tenue propre complète, cheveux attachés, mains lavées",
+    "Températures des frigos et congélateurs relevées",
+    "Lave-mains approvisionnés (savon, essuie-mains jetables)",
+    "Plans de travail nettoyés et désinfectés",
+    "DLC des produits entamés vérifiées, produits périmés retirés",
+    "Aucun nuisible ni trace de nuisible constaté",
+    "Poubelles vides et propres, sacs en place",
+  ] },
+  { name: "Fermeture", items: [
+    "Produits entamés filmés, étiquetés (date d'ouverture) et rangés au froid",
+    "Restes et préparations refroidis et étiquetés",
+    "Plans de travail, matériel et sols nettoyés",
+    "Plonge terminée, lave-vaisselle vidé et ouvert",
+    "Friteuses éteintes, huile filtrée ou couverte",
+    "Poubelles sorties",
+    "Portes des chambres froides fermées, gaz et feux éteints",
+  ] },
+];

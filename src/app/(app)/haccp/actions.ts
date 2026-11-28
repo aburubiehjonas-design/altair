@@ -7,6 +7,10 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, recordTemperatures, saveEquipment, setEquipmentArchived, type EquipmentInput, type ReceptionInput,
 } from "@/lib/services/haccp";
+import {
+  archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createChecklistPresets, createCleaningPreset, recordCleaning, recordOilCheck,
+  saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
+} from "@/lib/services/haccp-routines";
 import type { FormState } from "@/components/ui/action-form";
 
 function toError(e: unknown): FormState {
@@ -68,4 +72,82 @@ export async function cancelReceptionAction(_p: FormState, f: FormData): Promise
   try { await cancelReceptionControl(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   return { status: "success", message: "Contrôle annulé (il reste visible avec le motif)." };
+}
+
+/* ──────────────── Étape 2 : nettoyage, check-lists, huiles ──────────────── */
+
+async function run(perm: "haccp.record" | "haccp.manage", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
+  const s = await requirePage(perm);
+  let message: string;
+  try { message = await fn(s.ctx); } catch (e) { return toError(e); }
+  revalidatePath("/haccp", "layout");
+  return { status: "success", message };
+}
+
+export async function recordCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    const n = await recordCleaning(ctx, { establishmentId: str(f, "establishmentId"), taskIds: f.getAll("taskId").map(String), comment: str(f, "comment") });
+    return `${n} poste(s) nettoyé(s) enregistré(s).`;
+  });
+}
+export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { await cancelCleaningRecord(ctx, str(f, "id"), str(f, "reason")); return "Acte de nettoyage annulé (il reste visible avec le motif)."; });
+}
+export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { const z = await saveZone(ctx, str(f, "id") || null, { establishmentId: str(f, "establishmentId"), name: str(f, "name") }); return `Zone « ${z.name} » enregistrée.`; });
+}
+export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const t = await saveCleaningTask(ctx, str(f, "id") || null, { zoneId: str(f, "zoneId"), name: str(f, "name"), frequency: str(f, "frequency") as "jour", method: str(f, "method") });
+    return `Poste « ${t.name} » enregistré.`;
+  });
+}
+export async function archiveCleaningAction(f: FormData): Promise<void> {
+  const s = await requirePage("haccp.manage");
+  await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
+  revalidatePath("/haccp", "layout");
+}
+export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { await createCleaningPreset(ctx, str(f, "establishmentId")); return "Plan de nettoyage type créé : adaptez les zones, postes et produits."; });
+}
+
+export async function submitChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.record");
+  const n = Number(str(f, "count"));
+  const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({ answer: str(f, `r:${i}`) as "oui", comment: str(f, `c:${i}`) }));
+  if (answers.some((a) => !a.answer)) return { status: "error", message: "Répondez à chaque point (Oui, Non ou Non évalué)." };
+  let id: string;
+  try { id = (await submitChecklist(s.ctx, { templateId: str(f, "templateId"), answers, comment: str(f, "comment") })).id; } catch (e) { return toError(e); }
+  revalidatePath("/haccp", "layout");
+  redirect(`/haccp/checklists/resultats/${id}?ok=1`);
+}
+export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { await cancelChecklistRun(ctx, str(f, "id"), str(f, "reason")); return "Check-list annulée (elle reste visible avec le motif)."; });
+}
+export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.manage");
+  const id = str(f, "id") || null;
+  const est = str(f, "establishmentId");
+  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items: str(f, "items").split(/\r?\n/) }); } catch (e) { return toError(e); }
+  revalidatePath("/haccp", "layout");
+  redirect(`/haccp/checklists?e=${est}`);
+}
+export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
+  const s = await requirePage("haccp.manage");
+  await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
+  revalidatePath("/haccp", "layout");
+}
+export async function checklistPresetsAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { const n = await createChecklistPresets(ctx, str(f, "establishmentId")); return n ? `${n} check-list(s) type créée(s) : Ouverture et Fermeture, modifiables.` : "Les check-lists types existent déjà."; });
+}
+
+export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    const r = await recordOilCheck(ctx, { establishmentId: str(f, "establishmentId"), equipmentId: str(f, "equipmentId"), kind: str(f, "kind") as "controle",
+      temperature: str(f, "temperature"), polarPct: str(f, "polarPct"), correctiveAction: str(f, "correctiveAction"), comment: str(f, "comment") });
+    return r.conform ? "Enregistré : conforme." : "Enregistré : non conforme, avec l'action corrective.";
+  });
+}
+export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { await cancelOilCheck(ctx, str(f, "id"), str(f, "reason")); return "Contrôle d'huile annulé (il reste visible avec le motif)."; });
 }

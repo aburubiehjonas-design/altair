@@ -120,6 +120,13 @@
       "when": 1795887697298,
       "tag": "0016_haccp_temperatures",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795888630419,
+      "tag": "0017_haccp_cleaning_checklists_oils",
+      "breakpoints": true
     }
   ]
 }

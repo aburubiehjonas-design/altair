@@ -29,7 +29,7 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
         description="Frigos, chambres froides, congélateurs, vitrines et maintien au chaud, avec leur plage de température. Un équipement n'est jamais supprimé : archivez-le pour garder son historique."
         actions={<EstablishmentPicker action="/haccp/equipements" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
-        <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <Card>
             <CardTitle hint={est.name}>{list.filter((e) => !e.archivedAt).length} équipement(s)</CardTitle>
             {!list.length ? <EmptyState title="Aucun équipement">Ajoutez vos frigos et congélateurs : ils apparaîtront dans la tournée des relevés.</EmptyState> : (

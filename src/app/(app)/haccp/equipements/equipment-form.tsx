@@ -13,8 +13,9 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
   const [s, a, p] = useActionState(saveEquipmentAction, idle);
   const [min, setMin] = useState(initial.tempMin);
   const [max, setMax] = useState(initial.tempMax);
+  const [tracked, setTracked] = useState(initial.tempTracked);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setMin(kinds[0]!.min ?? ""); setMax(kinds[0]!.max ?? ""); } }, [s, initial.id, kinds]);
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setMin(kinds[0]!.min ?? ""); setMax(kinds[0]!.max ?? ""); setTracked(true); } }, [s, initial.id, kinds]);
   const f = (v: string | null) => (v ?? "").replace(".", ",");
   return (
     <form ref={ref} action={a} className="space-y-4">
@@ -23,7 +24,7 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
       <div><Label htmlFor="eq-name" required>Nom</Label><Input id="eq-name" name="name" required maxLength={80} defaultValue={initial.name} placeholder="Ex. Frigo cuisine 1, Chambre négative" /></div>
       <div>
         <Label htmlFor="eq-kind" required>Type</Label>
-        <Select id="eq-kind" name="kind" defaultValue={initial.kind} onChange={(e) => { const k = kinds.find((x) => x.code === e.target.value); if (k) { setMin(f(k.min)); setMax(f(k.max)); } }}>
+        <Select id="eq-kind" name="kind" defaultValue={initial.kind} onChange={(e) => { const k = kinds.find((x) => x.code === e.target.value); if (k) { setMin(f(k.min)); setMax(f(k.max)); setTracked(k.code !== "friteuse"); } }}>
           {kinds.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
         </Select>
       </div>
@@ -38,7 +39,7 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
           <option value="1">1 (ex. à l&apos;ouverture)</option><option value="2">2 (ouverture et fermeture)</option><option value="3">3</option><option value="4">4</option>
         </Select>
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="tempTracked" defaultChecked={initial.tempTracked} />Suivre la température (apparaît dans la tournée des relevés)</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="tempTracked" checked={tracked} onChange={(e) => setTracked(e.target.checked)} />Suivre la température (apparaît dans la tournée des relevés)</label>
       <Button type="submit" disabled={p}>{p ? "Enregistrement…" : initial.id ? "Enregistrer" : "Ajouter l'équipement"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>

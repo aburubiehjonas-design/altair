@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.21.0] — 28/11/2026 — Lot 5, étape 2 : plan de nettoyage, check-lists, huiles de friture
+### Ajouté
+- **Plan de nettoyage** (`/haccp/nettoyage`, tables `cleaning_zones`, `cleaning_tasks`, `cleaning_records`) : zones, postes, fréquence (après chaque service, jour, semaine, mois), méthode et produit ; plan type en un clic (cuisine, plonge, salle et bar, sanitaires) ; sur téléphone, les postes à faire se cochent au doigt et se valident en une fois ; historique 14 jours ; modification du plan (`/haccp/nettoyage/plan`), archivage.
+- **Check-lists** (`/haccp/checklists`, tables `checklist_templates`, `checklist_runs`) : modèles Ouverture et Fermeture proposés, modèles libres (un point par ligne) ; remplissage avec trois gros boutons Oui / Non / Non évalué, « Tout le reste en Oui », commentaire obligatoire sur « Non » ; réponses et libellés figés à la validation ; fiche résultat imprimable ; historique 30 jours.
+- **Huiles de friture** (`/haccp/huiles`, table `oil_checks`) : bacs = équipements de type « Friteuse » ; contrôle (température ≤ 180 °C, composés polaires ≤ 25 %, décret n° 2008-184), filtrage, changement d'huile ; action corrective obligatoire si non conforme ; historique 60 jours.
+- **Tableau de bord HACCP** : accès rapides nettoyage, check-lists, huiles ; fraîcheur des 5 registres par établissement ; non-conformités des check-lists et huiles. **Alertes** : check-lists du jour, postes de nettoyage à faire, non-conformités.
+- Migration `0017_haccp_cleaning_checklists_oils` : actes, check-lists et contrôles d'huile non modifiables ni supprimables, seulement annulables avec motif.
+### Tests
+- 274 tests unitaires et d'intégration, 26 scénarios e2e (nettoyage, check-list avec un « Non » et contrôle d'huile sur iPhone).
+
 ## [0.20.0] — 28/11/2026 — Lot 5, étape 1 : HACCP, relevés de température et contrôles à réception
 ### Ajouté
 - **Équipements** (`/haccp/equipements`, table `equipment`) : frigos, chambres froides, congélateurs, vitrines, saladettes, cellules, maintien au chaud ; plage proposée par type (arrêté du 21/12/2009 : 0 à 4 °C, ≤ −18 °C, ≥ 63 °C…), modifiable ; relevés attendus par jour (1 à 4) ; archivage sans perte d'historique.
