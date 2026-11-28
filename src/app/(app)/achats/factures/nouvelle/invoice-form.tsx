@@ -21,7 +21,7 @@ const cell = "h-9 text-[13px]";
 let seq = 1;
 const newLine = (category: string): Line => ({ key: seq++, label: "", category, quantity: "1", unit: "kg", unitPriceHt: "", vatRate: defaultVat(category), trackPrice: true });
 
-export type InvoicePrefill = { purchaseOrderId: string; orderNumber: string; lines: { label: string; category: string; quantity: string; unit: string; unitPriceHt: string }[] };
+export type InvoicePrefill = { purchaseOrderId?: string; orderNumber?: string; creditRequestId?: string; requestNumber?: string; kind?: "invoice" | "credit_note"; lines: { label: string; category: string; quantity: string; unit: string; unitPriceHt: string }[] };
 
 export function InvoiceForm({ establishments, suppliers, items, defaults, prefill }: {
   establishments: { id: string; name: string }[]; suppliers: Supplier[]; items: Item[];
@@ -34,7 +34,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   const [lines, setLines] = useState<Line[]>(() => prefill?.lines.length
     ? prefill.lines.map((l) => ({ ...newLine(l.category), label: l.label, quantity: l.quantity.replace(".", ","), unit: l.unit, unitPriceHt: l.unitPriceHt.replace(".", ",") }))
     : [newLine(supplier?.defaultCategory ?? "food")]);
-  const [head, setHead] = useState({ establishmentId: defaults.establishmentId, kind: "invoice", invoiceNumber: "", invoiceDate: defaults.invoiceDate, dueDate: "", printedTtc: "", notes: "" });
+  const [head, setHead] = useState({ establishmentId: defaults.establishmentId, kind: (prefill?.kind ?? "invoice") as string, invoiceNumber: "", invoiceDate: defaults.invoiceDate, dueDate: "", printedTtc: "", notes: "" });
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const pickItem = (key: number, label: string) => {
@@ -54,7 +54,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   }, [lines, head.printedTtc]);
 
   const payload = JSON.stringify({
-    ...head, supplierId, purchaseOrderId: prefill?.purchaseOrderId ?? null,
+    ...head, supplierId, purchaseOrderId: prefill?.purchaseOrderId ?? null, creditRequestId: prefill?.creditRequestId ?? null,
     lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })),
   });
   const fe = state.fieldErrors;
@@ -64,7 +64,8 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
       <input type="hidden" name="payload" value={payload} />
       <datalist id="known-items">{items.map((i) => <option key={`${i.name}|${i.unit}`} value={i.name}>{i.unit}</option>)}</datalist>
 
-      {prefill && <Alert tone="info" title={`Facture de la commande ${prefill.orderNumber}`}>Lignes préremplies depuis la réception : corrigez-les selon la facture reçue. Les quantités sont déjà dans le stock et ne seront pas comptées deux fois.</Alert>}
+      {prefill?.purchaseOrderId && <Alert tone="info" title={`Facture de la commande ${prefill.orderNumber}`}>Lignes préremplies depuis la réception : corrigez-les selon la facture reçue. Les quantités sont déjà dans le stock et ne seront pas comptées deux fois.</Alert>}
+      {prefill?.creditRequestId && <Alert tone="info" title={`Avoir de la demande ${prefill.requestNumber}`}>Lignes préremplies depuis la demande : corrigez-les selon l&apos;avoir reçu (montants et TVA). À l&apos;enregistrement, la demande passe en « Avoir reçu ».</Alert>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Label htmlFor="i-sup" required>Fournisseur</Label>

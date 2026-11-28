@@ -10,3 +10,12 @@ export async function listTrackedItemNames(ctx: AccessContext, dbx: DB = default
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
     .orderBy(asc(schema.purchaseItems.name)).limit(2000);
 }
+
+/** Produits (identifiant, nom, unité, catégorie) pour les listes de choix. */
+export async function listItemRefs(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  return dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
+    .from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(schema.purchaseItems.name)).limit(2000);
+}

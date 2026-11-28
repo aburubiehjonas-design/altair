@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { creditReasonLabel, getCreditRequest } from "@/lib/services/credit-requests";
+import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { PrintButton } from "../../../commandes/order-forms";
+
+export const metadata: Metadata = { title: "Demande d'avoir" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+
+export default async function PrintCreditRequestPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("purchases.view");
+  const { id } = await params;
+  const data = await getCreditRequest(s.ctx, id);
+  if (!data) notFound();
+  const { req: r, supplier, lines, order, invoice } = data;
+  return (
+    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-[13px] text-black print:max-w-none print:border-0 print:p-0">
+      <div className="mb-6 flex items-center justify-between print:hidden">
+        <Link href={`/achats/avoirs/${id}`} className="text-sm text-gray-600 hover:underline">← Retour à la demande</Link>
+        <PrintButton />
+      </div>
+      <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
+        <div><p className="text-xl font-semibold">Demande d&apos;avoir</p><p className="mt-1 text-gray-600">{r.number} · {day(r.requestDate)}</p></div>
+        <div className="text-right"><p className="font-semibold">{s.org.name}</p><p className="text-gray-600">{data.establishmentName}</p></div>
+      </header>
+      <section className="mt-4 grid grid-cols-2 gap-6">
+        <div><p className="text-[11px] uppercase tracking-wider text-gray-500">Fournisseur</p><p className="font-medium">{supplier.name}</p>
+          {supplier.contactName && <p>{supplier.contactName}</p>}{supplier.addressLine && <p>{supplier.addressLine}</p>}{(supplier.postalCode || supplier.city) && <p>{supplier.postalCode} {supplier.city}</p>}{supplier.email && <p>{supplier.email}</p>}</div>
+        <div className="text-right">
+          {order?.number && <p>Commande : {order.number}</p>}
+          {order?.receivedDate && <p>Livrée le {day(order.receivedDate)}{order.deliveryNoteNumber ? ` · BL ${order.deliveryNoteNumber}` : ""}</p>}
+          {invoice && <p>Facture : {invoice.number} du {day(invoice.date)}</p>}
+        </div>
+      </section>
+      <table className="mt-6 w-full border-collapse">
+        <thead><tr className="border-b border-gray-400 text-left text-[11px] uppercase tracking-wider text-gray-500"><th className="py-2">Produit</th><th>Motif</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th></tr></thead>
+        <tbody>
+          {lines.map(({ line: l, supplierRef }) => (
+            <tr key={l.id} className="border-b border-gray-200">
+              <td className="py-1.5">{l.label}{supplierRef && <span className="text-gray-500"> · réf. {supplierRef}</span>}{l.note && <p className="text-[11px] text-gray-500">{l.note}</p>}</td>
+              <td>{creditReasonLabel(l.reason)}</td>
+              <td className="text-right">{formatQuantity(l.quantity)} {l.unit}</td>
+              <td className="text-right">{formatUnitPrice(l.unitPriceHt)} / {l.unit}</td>
+              <td className="text-right">{formatEUR(Money.of(l.amountHt))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="ml-auto mt-4 grid w-64 grid-cols-[1fr_auto] gap-y-1">
+        <dt className="font-semibold">Total demandé HT</dt><dd className="text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>
+      </dl>
+      {r.comment && <p className="mt-6"><span className="font-medium">Commentaire :</span> {r.comment}</p>}
+      <p className="mt-8 text-[11px] text-gray-500">Merci de nous adresser l&apos;avoir correspondant en rappelant la référence {r.number}.</p>
+    </div>
+  );
+}

@@ -105,7 +105,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.getByText("Détail par catégorie").waitFor();
   await shot(p, "05-resultat");
   await p.goto(BASE + "/connect");
-  assert.ok(await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").isVisible());
+  await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
   await shot(p, "06-connect");
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
@@ -212,7 +212,7 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   await p.getByText(name).first().waitFor();
 });
 
-await step("commandes : bon de commande, réception partielle, facture préremplie", async () => {
+await step("commandes : bon de commande, réception partielle, facture préremplie, demande d'avoir soldée", async () => {
   const p = owner.page;
   await p.goto(BASE + "/achats/commandes/nouvelle");
   await p.selectOption("#o-sup", { label: e2eSupplier });
@@ -230,6 +230,7 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.click("button:has-text('Valider la réception')");
   await p.getByText("Réception enregistrée : 24,69 € HT livrés. Le stock est à jour.").waitFor();
   await p.reload();
+  const orderUrl = p.url();
   await p.click("text=Saisir la facture");
   await p.waitForURL(/achats\/factures\/nouvelle\?commande=/);
   await p.getByText(/Facture de la commande BC-/).waitFor();
@@ -237,6 +238,23 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.click("button:has-text('Enregistrer la facture')");
   await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("24,69 €").first().waitFor();
+  // Demande d'avoir pour la tomate manquante, puis avoir reçu.
+  await p.goto(orderUrl);
+  await p.click("text=Demander un avoir");
+  await p.waitForURL(/achats\/avoirs\/nouvelle\?commande=/);
+  await p.getByText("12,35 €").first().waitFor(); // 1 kg manquant × 12,345 = 12,35
+  await shot(p, "16-demande-avoir");
+  await p.click("button:has-text('Créer la demande')");
+  await p.getByText(/Demande DA-\d{4}-\d{4} créée : 12,35 € HT/).waitFor();
+  await p.click("button:has-text('Marquer comme envoyée')");
+  await p.getByText("Envoyée", { exact: true }).first().waitFor();
+  await p.click("text=Saisir l'avoir reçu");
+  await p.getByText(/Avoir de la demande DA-/).waitFor();
+  await p.fill("#i-num", `AV-E2E-${Date.now()}`);
+  await p.getByRole("button", { name: /Enregistrer l.avoir/ }).click();
+  await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
+  await p.click("text=demande d'avoir");
+  await p.getByText("Avoir reçu", { exact: true }).first().waitFor();
 });
 
 await step("menus : fiche technique avec coût par portion et food cost exacts", async () => {

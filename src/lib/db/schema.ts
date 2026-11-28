@@ -316,6 +316,8 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
   printedTtc: money("printed_ttc"),
   /** Bon de commande réceptionné dont cette facture est issue : ses quantités sont alors comptées par la réception. */
   purchaseOrderId: uuid("purchase_order_id").references((): AnyPgColumn => purchaseOrders.id, { onDelete: "restrict" }),
+  /** Demande d'avoir soldée par cet avoir. */
+  creditRequestId: uuid("credit_request_id").references((): AnyPgColumn => creditRequests.id, { onDelete: "restrict" }),
   dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
   notes: text("notes"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -326,6 +328,7 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
 }, (t) => [
   index("purchase_invoices_period_idx").on(t.organizationId, t.establishmentId, t.invoiceDate),
   uniqueIndex("purchase_invoices_number_uq").on(t.organizationId, t.supplierId, t.kind, sql`lower(${t.invoiceNumber})`).where(sql`${t.cancelledAt} IS NULL`),
+  uniqueIndex("purchase_invoices_credit_request_uq").on(t.creditRequestId).where(sql`${t.cancelledAt} IS NULL AND ${t.creditRequestId} IS NOT NULL`),
   uniqueIndex("purchase_invoices_order_uq").on(t.purchaseOrderId).where(sql`${t.cancelledAt} IS NULL AND ${t.kind} = 'invoice' AND ${t.purchaseOrderId} IS NOT NULL`),
   check("purchase_invoices_kind_ck", sql`${t.kind} IN ('invoice', 'credit_note')`),
   check("purchase_invoices_ttc_ck", sql`${t.totalTtc} = ${t.totalHt} + ${t.totalVat}`),
@@ -454,11 +457,13 @@ export const stockLosses = pgTable("stock_losses", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  /** Marchandise retirée du stock à la création d'une demande d'avoir (retour au fournisseur). */
+  creditRequestId: uuid("credit_request_id").references((): AnyPgColumn => creditRequests.id, { onDelete: "restrict" }),
   createdAt: createdAt(),
 }, (t) => [
   index("stock_losses_est_idx").on(t.organizationId, t.establishmentId, t.lossDate),
   check("stock_losses_qty_ck", sql`${t.quantity} > 0`),
-  check("stock_losses_reason_ck", sql`${t.reason} IN ('peremption', 'casse', 'erreur_production', 'retour_client', 'repas_personnel', 'offert', 'vol', 'autre')`),
+  check("stock_losses_reason_ck", sql`${t.reason} IN ('peremption', 'casse', 'erreur_production', 'retour_client', 'repas_personnel', 'offert', 'vol', 'retour_fournisseur', 'autre')`),
 ]);
 
 /* ──────────────── Bons de commande (lot 3 bis, étape 2) ──────────────── */
@@ -519,4 +524,60 @@ export const purchaseOrderLines = pgTable("purchase_order_lines", {
   index("purchase_order_lines_order_idx").on(t.orderId),
   uniqueIndex("purchase_order_lines_item_uq").on(t.orderId, t.itemId),
   check("purchase_order_lines_qty_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0 AND (${t.receivedQuantity} IS NULL OR ${t.receivedQuantity} >= 0)`),
+]);
+
+/* ──────────────── Demandes d'avoir (lot 3 bis, étape 3) ──────────────── */
+
+/**
+ * Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée.
+ * Les lignes ne sont jamais modifiées (trigger) ; refusée ou annulée = figée.
+ */
+export const creditRequests = pgTable("credit_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  /** Numéro DA-AAAA-NNNN attribué à la création. */
+  number: text("number").notNull(),
+  status: text("status").notNull().default("open"),
+  requestDate: date("request_date").notNull(),
+  purchaseOrderId: uuid("purchase_order_id").references(() => purchaseOrders.id, { onDelete: "restrict" }),
+  invoiceId: uuid("invoice_id").references(() => purchaseInvoices.id, { onDelete: "restrict" }),
+  totalHt: money("total_ht").notNull(),
+  comment: text("comment"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  /** Montant HT de l'avoir obtenu (renseigné quand l'avoir lié est saisi). */
+  creditedHt: money("credited_ht"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  closeReason: text("close_reason"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("credit_requests_est_idx").on(t.organizationId, t.establishmentId, t.status),
+  uniqueIndex("credit_requests_number_uq").on(t.organizationId, t.number),
+  check("credit_requests_status_ck", sql`${t.status} IN ('open', 'sent', 'accepted', 'refused', 'cancelled')`),
+  check("credit_requests_total_ck", sql`${t.totalHt} > 0`),
+]);
+
+export const creditRequestLines = pgTable("credit_request_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull().references(() => creditRequests.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "restrict" }),
+  label: text("label").notNull(),
+  unit: text("unit").notNull(),
+  category: text("category").notNull(),
+  reason: text("reason").notNull(),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }).notNull(),
+  amountHt: money("amount_ht").notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("credit_request_lines_req_idx").on(t.requestId),
+  check("credit_request_lines_amount_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} > 0 AND ${t.amountHt} > 0`),
+  check("credit_request_lines_reason_ck", sql`${t.reason} IN ('manquant', 'abime', 'non_conforme', 'erreur_prix', 'erreur_quantite', 'dlc_courte', 'autre')`),
 ]);

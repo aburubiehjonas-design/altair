@@ -1,0 +1,290 @@
+/**
+ * Demandes d'avoir fournisseurs (lot 3 bis, étape 3).
+ * Cycle : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée.
+ * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
+ * Aucun envoi automatique : ALTAIR prépare le document (impression, e-mail prérempli) que l'utilisateur envoie lui-même.
+ */
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, Money } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { lastPrices } from "./stock";
+
+export class CreditRequestError extends Error {}
+
+export type CreditStatus = "open" | "sent" | "accepted" | "refused" | "cancelled";
+export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = { open: "À envoyer", sent: "Envoyée", accepted: "Avoir reçu", refused: "Refusée", cancelled: "Annulée" };
+export const CREDIT_REASONS = [
+  { code: "manquant", label: "Produit manquant" },
+  { code: "abime", label: "Produit abîmé" },
+  { code: "non_conforme", label: "Non conforme à la commande" },
+  { code: "erreur_prix", label: "Erreur de prix" },
+  { code: "erreur_quantite", label: "Erreur de quantité facturée" },
+  { code: "dlc_courte", label: "Date limite trop courte" },
+  { code: "autre", label: "Autre" },
+] as const;
+export type CreditReason = (typeof CREDIT_REASONS)[number]["code"];
+export const creditReasonLabel = (code: string) => CREDIT_REASONS.find((r) => r.code === code)?.label ?? code;
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const num = (label: string, scale: number) => z.string().trim().transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+  .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`)
+  .refine((v) => !/^\d{1,13}(\.\d+)?$/.test(v) || new D(v).gt(0), `${label} : doit être supérieur à 0`);
+const optUuid = (msg: string) => z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), msg);
+
+export const creditRequestSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  supplierId: z.string().uuid("Fournisseur obligatoire"),
+  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  purchaseOrderId: optUuid("Commande invalide"),
+  invoiceId: optUuid("Facture invalide"),
+  comment: z.string().trim().max(1000).optional().nullable().transform((v) => v || null),
+  /** Retirer du stock la marchandise rendue ou inutilisable (abîmée, non conforme, date courte, autre). */
+  removeFromStock: z.boolean().default(false),
+  lines: z.array(z.object({
+    itemId: optUuid("Produit invalide"),
+    label: z.string().trim().min(1, "Désignation obligatoire").max(200),
+    unit: z.string().trim().min(1, "Unité obligatoire").max(20),
+    category: z.string().trim().min(1).max(40).default("food"),
+    reason: z.enum(CREDIT_REASONS.map((r) => r.code) as [CreditReason, ...CreditReason[]], { message: "Motif invalide" }),
+    quantity: num("Quantité", 4),
+    unitPriceHt: num("Prix unitaire HT", 6),
+    note: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
+  })).min(1, "Ajoutez au moins une ligne").max(200, "200 lignes au maximum"),
+});
+export type CreditRequestInput = z.input<typeof creditRequestSchema>;
+
+/** Motifs pour lesquels la marchandise est physiquement là et peut être retirée du stock. */
+export const REMOVABLE_REASONS: readonly string[] = ["abime", "non_conforme", "dlc_courte", "autre"];
+
+/** Montant d'une ligne : quantité × prix unitaire HT, arrondi au centime. */
+export const creditLineAmount = (quantity: string, unitPriceHt: string) => Money.of(new D(quantity).times(unitPriceHt)).round();
+
+async function loadRequest(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) return null;
+  const [r] = await dbx.select().from(schema.creditRequests).where(and(eq(schema.creditRequests.id, id), eq(schema.creditRequests.organizationId, ctx.organizationId)));
+  if (!r) return null;
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return r;
+}
+async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: CreditStatus[]) {
+  const r = await loadRequest(ctx, id, dbx);
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (!allowed.includes(r.status as CreditStatus)) throw new CreditRequestError(`Action impossible : demande ${CREDIT_STATUS_LABELS[r.status as CreditStatus].toLowerCase()}.`);
+  return r;
+}
+
+export async function createCreditRequest(ctx: AccessContext, input: CreditRequestInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = creditRequestSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  if (data.requestDate > today()) throw new CreditRequestError("La date de la demande ne peut pas être dans le futur.");
+  const [sup] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!sup) throw new CreditRequestError("Fournisseur introuvable.");
+  let purchaseOrderId = data.purchaseOrderId;
+  if (data.invoiceId) {
+    const [inv] = await dbx.select().from(schema.purchaseInvoices).where(and(eq(schema.purchaseInvoices.id, data.invoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId)));
+    if (!inv || inv.cancelledAt || inv.kind !== "invoice") throw new CreditRequestError("La facture concernée est introuvable ou annulée.");
+    if (inv.supplierId !== data.supplierId || inv.establishmentId !== data.establishmentId) throw new CreditRequestError("La facture concernée doit avoir le même fournisseur et le même établissement.");
+    purchaseOrderId ??= inv.purchaseOrderId;
+  }
+  if (purchaseOrderId) {
+    const [po] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, purchaseOrderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+    if (!po || po.status !== "received") throw new CreditRequestError("La commande concernée doit être réceptionnée.");
+    if (po.supplierId !== data.supplierId || po.establishmentId !== data.establishmentId) throw new CreditRequestError("La commande concernée doit avoir le même fournisseur et le même établissement.");
+  }
+  const itemIds = [...new Set(data.lines.map((l) => l.itemId).filter((v): v is string => !!v))];
+  if (itemIds.length) {
+    const found = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
+      .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)));
+    if (found.length !== itemIds.length) throw new CreditRequestError("Un produit est introuvable.");
+  }
+  const amounts = data.lines.map((l, i) => {
+    const a = creditLineAmount(l.quantity, l.unitPriceHt);
+    if (a.isZero() || a.isNegative()) throw new CreditRequestError(`Ligne ${i + 1} : montant inférieur à 1 centime.`);
+    return a;
+  });
+  const total = Money.sum(amounts);
+  // Retrait du stock : une perte « retour fournisseur » par ligne concernée, valorisée au dernier prix connu.
+  const removals = data.removeFromStock ? data.lines.map((l, i) => ({ l, i })).filter(({ l }) => l.itemId && REMOVABLE_REASONS.includes(l.reason)) : [];
+  if (data.removeFromStock && !removals.length) throw new CreditRequestError("Aucune ligne à retirer du stock : seuls les produits abîmés, non conformes, à date courte ou « autre » liés à un produit suivi peuvent l'être.");
+  let units = new Map<string, string>(), prices = new Map<string, { price: string }>();
+  if (removals.length) {
+    assertPermission(ctx, "stock.manage");
+    const ids = [...new Set(removals.map(({ l }) => l.itemId!))];
+    units = new Map((await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(inArray(schema.purchaseItems.id, ids))).map((r) => [r.id, r.unit]));
+    for (const { l, i } of removals) if (units.get(l.itemId!) !== l.unit) throw new CreditRequestError(`Ligne ${i + 1} : « ${l.label} » est suivi en ${units.get(l.itemId!)}, indiquez la quantité dans cette unité pour la retirer du stock.`);
+    prices = await lastPrices(ctx, [data.establishmentId], data.requestDate, ids, dbx);
+  }
+  const year = data.requestDate.slice(0, 4);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [{ max }] = await dbx.select({ max: sql<number>`coalesce(max(substring(${schema.creditRequests.number} from 9)::int), 0)` }).from(schema.creditRequests)
+      .where(and(eq(schema.creditRequests.organizationId, ctx.organizationId), sql`${schema.creditRequests.number} like ${`DA-${year}-%`}`)) as [{ max: number }];
+    const number = `DA-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
+    try {
+      return await dbx.transaction(async (tx) => {
+        const [row] = await tx.insert(schema.creditRequests).values({
+          organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, number, requestDate: data.requestDate,
+          purchaseOrderId, invoiceId: data.invoiceId, totalHt: total.toFixed(), comment: data.comment, createdBy: ctx.userId,
+        }).returning();
+        await tx.insert(schema.creditRequestLines).values(data.lines.map((l, i) => ({
+          organizationId: ctx.organizationId, requestId: row!.id, position: i + 1, itemId: l.itemId, label: l.label, unit: l.unit, category: l.category,
+          reason: l.reason, quantity: new D(l.quantity).toFixed(4), unitPriceHt: new D(l.unitPriceHt).toFixed(6), amountHt: amounts[i]!.toFixed(), note: l.note,
+        })));
+        for (const { l } of removals) {
+          const q = new D(l.quantity), p = prices.get(l.itemId!);
+          const [loss] = await tx.insert(schema.stockLosses).values({
+            organizationId: ctx.organizationId, establishmentId: data.establishmentId, itemId: l.itemId!, lossDate: data.requestDate, quantity: q.toFixed(4),
+            reason: "retour_fournisseur", comment: `Demande d'avoir ${number}`, unitCost: p?.price ?? null, value: p ? Money.of(q.times(p.price)).round().toFixed() : null,
+            createdBy: ctx.userId, creditRequestId: row!.id,
+          }).returning();
+          await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.create", entityType: "stock_loss", entityId: loss!.id, after: loss });
+        }
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.create", entityType: "credit_request", entityId: row!.id, after: { ...row, lines: data.lines.length } });
+        return row!;
+      });
+    } catch (e) {
+      if (!/credit_requests_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw e;
+    }
+  }
+  throw new CreditRequestError("Numérotation impossible, réessayez.");
+}
+
+export async function markCreditRequestSent(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  await mustLoad(ctx, id, dbx, ["open"]);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.creditRequests).set({ status: "sent", sentAt: new Date(), updatedAt: new Date() }).where(eq(schema.creditRequests.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.send", entityType: "credit_request", entityId: id, before: { status: "open" }, after: { status: "sent" } });
+  });
+}
+
+/** Refus du fournisseur ou abandon : la demande est figée. */
+export async function closeCreditRequest(ctx: AccessContext, id: string, outcome: "refused" | "cancelled", reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const r = await mustLoad(ctx, id, dbx, ["open", "sent"]);
+  const why = reason.trim();
+  if (why.length < 3) throw new CreditRequestError(outcome === "refused" ? "Indiquez la réponse du fournisseur." : "Indiquez le motif de l'annulation.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.creditRequests).set({ status: outcome, closedAt: new Date(), closedBy: ctx.userId, closeReason: why.slice(0, 300), updatedAt: new Date() }).where(eq(schema.creditRequests.id, id));
+    if (outcome === "cancelled") {
+      // Demande abandonnée : la marchandise retirée du stock y revient.
+      const losses = await tx.update(schema.stockLosses).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: `Demande d'avoir ${r.number} annulée` })
+        .where(and(eq(schema.stockLosses.creditRequestId, id), isNull(schema.stockLosses.cancelledAt))).returning({ id: schema.stockLosses.id });
+      for (const l of losses) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.cancel", entityType: "stock_loss", entityId: l.id, after: { reason: "demande d'avoir annulée" } });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `credit_request.${outcome === "refused" ? "refuse" : "cancel"}`, entityType: "credit_request", entityId: id, before: { status: r.status }, after: { status: outcome, reason: why } });
+  });
+}
+
+export async function listCreditRequests(ctx: AccessContext, establishmentIds: string[], opts: { status?: string; supplierId?: string } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  const rows = await dbx.select({ req: schema.creditRequests, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, orderNumber: schema.purchaseOrders.number })
+    .from(schema.creditRequests)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.creditRequests.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.creditRequests.establishmentId))
+    .leftJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.creditRequests.purchaseOrderId))
+    .where(and(
+      eq(schema.creditRequests.organizationId, ctx.organizationId), inArray(schema.creditRequests.establishmentId, establishmentIds),
+      opts.status === "ouvertes" ? inArray(schema.creditRequests.status, ["open", "sent"]) : opts.status ? eq(schema.creditRequests.status, opts.status) : undefined,
+      opts.supplierId && isUuid(opts.supplierId) ? eq(schema.creditRequests.supplierId, opts.supplierId) : undefined,
+    ))
+    .orderBy(sql`case ${schema.creditRequests.status} when 'open' then 0 when 'sent' then 1 else 2 end`, desc(schema.creditRequests.requestDate), desc(schema.creditRequests.createdAt));
+  const t = Date.parse(today());
+  return rows.map((r) => ({ ...r, waitingDays: r.req.status === "sent" && r.req.sentAt ? Math.max(0, Math.floor((t - Date.parse(r.req.sentAt.toISOString().slice(0, 10))) / 86_400_000)) : null }));
+}
+
+/** Montant HT des demandes non soldées (à envoyer ou envoyées). */
+export function pendingTotal(rows: Awaited<ReturnType<typeof listCreditRequests>>) {
+  return Money.sum(rows.filter((r) => r.req.status === "open" || r.req.status === "sent").map((r) => Money.of(r.req.totalHt)));
+}
+
+export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const r = await loadRequest(ctx, id, dbx);
+  if (!r) return null;
+  const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, r.supplierId));
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, r.establishmentId));
+  const lines = await dbx.select({ line: schema.creditRequestLines, supplierRef: schema.purchaseItems.supplierRef }).from(schema.creditRequestLines)
+    .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.creditRequestLines.itemId))
+    .where(eq(schema.creditRequestLines.requestId, id)).orderBy(asc(schema.creditRequestLines.position));
+  const [order] = r.purchaseOrderId ? await dbx.select({ id: schema.purchaseOrders.id, number: schema.purchaseOrders.number, receivedDate: schema.purchaseOrders.receivedDate, deliveryNoteNumber: schema.purchaseOrders.deliveryNoteNumber })
+    .from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, r.purchaseOrderId)) : [];
+  const [invoice] = r.invoiceId ? await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber, date: schema.purchaseInvoices.invoiceDate })
+    .from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, r.invoiceId)) : [];
+  const [creditNote] = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber, date: schema.purchaseInvoices.invoiceDate, totalHt: schema.purchaseInvoices.totalHt })
+    .from(schema.purchaseInvoices).where(and(eq(schema.purchaseInvoices.creditRequestId, id), isNull(schema.purchaseInvoices.cancelledAt)));
+  const removed = await dbx.select({ id: schema.stockLosses.id, quantity: schema.stockLosses.quantity, itemId: schema.stockLosses.itemId, cancelledAt: schema.stockLosses.cancelledAt })
+    .from(schema.stockLosses).where(eq(schema.stockLosses.creditRequestId, id));
+  const gap = r.creditedHt ? Money.of(r.creditedHt).sub(Money.of(r.totalHt)) : null;
+  return { req: r, supplier: sup!, establishmentName: est?.name ?? "", lines, order: order ?? null, invoice: invoice ?? null, creditNote: creditNote ?? null, gap: gap && !gap.isZero() ? gap : null, removed };
+}
+
+export type CreditSuggestion = { itemId: string | null; label: string; unit: string; category: string; reason: CreditReason; quantity: string; unitPriceHt: string; note: string };
+
+/**
+ * Lignes proposées depuis une réception : produits livrés en moins (manquant, au prix commandé)
+ * et prix livré supérieur au prix commandé (erreur de prix, sur la quantité livrée).
+ */
+export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(orderId)) return null;
+  const [o] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+  if (!o || o.status !== "received") return null;
+  await requireEstablishment(ctx, o.establishmentId, dbx);
+  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(eq(schema.purchaseOrderLines.orderId, orderId)).orderBy(asc(schema.purchaseOrderLines.position));
+  const out: CreditSuggestion[] = [];
+  const all: CreditSuggestion[] = [];
+  for (const { line: l, name, unit, category } of lines) {
+    const base = { itemId: l.itemId, label: name, unit, category, note: "" };
+    const ordered = new D(l.quantity), received = new D(l.receivedQuantity ?? "0");
+    const price = new D(l.unitPriceHt), rprice = new D(l.receivedUnitPriceHt ?? l.unitPriceHt);
+    if (received.lt(ordered)) out.push({ ...base, reason: "manquant", quantity: ordered.minus(received).toString(), unitPriceHt: price.toString() });
+    if (received.gt(0) && rprice.gt(price)) out.push({ ...base, reason: "erreur_prix", quantity: received.toString(), unitPriceHt: rprice.minus(price).toString(), note: `Prix commandé ${price.toString().replace(".", ",")} €` });
+    if (received.gt(0)) all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
+  }
+  return { order: o, suggestions: out, received: all };
+}
+
+/** Lignes d'une facture, proposées pour une demande d'avoir (l'utilisateur garde celles concernées). */
+export async function suggestionsFromInvoice(ctx: AccessContext, invoiceId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(invoiceId)) return null;
+  const [inv] = await dbx.select().from(schema.purchaseInvoices).where(and(eq(schema.purchaseInvoices.id, invoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId)));
+  if (!inv || inv.cancelledAt || inv.kind !== "invoice") return null;
+  await requireEstablishment(ctx, inv.establishmentId, dbx);
+  const lines = await dbx.select().from(schema.purchaseInvoiceLines).where(eq(schema.purchaseInvoiceLines.invoiceId, invoiceId)).orderBy(asc(schema.purchaseInvoiceLines.position));
+  return {
+    invoice: inv,
+    received: lines.map((l): CreditSuggestion => ({ itemId: l.itemId, label: l.label, unit: l.unit, category: l.category, reason: "abime", quantity: new D(l.quantity).toString(), unitPriceHt: new D(l.unitPriceHt).toString(), note: "" })),
+  };
+}
+
+/** Texte pour un e-mail prérempli (mailto) : l'utilisateur l'envoie depuis sa messagerie. */
+export function creditRequestEmailText(r: NonNullable<Awaited<ReturnType<typeof getCreditRequest>>>, orgName: string) {
+  const fmt = (v: string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
+  const eur = (v: string) => Money.of(v).toFixed().replace(".", ",");
+  const ref = [r.order?.number ? `commande ${r.order.number}` : null, r.order?.deliveryNoteNumber ? `BL ${r.order.deliveryNoteNumber}` : null, r.invoice ? `facture ${r.invoice.number}` : null].filter(Boolean).join(", ");
+  const lines = r.lines.map(({ line: l, supplierRef }) => `- ${l.label}${supplierRef ? ` (réf. ${supplierRef})` : ""} : ${creditReasonLabel(l.reason).toLowerCase()}, ${fmt(l.quantity)} ${l.unit} × ${fmt(l.unitPriceHt)} € = ${eur(l.amountHt)} € HT${l.note ? ` (${l.note})` : ""}`);
+  return {
+    subject: `Demande d'avoir ${r.req.number} — ${orgName}${ref ? ` — ${ref}` : ""}`,
+    body: [`Bonjour,`, ``, `Nous vous remercions de bien vouloir nous adresser un avoir pour ${r.establishmentName}${ref ? ` (${ref})` : ""} :`, ``, ...lines, ``,
+      `Total demandé : ${eur(r.req.totalHt)} € HT.`, r.req.comment ? `Commentaire : ${r.req.comment}` : "", ``, `Cordialement,`].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n"),
+  };
+}
+
+/** Demandes d'avoir rattachées à une commande ou à une facture (affichées sur leur fiche). */
+export async function creditRequestsFor(ctx: AccessContext, ref: { orderId?: string; invoiceId?: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const cond = ref.orderId && isUuid(ref.orderId) ? eq(schema.creditRequests.purchaseOrderId, ref.orderId) : ref.invoiceId && isUuid(ref.invoiceId) ? eq(schema.creditRequests.invoiceId, ref.invoiceId) : null;
+  if (!cond) return [];
+  return dbx.select({ id: schema.creditRequests.id, number: schema.creditRequests.number, status: schema.creditRequests.status, totalHt: schema.creditRequests.totalHt })
+    .from(schema.creditRequests).where(and(eq(schema.creditRequests.organizationId, ctx.organizationId), cond)).orderBy(asc(schema.creditRequests.createdAt));
+}

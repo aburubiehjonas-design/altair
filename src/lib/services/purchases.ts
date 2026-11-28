@@ -148,6 +148,8 @@ export const invoiceSchema = z.object({
   notes: optText(2000),
   /** Bon de commande reçu dont la facture est issue (facultatif). */
   purchaseOrderId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().uuid().safeParse(v).success, "Commande invalide"),
+  /** Demande d'avoir soldée par cet avoir (facultatif). */
+  creditRequestId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().uuid().safeParse(v).success, "Demande d'avoir invalide"),
   lines: z.array(lineSchema).min(1, "Ajoutez au moins une ligne").max(200, "200 lignes au maximum"),
 }).refine((v) => v.dueDate === null || v.dueDate >= v.invoiceDate, { message: "L'échéance ne peut pas précéder la date de facture", path: ["dueDate"] });
 
@@ -173,7 +175,15 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const supplier = await getSupplier(ctx, data.supplierId, dbx);
   if (!supplier) throw new PurchaseError("Fournisseur introuvable.");
-  if (data.purchaseOrderId) {
+  let purchaseOrderId = data.purchaseOrderId;
+  if (data.creditRequestId) {
+    const [cr] = await dbx.select().from(schema.creditRequests).where(and(eq(schema.creditRequests.id, data.creditRequestId), eq(schema.creditRequests.organizationId, ctx.organizationId)));
+    if (!cr || (cr.status !== "open" && cr.status !== "sent")) throw new PurchaseError("La demande d'avoir est introuvable ou déjà soldée.");
+    if (data.kind !== "credit_note") throw new PurchaseError("Seul un avoir peut solder une demande d'avoir.");
+    if (cr.establishmentId !== data.establishmentId || cr.supplierId !== data.supplierId) throw new PurchaseError("L'avoir doit avoir le même fournisseur et le même établissement que la demande.");
+    // Avoir d'une livraison réceptionnée : la réception porte les quantités, l'avoir ne modifie pas le stock (comme la facture liée).
+    purchaseOrderId = cr.purchaseOrderId;
+  } else if (data.purchaseOrderId) {
     const [po] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, data.purchaseOrderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
     if (!po || po.status !== "received") throw new PurchaseError("La commande liée doit être réceptionnée.");
     if (po.establishmentId !== data.establishmentId || po.supplierId !== data.supplierId) throw new PurchaseError("La facture doit avoir le même fournisseur et le même établissement que la commande.");
@@ -188,8 +198,13 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
         organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, kind: data.kind,
         invoiceNumber: data.invoiceNumber, invoiceDate: data.invoiceDate, dueDate,
         totalHt: totals.ht.toFixed(), totalVat: totals.vat.toFixed(), totalTtc: totals.ttc.toFixed(),
-        printedTtc: data.printedTtc, notes: data.notes, createdBy: ctx.userId, purchaseOrderId: data.purchaseOrderId,
+        printedTtc: data.printedTtc, notes: data.notes, createdBy: ctx.userId, purchaseOrderId, creditRequestId: data.creditRequestId,
       }).returning();
+      if (data.creditRequestId) {
+        await tx.update(schema.creditRequests).set({ status: "accepted", creditedHt: totals.ht.toFixed(), closedAt: new Date(), closedBy: ctx.userId, updatedAt: new Date() })
+          .where(eq(schema.creditRequests.id, data.creditRequestId));
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.accept", entityType: "credit_request", entityId: data.creditRequestId, after: { status: "accepted", creditNoteId: inv!.id, creditedHt: totals.ht.toFixed() } });
+      }
       const lines = [];
       for (const [i, l] of data.lines.entries()) {
         const itemId = l.trackPrice ? await findOrCreateItem(tx, ctx, l.label, l.unit, l.category) : null;
@@ -204,6 +219,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
       return inv!;
     });
   } catch (e) {
+    if (/purchase_invoices_credit_request_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw new PurchaseError("Cette demande d'avoir est déjà soldée par un avoir.");
     if (/purchase_invoices_order_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw new PurchaseError("Cette commande a déjà une facture enregistrée.");
     if (uniqueViolation(e)) throw new PurchaseError(`Ce fournisseur a déjà un${data.kind === "invoice" ? "e facture" : " avoir"} n° ${data.invoiceNumber} enregistré${data.kind === "invoice" ? "e" : ""}.`);
     throw e;
@@ -221,6 +237,12 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
   await dbx.transaction(async (tx) => {
     await tx.update(schema.purchaseInvoices).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: reason.slice(0, 300) })
       .where(eq(schema.purchaseInvoices.id, input.id));
+    if (before.creditRequestId) {
+      // L'avoir annulé ne solde plus la demande : elle redevient « envoyée ».
+      await tx.update(schema.creditRequests).set({ status: "sent", creditedHt: null, closedAt: null, closedBy: null, updatedAt: new Date() })
+        .where(and(eq(schema.creditRequests.id, before.creditRequestId), eq(schema.creditRequests.status, "accepted")));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.reopen", entityType: "credit_request", entityId: before.creditRequestId, after: { status: "sent", reason: "avoir annulé" } });
+    }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_invoice.cancel", entityType: "purchase_invoice", entityId: input.id, before, after: { reason } });
   });
 }

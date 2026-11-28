@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.9.0] — 28/11/2026 — Lot 3 bis, étape 3 : demandes d'avoir
+### Ajouté
+- **Demandes d'avoir** (`/achats/avoirs`, onglet des achats) : numéro `DA-AAAA-NNNN`, lignes avec motif (manquant, abîmé, non conforme, erreur de prix, erreur de quantité, date courte, autre), quantité × prix HT arrondi au centime. Création depuis une commande réceptionnée (écarts proposés : manquant au prix commandé, hausse de prix sur la quantité livrée), depuis une facture (`?facture=`) ou à la main.
+- Suivi : à envoyer → envoyée → avoir reçu, ou refusée / annulée (motif obligatoire). Montant en attente, demandes sans réponse depuis 7 jours.
+- Document imprimable (`/achats/avoirs/[id]/imprimer`) et e-mail prérempli (`mailto:`) ; aucun envoi automatique.
+- « Saisir l'avoir reçu » : avoir prérempli (`/achats/factures/nouvelle?demande=`) qui solde la demande et affiche l'écart obtenu ; annuler l'avoir rouvre la demande. Un avoir lié à une livraison réceptionnée ne modifie pas le stock.
+- Option « retirer du stock / renvoyer au fournisseur » : perte au motif « retour fournisseur » (nouveau motif) liée à la demande, annulée automatiquement si la demande est annulée.
+- Liens « Demander un avoir » sur la commande réceptionnée et sur la facture.
+- Migration `0007_credit_requests` (2 tables ; lignes jamais modifiées, demande refusée ou annulée figée, aucune suppression).
+### Tests
+- 138 tests unitaires et d'intégration, 17 scénarios e2e.
+
 ## [0.8.0] — 28/11/2026 — Lot 3 bis, étape 2 : commandes fournisseurs et réceptions
 ### Ajouté
 - **Conditions fournisseur** (`/fournisseurs/[id]`) : minimum de commande HT, heure limite, délai de livraison, frais de port fixes, en pourcentage ou par paliers (seuil inclus).

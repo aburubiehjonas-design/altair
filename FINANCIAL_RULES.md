@@ -68,5 +68,10 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Réception : montant livré = Σ quantité reçue × prix reçu, arrondi au centime. Les quantités reçues entrent dans le stock à la date de réception ; la facture liée à la commande ne les recompte pas (seules ses lignes servent à la comptabilité d'achat).
 - Prix retenu : la réception remplace la facture si elle est plus récente.
 
+## 13. Demandes d'avoir (FIN-PURCH-003, `src/lib/services/credit-requests.ts`)
+- Ligne = quantité × prix unitaire HT, arrondie au centime ; total = somme des lignes. Écarts proposés depuis une réception : manquant = (commandé − reçu) × prix commandé ; erreur de prix = reçu × (prix livré − prix commandé), si positif.
+- Une demande n'est ni un achat ni un avoir : elle n'entre ni dans les achats ni dans le résultat estimé. Seul l'avoir saisi (pièce du fournisseur) réduit les achats ; l'écart obtenu = avoir HT − demandé HT.
+- Stock : une demande ne le modifie pas, sauf option « retirer du stock » (perte « retour fournisseur », valorisée au dernier prix connu à la date de la demande). Un avoir lié à une livraison réceptionnée ne modifie pas le stock (la réception porte les quantités) ; un avoir sans réception diminue le stock de ses quantités.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.9.0",
+    date: "2026-11-28",
+    title: "Demandes d'avoir",
+    highlights: [
+      { text: "Demandes d'avoir aux fournisseurs : produit manquant, abîmé, non conforme, date trop courte, erreur de prix ou de quantité.", href: "/achats/avoirs" },
+      { text: "Depuis une livraison réceptionnée, ALTAIR propose directement les écarts (produits manquants, prix plus élevé que commandé). Aussi possible depuis une facture ou à la main." },
+      { text: "Option « retirer du stock / renvoyer au fournisseur » pour la marchandise abîmée : elle sort du stock, et y revient si la demande est annulée." },
+      { text: "Document imprimable et e-mail prérempli à envoyer depuis votre messagerie (rien n'est envoyé automatiquement)." },
+      { text: "Suivi : à envoyer, envoyée, avoir reçu, refusée. En saisissant l'avoir du fournisseur, la demande est soldée et l'écart avec le montant demandé s'affiche." },
+      { text: "Montant total en attente de remboursement et demandes sans réponse depuis plus de 7 jours signalées." },
+    ],
+  },
+  {
     version: "0.8.0",
     date: "2026-11-28",
     title: "Commandes fournisseurs et réceptions",
