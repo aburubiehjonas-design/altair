@@ -151,3 +151,43 @@ export const CHECKLIST_PRESETS: readonly { name: string; items: readonly string[
     "Portes des chambres froides fermées, gaz et feux éteints",
   ] },
 ];
+
+/* ──────────────── Traçabilité et températures produit (étape 3) ──────────────── */
+
+export const TRACE_USAGES = [
+  { code: "reception", label: "Réception" },
+  { code: "ouverture", label: "Ouverture / entame" },
+  { code: "production", label: "Utilisé en production" },
+] as const;
+export type TraceUsage = (typeof TRACE_USAGES)[number]["code"];
+export const traceUsageLabel = (c: string) => TRACE_USAGES.find((u) => u.code === c)?.label ?? c;
+
+/**
+ * Températures produit (arrêté du 21 décembre 2009, annexe IV) :
+ * refroidissement de +63 °C à moins de +10 °C en moins de 2 heures ; remise en température à +63 °C au moins en moins d'une heure ;
+ * contrôle à cœur : chaud ≥ +63 °C, froid ≤ +3 °C.
+ */
+export type ProductTempKind = "refroidissement" | "remise_en_temperature" | "coeur_chaud" | "coeur_froid";
+export const PRODUCT_TEMP_KINDS: readonly { code: ProductTempKind; label: string; twoStep: boolean; rule: string }[] = [
+  { code: "refroidissement", label: "Refroidissement rapide", twoStep: true, rule: "de 63 °C à moins de 10 °C en moins de 2 h" },
+  { code: "remise_en_temperature", label: "Remise en température", twoStep: true, rule: "63 °C au moins en moins d'1 h" },
+  { code: "coeur_chaud", label: "Température à cœur (chaud)", twoStep: false, rule: "63 °C au moins" },
+  { code: "coeur_froid", label: "Température à cœur (froid)", twoStep: false, rule: "3 °C au plus" },
+];
+export const productTempKindLabel = (c: string) => PRODUCT_TEMP_KINDS.find((k) => k.code === c)?.label ?? c;
+
+export function productTempCheck(kind: ProductTempKind, startTemp: string, endTemp: string | null, minutes: number | null): { conform: boolean; problems: string[] } {
+  const p: string[] = [];
+  const s = new D(startTemp);
+  if (kind === "coeur_chaud" && s.lt(63)) p.push("moins de 63 °C à cœur");
+  if (kind === "coeur_froid" && s.gt(3)) p.push("plus de 3 °C à cœur");
+  if (kind === "refroidissement") {
+    if (endTemp !== null && !new D(endTemp).lt(10)) p.push("pas descendu sous 10 °C");
+    if (minutes !== null && minutes > 120) p.push("plus de 2 h de refroidissement");
+  }
+  if (kind === "remise_en_temperature") {
+    if (endTemp !== null && new D(endTemp).lt(63)) p.push("moins de 63 °C atteints");
+    if (minutes !== null && minutes > 60) p.push("plus d'1 h de remise en température");
+  }
+  return { conform: p.length === 0, problems: p };
+}

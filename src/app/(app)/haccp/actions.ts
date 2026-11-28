@@ -11,6 +11,8 @@ import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createChecklistPresets, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
 } from "@/lib/services/haccp-routines";
+import { cancelProductTemperature, cancelTrace, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { productTempKindLabel } from "@/lib/haccp/rules";
 import type { FormState } from "@/components/ui/action-form";
 
 function toError(e: unknown): FormState {
@@ -150,4 +152,43 @@ export async function recordOilAction(_p: FormState, f: FormData): Promise<FormS
 }
 export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => { await cancelOilCheck(ctx, str(f, "id"), str(f, "reason")); return "Contrôle d'huile annulé (il reste visible avec le motif)."; });
+}
+
+/* ── Traçabilité et températures produit ── */
+
+export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    const file = f.get("photo");
+    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    await recordTrace(ctx, {
+      establishmentId: str(f, "establishmentId"), productLabel: str(f, "productLabel"), brand: str(f, "brand"), supplierName: str(f, "supplierName"), weight: str(f, "weight"),
+      dlc: str(f, "dlc"), usage: str(f, "usage") as "reception", lotNumber: str(f, "lotNumber"), allergens: f.getAll("allergen").map(String) as never[],
+      productionName: str(f, "productionName"), comment: str(f, "comment"),
+    }, photo);
+    return photo ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
+  });
+}
+export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { await cancelTrace(ctx, str(f, "id"), str(f, "reason")); return "Enregistrement annulé (il reste visible avec le motif)."; });
+}
+export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    const r = await startProductTemperature(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "refroidissement", productLabel: str(f, "productLabel"),
+      temperature: str(f, "temperature"), correctiveAction: str(f, "correctiveAction"), comment: str(f, "comment") });
+    if (r.status === "en_cours") return `${productTempKindLabel(r.kind)} démarré : prenez la température de fin dans « En cours ».`;
+    return r.conform ? "Enregistré : conforme." : "Enregistré : non conforme, avec l'action corrective.";
+  });
+}
+export async function finishProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
+  const id = str(f, "id"), e = str(f, "e");
+  const r = await run("haccp.record", async (ctx) => {
+    await finishProductTemperature(ctx, { id, temperature: str(f, "temperature"), correctiveAction: str(f, "correctiveAction"), comment: str(f, "comment") });
+    return "ok";
+  });
+  if (r.status !== "success") return r;
+  // Le contrôle quitte la liste « En cours » : le résultat s'affiche en haut de la page.
+  redirect(`/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
+}
+export async function cancelProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => { await cancelProductTemperature(ctx, str(f, "id"), str(f, "reason")); return "Contrôle annulé (il reste visible avec le motif)."; });
 }

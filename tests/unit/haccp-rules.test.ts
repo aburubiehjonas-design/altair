@@ -59,3 +59,31 @@ describe("nettoyage et huiles", () => {
     expect(oilConform(null, "25.1").conform).toBe(false);
   });
 });
+
+describe("températures produit (arrêté du 21 décembre 2009)", () => {
+  it("refroidissement : sous 10 °C en 2 h au plus", async () => {
+    const { productTempCheck } = await import("@/lib/haccp/rules");
+    expect(productTempCheck("refroidissement", "65", "9.9", 120).conform).toBe(true);
+    expect(productTempCheck("refroidissement", "65", "10", 60).problems).toEqual(["pas descendu sous 10 °C"]);
+    expect(productTempCheck("refroidissement", "65", "4", 121).problems).toEqual(["plus de 2 h de refroidissement"]);
+  });
+  it("remise en température et contrôles à cœur", async () => {
+    const { productTempCheck } = await import("@/lib/haccp/rules");
+    expect(productTempCheck("remise_en_temperature", "3", "63", 60).conform).toBe(true);
+    expect(productTempCheck("remise_en_temperature", "3", "62.9", 61).problems).toHaveLength(2);
+    expect(productTempCheck("coeur_chaud", "63", null, null).conform).toBe(true);
+    expect(productTempCheck("coeur_chaud", "62.5", null, null).conform).toBe(false);
+    expect(productTempCheck("coeur_froid", "3", null, null).conform).toBe(true);
+    expect(productTempCheck("coeur_froid", "3.1", null, null).conform).toBe(false);
+  });
+});
+
+describe("tableau PDF", () => {
+  it("rend un tableau sur plusieurs pages avec en-tête répété", async () => {
+    const { renderPdf } = await import("@/lib/documents/pdf");
+    const { PDFDocument } = await import("pdf-lib");
+    const rows = Array.from({ length: 120 }, (_, i) => [`28/11/2026 ${i}`, "Chambre froide positive", "−2,5 °C", "≤ 4 °C", "Conforme"]);
+    const bytes = await renderPdf([{ kind: "title", text: "Dossier" }, { kind: "table", columns: [{ label: "Date", width: 2 }, { label: "Équipement", width: 3 }, { label: "T°", width: 1, align: "right" }, { label: "Plage", width: 1 }, { label: "Résultat", width: 2 }], rows }], { title: "t", author: "a" });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1);
+  });
+});

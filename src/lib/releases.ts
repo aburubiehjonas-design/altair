@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.22.0",
+    date: "2026-11-28",
+    title: "HACCP : traçabilité, températures produit et dossier PDF",
+    highlights: [
+      { text: "Traçabilité : photographiez l'étiquette avec le téléphone, ajoutez le lot, la DLC et les allergènes à la réception, à l'ouverture ou à l'utilisation. La recherche par lot ou produit retrouve tout en cas de rappel.", href: "/haccp/tracabilite" },
+      { text: "Températures produit : démarrez un refroidissement ou une remise en température, ALTAIR chronomètre et vérifie la règle (moins de 10 °C en 2 h, 63 °C en 1 h). Contrôles à cœur chaud et froid en une mesure.", href: "/haccp/temperatures-produit" },
+      { text: "Dossier HACCP : un PDF avec tous les enregistrements d'une période, prêt pour un contrôle sanitaire.", href: "/haccp/dossier" },
+      { text: "La page HACCP et les Alertes signalent les refroidissements à terminer et les températures produit non conformes.", href: "/haccp" },
+    ],
+  },
+  {
     version: "0.21.0",
     date: "2026-11-28",
     title: "HACCP : nettoyage, check-lists et huiles de friture",

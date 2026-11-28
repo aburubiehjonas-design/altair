@@ -28,7 +28,7 @@
 
 ## À faire (lot 5)
 - [x] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture (v0.21.0)
-- [ ] Étape 3 : traçabilité (étiquettes en photo, lots, DLC), températures produit (refroidissement, remise en température), export du dossier HACCP
+- [x] Étape 3 : traçabilité (étiquettes en photo, lots, DLC, allergènes), températures produit (refroidissement, remise en température, cœur), dossier HACCP en PDF (v0.22.0)
 - [ ] Étape 4 : tâches planifiées et maintenance (équipements, pannes, interventions)
 
 ## Terminé (28/11/2026, lot 1 « sécurité du compte »)
