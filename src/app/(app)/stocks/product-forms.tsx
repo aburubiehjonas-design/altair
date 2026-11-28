@@ -1,0 +1,117 @@
+"use client";
+import { useActionState, useState } from "react";
+import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsAction, type ProductState } from "./product-actions";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+
+const idle: ProductState = { status: "idle", message: null };
+const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
+
+type Opt = { code: string; label: string };
+export type ProductInitial = {
+  id?: string; name: string; unit: string; category: string; family: string; storageZone: string; packLabel: string; packSize: string;
+  defaultSupplierId: string; supplierRef: string; catalogPriceHt: string;
+};
+
+export function ProductForm({ initial, units, categories, suppliers, families, zones, unitLocked }: {
+  initial: ProductInitial; units: readonly string[]; categories: Opt[]; suppliers: { id: string; name: string }[];
+  families: string[]; zones: string[]; unitLocked: boolean;
+}) {
+  const [s, a, p] = useActionState(saveProductAction, idle);
+  const [unit, setUnit] = useState(initial.unit);
+  return (
+    <form action={a} className="space-y-5">
+      {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      <datalist id="p-families">{families.map((f) => <option key={f} value={f} />)}</datalist>
+      <datalist id="p-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2"><Label htmlFor="p-name" required>Nom</Label><Input id="p-name" name="name" defaultValue={initial.name} required placeholder="Ex. Beurre doux AOP" /></div>
+        <div>
+          <Label htmlFor="p-unit" required>Unité de stock</Label>
+          <Select id="p-unit" name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={unitLocked} aria-describedby="p-unit-hint">{units.map((u) => <option key={u}>{u}</option>)}</Select>
+          {unitLocked && <input type="hidden" name="unit" value={unit} />}
+          <p id="p-unit-hint" className="mt-1 text-[11px] text-muted">{unitLocked ? "Figée : produit déjà utilisé." : "Unité de comptage et de prix."}</p>
+        </div>
+        <div><Label htmlFor="p-cat" required>Catégorie</Label><Select id="p-cat" name="category" defaultValue={initial.category}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+        <div><Label htmlFor="p-family">Famille</Label><Input id="p-family" name="family" list="p-families" defaultValue={initial.family} placeholder="Ex. Fruits, Bière" /></div>
+        <div><Label htmlFor="p-zone">Zone de stockage</Label><Input id="p-zone" name="storageZone" list="p-zones" defaultValue={initial.storageZone} placeholder="Ex. Chambre froide" /></div>
+        <div><Label htmlFor="p-pack">Conditionnement d&apos;achat</Label><Input id="p-pack" name="packLabel" defaultValue={initial.packLabel} placeholder="Ex. Colis, Carton" /></div>
+        <div><Label htmlFor="p-packsize">Contenance ({unit})</Label><Input id="p-packsize" name="packSize" inputMode="decimal" defaultValue={initial.packSize} placeholder="Ex. 10" /></div>
+        <div className="sm:col-span-2"><Label htmlFor="p-sup">Fournisseur habituel</Label>
+          <Select id="p-sup" name="defaultSupplierId" defaultValue={initial.defaultSupplierId}><option value="">—</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+        <div><Label htmlFor="p-ref">Référence fournisseur</Label><Input id="p-ref" name="supplierRef" defaultValue={initial.supplierRef} /></div>
+        <div><Label htmlFor="p-price">Prix catalogue HT / {unit}</Label><Input id="p-price" name="catalogPriceHt" inputMode="decimal" defaultValue={initial.catalogPriceHt} placeholder="0,00" aria-describedby="p-price-hint" />
+          <p id="p-price-hint" className="mt-1 text-[11px] text-muted">Utilisé tant qu&apos;aucune facture ne donne un prix réel.</p></div>
+      </div>
+      <Button type="submit" disabled={p}>{p ? "Enregistrement…" : initial.id ? "Enregistrer le produit" : "Créer le produit"}</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+export function SettingsForm({ establishmentId, rows, compact }: { establishmentId: string; rows: { itemId: string; name: string; unit: string; family: string | null; minStock: string; targetStock: string }[]; compact?: boolean }) {
+  const [s, a, p] = useActionState(saveSettingsAction, idle);
+  return (
+    <form action={a} className="space-y-4">
+      <input type="hidden" name="establishmentId" value={establishmentId} />
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-[11px] uppercase tracking-wider text-muted"><tr>{!compact && <th className="py-2 text-left">Produit</th>}<th className="text-left">Stock minimum</th><th className="text-left">Stock cible</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.itemId} className="border-t border-border/60">
+                {!compact && <td className="py-1.5 pr-3">{r.name}{r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}</td>}
+                <td className="py-1.5 pr-3"><div className="flex items-center gap-2"><Input aria-label={`Stock minimum ${r.name}`} name={`min:${r.itemId}`} defaultValue={r.minStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
+                <td className="py-1.5"><div className="flex items-center gap-2"><Input aria-label={`Stock cible ${r.name}`} name={`target:${r.itemId}`} defaultValue={r.targetStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer les seuils"}</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+const COMPATIBLE: Record<string, string[]> = { kg: ["kg", "g"], g: ["g", "kg"], L: ["L", "cl"], cl: ["cl", "L"] };
+
+export function LossForm({ establishments, items, reasons, defaults }: {
+  establishments: { id: string; name: string }[]; items: { id: string; name: string; unit: string }[]; reasons: readonly Opt[];
+  defaults: { establishmentId: string; lossDate: string; itemId?: string };
+}) {
+  const [s, a, p] = useActionState(recordLossAction, idle);
+  const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
+  const item = items.find((i) => i.id === itemId);
+  const units = item ? COMPATIBLE[item.unit] ?? [item.unit] : [];
+  return (
+    <form action={a} className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label htmlFor="l-est" required>Établissement</Label><Select id="l-est" name="establishmentId" defaultValue={defaults.establishmentId}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <div><Label htmlFor="l-date" required>Date</Label><Input id="l-date" type="date" name="lossDate" defaultValue={defaults.lossDate} required /></div>
+      </div>
+      <div><Label htmlFor="l-item" required>Produit</Label><Select id="l-item" name="itemId" value={itemId} onChange={(e) => setItemId(e.target.value)}>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</Select></div>
+      <div className="grid grid-cols-[1fr_6rem] gap-3">
+        <div><Label htmlFor="l-qty" required>Quantité perdue</Label><Input id="l-qty" name="quantity" inputMode="decimal" required placeholder="Ex. 1,5" /></div>
+        <div><Label htmlFor="l-unit" required>Unité</Label><Select id="l-unit" name="unit" key={itemId} defaultValue={item?.unit}>{units.map((u) => <option key={u}>{u}</option>)}</Select></div>
+      </div>
+      <div><Label htmlFor="l-reason" required>Motif</Label><Select id="l-reason" name="reason">{reasons.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
+      <div><Label htmlFor="l-comment">Commentaire</Label><Input id="l-comment" name="comment" placeholder="Facultatif" /></div>
+      <Button type="submit" size="sm" disabled={p || !items.length}>{p ? "Enregistrement…" : "Déclarer la perte"}</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+export function CancelLossForm({ id }: { id: string }) {
+  const [s, a, p] = useActionState(cancelLossAction, idle);
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">Annuler</button>;
+  return (
+    <form action={a} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={id} />
+      <Input name="reason" aria-label="Motif d'annulation" placeholder="Motif" className="h-8 w-36 text-xs" required minLength={3} />
+      <Button type="submit" variant="secondary" size="sm" disabled={p}>Confirmer</Button>
+      {s.status === "error" && <span className="text-xs text-danger">{s.message}</span>}
+    </form>
+  );
+}

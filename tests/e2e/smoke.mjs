@@ -164,16 +164,50 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
 
 await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {
   const p = owner.page;
-  await p.goto(BASE + "/stocks");
+  await p.goto(BASE + "/stocks/inventaires");
   await p.fill("#n-label", "E2E");
   await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
-  await p.waitForURL(/\/stocks\/[0-9a-f-]{36}/);
+  await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
   await p.locator("tr", { hasText: "Tomates E2E" }).first().locator("input").fill("2,5");
   await p.click("button:has-text('Enregistrer le brouillon')");
   await p.getByText(/enregistré/i).first().waitFor();
   await shot(p, "11-inventaire");
   await p.click("button:has-text('Supprimer ce brouillon')");
-  await p.waitForURL(/\/stocks$/);
+  await p.waitForURL(/\/stocks\/inventaires$/);
+});
+
+await step("stocks : produit créé, seuils, perte déclarée, stock et export", async () => {
+  const p = owner.page;
+  const name = `Crème E2E ${Date.now()}`;
+  await p.goto(BASE + "/stocks/produits/nouveau");
+  await p.fill("#p-name", name);
+  await p.selectOption("#p-unit", "L");
+  await p.fill("#p-family", "Crèmerie");
+  await p.fill("#p-zone", "Chambre froide");
+  await p.fill("#p-pack", "Carton");
+  await p.fill("#p-packsize", "6");
+  await p.fill("#p-price", "4,20");
+  await p.click("button:has-text('Créer le produit')");
+  await p.waitForURL(/\/stocks\/produits\/[0-9a-f-]{36}\?cree=1/);
+  await p.getByText("4,20 € / L").first().waitFor();
+  await p.fill(`[aria-label="Stock minimum ${name}"]`, "3");
+  await p.fill(`[aria-label="Stock cible ${name}"]`, "12");
+  await p.click("button:has-text('Enregistrer les seuils')");
+  await p.getByText(/Seuils enregistrés/).waitFor();
+  await p.fill("#l-qty", "50");
+  await p.selectOption("#l-unit", "cl");
+  await p.selectOption("#l-reason", "peremption");
+  await p.click("button:has-text('Déclarer la perte')");
+  await p.getByText("Perte enregistrée : 2,10 € HT.").waitFor(); // 0,5 L × 4,20
+  await shot(p, "13-produit");
+  await p.goto(BASE + "/stocks?q=" + encodeURIComponent("Crème E2E"));
+  await p.getByText(name).first().waitFor();
+  await shot(p, "14-stock");
+  const csv = await p.request.get(BASE + "/stocks/export");
+  assert.equal(csv.status(), 200);
+  assert.ok((await csv.text()).includes("Crème E2E"), "export CSV contient le produit");
+  await p.goto(BASE + "/stocks/pertes");
+  await p.getByText(name).first().waitFor();
 });
 
 await step("menus : fiche technique avec coût par portion et food cost exacts", async () => {

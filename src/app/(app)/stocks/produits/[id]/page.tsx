@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { LOSS_REASONS, getProduct, productMovements, productVocabulary, stockLevels } from "@/lib/services/products";
+import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchases";
+import { EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../../../scope-data";
+import { LossForm, ProductForm, SettingsForm } from "../../product-forms";
+import { archiveProductAction } from "../../product-actions";
+
+export const metadata: Metadata = { title: "Produit" };
+const day = (d: string) => d.split("-").reverse().join("/");
+const dec = (v: string | null) => (v ? formatQuantity(v) : "");
+
+export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("stock.view");
+  const { id } = await params;
+  const sp = await searchParams;
+  const p = await getProduct(s.ctx, id);
+  if (!p) notFound();
+  const { item } = p;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishmentIds[0];
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
+  const [levels, moves, vocab, suppliers] = await Promise.all([
+    est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
+    productMovements(s.ctx, id, scope.establishments.map((e) => e.id)),
+    canManage ? productVocabulary(s.ctx) : { families: [], zones: [] },
+    canManage && hasPermission(s.ctx.role, "purchases.view") ? listSuppliers(s.ctx) : [],
+  ]);
+  const r = levels.find((x) => x.item.id === id);
+  const estName = scope.establishments.find((e) => e.id === est)?.name ?? "";
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Stocks" title={item.name}
+        description={[EXPENSE_CATEGORIES.find((c) => c.code === item.category)?.label, item.family, item.storageZone, `unité : ${item.unit}`, item.packLabel && item.packSize ? `${item.packLabel} de ${formatQuantity(item.packSize)} ${item.unit}` : null, item.archivedAt ? "archivé" : null].filter(Boolean).join(" · ")}
+        actions={<div className="flex items-center gap-3">
+          <Link href={`/achats/prix/${id}`} className="text-sm text-muted hover:text-fg">Historique des prix</Link>
+          <Link href={`/stocks?e=${est ?? ""}`} className="text-sm text-muted hover:text-fg">← Stock</Link>
+        </div>} />
+      {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Produit créé." /></div>}
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
+        <Card>
+          <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
+          {!r || r.quantity === null ? <p className="text-sm text-muted">Donnée manquante : aucun inventaire validé pour cet établissement.</p> : (
+            <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+              <dt className="text-muted">Dernier inventaire{r.baseline ? ` (${day(r.baseline.date)})` : ""}</dt><dd className="num text-right">{r.baseline ? `${formatQuantity(r.baseline.quantity)} ${item.unit}` : `0 ${item.unit} (non compté)`}</dd>
+              <dt className="text-muted">+ Achats nets depuis</dt><dd className="num text-right">{formatQuantity(r.purchased)} {item.unit}</dd>
+              <dt className="text-muted">− Pertes depuis</dt><dd className="num text-right">{formatQuantity(r.lost)} {item.unit}</dd>
+              <dt className="font-semibold">= En stock</dt><dd className="num text-right font-semibold">{formatQuantity(r.quantity)} {item.unit}</dd>
+              <dt className="text-muted">Valeur HT</dt><dd className="num text-right">{r.value ? formatEUR(r.value) : "Donnée manquante"}</dd>
+            </dl>
+          )}
+          <p className="mt-4 text-sm">Prix retenu : {r?.price ? <><span className="num font-medium">{formatUnitPrice(r.price.price)} / {item.unit}</span> <span className="text-xs text-muted">{r.price.source === "catalogue" ? "(prix catalogue)" : `(${r.price.supplier}, ${day(r.price.date)})`}</span></> : <span className="text-muted">Donnée manquante</span>}</p>
+          {r && r.status !== "ok" && r.status !== "inconnu" && <div className="mt-4"><Alert tone={r.status === "rupture" ? "danger" : "warning"} title={r.status === "rupture" ? "Rupture de stock" : "Sous le stock minimum"}>{r.toOrder?.gt(0) ? `Commander ${formatQuantity(r.toOrder)} ${item.unit} pour revenir au stock cible.` : "Définissez un stock cible pour obtenir la quantité à commander."}</Alert></div>}
+          {canManage && est && r && (
+            <div className="mt-6 border-t border-border pt-4">
+              <h3 className="mb-2 text-sm font-semibold">Seuils pour {estName}</h3>
+              <SettingsForm compact establishmentId={est} rows={[{ itemId: id, name: item.name, unit: item.unit, family: item.family, minStock: dec(r.minStock?.toString() ?? null), targetStock: dec(r.targetStock?.toString() ?? null) }]} />
+            </div>
+          )}
+        </Card>
+        <Card>
+          <CardTitle hint="Inventaires validés, factures et avoirs, pertes">Mouvements</CardTitle>
+          {!moves.length ? <p className="text-sm text-muted">Aucun mouvement.</p> : (
+            <div className="max-h-[28rem] overflow-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Date</th><th>Mouvement</th><th>Établissement</th><th className="text-right">Quantité</th></tr></thead>
+                <tbody>
+                  {moves.map((m, i) => (
+                    <tr key={i} className={m.cancelled ? "opacity-50 line-through" : undefined}>
+                      <td className="num">{day(m.date)}</td>
+                      <td>{m.href ? <Link href={m.href} className="hover:text-accent">{m.label}</Link> : m.label}{m.cancelled && <Badge className="ml-2">annulé</Badge>}</td>
+                      <td className="text-xs text-muted">{m.establishment}</td>
+                      <td className="num text-right">{m.kind === "inventaire" ? "= " : m.quantity.isNegative() ? "" : "+"}{formatQuantity(m.quantity)} {item.unit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
+      {canManage && (
+        <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+          <Card>
+            <CardTitle action={
+              <form action={archiveProductAction}>
+                <input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={item.archivedAt ? "0" : "1"} />
+                <Button type="submit" variant="secondary" size="sm">{item.archivedAt ? "Restaurer" : "Archiver"}</Button>
+              </form>
+            }>Modifier le produit</CardTitle>
+            <ProductForm unitLocked={p.used} units={PURCHASE_UNITS} categories={EXPENSE_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))}
+              suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} families={vocab.families} zones={vocab.zones}
+              initial={{ id, name: item.name, unit: item.unit, category: item.category, family: item.family ?? "", storageZone: item.storageZone ?? "", packLabel: item.packLabel ?? "",
+                packSize: dec(item.packSize), defaultSupplierId: item.defaultSupplierId ?? "", supplierRef: item.supplierRef ?? "", catalogPriceHt: item.catalogPriceHt ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "") : "" }} />
+          </Card>
+          {est && (
+            <Card>
+              <CardTitle>Déclarer une perte</CardTitle>
+              <LossForm establishments={scope.establishments} items={[{ id, name: item.name, unit: item.unit }]} reasons={LOSS_REASONS} defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }} />
+            </Card>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

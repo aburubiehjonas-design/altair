@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.7.0] — 28/11/2026 — Lot 3 bis, étape 1 : produits, stock en continu et pertes
+### Ajouté
+- **Stock** (`/stocks`) : liste des produits avec stock en continu (dernier inventaire validé + achats nets − pertes), minimum, cible, quantité à commander, dernier prix, valeur, état (rupture, sous le minimum). Filtres : recherche, famille, zone, alertes, produits sans mouvement depuis 90 jours. Export CSV (Excel).
+- **Fiche produit** (`/stocks/produits/[id]`) : création sans facture, unité de stock (figée dès la première utilisation), famille, zone de stockage, conditionnement d'achat, fournisseur habituel et référence, **prix catalogue** utilisé tant qu'aucune facture ne donne de prix réel. Détail du calcul du stock, mouvements, seuils, archivage.
+- **Seuils de stock** (`/stocks/seuils`) : mise à jour en masse du minimum et de la cible par établissement.
+- **Pertes** (`/stocks/pertes`) : déclaration avec motif (péremption, casse, erreur de production, repas du personnel…), conversion g/kg et cl/L, valorisation au dernier prix, synthèse par motif, annulation avec motif (jamais de modification, garanti en base).
+- Inventaires déplacés sous `/stocks/inventaires`, onglets Stock · Inventaires · Pertes · Seuils.
+- Migration `0005_products_losses`.
+### Tests
+- 121 tests unitaires et d'intégration, 16 scénarios e2e.
+
 ## [0.6.0] — 28/11/2026 — Lot 3 : stocks et fiches techniques
 ### Ajouté
 - **Stocks** (`/stocks`) : inventaires physiques par établissement (brouillon, comptage par catégorie, validation). À la validation, chaque article est valorisé au dernier prix d'achat connu à la date du comptage ; l'inventaire validé est figé (triggers PostgreSQL).
@@ -9,7 +20,7 @@
 - Permissions `stock.view`, `stock.manage`, `recipes.view`, `recipes.manage`.
 - Migration `0004_stocks_recipes` (4 tables).
 ### Tests
-- 123 tests unitaires et d'intégration (conversions, coût par portion, inventaire figé en base, consommation par catégorie, isolation, permissions), 15 scénarios e2e.
+- 117 tests unitaires et d'intégration (conversions, coût par portion, inventaire figé en base, consommation par catégorie, isolation, permissions), 15 scénarios e2e.
 
 ## [0.5.0] — 28/11/2026 — Lot 2 : achats et fournisseurs
 ### Ajouté

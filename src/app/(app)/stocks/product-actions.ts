@@ -1,0 +1,68 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FinancialInputError } from "@/lib/finance";
+import { ProductError, cancelLoss, createProduct, recordLoss, saveStockSettings, setProductArchived, updateProduct, type ProductInput } from "@/lib/services/products";
+
+export type ProductState = { status: "idle" | "success" | "error"; message: string | null };
+
+function toError(e: unknown, scope: string): ProductState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error(`[${scope}]`, e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const productInput = (f: FormData): ProductInput => ({
+  name: str(f, "name"), unit: str(f, "unit") as ProductInput["unit"], category: str(f, "category"), family: str(f, "family"), storageZone: str(f, "storageZone"),
+  packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), catalogPriceHt: str(f, "catalogPriceHt"),
+});
+
+export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  const s = await requirePage("stock.manage");
+  const id = str(f, "id");
+  let saved: string;
+  try { saved = id ? (await updateProduct(s.ctx, id, productInput(f))).id : (await createProduct(s.ctx, productInput(f))).id; }
+  catch (e) { return toError(e, "produits"); }
+  revalidatePath("/stocks", "layout");
+  if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
+  return { status: "success", message: "Produit enregistré." };
+}
+
+export async function archiveProductAction(f: FormData): Promise<void> {
+  const s = await requirePage("stock.manage");
+  await setProductArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
+  revalidatePath("/stocks", "layout");
+}
+
+/** Seuils : champs `min:<itemId>` et `target:<itemId>` pour un établissement. */
+export async function saveSettingsAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  const s = await requirePage("stock.manage");
+  const ids = [...new Set([...f.keys()].filter((k) => k.startsWith("min:") || k.startsWith("target:")).map((k) => k.split(":")[1]!))];
+  try {
+    const n = await saveStockSettings(s.ctx, str(f, "establishmentId"), ids.map((itemId) => ({ itemId, minStock: str(f, `min:${itemId}`), targetStock: str(f, `target:${itemId}`) })));
+    revalidatePath("/stocks", "layout");
+    return { status: "success", message: `Seuils enregistrés (${n} produit${n > 1 ? "s" : ""}).` };
+  } catch (e) { return toError(e, "seuils"); }
+}
+
+export async function recordLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  const s = await requirePage("stock.manage");
+  try {
+    const l = await recordLoss(s.ctx, { establishmentId: str(f, "establishmentId"), itemId: str(f, "itemId"), lossDate: str(f, "lossDate"), quantity: str(f, "quantity"), unit: str(f, "unit"), reason: str(f, "reason"), comment: str(f, "comment") });
+    revalidatePath("/stocks", "layout");
+    return { status: "success", message: l.value ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.` : "Perte enregistrée (sans prix connu : non valorisée)." };
+  } catch (e) { return toError(e, "pertes"); }
+}
+
+export async function cancelLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  const s = await requirePage("stock.manage");
+  try { await cancelLoss(s.ctx, str(f, "id"), str(f, "reason")); }
+  catch (e) { return toError(e, "pertes"); }
+  revalidatePath("/stocks", "layout");
+  return { status: "success", message: "Perte annulée." };
+}

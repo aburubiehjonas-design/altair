@@ -24,7 +24,7 @@ export async function createInventoryAction(_p: StockState, f: FormData): Promis
   try {
     id = (await createInventory(s.ctx, { establishmentId: String(f.get("establishmentId") ?? ""), countDate: String(f.get("countDate") ?? ""), label: String(f.get("label") ?? "") })).id;
   } catch (e) { return toError(e, "stocks"); }
-  redirect(`/stocks/${id}`);
+  redirect(`/stocks/inventaires/${id}`);
 }
 
 export async function saveCountsAction(_p: StockState, f: FormData): Promise<StockState> {
@@ -38,7 +38,7 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
       revalidatePath("/stocks", "layout");
       return { status: "success", message: `Inventaire validé : ${n} article(s), valeur ${total.toFixed().replace(".", ",")} € HT.` };
     }
-    revalidatePath(`/stocks/${id}`);
+    revalidatePath(`/stocks/inventaires/${id}`);
     return { status: "success", message: `Brouillon enregistré : ${n} article(s) compté(s).` };
   } catch (e) { return toError(e, "stocks"); }
 }
@@ -46,8 +46,8 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
 export async function deleteDraftAction(f: FormData): Promise<void> {
   const s = await requirePage("stock.manage");
   await deleteDraftInventory(s.ctx, String(f.get("id") ?? ""));
-  revalidatePath("/stocks");
-  redirect("/stocks");
+  revalidatePath("/stocks", "layout");
+  redirect("/stocks/inventaires");
 }
 
 export async function saveRecipeAction(_p: StockState, f: FormData): Promise<StockState> {

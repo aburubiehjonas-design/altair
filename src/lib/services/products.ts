@@ -1,0 +1,331 @@
+/**
+ * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
+ * Stock en continu = dernier inventaire validé + achats nets depuis − pertes depuis (FINANCIAL_RULES §11).
+ */
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, EXPENSE_CATEGORIES, Money, compatibleUnits, convertQuantity } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { PURCHASE_UNITS } from "./purchases";
+import { lastPrices, type PriceSource } from "./stock";
+
+export class ProductError extends Error {}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const decimalStr = (label: string, scale: number) => z.string().optional().nullable()
+  .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+  .refine((v) => v === null || new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
+
+export const LOSS_REASONS = [
+  { code: "peremption", label: "Péremption" }, { code: "casse", label: "Casse" }, { code: "erreur_production", label: "Erreur de production" },
+  { code: "retour_client", label: "Retour client" }, { code: "repas_personnel", label: "Repas du personnel" }, { code: "offert", label: "Offert" },
+  { code: "vol", label: "Vol" }, { code: "autre", label: "Autre" },
+] as const;
+
+export const productSchema = z.object({
+  name: z.string().trim().min(2, "Nom obligatoire").max(120),
+  unit: z.enum(PURCHASE_UNITS, { message: "Unité de stock obligatoire" }),
+  category: z.enum(EXPENSE_CATEGORIES.map((c) => c.code) as [string, ...string[]], { message: "Catégorie obligatoire" }),
+  family: optText(60),
+  storageZone: optText(60),
+  packLabel: optText(40),
+  packSize: decimalStr("Contenance du conditionnement", 4).refine((v) => v === null || new D(v).gt(0), "Contenance du conditionnement invalide"),
+  defaultSupplierId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Fournisseur invalide"),
+  supplierRef: optText(60),
+  catalogPriceHt: decimalStr("Prix catalogue", 6),
+});
+export type ProductInput = z.input<typeof productSchema>;
+
+async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {
+  if (!id) return;
+  const [s] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers).where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!s) throw new ProductError("Fournisseur introuvable.");
+}
+
+const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+export async function createProduct(ctx: AccessContext, input: ProductInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const data = productSchema.parse(input);
+  await checkSupplier(ctx, data.defaultSupplierId, dbx);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const [row] = await tx.insert(schema.purchaseItems).values({ ...data, organizationId: ctx.organizationId, catalogPriceDate: data.catalogPriceHt ? today() : null }).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.create", entityType: "purchase_item", entityId: row!.id, after: row });
+      return row!;
+    });
+  } catch (e) {
+    if (dup(e)) throw new ProductError("Un produit porte déjà ce nom avec cette unité.");
+    throw e;
+  }
+}
+
+/** Nombre d'utilisations d'un produit (factures, inventaires, fiches, pertes) : au-delà de 0, son unité est figée. */
+async function usageCount(itemId: string, dbx: DB) {
+  const r = await dbx.execute<{ n: number }>(sql`select
+    (select count(*) from purchase_invoice_lines where item_id = ${itemId}) +
+    (select count(*) from inventory_lines where item_id = ${itemId}) +
+    (select count(*) from recipe_lines where item_id = ${itemId}) +
+    (select count(*) from stock_losses where item_id = ${itemId}) as n`);
+  return Number(r.rows[0]?.n ?? 0);
+}
+
+export async function updateProduct(ctx: AccessContext, id: string, input: ProductInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  const data = productSchema.parse(input);
+  const [before] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!before) throw new ProductError("Produit introuvable.");
+  if (data.unit !== before.unit && (await usageCount(id, dbx)) > 0) throw new ProductError(`L'unité de stock (${before.unit}) ne peut plus changer : ce produit est déjà utilisé.`);
+  await checkSupplier(ctx, data.defaultSupplierId, dbx);
+  const priceChanged = (data.catalogPriceHt ?? null) !== null && (before.catalogPriceHt === null || !new D(before.catalogPriceHt).eq(data.catalogPriceHt!));
+  try {
+    return await dbx.transaction(async (tx) => {
+      const [row] = await tx.update(schema.purchaseItems).set({
+        ...data, updatedAt: new Date(),
+        catalogPriceDate: data.catalogPriceHt === null ? null : priceChanged ? today() : before.catalogPriceDate,
+      }).where(eq(schema.purchaseItems.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before, after: row });
+      return row!;
+    });
+  } catch (e) {
+    if (dup(e)) throw new ProductError("Un produit porte déjà ce nom avec cette unité.");
+    throw e;
+  }
+}
+
+export async function setProductArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  const r = await dbx.update(schema.purchaseItems).set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() })
+    .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId))).returning({ id: schema.purchaseItems.id });
+  if (!r.length) throw new ProductError("Produit introuvable.");
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "product.archive" : "product.restore", entityType: "purchase_item", entityId: id });
+}
+
+export async function getProduct(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  if (!isUuid(id)) return null;
+  const [p] = await dbx.select({ item: schema.purchaseItems, supplierName: schema.suppliers.name }).from(schema.purchaseItems)
+    .leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
+    .where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!p) return null;
+  return { ...p, used: (await usageCount(id, dbx)) > 0 };
+}
+
+/** Familles et zones déjà utilisées (suggestions de saisie). */
+export async function productVocabulary(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  const rows = await dbx.selectDistinct({ family: schema.purchaseItems.family, zone: schema.purchaseItems.storageZone }).from(schema.purchaseItems)
+    .where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
+  const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "fr"));
+  return { families: uniq(rows.map((r) => r.family)), zones: uniq(rows.map((r) => r.zone)) };
+}
+
+/* ───────────── Seuils de stock ───────────── */
+
+const qty = (label: string) => decimalStr(label, 4);
+export async function saveStockSettings(ctx: AccessContext, establishmentId: string, rows: { itemId: string; minStock?: string | null; targetStock?: string | null }[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const parsed = rows.map((r, i) => {
+    const min = qty("Stock minimum").safeParse(r.minStock), target = qty("Stock cible").safeParse(r.targetStock);
+    if (!isUuid(r.itemId) || !min.success || !target.success) throw new ProductError(`Ligne ${i + 1} : ${!min.success ? "stock minimum" : "stock cible"} invalide (ex. 2,5).`);
+    if (min.data && target.data && new D(target.data).lt(min.data)) throw new ProductError(`Ligne ${i + 1} : le stock cible doit être au moins égal au stock minimum.`);
+    return { itemId: r.itemId, minStock: min.data, targetStock: target.data };
+  });
+  if (!parsed.length) return 0;
+  const owned = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, parsed.map((p) => p.itemId))));
+  if (owned.length !== new Set(parsed.map((p) => p.itemId)).size) throw new ProductError("Produit inconnu.");
+  await dbx.transaction(async (tx) => {
+    for (const p of parsed) {
+      await tx.insert(schema.itemStockSettings).values({ organizationId: ctx.organizationId, establishmentId, ...p })
+        .onConflictDoUpdate({ target: [schema.itemStockSettings.establishmentId, schema.itemStockSettings.itemId], set: { minStock: p.minStock, targetStock: p.targetStock, updatedAt: new Date() } });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.settings_saved", entityType: "establishment", entityId: establishmentId, after: { rows: parsed } });
+  });
+  return parsed.length;
+}
+
+/* ───────────── Stock en continu ───────────── */
+
+export type StockStatus = "inconnu" | "rupture" | "sous_minimum" | "ok";
+export interface StockRow {
+  item: typeof schema.purchaseItems.$inferSelect;
+  /** null = aucun inventaire validé : stock « Donnée manquante ». */
+  quantity: D | null;
+  baseline: { date: string; quantity: D } | null;
+  purchased: D;
+  lost: D;
+  price: { price: string; date: string; supplier: string; source: PriceSource } | null;
+  value: Money | null;
+  minStock: D | null;
+  targetStock: D | null;
+  status: StockStatus;
+  /** Quantité à commander pour atteindre le stock cible (null si cible ou stock inconnu). */
+  toOrder: D | null;
+  lastMovement: string | null;
+}
+
+/**
+ * Stock en continu d'un établissement à une date (incluse) :
+ * quantité du dernier inventaire validé (0 pour un produit non compté) + achats nets (factures − avoirs liés au produit,
+ * datés après l'inventaire) − pertes non annulées datées après l'inventaire.
+ */
+export async function stockLevels(ctx: AccessContext, establishmentId: string, opts: { asOf?: string; includeArchived?: boolean } = {}, dbx: DB = defaultDb): Promise<StockRow[]> {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const asOf = opts.asOf ?? today();
+  const items = await dbx.select().from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), opts.includeArchived ? undefined : isNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+  if (!items.length) return [];
+  const [inv] = await dbx.select().from(schema.inventories)
+    .where(and(eq(schema.inventories.organizationId, ctx.organizationId), eq(schema.inventories.establishmentId, establishmentId), eq(schema.inventories.status, "validated"), lte(schema.inventories.countDate, asOf)))
+    .orderBy(desc(schema.inventories.countDate)).limit(1);
+  const counted = new Map<string, D>();
+  if (inv) for (const l of await dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, inv.id))) counted.set(l.itemId, new D(l.quantity));
+  const since = inv?.countDate ?? "0001-01-01";
+
+  const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
+    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId),
+      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, asOf), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`));
+  const losses = await dbx.select({ itemId: schema.stockLosses.itemId, quantity: schema.stockLosses.quantity, date: schema.stockLosses.lossDate })
+    .from(schema.stockLosses)
+    .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, asOf)));
+  const settings = new Map((await dbx.select().from(schema.itemStockSettings).where(eq(schema.itemStockSettings.establishmentId, establishmentId))).map((s) => [s.itemId, s]));
+  const prices = await lastPrices(ctx, [establishmentId], asOf, items.map((i) => i.id), dbx);
+
+  const purchased = new Map<string, D>(), lost = new Map<string, D>(), last = new Map<string, string>();
+  const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
+  for (const p of purchases) {
+    bump(last, p.itemId!, p.date);
+    if (p.date <= since) continue;
+    const q = new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1);
+    purchased.set(p.itemId!, (purchased.get(p.itemId!) ?? new D(0)).plus(q));
+  }
+  for (const l of losses) {
+    bump(last, l.itemId, l.date);
+    if (l.date <= since) continue;
+    lost.set(l.itemId, (lost.get(l.itemId) ?? new D(0)).plus(l.quantity));
+  }
+  if (inv) for (const id of counted.keys()) bump(last, id, inv.countDate);
+
+  return items.map((item) => {
+    const p = purchased.get(item.id) ?? new D(0), l = lost.get(item.id) ?? new D(0);
+    const base = inv ? counted.get(item.id) ?? new D(0) : null;
+    const quantity = base === null ? null : base.plus(p).minus(l);
+    const s = settings.get(item.id);
+    const minStock = s?.minStock ? new D(s.minStock) : null, targetStock = s?.targetStock ? new D(s.targetStock) : null;
+    const price = prices.get(item.id) ?? null;
+    const status: StockStatus = quantity === null ? "inconnu" : quantity.lte(0) ? "rupture" : minStock && quantity.lt(minStock) ? "sous_minimum" : "ok";
+    return {
+      item, quantity, baseline: inv && base ? { date: inv.countDate, quantity: base } : null, purchased: p, lost: l, price,
+      value: quantity !== null && price && quantity.gt(0) ? Money.of(quantity.times(price.price)).round() : quantity !== null && price ? Money.zero() : null,
+      minStock, targetStock, status,
+      toOrder: quantity !== null && targetStock ? D.max(targetStock.minus(quantity), 0) : null,
+      lastMovement: last.get(item.id) ?? null,
+    };
+  });
+}
+
+/* ───────────── Pertes ───────────── */
+
+export const lossSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  itemId: z.string().uuid("Produit obligatoire"),
+  lossDate: isoDate,
+  quantity: z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", ".")).refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 1,5)"),
+  unit: z.string().min(1),
+  reason: z.enum(LOSS_REASONS.map((r) => r.code) as [string, ...string[]], { message: "Motif obligatoire" }),
+  comment: optText(300),
+});
+export type LossInput = z.input<typeof lossSchema>;
+
+export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const data = lossSchema.parse(input);
+  if (data.lossDate > today()) throw new ProductError("La date de la perte ne peut pas être dans le futur.");
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const [item] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!item) throw new ProductError("Produit introuvable.");
+  if (!compatibleUnits(item.unit).includes(data.unit)) throw new ProductError(`« ${item.name} » est suivi en ${item.unit} : unité ${data.unit} impossible.`);
+  const quantity = convertQuantity(data.quantity, data.unit, item.unit).toDecimalPlaces(4, D.ROUND_HALF_UP);
+  if (quantity.lte(0)) throw new ProductError("Quantité trop petite.");
+  const price = (await lastPrices(ctx, [data.establishmentId], data.lossDate, [item.id], dbx)).get(item.id);
+  const value = price ? Money.of(quantity.times(price.price)).round() : null;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.stockLosses).values({
+      organizationId: ctx.organizationId, establishmentId: data.establishmentId, itemId: item.id, lossDate: data.lossDate,
+      quantity: quantity.toFixed(4), reason: data.reason, comment: data.comment, unitCost: price?.price ?? null, value: value?.toFixed() ?? null, createdBy: ctx.userId,
+    }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.create", entityType: "stock_loss", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function cancelLoss(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ProductError("Perte introuvable.");
+  const why = reason.trim();
+  if (why.length < 3) throw new ProductError("Indiquez le motif de l'annulation.");
+  const [loss] = await dbx.select().from(schema.stockLosses).where(and(eq(schema.stockLosses.id, id), eq(schema.stockLosses.organizationId, ctx.organizationId)));
+  if (!loss) throw new ProductError("Perte introuvable.");
+  await requireEstablishment(ctx, loss.establishmentId, dbx);
+  if (loss.cancelledAt) throw new ProductError("Perte déjà annulée.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.stockLosses).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(schema.stockLosses.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.cancel", entityType: "stock_loss", entityId: id, before: loss, after: { reason: why } });
+  });
+}
+
+export async function listLosses(ctx: AccessContext, establishmentIds: string[], period: { from: string; to: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  if (!establishmentIds.length) return { rows: [], total: Money.zero(), unvalued: 0, byReason: [] as { reason: string; value: Money; count: number }[] };
+  const rows = await dbx.select({ loss: schema.stockLosses, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, establishmentName: schema.establishments.name })
+    .from(schema.stockLosses)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.stockLosses.itemId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.stockLosses.establishmentId))
+    .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), inArray(schema.stockLosses.establishmentId, establishmentIds),
+      sql`${schema.stockLosses.lossDate} >= ${period.from}`, lte(schema.stockLosses.lossDate, period.to)))
+    .orderBy(desc(schema.stockLosses.lossDate), desc(schema.stockLosses.createdAt));
+  const active = rows.filter((r) => !r.loss.cancelledAt);
+  const byReason = LOSS_REASONS.map((r) => {
+    const own = active.filter((a) => a.loss.reason === r.code);
+    return { reason: r.code, count: own.length, value: Money.sum(own.map((a) => (a.loss.value ? Money.of(a.loss.value) : Money.zero()))) };
+  }).filter((r) => r.count);
+  return { rows, total: Money.sum(active.map((a) => (a.loss.value ? Money.of(a.loss.value) : Money.zero()))), unvalued: active.filter((a) => !a.loss.value).length, byReason };
+}
+
+/** Pertes d'un produit (historique sur sa fiche). */
+export async function productMovements(ctx: AccessContext, itemId: string, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  if (!isUuid(itemId) || !establishmentIds.length) return [];
+  const inv = await dbx.select({ date: schema.inventories.countDate, quantity: schema.inventoryLines.quantity, est: schema.establishments.name, id: schema.inventories.id })
+    .from(schema.inventoryLines).innerJoin(schema.inventories, eq(schema.inventories.id, schema.inventoryLines.inventoryId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.inventories.establishmentId))
+    .where(and(eq(schema.inventoryLines.itemId, itemId), eq(schema.inventoryLines.organizationId, ctx.organizationId), eq(schema.inventories.status, "validated"), inArray(schema.inventories.establishmentId, establishmentIds)));
+  const buy = await dbx.select({ date: schema.purchaseInvoices.invoiceDate, quantity: schema.purchaseInvoiceLines.quantity, kind: schema.purchaseInvoices.kind, est: schema.establishments.name, id: schema.purchaseInvoices.id, supplier: schema.suppliers.name, cancelled: schema.purchaseInvoices.cancelledAt })
+    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseInvoices.establishmentId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(eq(schema.purchaseInvoiceLines.itemId, itemId), eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId), inArray(schema.purchaseInvoices.establishmentId, establishmentIds)));
+  const lossRows = await dbx.select({ date: schema.stockLosses.lossDate, quantity: schema.stockLosses.quantity, reason: schema.stockLosses.reason, est: schema.establishments.name, cancelled: schema.stockLosses.cancelledAt })
+    .from(schema.stockLosses).innerJoin(schema.establishments, eq(schema.establishments.id, schema.stockLosses.establishmentId))
+    .where(and(eq(schema.stockLosses.itemId, itemId), eq(schema.stockLosses.organizationId, ctx.organizationId), inArray(schema.stockLosses.establishmentId, establishmentIds)));
+  const reasonLabel = (c: string) => LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
+  return [
+    ...inv.map((r) => ({ date: r.date, kind: "inventaire" as const, label: "Inventaire (quantité comptée)", quantity: new D(r.quantity), establishment: r.est, href: `/stocks/inventaires/${r.id}`, cancelled: false })),
+    ...buy.map((r) => ({ date: r.date, kind: r.kind === "credit_note" ? ("avoir" as const) : ("achat" as const), label: `${r.kind === "credit_note" ? "Avoir" : "Facture"} ${r.supplier}`, quantity: new D(r.quantity).times(r.kind === "credit_note" ? -1 : 1), establishment: r.est, href: `/achats/factures/${r.id}`, cancelled: !!r.cancelled })),
+    ...lossRows.map((r) => ({ date: r.date, kind: "perte" as const, label: `Perte : ${reasonLabel(r.reason)}`, quantity: new D(r.quantity).negated(), establishment: r.est, href: null, cancelled: !!r.cancelled })),
+  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+

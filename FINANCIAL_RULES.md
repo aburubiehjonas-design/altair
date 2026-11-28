@@ -56,5 +56,11 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Coût d'une fiche = Σ quantité convertie × dernier prix HT (tous établissements accessibles), sans arrondi intermédiaire ; coût par portion = total ÷ portions. Un ingrédient sans prix rend le total « Donnée manquante ».
 - Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
 
+## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/products.ts`)
+- Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (0 si le produit n'y a pas été compté) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante ».
+- Prix retenu : dernière facture de l'établissement à la date ; à défaut, prix catalogue de la fiche produit (daté de sa saisie) ; sinon « Donnée manquante ». Ce prix sert aussi aux inventaires et aux fiches techniques.
+- Perte : quantité convertie dans l'unité de stock (4 décimales), valeur = quantité × prix retenu à la date de la perte, arrondie au centime. Une perte n'est pas une charge supplémentaire (l'achat est déjà compté) : c'est une information de gestion.
+- Quantité à commander = max(stock cible − stock, 0).
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

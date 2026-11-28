@@ -52,7 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
-        <footer className="px-4 pb-6 text-[11px] text-muted lg:px-8">ALTAIR v0.6 · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
+        <footer className="px-4 pb-6 text-[11px] text-muted lg:px-8">ALTAIR v0.7 · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
     </div>
   );

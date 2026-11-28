@@ -39,7 +39,7 @@ export function CountForm({ id, rows }: { id: string; rows: Row[] }) {
                 header && <tr key={`h-${r.itemId}`}><td colSpan={3} className="pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-accent">{header}</td></tr>,
                 <tr key={r.itemId} className="border-t border-border/60">
                   <td className="py-1.5"><label htmlFor={`q-${r.itemId}`}>{r.name}</label></td>
-                  <td className="num text-xs text-muted">{r.lastPrice ?? <span className="text-warning">aucun achat</span>}</td>
+                  <td className="num text-xs text-muted">{r.lastPrice ?? <span className="text-warning">aucun prix</span>}</td>
                   <td className="py-1.5"><div className="flex items-center gap-2"><Input id={`q-${r.itemId}`} name={`q:${r.itemId}`} defaultValue={r.quantity} inputMode="decimal" className="h-8 w-28 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
                 </tr>,
               ];
