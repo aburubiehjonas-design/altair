@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, createShift, deleteShift, duplicateWeek, removeAbsence, setAbsence, setWeekPublished, updateShift } from "@/lib/services/planning";
+import { PlanningError, createShift, deleteShift, duplicateWeek, removeAbsence, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -20,7 +20,7 @@ function toError(e: unknown): ActionState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const back = (f: FormData, date: string) => `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : ""}`;
+const back = (f: FormData, date: string) => `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : str(f, "vue") === "heures" ? "&vue=heures" : ""}`;
 
 export async function saveShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
@@ -75,4 +75,38 @@ export async function publishWeekAction(_p: ActionState, f: FormData): Promise<A
   try { await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish); } catch (e) { return toError(e); }
   revalidatePath("/planning");
   return { status: "success", message: publish ? "Planning publié." : "Planning repassé en brouillon.", fieldErrors: {} };
+}
+
+export async function validateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try {
+    await validateShift(s.ctx, str(f, "id"), { noShow: f.get("noShow") === "on", actualStart: str(f, "actualStart"), actualEnd: str(f, "actualEnd"), actualBreakMinutes: str(f, "actualBreakMinutes"), meals: str(f, "meals") });
+  } catch (e) { return toError(e); }
+  revalidatePath("/planning");
+  redirect(back(f, str(f, "date")));
+}
+
+export async function unvalidateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try { await unvalidateShift(s.ctx, str(f, "id")); } catch (e) { return toError(e); }
+  revalidatePath("/planning");
+  return { status: "success", message: "Validation annulée.", fieldErrors: {} };
+}
+
+export async function validateDayAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try {
+    const n = await validateDay(s.ctx, str(f, "establishmentId"), str(f, "date"), { mealsPerShift: Number(str(f, "meals") || 0) });
+    revalidatePath("/planning");
+    return { status: "success", message: `${n} shift(s) validé(s) tels que prévus.`, fieldErrors: {} };
+  } catch (e) { return toError(e); }
+}
+
+export async function setBudgetAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try {
+    await setWeekBudget(s.ctx, str(f, "establishmentId"), str(f, "week"), { salesForecastHt: str(f, "salesForecastHt"), hoursBudget: str(f, "hoursBudget") });
+    revalidatePath("/planning");
+    return { status: "success", message: "Budget de la semaine enregistré.", fieldErrors: {} };
+  } catch (e) { return toError(e); }
 }

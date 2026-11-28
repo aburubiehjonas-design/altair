@@ -40,3 +40,21 @@ describe("planning", () => {
     expect(grossCost(450, new D("12.5")).toFixed(2)).toBe("93.75");
   });
 });
+
+describe("heures réelles et ratios", async () => {
+  const { realWorkedMinutes, productivity, costPct } = await import("@/lib/team/planning");
+  const base = { startTime: "11:00", endTime: "15:00", breakMinutes: 0, actualStart: null, actualEnd: null, actualBreakMinutes: null, noShow: false, validatedAt: null as Date | null };
+  it("heures réelles", () => {
+    expect(realWorkedMinutes(base)).toBeNull();
+    expect(realWorkedMinutes({ ...base, validatedAt: new Date() })).toBe(240);
+    expect(realWorkedMinutes({ ...base, validatedAt: new Date(), actualEnd: "15:45", actualBreakMinutes: 15 })).toBe(270);
+    expect(realWorkedMinutes({ ...base, validatedAt: new Date(), noShow: true })).toBe(0);
+  });
+  it("productivité et coût en % du CA", () => {
+    expect(productivity(new D("1250"), 600)!.toFixed(2)).toBe("125.00");
+    expect(productivity(null, 600)).toBeNull();
+    expect(productivity(new D("1250"), 0)).toBeNull();
+    expect(costPct(new D("312.5"), new D("1250"))!.toString()).toBe("25");
+    expect(costPct(new D("10"), new D("0"))).toBeNull();
+  });
+});

@@ -42,3 +42,5 @@
 | K-038 | Info | Le coût du planning est un coût brut estimé (heures × taux du contrat) : sans charges patronales, majorations d'heures supplémentaires, primes ni avantages en nature | Heures réelles et budget (étape 3) ; la paie reste celle du cabinet |
 | K-039 | Info | Les alertes HCR sont une aide : pas de moyenne sur 12 semaines, pas de règles mineurs, veilleurs ou cadres au forfait | Compléter si besoin avec l'expert-comptable |
 | K-040 | Info | La publication du planning ne prévient pas encore les salariés | Étape 6 (e-mails via Gmail) |
+| K-041 | Info | Les heures réelles sont saisies par le responsable : pas encore de pointeuse (badge, QR, PIN) | Module Pointeuse (phase 4) |
+| K-042 | Info | Le CA par jour provient des ventes importées (date de service) ; un service après minuit est compté sur la date du ticket | Ventes Cashpad par service quand l'export réel sera disponible |

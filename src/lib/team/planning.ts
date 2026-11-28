@@ -107,3 +107,15 @@ export function hourlyRate(c: { hourlyRateGross: string | null; monthlyGross: st
 }
 /** Coût brut estimé (hors charges patronales) d'un nombre de minutes. */
 export const grossCost = (minutes: number, rate: D) => rate.times(minutes).div(60).toDecimalPlaces(2, D.ROUND_HALF_UP);
+
+/** Heures réellement travaillées d'un shift validé (heures saisies, sinon prévues) ; 0 si absent ; null si non validé. */
+export function realWorkedMinutes(s: { startTime: string; endTime: string; breakMinutes: number; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; noShow: boolean; validatedAt: Date | null }): number | null {
+  if (!s.validatedAt) return null;
+  if (s.noShow) return 0;
+  return workedMinutes({ startTime: s.actualStart ?? s.startTime, endTime: s.actualEnd ?? s.endTime, breakMinutes: s.actualBreakMinutes ?? s.breakMinutes });
+}
+
+/** Productivité : chiffre d'affaires HT par heure travaillée (null si l'un manque). */
+export const productivity = (salesHt: D | null, minutes: number) => (salesHt && minutes > 0 ? salesHt.div(minutes).times(60).toDecimalPlaces(2, D.ROUND_HALF_UP) : null);
+/** Coût en % du chiffre d'affaires HT (null si l'un manque ou CA nul). */
+export const costPct = (cost: D | null, salesHt: D | null) => (cost && salesHt && salesHt.gt(0) ? cost.div(salesHt).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP) : null);

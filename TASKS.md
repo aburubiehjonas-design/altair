@@ -51,7 +51,7 @@
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
 - [x] Lot 4 étape 1 : fiches salariés, contrats et avenants HCR, NIR/IBAN chiffrés, registre unique du personnel (v0.13.0)
 - [x] Lot 4 étape 2 (v0.14.0) : planning semaine/jour, étiquettes, repos et congés, dupliquer, publier, compteurs, alertes HCR (48 h, 11 h de repos)
-- [ ] Lot 4 étape 3 : heures réelles et validation des shifts, budget vs réel, productivité, coût en % des ventes
+- [x] Lot 4 étape 3 (v0.15.0) : heures réelles et validation des shifts, budget vs réel, productivité, coût en % des ventes
 - [ ] Lot 4 étape 4 : contrats, avenants et attestation employeur générés en PDF (modèles à faire relire par l'expert-comptable)
 - [ ] Lot 4 étape 5 : espace salarié (Mes shifts, profil, absences, documents) et messagerie d'équipe
 - [ ] Lot 4 étape 6 : envoi d'e-mails via Gmail (mot de passe d'application saisi dans ALTAIR) et signature électronique simple

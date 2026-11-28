@@ -733,10 +733,20 @@ export const shifts = pgTable("shifts", {
   /** Étiquette libre : Matin, Fermeture, Coupure… */
   tag: text("tag"),
   note: text("note"),
+  /** Heures réelles (étape 3) : saisies à la validation du shift. */
+  actualStart: text("actual_start"),
+  actualEnd: text("actual_end"),
+  actualBreakMinutes: integer("actual_break_minutes"),
+  /** Repas pris sur place pendant le shift (avantage en nature). */
+  meals: integer("meals").notNull().default(0),
+  noShow: boolean("no_show").notNull().default(false),
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  validatedBy: uuid("validated_by").references(() => users.id),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
+  check("shifts_meals_ck", sql`${t.meals} >= 0 AND ${t.meals} <= 3`),
   index("shifts_est_date_idx").on(t.establishmentId, t.date),
   index("shifts_emp_date_idx").on(t.employeeId, t.date),
   check("shifts_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
@@ -770,5 +780,8 @@ export const planningWeeks = pgTable("planning_weeks", {
   publishedBy: uuid("published_by").references(() => users.id),
   /** Modifié depuis la dernière publication. */
   changedAt: timestamp("changed_at", { withTimezone: true }),
+  /** Budget de la semaine (étape 3) : chiffre d'affaires HT prévu et heures prévues. */
+  salesForecastHt: money("sales_forecast_ht"),
+  hoursBudget: numeric("hours_budget", { precision: 8, scale: 2 }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("planning_weeks_uq").on(t.establishmentId, t.weekStart)]);
