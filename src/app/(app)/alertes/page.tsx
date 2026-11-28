@@ -15,6 +15,7 @@ const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
   { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, check-lists et nettoyage du jour" },
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },
   { kind: "maintenance", title: "Maintenance", hint: "Pannes en cours et entretiens en retard" },
+  { kind: "document", title: "Documents et échéances", hint: "Assurances, contrôles, bail, licences : échéance dépassée ou proche" },
   { kind: "prix", title: "Hausses de prix", hint: `Plus de ${PRICE_ALERT_PCT} % sur ${PRICE_ALERT_DAYS} jours (factures et mercuriales)` },
   { kind: "stock", title: "Ruptures et stocks bas", hint: "Selon les seuils de chaque produit" },
   { kind: "commande", title: "Commandes en retard", hint: "Envoyées ou confirmées, date de livraison dépassée" },

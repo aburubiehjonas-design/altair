@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.30.0] — 28/11/2026 — Lot 8, étape 2 : documents et échéances
+### Ajouté
+- **Documents** (`/documents`, `/documents/nouveau`, `/documents/[id]`, fichier `/documents/[id]/fichier`) ; migration `0027_business_documents` : table `business_documents` (catégorie, organisme, référence, date, échéance, délai de rappel, coût annuel TTC, notes, fichier en base avec empreinte SHA-256, version suivante, archivage).
+- 10 catégories (assurances, bail, licences, contrôles réglementaires, hygiène, contrats, banque, société, impôts, autre) avec un délai de rappel par défaut ; fichier PDF, JPEG, PNG ou WebP (type vérifié sur le contenu, 4,5 Mo au plus), photo directe sur téléphone.
+- **Échéances** : « Échue depuis… », « Échéance dans… » ; nouvelle section « Documents et échéances » du centre d'alertes (rouge si dépassée, orange dans le délai de rappel).
+- **Renouvellement** : nouvelle version liée, ancienne archivée et consultable ; archivage et rétablissement ; filtre par catégorie, archives, coût annuel total.
+- Permissions `documents.view` (direction, gérant, comptable, lecture seule) et `documents.manage` (direction, gérant, comptable). Démo : trois documents fictifs.
+### Tests
+- Échéances (états, libellés) ; intégration (fichier contrôlé, rappel par défaut, droits et isolation, alertes, archivage, renouvellement, modification) ; scénario e2e sur iPhone.
+
 ## [0.29.0] — 28/11/2026 — Lot 8, étape 1 : devis
 ### Ajouté
 - **Devis** (`/devis`, `/devis/nouveau`, `/devis/[id]`, `/devis/[id]/modifier`, PDF `/devis/[id]/pdf`) ; migration `0026_quotes` : table `quotes` (numéro DEV-AAAA-0001 unique par organisation, événement, client, lignes TTC, totaux HT/TVA/TTC, acompte, statut, lien d'acceptation par empreinte de jeton, acceptation horodatée).

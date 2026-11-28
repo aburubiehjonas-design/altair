@@ -27,6 +27,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/bank";
 import { createQuote, sendQuote } from "@/lib/services/quotes";
+import { addDocument } from "@/lib/services/business-docs";
 
 const SLUG = "altair-demo";
 
@@ -204,6 +205,10 @@ async function main() {
     clientName: "Paul Martin (démo)", clientCompany: "Société Exemple (démo)", clientEmail: "devis.demo@example.com", validUntil: addDays(today, 14), depositPercent: "30",
     lines: [{ label: "Menu de fête (démo)", description: "Entrée, plat, dessert", quantity: "30", unitPriceTtc: "48", vatRate: "10" }, { label: "Forfait vins (démo)", quantity: "30", unitPriceTtc: "15", vatRate: "20" }] }, today);
   await sendQuote(ctx, demoQuote.id, "http://localhost", { email: false });
+  // Documents fictifs avec échéances (sans fichier).
+  await addDocument(ctx, { establishmentId: brasserie.id, category: "assurance", title: "Assurance multirisque (démo)", party: "Assureur fictif", expiresOn: addDays(today, 40), annualCost: "3200" }, null);
+  await addDocument(ctx, { establishmentId: brasserie.id, category: "controle", title: "Nettoyage de la hotte (démo)", party: "Prestataire fictif", expiresOn: addDays(today, -5) }, null);
+  await addDocument(ctx, { establishmentId: brasserie.id, category: "bail", title: "Bail commercial (démo)", expiresOn: addDays(today, 900) }, null);
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Sortir les poubelles (démo)", frequency: "daily", dueTime: "23:30", category: "hygiene" });
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Commande boucher (démo)", frequency: "weekly", weekdays: [1, 4], dueTime: "10:00", category: "commandes" });

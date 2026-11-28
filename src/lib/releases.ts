@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.30.0",
+    date: "2026-11-28",
+    title: "Documents et échéances",
+    highlights: [
+      { text: "Rangez vos assurances, bail, licences, contrôles (extincteurs, électricité, gaz, hotte), contrats et papiers de la société : photo prise au téléphone ou PDF.", href: "/documents" },
+      { text: "Indiquez l'échéance : ALTAIR vous prévient dans les alertes avant qu'elle n'arrive (60 jours pour une assurance, 30 pour un contrôle, réglable), puis en rouge si elle est dépassée.", href: "/alertes" },
+      { text: "« Renouveler » enregistre la nouvelle échéance et le nouveau document ; l'ancienne version reste dans l'historique." },
+    ],
+  },
+  {
     version: "0.29.0",
     date: "2026-11-28",
     title: "Devis pour vos événements",

@@ -18,11 +18,13 @@ import { routineStats } from "./haccp-routines";
 import { traceStats } from "./haccp-trace";
 import { taskStats } from "./tasks";
 import { maintenanceStats } from "./maintenance";
+import { dueDocuments } from "./business-docs";
+import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 
 export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
-export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche";
+export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -60,6 +62,13 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         else if (m.openIssues > 0) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${m.openIssues} panne(s) en cours`, detail: "Signalées par l'équipe, pas encore réparées.", href: `/maintenance?e=${id}`, date: null });
         if (m.overdue.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : entretien en retard`, detail: m.overdue.join(", "), href: `/maintenance?e=${id}`, date: null });
       }
+    }
+  }
+  // Documents : échéances dépassées ou dans le délai de rappel (assurances, contrôles, bail…).
+  if (can("documents.view")) {
+    for (const d of await dueDocuments(ctx, establishmentIds, today, dbx)) {
+      out.push({ kind: "document", severity: d.due.state === "expired" ? "danger" : "warning", title: `${d.title} : ${dueLabel(d.due.state, d.due.days).toLowerCase()}`,
+        detail: `${docCategoryLabel(d.category)}${d.party ? ` · ${d.party}` : ""} · ${d.establishment}`, href: `/documents/${d.id}`, date: d.expiresOn });
     }
   }
   const since = minusDays(today, PRICE_ALERT_DAYS);

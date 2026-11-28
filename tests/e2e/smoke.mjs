@@ -1114,6 +1114,40 @@ await step("devis sur téléphone : création en TTC, envoi, accord en ligne du 
   await ro.ctx.close();
 });
 
+await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/documents");
+  await p.getByText(/Nettoyage de la hotte \(démo\)/).first().waitFor();
+  await p.getByText(/Échue depuis 5 jours/).first().waitFor();
+  await shot(p, "38-documents-telephone");
+  await p.goto(BASE + "/documents/nouveau");
+  await p.selectOption("#d-cat", "controle");
+  await p.fill("#d-title", "Contrôle électrique E2E");
+  const soon = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  await p.fill("#d-exp", soon);
+  await p.setInputFiles("#d-file", { name: "controle-e2e.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% e2e\n") });
+  await p.getByRole("button", { name: "Enregistrer le document" }).click();
+  await p.waitForURL(/\/documents\/[0-9a-f-]{36}\?ok=1$/);
+  await p.getByText(/Échéance dans (9|10) jours/).waitFor();
+  await p.getByRole("link", { name: /Ouvrir controle-e2e.pdf/ }).waitFor();
+  await p.goto(BASE + "/alertes");
+  await p.getByText(/Contrôle électrique E2E : échéance dans/).waitFor();
+  await p.getByText(/Nettoyage de la hotte \(démo\) : échue depuis 5 jours/).waitFor();
+  await p.getByText(/Contrôle électrique E2E : échéance dans/).click();
+  const next = new Date(Date.now() + 375 * 86_400_000).toISOString().slice(0, 10);
+  await p.fill("#r-exp", next);
+  await p.getByRole("button", { name: "Renouveler" }).click();
+  await p.waitForURL(/renouvele=1$/);
+  await p.getByText("Versions précédentes").waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await ctx.close();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

@@ -1703,3 +1703,37 @@ export const quotes = pgTable("quotes", {
   check("quotes_valid_ck", sql`${t.validUntil} >= ${t.issuedOn}`),
   check("quotes_guests_ck", sql`${t.guests} IS NULL OR ${t.guests} > 0`),
 ]);
+
+/** Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. */
+export const businessDocuments = pgTable("business_documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  category: text("category").notNull(),
+  title: text("title").notNull(),
+  /** Assureur, bailleur, organisme de contrôle, prestataire… */
+  party: text("party"),
+  reference: text("reference"),
+  issuedOn: date("issued_on", { mode: "string" }),
+  /** Échéance (fin de contrat, prochain contrôle, renouvellement). */
+  expiresOn: date("expires_on", { mode: "string" }),
+  /** Prévenir N jours avant l'échéance. */
+  reminderDays: integer("reminder_days").notNull().default(30),
+  /** Montant annuel indicatif (prime, loyer, abonnement), TTC. */
+  annualCost: money("annual_cost"),
+  notes: text("notes"),
+  fileName: text("file_name"),
+  mime: text("mime"),
+  size: integer("size"),
+  data: bytea("data"),
+  sha256: text("sha256"),
+  /** Version suivante (renouvellement) : ce document est alors archivé. */
+  replacedById: uuid("replaced_by_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
+  check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
+  check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),
+]);

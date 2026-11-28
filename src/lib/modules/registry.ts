@@ -49,7 +49,7 @@ export const MODULES: readonly ModuleDef[] = [
   ns("gmail", "Gmail", "Clients", "Mail", 6, 30, "Messagerie multicomptes via OAuth Google."),
   ns("commercial", "Commercial", "Clients", "Briefcase", 6, 31, "Pipeline groupes et privatisations."),
   { slug: "devis", label: "Devis", group: "Clients", icon: "FileSignature", phase: 6, status: "partial", href: "/devis", specSection: 31, summary: "Devis de privatisation, groupe, séminaire ou traiteur : prix TTC, TVA ventilée par taux, acompte, PDF, envoi par e-mail, accord en ligne du client horodaté, suivi des acomptes." },
-  ns("documents", "Documents", "Système", "FolderOpen", 6, 35, "GED, OCR, échéances."),
+  { slug: "documents", label: "Documents", group: "Système", icon: "FolderOpen", phase: 6, status: "partial", href: "/documents", specSection: 35, summary: "Assurances, bail, licences, contrôles réglementaires, contrats : fichier rangé, échéance, rappel dans les alertes, renouvellement avec historique." },
   ns("automatisations", "Automatisations", "Système", "Workflow", 6, 33, "Scénarios SI/ALORS avec arrêt d'urgence."),
   ns("rapports", "Rapports", "Pilotage", "FileBarChart", 9, 34, "Rapports programmés PDF/Excel/CSV."),
   ns("investissements", "Investissements", "Finance", "TrendingUp", 10, 36, "Simulations d'acquisition, DSCR, EBE."),

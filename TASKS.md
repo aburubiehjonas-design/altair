@@ -57,7 +57,7 @@
 
 ## Lot 8 « documents, devis, rapports »
 - [x] Étape 1 : devis (privatisations, groupes, séminaires) avec envoi, accord en ligne, acompte (v0.29.0)
-- [ ] Étape 2 : documents et échéances (contrats, assurances, contrôles)
+- [x] Étape 2 : documents et échéances (contrats, assurances, contrôles) (v0.30.0)
 - [ ] Étape 3 : rapports (PDF, CSV) et envoi programmé
 
 ## Lot 7 « banque, trésorerie, Pennylane »
