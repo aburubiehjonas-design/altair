@@ -33,8 +33,13 @@
 - [x] Historique des prix par article, alertes de hausse ≥ 5 %
 - [x] Intégration des achats au résultat estimé (food/beverage cost)
 
+## Terminé (28/11/2026, lot 3 « stocks et fiches techniques »)
+- [x] Inventaires valorisés et figés, consommation réelle entre deux inventaires
+- [x] Fiches techniques : coût par portion, food cost, coefficient, marge
+
 ## En cours / prochain
-- [ ] Lot 3 : stocks (produits, inventaires, variation de stock) et fiches techniques (coût matière des plats)
+- [ ] Lot 4 : équipe et planning (fiches salariés, plannings, coût de main-d'œuvre)
+- [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
 - [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié

@@ -25,3 +25,5 @@
 | ADR-021 | 28/11/2026 | Factures d'achat saisies dans ALTAIR (lignes détaillées) plutôt qu'attendre Pennylane | Le prix unitaire par article (historique, alertes, futur coût matière) n'existe pas dans une écriture comptable ; Pennylane reste la référence comptable | Oui |
 | ADR-022 | 28/11/2026 | TVA des achats calculée par taux sur la base, pas par ligne | Conforme à la présentation des factures françaises, réduit les écarts avec le TTC imprimé | Oui |
 | ADR-023 | 28/11/2026 | Les achats alimentent le résultat estimé à la date de facture | Meilleure estimation disponible avant le suivi des stocks (K-019) | Oui |
+| ADR-024 | 28/11/2026 | Inventaires et fiches techniques valorisés au dernier prix d'achat (pas de CMUP ni de FIFO) | Simple, compréhensible en cuisine, suffisant pour un établissement ; la valeur est figée à la validation | Oui (CMUP possible plus tard) |
+| ADR-025 | 28/11/2026 | Les ingrédients des fiches sont les articles achetés (pas de référentiel produits séparé) | Le coût vient directement des factures, sans double saisie | Oui |

@@ -49,5 +49,12 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Résultat estimé : chaque pièce non annulée devient une charge datée du jour de la facture, par catégorie de ligne. **Approximation** : achats ≠ consommation tant que les stocks (lot 3) ne sont pas suivis.
 - Variation de prix = (dernier − précédent) ÷ précédent × 100, arrondie à 0,1 ; alerte à partir de +5 %.
 
+## 10. Stocks et fiches techniques (FIN-STOCK-001, `src/lib/finance/stock.ts`)
+- Unités convertibles : g ↔ kg, cl ↔ L. Toute autre unité doit être identique à l'unité d'achat de l'article.
+- Valeur d'une ligne d'inventaire = quantité × dernier prix unitaire HT d'achat à la date du comptage (établissement de l'inventaire, factures non annulées), arrondie au centime. Pas de prix connu = validation refusée.
+- Consommation d'une période = stock initial + achats nets (factures − avoirs, datés après l'inventaire initial et jusqu'au final inclus) − stock final, par catégorie. Statut : estimation de gestion.
+- Coût d'une fiche = Σ quantité convertie × dernier prix HT (tous établissements accessibles), sans arrondi intermédiaire ; coût par portion = total ÷ portions. Un ingrédient sans prix rend le total « Donnée manquante ».
+- Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

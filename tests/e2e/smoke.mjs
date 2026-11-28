@@ -162,6 +162,41 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   await p.getByText("Tomates E2E").waitFor();
 });
 
+await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/stocks");
+  await p.fill("#n-label", "E2E");
+  await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
+  await p.waitForURL(/\/stocks\/[0-9a-f-]{36}/);
+  await p.locator("tr", { hasText: "Tomates E2E" }).first().locator("input").fill("2,5");
+  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByText(/enregistré/i).first().waitFor();
+  await shot(p, "11-inventaire");
+  await p.click("button:has-text('Supprimer ce brouillon')");
+  await p.waitForURL(/\/stocks$/);
+});
+
+await step("menus : fiche technique avec coût par portion et food cost exacts", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/menus/nouvelle");
+  await p.fill("#r-name", `Salade E2E ${Date.now()}`);
+  await p.fill("#r-portions", "2");
+  await p.fill("#r-price", "11,00");
+  await p.click("text=Ajouter un ingrédient");
+  await p.selectOption('[aria-label="Ingrédient 1"]', { label: "Tomates E2E" });
+  await p.selectOption('[aria-label="Unité 1"]', "g");
+  await p.fill('[aria-label="Quantité 1"]', "500");
+  // 0,5 kg × 12,345 = 6,1725 → 3,08625 par portion ; HT 10,00 → food cost 30,9 %
+  await p.getByText("30,9 %").first().waitFor();
+  await p.click("button:has-text('Enregistrer la fiche')");
+  await p.waitForURL(/\/menus\/[0-9a-f-]{36}\?cree=1/);
+  await p.getByText("3,09 €").first().waitFor();
+  await p.getByText("30,9 %").first().waitFor();
+  await shot(p, "12-fiche-technique");
+  await p.goto(BASE + "/menus");
+  await p.getByText("Salade E2E").first().waitFor();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

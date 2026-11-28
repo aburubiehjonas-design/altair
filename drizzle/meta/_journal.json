@@ -29,6 +29,13 @@
       "when": 1795868823768,
       "tag": "0003_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795870434956,
+      "tag": "0004_stocks_recipes",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.6.0] — 28/11/2026 — Lot 3 : stocks et fiches techniques
+### Ajouté
+- **Stocks** (`/stocks`) : inventaires physiques par établissement (brouillon, comptage par catégorie, validation). À la validation, chaque article est valorisé au dernier prix d'achat connu à la date du comptage ; l'inventaire validé est figé (triggers PostgreSQL).
+- **Consommation réelle** entre deux inventaires validés : stock initial + achats (factures − avoirs, hors pièces annulées) − stock final, par catégorie.
+- **Fiches techniques** (`/menus`) : ingrédients issus des articles achetés, conversion g/kg et cl/L, coût total et par portion, prix de vente HT, food cost (alerte à partir de 32 %), coefficient multiplicateur, marge HT par portion. Aperçu en direct calculé par le moteur financier ; archivage et restauration.
+- Un prix d'achat manquant affiche « Donnée manquante » (jamais 0).
+- Permissions `stock.view`, `stock.manage`, `recipes.view`, `recipes.manage`.
+- Migration `0004_stocks_recipes` (4 tables).
+### Tests
+- 123 tests unitaires et d'intégration (conversions, coût par portion, inventaire figé en base, consommation par catégorie, isolation, permissions), 15 scénarios e2e.
+
 ## [0.5.0] — 28/11/2026 — Lot 2 : achats et fournisseurs
 ### Ajouté
 - **Fournisseurs** (`/fournisseurs`) : fiches (SIRET contrôlé, délai de paiement, catégorie par défaut, notes), archivage, historique des pièces.
