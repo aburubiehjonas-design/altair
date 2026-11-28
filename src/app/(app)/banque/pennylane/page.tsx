@@ -1,0 +1,162 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Money, formatEUR } from "@/lib/finance";
+import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
+import { pennylaneOverview, type Comparison } from "@/lib/services/pennylane";
+import { todayParis } from "@/lib/web/scope";
+import { FigureCard } from "@/components/finance/figure";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker } from "../../haccp/ui";
+import { paidAction } from "../actions";
+import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";
+
+export const metadata: Metadata = { title: "Pennylane" };
+
+const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  connected: { label: "Connecté (lecture seule)", tone: "success" }, pending_verification: { label: "À vérifier", tone: "warning" }, error: { label: "En erreur", tone: "danger" },
+  not_configured: { label: "Non connecté", tone: "neutral" }, disabled: { label: "Déconnecté", tone: "neutral" },
+};
+const CMP: Record<Comparison, { label: string; tone: "success" | "warning" | "danger" }> = {
+  ok: { label: "Concorde", tone: "success" }, missing_in_altair: { label: "Absente d'ALTAIR", tone: "warning" },
+  paid_in_pennylane: { label: "Payée dans Pennylane", tone: "warning" }, amount_differs: { label: "Montant différent", tone: "danger" },
+};
+const PAY: Record<string, string> = { paid: "Payée", unpaid: "À payer", partial: "Partiellement payée", unknown: "Statut inconnu" };
+const d = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
+const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : "—");
+const when = (x: Date) => x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const small = "h-11 rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
+
+export default async function PennylanePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("bank.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const today = todayParis();
+  const configure = hasPermission(s.ctx.role, "connect.manage");
+  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const o = await pennylaneOverview(s.ctx, est.id, today);
+  const st = STATUS[o.settings.status] ?? STATUS.not_configured!;
+  const connected = o.settings.hasToken && o.settings.status !== "disabled";
+  const hidden = { establishmentId: est.id };
+
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Banque" title="Pennylane"
+        description="ALTAIR lit votre comptabilité Pennylane sans jamais rien y écrire : factures fournisseurs, factures clients et transactions, comparées à vos factures d'achat. Pennylane reste la comptabilité officielle."
+        actions={<EstablishmentPicker action="/banque/pennylane" establishments={scope.establishments} selected={est.id} />} />
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card className="min-w-0">
+          <CardTitle hint={o.settings.lastSyncAt ? `Dernière lecture : ${when(o.settings.lastSyncAt)}` : "Jamais lu"}>
+            Connexion <Badge tone={st.tone} className="ml-2">{st.label}</Badge>
+          </CardTitle>
+          {o.settings.companyName && <p className="mb-2 text-sm">Société Pennylane : <strong>{o.settings.companyName}</strong>{o.settings.tokenHint && <span className="text-muted"> · jeton …{o.settings.tokenHint}</span>}</p>}
+          {o.settings.lastError && <div className="mb-3"><Alert tone="danger" title={o.settings.lastError} /></div>}
+          {Object.keys(o.settings.lastSync).length > 0 && (
+            <ul className="mb-3 space-y-1 text-xs">{PENNYLANE_KINDS.map((k) => { const x = o.settings.lastSync[k.kind]; return x ? (
+              <li key={k.kind} className={x.error ? "text-warning" : "text-muted"}>{k.label} : {x.error ? x.error : `${x.count} lue(s)${x.truncated ? " (liste incomplète)" : ""}`}</li>
+            ) : null; })}</ul>
+          )}
+          {connected && manage && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              <ActionForm action={syncAction} hidden={hidden} submit="Lire Pennylane maintenant" pending="Lecture de Pennylane…" className="space-y-2" />
+              {configure && <ActionForm action={testAction} hidden={hidden} submit="Tester l'accès" pending="Test…" className="space-y-2" buttonClass={small} />}
+            </div>
+          )}
+          {configure ? (
+            <>
+              <ActionForm action={saveTokenAction} hidden={hidden} submit={connected ? "Remplacer le jeton" : "Connecter Pennylane"} pending="Connexion à Pennylane…" reset>
+                <Label htmlFor="pl-token" required>Jeton d&apos;API Pennylane (lecture seule)</Label>
+                <Input id="pl-token" name="token" type="password" required autoComplete="off" spellCheck={false} placeholder={connected ? "Nouveau jeton : remplace l'ancien" : "Collez le jeton ici"} />
+              </ActionForm>
+              <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted">
+                <li>Dans Pennylane : Paramètres › Connectivité › Développeurs › « Générer un jeton d&apos;API » (abonnement Essentiel ou plus, accès administrateur).</li>
+                <li>Choisissez « API V2 », droits <strong>Lecture seule</strong>, et cochez au moins factures fournisseurs, factures clients et transactions. Durée : 12 mois conseillé.</li>
+                <li>Collez le jeton ici. Il est chiffré et ne s&apos;affiche plus jamais. Ne l&apos;envoyez à personne, ni par message ni par e-mail.</li>
+              </ol>
+              {o.settings.hasToken && (
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                  <ActionForm action={disconnectAction} hidden={hidden} submit="Déconnecter (garder la copie)" pending="…" className="space-y-2" buttonClass={small} confirm="Arrêter la lecture de Pennylane et effacer le jeton ? Les pièces déjà lues restent consultables." />
+                  <ActionForm action={disconnectAction} hidden={{ ...hidden, erase: "1" }} submit="Déconnecter et effacer la copie" pending="…" className="space-y-2" buttonClass={`${small} text-danger hover:border-danger`} confirm="Effacer le jeton et toutes les pièces Pennylane copiées dans ALTAIR ? Rien n'est supprimé dans Pennylane." />
+                </div>
+              )}
+            </>
+          ) : <p className="text-sm text-muted">Seul le propriétaire du compte peut connecter Pennylane.</p>}
+        </Card>
+
+        <div className="grid min-w-0 content-start gap-3 sm:grid-cols-2">
+          <FigureCard figure={o.figures.supplierDue} />
+          <FigureCard figure={o.figures.customerDue} />
+          {o.counts.suppliers > 0 && (
+            <Card className="sm:col-span-2">
+              <h2 className="mb-1 font-semibold">Écarts avec ALTAIR</h2>
+              <ul className="space-y-1 text-sm">
+                <li>{o.gaps.missing} facture(s) fournisseur dans Pennylane absente(s) d&apos;ALTAIR</li>
+                <li>{o.gaps.paid} facture(s) payée(s) dans Pennylane mais à payer dans ALTAIR</li>
+                <li>{o.gaps.amount} facture(s) au montant différent</li>
+                <li>{o.notInPennylane.length} facture(s) d&apos;ALTAIR introuvable(s) dans Pennylane</li>
+              </ul>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {o.supplierRows.length > 0 && (
+        <Card className="mt-6 min-w-0">
+          <h2 className="mb-2 font-semibold">Factures fournisseurs Pennylane <span className="text-sm font-normal text-muted">({o.counts.suppliers})</span></h2>
+          <ul className="divide-y divide-border text-sm">{o.supplierRows.slice(0, 100).map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2 py-2" data-pl-invoice={r.number ?? r.externalId}>
+              <span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate">{r.label ?? r.number ?? `Pièce ${r.externalId}`}</span>
+                <span className="block text-xs text-muted">{PAY[r.paymentStatus]}{r.dueDate ? ` · échéance ${d(r.dueDate)}` : ""}{r.altair ? <> · ALTAIR : <Link href={`/achats/factures/${r.altair.id}`} className="text-accent hover:underline">{r.altair.supplier} n° {r.altair.number}</Link>{r.cmp === "amount_differs" ? ` (${eur(r.altair.ttc)})` : ""}</> : ""}</span></span>
+              <span className="num font-medium">{eur(r.amount)}</span>
+              <Badge tone={CMP[r.cmp].tone}>{CMP[r.cmp].label}</Badge>
+              {manage && r.cmp === "paid_in_pennylane" && r.altair && <ActionForm action={paidAction} hidden={{ invoiceId: r.altair.id, paidAt: today }} submit="Marquer payée dans ALTAIR" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs hover:border-accent" />}
+              {manage && r.cmp === "missing_in_altair" && <Link href={`/achats/factures/nouvelle?e=${est.id}`} className="text-xs text-accent hover:underline">Saisir dans ALTAIR</Link>}
+            </li>
+          ))}</ul>
+        </Card>
+      )}
+
+      {o.notInPennylane.length > 0 && (
+        <Card className="mt-6 min-w-0">
+          <h2 className="mb-1 font-semibold">Factures d&apos;ALTAIR introuvables dans Pennylane</h2>
+          <p className="mb-2 text-xs text-muted">Pensez à les déposer dans Pennylane pour votre comptable.</p>
+          <ul className="divide-y divide-border text-sm">{o.notInPennylane.slice(0, 50).map((a) => (
+            <li key={a.id} className="flex items-center gap-2 py-2"><span className="w-20 shrink-0 text-xs text-muted">{d(a.date)}</span>
+              <Link href={`/achats/factures/${a.id}`} className="min-w-0 flex-1 truncate hover:text-accent">{a.supplier} n° {a.number}</Link><span className="num font-medium">{eur(a.ttc)}</span></li>
+          ))}</ul>
+        </Card>
+      )}
+
+      {o.customers.length > 0 && (
+        <Card className="mt-6 min-w-0">
+          <h2 className="mb-2 font-semibold">Factures clients Pennylane <span className="text-sm font-normal text-muted">({o.counts.customers})</span></h2>
+          <ul className="divide-y divide-border text-sm">{o.customers.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2 py-2"><span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
+              <span className="min-w-0 flex-1 truncate">{r.label ?? r.number ?? r.externalId}</span><span className="text-xs text-muted">{PAY[r.paymentStatus]}</span><span className="num font-medium">{eur(r.amount)}</span></li>
+          ))}</ul>
+        </Card>
+      )}
+
+      {o.transactions.length > 0 && (
+        <Card className="mt-6 min-w-0">
+          <h2 className="mb-2 font-semibold">Transactions Pennylane <span className="text-sm font-normal text-muted">({o.counts.transactions}, 50 dernières)</span></h2>
+          <ul className="divide-y divide-border text-sm">{o.transactions.map((r) => (
+            <li key={r.id} className="flex items-center gap-2 py-2"><span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
+              <span className="min-w-0 flex-1 truncate">{r.label ?? r.externalId}</span><span className={`num font-medium ${r.amount && !Money.of(r.amount).isNegative() ? "text-success" : ""}`}>{eur(r.amount)}</span></li>
+          ))}</ul>
+        </Card>
+      )}
+
+      {!connected && !o.counts.suppliers && manage && (
+        <p className="mt-6 text-xs text-muted">Sans Pennylane, la banque fonctionne avec vos relevés importés : <Link href={`/banque/import?e=${est.id}`} className="text-accent hover:underline">Importer un relevé</Link>.</p>
+      )}
+    </>
+  );
+}

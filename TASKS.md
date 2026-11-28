@@ -57,7 +57,7 @@
 
 ## Lot 7 « banque, trésorerie, Pennylane »
 - [x] Étape 1 : comptes, import des relevés CSV/OFX, classement par règles, rapprochement des factures fournisseurs, flux prévus, prévision 7/30/90/365 jours (v0.27.0)
-- [ ] Étape 2 : Pennylane en lecture seule (v0.28.0)
+- [x] Étape 2 : Pennylane en lecture seule (v0.28.0) — à confirmer avec le premier jeton réel du Soleil d'Or (chemins et champs des listes)
 - [ ] Plus tard : connexion bancaire directe (agrégateur DSP2 payant, accord du porteur), rapprochement des encaissements avec les ventes Cashpad
 
 ## En cours / prochain

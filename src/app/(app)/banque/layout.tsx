@@ -14,6 +14,7 @@ export default async function BankLayout({ children }: { children: ReactNode }) 
         ...(manage ? [{ href: "/banque/import", label: "Importer un relevé" }] : []),
         { href: "/banque/previsions", label: "Flux prévus" },
         { href: "/banque/comptes", label: "Comptes et règles" },
+        { href: "/banque/pennylane", label: "Pennylane" },
       ]} />
       {children}
     </>

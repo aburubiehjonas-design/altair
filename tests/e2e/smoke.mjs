@@ -1040,6 +1040,27 @@ await step("banque sur téléphone : trésorerie, import d'un relevé sans doubl
   await gerant.ctx.close();
 });
 
+await step("Pennylane en lecture seule : connexion par jeton (simulé), comparaison avec ALTAIR, déconnexion", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/banque/pennylane");
+  await p.getByText("Non connecté").first().waitFor();
+  await p.fill("#pl-token", "jeton_e2e_lecture_seule_0123456789");
+  await p.getByRole("button", { name: "Connecter Pennylane" }).click();
+  await p.getByText(/Connecté à Société de démonstration/).waitFor();
+  await p.reload();
+  await p.getByText("Connecté (lecture seule)").first().waitFor();
+  await p.locator("[data-pl-invoice='PL-F-001']").getByText("Absente d'ALTAIR").waitFor();
+  await p.getByText(/Transactions bancaires : Droit manquant/).waitFor();
+  assert.ok(!(await p.content()).includes("jeton_e2e_lecture_seule_0123456789"), "le jeton n'est jamais réaffiché");
+  await p.locator("[data-figure='pennylane.supplier_due']").waitFor();
+  await shot(p, "35-pennylane");
+  await p.getByRole("button", { name: "Lire Pennylane maintenant" }).click();
+  await p.getByText(/Lecture terminée/).waitFor();
+  p.once("dialog", (d) => d.accept());
+  await p.getByRole("button", { name: "Déconnecter et effacer la copie" }).click();
+  await p.getByText("Déconnecté", { exact: true }).waitFor();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

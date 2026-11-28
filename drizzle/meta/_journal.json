@@ -176,6 +176,13 @@
       "when": 1795899407372,
       "tag": "0024_bank_treasury",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795900416848,
+      "tag": "0025_pennylane_readonly",
+      "breakpoints": true
     }
   ]
 }

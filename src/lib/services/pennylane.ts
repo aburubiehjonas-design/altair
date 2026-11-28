@@ -1,0 +1,194 @@
+/**
+ * Pennylane en lecture seule (lot 7, étape 2).
+ * Un jeton d'entreprise Pennylane « Lecture seule » par établissement (une société Pennylane = un établissement),
+ * saisi dans ALTAIR et chiffré (secret-box). ALTAIR lit les factures fournisseurs, les factures clients et les transactions,
+ * en garde une copie, et les compare à ses propres factures d'achat. Rien n'est jamais écrit dans Pennylane :
+ * Pennylane reste la comptabilité officielle.
+ */
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { Money, type Figure } from "@/lib/finance";
+import { PENNYLANE_KINDS, PennylaneError, mapRecord, parseMe, pennylaneGet, pennylaneList, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
+import { addDays } from "@/lib/reservations/rules";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export { PennylaneError };
+export const PENNYLANE_PROVIDER = "pennylane";
+
+export interface KindSync { count: number; error: string | null; truncated: boolean }
+export interface PennylaneConfig { companyId: string | null; companyName: string | null; tokenHint: string | null; lastSync?: Partial<Record<PennylaneKind, KindSync>> }
+
+async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [c] = await dbx.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId),
+    eq(schema.integrationConnections.provider, PENNYLANE_PROVIDER), eq(schema.integrationConnections.establishmentId, establishmentId)));
+  return c ?? null;
+}
+
+/** Réglages affichables (jamais le jeton, seulement ses 4 derniers caractères). */
+export async function getPennylaneSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  const c = await connection(ctx, establishmentId, dbx);
+  const cfg = (c?.publicConfig ?? {}) as Partial<PennylaneConfig>;
+  return { status: c?.status ?? "not_configured", hasToken: !!c?.secretEnc, companyName: cfg.companyName ?? null, tokenHint: cfg.tokenHint ?? null,
+    lastSyncAt: c?.lastSyncAt ?? null, lastError: c?.lastError ?? null, lastSync: cfg.lastSync ?? {} };
+}
+
+/** Enregistre le jeton (chiffré), puis vérifie l'accès avec GET /me et lance une première lecture. */
+export async function savePennylaneToken(ctx: AccessContext, establishmentId: string, rawToken: string, dbx: DB = defaultDb, fetcher?: Fetcher) {
+  assertPermission(ctx, "connect.manage");
+  const token = rawToken.trim();
+  if (!/^[\w.~+/=-]{20,500}$/.test(token)) throw new PennylaneError("Jeton Pennylane invalide : copiez-le en entier, sans espace.");
+  if (!encryptionAvailable()) throw new PennylaneError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+  const existing = await connection(ctx, establishmentId, dbx);
+  const values = { status: "pending_verification" as const, secretEnc: seal(token), lastError: null, publicConfig: { companyId: null, companyName: null, tokenHint: token.slice(-4) } satisfies PennylaneConfig };
+  await dbx.transaction(async (tx) => {
+    if (existing) await tx.update(schema.integrationConnections).set(values).where(eq(schema.integrationConnections.id, existing.id));
+    else await tx.insert(schema.integrationConnections).values({ organizationId: ctx.organizationId, establishmentId, provider: PENNYLANE_PROVIDER, ...values });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.configure", entityType: "integration", entityId: null, after: { establishmentId, tokenHint: token.slice(-4) } });
+  });
+  const test = await testPennylane(ctx, establishmentId, dbx, fetcher);
+  if (!test.ok) return { ...test, synced: null };
+  return { ...test, synced: await syncPennylane(ctx, establishmentId, dbx, fetcher) };
+}
+
+/** Vérifie le jeton (GET /me) : statut « Connecté » ou « En erreur », nom de la société Pennylane retenu. */
+export async function testPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, fetcher?: Fetcher): Promise<{ ok: boolean; error: string | null; companyName: string | null }> {
+  assertPermission(ctx, "connect.manage");
+  const c = await connection(ctx, establishmentId, dbx);
+  if (!c?.secretEnc) throw new PennylaneError("Aucun jeton Pennylane enregistré.");
+  const cfg = c.publicConfig as PennylaneConfig;
+  try {
+    const me = parseMe(await pennylaneGet(open(c.secretEnc), "/me", {}, fetcher));
+    await dbx.update(schema.integrationConnections).set({ status: "connected", lastError: null, publicConfig: { ...cfg, companyId: me.companyId, companyName: me.companyName } })
+      .where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.test", entityType: "integration", after: { ok: true, company: me.companyName } });
+    return { ok: true, error: null, companyName: me.companyName };
+  } catch (e) {
+    const error = e instanceof PennylaneError ? e.message : "Erreur technique pendant le test.";
+    if (!(e instanceof PennylaneError)) console.error("[pennylane] test", e);
+    await dbx.update(schema.integrationConnections).set({ status: "error", lastError: error }).where(eq(schema.integrationConnections.id, c.id));
+    await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.test", entityType: "integration", after: { ok: false, error } });
+    return { ok: false, error, companyName: null };
+  }
+}
+
+/**
+ * Lit les trois listes et met à jour la copie locale (insertion ou mise à jour par identifiant Pennylane).
+ * Un droit manquant sur une liste n'empêche pas de lire les autres : il est signalé pour cette liste seulement.
+ */
+export async function syncPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, fetcher?: Fetcher) {
+  assertPermission(ctx, "bank.manage");
+  const c = await connection(ctx, establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled") throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  const token = open(c.secretEnc);
+  const result: Partial<Record<PennylaneKind, KindSync>> = {};
+  let fatal: string | null = null;
+  for (const k of PENNYLANE_KINDS) {
+    try {
+      const { items, truncated } = await pennylaneList(token, k.path, fetcher);
+      const rows = items.map((o) => mapRecord(k.kind, o)).filter((r) => r !== null);
+      const now = new Date();
+      for (let i = 0; i < rows.length; i += 200) {
+        const chunk = rows.slice(i, i + 200).map((r) => ({ ...r, organizationId: ctx.organizationId, establishmentId, syncedAt: now }));
+        await dbx.insert(schema.pennylaneRecords).values(chunk).onConflictDoUpdate({
+          target: [schema.pennylaneRecords.establishmentId, schema.pennylaneRecords.kind, schema.pennylaneRecords.externalId],
+          set: { number: sql`excluded.number`, label: sql`excluded.label`, thirdParty: sql`excluded.third_party`, date: sql`excluded.date`, dueDate: sql`excluded.due_date`,
+            amount: sql`excluded.amount`, remaining: sql`excluded.remaining`, paymentStatus: sql`excluded.payment_status`, currency: sql`excluded.currency`, raw: sql`excluded.raw`, syncedAt: now },
+        });
+      }
+      result[k.kind] = { count: rows.length, error: null, truncated };
+    } catch (e) {
+      const msg = e instanceof PennylaneError ? e.message : "Erreur technique.";
+      if (!(e instanceof PennylaneError)) console.error("[pennylane] sync", k.kind, e);
+      result[k.kind] = { count: 0, error: msg, truncated: false };
+      if (e instanceof PennylaneError && e.status === 401) { fatal = msg; break; }
+    }
+  }
+  const okAny = Object.values(result).some((r) => r && !r.error);
+  await dbx.update(schema.integrationConnections).set({
+    publicConfig: { ...(c.publicConfig as PennylaneConfig), lastSync: result },
+    ...(okAny ? { lastSyncAt: new Date(), status: "connected" as const, lastError: null } : { status: "error" as const, lastError: fatal ?? "Aucune liste n'a pu être lue." }),
+  }).where(eq(schema.integrationConnections.id, c.id));
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.sync", entityType: "integration", after: { establishmentId, result } });
+  return result;
+}
+
+/** Arrête la lecture et efface le jeton ; la copie déjà lue peut être effacée aussi. */
+export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, eraseCopy: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  const c = await connection(ctx, establishmentId, dbx);
+  if (!c) return;
+  await dbx.transaction(async (tx) => {
+    const cfg = c.publicConfig as PennylaneConfig;
+    await tx.update(schema.integrationConnections).set({ status: "disabled", secretEnc: null, lastError: null, publicConfig: eraseCopy ? { ...cfg, lastSync: {} } : cfg }).where(eq(schema.integrationConnections.id, c.id));
+    if (eraseCopy) await tx.delete(schema.pennylaneRecords).where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, establishmentId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.disconnect", entityType: "integration", after: { establishmentId, eraseCopy } });
+  });
+}
+
+/* ───────── Comparaison avec ALTAIR ───────── */
+
+const norm = (s: string | null) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export type Comparison = "ok" | "missing_in_altair" | "paid_in_pennylane" | "amount_differs";
+
+/** Factures fournisseurs : Pennylane ↔ ALTAIR (numéro identique, sinon même montant TTC à 5 jours près). */
+export async function pennylaneOverview(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const settings = await getPennylaneSettings(ctx, establishmentId, dbx);
+  const isDemo = !!(await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId)))[0]?.d;
+  const since = addDays(today, -365);
+  const records = await dbx.select().from(schema.pennylaneRecords).where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId),
+    eq(schema.pennylaneRecords.establishmentId, establishmentId))).orderBy(desc(schema.pennylaneRecords.date));
+  const altair = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber, kind: schema.purchaseInvoices.kind, date: schema.purchaseInvoices.invoiceDate,
+    ttc: schema.purchaseInvoices.totalTtc, paidAt: schema.purchaseInvoices.paidAt, supplier: schema.suppliers.name })
+    .from(schema.purchaseInvoices).innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId), isNull(schema.purchaseInvoices.cancelledAt), gte(schema.purchaseInvoices.invoiceDate, since)));
+  const used = new Set<string>();
+  const byNumber = new Map(altair.map((a) => [norm(a.number), a]));
+  const suppliers = records.filter((r) => r.kind === "supplier_invoice");
+  const supplierRows = suppliers.map((r) => {
+    let a = r.number ? byNumber.get(norm(r.number)) : undefined;
+    if (a && used.has(a.id)) a = undefined;
+    if (!a && r.amount && r.date) {
+      a = altair.find((x) => !used.has(x.id) && x.kind === "invoice" && Money.of(x.ttc).round().equals(Money.of(r.amount!).round())
+        && Math.abs(Date.parse(x.date) - Date.parse(r.date!)) <= 5 * 86_400_000);
+    }
+    if (a) used.add(a.id);
+    let cmp: Comparison = "ok";
+    if (!a) cmp = "missing_in_altair";
+    else if (r.amount && !Money.of(a.ttc).round().equals(Money.of(r.amount).round())) cmp = "amount_differs";
+    else if (r.paymentStatus === "paid" && !a.paidAt && a.kind === "invoice") cmp = "paid_in_pennylane";
+    return { ...r, altair: a ?? null, cmp };
+  });
+  const syncedFrom = suppliers.map((r) => r.date).filter((d): d is string => !!d).sort()[0] ?? null;
+  const notInPennylane = settings.lastSync.supplier_invoice && !settings.lastSync.supplier_invoice.error && syncedFrom
+    ? altair.filter((a) => !used.has(a.id) && a.date >= syncedFrom).sort((x, y) => y.date.localeCompare(x.date)) : [];
+  const customers = records.filter((r) => r.kind === "customer_invoice");
+  const transactions = records.filter((r) => r.kind === "transaction");
+  const lastSync = settings.lastSyncAt?.toISOString() ?? null;
+  const total = (rows: typeof records, ok: (r: (typeof records)[number]) => boolean) =>
+    rows.filter(ok).reduce((s, r) => s.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero()).toFixed();
+  const fig = (key: string, label: string, kind: PennylaneKind, rows: typeof records, formula: string): Figure => {
+    const ks = settings.lastSync[kind];
+    const has = !!ks && !ks.error;
+    return { key, label, value: has ? total(rows, (r) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial") : null, unit: "EUR",
+      status: has ? "real_unvalidated" : "missing", reliability: has ? "medium" : "none", formula, sources: ["Pennylane (lecture seule)"],
+      period: { from: rows.map((r) => r.date).filter((d): d is string => !!d).sort()[0] ?? today, to: today }, lastSyncAt: lastSync, computedAt: new Date().toISOString(),
+      validation: "not_validated", evidence: [], warnings: has ? (ks.truncated ? ["Liste incomplète : plus de 5 000 pièces, seules les premières ont été lues."] : []) : [ks?.error ?? "Pennylane non synchronisé."], isDemo };
+  };
+  return {
+    settings, establishment: est.name,
+    figures: {
+      supplierDue: fig("pennylane.supplier_due", "Reste à payer fournisseurs (Pennylane)", "supplier_invoice", suppliers, "Somme du reste à payer TTC des factures fournisseurs non payées selon Pennylane"),
+      customerDue: fig("pennylane.customer_due", "Reste à encaisser clients (Pennylane)", "customer_invoice", customers, "Somme du reste à encaisser TTC des factures clients non payées selon Pennylane"),
+    },
+    supplierRows, notInPennylane, customers: customers.slice(0, 50), transactions: transactions.slice(0, 50), counts: { suppliers: suppliers.length, customers: customers.length, transactions: transactions.length },
+    gaps: { missing: supplierRows.filter((r) => r.cmp === "missing_in_altair").length, paid: supplierRows.filter((r) => r.cmp === "paid_in_pennylane").length, amount: supplierRows.filter((r) => r.cmp === "amount_differs").length },
+  };
+}

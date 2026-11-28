@@ -24,13 +24,13 @@ export interface ConnectorDef {
 export const CONNECTORS: readonly ConnectorDef[] = [
   {
     provider: "pennylane", name: "Pennylane", category: "Comptabilité", priority: 1, phase: 2,
-    officialApi: "API publique documentée (developer.pennylane / pennylane.readme.io), version 2 avec scopes.",
+    officialApi: "API publique v2 (https://app.pennylane.com/api/external/v2), jeton d'entreprise avec droits « Lecture seule », pagination par curseur, 25 requêtes / 5 s.",
     verification: "documented_unverified",
-    verificationNote: "Documentation publique repérée le 27/11/2026 (scopes, transactions et comptes bancaires, factures fournisseurs et clients). Droits réels selon l'abonnement du Soleil d'Or NON vérifiés. Aucun appel effectué.",
-    auth: "Jeton d'API ou OAuth selon le type d'accès (à confirmer)",
-    dataScope: "Prévu : transactions bancaires, factures fournisseurs/clients, plan comptable, catégories analytiques — sous réserve des scopes accordés.",
-    fallback: "Export manuel depuis Pennylane (non encore pris en charge)", fallbackHref: null,
-    docsUrl: "https://pennylane.readme.io/docs/v2-scopes",
+    verificationNote: "Documentation lue le 28/11/2026 (pennylane.readme.io : création du jeton, scopes v2, pagination, limites). Connecteur en lecture seule livré en v0.28.0 (GET uniquement). Aucun appel réel effectué : chemins des listes et noms des champs à confirmer au premier jeton du Soleil d'Or (le statut de connexion affiché ci-dessus reflète le test réel).",
+    auth: "Jeton d'entreprise Pennylane « Lecture seule » (API V2), chiffré AES-256-GCM dans ALTAIR. Abonnement Essentiel ou plus, accès administrateur.",
+    dataScope: "Lecture : factures fournisseurs, factures clients, transactions bancaires (scopes supplier_invoices:readonly, customer_invoices:readonly, transactions:readonly). Aucune écriture.",
+    fallback: "Connecter Pennylane (lecture seule)", fallbackHref: "/banque/pennylane",
+    docsUrl: "https://pennylane.readme.io/docs/generating-my-api-token",
   },
   {
     provider: "cashpad", name: "Cashpad", category: "Caisse", priority: 1, phase: 2,
