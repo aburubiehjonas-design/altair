@@ -1,0 +1,15 @@
+import type { ReactNode } from "react";
+import { SubNav } from "@/components/shell/sub-nav";
+
+export default function PurchasesLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <SubNav label="Sections des achats" items={[
+        { href: "/achats", label: "Factures et avoirs", exact: true, match: ["/achats/factures"] },
+        { href: "/achats/commandes", label: "Commandes" },
+        { href: "/achats/prix", label: "Prix" },
+      ]} />
+      {children}
+    </>
+  );
+}

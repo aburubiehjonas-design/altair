@@ -21,14 +21,19 @@ const cell = "h-9 text-[13px]";
 let seq = 1;
 const newLine = (category: string): Line => ({ key: seq++, label: "", category, quantity: "1", unit: "kg", unitPriceHt: "", vatRate: defaultVat(category), trackPrice: true });
 
-export function InvoiceForm({ establishments, suppliers, items, defaults }: {
+export type InvoicePrefill = { purchaseOrderId: string; orderNumber: string; lines: { label: string; category: string; quantity: string; unit: string; unitPriceHt: string }[] };
+
+export function InvoiceForm({ establishments, suppliers, items, defaults, prefill }: {
   establishments: { id: string; name: string }[]; suppliers: Supplier[]; items: Item[];
   defaults: { establishmentId: string; supplierId: string; invoiceDate: string };
+  prefill?: InvoicePrefill;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createInvoiceAction, { status: "idle", message: null, fieldErrors: {} });
   const [supplierId, setSupplierId] = useState(defaults.supplierId);
   const supplier = suppliers.find((s) => s.id === supplierId);
-  const [lines, setLines] = useState<Line[]>(() => [newLine(supplier?.defaultCategory ?? "food")]);
+  const [lines, setLines] = useState<Line[]>(() => prefill?.lines.length
+    ? prefill.lines.map((l) => ({ ...newLine(l.category), label: l.label, quantity: l.quantity.replace(".", ","), unit: l.unit, unitPriceHt: l.unitPriceHt.replace(".", ",") }))
+    : [newLine(supplier?.defaultCategory ?? "food")]);
   const [head, setHead] = useState({ establishmentId: defaults.establishmentId, kind: "invoice", invoiceNumber: "", invoiceDate: defaults.invoiceDate, dueDate: "", printedTtc: "", notes: "" });
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -49,7 +54,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults }: {
   }, [lines, head.printedTtc]);
 
   const payload = JSON.stringify({
-    ...head, supplierId,
+    ...head, supplierId, purchaseOrderId: prefill?.purchaseOrderId ?? null,
     lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })),
   });
   const fe = state.fieldErrors;
@@ -59,22 +64,23 @@ export function InvoiceForm({ establishments, suppliers, items, defaults }: {
       <input type="hidden" name="payload" value={payload} />
       <datalist id="known-items">{items.map((i) => <option key={`${i.name}|${i.unit}`} value={i.name}>{i.unit}</option>)}</datalist>
 
+      {prefill && <Alert tone="info" title={`Facture de la commande ${prefill.orderNumber}`}>Lignes préremplies depuis la réception : corrigez-les selon la facture reçue. Les quantités sont déjà dans le stock et ne seront pas comptées deux fois.</Alert>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Label htmlFor="i-sup" required>Fournisseur</Label>
-          <Select id="i-sup" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <Select id="i-sup" disabled={!!prefill} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </div>
         <div>
           <Label htmlFor="i-est" required>Établissement</Label>
-          <Select id="i-est" value={head.establishmentId} onChange={(e) => setHead({ ...head, establishmentId: e.target.value })}>
+          <Select id="i-est" disabled={!!prefill} value={head.establishmentId} onChange={(e) => setHead({ ...head, establishmentId: e.target.value })}>
             {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
         </div>
         <div>
           <Label htmlFor="i-kind" required>Type de pièce</Label>
-          <Select id="i-kind" value={head.kind} onChange={(e) => setHead({ ...head, kind: e.target.value })}>
+          <Select id="i-kind" disabled={!!prefill} value={head.kind} onChange={(e) => setHead({ ...head, kind: e.target.value })}>
             <option value="invoice">Facture</option>
             <option value="credit_note">Avoir (diminue les achats)</option>
           </Select>

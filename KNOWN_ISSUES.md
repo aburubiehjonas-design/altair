@@ -27,4 +27,6 @@
 | K-023 | Info | Pas encore de stock théorique (ventes × fiches), de DLC, de sous-recettes ni de menu engineering | Suite du lot 3 après import des ventes par plat |
 | ~~K-024~~ | Résolu 28/11 | Les produits peuvent être créés sans facture (v0.7.0) | — |
 | K-025 | Moyenne | Le stock en continu ne déduit pas encore les ventes (consommation théorique par plat) : entre deux inventaires, il ne baisse qu'avec les pertes | Ventes par plat (import caisse) + fiches techniques, étape ultérieure |
+| K-027 | Info | Aucun envoi automatique des commandes : e-mail prérempli ou bon imprimable | Envoi réel seulement avec un fournisseur d'e-mail validé par le porteur |
+| K-028 | Info | La pastille « Nouveautés » est mémorisée par navigateur (pas par compte) | Suffisant pour un usage personnel |
 | K-026 | Info | Un produit non compté lors du dernier inventaire est considéré à 0 | Compter tous les produits stockés lors de chaque inventaire |

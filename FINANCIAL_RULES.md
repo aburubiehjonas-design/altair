@@ -62,5 +62,11 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Perte : quantité convertie dans l'unité de stock (4 décimales), valeur = quantité × prix retenu à la date de la perte, arrondie au centime. Une perte n'est pas une charge supplémentaire (l'achat est déjà compté) : c'est une information de gestion.
 - Quantité à commander = max(stock cible − stock, 0).
 
+## 12. Commandes et réceptions (FIN-PURCH-002, `src/lib/finance/purchase.ts`, `src/lib/services/orders.ts`)
+- Ligne de commande = quantité (en unité de stock) × prix HT, arrondie au centime. Avec un conditionnement : quantité = colis × contenance ; colis proposés = ⌈(cible − stock − en cours de livraison) ÷ contenance⌉.
+- Frais de port : fixes ; ou pourcentage du total des lignes arrondi au centime ; ou paliers (le palier dont le seuil est le plus haut atteint, seuil inclus ; seuils strictement croissants). Le minimum de commande est comparé au total des lignes, hors frais.
+- Réception : montant livré = Σ quantité reçue × prix reçu, arrondi au centime. Les quantités reçues entrent dans le stock à la date de réception ; la facture liée à la commande ne les recompte pas (seules ses lignes servent à la comptabilité d'achat).
+- Prix retenu : la réception remplace la facture si elle est plus récente.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

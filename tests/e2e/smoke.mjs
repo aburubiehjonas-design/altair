@@ -14,6 +14,7 @@ const PW = process.env.DEMO_PASSWORD;
 if (!PW) { console.error("DEMO_PASSWORD requis"); process.exit(2); }
 const SHOTS = process.env.SCREENSHOTS;
 const results = [];
+let e2eSupplier = "";
 const step = async (name, fn) => {
   try { await fn(); results.push(["✓", name]); }
   catch (e) { results.push(["✗", name, e.message.split("\n")[0]]); }
@@ -130,6 +131,7 @@ await step("profil : page sécurité, CSP avec nonce sans violation", async () =
 await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, historique des prix", async () => {
   const p = owner.page;
   const name = `Primeur E2E ${Date.now()}`;
+  e2eSupplier = name;
   await p.goto(BASE + "/fournisseurs");
   await p.fill("#s-name", name);
   await p.fill("#s-paymentTermsDays", "30");
@@ -208,6 +210,33 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   assert.ok((await csv.text()).includes("Crème E2E"), "export CSV contient le produit");
   await p.goto(BASE + "/stocks/pertes");
   await p.getByText(name).first().waitFor();
+});
+
+await step("commandes : bon de commande, réception partielle, facture préremplie", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/achats/commandes/nouvelle");
+  await p.selectOption("#o-sup", { label: e2eSupplier });
+  await p.click("button:has-text('Continuer')");
+  await p.waitForURL(/\/achats\/commandes\/[0-9a-f-]{36}$/);
+  await p.fill('[aria-label="Quantité Tomates E2E"]', "3");
+  await p.getByText("37,04 €").first().waitFor(); // 3 × 12,345 = 37,035 → 37,04
+  await shot(p, "15-commande");
+  await p.click("button:has-text('Valider la commande')");
+  await p.getByText(/enregistrée comme envoyée/).waitFor();
+  await p.reload();
+  await p.getByText("Réceptionner la livraison").waitFor();
+  await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
+  await p.fill("#r-bl", "BL-E2E");
+  await p.click("button:has-text('Valider la réception')");
+  await p.getByText("Réception enregistrée : 24,69 € HT livrés. Le stock est à jour.").waitFor();
+  await p.reload();
+  await p.click("text=Saisir la facture");
+  await p.waitForURL(/achats\/factures\/nouvelle\?commande=/);
+  await p.getByText(/Facture de la commande BC-/).waitFor();
+  await p.fill("#i-num", `FC-E2E-${Date.now()}`);
+  await p.click("button:has-text('Enregistrer la facture')");
+  await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
+  await p.getByText("24,69 €").first().waitFor();
 });
 
 await step("menus : fiche technique avec coût par portion et food cost exacts", async () => {

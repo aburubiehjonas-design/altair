@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check,
+  pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "viewer"]);
@@ -251,11 +251,21 @@ export const suppliers = pgTable("suppliers", {
   /** Catégorie de charge proposée par défaut pour ses lignes (food, beverage…). */
   defaultCategory: text("default_category").notNull().default("food"),
   notes: text("notes"),
+  /** Conditions de commande : minimum HT, heure limite (HH:MM), délai de livraison, frais de livraison. */
+  minOrderHt: money("min_order_ht"),
+  orderCutoff: text("order_cutoff"),
+  leadTimeDays: integer("lead_time_days"),
+  deliveryFeeMode: text("delivery_fee_mode").notNull().default("none"),
+  deliveryFeeFixed: money("delivery_fee_fixed"),
+  deliveryFeePercent: numeric("delivery_fee_percent", { precision: 7, scale: 4 }),
+  deliveryFeeTiers: jsonb("delivery_fee_tiers").$type<{ from: string; fee: string }[]>(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("suppliers_org_idx").on(t.organizationId),
+  check("suppliers_fee_mode_ck", sql`${t.deliveryFeeMode} IN ('none', 'fixed', 'tiers', 'percent')`),
+  check("suppliers_cutoff_ck", sql`${t.orderCutoff} IS NULL OR ${t.orderCutoff} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   uniqueIndex("suppliers_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("suppliers_siret_ck", sql`${t.siret} IS NULL OR ${t.siret} ~ '^[0-9]{14}$'`),
   check("suppliers_terms_ck", sql`${t.paymentTermsDays} IS NULL OR (${t.paymentTermsDays} >= 0 AND ${t.paymentTermsDays} <= 365)`),
@@ -304,6 +314,8 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
   totalTtc: money("total_ttc").notNull(),
   /** TTC imprimé sur la facture, saisi pour contrôle ; un écart est signalé, jamais corrigé en silence. */
   printedTtc: money("printed_ttc"),
+  /** Bon de commande réceptionné dont cette facture est issue : ses quantités sont alors comptées par la réception. */
+  purchaseOrderId: uuid("purchase_order_id").references((): AnyPgColumn => purchaseOrders.id, { onDelete: "restrict" }),
   dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
   notes: text("notes"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -314,6 +326,7 @@ export const purchaseInvoices = pgTable("purchase_invoices", {
 }, (t) => [
   index("purchase_invoices_period_idx").on(t.organizationId, t.establishmentId, t.invoiceDate),
   uniqueIndex("purchase_invoices_number_uq").on(t.organizationId, t.supplierId, t.kind, sql`lower(${t.invoiceNumber})`).where(sql`${t.cancelledAt} IS NULL`),
+  uniqueIndex("purchase_invoices_order_uq").on(t.purchaseOrderId).where(sql`${t.cancelledAt} IS NULL AND ${t.kind} = 'invoice' AND ${t.purchaseOrderId} IS NOT NULL`),
   check("purchase_invoices_kind_ck", sql`${t.kind} IN ('invoice', 'credit_note')`),
   check("purchase_invoices_ttc_ck", sql`${t.totalTtc} = ${t.totalHt} + ${t.totalVat}`),
   check("purchase_invoices_due_ck", sql`${t.dueDate} IS NULL OR ${t.dueDate} >= ${t.invoiceDate}`),
@@ -446,4 +459,64 @@ export const stockLosses = pgTable("stock_losses", {
   index("stock_losses_est_idx").on(t.organizationId, t.establishmentId, t.lossDate),
   check("stock_losses_qty_ck", sql`${t.quantity} > 0`),
   check("stock_losses_reason_ck", sql`${t.reason} IN ('peremption', 'casse', 'erreur_production', 'retour_client', 'repas_personnel', 'offert', 'vol', 'autre')`),
+]);
+
+/* ──────────────── Bons de commande (lot 3 bis, étape 2) ──────────────── */
+
+/** Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). Figé une fois reçu ou annulé. */
+export const purchaseOrders = pgTable("purchase_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  /** Numéro attribué à l'envoi (BC-AAAA-NNNN). */
+  number: text("number"),
+  status: text("status").notNull().default("draft"),
+  expectedDate: date("expected_date").notNull(),
+  comment: text("comment"),
+  linesHt: money("lines_ht").notNull().default("0"),
+  deliveryFeeHt: money("delivery_fee_ht").notNull().default("0"),
+  totalHt: money("total_ht").notNull().default("0"),
+  orderedAt: timestamp("ordered_at", { withTimezone: true }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  receivedDate: date("received_date"),
+  receivedTime: text("received_time"),
+  deliveryNoteNumber: text("delivery_note_number"),
+  receivedHt: money("received_ht"),
+  receptionComment: text("reception_comment"),
+  receivedBy: uuid("received_by").references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelReason: text("cancel_reason"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("purchase_orders_est_idx").on(t.organizationId, t.establishmentId, t.status),
+  uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
+  check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
+  check("purchase_orders_time_ck", sql`${t.receivedTime} IS NULL OR ${t.receivedTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+]);
+
+export const purchaseOrderLines = pgTable("purchase_order_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  /** Colis commandés (si le produit a un conditionnement) ; la quantité est toujours en unité de stock. */
+  packs: numeric("packs", { precision: 19, scale: 4 }),
+  packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  packLabel: text("pack_label"),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }).notNull(),
+  lineHt: money("line_ht").notNull(),
+  receivedQuantity: numeric("received_quantity", { precision: 19, scale: 4 }),
+  receivedUnitPriceHt: numeric("received_unit_price_ht", { precision: 19, scale: 6 }),
+  receivedLineHt: money("received_line_ht"),
+  receptionNote: text("reception_note"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("purchase_order_lines_order_idx").on(t.orderId),
+  uniqueIndex("purchase_order_lines_item_uq").on(t.orderId, t.itemId),
+  check("purchase_order_lines_qty_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0 AND (${t.receivedQuantity} IS NULL OR ${t.receivedQuantity} >= 0)`),
 ]);

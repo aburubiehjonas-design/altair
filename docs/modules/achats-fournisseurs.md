@@ -4,6 +4,7 @@
 - `/fournisseurs` : liste (archivés masqués par défaut), création ; `/fournisseurs/[id]` : fiche modifiable, archivage, pièces du fournisseur.
 - `/achats` : synthèse de la période (achats HT, alimentaires, boissons, nombre de pièces), par fournisseur et catégorie, liste des pièces.
 - `/achats/factures/nouvelle` : saisie d'une facture ou d'un avoir ; `/achats/factures/[id]` : détail, écart avec le TTC imprimé, annulation.
+- `/achats/commandes` : bons de commande (brouillon, envoyée, confirmée, réceptionnée, annulée), retards ; `/achats/commandes/[id]` : préparation avec quantités proposées, suivi, réception, lien « Saisir la facture » ; `/achats/commandes/[id]/bon` : bon imprimable (v0.8.0, FINANCIAL_RULES §12).
 - `/achats/prix` et `/achats/prix/[itemId]` : historique des prix unitaires HT.
 
 ## Règles

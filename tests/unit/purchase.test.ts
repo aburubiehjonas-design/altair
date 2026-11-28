@@ -55,3 +55,21 @@ describe("Variation de prix et échéance", () => {
     expect(formatQuantity("2.5000")).toBe("2,5");
   });
 });
+
+describe("Frais de livraison et colis", () => {
+  it("fixe, pourcentage, paliers (seuil inclus), refus de paliers non croissants", async () => {
+    const { deliveryFee, packsFor, Money, D } = await import("@/lib/finance");
+    expect(deliveryFee({ mode: "none" }, Money.of("10")).toFixed()).toBe("0.00");
+    expect(deliveryFee({ mode: "fixed", fixed: "15" }, Money.of("10")).toFixed()).toBe("15.00");
+    expect(deliveryFee({ mode: "percent", percent: "0.035" }, Money.of("199.99")).toFixed()).toBe("7.00"); // 6,99965
+    const tiers = [{ from: "0", fee: "25" }, { from: "150", fee: "10" }, { from: "300", fee: "0" }];
+    expect(deliveryFee({ mode: "tiers", tiers }, Money.of("149.99")).toFixed()).toBe("25.00");
+    expect(deliveryFee({ mode: "tiers", tiers }, Money.of("150")).toFixed()).toBe("10.00");
+    expect(deliveryFee({ mode: "tiers", tiers }, Money.of("300")).toFixed()).toBe("0.00");
+    expect(deliveryFee({ mode: "tiers", tiers: [{ from: "50", fee: "5" }] }, Money.of("20")).toFixed()).toBe("0.00");
+    expect(() => deliveryFee({ mode: "tiers", tiers: [{ from: "100", fee: "5" }, { from: "100", fee: "2" }] }, Money.of("1"))).toThrow(/supérieur/);
+    expect(packsFor(new D("13"), new D("6")).toString()).toBe("3");
+    expect(packsFor(new D("12"), new D("6")).toString()).toBe("2");
+    expect(packsFor(new D("2.5"), null).toString()).toBe("2.5");
+  });
+});

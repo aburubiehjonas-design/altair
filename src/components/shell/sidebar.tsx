@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Circle, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
+import { CURRENT_RELEASE } from "@/lib/releases";
+import { WhatsNewLink } from "./whats-new";
 
 const GROUPS: ModuleDef["group"][] = ["Pilotage", "Finance", "Opérations", "Équipe", "Clients", "Croissance", "Système"];
 
@@ -16,6 +18,7 @@ export function Sidebar({ activePath }: { activePath: string }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
+      <div className="border-b border-border px-3 pb-2"><WhatsNewLink version={CURRENT_RELEASE.version} active={activePath.startsWith("/nouveautes")} /></div>
       <div className="flex-1 overflow-y-auto px-3 pb-6">
         {GROUPS.map((g) => (
           <div key={g} className="mt-4">

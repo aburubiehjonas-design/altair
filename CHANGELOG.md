@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.8.0] — 28/11/2026 — Lot 3 bis, étape 2 : commandes fournisseurs et réceptions
+### Ajouté
+- **Conditions fournisseur** (`/fournisseurs/[id]`) : minimum de commande HT, heure limite, délai de livraison, frais de port fixes, en pourcentage ou par paliers (seuil inclus).
+- **Bons de commande** (`/achats/commandes`) : brouillon par fournisseur et établissement, quantités proposées d'après le stock, le minimum et la cible (en colis si le produit a un conditionnement, arrondi au colis supérieur), filtre, ajout d'un autre produit, frais de port et minimum calculés en direct. Validation avec numéro `BC-AAAA-NNNN`, confirmation, annulation avec motif, suppression d'un brouillon.
+- Bon imprimable (`/achats/commandes/[id]/bon`, impression ou PDF) et e-mail prérempli (`mailto:`) : ALTAIR n'envoie rien lui-même.
+- **Réception** : quantités et prix livrés, n° de bon de livraison, heure, commentaire par ligne, écarts surlignés. Le stock augmente à la date de réception ; le prix de réception devient le dernier prix connu s'il est plus récent que la dernière facture.
+- Facture préremplie depuis une commande réceptionnée (`/achats/factures/nouvelle?commande=`), une seule facture par commande. Une facture liée à une commande ne recompte pas les quantités dans le stock.
+- Commandes en retard signalées (date souhaitée dépassée et non réceptionnées).
+- **Page « Nouveautés »** (`/nouveautes`, lien en haut du menu avec pastille tant que la dernière version n'a pas été vue) : notes de version en langage simple (`src/lib/releases.ts`). Un test bloque toute version de `package.json` sans note.
+- Migration `0006_purchase_orders` (2 tables, triggers : commande figée une fois envoyée, réceptionnée ou annulée).
+### Tests
+- 131 tests unitaires et d'intégration, 17 scénarios e2e.
+
 ## [0.7.0] — 28/11/2026 — Lot 3 bis, étape 1 : produits, stock en continu et pertes
 ### Ajouté
 - **Stock** (`/stocks`) : liste des produits avec stock en continu (dernier inventaire validé + achats nets − pertes), minimum, cible, quantité à commander, dernier prix, valeur, état (rupture, sous le minimum). Filtres : recherche, famille, zone, alertes, produits sans mouvement depuis 90 jours. Export CSV (Excel).

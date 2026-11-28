@@ -3,6 +3,7 @@ import { LogOut, Menu, ShieldAlert, UserRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { CURRENT_RELEASE } from "@/lib/releases";
 import { ActiveSidebar } from "./active-sidebar";
 import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
@@ -12,23 +13,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
-      <aside className="fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
+      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
         <ActiveSidebar />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
         {s.org.isDemo && (
-          <div role="status" className="border-b border-demo/40 bg-demo/10 px-4 py-2 text-center text-xs font-medium text-demo">
+          <div role="status" className="print:hidden border-b border-demo/40 bg-demo/10 px-4 py-2 text-center text-xs font-medium text-demo">
             ENVIRONNEMENT DE DÉMONSTRATION — toutes les données de cette organisation sont fictives et isolées des données réelles.
           </div>
         )}
         {!s.org.isDemo && !s.user.mfaEnabled && (
-          <div role="status" className="flex items-center justify-center gap-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-center text-xs font-medium text-warning">
+          <div role="status" className="print:hidden flex items-center justify-center gap-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-center text-xs font-medium text-warning">
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
             <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>
           </div>
         )}
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur lg:px-8">
+        <header className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur lg:px-8">
           <label htmlFor="nav-toggle" className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-2 lg:hidden" aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></label>
           <form action={switchOrganizationAction} className="flex items-center gap-2">
             <label htmlFor="org" className="sr-only">Organisation</label>
@@ -52,7 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
-        <footer className="px-4 pb-6 text-[11px] text-muted lg:px-8">ALTAIR v0.7 · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
+        <footer className="print:hidden px-4 pb-6 text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
     </div>
   );

@@ -1,0 +1,279 @@
+/**
+ * Bons de commande fournisseurs et réceptions (lot 3 bis, étape 2).
+ * Cycle : brouillon → envoyée → confirmée (facultatif) → reçue, ou annulée. Reçue ou annulée = figée (triggers).
+ * Aucun envoi automatique au fournisseur : ALTAIR prépare le bon (impression, e-mail prérempli) que l'utilisateur envoie lui-même.
+ */
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, Money, deliveryFee, packsFor, type DeliveryFeeMode } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { stockLevels } from "./products";
+
+export class OrderError extends Error {}
+export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = { draft: "Brouillon", sent: "Envoyée", confirmed: "Confirmée", received: "Reçue", cancelled: "Annulée" };
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const num = (label: string, scale: number) => z.string().trim().transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+  .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
+
+type Supplier = typeof schema.suppliers.$inferSelect;
+export const feeRule = (s: Supplier) => ({ mode: s.deliveryFeeMode as DeliveryFeeMode, fixed: s.deliveryFeeFixed, percent: s.deliveryFeePercent, tiers: s.deliveryFeeTiers });
+
+async function loadOrder(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) return null;
+  const [o] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+  if (!o) return null;
+  await requireEstablishment(ctx, o.establishmentId, dbx);
+  return o;
+}
+async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: OrderStatus[]) {
+  const o = await loadOrder(ctx, id, dbx);
+  if (!o) throw new OrderError("Bon de commande introuvable.");
+  if (!allowed.includes(o.status as OrderStatus)) throw new OrderError(`Action impossible : commande ${ORDER_STATUS_LABELS[o.status as OrderStatus].toLowerCase()}.`);
+  return o;
+}
+
+export async function createOrder(ctx: AccessContext, input: { establishmentId: string; supplierId: string; expectedDate: string; comment?: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), supplierId: z.string().uuid("Fournisseur obligatoire"), expectedDate: isoDate, comment: z.string().trim().max(1000).optional().transform((v) => v || null) }).parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const [sup] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)));
+  if (!sup) throw new OrderError("Fournisseur introuvable.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.purchaseOrders).values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.create", entityType: "purchase_order", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export const orderLinesSchema = z.object({
+  expectedDate: isoDate,
+  comment: z.string().trim().max(1000).optional().nullable().transform((v) => v || null),
+  lines: z.array(z.object({
+    itemId: z.string().uuid("Produit invalide"),
+    /** Colis si le produit a un conditionnement, sinon quantité en unité de stock. */
+    amount: num("Quantité", 4),
+    unitPriceHt: num("Prix unitaire HT", 6),
+  })).max(300, "300 lignes au maximum"),
+});
+export type OrderLinesInput = z.input<typeof orderLinesSchema>;
+
+/** Enregistre le brouillon : remplace toutes les lignes (quantité 0 = ligne retirée) et recalcule les montants. */
+export async function saveOrderDraft(ctx: AccessContext, id: string, input: OrderLinesInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  const data = orderLinesSchema.parse(input);
+  const kept = data.lines.filter((l) => new D(l.amount).gt(0));
+  if (new Set(kept.map((l) => l.itemId)).size !== kept.length) throw new OrderError("Un produit apparaît deux fois.");
+  const items = kept.length ? await dbx.select().from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, kept.map((l) => l.itemId)))) : [];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const lines = kept.map((l, i) => {
+    const it = byId.get(l.itemId);
+    if (!it) throw new OrderError(`Ligne ${i + 1} : produit inconnu.`);
+    const packSize = it.packSize ? new D(it.packSize) : null;
+    const quantity = packSize ? new D(l.amount).times(packSize) : new D(l.amount);
+    const lineHt = Money.of(quantity.times(l.unitPriceHt)).round();
+    return {
+      organizationId: ctx.organizationId, orderId: id, position: i + 1, itemId: it.id, packs: packSize ? new D(l.amount).toFixed(4) : null,
+      packSize: it.packSize, packLabel: packSize ? it.packLabel ?? "colis" : null, quantity: quantity.toFixed(4), unitPriceHt: new D(l.unitPriceHt).toFixed(6), lineHt: lineHt.toFixed(),
+    };
+  });
+  const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+  const linesHt = Money.sum(lines.map((l) => Money.of(l.lineHt)));
+  const fee = lines.length ? deliveryFee(feeRule(sup!), linesHt) : Money.zero();
+  await dbx.transaction(async (tx) => {
+    await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+    if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
+    await tx.update(schema.purchaseOrders).set({ expectedDate: data.expectedDate, comment: data.comment, linesHt: linesHt.toFixed(), deliveryFeeHt: fee.toFixed(), totalHt: linesHt.add(fee).toFixed(), updatedAt: new Date() })
+      .where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.save", entityType: "purchase_order", entityId: id, after: { lines: lines.length, totalHt: linesHt.add(fee).toFixed() } });
+  });
+  return { lines: lines.length, linesHt, fee };
+}
+
+/** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
+export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  const [{ n }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id)) as [{ n: number }];
+  if (!n) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
+  const year = today().slice(0, 4);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [{ max }] = await dbx.select({ max: sql<number>`coalesce(max(substring(${schema.purchaseOrders.number} from 9)::int), 0)` }).from(schema.purchaseOrders)
+      .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), sql`${schema.purchaseOrders.number} like ${`BC-${year}-%`}`)) as [{ max: number }];
+    const number = `BC-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
+    try {
+      await dbx.transaction(async (tx) => {
+        await tx.update(schema.purchaseOrders).set({ status: "sent", number, orderedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.send", entityType: "purchase_order", entityId: id, before: { status: o.status }, after: { status: "sent", number } });
+      });
+      return number;
+    } catch (e) {
+      if (!/purchase_orders_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw e;
+    }
+  }
+  throw new OrderError("Numérotation impossible, réessayez.");
+}
+
+export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  await mustLoad(ctx, id, dbx, ["sent"]);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.purchaseOrders).set({ status: "confirmed", confirmedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.confirm", entityType: "purchase_order", entityId: id });
+  });
+}
+
+export async function cancelOrder(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);
+  const why = reason.trim();
+  if (why.length < 3) throw new OrderError("Indiquez le motif de l'annulation.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.purchaseOrders).set({ status: "cancelled", cancelledAt: new Date(), cancelReason: why.slice(0, 300), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cancel", entityType: "purchase_order", entityId: id, before: { status: o.status }, after: { reason: why } });
+  });
+}
+
+export const receptionSchema = z.object({
+  receivedDate: isoDate,
+  receivedTime: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure au format HH:MM"),
+  deliveryNoteNumber: z.string().trim().max(60).optional().nullable().transform((v) => v || null),
+  comment: z.string().trim().max(1000).optional().nullable().transform((v) => v || null),
+  lines: z.array(z.object({ lineId: z.string().uuid(), receivedQuantity: num("Quantité reçue", 4), receivedUnitPriceHt: num("Prix reçu", 6), note: z.string().trim().max(200).optional().nullable().transform((v) => v || null) })),
+});
+export type ReceptionInput = z.input<typeof receptionSchema>;
+
+/** Réception : quantités et prix réellement livrés (0 = manquant). La commande est ensuite figée et entre dans le stock. */
+export async function receiveOrder(ctx: AccessContext, id: string, input: ReceptionInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
+  const data = receptionSchema.parse(input);
+  if (data.receivedDate > today()) throw new OrderError("La date de réception ne peut pas être dans le futur.");
+  const lines = await dbx.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+  const given = new Map(data.lines.map((l) => [l.lineId, l]));
+  if (lines.some((l) => !given.has(l.id)) || data.lines.length !== lines.length) throw new OrderError("Renseignez chaque ligne de la commande.");
+  let total = Money.zero();
+  await dbx.transaction(async (tx) => {
+    for (const l of lines) {
+      const g = given.get(l.id)!;
+      const ht = Money.of(new D(g.receivedQuantity).times(g.receivedUnitPriceHt)).round();
+      total = total.add(ht);
+      await tx.update(schema.purchaseOrderLines).set({ receivedQuantity: new D(g.receivedQuantity).toFixed(4), receivedUnitPriceHt: new D(g.receivedUnitPriceHt).toFixed(6), receivedLineHt: ht.toFixed(), receptionNote: g.note })
+        .where(eq(schema.purchaseOrderLines.id, l.id));
+    }
+    await tx.update(schema.purchaseOrders).set({ status: "received", receivedDate: data.receivedDate, receivedTime: data.receivedTime, deliveryNoteNumber: data.deliveryNoteNumber, receptionComment: data.comment, receivedHt: total.toFixed(), receivedBy: ctx.userId, updatedAt: new Date() })
+      .where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status: o.status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber } });
+  });
+  return total;
+}
+
+export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  await dbx.transaction(async (tx) => {
+    await tx.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.delete_draft", entityType: "purchase_order", entityId: id, before: o });
+  });
+}
+
+/* ───────────── Lecture ───────────── */
+
+export async function listOrders(ctx: AccessContext, establishmentIds: string[], opts: { status?: string; supplierId?: string } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!establishmentIds.length) return [];
+  const t = today();
+  const rows = await dbx.select({ order: schema.purchaseOrders, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, invoiceId: schema.purchaseInvoices.id })
+    .from(schema.purchaseOrders)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseOrders.establishmentId))
+    .leftJoin(schema.purchaseInvoices, and(eq(schema.purchaseInvoices.purchaseOrderId, schema.purchaseOrders.id), isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice")))
+    .where(and(
+      eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+      opts.status === "ouvertes" ? inArray(schema.purchaseOrders.status, ["draft", "sent", "confirmed"]) : opts.status ? eq(schema.purchaseOrders.status, opts.status) : undefined,
+      opts.supplierId && isUuid(opts.supplierId) ? eq(schema.purchaseOrders.supplierId, opts.supplierId) : undefined,
+    ))
+    .orderBy(sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`, desc(schema.purchaseOrders.expectedDate), desc(schema.purchaseOrders.createdAt));
+  return rows.map((r) => ({ ...r, late: (r.order.status === "sent" || r.order.status === "confirmed") && r.order.expectedDate < t, daysLate: Math.max(0, Math.round((Date.parse(t) - Date.parse(r.order.expectedDate)) / 86_400_000)) }));
+}
+
+export async function getOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const o = await loadOrder(ctx, id, dbx);
+  if (!o) return null;
+  const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, o.establishmentId));
+  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category, supplierRef: schema.purchaseItems.supplierRef })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(eq(schema.purchaseOrderLines.orderId, id)).orderBy(asc(schema.purchaseOrderLines.position));
+  const [invoice] = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
+    .where(and(eq(schema.purchaseInvoices.purchaseOrderId, id), isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice")));
+  const belowMinimum = sup!.minOrderHt && o.status === "draft" ? Money.of(o.linesHt).amount.lt(sup!.minOrderHt) : false;
+  return { order: o, supplier: sup!, establishmentName: est?.name ?? "", lines, invoice: invoice ?? null, belowMinimum, late: (o.status === "sent" || o.status === "confirmed") && o.expectedDate < today() };
+}
+
+/**
+ * Produits proposés pour une commande : ceux dont ce fournisseur est le fournisseur habituel ou déjà acheté chez lui,
+ * avec stock, quantité en cours de livraison (autres commandes ouvertes) et quantité recommandée (stock cible − stock − en cours, en colis).
+ */
+export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, orderId, dbx, ["draft"]);
+  const bought = await dbx.selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId }).from(schema.purchaseInvoiceLines)
+    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.supplierId, o.supplierId), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`));
+  const boughtIds = new Set(bought.map((b) => b.itemId!));
+  const levels = await stockLevels(ctx, o.establishmentId, {}, dbx);
+  const open = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, quantity: schema.purchaseOrderLines.quantity })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, o.establishmentId), inArray(schema.purchaseOrders.status, ["sent", "confirmed"]), ne(schema.purchaseOrders.id, orderId)));
+  const incoming = new Map<string, D>();
+  for (const r of open) incoming.set(r.itemId, (incoming.get(r.itemId) ?? new D(0)).plus(r.quantity));
+  return levels
+    .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id))
+    .map((r) => {
+      const inc = incoming.get(r.item.id) ?? new D(0);
+      const packSize = r.item.packSize ? new D(r.item.packSize) : null;
+      const need = r.quantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.quantity).minus(inc), 0) : null;
+      return {
+        itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: r.item.packLabel, packSize,
+        stock: r.quantity, incoming: inc, status: r.status, price: r.price,
+        /** Recommandation en colis (ou en unité de stock sans conditionnement). */
+        suggested: need && need.gt(0) ? packsFor(need, packSize) : null,
+      };
+    });
+}
+
+/** Produits de l'organisation qui ne sont pas dans le catalogue du fournisseur (ajout manuel à une commande). */
+export async function otherOrderableItems(ctx: AccessContext, exclude: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  return dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, packSize: schema.purchaseItems.packSize, packLabel: schema.purchaseItems.packLabel, catalogPriceHt: schema.purchaseItems.catalogPriceHt })
+    .from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt), exclude.length ? sql`${schema.purchaseItems.id} NOT IN (${sql.join(exclude.map((e) => sql`${e}`), sql`, `)})` : undefined))
+    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+}
+
+/** Commandes en retard de réception (accueil, alertes). */
+export async function lateOrders(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  return (await listOrders(ctx, establishmentIds, { status: "ouvertes" }, dbx)).filter((r) => r.late);
+}
+
+/** Texte du bon pour un e-mail prérempli (mailto) : l'utilisateur l'envoie depuis sa messagerie. */
+export function orderEmailText(o: NonNullable<Awaited<ReturnType<typeof getOrder>>>, orgName: string): { subject: string; body: string } {
+  const fmt = (v: string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
+  const lines = o.lines.map((l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${l.line.packs ? `${fmt(l.line.packs)} ${l.line.packLabel ?? "colis"} de ${fmt(l.line.packSize!)} ${l.unit}` : `${fmt(l.line.quantity)} ${l.unit}`}`);
+  const date = o.order.expectedDate.split("-").reverse().join("/");
+  return {
+    subject: `Commande ${o.order.number ?? ""} — ${orgName} — livraison le ${date}`.replace(/\s+/g, " "),
+    body: [`Bonjour,`, ``, `Merci de bien vouloir nous livrer le ${date} à ${o.establishmentName} :`, ``, ...lines, ``, o.order.comment ? `Commentaire : ${o.order.comment}` : "", `Montant estimé : ${Money.of(o.order.totalHt).toFixed().replace(".", ",")} € HT.`, ``, `Cordialement,`].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n"),
+  };
+}
+

@@ -23,8 +23,12 @@ function toError(e: unknown, scope: string): ActionState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
 
-const SUPPLIER_FIELDS = ["name", "siret", "vatNumber", "contactName", "email", "phone", "addressLine", "postalCode", "city", "paymentTermsDays", "defaultCategory", "notes"] as const;
-const supplierValues = (f: FormData) => Object.fromEntries(SUPPLIER_FIELDS.map((k) => [k, String(f.get(k) ?? "")]));
+const SUPPLIER_FIELDS = ["name", "siret", "vatNumber", "contactName", "email", "phone", "addressLine", "postalCode", "city", "paymentTermsDays", "defaultCategory", "notes",
+  "minOrderHt", "orderCutoff", "leadTimeDays", "deliveryFeeMode", "deliveryFeeFixed", "deliveryFeePercent"] as const;
+const supplierValues = (f: FormData) => {
+  const from = f.getAll("tierFrom").map(String), fee = f.getAll("tierFee").map(String);
+  return { ...Object.fromEntries(SUPPLIER_FIELDS.map((k) => [k, String(f.get(k) ?? "")])), deliveryFeeTiers: from.map((v, i) => ({ from: v, fee: fee[i] ?? "" })) };
+};
 
 export async function createSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("purchases.manage");

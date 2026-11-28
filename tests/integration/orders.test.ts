@@ -1,0 +1,128 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createInvoice, createSupplier, getSupplier, updateSupplier } from "@/lib/services/purchases";
+import { createInventory, saveInventoryCounts, validateInventory, lastPrices } from "@/lib/services/stock";
+import { createProduct, saveStockSettings, stockLevels, productMovements } from "@/lib/services/products";
+import {
+  cancelOrder, confirmOrder, createOrder, deleteDraftOrder, getOrder, lateOrders, listOrders, orderCatalog, orderEmailText, receiveOrder, saveOrderDraft, sendOrder,
+} from "@/lib/services/orders";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, est2: string, sup: string, other: string, lait: string, oeufs: string, sel: string;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Commande");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Commande SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Commande Paris" })).id;
+  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Commande Lyon" })).id;
+  sup = (await createSupplier(A.ctx, { name: "Crèmerie Martin", email: "commandes@exemple.fr", minOrderHt: "100", orderCutoff: "12:00", deliveryFeeMode: "tiers", deliveryFeeTiers: [{ from: "0", fee: "15" }, { from: "150", fee: "0" }] })).id;
+  other = (await createSupplier(A.ctx, { name: "Épicerie Fine" })).id;
+  lait = (await createProduct(A.ctx, { name: "Lait entier", unit: "L", category: "food", packLabel: "Pack", packSize: "6", defaultSupplierId: sup, catalogPriceHt: "1,10" })).id;
+  oeufs = (await createProduct(A.ctx, { name: "Œufs", unit: "pièce", category: "food", defaultSupplierId: sup, catalogPriceHt: "0,25" })).id;
+  sel = (await createProduct(A.ctx, { name: "Sel fin", unit: "kg", category: "food", defaultSupplierId: other, catalogPriceHt: "0,80" })).id;
+  await db.update(schema.purchaseItems).set({ catalogPriceDate: "2026-10-01" }).where(eq(schema.purchaseItems.organizationId, A.ctx.organizationId)); // prix catalogue antérieur à l'inventaire
+  const inv = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-01" })).id;
+  await saveInventoryCounts(A.ctx, inv, [{ itemId: lait, quantity: "4" }, { itemId: oeufs, quantity: "30" }]);
+  await validateInventory(A.ctx, inv);
+  await saveStockSettings(A.ctx, est, [{ itemId: lait, minStock: "6", targetStock: "24" }, { itemId: oeufs, minStock: "60", targetStock: "120" }]);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Fournisseur : conditions de commande", () => {
+  it("valide l'heure limite, les paliers et le pourcentage", async () => {
+    const s = (await getSupplier(A.ctx, sup))!;
+    expect([s.minOrderHt, s.orderCutoff, s.deliveryFeeMode, s.deliveryFeeTiers]).toEqual(["100.0000", "12:00", "tiers", [{ from: "0", fee: "15" }, { from: "150", fee: "0" }]]);
+    await expect(updateSupplier(A.ctx, other, { name: "Épicerie Fine", orderCutoff: "25:00" })).rejects.toThrow();
+    await expect(updateSupplier(A.ctx, other, { name: "Épicerie Fine", deliveryFeeMode: "tiers", deliveryFeeTiers: [{ from: "100", fee: "5" }, { from: "50", fee: "2" }] })).rejects.toThrow();
+    await updateSupplier(A.ctx, other, { name: "Épicerie Fine", deliveryFeeMode: "percent", deliveryFeePercent: "3,5" });
+    expect((await getSupplier(A.ctx, other))!.deliveryFeePercent).toBe("0.0350");
+  });
+});
+
+describe("Bon de commande", () => {
+  let po: string;
+  it("catalogue et recommandations : stock cible − stock − en cours, arrondi au colis", async () => {
+    po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).id;
+    const cat = await orderCatalog(A.ctx, po);
+    expect(cat.map((c) => c.name).sort()).toEqual(["Lait entier", "Œufs"]); // pas le sel (autre fournisseur)
+    const laitRow = cat.find((c) => c.itemId === lait)!;
+    expect(laitRow.suggested!.toString()).toBe("4"); // (24 − 4) / 6 = 3,33 → 4 packs
+    expect(cat.find((c) => c.itemId === oeufs)!.suggested!.toString()).toBe("90");
+    expect(laitRow.price!.source).toBe("catalogue");
+  });
+
+  it("brouillon : montants, colis convertis, frais par paliers, minimum ; envoi numéroté ; e-mail prérempli", async () => {
+    const r = await saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", comment: "Livrer avant 10 h", lines: [{ itemId: lait, amount: "4", unitPriceHt: "1,10" }, { itemId: oeufs, amount: "90", unitPriceHt: "0.25" }, { itemId: sel, amount: "0", unitPriceHt: "1" }] });
+    expect([r.lines, r.linesHt.toFixed(), r.fee.toFixed()]).toEqual([2, "48.90", "15.00"]); // 24 L × 1,10 = 26,40 + 22,50
+    const o = (await getOrder(A.ctx, po))!;
+    expect(o.lines[0]!.line.quantity).toBe("24.0000");
+    expect(o.lines[0]!.line.packs).toBe("4.0000");
+    expect(o.order.totalHt).toBe("63.9000");
+    expect(o.belowMinimum).toBe(true);
+    await expect(saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [{ itemId: lait, amount: "1", unitPriceHt: "1" }, { itemId: lait, amount: "2", unitPriceHt: "1" }] })).rejects.toThrow(/deux fois/);
+    const n = await sendOrder(A.ctx, po);
+    expect(n).toMatch(/^BC-\d{4}-0001$/);
+    await expect(saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [] })).rejects.toThrow(/envoyée/);
+    const mail = orderEmailText((await getOrder(A.ctx, po))!, "Le Bistrot");
+    expect(mail.subject).toContain(n);
+    expect(mail.body).toContain("Lait entier : 4 Pack de 6 L");
+    const empty = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-21" })).id;
+    await expect(sendOrder(A.ctx, empty)).rejects.toThrow(/au moins un produit/);
+    await deleteDraftOrder(A.ctx, empty);
+    const second = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-21" })).id;
+    expect((await orderCatalog(A.ctx, second)).find((c) => c.itemId === lait)!.incoming.toString()).toBe("24"); // en cours de livraison
+    await saveOrderDraft(A.ctx, second, { expectedDate: "2026-11-21", lines: [{ itemId: oeufs, amount: "30", unitPriceHt: "0.25" }] });
+    expect(await sendOrder(A.ctx, second)).toMatch(/-0002$/);
+    await cancelOrder(A.ctx, second, "Doublon");
+    await expect(cancelOrder(A.ctx, second, "Encore")).rejects.toThrow();
+  });
+
+  it("en retard, confirmation, réception partielle : stock, prix et facture liée sans double comptage", async () => {
+    expect((await lateOrders(A.ctx, [est])).map((r) => r.order.id)).toEqual([po]);
+    await confirmOrder(A.ctx, po);
+    const o = (await getOrder(A.ctx, po))!;
+    const [l1, l2] = o.lines;
+    await expect(receiveOrder(A.ctx, po, { receivedDate: "2026-11-21", lines: [{ lineId: l1!.line.id, receivedQuantity: "24", receivedUnitPriceHt: "1.10" }] })).rejects.toThrow(/chaque ligne/);
+    const total = await receiveOrder(A.ctx, po, { receivedDate: "2026-11-21", receivedTime: "08:45", deliveryNoteNumber: "BL-778", lines: [
+      { lineId: l1!.line.id, receivedQuantity: "18", receivedUnitPriceHt: "1.15", note: "1 pack manquant" }, { lineId: l2!.line.id, receivedQuantity: "90", receivedUnitPriceHt: "0.25" }] });
+    expect(total.toFixed()).toBe("43.20"); // 18 × 1,15 = 20,70 + 22,50
+    await expect(db.update(schema.purchaseOrderLines).set({ receivedQuantity: "99" }).where(eq(schema.purchaseOrderLines.id, l1!.line.id))).rejects.toThrow();
+    await expect(cancelOrder(A.ctx, po, "trop tard")).rejects.toThrow(/reçue/);
+    const lvl = async () => (await stockLevels(A.ctx, est, { asOf: "2026-11-30" })).find((r) => r.item.id === lait)!;
+    expect((await lvl()).quantity!.toString()).toBe("22"); // 4 + 18
+    expect((await lvl()).price!.source).toBe("reception");
+    expect((await lvl()).price!.price).toBe("1.150000");
+    // Facture issue de la réception : pas de double comptage du stock.
+    await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "FM-1", invoiceDate: "2026-11-22", purchaseOrderId: po,
+      lines: [{ label: "Lait entier", category: "food", quantity: "18", unit: "L", unitPriceHt: "1.15", vatRate: "5,5", trackPrice: true }] });
+    expect((await lvl()).quantity!.toString()).toBe("22");
+    expect((await lvl()).price!.source).toBe("facture");
+    await expect(createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "FM-2", invoiceDate: "2026-11-22", purchaseOrderId: po,
+      lines: [{ label: "Lait entier", category: "food", quantity: "1", unit: "L", unitPriceHt: "1", vatRate: "5,5", trackPrice: true }] })).rejects.toThrow(/déjà une facture/);
+    await expect(createInvoice(A.ctx, { establishmentId: est2, supplierId: sup, invoiceNumber: "FM-3", invoiceDate: "2026-11-22", purchaseOrderId: po,
+      lines: [{ label: "X", category: "food", quantity: "1", unit: "L", unitPriceHt: "1", vatRate: "5,5", trackPrice: false }] })).rejects.toThrow(/même fournisseur/);
+    expect((await getOrder(A.ctx, po))!.invoice?.number).toBe("FM-1");
+    const moves = await productMovements(A.ctx, lait, [est]);
+    expect(moves.map((m) => m.kind)).toEqual(["reception", "inventaire"]);
+    expect((await lastPrices(A.ctx, [est], "2026-11-21", [lait])).get(lait)!.source).toBe("reception");
+  });
+
+  it("liste, périmètre, isolation et permissions", async () => {
+    expect((await listOrders(A.ctx, [est], { status: "received" })).map((r) => r.order.id)).toEqual([po]);
+    expect((await listOrders(A.ctx, [est], { status: "received" }))[0]!.invoiceId).not.toBeNull();
+    expect(await getOrder(B.ctx, po)).toBeNull();
+    await expect(createOrder(B.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).rejects.toThrow();
+    await expect(createOrder(A.ctx, { establishmentId: est, supplierId: (await createSupplier(B.ctx, { name: "Pirate" })).id, expectedDate: "2026-11-20" })).rejects.toThrow(/introuvable/);
+    const restricted: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [est2] };
+    await expect(getOrder(restricted, po)).rejects.toThrow();
+    const viewer: AccessContext = { ...A.ctx, role: "viewer" };
+    expect(await getOrder(viewer, po)).not.toBeNull();
+    await expect(createOrder(viewer, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).rejects.toThrow(PermissionDeniedError);
+  });
+});

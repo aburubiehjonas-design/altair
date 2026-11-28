@@ -7,7 +7,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm"
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { EXPENSE_CATEGORY_CODES, Money, computePurchaseTotals, dueDateFrom, parseVatRate, priceChangePct, type Period } from "@/lib/finance";
+import { D, EXPENSE_CATEGORY_CODES, Money, assertFeeTiers, computePurchaseTotals, dueDateFrom, parseVatRate, priceChangePct, type Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -37,7 +37,26 @@ export const supplierSchema = z.object({
     .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 365), "Délai de paiement : nombre de jours entre 0 et 365"),
   defaultCategory: z.enum(EXPENSE_CATEGORY_CODES).default("food"),
   notes: optText(2000),
-});
+  minOrderHt: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Minimum de commande invalide (ex. 200)"),
+  orderCutoff: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite au format HH:MM"),
+  leadTimeDays: z.union([z.string(), z.number()]).optional().nullable()
+    .transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 60), "Délai de livraison : jours entre 0 et 60"),
+  deliveryFeeMode: z.enum(["none", "fixed", "tiers", "percent"]).default("none"),
+  deliveryFeeFixed: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Frais de livraison invalides"),
+  /** Pourcentage saisi en % (ex. 3,5) et stocké en fraction (0.035). */
+  deliveryFeePercent: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), "Pourcentage invalide (ex. 3,5)")
+    .transform((v) => (v === null ? null : new D(v).div(100).toFixed(4))),
+  deliveryFeeTiers: z.array(z.object({ from: z.string(), fee: z.string() })).optional().nullable()
+    .transform((ts) => (ts ?? []).map((t) => ({ from: t.from.replace(/[\s €]/g, "").replace(",", "."), fee: t.fee.replace(/[\s €]/g, "").replace(",", ".") })).filter((t) => t.from !== "" || t.fee !== ""))
+    .refine((ts) => ts.every((t) => /^\d{1,9}(\.\d{1,2})?$/.test(t.from) && /^\d{1,9}(\.\d{1,2})?$/.test(t.fee)), "Paliers : montants invalides")
+    .refine((ts) => { try { assertFeeTiers(ts); return true; } catch { return false; } }, "Paliers : chaque seuil doit être supérieur au précédent"),
+}).refine((v) => v.deliveryFeeMode !== "fixed" || v.deliveryFeeFixed !== null, { message: "Indiquez le montant fixe des frais de livraison", path: ["deliveryFeeFixed"] })
+  .refine((v) => v.deliveryFeeMode !== "percent" || v.deliveryFeePercent !== null, { message: "Indiquez le pourcentage des frais de livraison", path: ["deliveryFeePercent"] })
+  .refine((v) => v.deliveryFeeMode !== "tiers" || v.deliveryFeeTiers.length > 0, { message: "Ajoutez au moins un palier de frais", path: ["deliveryFeeTiers"] });
 
 function uniqueViolation(e: unknown): boolean {
   const s = e instanceof Error ? e.message + String((e as { cause?: unknown }).cause ?? "") : String(e);
@@ -127,6 +146,8 @@ export const invoiceSchema = z.object({
   printedTtc: z.string().optional().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,13}(\.\d{1,2})?$/.test(v), "TTC imprimé invalide (ex. 1 250,40)"),
   notes: optText(2000),
+  /** Bon de commande reçu dont la facture est issue (facultatif). */
+  purchaseOrderId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().uuid().safeParse(v).success, "Commande invalide"),
   lines: z.array(lineSchema).min(1, "Ajoutez au moins une ligne").max(200, "200 lignes au maximum"),
 }).refine((v) => v.dueDate === null || v.dueDate >= v.invoiceDate, { message: "L'échéance ne peut pas précéder la date de facture", path: ["dueDate"] });
 
@@ -152,6 +173,12 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const supplier = await getSupplier(ctx, data.supplierId, dbx);
   if (!supplier) throw new PurchaseError("Fournisseur introuvable.");
+  if (data.purchaseOrderId) {
+    const [po] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, data.purchaseOrderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+    if (!po || po.status !== "received") throw new PurchaseError("La commande liée doit être réceptionnée.");
+    if (po.establishmentId !== data.establishmentId || po.supplierId !== data.supplierId) throw new PurchaseError("La facture doit avoir le même fournisseur et le même établissement que la commande.");
+    if (data.kind !== "invoice") throw new PurchaseError("Seule une facture peut être liée à une commande.");
+  }
   const rates = data.lines.map((l) => parseVatRate(l.vatRate));
   const totals = computePurchaseTotals(data.lines.map((l, i) => ({ quantity: l.quantity, unitPriceHt: l.unitPriceHt, vatRate: rates[i]!.toString() })));
   const dueDate = data.dueDate ?? dueDateFrom(data.invoiceDate, supplier.paymentTermsDays);
@@ -161,7 +188,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
         organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, kind: data.kind,
         invoiceNumber: data.invoiceNumber, invoiceDate: data.invoiceDate, dueDate,
         totalHt: totals.ht.toFixed(), totalVat: totals.vat.toFixed(), totalTtc: totals.ttc.toFixed(),
-        printedTtc: data.printedTtc, notes: data.notes, createdBy: ctx.userId,
+        printedTtc: data.printedTtc, notes: data.notes, createdBy: ctx.userId, purchaseOrderId: data.purchaseOrderId,
       }).returning();
       const lines = [];
       for (const [i, l] of data.lines.entries()) {
@@ -177,6 +204,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
       return inv!;
     });
   } catch (e) {
+    if (/purchase_invoices_order_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw new PurchaseError("Cette commande a déjà une facture enregistrée.");
     if (uniqueViolation(e)) throw new PurchaseError(`Ce fournisseur a déjà un${data.kind === "invoice" ? "e facture" : " avoir"} n° ${data.invoiceNumber} enregistré${data.kind === "invoice" ? "e" : ""}.`);
     throw e;
   }

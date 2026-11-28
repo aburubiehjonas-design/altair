@@ -18,3 +18,4 @@ Langue de travail avec le porteur du projet : **français**.
 
 ## Fin de session
 Mettre à jour ROADMAP.md, TASKS.md, CHANGELOG.md, KNOWN_ISSUES.md (et DECISIONS.md si décision technique).
+À chaque nouvelle version : `package.json`, `CHANGELOG.md` et une note en langage simple dans `src/lib/releases.ts` (page « Nouveautés » ; un test l'impose).
