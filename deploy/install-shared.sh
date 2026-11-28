@@ -77,9 +77,22 @@ systemctl mask docker.service docker.socket >/dev/null 2>&1 || true
 rm -f /var/run/docker.sock
 echo "Démon Docker système : désactivé (seul le Docker de l'utilisateur altair est utilisé)"
 
-# Ubuntu 24.04+ restreint les espaces de noms utilisateur : autorisation limitée au seul binaire rootlesskit.
-if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ] && [ ! -f /etc/apparmor.d/usr.bin.rootlesskit ]; then
-  cat > /etc/apparmor.d/usr.bin.rootlesskit <<'EOT'
+# Ubuntu 24.04+ restreint les espaces de noms utilisateur. Ubuntu fournit déjà un profil AppArmor « rootlesskit »
+# (/etc/apparmor.d/rootlesskit) qui les autorise pour ce seul programme : on l'utilise tel quel.
+# Un second profil pour le même chemin crée un conflit d'attachement (exec refusé) : celui d'une version
+# précédente de ce script est donc retiré s'il existe.
+if [ -f /etc/apparmor.d/usr.bin.rootlesskit ] && grep -q 'local/usr.bin.rootlesskit' /etc/apparmor.d/usr.bin.rootlesskit; then
+  apparmor_parser -R /etc/apparmor.d/usr.bin.rootlesskit 2>/dev/null || true
+  rm -f /etc/apparmor.d/usr.bin.rootlesskit
+  echo "Profil AppArmor en double (version précédente du script) retiré."
+fi
+if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = 1 ]; then
+  UBU_PROFILE=$(grep -lE '^[[:space:]]*profile[[:space:]]+rootlesskit[[:space:]]+/usr/bin/rootlesskit' /etc/apparmor.d/* 2>/dev/null | head -1 || true)
+  if [ -n "$UBU_PROFILE" ]; then
+    apparmor_parser -r "$UBU_PROFILE"   # recharge ce seul profil, sans redémarrer AppArmor
+    echo "Profil AppArmor d'Ubuntu utilisé : $UBU_PROFILE"
+  else
+    cat > /etc/apparmor.d/usr.bin.rootlesskit <<'EOT'
 abi <abi/4.0>,
 include <tunables/global>
 
@@ -88,7 +101,8 @@ include <tunables/global>
   include if exists <local/usr.bin.rootlesskit>
 }
 EOT
-  apparmor_parser -r /etc/apparmor.d/usr.bin.rootlesskit   # charge ce seul profil, sans redémarrer AppArmor
+    apparmor_parser -r /etc/apparmor.d/usr.bin.rootlesskit
+  fi
 fi
 
 # ---------------------------------------------------------------- 2. Utilisateur altair et plafonds
@@ -116,13 +130,20 @@ log "3. Docker sans droits root (utilisateur altair)"
 as_altair bash -c 'install -d -m 700 ~/.config/docker && [ -f ~/.config/docker/daemon.json ] || cat > ~/.config/docker/daemon.json <<JSON
 { "ip": "127.0.0.1", "log-driver": "local", "log-opts": { "max-size": "10m", "max-file": "3" } }
 JSON'
+diag_rootless() {   # diagnostic en lecture seule, affiché uniquement en cas d'échec
+  echo "--- Diagnostic Docker sans root (lecture seule)"
+  ls -l /etc/apparmor.d/ | grep -i rootless || true
+  aa-status 2>/dev/null | grep -iE 'rootless' || true
+  dmesg 2>/dev/null | grep -iE 'apparmor.*(rootless|userns)' | tail -10 || true
+  as_altair journalctl --user -u docker --no-pager -n 30 2>&1 | tail -30 || true
+}
 if ! as_altair systemctl --user is-active --quiet docker; then
-  as_altair dockerd-rootless-setuptool.sh install
+  as_altair dockerd-rootless-setuptool.sh install || { diag_rootless; die "installation de Docker sans root en échec (diagnostic ci-dessus)"; }
 fi
 as_altair systemctl --user enable --now docker >/dev/null 2>&1
 grep -q DOCKER_HOST /home/altair/.profile 2>/dev/null || echo 'export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock' >> /home/altair/.profile
 as_altair env DOCKER_HOST="unix:///run/user/$UIDN/docker.sock" docker info --format 'Docker {{.ServerVersion}} — options : {{.SecurityOptions}}' \
-  | grep rootless || die "Docker sans root non opérationnel"
+  | grep rootless || { diag_rootless; die "Docker sans root non opérationnel"; }
 
 # ---------------------------------------------------------------- 4. Dossier, secrets générés sur place, clé de déploiement
 log "4. Dossier /opt/altair, fichier .env (généré ici, jamais affiché), clé de déploiement"

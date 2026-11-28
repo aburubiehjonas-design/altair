@@ -25,8 +25,7 @@ sur 8 vCPU / 24 Go. Dans ce plafond : application 1 vCPU / 1 Go, base 1 vCPU / 2
   `docker-ce-rootless-extras`, plus `uidmap`, `dbus-user-session`, `slirp4netns`. Démarrage bloqué pendant l'installation,
   puis `docker.service` et `docker.socket` désactivés et masqués.
 - `/etc/apt/keyrings/docker.asc` et `/etc/apt/sources.list.d/docker.list`.
-- `/etc/apparmor.d/usr.bin.rootlesskit` : autorise les espaces de noms utilisateur pour ce seul programme (exigence d'Ubuntu 24.04+),
-  chargé seul avec `apparmor_parser -r`, sans redémarrer AppArmor.
+- AppArmor : le profil `rootlesskit` fourni par Ubuntu est utilisé tel quel (rechargé seul avec `apparmor_parser -r`, sans redémarrer AppArmor) ; aucun profil ajouté sauf s'il manque.
 - `/etc/systemd/system/user@.service.d/delegate.conf` (délégation cgroup) et le plafond de `user-<uid>.slice`.
 - L'utilisateur `altair` (sans mot de passe, connexion par clé uniquement, option `restrict`), `/opt/altair`, sa crontab.
 - `/etc/nginx/sites-available/altair` et son lien dans `sites-enabled`, et le certificat Let's Encrypt de `altair.klencio.com`.
