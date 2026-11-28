@@ -115,7 +115,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   await shot(p, "07-administration");
-  await p.goto(BASE + "/modules/marketing");
+  await p.goto(BASE + "/modules/investissements");
   await p.getByText("Non commencé").waitFor();
 });
 
@@ -1183,6 +1183,39 @@ await step("rapports : rapport de gestion, PDF, export Excel, envoi automatique"
   await g.page.locator("[data-report-label]").waitFor();
   assert.equal(await g.page.getByRole("button", { name: "Programmer l'envoi" }).count(), 0, "gérant : pas d'envoi automatique");
   await g.ctx.close();
+});
+
+await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en démo, désabonnement", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/marketing/nouvelle");
+  assert.ok(Number((await p.locator('[data-segment-count="accord"]').innerText()).replace(/\D/g, "")) >= 1, "au moins un client d'accord");
+  await p.fill("#m-title", "Soirée jazz E2E");
+  await p.locator('input[name=segment][value="accord"]').check();
+  await p.fill("#m-subject", "{prénom}, soirée jazz jeudi");
+  await p.fill("#m-body", "Bonjour {prénom},\n\nSoirée jazz jeudi à 20 h. Réservez vite !");
+  await shot(p, "40-marketing-nouvelle");
+  await p.getByRole("button", { name: "Enregistrer et relire" }).click();
+  await p.waitForURL(/\/marketing\/[0-9a-f-]{36}$/);
+  await p.locator("[data-preview]", { hasText: "Bonjour Camille," }).waitFor();
+  await p.locator("[data-preview]", { hasText: "Pour ne plus en recevoir" }).waitFor();
+  await p.getByText("Organisation de démonstration : aucun e-mail n'est envoyé à des clients.").waitFor();
+  p.once("dialog", (d) => void d.accept());
+  await p.getByRole("button", { name: /^Envoyer à \d+ client/ }).click();
+  await p.getByRole("alert").filter({ hasText: /démonstration/ }).last().waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await p.goto(BASE + "/marketing");
+  await p.locator("[data-campaign]", { hasText: "Carte d'hiver (démo)" }).waitFor();
+  await p.locator("[data-campaign]", { hasText: "Soirée jazz E2E" }).waitFor();
+  await ctx.close();
+  const pub = await browser.newPage();
+  await pub.goto(BASE + "/desabonnement#jeton=inconnu");
+  await pub.getByText(/lien de désabonnement n.est pas valable/).waitFor();
+  await pub.close();
 });
 
 await step("thème clair", async () => {

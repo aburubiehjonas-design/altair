@@ -1,0 +1,68 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { CampaignError, createCampaign, deleteCampaign, duplicateCampaign, sendCampaign, sendTest, updateCampaign, type CampaignInput } from "@/lib/services/marketing";
+import { todayParis } from "@/lib/web/scope";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof CampaignError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[marketing]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été envoyé ni enregistré." };
+}
+const input = (f: FormData): CampaignInput => ({ establishmentId: str(f, "establishmentId"), title: str(f, "title"), segment: str(f, "segment"), subject: str(f, "subject"), body: str(f, "body") });
+
+export async function createCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  let id: string;
+  try { id = (await createCampaign(s.ctx, input(f))).id; } catch (e) { return fail(e); }
+  revalidatePath("/marketing");
+  redirect(`/marketing/${id}`);
+}
+
+export async function updateCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  const id = str(f, "id");
+  try { await updateCampaign(s.ctx, id, input(f)); } catch (e) { return fail(e); }
+  revalidatePath("/marketing", "layout");
+  redirect(`/marketing/${id}`);
+}
+
+export async function duplicateCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  let id: string;
+  try { id = (await duplicateCampaign(s.ctx, str(f, "id"))).id; } catch (e) { return fail(e); }
+  revalidatePath("/marketing");
+  redirect(`/marketing/${id}/modifier`);
+}
+
+export async function deleteCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  try { await deleteCampaign(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/marketing");
+  redirect("/marketing");
+}
+
+export async function testCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  const to = str(f, "to");
+  try { await sendTest(s.ctx, str(f, "id"), to); } catch (e) { return fail(e); }
+  deliverAfterResponse(s.ctx.organizationId);
+  return { status: "success", message: `Exemplaire de test envoyé à ${to}.` };
+}
+
+export async function sendCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  const id = str(f, "id");
+  let n: number;
+  try { n = (await sendCampaign(s.ctx, id, todayParis())).recipients; } catch (e) { return fail(e); }
+  deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/marketing", "layout");
+  return { status: "success", message: `Campagne envoyée à ${n} client(s). Les e-mails partent par lots de 50.` };
+}

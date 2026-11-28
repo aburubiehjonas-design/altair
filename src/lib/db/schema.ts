@@ -1756,3 +1756,42 @@ export const reportSchedules = pgTable("report_schedules", {
   index("report_schedules_org_idx").on(t.organizationId),
   check("report_schedules_freq_ck", sql`${t.frequency} IN ('weekly', 'monthly')`),
 ]);
+
+/**
+ * Campagnes e-mail (lot marketing, étape 1) : envoyées uniquement aux clients ayant donné leur accord e-mail.
+ * Segment : accord (tous), vip, habitues, inactifs, anniversaire, nouveaux. Statuts : brouillon, envoyee.
+ */
+export const marketingCampaigns = pgTable("marketing_campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  title: text("title").notNull(),
+  segment: text("segment").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  status: text("status").notNull().default("brouillon"),
+  recipientsCount: integer("recipients_count").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("marketing_campaigns_org_idx").on(t.organizationId, t.createdAt),
+  check("marketing_campaigns_status_ck", sql`${t.status} IN ('brouillon', 'envoyee')`),
+]);
+
+/** Destinataires d'une campagne : figés à l'envoi ; lien de désabonnement personnel (seule l'empreinte du jeton est gardée). */
+export const campaignRecipients = pgTable("campaign_recipients", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  campaignId: uuid("campaign_id").notNull().references(() => marketingCampaigns.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  email: text("email").notNull(),
+  unsubscribeTokenHash: text("unsubscribe_token_hash").notNull(),
+  unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("campaign_recipients_token_uq").on(t.unsubscribeTokenHash),
+  uniqueIndex("campaign_recipients_campaign_customer_uq").on(t.campaignId, t.customerId),
+  index("campaign_recipients_customer_idx").on(t.customerId),
+]);

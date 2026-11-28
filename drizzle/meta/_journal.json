@@ -204,6 +204,13 @@
       "when": 1795902800902,
       "tag": "0028_report_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795903890110,
+      "tag": "0029_marketing_campaigns",
+      "breakpoints": true
     }
   ]
 }
