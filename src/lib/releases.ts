@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.24.0",
+    date: "2026-11-28",
+    title: "Plan de salle modifiable",
+    highlights: [
+      { text: "Plan de salle : créez vos salles (salle, terrasse, étage…) avec leurs dimensions, puis placez vos tables rondes, carrées ou rectangulaires. Le numéro de table est libre (12, T4, Bar 2…) et le nombre de couverts se règle avec − / +.", href: "/salle" },
+      { text: "Dessinez la structure : murs, bar, portes, fenêtres, piliers, plantes, zones de couleur (terrasse, fumeur…) et textes. Tout se déplace au doigt ou à la souris, s'agrandit et se tourne." },
+      { text: "Annuler / rétablir, zoom, duplication d'une table ou d'une salle entière. ALTAIR signale les numéros en double et les tables qui se chevauchent avant l'enregistrement." },
+      { text: "Le plan servira à l'étape suivante pour attribuer les tables aux réservations." },
+    ],
+  },
+  {
     version: "0.23.0",
     date: "2026-11-28",
     title: "Tâches du jour, maintenance et compte Cuisine",

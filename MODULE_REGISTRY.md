@@ -23,7 +23,8 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Tâches | 21 | 5 | Partiel | Tâches récurrentes, heure limite, cochées sur téléphone, retards en alerte (v0.23.0) |
 | Maintenance | 22 | 5 | Partiel | Registre des équipements, pannes avec photo, interventions et coûts, échéances (v0.23.0) |
 | Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | Non commencé | |
-| Réservations, Plan de salle, Clientèle (+ Voice) | 27–29 | 7 | Non commencé | |
+| Plan de salle | 27 | 7 | Partiel (v0.24.0) | Éditeur de salles et de tables |
+| Réservations, Clientèle (+ Voice) | 27–29 | 7 | Non commencé | |
 | Marketing, Studio, Réseaux sociaux, Réputation | 23–26 | 8 | Non commencé | |
 | Rapports | 34 | 9 | Non commencé | |
 | Investissements | 36 | 10 | Non commencé | |

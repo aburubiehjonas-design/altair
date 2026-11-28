@@ -1,0 +1,60 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { FloorError, establishmentTables, getRoom, listRooms } from "@/lib/services/floor-plan";
+import { shapeLabel } from "@/lib/floor/rules";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, PageHeader, tableClass } from "@/components/ui/primitives";
+import { archiveRoomAction, duplicateRoomAction } from "../actions";
+import { FloorCanvas } from "../floor-canvas";
+import { toCanvas } from "../to-canvas";
+import { FloorEditor } from "./floor-editor";
+
+export const metadata: Metadata = { title: "Plan de salle" };
+
+export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("floor.view");
+  const { id } = await params;
+  let r;
+  try { r = await getRoom(s.ctx, id); } catch (e) { if (e instanceof FloorError) notFound(); throw e; }
+  const canManage = hasPermission(s.ctx.role, "floor.manage");
+  const siblings = (await listRooms(s.ctx, r.room.establishmentId)).map((x) => x.room);
+  const items = toCanvas(r.items);
+  const otherLabels = canManage ? (await establishmentTables(s.ctx, r.room.establishmentId)).filter((t) => t.roomId !== r.room.id).map((t) => ({ label: t.label ?? "", room: t.room })) : [];
+  const tables = items.filter((i) => i.kind === "table").sort((a, b) => (a.label ?? "").localeCompare(b.label ?? "", "fr", { numeric: true }));
+  const small = "inline-flex h-9 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Plan de salle" title={r.room.name}
+        description={`${r.tables} table(s) · ${r.seats} couvert(s) · ${String(r.room.widthCm / 100).replace(".", ",")} × ${String(r.room.heightCm / 100).replace(".", ",")} m`}
+        actions={canManage && !r.room.archivedAt ? (
+          <div className="flex flex-wrap gap-2">
+            <ActionForm action={duplicateRoomAction} hidden={{ id: r.room.id }} submit="Dupliquer la salle" pending="Copie…" className="space-y-1" buttonClass={small} />
+            <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "1" }} submit="Archiver" className="space-y-1" buttonClass={small} confirm="Archiver cette salle ? Ses tables seront retirées du plan." />
+          </div>
+        ) : undefined} />
+      <nav aria-label="Salles" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+        <Link href={`/salle?e=${r.room.establishmentId}`} className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs text-muted hover:text-fg">Toutes les salles</Link>
+        {siblings.map((x) => (
+          <Link key={x.id} href={`/salle/${x.id}`} aria-current={x.id === r.room.id ? "page" : undefined}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${x.id === r.room.id ? "border-accent bg-accent-soft text-fg" : "border-border text-fg/80 hover:border-accent"}`}>{x.name}</Link>
+        ))}
+      </nav>
+      {r.room.archivedAt ? <Alert tone="warning" title="Cette salle est archivée : réactivez-la depuis la liste des salles pour la modifier." /> : canManage ? (
+        <FloorEditor key={r.room.id} roomId={r.room.id} version={r.room.version} initial={{ name: r.room.name, widthCm: r.room.widthCm, heightCm: r.room.heightCm, items }} otherLabels={otherLabels} />
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
+          <div className="overflow-auto rounded-xl border border-border bg-surface-2 p-2"><FloorCanvas width={r.room.widthCm} height={r.room.heightCm} items={items} className="block h-auto w-full" title={`Plan : ${r.room.name}`} /></div>
+          <Card>
+            <h2 className="mb-2 font-semibold">Tables</h2>
+            {tables.length ? <table className={tableClass}><thead><tr><th>N°</th><th>Forme</th><th className="text-right">Couverts</th></tr></thead>
+              <tbody>{tables.map((t) => <tr key={t.key}><td className="font-medium">{t.label}</td><td>{shapeLabel(t.shape)}</td><td className="text-right num">{t.seats}</td></tr>)}</tbody></table>
+              : <p className="text-sm text-muted">Aucune table dans cette salle.</p>}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

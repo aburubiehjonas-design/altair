@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.24.0] — 28/11/2026 — Lot 6, étape 1 : plan de salle
+### Ajouté
+- **Plan de salle** (`/salle`, `/salle/[id]`, tables `floor_rooms`, `floor_items`, migration `0021_floor_plan`) : salles par établissement (nom, largeur et profondeur en cm, ordre) ; éléments positionnés par leur centre en cm avec rotation : tables `round`/`square`/`rect` (numéro libre de 24 caractères, 1 à 40 couverts, chaises dessinées), murs, bar, portes, fenêtres, piliers, plantes, zones colorées, textes.
+- **Éditeur** (SVG, pointeurs souris et tactiles) : ajout depuis une barre d'outils, glisser avec aimantation 5 cm, poignées agrandir et tourner (pas de 15°), panneau de propriétés (numéro, forme, couverts, dimensions, rotation, couleur), dupliquer, retirer, annuler/rétablir (80 pas, Ctrl+Z/Ctrl+Y), flèches du clavier, zoom, alerte avant de quitter sans enregistrer ; doublons et chevauchements signalés.
+- **Enregistrement** du plan complet en une transaction : numéro de table unique dans l'établissement (index unique partiel, insensible à la casse, échanges 1 ⇄ 2 possibles), éléments hors de la salle refusés, version de la salle vérifiée sous verrou (pas d'écrasement d'un plan modifié ailleurs), éléments retirés archivés et jamais supprimés, audit. Duplication et archivage d'une salle.
+- Permissions `floor.view` (direction, gérant, chef, lecture seule) et `floor.manage` (direction, gérant) ; la lecture seule voit le plan et la liste des tables.
+- Intégrations : TheFork, OpenTable et Digichef ajoutés au registre, non vérifiés (aucun appel).
+### Tests
+- Règles du plan (numéro libre, doublons, capacité, chevauchement après rotation) et intégration (formes, renumérotation, version périmée, doublons entre salles, contrôles, duplication, archivage, droits et isolation) ; scénario e2e sur iPhone.
+
 ## [0.23.0] — 28/11/2026 — Lot 5, étape 4 : tâches planifiées, maintenance, compte Cuisine
 ### Ajouté
 - **Compte « Cuisine : HACCP seulement »** (rôle `cuisine`, migration `0020_role_cuisine`) : `haccp.view/record`, `tasks.view/do`, `maintenance.view/report`, rien d'autre (ni planning, ni RH, ni messages, ni chiffres) ; choisi sur la fiche salarié à l'ouverture de l'accès, modifiable ensuite (Employé ⇄ Cuisine) ; arrivée directe sur `/haccp`, barre d'onglets HACCP · Relevés · Tâches · Panne · Compte.
