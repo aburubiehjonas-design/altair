@@ -278,6 +278,29 @@ await step("menus : fiche technique avec coût par portion et food cost exacts",
   await p.getByText("3,09 €").first().waitFor();
   await p.getByText("30,9 %").first().waitFor();
   await shot(p, "12-fiche-technique");
+  const recipeUrl = p.url().replace(/\?.*$/, "");
+  // Fiche de fabrication pour 4 portions : 500 g × 2 = 1 kg
+  await p.click("text=Fiche de fabrication");
+  await p.waitForURL(/\/fabrication$/);
+  await p.getByText("500 g").first().waitFor();
+  await p.fill("#f-portions", "4");
+  await p.click("button:has-text('Recalculer')");
+  await p.getByText("1 kg", { exact: true }).waitFor();
+  await shot(p, "19-fiche-fabrication");
+  // Duplication, puis la copie sert de préparation dans une autre fiche
+  await p.goto(recipeUrl);
+  await p.click("button:has-text('Dupliquer')");
+  await p.getByText("Copie créée.").waitFor();
+  await p.goto(BASE + "/menus/nouvelle");
+  await p.fill("#r-name", `Assiette E2E ${Date.now()}`);
+  await p.click("text=Ajouter un ingrédient");
+  const copyOption = await p.locator('[aria-label="Ingrédient 1"] optgroup[label="Préparations"] option', { hasText: "(copie)" }).first().getAttribute("value");
+  await p.selectOption('[aria-label="Ingrédient 1"]', copyOption);
+  await p.fill('[aria-label="Quantité 1"]', "1");
+  await p.getByText("3,09 €").first().waitFor(); // 1 portion de la copie : 6,1725 / 2 = 3,08625
+  await p.click("button:has-text('Enregistrer la fiche')");
+  await p.waitForURL(/\/menus\/[0-9a-f-]{36}\?cree=1/);
+  await p.getByText("préparation", { exact: true }).first().waitFor();
   await p.goto(BASE + "/menus");
   await p.getByText("Salade E2E").first().waitFor();
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { allergenLabel } from "@/lib/recipes/allergens";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { COURSES, FOOD_COST_ALERT_PCT, listRecipes } from "@/lib/services/stock";
@@ -29,14 +30,14 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
         {!recipes.length ? (
           <EmptyState title={archived ? "Aucune fiche archivée" : "Aucune fiche technique"}
             action={!archived && canManage ? <Link href="/menus/nouvelle" className={buttonClass("secondary", "sm")}>Créer une fiche</Link> : undefined}>
-            {!archived && "Composez un plat à partir des articles de vos factures d'achat : ALTAIR calcule son coût par portion et son food cost."}
+            {!archived && "Composez un plat à partir de vos produits et de vos préparations de base : ALTAIR calcule son coût par portion, son food cost, ses allergènes et un prix conseillé."}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Fiche</th><th>Type</th><th className="text-right">Coût / portion</th><th className="text-right">Prix TTC</th><th className="text-right">Food cost</th><th className="text-right">Coefficient</th><th className="text-right">Marge HT / portion</th></tr></thead>
+              <thead><tr><th>Fiche</th><th>Type</th><th className="text-right">Coût / portion</th><th className="text-right">Prix TTC</th><th className="text-right">Food cost</th><th className="text-right">Coefficient</th><th className="text-right">Marge HT / portion</th><th>Allergènes</th></tr></thead>
               <tbody>
-                {recipes.map(({ recipe: r, cost }) => (
+                {recipes.map(({ recipe: r, cost, allergens }) => (
                   <tr key={r.id}>
                     <td><Link href={`/menus/${r.id}`} className="font-medium hover:underline">{r.name}</Link>{cost.missingPrices > 0 && <Badge tone="warning" className="ml-2">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</Badge>}</td>
                     <td className="text-muted">{courseLabel(r.course)}</td>
@@ -45,6 +46,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                     <td className="num text-right">{cost.foodCostPct ? <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>{pct(cost.foodCostPct)}</Badge> : "—"}</td>
                     <td className="num text-right">{cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}</td>
                     <td className="num text-right">{cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}</td>
+                    <td className="max-w-56 text-xs text-muted">{allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}{allergens.traces.length > 0 && <span className="block text-[11px] text-muted/70">traces : {allergens.traces.map(allergenLabel).join(", ")}</span>}</td>
                   </tr>
                 ))}
               </tbody>

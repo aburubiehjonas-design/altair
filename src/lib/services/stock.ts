@@ -8,8 +8,10 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, Money, compatibleUnits, computeRecipeCost, consumption, inventoryLineValue, parseVatRate, toDecimal,
+  D, MAX_RECIPE_DEPTH, Money, PORTION_UNIT, compatibleUnits, consumption, costRecipeGraph, costShares, createsCycle, inventoryLineValue,
+  parseVatRate, recipeDepth, subRecipeUnits, toDecimal,
 } from "@/lib/finance";
+import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { listEstablishments } from "./structure";
@@ -223,28 +225,67 @@ export const COURSES = [
   { code: "boisson", label: "Boisson" }, { code: "accompagnement", label: "Accompagnement" }, { code: "preparation", label: "Préparation de base" },
 ] as const;
 
+const allergenList = z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v));
+
 export const recipeSchema = z.object({
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
   course: z.enum(COURSES.map((c) => c.code) as [string, ...string[]]),
   portions: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number.parseFloat(v) > 0, "Nombre de portions invalide"),
-  sellingPriceTtc: z.string().optional().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+  sellingPriceTtc: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Prix de vente invalide (ex. 18,50)"),
   vatRate: z.string().trim().default("0.10"),
-  method: z.string().trim().max(5000).optional().transform((v) => v || null),
-  lines: z.array(z.object({ itemId: z.string().uuid("Ingrédient obligatoire"), quantity: qtyStr, unit: z.string().min(1) })).max(100, "100 ingrédients au maximum"),
-});
+  method: z.string().trim().max(5000).optional().nullable().transform((v) => v || null),
+  yieldQuantity: z.string().optional().nullable().transform((v) => (v ? v.replace(/\s/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Rendement invalide (ex. 2,5)"),
+  yieldUnit: z.string().optional().nullable().transform((v) => v || null),
+  steps: z.array(z.string().trim().max(1000)).max(50, "50 étapes au maximum").optional().default([]).transform((v) => v.filter(Boolean)),
+  targetMarginPct: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || (/^\d{1,2}(\.\d{1,2})?$/.test(v)), "Marge minimum invalide (entre 0 et 99 %)"),
+  allergens: allergenList,
+  allergenTraces: allergenList,
+  lines: z.array(z.object({
+    itemId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
+    subRecipeId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
+    quantity: qtyStr, unit: z.string().min(1),
+  }).refine((l) => (l.itemId === null) !== (l.subRecipeId === null), "Ingrédient obligatoire")).max(100, "100 ingrédients au maximum"),
+}).refine((r) => (r.yieldQuantity === null) === (r.yieldUnit === null), { message: "Rendement : indiquez la quantité et l'unité", path: ["yieldQuantity"] })
+  .refine((r) => r.yieldUnit === null || ["kg", "g", "L", "cl", "pièce"].includes(r.yieldUnit), { message: "Unité de rendement invalide", path: ["yieldUnit"] });
 export type RecipeInput = z.input<typeof recipeSchema>;
+type RecipeLineData = z.output<typeof recipeSchema>["lines"][number];
 
-async function validateRecipeLines(ctx: AccessContext, lines: { itemId: string; unit: string; quantity: string }[], dbx: DB) {
+/** Toutes les fiches de l'organisation avec leurs lignes (base du calcul des sous-recettes). */
+async function loadRecipeGraph(ctx: AccessContext, dbx: DB) {
+  const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, ctx.organizationId));
+  const lines = recipes.length ? await dbx.select().from(schema.recipeLines).where(eq(schema.recipeLines.organizationId, ctx.organizationId)).orderBy(asc(schema.recipeLines.position)) : [];
+  return recipes.map((r) => ({ recipe: r, lines: lines.filter((l) => l.recipeId === r.id) }));
+}
+
+async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, lines: RecipeLineData[], dbx: DB) {
   if (!lines.length) return;
-  const items = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit, name: schema.purchaseItems.name }).from(schema.purchaseItems)
-    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, lines.map((l) => l.itemId))));
+  const itemIds = lines.flatMap((l) => (l.itemId ? [l.itemId] : []));
+  const items = itemIds.length ? await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit, name: schema.purchaseItems.name }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds))) : [];
   const byId = new Map(items.map((i) => [i.id, i]));
+  const graph = lines.some((l) => l.subRecipeId) ? await loadRecipeGraph(ctx, dbx) : [];
+  const recipesById = new Map(graph.map((g) => [g.recipe.id, g.recipe]));
+  const plain = graph.map((g) => ({ id: g.recipe.id, lines: g.lines }));
+  if (recipeId) {
+    const me = plain.find((g) => g.id === recipeId);
+    if (me) me.lines = lines.map((l) => ({ ...l, recipeId })) as typeof me.lines;
+  }
   lines.forEach((l, i) => {
-    const it = byId.get(l.itemId);
-    if (!it) throw new StockError(`Ingrédient ${i + 1} inconnu.`);
-    if (!compatibleUnits(it.unit).includes(l.unit)) throw new StockError(`« ${it.name} » est acheté en ${it.unit} : unité ${l.unit} impossible.`);
     if (toDecimal(l.quantity, "quantité").lte(0)) throw new StockError(`Ingrédient ${i + 1} : quantité nulle.`);
+    if (l.itemId) {
+      const it = byId.get(l.itemId);
+      if (!it) throw new StockError(`Ingrédient ${i + 1} inconnu.`);
+      if (!compatibleUnits(it.unit).includes(l.unit)) throw new StockError(`« ${it.name} » est acheté en ${it.unit} : unité ${l.unit} impossible.`);
+      return;
+    }
+    const sub = recipesById.get(l.subRecipeId!);
+    if (!sub) throw new StockError(`Ingrédient ${i + 1} : préparation inconnue.`);
+    if (recipeId && createsCycle(plain, recipeId, sub.id)) throw new StockError(`« ${sub.name} » utilise déjà cette fiche : une préparation ne peut pas s'utiliser elle-même.`);
+    if (!subRecipeUnits(sub).includes(l.unit)) throw new StockError(`« ${sub.name} » s'utilise en ${subRecipeUnits(sub).join(", ")} : unité ${l.unit} impossible.`);
+    if (recipeDepth(plain, sub.id) >= MAX_RECIPE_DEPTH) throw new StockError(`« ${sub.name} » contient trop de niveaux de préparations (${MAX_RECIPE_DEPTH} au maximum).`);
   });
 }
 
@@ -252,14 +293,26 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
   assertPermission(ctx, "recipes.manage");
   const data = recipeSchema.parse(input);
   const vat = parseVatRate(data.vatRate);
-  await validateRecipeLines(ctx, data.lines, dbx);
   let before: typeof schema.recipes.$inferSelect | undefined;
   if (id) {
     if (!isUuid(id)) throw new StockError("Fiche introuvable.");
     [before] = await dbx.select().from(schema.recipes).where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
     if (!before) throw new StockError("Fiche introuvable.");
   }
-  const values = { name: data.name, course: data.course, portions: data.portions, sellingPriceTtc: data.sellingPriceTtc, vatRate: vat.toFixed(4), method: data.method, updatedAt: new Date() };
+  await validateRecipeLines(ctx, id, data.lines, dbx);
+  if (id && before && (before.yieldUnit !== data.yieldUnit)) {
+    // Les fiches qui utilisent celle-ci au poids/volume doivent rester cohérentes.
+    const users = await dbx.select({ unit: schema.recipeLines.unit, name: schema.recipes.name }).from(schema.recipeLines)
+      .innerJoin(schema.recipes, eq(schema.recipes.id, schema.recipeLines.recipeId)).where(eq(schema.recipeLines.subRecipeId, id));
+    const ok = subRecipeUnits({ yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit });
+    const broken = users.find((u) => !ok.includes(u.unit));
+    if (broken) throw new StockError(`« ${broken.name} » utilise cette préparation en ${broken.unit} : gardez une unité de rendement compatible.`);
+  }
+  const values = {
+    name: data.name, course: data.course, portions: data.portions, sellingPriceTtc: data.sellingPriceTtc, vatRate: vat.toFixed(4), method: data.method,
+    yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit, steps: data.steps, targetMarginPct: data.targetMarginPct,
+    allergens: data.allergens, allergenTraces: data.allergenTraces, updatedAt: new Date(),
+  };
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = id
@@ -276,6 +329,25 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
   }
 }
 
+/** Duplique une fiche (lignes, étapes, allergènes ajoutés) sous un nouveau nom libre. */
+export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.manage");
+  if (!isUuid(id)) throw new StockError("Fiche introuvable.");
+  const [r] = await dbx.select().from(schema.recipes).where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId)));
+  if (!r) throw new StockError("Fiche introuvable.");
+  const lines = await dbx.select().from(schema.recipeLines).where(eq(schema.recipeLines.recipeId, id)).orderBy(asc(schema.recipeLines.position));
+  const taken = new Set((await dbx.select({ name: schema.recipes.name }).from(schema.recipes).where(eq(schema.recipes.organizationId, ctx.organizationId))).map((x) => x.name.toLowerCase()));
+  let name = `${r.name} (copie)`.slice(0, 120);
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${r.name} (copie ${n})`.slice(0, 120);
+  return dbx.transaction(async (tx) => {
+    const { id: _id, createdAt: _c, archivedAt: _a, createdBy: _b, updatedAt: _u, name: _n, ...rest } = r;
+    const [row] = await tx.insert(schema.recipes).values({ ...rest, name, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
+    if (lines.length) await tx.insert(schema.recipeLines).values(lines.map((l) => ({ organizationId: ctx.organizationId, recipeId: row!.id, position: l.position, itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.duplicate", entityType: "recipe", entityId: row!.id, after: { from: id, name } });
+    return row!;
+  });
+}
+
 export async function setRecipeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
   if (!isUuid(id)) throw new StockError("Fiche introuvable.");
@@ -286,18 +358,59 @@ export async function setRecipeArchived(ctx: AccessContext, id: string, archived
 }
 
 type RecipeRow = typeof schema.recipes.$inferSelect;
-async function costRecipes(ctx: AccessContext, recipes: RecipeRow[], dbx: DB) {
-  const ids = recipes.map((r) => r.id);
-  const lines = ids.length ? await dbx.select({ line: schema.recipeLines, name: schema.purchaseItems.name, itemUnit: schema.purchaseItems.unit })
-    .from(schema.recipeLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.recipeLines.itemId))
-    .where(and(eq(schema.recipeLines.organizationId, ctx.organizationId), inArray(schema.recipeLines.recipeId, ids)))
-    .orderBy(asc(schema.recipeLines.position)) : [];
-  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, [...new Set(lines.map((l) => l.line.itemId))], dbx);
-  return recipes.map((r) => {
-    const own = lines.filter((l) => l.line.recipeId === r.id);
-    const detailed = own.map((l) => ({ ...l, price: prices.get(l.line.itemId) ?? null }));
-    const cost = computeRecipeCost(detailed.map((l) => ({ quantity: l.line.quantity, unit: l.line.unit, itemUnit: l.itemUnit, unitPriceHt: l.price?.price ?? null })), r.portions, r.sellingPriceTtc, r.vatRate);
-    return { recipe: r, lines: detailed, cost };
+type PriceInfo = { price: string; date: string; supplier: string; source: PriceSource };
+export type RecipeLineView = {
+  line: typeof schema.recipeLines.$inferSelect;
+  /** Produit acheté ou préparation (sous-recette). */
+  kind: "item" | "recipe";
+  name: string;
+  /** Unité d'achat du produit, ou unité de base de la préparation (portion / rendement). */
+  itemUnit: string;
+  price: PriceInfo | null;
+  allergens: { contains: string[]; traces: string[] };
+};
+
+/** Calcule coûts et allergènes des fiches demandées, sous-recettes comprises. */
+async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
+  if (!wanted.length) return [];
+  const graph = await loadRecipeGraph(ctx, dbx);
+  const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
+  const items = itemIds.length ? await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds))) : [];
+  const itemsById = new Map(items.map((i) => [i.id, i]));
+  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx);
+  const costs = costRecipeGraph(graph.map((g) => ({ ...g.recipe, lines: g.lines })),
+    new Map(items.map((i) => [i.id, { unit: i.unit, price: prices.get(i.id)?.price ?? null }])));
+  const recipesById = new Map(graph.map((g) => [g.recipe.id, g]));
+
+  // Allergènes : ceux des produits, des préparations (récursif) et ceux ajoutés à la fiche.
+  const allergenMemo = new Map<string, { contains: string[]; traces: string[] }>();
+  const allergensOf = (rid: string, seen: Set<string> = new Set()): { contains: string[]; traces: string[] } => {
+    const memo = allergenMemo.get(rid);
+    if (memo) return memo;
+    const g = recipesById.get(rid);
+    if (!g || seen.has(rid)) return { contains: [], traces: [] };
+    const next = new Set(seen).add(rid);
+    const merged = mergeAllergens([
+      { contains: g.recipe.allergens, traces: g.recipe.allergenTraces },
+      ...g.lines.map((l) => l.itemId ? { contains: itemsById.get(l.itemId)?.allergens ?? [], traces: itemsById.get(l.itemId)?.allergenTraces ?? [] } : allergensOf(l.subRecipeId!, next)),
+    ]);
+    allergenMemo.set(rid, merged);
+    return merged;
+  };
+
+  return wanted.map((r) => {
+    const own = recipesById.get(r.id)?.lines ?? [];
+    const lines: RecipeLineView[] = own.map((l) => {
+      if (l.itemId) {
+        const it = itemsById.get(l.itemId);
+        return { line: l, kind: "item", name: it?.name ?? "Produit inconnu", itemUnit: it?.unit ?? l.unit, price: prices.get(l.itemId) ?? null, allergens: { contains: it?.allergens ?? [], traces: it?.allergenTraces ?? [] } };
+      }
+      const sub = recipesById.get(l.subRecipeId!)?.recipe;
+      return { line: l, kind: "recipe", name: sub?.name ?? "Préparation inconnue", itemUnit: l.unit === PORTION_UNIT ? PORTION_UNIT : sub?.yieldUnit ?? l.unit, price: null, allergens: allergensOf(l.subRecipeId!) };
+    });
+    const cost = costs.get(r.id)!;
+    const usedBy = graph.filter((g) => g.lines.some((l) => l.subRecipeId === r.id)).map((g) => ({ id: g.recipe.id, name: g.recipe.name }));
+    return { recipe: r, lines, cost, shares: costShares(cost.lineCosts), allergens: allergensOf(r.id), usedBy };
   });
 }
 
@@ -316,6 +429,9 @@ export async function getRecipe(ctx: AccessContext, id: string, dbx: DB = defaul
   return r ? (await costRecipes(ctx, [r], dbx))[0]! : null;
 }
 
+/** Marge brute minimum par défaut quand une fiche n'en précise pas (soit un food cost de 30 %). */
+export const DEFAULT_TARGET_MARGIN_PCT = "70";
+
 /** Seuil indicatif de coût matière au-delà duquel une fiche est signalée (en % du prix de vente HT). */
 export const FOOD_COST_ALERT_PCT = new D(32);
 
@@ -324,5 +440,19 @@ export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb)
   assertPermission(ctx, "recipes.view");
   const items = await listItems(ctx, dbx);
   const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx);
-  return items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, price: prices.get(i.id)?.price ?? null }));
+  return items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, price: prices.get(i.id)?.price ?? null, allergens: i.allergens, allergenTraces: i.allergenTraces }));
+}
+
+/** Préparations proposables comme sous-recettes : coût par unité de base, unités possibles. */
+export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  const all = await listRecipes(ctx, {}, dbx);
+  return all.map((r) => ({
+    id: r.recipe.id, name: r.recipe.name, course: r.recipe.course, units: subRecipeUnits(r.recipe),
+    portions: r.recipe.portions, yieldQuantity: r.recipe.yieldQuantity, yieldUnit: r.recipe.yieldUnit,
+    totalCost: r.cost.totalCost?.amount.toString() ?? null,
+    /** Fiches qui utilisent déjà celle-ci (pour éviter de proposer une boucle). */
+    subIds: r.lines.filter((l) => l.kind === "recipe").map((l) => l.line.subRecipeId!),
+    allergens: r.allergens.contains, allergenTraces: r.allergens.traces,
+  }));
 }

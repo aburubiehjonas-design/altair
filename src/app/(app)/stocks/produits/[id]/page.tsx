@@ -97,7 +97,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <ProductForm unitLocked={p.used} units={PURCHASE_UNITS} categories={EXPENSE_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))}
               suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} families={vocab.families} zones={vocab.zones}
               initial={{ id, name: item.name, unit: item.unit, category: item.category, family: item.family ?? "", storageZone: item.storageZone ?? "", packLabel: item.packLabel ?? "",
-                packSize: dec(item.packSize), defaultSupplierId: item.defaultSupplierId ?? "", supplierRef: item.supplierRef ?? "", catalogPriceHt: item.catalogPriceHt ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "") : "" }} />
+                packSize: dec(item.packSize), defaultSupplierId: item.defaultSupplierId ?? "", supplierRef: item.supplierRef ?? "", catalogPriceHt: item.catalogPriceHt ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "") : "",
+                allergens: item.allergens, allergenTraces: item.allergenTraces }} />
           </Card>
           {est && (
             <Card>

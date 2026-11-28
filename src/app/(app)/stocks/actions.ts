@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import {
-  StockError, createInventory, deleteDraftInventory, saveInventoryCounts, saveRecipe, setRecipeArchived, validateInventory, type RecipeInput,
+  StockError, createInventory, deleteDraftInventory, duplicateRecipe, saveInventoryCounts, saveRecipe, setRecipeArchived, validateInventory, type RecipeInput,
 } from "@/lib/services/stock";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
@@ -66,4 +66,11 @@ export async function archiveRecipeAction(f: FormData): Promise<void> {
   const s = await requirePage("recipes.manage");
   await setRecipeArchived(s.ctx, String(f.get("id") ?? ""), f.get("archived") === "1");
   revalidatePath("/menus", "layout");
+}
+
+export async function duplicateRecipeAction(f: FormData): Promise<void> {
+  const s = await requirePage("recipes.manage");
+  const copy = await duplicateRecipe(s.ctx, String(f.get("id") ?? ""));
+  revalidatePath("/menus", "layout");
+  redirect(`/menus/${copy.id}?copie=1`);
 }

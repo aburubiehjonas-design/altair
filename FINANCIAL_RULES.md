@@ -73,5 +73,11 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Une demande n'est ni un achat ni un avoir : elle n'entre ni dans les achats ni dans le résultat estimé. Seul l'avoir saisi (pièce du fournisseur) réduit les achats ; l'écart obtenu = avoir HT − demandé HT.
 - Stock : une demande ne le modifie pas, sauf option « retirer du stock » (perte « retour fournisseur », valorisée au dernier prix connu à la date de la demande). Un avoir lié à une livraison réceptionnée ne modifie pas le stock (la réception porte les quantités) ; un avoir sans réception diminue le stock de ses quantités.
 
+## 14. Sous-recettes et prix conseillé (FIN-RECIPE-002, `src/lib/finance/recipe-graph.ts`)
+- Coût d'une ligne « préparation » : quantité × (coût total de la préparation ÷ portions) en portions, ou quantité convertie dans l'unité de rendement × (coût total ÷ rendement). Aucun arrondi intermédiaire.
+- Une préparation dont un ingrédient n'a pas de prix rend la fiche « Donnée manquante » ; une boucle ou plus de 5 niveaux rendent le coût non calculable.
+- Part d'une ligne = coût de la ligne ÷ coût total × 100, arrondi à 0,1.
+- Prix conseillé HT = coût par portion ÷ (1 − marge minimum) ; TTC = HT × (1 + TVA), arrondi aux 10 centimes supérieurs. Marge minimum par défaut : 70 %.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

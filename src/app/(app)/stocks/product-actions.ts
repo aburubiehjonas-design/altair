@@ -20,6 +20,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const productInput = (f: FormData): ProductInput => ({
   name: str(f, "name"), unit: str(f, "unit") as ProductInput["unit"], category: str(f, "category"), family: str(f, "family"), storageZone: str(f, "storageZone"),
   packLabel: str(f, "packLabel"), packSize: str(f, "packSize"), defaultSupplierId: str(f, "defaultSupplierId"), supplierRef: str(f, "supplierRef"), catalogPriceHt: str(f, "catalogPriceHt"),
+  allergens: f.getAll("allergens").map(String), allergenTraces: f.getAll("allergenTraces").map(String),
 });
 
 export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {

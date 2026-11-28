@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.11.0] — 28/11/2026 — Lot 3 bis, étape 4 : recettes complètes
+### Ajouté
+- **Sous-recettes** : une ligne de fiche utilise un produit ou une autre fiche (préparation). Unité « portion », ou unité compatible avec le **rendement** de la préparation (ex. 2 L de fond → L ou cl). Coût propagé sans arrondi intermédiaire ; boucles refusées, 5 niveaux au maximum ; changement de rendement refusé s'il casse une fiche qui l'utilise. Section « Utilisée dans ».
+- **Allergènes** : 14 allergènes réglementaires (UE 1169/2011) « contient » / « traces » sur la fiche produit, fusionnés dans les fiches (produits, préparations, ajouts à la main). Colonne dans la liste des fiches.
+- **Étapes de fabrication** ordonnées et **fiche de fabrication** imprimable (`/menus/[id]/fabrication?portions=`), quantités mises à l'échelle et lisibles (g/kg, cl/L), lien vers la fiche de chaque préparation.
+- **Coût** : part de chaque ligne (%), marge brute, **marge brute minimum** par fiche (70 % par défaut), **prix conseillé** TTC arrondi aux 10 centimes supérieurs, alerte si la marge est sous l'objectif.
+- **Dupliquer** une fiche (« (copie) », « (copie 2) »…).
+- Impression : jetons de couleur clairs forcés en impression, quel que soit le thème.
+- Migration `0008_recipes_full`.
+### Tests
+- 155 tests unitaires et d'intégration, 18 scénarios e2e (fabrication à 4 portions, duplication, préparation utilisée dans une autre fiche).
+
 ## [0.10.0] — 28/11/2026 — Lot 3 bis, étape « téléphone »
 ### Ajouté
 - **Installation sur l'écran d'accueil** (PWA, sans App Store) : icônes PNG 180/192/512 et masquable, `apple-touch-icon`, `appleWebApp`, raccourcis du manifeste (commande, stock, inventaires, pertes), bandeau d'aide sur iPhone (masquable) et étapes sur `/profil`.

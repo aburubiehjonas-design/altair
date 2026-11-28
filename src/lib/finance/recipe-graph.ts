@@ -1,0 +1,124 @@
+import { D, toDecimal } from "./decimal";
+import { Money } from "./money";
+import { computeRecipeCost, compatibleUnits, type RecipeCost, type RecipeLineCost } from "./stock";
+
+/**
+ * Fiches techniques avec sous-recettes (FINANCIAL_RULES §14).
+ * Une ligne utilise soit un produit acheté, soit une autre fiche (préparation de base).
+ * Une sous-recette s'exprime en portions (« portion ») ou, si son rendement est renseigné
+ * (ex. 2 L de fond brun), dans une unité compatible avec ce rendement.
+ * Aucun arrondi intermédiaire : le coût d'une sous-recette est propagé exactement.
+ */
+
+export const PORTION_UNIT = "portion";
+/** Profondeur maximale d'imbrication des sous-recettes. */
+export const MAX_RECIPE_DEPTH = 5;
+
+export interface GraphLine { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }
+export interface GraphRecipe { id: string; portions: string; yieldQuantity: string | null; yieldUnit: string | null; sellingPriceTtc: string | null; vatRate: string; lines: GraphLine[] }
+export interface GraphItem { unit: string; price: string | null }
+
+export interface GraphCost extends RecipeCost {
+  /** true si la fiche dépend d'elle-même (directement ou non) : coût non calculable. */
+  cycle: boolean;
+  /** true si l'imbrication dépasse MAX_RECIPE_DEPTH. */
+  tooDeep: boolean;
+}
+
+/** Unités dans lesquelles on peut utiliser une sous-recette. */
+export function subRecipeUnits(r: { yieldQuantity: string | null; yieldUnit: string | null }): string[] {
+  return r.yieldQuantity && r.yieldUnit ? [PORTION_UNIT, ...compatibleUnits(r.yieldUnit)] : [PORTION_UNIT];
+}
+
+/** Coût unitaire d'une sous-recette dans la base de l'unité demandée (par portion, ou par unité de rendement). */
+function subUnitCost(sub: GraphRecipe, cost: Money | null, unit: string): { itemUnit: string; unitPriceHt: string | null } {
+  if (unit === PORTION_UNIT) return { itemUnit: PORTION_UNIT, unitPriceHt: cost ? cost.amount.div(toDecimal(sub.portions, "portions")).toString() : null };
+  if (!sub.yieldQuantity || !sub.yieldUnit) throw new Error("rendement absent");
+  return { itemUnit: sub.yieldUnit, unitPriceHt: cost ? cost.amount.div(toDecimal(sub.yieldQuantity, "rendement")).toString() : null };
+}
+
+/** Calcule le coût de chaque fiche, sous-recettes comprises ; une fiche en boucle ou trop imbriquée n'a pas de coût. */
+export function costRecipeGraph(recipes: readonly GraphRecipe[], items: ReadonlyMap<string, GraphItem>): Map<string, GraphCost> {
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const done = new Map<string, GraphCost>();
+  const visiting = new Set<string>();
+
+  const visit = (id: string, depth: number): GraphCost | null => {
+    const known = done.get(id);
+    if (known) return known;
+    const r = byId.get(id);
+    if (!r) return null;
+    if (visiting.has(id)) return null; // boucle : signalée par l'appelant
+    visiting.add(id);
+    let cycle = false, tooDeep = depth > MAX_RECIPE_DEPTH;
+    const lines: RecipeLineCost[] = r.lines.map((l) => {
+      if (l.itemId) {
+        const it = items.get(l.itemId);
+        return { quantity: l.quantity, unit: l.unit, itemUnit: it?.unit ?? l.unit, unitPriceHt: it?.price ?? null };
+      }
+      const sub = l.subRecipeId ? byId.get(l.subRecipeId) : undefined;
+      if (!sub || visiting.has(sub.id)) { cycle = cycle || !!sub; return { quantity: l.quantity, unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
+      const c = tooDeep ? null : visit(sub.id, depth + 1);
+      if (c?.cycle) cycle = true;
+      if (c?.tooDeep) tooDeep = true;
+      try { return { quantity: l.quantity, unit: l.unit, ...subUnitCost(sub, c?.totalCost ?? null, l.unit) }; }
+      catch { return { quantity: l.quantity, unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
+    });
+    visiting.delete(id);
+    const base = computeRecipeCost(lines, r.portions, r.sellingPriceTtc, r.vatRate);
+    const result: GraphCost = cycle || tooDeep
+      ? { ...base, totalCost: null, costPerPortion: null, foodCostPct: null, marginPerPortionHt: null, coefficient: null, cycle, tooDeep }
+      : { ...base, cycle, tooDeep };
+    done.set(id, result);
+    return result;
+  };
+
+  for (const r of recipes) visit(r.id, 1);
+  return done;
+}
+
+/** Vrai si faire utiliser `candidateId` par `recipeId` créerait une boucle. */
+export function createsCycle(recipes: readonly Pick<GraphRecipe, "id" | "lines">[], recipeId: string, candidateId: string): boolean {
+  if (recipeId === candidateId) return true;
+  const byId = new Map(recipes.map((r) => [r.id, r]));
+  const stack = [candidateId], seen = new Set<string>();
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (cur === recipeId) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const l of byId.get(cur)?.lines ?? []) if (l.subRecipeId) stack.push(l.subRecipeId);
+  }
+  return false;
+}
+
+/** Profondeur d'imbrication d'une fiche (1 = sans sous-recette). */
+export function recipeDepth(recipes: readonly Pick<GraphRecipe, "id" | "lines">[], id: string, seen: Set<string> = new Set()): number {
+  if (seen.has(id)) return Infinity;
+  const r = recipes.find((x) => x.id === id);
+  if (!r) return 0;
+  const next = new Set(seen).add(id);
+  const subs = r.lines.filter((l) => l.subRecipeId).map((l) => recipeDepth(recipes, l.subRecipeId!, next));
+  return 1 + (subs.length ? Math.max(...subs) : 0);
+}
+
+/**
+ * Prix de vente conseillé pour atteindre une marge brute minimum (en %) :
+ * HT = coût par portion ÷ (1 − marge) ; TTC = HT × (1 + TVA), arrondi aux 10 centimes supérieurs.
+ */
+export function suggestedPrice(costPerPortion: Money, marginPct: string, vatRate: string): { ht: Money; ttc: Money; ttcRounded: Money } | null {
+  const m = toDecimal(marginPct, "marge");
+  if (m.lt(0) || m.gte(100)) return null;
+  const ht = costPerPortion.div(new D(1).minus(m.div(100)));
+  const ttc = ht.mul(new D(1).plus(toDecimal(vatRate, "TVA")));
+  const ttcRounded = Money.of(ttc.amount.times(10).toDecimalPlaces(0, D.ROUND_CEIL).div(10));
+  return { ht, ttc, ttcRounded };
+}
+
+/** Part de chaque ligne dans le coût total, en % arrondi à 0,1 (null si une ligne n'a pas de prix). */
+export function costShares(lineCosts: readonly (Money | null)[]): (D | null)[] {
+  if (lineCosts.some((c) => c === null)) return lineCosts.map(() => null);
+  const total = Money.sum(lineCosts as Money[]);
+  if (total.isZero()) return lineCosts.map(() => null);
+  return (lineCosts as Money[]).map((c) => c.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP));
+}
