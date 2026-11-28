@@ -1649,3 +1649,57 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
   check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction')`),
 ]);
+
+/** Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. Prix saisis TTC, TVA ventilée par taux. */
+export const quotes = pgTable("quotes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** DEV-AAAA-0001, unique dans l'organisation. */
+  number: text("number").notNull(),
+  title: text("title").notNull(),
+  eventKind: text("event_kind"),
+  eventDate: date("event_date", { mode: "string" }),
+  eventTime: text("event_time"),
+  guests: integer("guests"),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  clientName: text("client_name").notNull(),
+  clientCompany: text("client_company"),
+  clientEmail: text("client_email"),
+  clientPhone: text("client_phone"),
+  clientAddress: text("client_address"),
+  status: text("status").notNull().default("brouillon"),
+  issuedOn: date("issued_on", { mode: "string" }).notNull(),
+  validUntil: date("valid_until", { mode: "string" }).notNull(),
+  /** Lignes : désignation, description, quantité, prix unitaire TTC, taux de TVA (en %), total TTC. */
+  lines: jsonb("lines").$type<{ label: string; description: string | null; quantity: string; unitPriceTtc: string; vatRate: string; totalTtc: string }[]>().notNull().default([]),
+  totalHt: money("total_ht").notNull(),
+  totalVat: money("total_vat").notNull(),
+  totalTtc: money("total_ttc").notNull(),
+  depositPercent: numeric("deposit_percent", { precision: 5, scale: 2 }),
+  depositAmount: money("deposit_amount"),
+  depositReceivedOn: date("deposit_received_on", { mode: "string" }),
+  notes: text("notes"),
+  terms: text("terms"),
+  /** Lien d'acceptation en ligne (empreinte du jeton seulement). */
+  tokenHash: text("token_hash"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  viewedAt: timestamp("viewed_at", { withTimezone: true }),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  acceptedName: text("accepted_name"),
+  /** Origine de l'acceptation : lien (client en ligne) ou manuel (signé sur papier, accord oral…). */
+  acceptedVia: text("accepted_via"),
+  acceptedMeta: jsonb("accepted_meta"),
+  refusedReason: text("refused_reason"),
+  reservationId: uuid("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("quotes_number_uq").on(t.organizationId, t.number),
+  uniqueIndex("quotes_token_uq").on(t.tokenHash).where(sql`${t.tokenHash} IS NOT NULL`),
+  index("quotes_org_idx").on(t.organizationId, t.establishmentId, t.status),
+  check("quotes_status_ck", sql`${t.status} IN ('brouillon', 'envoye', 'accepte', 'refuse', 'annule')`),
+  check("quotes_valid_ck", sql`${t.validUntil} >= ${t.issuedOn}`),
+  check("quotes_guests_ck", sql`${t.guests} IS NULL OR ${t.guests} > 0`),
+]);

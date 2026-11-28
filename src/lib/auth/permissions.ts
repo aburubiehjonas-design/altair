@@ -80,6 +80,10 @@ export const PERMISSIONS = [
   "customers.view",
   /** Clientèle : modifier une fiche, les consentements, exporter, anonymiser. */
   "customers.manage",
+  /** Devis : consulter. */
+  "quotes.view",
+  /** Devis : créer, envoyer, marquer accepté ou refusé. */
+  "quotes.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -88,14 +92,14 @@ const ALL: readonly Permission[] = PERMISSIONS;
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   admin: ALL,
-  director: ["bank.view", "bank.manage", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "team.sensitive", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "connect.view", "structure.view", "audit.view"],
-  manager: ["customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "connect.view", "structure.view"],
-  accountant: ["bank.view", "bank.manage", "self.view", "messages.use", "haccp.view", "tasks.view", "maintenance.view", "team.view", "team.sensitive", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
+  director: ["quotes.view", "quotes.manage", "bank.view", "bank.manage", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "team.sensitive", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "connect.view", "structure.view", "audit.view"],
+  manager: ["quotes.view", "quotes.manage", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "connect.view", "structure.view"],
+  accountant: ["quotes.view", "bank.view", "bank.manage", "self.view", "messages.use", "haccp.view", "tasks.view", "maintenance.view", "team.view", "team.sensitive", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
   chef: ["customers.view", "reservations.view", "floor.view", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "expenses.view", "purchases.view", "purchases.manage"],
   staff: ["self.view", "messages.use", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report"],
   /** Compte de cuisine : uniquement l'HACCP, les tâches et les pannes de son établissement (ni planning, ni RH, ni messages). */
   cuisine: ["haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report"],
-  viewer: ["bank.view", "reservations.view", "floor.view", "self.view", "messages.use", "haccp.view", "tasks.view", "maintenance.view", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
+  viewer: ["quotes.view", "bank.view", "reservations.view", "floor.view", "self.view", "messages.use", "haccp.view", "tasks.view", "maintenance.view", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
 };
 
 export function hasPermission(role: Role, permission: Permission): boolean {

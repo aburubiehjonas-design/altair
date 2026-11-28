@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.29.0] — 28/11/2026 — Lot 8, étape 1 : devis
+### Ajouté
+- **Devis** (`/devis`, `/devis/nouveau`, `/devis/[id]`, `/devis/[id]/modifier`, PDF `/devis/[id]/pdf`) ; migration `0026_quotes` : table `quotes` (numéro DEV-AAAA-0001 unique par organisation, événement, client, lignes TTC, totaux HT/TVA/TTC, acompte, statut, lien d'acceptation par empreinte de jeton, acceptation horodatée).
+- **Saisie sur téléphone** : lignes en prix TTC (taux 10, 20, 5,5 ou 0 %), lignes types (menu, boissons, vins, privatisation) à la quantité du nombre de personnes, quantité −/+, TVA ventilée par taux (HT arrondi, TVA = TTC − HT), prix par personne et acompte calculés en direct ; conditions par défaut modifiables.
+- **Envoi** : e-mail au client depuis la boîte Gmail d'ALTAIR avec un lien personnel (`/devis-client`, jeton dans l'ancre de l'URL, seule son empreinte en base), sinon lien à copier ; chaque renvoi invalide l'ancien lien.
+- **Côté client** : lecture du devis, PDF, « Bon pour accord » (nom + case cochée, IP et navigateur notés) ou refus avec un mot ; e-mail au restaurant ; un devis expiré ne s'accepte plus en ligne.
+- **Suivi** : brouillon, envoyé (ouvert par le client), accepté (en ligne ou à la main), refusé, annulé, expiré ; acompte reçu ; duplication ; retour en brouillon pour modifier ; « Réserver la date » ; « Nouveau devis » depuis une fiche client ; montants en attente et acceptés du mois.
+- Permissions `quotes.view` (direction, gérant, comptable, lecture seule) et `quotes.manage` (direction, gérant). Démo : un devis fictif envoyé.
+### Tests
+- Calculs (ventilation de TVA, remise, acompte, numérotation, expiration, statuts, document) ; intégration (droits et isolation, envoi par e-mail, lien et PDF client, accord et refus en ligne, ancien lien invalidé, statuts manuels, acompte, duplication, liste) ; scénario e2e sur iPhone (création, envoi, accord du client, acompte).
+
 ## [0.28.0] — 28/11/2026 — Lot 7, étape 2 : Pennylane en lecture seule
 ### Ajouté
 - **Pennylane** (`/banque/pennylane`, onglet « Pennylane » de la banque, lien depuis ALTAIR Connect) ; migration `0025_pennylane_readonly` : table `pennylane_records` (copie des factures fournisseurs, factures clients et transactions, pièce brute conservée, unique par établissement, type et identifiant Pennylane).

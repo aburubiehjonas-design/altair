@@ -183,6 +183,13 @@
       "when": 1795900416848,
       "tag": "0025_pennylane_readonly",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795901338243,
+      "tag": "0026_quotes",
+      "breakpoints": true
     }
   ]
 }

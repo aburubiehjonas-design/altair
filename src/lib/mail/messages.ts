@@ -85,3 +85,17 @@ export function reservationCancelledMail(o: { name: string; restaurant: string; 
     text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
   };
 }
+
+export function quoteMail(o: { clientName: string; title: string; number: string; total: string; validUntil: string; organization: string; link: string; sender: string }) {
+  return {
+    subject: `Votre devis ${o.number} : ${o.title}`,
+    text: `Bonjour ${o.clientName},\n\nMerci pour votre demande. Voici notre devis ${o.number} pour « ${o.title} », d'un montant de ${o.total} TTC, valable jusqu'au ${frDate(o.validUntil)}.\n\nConsultez-le, téléchargez-le en PDF et donnez votre accord en ligne avec ce lien :\n${o.link}\n\nNous restons à votre disposition pour l'ajuster.${sign(o.sender)}`,
+  };
+}
+
+export function quoteAnsweredMail(o: { number: string; title: string; client: string; accepted: boolean; note: string | null; link: string; sender: string }) {
+  return {
+    subject: o.accepted ? `Devis ${o.number} accepté par ${o.client}` : `Devis ${o.number} refusé par ${o.client}`,
+    text: `Bonjour,\n\n${o.client} a ${o.accepted ? "accepté" : "refusé"} en ligne le devis ${o.number} (« ${o.title} »).${o.note ? `\nMessage : « ${o.note} »` : ""}\n\nLe devis dans ALTAIR : ${o.link}${sign(o.sender)}`,
+  };
+}

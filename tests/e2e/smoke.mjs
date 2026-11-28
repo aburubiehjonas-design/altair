@@ -461,7 +461,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
-  const invite = await p.getByLabel("Lien d'invitation").inputValue();
+  const invite = await p.getByLabel("Lien à copier").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
   await p.selectOption("#f-cat", "bulletin");
@@ -749,7 +749,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
   await p.getByLabel("Cuisine : HACCP seulement").check();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
-  const invite = await p.getByLabel("Lien d'invitation").inputValue();
+  const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const m = await ctx.newPage();
   await m.goto(invite.replace(/^https?:\/\/[^/]+/, BASE));
@@ -1059,6 +1059,59 @@ await step("Pennylane en lecture seule : connexion par jeton (simulé), comparai
   p.once("dialog", (d) => d.accept());
   await p.getByRole("button", { name: "Déconnecter et effacer la copie" }).click();
   await p.getByText("Déconnecté", { exact: true }).waitFor();
+});
+
+await step("devis sur téléphone : création en TTC, envoi, accord en ligne du client, acompte reçu", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/devis");
+  await p.getByText(/Repas de fin d'année \(démo\)/).first().waitFor();
+  await p.goto(BASE + "/devis/nouveau");
+  await p.fill("#q-title", "Anniversaire E2E");
+  await p.fill("#q-guests", "20");
+  await p.fill("#q-cname", "Client Devis E2E");
+  await p.fill("#q-cmail", "client.devis.e2e@example.com");
+  await p.fill("#l-0-qty", "20");
+  await p.fill("#l-0-price", "45,00");
+  await p.getByRole("button", { name: "+ Forfait vins / apéritif" }).click();
+  await p.fill("#l-1-price", "12,50");
+  // 20 × 45 + 20 × 12,50 = 1 150,00 TTC
+  await p.locator("[data-quote-total='1150.00']").waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "36-devis-telephone");
+  await p.getByRole("button", { name: "Créer le devis" }).click();
+  await p.waitForURL(/\/devis\/[0-9a-f-]{36}$/);
+  await p.getByText("Brouillon", { exact: true }).waitFor();
+  const send = p.getByRole("button", { name: /Envoyer au client par e-mail|Marquer envoyé et obtenir le lien/ });
+  await send.click();
+  const link = await p.getByLabel("Lien à copier").inputValue();
+  assert.match(link, /\/devis-client#jeton=/);
+  const pub = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const c = await pub.newPage();
+  await c.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
+  await c.getByRole("heading", { name: "Anniversaire E2E" }).waitFor();
+  await c.getByText(/1.150,00.€/).first().waitFor();
+  await c.fill("#ans-name", "Client Devis E2E");
+  await c.check("input[name=consent]");
+  await c.getByRole("button", { name: "Accepter le devis" }).click();
+  await c.getByText(/Votre accord est enregistré/).waitFor();
+  await shot(c, "37-devis-client-accepte");
+  await pub.close();
+  await p.reload();
+  await p.getByText(/Accepté en ligne par Client Devis E2E/).waitFor();
+  await p.getByRole("button", { name: /Acompte de 345,00.€ reçu/ }).click();
+  await p.getByText("Acompte noté reçu.").waitFor();
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/devis?f=tous");
+  await ro.page.getByText("Anniversaire E2E").first().waitFor();
+  assert.equal(await ro.page.getByRole("link", { name: /Nouveau devis/ }).count(), 0, "lecture seule : pas de création");
+  await ro.ctx.close();
 });
 
 await step("thème clair", async () => {

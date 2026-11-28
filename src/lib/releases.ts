@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.29.0",
+    date: "2026-11-28",
+    title: "Devis pour vos événements",
+    highlights: [
+      { text: "Préparez un devis de privatisation, repas de groupe, séminaire ou traiteur en quelques minutes, même sur téléphone : lignes en prix TTC, la TVA 10 % / 20 % se calcule toute seule, avec le prix par personne et l'acompte.", href: "/devis/nouveau" },
+      { text: "Envoyez-le par e-mail depuis votre boîte Gmail, ou copiez le lien pour l'envoyer par SMS ou WhatsApp. Le client le lit, télécharge le PDF et clique « Accepter » : vous êtes prévenu par e-mail.", href: "/devis" },
+      { text: "Suivi : envoyé, ouvert par le client, accepté (en ligne ou à la main), refusé, expiré ; montant en attente de réponse et acomptes à recevoir en haut de la liste." },
+      { text: "Depuis un devis accepté, réservez la date en une touche ; depuis une fiche client, créez un devis prérempli." },
+    ],
+  },
+  {
     version: "0.28.0",
     date: "2026-11-28",
     title: "Pennylane en lecture seule",

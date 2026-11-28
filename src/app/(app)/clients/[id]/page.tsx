@@ -40,7 +40,10 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           {c.anonymizedAt && <Badge tone="neutral">Anonymisée le {fmtDateTime(c.anonymizedAt)}</Badge>}
           {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
         </span>}
-        actions={hasPermission(s.ctx.role, "reservations.manage") && !c.anonymizedAt ? <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link> : undefined} />
+        actions={!c.anonymizedAt && (hasPermission(s.ctx.role, "reservations.manage") || hasPermission(s.ctx.role, "quotes.manage")) ? <div className="flex flex-wrap gap-2">
+          {hasPermission(s.ctx.role, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
+          {hasPermission(s.ctx.role, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
+        </div> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
       {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
       {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${st.next.covers} couvert(s).`} /></div>}
