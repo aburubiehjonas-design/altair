@@ -16,11 +16,13 @@ import { listEstablishments } from "./structure";
 import { haccpDashboard } from "./haccp";
 import { routineStats } from "./haccp-routines";
 import { traceStats } from "./haccp-trace";
+import { taskStats } from "./tasks";
+import { maintenanceStats } from "./maintenance";
 
 export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
-export type AlertKind = "haccp" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche";
+export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -42,6 +44,22 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       if (r.checklists.notDoneToday.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : check-list(s) à faire aujourd'hui`, detail: r.checklists.notDoneToday.join(", "), href: `/haccp/checklists?e=${h.establishmentId}`, date: null });
       if (r.cleaning.dueToday > 0) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${r.cleaning.dueToday} poste(s) de nettoyage à faire`, detail: "Selon la fréquence du plan de nettoyage.", href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
       if (h.today.missing.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${h.today.expected - h.today.done} relevé(s) de température à faire aujourd'hui`, detail: h.today.missing.join(", "), href: `/haccp/releves?e=${h.establishmentId}`, date: null });
+    }
+  }
+  // Tâches en retard et maintenance (pannes en cours, entretiens dépassés).
+  if (can("tasks.view") || can("maintenance.view")) {
+    for (const { e } of (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id))) {
+      const id = e.id, name = e.name;
+      if (can("tasks.view")) {
+        const t = await taskStats(ctx, id, new Date(), 7, dbx);
+        if (t.today.late > 0) out.push({ kind: "tache", severity: "warning", title: `${name} : ${t.today.late} tâche(s) en retard`, detail: t.today.lateTitles.join(", "), href: `/taches?e=${id}`, date: null });
+      }
+      if (can("maintenance.view")) {
+        const m = await maintenanceStats(ctx, id, new Date(), dbx);
+        if (m.blockingIssues > 0) out.push({ kind: "maintenance", severity: "danger", title: `${name} : ${m.blockingIssues} panne(s) bloquante(s)`, detail: "Équipement à l'arrêt signalé par l'équipe.", href: `/maintenance?e=${id}`, date: null });
+        else if (m.openIssues > 0) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${m.openIssues} panne(s) en cours`, detail: "Signalées par l'équipe, pas encore réparées.", href: `/maintenance?e=${id}`, date: null });
+        if (m.overdue.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : entretien en retard`, detail: m.overdue.join(", "), href: `/maintenance?e=${id}`, date: null });
+      }
     }
   }
   const since = minusDays(today, PRICE_ALERT_DAYS);

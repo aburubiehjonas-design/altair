@@ -8,7 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "viewer"]);
+export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
 export const importStatusEnum = pgEnum("import_status", ["completed", "rejected", "reverted"]);
 export const connectionStatusEnum = pgEnum("connection_status", ["not_configured", "pending_verification", "connected", "error", "disabled"]);
@@ -958,6 +958,16 @@ export const equipment = pgTable("equipment", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   /** Nombre de relevés attendus par jour (1 à 4). */
   readingsPerDay: integer("readings_per_day").notNull().default(2),
+  /** Fiche maintenance (étape 4). */
+  brand: text("brand"),
+  model: text("model"),
+  serialNumber: text("serial_number"),
+  installedOn: date("installed_on", { mode: "string" }),
+  warrantyUntil: date("warranty_until", { mode: "string" }),
+  servicePartner: text("service_partner"),
+  servicePhone: text("service_phone"),
+  /** Entretien préventif tous les N mois (null : pas d'entretien planifié). */
+  serviceEveryMonths: integer("service_every_months"),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -1204,4 +1214,103 @@ export const productTemperatures = pgTable("product_temperatures", {
   check("product_temperatures_kind_ck", sql`${t.kind} IN ('refroidissement', 'remise_en_temperature', 'coeur_chaud', 'coeur_froid')`),
   check("product_temperatures_status_ck", sql`${t.status} IN ('en_cours', 'termine')`),
   check("product_temperatures_action_ck", sql`${t.conform} IS NOT FALSE OR ${t.correctiveAction} IS NOT NULL`),
+]);
+
+/* ──────────────── Tâches planifiées (lot 5, étape 4) ──────────────── */
+
+export const taskDefinitions = pgTable("task_definitions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  title: text("title").notNull(),
+  instructions: text("instructions"),
+  category: text("category").notNull().default("autre"),
+  /** once, daily, weekly, monthly */
+  frequency: text("frequency").notNull(),
+  weekdays: jsonb("weekdays").$type<number[]>(),
+  monthDay: integer("month_day"),
+  onceDate: date("once_date", { mode: "string" }),
+  /** Heure limite « HH:MM » (heure de Paris). */
+  dueTime: text("due_time"),
+  /** Personne désignée (sinon toute l'équipe). */
+  assigneeUserId: uuid("assignee_user_id").references(() => users.id),
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("task_definitions_est_idx").on(t.organizationId, t.establishmentId),
+  check("task_definitions_freq_ck", sql`${t.frequency} IN ('once', 'daily', 'weekly', 'monthly')`),
+  check("task_definitions_due_ck", sql`${t.dueTime} IS NULL OR ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("task_definitions_month_ck", sql`${t.monthDay} IS NULL OR ${t.monthDay} BETWEEN 1 AND 31`),
+]);
+
+/** Tâche faite pour un jour donné : jamais modifiée ni supprimée, annulable avec motif. */
+export const taskCompletions = pgTable("task_completions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  taskId: uuid("task_id").notNull().references(() => taskDefinitions.id, { onDelete: "restrict" }),
+  occurrence: date("occurrence", { mode: "string" }).notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
+  doneBy: uuid("done_by").notNull().references(() => users.id),
+  comment: text("comment"),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("task_completions_est_idx").on(t.organizationId, t.establishmentId, t.occurrence),
+  uniqueIndex("task_completions_once_uq").on(t.taskId, t.occurrence).where(sql`${t.cancelledAt} IS NULL`),
+]);
+
+/* ──────────────── Maintenance (lot 5, étape 4) ──────────────── */
+
+/** Pannes signalées : statut ouvert → en_cours → resolu ; photo facultative. */
+export const maintenanceIssues = pgTable("maintenance_issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  severity: text("severity").notNull(),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  status: text("status").notNull().default("ouvert"),
+  reportedBy: uuid("reported_by").notNull().references(() => users.id),
+  reportedAt: timestamp("reported_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: uuid("resolved_by").references(() => users.id),
+  resolution: text("resolution"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("maintenance_issues_est_idx").on(t.organizationId, t.establishmentId, t.status),
+  check("maintenance_issues_severity_ck", sql`${t.severity} IN ('bloquant', 'genant', 'mineur')`),
+  check("maintenance_issues_status_ck", sql`${t.status} IN ('ouvert', 'en_cours', 'resolu')`),
+]);
+
+/** Interventions (entretien, réparation, contrôle réglementaire) : coût HT en décimal, prochaine échéance. */
+export const maintenanceInterventions = pgTable("maintenance_interventions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  issueId: uuid("issue_id").references(() => maintenanceIssues.id, { onDelete: "restrict" }),
+  performedOn: date("performed_on", { mode: "string" }).notNull(),
+  kind: text("kind").notNull(),
+  provider: text("provider"),
+  description: text("description").notNull(),
+  costHt: numeric("cost_ht", { precision: 12, scale: 2 }),
+  invoiceRef: text("invoice_ref"),
+  nextDueOn: date("next_due_on", { mode: "string" }),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("maintenance_interventions_eq_idx").on(t.equipmentId, t.performedOn),
+  check("maintenance_interventions_kind_ck", sql`${t.kind} IN ('preventive', 'curative', 'reglementaire')`),
+  check("maintenance_interventions_cost_ck", sql`${t.costHt} IS NULL OR ${t.costHt} >= 0`),
 ]);

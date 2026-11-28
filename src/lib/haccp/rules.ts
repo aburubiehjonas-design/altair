@@ -6,7 +6,8 @@
  */
 import { D } from "@/lib/finance";
 
-export type EquipmentKind = "refrigerateur" | "chambre_positive" | "congelateur" | "chambre_negative" | "vitrine" | "saladette" | "cellule" | "maintien_chaud" | "friteuse" | "autre";
+export type EquipmentKind = "refrigerateur" | "chambre_positive" | "congelateur" | "chambre_negative" | "vitrine" | "saladette" | "cellule" | "maintien_chaud" | "friteuse"
+  | "four" | "cuisson" | "lave_vaisselle" | "hotte" | "machine_cafe" | "machine_glacons" | "climatisation" | "securite" | "autre";
 
 export const EQUIPMENT_KINDS: readonly { code: EquipmentKind; label: string; min: string | null; max: string | null }[] = [
   { code: "refrigerateur", label: "Réfrigérateur", min: "0", max: "4" },
@@ -18,6 +19,14 @@ export const EQUIPMENT_KINDS: readonly { code: EquipmentKind; label: string; min
   { code: "cellule", label: "Cellule de refroidissement", min: null, max: "3" },
   { code: "maintien_chaud", label: "Maintien au chaud (bain-marie, étuve)", min: "63", max: null },
   { code: "friteuse", label: "Friteuse (bac à huile)", min: null, max: null },
+  { code: "four", label: "Four (mixte, à convection…)", min: null, max: null },
+  { code: "cuisson", label: "Piano, plaques, grill, salamandre", min: null, max: null },
+  { code: "lave_vaisselle", label: "Lave-vaisselle, lave-verres", min: null, max: null },
+  { code: "hotte", label: "Hotte, extraction", min: null, max: null },
+  { code: "machine_cafe", label: "Machine à café", min: null, max: null },
+  { code: "machine_glacons", label: "Machine à glaçons", min: null, max: null },
+  { code: "climatisation", label: "Climatisation, chauffage", min: null, max: null },
+  { code: "securite", label: "Sécurité (extincteurs, alarme, désenfumage)", min: null, max: null },
   { code: "autre", label: "Autre", min: null, max: null },
 ];
 export const equipmentKindLabel = (c: string) => EQUIPMENT_KINDS.find((k) => k.code === c)?.label ?? c;

@@ -10,7 +10,7 @@ import { WARNING_KINDS } from "@/lib/team/templates";
 import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFiles } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
-import { deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
+import { accessKindAction, deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction, sendForSignatureAction } from "../signature-actions";
 import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures } from "@/lib/services/signatures";
 import { activeMailConfig } from "@/lib/services/mail";
@@ -142,18 +142,26 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
           {access && (
             <Card className="xl:col-span-2">
-              <CardTitle hint="Planning publié, profil, bulletins et documents, demandes d'absence, messages">Accès salarié</CardTitle>
+              <CardTitle hint="Espace salarié complet, ou compte Cuisine limité à l'HACCP">Accès salarié</CardTitle>
               {access.linked && access.active ? (
                 <p className="mb-3 text-sm">Accès ouvert pour <strong>{access.email}</strong>{access.role ? ` (${ROLE_LABEL[access.role as keyof typeof ROLE_LABEL]})` : ""}. {access.lastLoginAt ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : access.pendingInviteUntil ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.` : "Pas encore connecté."}</p>
               ) : (
-                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte « Employé » sera créé pour ${access.email}, limité à son établissement : il ne voit que son planning publié, ses documents et l'équipe.` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
+                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. « Espace salarié » : son planning, ses documents, les messages et l'HACCP. « Cuisine » : uniquement l'HACCP, les tâches du jour et les pannes.` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
               )}
               {canManage && !e.archivedAt && (
                 <div className="flex flex-wrap items-start gap-3">
                   {(!access.linked || !access.active || !access.lastLoginAt) && access.email && (
-                    <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Nouveau lien d'invitation" : "Ouvrir l'accès salarié"} pending="Ouverture…" className="min-w-0 flex-1" />
+                    <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Nouveau lien d'invitation" : "Ouvrir l'accès"} pending="Ouverture…" className="min-w-0 flex-1">
+                      <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="mb-1 text-xs text-muted">Type d&apos;accès</legend>
+                        <label className="flex items-center gap-2"><input type="radio" name="kind" value="staff" defaultChecked={access.role !== "cuisine"} />Espace salarié complet</label>
+                        <label className="flex items-center gap-2"><input type="radio" name="kind" value="cuisine" defaultChecked={access.role === "cuisine"} />Cuisine : HACCP seulement</label>
+                      </fieldset>
+                    </ActionForm>
                   )}
-                  {access.linked && access.active && access.role === "staff" && (
+                  {access.linked && access.active && !!access.lastLoginAt && (access.role === "staff" || access.role === "cuisine") && (
+                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id, kind: access.role === "cuisine" ? "staff" : "cuisine" }} submit={access.role === "cuisine" ? "Passer en espace salarié complet" : "Limiter à l'HACCP (compte Cuisine)"} buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-accent" />
+                  )}
+                  {access.linked && access.active && (access.role === "staff" || access.role === "cuisine") && (
                     <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger" />
                   )}
                 </div>

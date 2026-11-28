@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.23.0] — 28/11/2026 — Lot 5, étape 4 : tâches planifiées, maintenance, compte Cuisine
+### Ajouté
+- **Compte « Cuisine : HACCP seulement »** (rôle `cuisine`, migration `0020_role_cuisine`) : `haccp.view/record`, `tasks.view/do`, `maintenance.view/report`, rien d'autre (ni planning, ni RH, ni messages, ni chiffres) ; choisi sur la fiche salarié à l'ouverture de l'accès, modifiable ensuite (Employé ⇄ Cuisine) ; arrivée directe sur `/haccp`, barre d'onglets HACCP · Relevés · Tâches · Panne · Compte.
+- **Tâches planifiées** (`/taches`, tables `task_definitions`, `task_completions`) : tous les jours, certains jours de la semaine, un jour du mois (31 = dernier jour), une seule fois ; heure limite, catégorie, personne désignée, consignes ; « Fait » au doigt (heure et auteur posés par le serveur, une fois par jour, jamais antidaté), retard après l'heure limite ; historique 30 jours ; annulation tracée.
+- **Maintenance** (`/maintenance`, tables `maintenance_issues`, `maintenance_interventions`, colonnes de fiche sur `equipment`) : registre (marque, modèle, n° de série, mise en service, garantie, société d'entretien, périodicité) ; pannes signalées par l'équipe avec gravité et photo ; prise en charge, réparation ; interventions (entretien, réparation, contrôle réglementaire) avec prestataire, coût HT en décimal, facture, prochaine échéance (calculée avec la périodicité si absente) ; coût sur 12 mois (« Donnée manquante » sans intervention chiffrée).
+- **Types d'équipement** : four, piano/plaques, lave-vaisselle, hotte, machine à café, machine à glaçons, climatisation, sécurité (sans relevé de température par défaut).
+- **Alertes** : tâches en retard, pannes en cours ou bloquantes, entretiens en retard. **Page HACCP** : accès aux tâches du jour et au signalement de panne.
+- Migration `0019_tasks_maintenance` : tâches cochées et interventions non modifiables ni supprimables (annulation avec motif), pannes non supprimables.
+### Tests
+- 298 tests unitaires et d'intégration, 28 scénarios e2e (compte Cuisine sur iPhone : tâche faite, panne avec photo, réparation par la direction).
+
 ## [0.22.0] — 28/11/2026 — Lot 5, étape 3 : traçabilité, températures produit, dossier HACCP
 ### Ajouté
 - **Traçabilité** (`/haccp/tracabilite`, table `trace_labels`) : photo de l'étiquette prise au téléphone (réduite à 1 600 px en JPEG dans le navigateur, 5 Mo max., type vérifié par signature, stockée en base), produit (suggestions des articles), lot, DLC/DDM, moment (réception, ouverture, production avec la préparation concernée), fournisseur, marque, poids, 14 allergènes ; sans photo, lot ou DLC obligatoire ; recherche par produit, lot, marque, fournisseur ou préparation (3 ans) ; photo servie seulement aux personnes ayant accès à l'établissement.

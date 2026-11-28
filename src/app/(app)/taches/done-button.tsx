@@ -1,0 +1,26 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Check } from "lucide-react";
+import { completeTaskAction } from "./actions";
+import type { FormState } from "@/components/ui/action-form";
+
+const idle: FormState = { status: "idle", message: null };
+
+/** Gros bouton « Fait » ; le commentaire est facultatif. */
+export function DoneButton({ taskId, title }: { taskId: string; title: string }) {
+  const [s, action, pending] = useActionState(completeTaskAction, idle);
+  const [note, setNote] = useState(false);
+  return (
+    <form action={action} className="flex shrink-0 flex-col items-end gap-1.5">
+      <input type="hidden" name="taskId" value={taskId} />
+      {note && <input name="comment" maxLength={500} placeholder="Commentaire" aria-label={`Commentaire pour ${title}`} className="h-10 w-44 rounded-lg border border-border bg-surface-2 px-2 text-sm" />}
+      <div className="flex items-center gap-2">
+        {!note && <button type="button" onClick={() => setNote(true)} className="text-[11px] text-muted hover:text-fg">+ note</button>}
+        <button type="submit" disabled={pending} aria-label={`Marquer « ${title} » comme fait`} className="flex h-12 items-center gap-1.5 rounded-xl bg-accent px-4 font-semibold text-white disabled:opacity-50 touch-manipulation">
+          <Check className="h-5 w-5" aria-hidden />{pending ? "…" : "Fait"}
+        </button>
+      </div>
+      {s.status === "error" && <p role="alert" className="text-[11px] text-danger">{s.message}</p>}
+    </form>
+  );
+}

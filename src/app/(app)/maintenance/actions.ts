@@ -1,0 +1,58 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { MaintenanceError, cancelIntervention, recordIntervention, reportIssue, saveEquipmentDetails, setIssueStatus } from "@/lib/services/maintenance";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function toError(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof MaintenanceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[maintenance]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+async function run(perm: "maintenance.report" | "maintenance.manage", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
+  const s = await requirePage(perm);
+  let message: string;
+  try { message = await fn(s.ctx); } catch (e) { return toError(e); }
+  revalidatePath("/maintenance", "layout");
+  return { status: "success", message };
+}
+
+export async function reportIssueAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("maintenance.report");
+  const file = f.get("photo");
+  let id: string;
+  try {
+    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    id = (await reportIssue(s.ctx, { equipmentId: str(f, "equipmentId"), title: str(f, "title"), description: str(f, "description"), severity: str(f, "severity") as "mineur" }, photo)).id;
+  } catch (e) { return toError(e); }
+  revalidatePath("/maintenance", "layout");
+  redirect(`/maintenance/pannes/${id}?ok=1`);
+}
+export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => {
+    const r = await setIssueStatus(ctx, { id: str(f, "id"), status: str(f, "status"), resolution: str(f, "resolution") });
+    return r.status === "resolu" ? "Panne marquée réparée." : r.status === "en_cours" ? "Panne prise en charge." : "Panne réouverte.";
+  });
+}
+export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => {
+    const r = await recordIntervention(ctx, { equipmentId: str(f, "equipmentId"), issueId: str(f, "issueId"), performedOn: str(f, "performedOn"), kind: str(f, "kind") as "preventive",
+      provider: str(f, "provider"), description: str(f, "description"), costHt: str(f, "costHt"), invoiceRef: str(f, "invoiceRef"), nextDueOn: str(f, "nextDueOn"), resolveIssue: f.get("resolveIssue") === "on" });
+    return r.nextDueOn ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.` : "Intervention enregistrée.";
+  });
+}
+export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => { await cancelIntervention(ctx, str(f, "id"), str(f, "reason")); return "Intervention annulée (reste visible avec le motif)."; });
+}
+export async function saveDetailsAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => {
+    await saveEquipmentDetails(ctx, str(f, "id"), { brand: str(f, "brand"), model: str(f, "model"), serialNumber: str(f, "serialNumber"), installedOn: str(f, "installedOn"), warrantyUntil: str(f, "warrantyUntil"),
+      servicePartner: str(f, "servicePartner"), servicePhone: str(f, "servicePhone"), serviceEveryMonths: str(f, "serviceEveryMonths") });
+    return "Fiche enregistrée.";
+  });
+}

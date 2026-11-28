@@ -58,5 +58,7 @@
 | K-060 | Info | HACCP : les relevés sont horodatés à l'enregistrement ; un relevé oublié ne peut pas être saisi après coup avec une autre heure (choix d'intégrité). Pas encore de sonde connectée ni de rappel automatique par e-mail | Commentaire sur le relevé suivant ; sondes et rappels plus tard |
 | K-061 | Résolu | HACCP : traçabilité, températures produit et dossier PDF livrés en v0.22.0 | — |
 | K-063 | Info | Traçabilité : pas de lecture automatique du lot ou de la DLC sur la photo (saisie à la main), pas d'impression d'étiquettes de production ; le dossier PDF ne contient pas les photos (consultables dans ALTAIR) | Lecture de la photo et étiquettes imprimables plus tard |
-| K-064 | Info | Températures produit : pas de rappel automatique à l'échéance d'un refroidissement (la page HACCP et les Alertes le signalent) | Rappels avec les tâches planifiées (étape 4) |
+| K-064 | Info | Températures produit et tâches : pas encore de rappel par notification ou e-mail à l'échéance (la page HACCP, la page Tâches et les Alertes le signalent) | Notifications plus tard |
+| K-065 | Info | Maintenance : pas de contrats de maintenance ni de pièces détachées ; le coût des interventions n'est pas encore repris dans le résultat estimé (les factures d'entretien passent par Achats/Charges) | Plus tard |
+| K-066 | Info | Compte Cuisine : créé depuis une fiche salarié (e-mail obligatoire) ; pas encore de compte partagé « tablette de cuisine » sans e-mail | Plus tard si besoin |
 | K-062 | Info | Check-lists et nettoyage : pas d'horaire imposé (ex. ouverture avant 10 h) ni de rappel ; « à faire » = pas encore faite aujourd'hui | Horaires et rappels avec les tâches planifiées (étape 4) |

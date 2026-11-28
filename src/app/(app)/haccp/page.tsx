@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, Droplets, FileDown, Flame, ListChecks, Sparkles, Thermometer, Truck } from "lucide-react";
+import { Camera, ClipboardCheck, Droplets, FileDown, Flame, ListChecks, Sparkles, Thermometer, Truck, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
 import { routineStats } from "@/lib/services/haccp-routines";
 import { traceStats } from "@/lib/services/haccp-trace";
+import { dayTasks } from "@/lib/services/tasks";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { BigLink, EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
@@ -25,6 +26,8 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const q = cur ? `?e=${cur.establishmentId}` : "";
   const rt = cur ? routines.get(cur.establishmentId)! : null;
   const tr = cur ? traces.get(cur.establishmentId)! : null;
+  const canTasks = hasPermission(s.ctx.role, "tasks.view"), canReport = hasPermission(s.ctx.role, "maintenance.report");
+  const tasksToday = cur && canTasks ? await dayTasks(s.ctx, cur.establishmentId) : null;
   const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
   return (
     <>
@@ -42,6 +45,8 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               <BigLink href={`/haccp/huiles${q}`} title="Huiles de friture" hint={rt!.oils.fryers ? `${rt!.oils.fryers} bac(s)` : "Aucune friteuse"} icon={<Droplets className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/temperatures-produit${q}`} title="Températures produit" hint={tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} refroidissement(s) ou remise(s) en T° en cours` : "Refroidissement, remise en T°, cœur"} icon={<Flame className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/tracabilite${q}`} title="Traçabilité" hint="Photo de l'étiquette, lot, DLC, allergènes" icon={<Camera className="h-6 w-6" aria-hidden />} />
+              {tasksToday && <BigLink href={`/taches${q}`} title="Tâches du jour" hint={tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue"} icon={<ClipboardCheck className="h-6 w-6" aria-hidden />} />}
+              {canReport && <BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} />}
             </div>
           )}
           {cur.today.equipment === 0 ? (

@@ -1,0 +1,110 @@
+/**
+ * Tâches planifiées et maintenance (lot 5, étape 4) : règles pures, sans base de données.
+ * Jours au format AAAA-MM-JJ (jour de Paris), heures « HH:MM ».
+ */
+
+export type TaskFrequency = "once" | "daily" | "weekly" | "monthly";
+export const TASK_FREQUENCIES: readonly { code: TaskFrequency; label: string }[] = [
+  { code: "daily", label: "Tous les jours" },
+  { code: "weekly", label: "Certains jours de la semaine" },
+  { code: "monthly", label: "Une fois par mois" },
+  { code: "once", label: "Une seule fois" },
+];
+export const taskFrequencyLabel = (c: string) => TASK_FREQUENCIES.find((f) => f.code === c)?.label ?? c;
+
+/** 1 = lundi … 7 = dimanche (ISO). */
+export const WEEKDAYS = [
+  { n: 1, short: "Lun", label: "lundi" }, { n: 2, short: "Mar", label: "mardi" }, { n: 3, short: "Mer", label: "mercredi" }, { n: 4, short: "Jeu", label: "jeudi" },
+  { n: 5, short: "Ven", label: "vendredi" }, { n: 6, short: "Sam", label: "samedi" }, { n: 7, short: "Dim", label: "dimanche" },
+] as const;
+
+export const TASK_CATEGORIES = [
+  { code: "cuisine", label: "Cuisine" }, { code: "salle", label: "Salle et bar" }, { code: "hygiene", label: "Hygiène" },
+  { code: "commandes", label: "Commandes et stocks" }, { code: "administratif", label: "Administratif" }, { code: "autre", label: "Autre" },
+] as const;
+export type TaskCategory = (typeof TASK_CATEGORIES)[number]["code"];
+export const taskCategoryLabel = (c: string) => TASK_CATEGORIES.find((x) => x.code === c)?.label ?? c;
+
+export function isoWeekday(iso: string): number {
+  const d = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
+}
+
+export interface TaskRule { frequency: string; weekdays: number[] | null; monthDay: number | null; onceDate: string | null; startsOn: string }
+
+/** La tâche est-elle prévue ce jour-là ? Jamais avant sa date de création (pas de retard rétroactif). */
+export function taskOccursOn(t: TaskRule, iso: string): boolean {
+  if (iso < t.startsOn) return false;
+  switch (t.frequency) {
+    case "daily": return true;
+    case "weekly": return (t.weekdays ?? []).includes(isoWeekday(iso));
+    case "monthly": {
+      const day = Number(iso.slice(8, 10));
+      const last = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0)).getUTCDate();
+      return day === Math.min(t.monthDay ?? 1, last);
+    }
+    case "once": return t.onceDate === iso;
+    default: return false;
+  }
+}
+
+export function describeTaskRule(t: Pick<TaskRule, "frequency" | "weekdays" | "monthDay" | "onceDate">, dueTime?: string | null): string {
+  const at = dueTime ? ` avant ${dueTime.replace(":", " h ")}` : "";
+  switch (t.frequency) {
+    case "daily": return `Tous les jours${at}`;
+    case "weekly": return `Chaque ${(t.weekdays ?? []).slice().sort().map((n) => WEEKDAYS[n - 1]?.label).join(", ")}${at}`;
+    case "monthly": return `Le ${t.monthDay === 1 ? "1er" : t.monthDay} de chaque mois${at}`;
+    case "once": return `Le ${t.onceDate?.split("-").reverse().join("/")}${at}`;
+    default: return t.frequency;
+  }
+}
+
+/** Heure de Paris « HH:MM » d'un instant. */
+export function parisTime(d: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+}
+
+/** En retard : prévue aujourd'hui, pas faite, et l'heure limite est passée. */
+export const isLate = (dueTime: string | null, nowTime: string) => !!dueTime && nowTime > dueTime;
+
+/* ──────────────── Maintenance ──────────────── */
+
+export const ISSUE_SEVERITIES = [
+  { code: "bloquant", label: "Bloquant (à l'arrêt)" },
+  { code: "genant", label: "Gênant (fonctionne mal)" },
+  { code: "mineur", label: "Mineur" },
+] as const;
+export type IssueSeverity = (typeof ISSUE_SEVERITIES)[number]["code"];
+export const issueSeverityLabel = (c: string) => ISSUE_SEVERITIES.find((x) => x.code === c)?.label ?? c;
+
+export const ISSUE_STATUSES = [
+  { code: "ouvert", label: "Signalée" },
+  { code: "en_cours", label: "Prise en charge" },
+  { code: "resolu", label: "Réparée" },
+] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number]["code"];
+export const issueStatusLabel = (c: string) => ISSUE_STATUSES.find((x) => x.code === c)?.label ?? c;
+
+export const INTERVENTION_KINDS = [
+  { code: "preventive", label: "Entretien préventif" },
+  { code: "curative", label: "Réparation" },
+  { code: "reglementaire", label: "Contrôle réglementaire" },
+] as const;
+export type InterventionKind = (typeof INTERVENTION_KINDS)[number]["code"];
+export const interventionKindLabel = (c: string) => INTERVENTION_KINDS.find((x) => x.code === c)?.label ?? c;
+
+/** Échéance d'entretien : en retard, bientôt (30 jours) ou à jour ; null si aucune échéance connue. */
+export function serviceDue(nextDueOn: string | null, today: string): "overdue" | "soon" | "ok" | null {
+  if (!nextDueOn) return null;
+  if (nextDueOn < today) return "overdue";
+  const days = (Date.parse(`${nextDueOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  return days <= 30 ? "soon" : "ok";
+}
+
+export function addMonths(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}

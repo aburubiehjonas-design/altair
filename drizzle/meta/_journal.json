@@ -134,6 +134,20 @@
       "when": 1795890158495,
       "tag": "0018_haccp_traceability",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795891563702,
+      "tag": "0019_tasks_maintenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795892038896,
+      "tag": "0020_role_cuisine",
+      "breakpoints": true
     }
   ]
 }
