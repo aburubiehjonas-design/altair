@@ -137,7 +137,7 @@ describe("Authentification", () => {
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
     const ok = await login(u!.email.toUpperCase(), "MotDePasseTest-123", { ip: null, userAgent: null });
     expect(ok.ok).toBe(true);
-    if (!ok.ok) return;
+    if (ok.ok !== true) return;
     const stored = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, A.userId));
     expect(stored.some((s) => s.id === ok.token)).toBe(false);
     expect((await getSession(ok.token))?.user.id).toBe(A.userId);

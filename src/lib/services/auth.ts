@@ -26,21 +26,56 @@ export const hashToken = (token: string) => createHash("sha256").update(token).d
 // Empreinte factice pour égaliser le temps de réponse quand l'e-mail est inconnu.
 let dummyHash: Promise<string> | null = null;
 
+export const THROTTLE_WINDOW_MINUTES = 15;
+export const THROTTLE_MAX_FAILURES = 20;
+export const MFA_TTL_MINUTES = 5;
+export const MFA_MAX_ATTEMPTS = 5;
+
 export type LoginResult =
   | { ok: true; token: string; expiresAt: Date; userId: string }
-  | { ok: false; reason: "invalid" | "locked" | "disabled" };
+  | { ok: "mfa"; challengeToken: string; expiresAt: Date }
+  | { ok: false; reason: "invalid" | "locked" | "disabled" | "throttled" };
 
-export async function login(
-  email: string,
-  password: string,
-  meta: { ip: string | null; userAgent: string | null },
-  dbx: DB = defaultDb,
-): Promise<LoginResult> {
+type Meta = { ip: string | null; userAgent: string | null };
+
+/** Limitation de débit par adresse IP : nombre d'échecs récents, tous comptes confondus. */
+export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promise<boolean> {
+  if (!ip) return false;
+  const since = new Date(Date.now() - THROTTLE_WINDOW_MINUTES * 60_000);
+  const [row] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, ip), gt(schema.authThrottle.createdAt, since)));
+  return (row?.n ?? 0) >= THROTTLE_MAX_FAILURES;
+}
+
+export async function recordFailure(ip: string | null, kind: "login" | "mfa", dbx: DB = defaultDb): Promise<void> {
+  if (!ip) return;
+  await dbx.insert(schema.authThrottle).values({ ip, kind });
+  // Purge opportuniste des entrées anciennes (la table ne sert qu'à la fenêtre courante).
+  if (Math.random() < 0.05) await dbx.delete(schema.authThrottle).where(sql`${schema.authThrottle.createdAt} < now() - interval '1 day'`);
+}
+
+export async function createSession(userId: string, meta: Meta, dbx: DB = defaultDb) {
+  const [firstMembership] = await dbx.select().from(schema.memberships).where(eq(schema.memberships.userId, userId)).orderBy(schema.memberships.createdAt).limit(1);
+  const token = randomBytes(32).toString("base64url");
+  const ttlHours = Number(process.env.SESSION_TTL_HOURS ?? 12);
+  const expiresAt = new Date(Date.now() + ttlHours * 3_600_000);
+  await dbx.insert(schema.sessions).values({
+    id: hashToken(token), userId, organizationId: firstMembership?.organizationId ?? null, expiresAt,
+    ip: meta.ip, userAgent: meta.userAgent?.slice(0, 300) ?? null,
+  });
+  await dbx.update(schema.users).set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() }).where(eq(schema.users.id, userId));
+  await writeAudit(dbx, { organizationId: firstMembership?.organizationId ?? null, userId, action: "auth.login", entityType: "user", entityId: userId, ip: meta.ip });
+  return { ok: true as const, token, expiresAt, userId };
+}
+
+export async function login(email: string, password: string, meta: Meta, dbx: DB = defaultDb): Promise<LoginResult> {
+  if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const normalized = email.trim().toLowerCase();
   const [user] = await dbx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${normalized}`).limit(1);
   if (!user) {
     dummyHash ??= hashPassword("altair-dummy-password-0");
     await verifyPassword(await dummyHash, password);
+    await recordFailure(meta.ip, "login", dbx);
     return { ok: false, reason: "invalid" };
   }
   if (user.disabledAt) return { ok: false, reason: "disabled" };
@@ -52,20 +87,19 @@ export async function login(
     const lock = failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null;
     await dbx.update(schema.users).set({ failedLoginCount: lock ? 0 : failed, lockedUntil: lock }).where(eq(schema.users.id, user.id));
     await writeAudit(dbx, { organizationId: null, userId: user.id, action: lock ? "auth.locked" : "auth.failed", entityType: "user", entityId: user.id, ip: meta.ip });
+    await recordFailure(meta.ip, "login", dbx);
     return { ok: false, reason: lock ? "locked" : "invalid" };
   }
 
-  const [firstMembership] = await dbx.select().from(schema.memberships).where(eq(schema.memberships.userId, user.id)).orderBy(schema.memberships.createdAt).limit(1);
-  const token = randomBytes(32).toString("base64url");
-  const ttlHours = Number(process.env.SESSION_TTL_HOURS ?? 12);
-  const expiresAt = new Date(Date.now() + ttlHours * 3_600_000);
-  await dbx.insert(schema.sessions).values({
-    id: hashToken(token), userId: user.id, organizationId: firstMembership?.organizationId ?? null, expiresAt,
-    ip: meta.ip, userAgent: meta.userAgent?.slice(0, 300) ?? null,
-  });
-  await dbx.update(schema.users).set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
-  await writeAudit(dbx, { organizationId: firstMembership?.organizationId ?? null, userId: user.id, action: "auth.login", entityType: "user", entityId: user.id, ip: meta.ip });
-  return { ok: true, token, expiresAt, userId: user.id };
+  if (user.totpEnabledAt) {
+    const challengeToken = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + MFA_TTL_MINUTES * 60_000);
+    await dbx.delete(schema.mfaChallenges).where(eq(schema.mfaChallenges.userId, user.id));
+    await dbx.insert(schema.mfaChallenges).values({ id: hashToken(challengeToken), userId: user.id, expiresAt, ip: meta.ip, userAgent: meta.userAgent?.slice(0, 300) ?? null });
+    await writeAudit(dbx, { organizationId: null, userId: user.id, action: "auth.mfa_required", entityType: "user", entityId: user.id, ip: meta.ip });
+    return { ok: "mfa", challengeToken, expiresAt };
+  }
+  return createSession(user.id, meta, dbx);
 }
 
 export async function getSession(token: string, dbx: DB = defaultDb) {

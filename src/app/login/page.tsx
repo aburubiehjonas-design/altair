@@ -6,8 +6,9 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Connexion" };
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expire?: string }> }) {
   if (await currentSession()) redirect("/");
+  const { expire } = await searchParams;
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.18),transparent_60%)]" />
@@ -19,9 +20,10 @@ export default async function LoginPage() {
           <p className="mt-4 text-sm text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
         </div>
         <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur">
+          {expire && <p role="status" className="mb-4 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-warning">Vérification expirée ou trop d&apos;essais. Reconnectez-vous.</p>}
           <LoginForm />
         </div>
-        <p className="mt-4 text-center text-[11px] text-muted">Accès réservé. La double authentification sera activée avant toute mise en production.</p>
+        <p className="mt-4 text-center text-[11px] text-muted">Accès réservé. Connexion protégée par double authentification lorsqu&apos;elle est activée sur le compte.</p>
       </div>
     </main>
   );

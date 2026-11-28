@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -21,7 +21,8 @@
     "db:migrate:test": "tsx scripts/migrate.ts --test",
     "db:seed-demo": "tsx scripts/seed-demo.ts",
     "db:create-admin": "tsx scripts/create-admin.ts",
-    "db:reset-password": "tsx scripts/reset-password.ts"
+    "db:reset-password": "tsx scripts/reset-password.ts",
+    "db:disable-2fa": "tsx scripts/disable-2fa.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
@@ -31,6 +32,7 @@
     "next": "16.4.6",
     "papaparse": "5.7.1",
     "pg": "8.23.1",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
@@ -41,6 +43,7 @@
     "@types/node": "^22",
     "@types/papaparse": "^5",
     "@types/pg": "^8",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "^17",

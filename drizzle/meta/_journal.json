@@ -15,6 +15,13 @@
       "when": 1795821982985,
       "tag": "0001_append_only_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795867647992,
+      "tag": "0002_account_security",
+      "breakpoints": true
     }
   ]
 }

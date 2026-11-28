@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { login, logout } from "@/lib/services/auth";
-import { clearSessionCookie, readSessionToken, requestMeta, setSessionCookie } from "@/lib/auth/session";
+import { completeMfaLogin } from "@/lib/services/account";
+import { clearMfaCookie, clearSessionCookie, readMfaToken, readSessionToken, requestMeta, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
 
 export type LoginState = { error: string | null; email: string };
 
@@ -20,11 +21,50 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     return { error: "Service d'authentification indisponible. Réessayez dans un instant.", email };
   }
   if (!result.ok) {
-    const msg = { invalid: "E-mail ou mot de passe incorrect.", locked: "Compte temporairement verrouillé après plusieurs échecs. Réessayez dans 15 minutes.", disabled: "Ce compte est désactivé." }[result.reason];
+    const msg = {
+      invalid: "E-mail ou mot de passe incorrect.",
+      locked: "Compte temporairement verrouillé après plusieurs échecs. Réessayez dans 15 minutes.",
+      disabled: "Ce compte est désactivé.",
+      throttled: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes.",
+    }[result.reason];
     return { error: msg, email };
+  }
+  if (result.ok === "mfa") {
+    await setMfaCookie(result.challengeToken, result.expiresAt);
+    redirect("/login/verification");
   }
   await setSessionCookie(result.token, result.expiresAt);
   redirect("/");
+}
+
+export type MfaState = { error: string | null };
+const codeSchema = z.string().trim().min(6, "Saisissez le code à 6 chiffres ou un code de secours.").max(20);
+
+export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<MfaState> {
+  const token = await readMfaToken();
+  if (!token) redirect("/login?expire=1");
+  const parsed = codeSchema.safeParse(form.get("code"));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Code invalide" };
+  let r;
+  try {
+    r = await completeMfaLogin(token, parsed.data, await requestMeta());
+  } catch (e) {
+    console.error("[auth] échec technique de vérification 2FA", e);
+    return { error: "Service d'authentification indisponible. Réessayez dans un instant." };
+  }
+  if (!r.ok) {
+    if (r.reason === "expired") { await clearMfaCookie(); redirect("/login?expire=1"); }
+    if (r.reason === "throttled") return { error: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes." };
+    return { error: `Code incorrect. ${r.attemptsLeft} essai(s) restant(s).` };
+  }
+  await clearMfaCookie();
+  await setSessionCookie(r.token, r.expiresAt);
+  redirect(r.usedRecoveryCode ? "/profil?secours=1" : "/");
+}
+
+export async function cancelMfaAction() {
+  await clearMfaCookie();
+  redirect("/login");
 }
 
 export async function logoutAction() {

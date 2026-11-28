@@ -28,6 +28,6 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
   const created = await createFirstOwner({ orgName: d.orgName, email: d.email, displayName: d.displayName, password: d.password }, undefined, { ip: meta.ip });
   if (!created.ok) return { error: created.message, values };
   const session = await login(d.email, d.password, meta);
-  if (session.ok) await setSessionCookie(session.token, session.expiresAt);
-  redirect(session.ok ? "/administration" : "/login");
+  if (session.ok === true) await setSessionCookie(session.token, session.expiresAt);
+  redirect(session.ok === true ? "/administration" : "/login");
 }

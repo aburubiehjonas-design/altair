@@ -26,6 +26,13 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
 
+# Clé de chiffrement des secrets applicatifs (double authentification…) : créée une seule fois, jamais remplacée.
+if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then
+  if grep -q '^ALTAIR_ENCRYPTION_KEY=' .env; then echo "ALTAIR_ENCRYPTION_KEY invalide dans .env : corrigez-la à la main (ne pas la régénérer si des secrets existent)" >&2; exit 1; fi
+  [ -n "$(tail -c1 .env)" ] && echo >> .env
+  echo "ALTAIR_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> .env; echo "Clé de chiffrement créée dans .env"
+fi
+
 MODE=$(grep '^ALTAIR_MODE=' .env | cut -d= -f2- || true)
 COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env"
 SERVICES="app caddy"

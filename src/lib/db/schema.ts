@@ -29,7 +29,12 @@ export const users = pgTable("users", {
   email: text("email").notNull(),
   displayName: text("display_name").notNull(),
   passwordHash: text("password_hash").notNull(),
+  /** Secret TOTP chiffré (AES-256-GCM, clé ALTAIR_ENCRYPTION_KEY). Présent sans totp_enabled_at = activation en attente. */
   totpSecretEnc: text("totp_secret_enc"),
+  totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+  /** Dernier pas de temps TOTP accepté : empêche la réutilisation d'un code. */
+  totpLastStep: integer("totp_last_step"),
+  passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
   failedLoginCount: integer("failed_login_count").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
@@ -198,3 +203,31 @@ export const auditLog = pgTable("audit_log", {
   ip: text("ip"),
   createdAt: createdAt(),
 }, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt)]);
+
+/** Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). */
+export const mfaChallenges = pgTable("mfa_challenges", {
+  id: text("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+}, (t) => [index("mfa_challenges_user_idx").on(t.userId)]);
+
+/** Codes de secours à usage unique (empreinte SHA-256 seulement). */
+export const recoveryCodes = pgTable("recovery_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("recovery_codes_user_idx").on(t.userId)]);
+
+/** Tentatives de connexion par adresse IP (limitation de débit). */
+export const authThrottle = pgTable("auth_throttle", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ip: text("ip").notNull(),
+  kind: text("kind").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("auth_throttle_ip_idx").on(t.ip, t.kind, t.createdAt)]);

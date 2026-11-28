@@ -15,6 +15,14 @@ pnpm db:migrate && pnpm db:seed-demo
 ## Compte verrouillé
 Attendre 15 minutes, ou en base : `UPDATE users SET locked_until = NULL, failed_login_count = 0 WHERE lower(email) = lower('…');` (consigner l'intervention).
 
+## Double authentification perdue
+L'utilisateur se connecte avec un code de secours, puis désactive et réactive la 2FA depuis `/profil`.
+Sans code de secours : `echo "email@exemple.fr" | pnpm db:disable-2fa` (dans le conteneur `migrate` en production) ; ferme ses sessions et trace `account.mfa_disabled_by_operator`.
+
+## Clé de chiffrement (ALTAIR_ENCRYPTION_KEY)
+Créée une seule fois dans `/opt/altair/.env` par `deploy.sh`. Ne jamais la modifier ni la supprimer : les secrets 2FA deviendraient illisibles
+(la page Profil afficherait une erreur ; recours : `db:disable-2fa` pour chaque compte). La conserver avec la copie hors serveur des sauvegardes (T-012).
+
 ## Import erroné
 Les lignes de ventes sont immuables. Tant que T-008 (annulation tracée) n'est pas livré : documenter l'incident, puis intervention manuelle
 par un administrateur base de données en désactivant temporairement le trigger, avec trace écrite dans le journal d'incidents.

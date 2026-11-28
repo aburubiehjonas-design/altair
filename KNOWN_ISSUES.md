@@ -2,10 +2,10 @@
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
-| K-001 | Bloquant prod | Pas de double authentification | T-003 |
-| K-002 | Bloquant prod | Pas de Content-Security-Policy (script d'initialisation du thème en ligne) | T-007 : CSP avec nonce |
+| ~~K-001~~ | Résolu 28/11 | Double authentification TOTP livrée (v0.4.0) ; reste à l'activer sur le compte du porteur | `/profil` |
+| ~~K-002~~ | Résolu 28/11 | Content-Security-Policy avec nonce (v0.4.0) | — |
 | K-003 | Élevée | Isolation tenant applicative uniquement (pas de RLS) | Tests d'intégration en place ; T-006 |
-| K-004 | Élevée | Pas de limitation de débit par IP (seulement verrouillage par compte) | T-007 |
+| ~~K-004~~ | Résolu 28/11 | Limitation de débit par IP sur la connexion et la 2FA (v0.4.0) | — |
 | K-005 | Moyenne | Un lot d'import ne peut pas encore être annulé | T-008 ; en attendant, corriger via la base avec trace manuelle (RUNBOOK) |
 | K-006 | Moyenne | Invitations, réinitialisation de mot de passe et gestion des rôles absentes de l'interface | Script `pnpm db:create-admin` ; T-004/T-005 |
 | K-007 | Moyenne | Charges proratisées en jours calendaires uniquement ; pas de TVA non récupérable | FINANCIAL_RULES §8 |
@@ -18,3 +18,5 @@
 | K-014 | Info | Serveur partagé avec Klencio : le jeton `/installation` reste dans `.env` après création du compte (sans effet, la page se ferme) | Le retirer du `.env` après la première connexion |
 | K-015 | Moyenne | `/home/altair/.ssh/authorized_keys` contient encore 2 anciennes clés de déploiement (l'une affichée dans un terminal local le 28/11, l'autre sans clé privée), restreintes au compte altair | Révocation reportée par décision du porteur ; T-014 |
 | K-016 | Info | Actions GitHub sur Node 20 (déprécié) | T-015 |
+| K-017 | Moyenne | La 2FA reste facultative (bandeau d'alerte) : pas encore imposée par rôle | Rendre obligatoire pour propriétaire/administrateur une fois activée par le porteur |
+| K-018 | Info | Perte de `ALTAIR_ENCRYPTION_KEY` = secrets 2FA illisibles | RUNBOOK ; sauvegarde de la clé avec T-012 |
