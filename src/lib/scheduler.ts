@@ -1,0 +1,37 @@
+import { runDueSchedules } from "@/lib/services/reports";
+import { todayParis } from "@/lib/web/scope";
+
+/** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
+export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.APP_URL) return env.APP_URL.replace(/\/$/, "");
+  if (env.ALTAIR_DOMAIN && /^[a-z0-9.-]+$/i.test(env.ALTAIR_DOMAIN)) return `https://${env.ALTAIR_DOMAIN}`;
+  return null;
+}
+/** Heure à Paris (0-23). */
+export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((p) => p.type === "hour")?.value ?? 0);
+
+const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
+let running = false;
+
+/** Une passe : rapports programmés dus (à partir de 7 h, heure de Paris). Les autres tâches périodiques viendront s'ajouter ici. */
+export async function tick(now = new Date()) {
+  if (running || parisHour(now) < 7) return;
+  running = true;
+  try {
+    const r = await runDueSchedules(todayParis(now), publicAppUrl());
+    if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
+  } catch (e) {
+    console.error("[planificateur]", e);
+  } finally {
+    running = false;
+  }
+}
+
+/** Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage). Un seul par processus. */
+export function startScheduler() {
+  if (g.__altairScheduler) return;
+  setTimeout(() => void tick(), 60_000).unref();
+  g.__altairScheduler = setInterval(() => void tick(), 15 * 60_000);
+  g.__altairScheduler.unref();
+  console.info("[planificateur] démarré");
+}
