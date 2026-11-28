@@ -1,0 +1,166 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listEstablishments } from "@/lib/services/structure";
+import { END_REASONS, getEmployee, teamNames } from "@/lib/services/team";
+import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabel, contractKindLabel, formatIban } from "@/lib/team/hr";
+import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { EmployeeForm } from "../employee-form";
+import { AddContractForm, ArchiveEmployeeForm, EndContractForm } from "../contract-forms";
+
+export const metadata: Metadata = { title: "Fiche salarié" };
+const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
+const dec = (v: string | null, unit: string) => (v ? `${String(Number(v)).replace(".", ",")} ${unit}` : "Donnée manquante");
+const TABS = [{ key: "informations", label: "Informations" }, { key: "contrats", label: "Contrats et avenants" }] as const;
+const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="grid grid-cols-[11rem_1fr] gap-2 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd>{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
+}
+
+export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await requirePage("team.view");
+  const { id } = await params;
+  const sp = await searchParams;
+  const tab = sp.onglet === "contrats" ? "contrats" : "informations";
+  let data;
+  try { data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" }); } catch { notFound(); }
+  if (!data) notFound();
+  const { employee: e, contracts, current } = data;
+  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const [ests, teams] = canManage && tab === "informations" && sp.modifier === "1" ? await Promise.all([listEstablishments(s.ctx), teamNames(s.ctx)]) : [[], []];
+  const latest = contracts[0];
+  const chains = contractChains(contracts);
+  return (
+    <>
+      <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
+        description={<>{e.team} · {data.establishmentName}{current ? ` · ${current.position} (${contractKindLabel(current.kind)})` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</>}
+        actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
+      {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
+      <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Sections de la fiche">
+        {TABS.map((t) => (
+          <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === t.key ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>{t.label}</Link>
+        ))}
+      </nav>
+
+      {tab === "informations" && (sp.modifier === "1" && canManage ? (
+        <Card className="max-w-4xl">
+          <CardTitle action={<Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">Annuler</Link>}>Modifier la fiche</CardTitle>
+          <EmployeeForm employee={{ ...e, id: e.id }} establishments={ests.map((r) => ({ id: r.e.id, name: r.e.name }))} teams={[...new Set([...teams, ...DEFAULT_TEAMS])]}
+            canSensitive={data.canSeeSensitive} masked={{ socialSecurity: data.socialSecurity, iban: data.iban }} />
+        </Card>
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Card>
+            <CardTitle action={canManage ? <Link href={`/equipe/${e.id}?modifier=1`} className="text-xs text-accent hover:underline">Modifier</Link> : undefined}>Identité et situation</CardTitle>
+            <dl>
+              <Row label="Prénom">{e.firstName}</Row>
+              <Row label="Nom de naissance">{e.birthName}</Row>
+              {e.lastName !== e.birthName && <Row label="Nom d'usage">{e.lastName}</Row>}
+              <Row label="Genre">{e.gender ? GENDER[e.gender] : null}</Row>
+              <Row label="Naissance">{e.birthDate ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}` : null}</Row>
+              <Row label="Nationalité">{e.nationality}</Row>
+              <Row label="Situation familiale">{e.familySituation}</Row>
+              {(e.workPermitType || e.workPermitExpiry) && <Row label="Titre de séjour">{[e.workPermitType, e.workPermitNumber, e.workPermitExpiry ? `valable jusqu'au ${day(e.workPermitExpiry)}` : null].filter(Boolean).join(" · ")}</Row>}
+            </dl>
+          </Card>
+          <Card>
+            <CardTitle>Coordonnées</CardTitle>
+            <dl>
+              <Row label="E-mail">{e.email && <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a>}</Row>
+              <Row label="Téléphone">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-accent">{e.phone}</a>}</Row>
+              <Row label="Adresse">{e.addressLine || e.city ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : null}</Row>
+            </dl>
+          </Card>
+          <Card>
+            <CardTitle hint="Chiffrées sur le serveur" action={data.canSeeSensitive && (data.socialSecurity || data.iban) ? (sp.voir === "1"
+              ? <Link href={`/equipe/${e.id}`} className="text-xs text-muted hover:text-fg">Masquer</Link>
+              : <Link href={`/equipe/${e.id}?voir=1`} className="text-xs text-accent hover:underline">Afficher en clair</Link>) : undefined}>Sécurité sociale et banque</CardTitle>
+            <dl>
+              <Row label="N° de sécurité sociale">{data.socialSecurity && <span className="num">{data.socialSecurity}</span>}</Row>
+              <Row label="IBAN">{data.iban && <span className="num">{sp.voir === "1" && data.canSeeSensitive ? formatIban(data.iban) : data.iban}</span>}</Row>
+              <Row label="BIC">{e.bic}</Row>
+              <Row label="Titulaire du compte">{e.accountHolder}</Row>
+            </dl>
+            {sp.voir === "1" && data.canSeeSensitive && <p className="mt-2 text-[11px] text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>}
+          </Card>
+          <Card>
+            <CardTitle>Santé et urgence</CardTitle>
+            <dl>
+              <Row label="Handicap (RQTH)">{e.disability ? "Oui" : "Non"}</Row>
+              <Row label="Suivi médical">{e.reinforcedMedical ? "Renforcé" : "Simple"}</Row>
+              <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>
+              <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{e.emergencyPhone}</a></>}</> : null}</Row>
+            </dl>
+          </Card>
+          {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
+          {canManage && (
+            <Card className="xl:col-span-2">
+              <CardTitle>Effectifs</CardTitle>
+              <p className="mb-3 text-xs text-muted">{e.archivedAt ? "Ce salarié n'apparaît plus dans l'équipe ni dans le planning. Il reste dans le registre du personnel (conservation 5 ans après le départ)." : "Pour un départ, enregistrez d'abord la fin du contrat dans l'onglet Contrats : la fiche sort alors des effectifs automatiquement."}</p>
+              <ArchiveEmployeeForm id={e.id} archived={!!e.archivedAt} />
+            </Card>
+          )}
+        </div>
+      ))}
+
+      {tab === "contrats" && (
+        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+          <Card>
+            <CardTitle hint={`${contracts.length} version(s)`}>Historique</CardTitle>
+            {!contracts.length ? <p className="text-sm text-muted">Aucun contrat saisi.</p> : (
+              <div className="space-y-5">
+                {chains.map(({ root, versions }) => (
+                  <div key={root.id} className="overflow-x-auto">
+                    <h3 className="mb-1 text-sm font-semibold">{contractKindLabel(root.kind)} du {day(root.startDate)}</h3>
+                    <table className={tableClass}>
+                      <thead><tr><th>Version</th><th>Période</th><th>Poste</th><th>Classification</th><th className="text-right">Durée</th><th className="text-right">Rémunération brute</th></tr></thead>
+                      <tbody>
+                        {versions.map((c, i) => (
+                          <tr key={c.id}>
+                            <td>{i === 0 ? "Contrat initial" : `Avenant ${i}`}{c.id === current?.id && <Badge tone="success" className="ml-2">En cours</Badge>}</td>
+                            <td className="num text-xs">{day(c.startDate)} → {c.endDate ? day(c.endDate) : "…"}{c.endReason && c.endReason !== "avenant" && <p className="text-muted">{END_REASONS.find((r) => r.code === c.endReason)?.label}</p>}{c.trialEndDate && <p className="text-muted">essai jusqu&apos;au {day(c.trialEndDate)}</p>}</td>
+                            <td>{c.position}{c.cddReason && <p className="text-[11px] text-muted">{CDD_REASONS.find((r) => r.code === c.cddReason)?.label}{c.replacedPerson ? ` : ${c.replacedPerson}` : ""}</p>}</td>
+                            <td className="text-xs">{c.level ? `Niveau ${c.level}${c.step ? `, échelon ${c.step}` : ""}` : "—"}<p className="text-muted">{categoryLabel(c.category)}</p></td>
+                            <td className="num text-right">{dec(c.weeklyHours, "h")}</td>
+                            <td className="num text-right">{c.monthlyGross ? `${String(Number(c.monthlyGross)).replace(".", ",")} € / mois` : c.hourlyRateGross ? `${String(Number(c.hourlyRateGross)).replace(".", ",")} € / h` : "Donnée manquante"}{c.mealBenefit && <p className="text-[11px] text-muted">{MEAL_BENEFITS.find((m) => m.code === c.mealBenefit)?.label}</p>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          {canManage && !e.archivedAt && (
+            <div className="space-y-6">
+              {current && (
+                <Card>
+                  <CardTitle>Avenant au contrat en cours</CardTitle>
+                  <AddContractForm employeeId={e.id} amends={{ id: current.id, values: current }} />
+                </Card>
+              )}
+              {current && (
+                <Card>
+                  <CardTitle>Fin du contrat en cours</CardTitle>
+                  <EndContractForm contractId={current.id} reasons={END_REASONS} defaultDate={current.endDate ?? undefined} />
+                </Card>
+              )}
+              {!current && (
+                <Card>
+                  <CardTitle>{latest ? "Nouveau contrat" : "Premier contrat"}</CardTitle>
+                  <AddContractForm employeeId={e.id} />
+                </Card>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

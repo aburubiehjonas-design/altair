@@ -628,3 +628,93 @@ export const catalogPriceChanges = pgTable("catalog_price_changes", {
   check("catalog_price_changes_source_ck", sql`${t.source} IN ('import', 'manual')`),
   check("catalog_price_changes_price_ck", sql`${t.newPriceHt} >= 0 AND (${t.oldPriceHt} IS NULL OR ${t.oldPriceHt} >= 0)`),
 ]);
+
+/* ───────────── Équipe (lot 4) ───────────── */
+
+/** Salarié (ou dirigeant) d'un établissement. Données sensibles (NIR, IBAN) chiffrées au repos. */
+export const employees = pgTable("employees", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Équipe de planning (ex. Cuisine, Salle). */
+  team: text("team").notNull(),
+  /** Matricule interne, attribué automatiquement (1, 2, 3…) par organisation. */
+  registryNumber: integer("registry_number").notNull(),
+  gender: text("gender"),
+  firstName: text("first_name").notNull(),
+  birthName: text("birth_name").notNull(),
+  lastName: text("last_name").notNull(),
+  birthDate: date("birth_date"),
+  birthPlace: text("birth_place"),
+  nationality: text("nationality"),
+  birthCountry: text("birth_country"),
+  /** Célibataire, marié(e), pacsé(e)… (texte libre court). */
+  familySituation: text("family_situation"),
+  /** Titre de séjour / autorisation de travail (salariés étrangers hors UE) : type, numéro, échéance. */
+  workPermitType: text("work_permit_type"),
+  workPermitNumber: text("work_permit_number"),
+  workPermitExpiry: date("work_permit_expiry"),
+  socialSecurityEnc: text("social_security_enc"),
+  ibanEnc: text("iban_enc"),
+  bic: text("bic"),
+  accountHolder: text("account_holder"),
+  email: text("email"),
+  phone: text("phone"),
+  addressLine: text("address_line"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  emergencyContact: text("emergency_contact"),
+  emergencyPhone: text("emergency_phone"),
+  /** Santé : reconnaissance de handicap (RQTH), visite d'information et de prévention, suivi renforcé. */
+  disability: boolean("disability").notNull().default(false),
+  medicalVisitDate: date("medical_visit_date"),
+  reinforcedMedical: boolean("reinforced_medical").notNull().default(false),
+  /** Compte ALTAIR du salarié (espace salarié, étape 5). */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employees_org_idx").on(t.organizationId, t.establishmentId),
+  uniqueIndex("employees_registry_uq").on(t.organizationId, t.registryNumber),
+  check("employees_gender_ck", sql`${t.gender} IS NULL OR ${t.gender} IN ('F', 'M', 'X')`),
+]);
+
+/** Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée au contrat d'origine). */
+export const employeeContracts = pgTable("employee_contracts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** Avenant : contrat modifié. Null pour un contrat initial. */
+  amendsId: uuid("amends_id").references((): AnyPgColumn => employeeContracts.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date"),
+  trialEndDate: date("trial_end_date"),
+  position: text("position").notNull(),
+  /** Classification convention HCR (IDCC 1979) : niveau I à V, échelon 1 à 3. */
+  level: text("level"),
+  step: text("step"),
+  /** Statut : employé, agent de maîtrise ou cadre. */
+  category: text("category").notNull().default("employe"),
+  /** Durée hebdomadaire contractuelle (heures, ex. 35, 39, 42). Null pour un extra. */
+  weeklyHours: numeric("weekly_hours", { precision: 6, scale: 2 }),
+  hourlyRateGross: numeric("hourly_rate_gross", { precision: 12, scale: 4 }),
+  monthlyGross: money("monthly_gross"),
+  cddReason: text("cdd_reason"),
+  replacedPerson: text("replaced_person"),
+  mealBenefit: text("meal_benefit"),
+  endReason: text("end_reason"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employee_contracts_emp_idx").on(t.employeeId, t.startDate),
+  check("employee_contracts_kind_ck", sql`${t.kind} IN ('cdi', 'cdd', 'extra', 'saisonnier', 'apprentissage', 'professionnalisation', 'stage', 'dirigeant')`),
+  check("employee_contracts_dates_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
+  check("employee_contracts_category_ck", sql`${t.category} IN ('employe', 'agent_maitrise', 'cadre')`),
+  check("employee_contracts_hours_ck", sql`${t.weeklyHours} IS NULL OR (${t.weeklyHours} > 0 AND ${t.weeklyHours} <= 48)`),
+  check("employee_contracts_rate_ck", sql`(${t.hourlyRateGross} IS NULL OR ${t.hourlyRateGross} >= 0) AND (${t.monthlyGross} IS NULL OR ${t.monthlyGross} >= 0)`),
+  check("employee_contracts_meal_ck", sql`${t.mealBenefit} IS NULL OR ${t.mealBenefit} IN ('nature', 'indemnite', 'aucun')`),
+]);

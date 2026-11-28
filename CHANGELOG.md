@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.13.0] — 28/11/2026 — Lot 4, étape 1 : équipe
+### Ajouté
+- **Fiches salariés** (`/equipe`, `/equipe/nouveau`, `/equipe/[id]`) : affectation établissement + équipe, identité et situation, titre de séjour, coordonnées, BIC et titulaire, santé (RQTH, suivi renforcé, visite médicale), contact d'urgence, notes. Matricule automatique par organisation (verrou consultatif).
+- **NIR et IBAN** contrôlés (clé NIR mod 97 avec Corse, IBAN mod 97) et chiffrés (AES-256-GCM, `secret-box`) ; affichage masqué, en clair uniquement avec `team.sensitive` (direction, comptable), consultation auditée ; jamais dans le journal d'audit ni dans le registre.
+- **Contrats et avenants** (`employee_contracts`) : CDI, CDD (motif, personne remplacée), extra, saisonnier, apprentissage, professionnalisation, stage, dirigeant ; classification HCR niveau/échelon, statut, durée ≤ 48 h, rémunération, repas. Un avenant clôt la version précédente la veille ; chevauchements refusés ; fin de contrat avec motif, sortie des effectifs automatique.
+- **Registre unique du personnel** (`/equipe/registre`, CSV) : une ligne par embauche, sortie = fin de la dernière version.
+- Permissions `team.view`, `team.manage`, `team.sensitive` ; module « Équipe » (slug `rh`) passé en partiel.
+- Données de démonstration : 5 salariés fictifs.
+- Migration `0010_team`.
+### Tests
+- 188 tests unitaires et d'intégration, 20 scénarios e2e (création avec contrat, NIR affiché en clair, avenant, registre sans NIR).
+
 ## [0.12.0] — 28/11/2026 — Lot 3 bis, étape 5 : valorisation, tarifs fournisseurs, alertes
 ### Ajouté
 - **Méthode de valorisation du stock** par organisation (`organizations.stock_valuation`) : dernier prix, CUMP ou FIFO (`src/lib/finance/valuation.ts`, FINANCIAL_RULES §15). Appliquée au stock en continu et à la validation des inventaires (coût unitaire figé) ; réservée au dirigeant, auditée. Les fiches techniques restent au dernier prix.

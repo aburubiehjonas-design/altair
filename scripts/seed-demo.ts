@@ -12,6 +12,7 @@ import { createUser } from "@/lib/services/auth";
 import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
+import { createEmployee } from "@/lib/services/team";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 
@@ -92,6 +93,21 @@ async function main() {
       await exp("bank_fees", "Commissions CB", 200_000, "0.20", status);
     }
   }
+  // Équipe fictive (aucune personne réelle).
+  const staff = [
+    { est: brasserie, team: "Cuisine", firstName: "Camille", birthName: "Exemple", position: "Chef de cuisine", kind: "cdi", level: "IV", hours: "39", rate: "16,50" },
+    { est: brasserie, team: "Cuisine", firstName: "Sacha", birthName: "Fictif", position: "Commis de cuisine", kind: "cdd", level: "I", hours: "35", rate: "12,10" },
+    { est: brasserie, team: "Salle", firstName: "Alex", birthName: "Démo", position: "Chef de rang", kind: "cdi", level: "II", hours: "39", rate: "13,20" },
+    { est: brasserie, team: "Salle", firstName: "Noa", birthName: "Modèle", position: "Serveur", kind: "extra", level: "I", hours: "8", rate: "12,10" },
+    { est: cafe, team: "Salle", firstName: "Lou", birthName: "Essai", position: "Barista", kind: "cdi", level: "II", hours: "24", rate: "12,60" },
+  ] as const;
+  for (const p of staff) {
+    const start = addDays(today, -200);
+    await createEmployee(ctx, { establishmentId: p.est.id, team: p.team, firstName: p.firstName, birthName: p.birthName, email: `${p.firstName.toLowerCase()}.demo@exemple.invalid`,
+      contract: { kind: p.kind, startDate: p.kind === "extra" ? addDays(today, -3) : start, endDate: p.kind === "cdd" ? addDays(today, 60) : p.kind === "extra" ? addDays(today, -3) : null,
+        cddReason: p.kind === "cdd" ? "accroissement" : p.kind === "extra" ? "usage" : null, position: p.position, level: p.level, step: "1", weeklyHours: p.hours, hourlyRateGross: p.rate } });
+  }
+
   console.log("\nOrganisation de démonstration créée (données fictives isolées).");
   console.log("Comptes : demo.direction@altair.local (propriétaire), demo.gerant@altair.local (gérant, Café uniquement), demo.lecture@altair.local (lecture seule)");
   if (!process.env.DEMO_PASSWORD) console.log(`Mot de passe généré (affiché une seule fois, local uniquement) : ${password}`);

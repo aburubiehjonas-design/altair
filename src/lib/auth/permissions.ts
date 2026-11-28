@@ -38,6 +38,9 @@ export const PERMISSIONS = [
   "structure.manage",
   "members.manage",
   "audit.view",
+  "team.view",
+  "team.manage",
+  "team.sensitive",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -46,10 +49,10 @@ const ALL: readonly Permission[] = PERMISSIONS;
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: ALL,
   admin: ALL,
-  director: ["stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "connect.view", "structure.view", "audit.view"],
-  manager: ["stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "connect.view", "structure.view"],
-  accountant: ["stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
-  chef: ["stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "expenses.view", "purchases.view", "purchases.manage"],
+  director: ["team.view", "team.manage", "team.sensitive", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "connect.view", "structure.view", "audit.view"],
+  manager: ["team.view", "team.manage", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "connect.view", "structure.view"],
+  accountant: ["team.view", "team.sensitive", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
+  chef: ["team.view", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "expenses.view", "purchases.view", "purchases.manage"],
   staff: [],
   viewer: ["stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
 };

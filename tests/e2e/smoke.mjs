@@ -334,6 +334,41 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByText("Méthode de valorisation enregistrée").waitFor();
 });
 
+await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, registre du personnel", async () => {
+  const p = owner.page;
+  const first = `E2E${Date.now().toString().slice(-6)}`;
+  await p.goto(BASE + "/equipe/nouveau");
+  await p.fill("#e-team", "Cuisine");
+  await p.fill("#e-firstName", first);
+  await p.fill("#e-birthName", "Testeur");
+  await p.fill("#e-ss", "2 90 02 2A 004 011 19");
+  await p.fill("#c_k-position", "Commis de cuisine");
+  await p.fill("#c_k-startDate", "2026-01-05");
+  await p.fill("#c_k-weeklyHours", "39");
+  await p.fill("#c_k-hourlyRateGross", "12,50");
+  await p.click("button:has-text('Créer le salarié')");
+  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
+  await p.getByText("Fiche salarié créée.").waitFor();
+  await p.getByText(/^•+1119$/).waitFor();
+  await p.click("text=Afficher en clair");
+  await p.getByText("290022A00401119").waitFor();
+  await shot(p, "21-fiche-salarie");
+  await p.click("text=Contrats et avenants");
+  await p.fill("#k-startDate", "2026-06-01");
+  await p.fill("#k-weeklyHours", "35");
+  await p.getByRole("button", { name: "Enregistrer l'avenant" }).click();
+  await p.getByText("Avenant 1").waitFor();
+  await p.getByText("05/01/2026 → 31/05/2026").waitFor();
+  await p.goto(BASE + "/equipe?q=" + first);
+  await p.getByRole("link", { name: `${first} Testeur` }).waitFor();
+  await shot(p, "22-equipe");
+  const csv = await p.request.get(BASE + "/equipe/registre");
+  assert.equal(csv.status(), 200);
+  const body = await csv.text();
+  assert.ok(body.includes(`Testeur;;${first}`), "ligne du registre");
+  assert.ok(!body.includes("290022A"), "pas de NIR dans le registre");
+});
+
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {
   const manifest = await owner.page.request.get(BASE + "/manifest.webmanifest");
   const m = await manifest.json();

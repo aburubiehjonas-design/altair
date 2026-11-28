@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.13.0",
+    date: "2026-11-28",
+    title: "Équipe : fiches salariés et contrats",
+    highlights: [
+      { text: "Nouvelle page Équipe : la fiche de chaque salarié (identité, coordonnées, santé, contact d'urgence), classée par équipe (Cuisine, Salle…), avec recherche et filtres par contrat. Le matricule est attribué automatiquement.", href: "/equipe" },
+      { text: "Contrats CDI, CDD, extra, saisonnier, apprentissage… selon la convention HCR (niveau, échelon, statut, durée, taux horaire ou salaire, repas). Un avenant reprend le contrat en cours : vous ne changez que ce qui bouge, et l'historique garde chaque version." },
+      { text: "Le numéro de sécurité sociale et l'IBAN sont vérifiés à la saisie et chiffrés. Ils restent masqués, sauf pour la direction et le comptable, et chaque affichage en clair est tracé." },
+      { text: "Registre unique du personnel téléchargeable en un clic (Excel), une ligne par embauche, salariés sortis compris." },
+      { text: "Prochaines étapes : le planning, puis les heures réelles, les contrats et attestations générés, l'espace salarié et la signature par e-mail." },
+    ],
+  },
+  {
     version: "0.12.0",
     date: "2026-11-28",
     title: "Tarifs fournisseurs, valorisation et alertes",
