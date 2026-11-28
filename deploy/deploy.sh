@@ -22,6 +22,8 @@ if [ ! -t 0 ]; then
 fi
 
 PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
+# Images de cette version exportées pour Docker Compose (indispensable au premier déploiement, quand .env ne les contient pas encore).
+export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
 
 MODE=$(grep '^ALTAIR_MODE=' .env | cut -d= -f2- || true)
@@ -48,5 +50,5 @@ for i in $(seq 1 30); do
   sleep 2
 done
 echo "Contrôle de santé en échec : retour à $PREVIOUS_IMAGE" >&2
-if [ -n "$PREVIOUS_IMAGE" ]; then set_var ALTAIR_IMAGE "$PREVIOUS_IMAGE"; $COMPOSE up -d app; fi
+if [ -n "$PREVIOUS_IMAGE" ]; then set_var ALTAIR_IMAGE "$PREVIOUS_IMAGE"; export ALTAIR_IMAGE="$PREVIOUS_IMAGE"; $COMPOSE up -d app; fi
 exit 1
