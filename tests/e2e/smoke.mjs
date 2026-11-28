@@ -1218,6 +1218,18 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
+await step("assistant IA : désactivé sans clé, jamais relié en démonstration", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/intelligence");
+  await p.getByText("Assistant non activé").waitFor();
+  await p.getByText(/Organisation de démonstration : l.assistant n.est pas relié/).waitFor();
+  assert.equal(await p.locator("#ai-q").count(), 0, "pas de champ de question sans clé");
+  await shot(p, "41-assistant");
+  await p.goto(BASE + "/intelligence/reglages");
+  await p.getByText("Non activé", { exact: true }).waitFor();
+  await p.getByText(/aucune clé ne s.ajoute ici/).waitFor();
+});
+
 await step("thème clair", async () => {
   const p = owner.page;
   await p.goto(BASE + "/");

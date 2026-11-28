@@ -211,6 +211,13 @@
       "when": 1795903890110,
       "tag": "0029_marketing_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795904737937,
+      "tag": "0030_ai_assistant",
+      "breakpoints": true
     }
   ]
 }

@@ -1795,3 +1795,32 @@ export const campaignRecipients = pgTable("campaign_recipients", {
   uniqueIndex("campaign_recipients_campaign_customer_uq").on(t.campaignId, t.customerId),
   index("campaign_recipients_customer_idx").on(t.customerId),
 ]);
+
+/** Assistant IA (lot IA) : conversations d'une personne, en lecture seule sur les données qu'elle peut déjà consulter. */
+export const aiConversations = pgTable("ai_conversations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("ai_conversations_user_idx").on(t.organizationId, t.userId, t.updatedAt)]);
+
+/** Messages : question, réponse, outils de calcul utilisés (sources) et coût estimé en dollars (tarif public du modèle). */
+export const aiMessages = pgTable("ai_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  conversationId: uuid("conversation_id").notNull().references(() => aiConversations.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  tools: jsonb("tools").$type<{ name: string; input: unknown }[]>().notNull().default([]),
+  model: text("model"),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("ai_messages_conv_idx").on(t.conversationId, t.createdAt),
+  index("ai_messages_org_idx").on(t.organizationId, t.createdAt),
+  check("ai_messages_role_ck", sql`${t.role} IN ('user', 'assistant')`),
+]);

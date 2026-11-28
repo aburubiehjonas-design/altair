@@ -21,5 +21,5 @@
 3. Plan par lots validé avec le porteur le 28/11 : 2) achats et fournisseurs, 3) stocks et fiches techniques, 4) équipe et planning, 5) HACCP/tâches/maintenance, 6) réservations/plan de salle/clientèle, 7) banque et trésorerie puis Pennylane, 8) documents/devis/rapports, puis marketing et IA.
 4. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.
 5. Connecteur Pennylane lecture seule livré (v0.28.0) : le porteur crée un jeton « Lecture seule » dans Pennylane et le colle dans `/banque/pennylane` (chiffré en base) ; confirmer les listes au premier essai réel.
-6. ✓ Lot 8 terminé (v0.29.0 à v0.31.0) : devis, documents et échéances, rapports programmés. Prochain : marketing, puis IA.
+6. ✓ Lot 8 terminé (v0.29.0 à v0.31.0) : devis, documents et échéances, rapports programmés. Marketing (v0.32.0) et assistant IA (v0.33.0) livrés en première étape.
 7. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs.

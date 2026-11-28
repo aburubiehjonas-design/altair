@@ -8,3 +8,4 @@ process.env.ALTAIR_ENCRYPTION_KEY ??= "0123456789abcdef0123456789abcdef012345678
 process.env.ALTAIR_MAIL_TRANSPORT = "log";
 // Aucune requête vers Pennylane pendant les tests.
 process.env.ALTAIR_PENNYLANE_TRANSPORT = "mock";
+process.env.ALTAIR_AI_TRANSPORT = "mock";

@@ -11,7 +11,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Ventes | 13 | 2 | Partiel | Import CSV ALTAIR v1, historique des lots |
 | Groupe / Administration | 37 | 1 | Partiel | Sociétés, participations, établissements, membres (lecture), audit |
 | Intégrations (Connect) | 38 | 1 | Partiel | Registre et états réels |
-| Intelligence | 8 | 9 | Non commencé | |
+| Intelligence | 8 | 9 | Partiel (v0.33.0) | Assistant en lecture seule sur les moteurs d'ALTAIR (rapport, alertes, réservations, devis), clé Anthropic, plafond mensuel ; assistants spécialisés plus tard |
 | Documents | 35 | 6 | Partiel (v0.30.0) | Documents de l'établissement, échéances et alertes, renouvellement ; OCR plus tard |
 | Devis | 31 | 6 | Partiel (v0.29.0) | Devis TTC, envoi, accord en ligne, acompte ; facturation dans Pennylane |
 | Comptabilité (Pennylane) | 11 | 2 | Partiel (v0.28.0) | Lecture seule : factures fournisseurs/clients, transactions, comparaison avec ALTAIR ; accès réel à confirmer avec le jeton du pilote |

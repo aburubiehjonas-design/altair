@@ -55,6 +55,10 @@
 - [x] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
 - [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables, fusion de fiches clients en double, campagnes marketing (lot marketing)
 
+## Lot « IA »
+- [x] Étape 1 : assistant en lecture seule sur les moteurs d'ALTAIR, clé Anthropic, plafond mensuel (v0.33.0)
+- [ ] Étape 2 : premier essai avec la clé réelle, outils stocks/équipe/achats, assistants spécialisés
+
 ## Lot « marketing »
 - [x] Étape 1 : campagnes e-mail aux clients d'accord, segments, désabonnement, résultats (v0.32.0)
 - [ ] Étape 2 : avis clients et réputation (saisie, réponses, note moyenne)
