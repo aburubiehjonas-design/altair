@@ -231,3 +231,98 @@ export const authThrottle = pgTable("auth_throttle", {
   kind: text("kind").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("auth_throttle_ip_idx").on(t.ip, t.kind, t.createdAt)]);
+
+/* ──────────────── Achats et fournisseurs (Phase 3, lot 2) ──────────────── */
+
+export const suppliers = pgTable("suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  siret: text("siret"),
+  vatNumber: text("vat_number"),
+  contactName: text("contact_name"),
+  email: text("email"),
+  phone: text("phone"),
+  addressLine: text("address_line"),
+  postalCode: text("postal_code"),
+  city: text("city"),
+  /** Délai de paiement en jours (date d'échéance proposée = date de facture + délai). */
+  paymentTermsDays: integer("payment_terms_days"),
+  /** Catégorie de charge proposée par défaut pour ses lignes (food, beverage…). */
+  defaultCategory: text("default_category").notNull().default("food"),
+  notes: text("notes"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("suppliers_org_idx").on(t.organizationId),
+  uniqueIndex("suppliers_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+  check("suppliers_siret_ck", sql`${t.siret} IS NULL OR ${t.siret} ~ '^[0-9]{14}$'`),
+  check("suppliers_terms_ck", sql`${t.paymentTermsDays} IS NULL OR (${t.paymentTermsDays} >= 0 AND ${t.paymentTermsDays} <= 365)`),
+]);
+
+/** Article acheté (ingrédient, boisson, consommable). Sert à l'historique des prix. */
+export const purchaseItems = pgTable("purchase_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  unit: text("unit").notNull(),
+  category: text("category").notNull(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("purchase_items_org_idx").on(t.organizationId),
+  uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
+]);
+
+export const purchaseInvoices = pgTable("purchase_invoices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  invoiceNumber: text("invoice_number").notNull(),
+  /** facture ou avoir (montants de l'avoir stockés en positif, signe appliqué aux totaux). */
+  kind: text("kind").notNull().default("invoice"),
+  invoiceDate: date("invoice_date").notNull(),
+  dueDate: date("due_date"),
+  totalHt: money("total_ht").notNull(),
+  totalVat: money("total_vat").notNull(),
+  totalTtc: money("total_ttc").notNull(),
+  /** TTC imprimé sur la facture, saisi pour contrôle ; un écart est signalé, jamais corrigé en silence. */
+  printedTtc: money("printed_ttc"),
+  dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
+  notes: text("notes"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancellationReason: text("cancellation_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("purchase_invoices_period_idx").on(t.organizationId, t.establishmentId, t.invoiceDate),
+  uniqueIndex("purchase_invoices_number_uq").on(t.organizationId, t.supplierId, t.kind, sql`lower(${t.invoiceNumber})`).where(sql`${t.cancelledAt} IS NULL`),
+  check("purchase_invoices_kind_ck", sql`${t.kind} IN ('invoice', 'credit_note')`),
+  check("purchase_invoices_ttc_ck", sql`${t.totalTtc} = ${t.totalHt} + ${t.totalVat}`),
+  check("purchase_invoices_due_ck", sql`${t.dueDate} IS NULL OR ${t.dueDate} >= ${t.invoiceDate}`),
+]);
+
+export const purchaseInvoiceLines = pgTable("purchase_invoice_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  invoiceId: uuid("invoice_id").notNull().references(() => purchaseInvoices.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "restrict" }),
+  label: text("label").notNull(),
+  category: text("category").notNull(),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unit: text("unit").notNull(),
+  /** Prix unitaire HT après remise, précision 6 décimales (prix au kg, au cl…). */
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }).notNull(),
+  vatRate: numeric("vat_rate", { precision: 6, scale: 4 }).notNull(),
+  lineHt: money("line_ht").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("purchase_lines_invoice_idx").on(t.invoiceId),
+  index("purchase_lines_item_idx").on(t.organizationId, t.itemId),
+  check("purchase_lines_qty_ck", sql`${t.quantity} > 0`),
+  check("purchase_lines_price_ck", sql`${t.unitPriceHt} >= 0`),
+]);

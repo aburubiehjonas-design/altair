@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.5.0] — 28/11/2026 — Lot 2 : achats et fournisseurs
+### Ajouté
+- **Fournisseurs** (`/fournisseurs`) : fiches (SIRET contrôlé, délai de paiement, catégorie par défaut, notes), archivage, historique des pièces.
+- **Achats** (`/achats`) : saisie de factures et d'avoirs multi-lignes avec aperçu des totaux calculé par le moteur financier, échéance proposée selon le délai du fournisseur, contrôle du TTC imprimé, détail de la pièce, annulation avec motif. Synthèse de la période par fournisseur et catégorie, chiffres traçables.
+- **Historique des prix** (`/achats/prix`) : dernier prix, précédent, variation, alerte de hausse ≥ 5 %, courbe par article.
+- Résultat estimé : les achats (factures − avoirs) alimentent food cost et beverage cost, avec preuve `achat:<id>`.
+- Permissions `purchases.view`, `purchases.manage`, `purchases.cancel` (chef : consultation et saisie).
+- Migration `0003_purchases` (4 tables, triggers d'immuabilité des montants).
+### Tests
+- 104 tests unitaires et d'intégration (calculs au centime, TVA par taux, isolation, permissions, immuabilité), 13 scénarios e2e.
+
 ## [0.4.0] — 28/11/2026 — Lot 1 : sécurité du compte
 ### Ajouté
 - Page **Mon profil** (`/profil`, lien sur le nom en haut à droite) : identité, changement de mot de passe (ferme les autres sessions), sessions ouvertes et fermeture des autres sessions.

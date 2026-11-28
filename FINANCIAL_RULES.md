@@ -40,5 +40,14 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Catégories essentielles : achats alimentaires, boissons, salaires, loyer, énergie.
 - Statut d'un agrégat = statut le moins fiable de ses composants.
 
+## 9. Factures d'achat (FIN-PURCH-001, `src/lib/finance/purchase.ts`)
+- HT de ligne = quantité × prix unitaire HT (prix stocké à 6 décimales, quantité à 4), arrondi au centime, demi vers le haut.
+- TVA : calculée **par taux** sur la somme des HT de ce taux puis arrondie (présentation des factures françaises, CGI art. 242 nonies A). Elle peut différer d'un centime de la somme des TVA de ligne arrondies : c'est voulu et testé.
+- TTC = HT + TVA (contrainte en base). Le TTC imprimé sur la pièce est saisi pour contrôle ; un écart est affiché, jamais corrigé automatiquement.
+- Avoir : mêmes règles, montants stockés positifs, déduits des achats et du résultat.
+- Une pièce n'est jamais modifiée (trigger PostgreSQL) : annulation avec motif, puis nouvelle saisie.
+- Résultat estimé : chaque pièce non annulée devient une charge datée du jour de la facture, par catégorie de ligne. **Approximation** : achats ≠ consommation tant que les stocks (lot 3) ne sont pas suivis.
+- Variation de prix = (dernier − précédent) ÷ précédent × 100, arrondie à 0,1 ; alerte à partir de +5 %.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations.

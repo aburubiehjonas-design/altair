@@ -1,0 +1,79 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getSupplier, listInvoices } from "@/lib/services/purchases";
+import { listEstablishments } from "@/lib/services/structure";
+import { Money, formatEUR } from "@/lib/finance";
+import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { SupplierForm } from "../supplier-form";
+import { archiveSupplierAction } from "../../achats/actions";
+
+export const metadata: Metadata = { title: "Fournisseur" };
+const day = (d: string) => d.split("-").reverse().join("/");
+
+export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string }> }) {
+  const s = await requirePage("purchases.view");
+  const { id } = await params;
+  const { cree } = await searchParams;
+  const sup = await getSupplier(s.ctx, id);
+  if (!sup) notFound();
+  const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
+  const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
+  return (
+    <>
+      <PageHeader eyebrow="Fournisseur" title={sup.name} description={[sup.contactName, sup.phone, sup.email].filter(Boolean).join(" · ") || "Coordonnées non renseignées"}
+        actions={<div className="flex items-center gap-3">
+          <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg">← Fournisseurs</Link>
+          {canManage && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
+        </div>} />
+      {cree && <div className="mb-4"><Alert tone="success" title="Fournisseur créé." /></div>}
+      {sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
+      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardTitle hint={`${invoices.length} pièce(s) · ${formatEUR(total)} HT au total`}>Factures et avoirs</CardTitle>
+          {!invoices.length ? <EmptyState title="Aucune facture saisie pour ce fournisseur" /> : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Date</th><th>N°</th><th>Établissement</th><th className="text-right">HT</th><th className="text-right">TTC</th></tr></thead>
+                <tbody>
+                  {invoices.map(({ inv, establishmentName }) => (
+                    <tr key={inv.id}>
+                      <td className="num">{day(inv.invoiceDate)}</td>
+                      <td><Link href={`/achats/factures/${inv.id}`} className="hover:text-accent">{inv.invoiceNumber}</Link>{inv.kind === "credit_note" && <Badge tone="warning" className="ml-2">Avoir</Badge>}</td>
+                      <td className="text-xs text-muted">{establishmentName}</td>
+                      <td className="num text-right">{formatEUR(inv.kind === "credit_note" ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}</td>
+                      <td className="num text-right text-muted">{formatEUR(inv.kind === "credit_note" ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+        <Card>
+          <CardTitle>Fiche</CardTitle>
+          {canManage ? <SupplierForm supplier={sup} /> : (
+            <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
+              <dt className="text-muted">SIRET</dt><dd>{sup.siret ?? "—"}</dd>
+              <dt className="text-muted">Adresse</dt><dd>{[sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ") || "—"}</dd>
+              <dt className="text-muted">Délai</dt><dd>{sup.paymentTermsDays != null ? `${sup.paymentTermsDays} jours` : "—"}</dd>
+              <dt className="text-muted">Notes</dt><dd className="whitespace-pre-line">{sup.notes ?? "—"}</dd>
+            </dl>
+          )}
+          {canManage && (
+            <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
+              <input type="hidden" name="id" value={sup.id} />
+              <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
+              <Button type="submit" variant="ghost" size="sm">{sup.archivedAt ? "Réactiver ce fournisseur" : "Archiver ce fournisseur"}</Button>
+            </form>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}
