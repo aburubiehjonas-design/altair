@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { activeMailConfig } from "@/lib/services/mail";
+import { listServices } from "@/lib/services/reservations";
+import { todayParis } from "@/lib/web/scope";
+import { EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker } from "../../haccp/ui";
+import { BookingForm } from "../booking-form";
+
+export const metadata: Metadata = { title: "Nouvelle réservation" };
+
+export default async function NewReservationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("reservations.manage");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const today = todayParis();
+  const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d >= today ? sp.d : today;
+  const [services, mail] = await Promise.all([listServices(s.ctx, est.id), activeMailConfig(s.ctx.organizationId)]);
+  const bounds = Object.fromEntries(services.map((x) => [x.id, { firstTime: x.firstTime, lastTime: x.lastTime }]));
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Réservations" title="Nouvelle réservation" description="Couverts, date, heure : les places restantes et les tables libres s'affichent au fur et à mesure."
+        actions={<EstablishmentPicker action="/reservations/nouvelle" establishments={scope.establishments} selected={est.id} />} />
+      <BookingForm establishmentId={est.id} today={today} mailActive={!!mail} firstSlots={bounds}
+        initial={{ day, time: "", covers: 2, serviceId: null, tableIds: [], name: "", firstName: "", phone: "", email: "", source: "telephone", status: "confirmee", request: "", internalNote: "" }} />
+    </>
+  );
+}

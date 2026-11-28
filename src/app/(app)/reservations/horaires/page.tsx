@@ -1,0 +1,79 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listExceptions, listServices } from "@/lib/services/reservations";
+import { establishmentTables } from "@/lib/services/floor-plan";
+import { addDays } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker } from "../../haccp/ui";
+import { addExceptionAction, defaultServicesAction, removeExceptionAction } from "../actions";
+import { ServiceForm } from "./service-form";
+
+export const metadata: Metadata = { title: "Horaires et capacité" };
+const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T12:00:00Z`));
+
+export default async function HoursPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("reservations.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const canEdit = hasPermission(s.ctx.role, "reservations.settings");
+  const today = todayParis();
+  const [services, exceptions, tables] = await Promise.all([
+    listServices(s.ctx, est.id), listExceptions(s.ctx, est.id, today, addDays(today, 730)),
+    hasPermission(s.ctx.role, "floor.view") ? establishmentTables(s.ctx, est.id) : Promise.resolve([]),
+  ]);
+  const seats = tables.reduce((a, t) => a + (t.seats ?? 0), 0);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Réservations" title="Horaires et capacité"
+        description="Vos services, les jours d'ouverture, le nombre de couverts acceptés et les fermetures exceptionnelles."
+        actions={<EstablishmentPicker action="/reservations/horaires" establishments={scope.establishments} selected={est.id} />} />
+      {tables.length > 0 && <div className="mb-4 max-w-3xl"><Alert tone="info" title={`Votre plan de salle compte ${tables.length} table(s) et ${seats} place(s) assises.`}>Servez-vous-en pour fixer les couverts par service (en comptant la rotation des tables).</Alert></div>}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="min-w-0 space-y-4">
+          <h2 className="text-base font-semibold">Services</h2>
+          {!services.length && (canEdit
+            ? <Card><p className="mb-3 text-sm text-muted">Commencez avec un service du midi (12 h–14 h) et du soir (19 h–22 h) tous les jours, puis ajustez.</p>
+                <ActionForm action={defaultServicesAction} hidden={{ establishmentId: est.id }} submit="Créer Midi et Soir" /></Card>
+            : <EmptyState title="Aucun service réglé" />)}
+          {services.map((x) => (
+            <Card key={x.id} className={x.active ? "" : "opacity-70"}>
+              {canEdit ? <ServiceForm establishmentId={est.id} initial={{ id: x.id, name: x.name, weekdays: x.weekdays, firstTime: x.firstTime, lastTime: x.lastTime, slotMinutes: x.slotMinutes,
+                slotCapacity: x.slotCapacity ? String(x.slotCapacity) : "", serviceCapacity: x.serviceCapacity ? String(x.serviceCapacity) : "", durationMinutes: x.durationMinutes, active: x.active }} />
+                : <p className="text-sm"><b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} · {x.serviceCapacity ?? "sans limite"} couv.</p>}
+            </Card>
+          ))}
+          {canEdit && services.length > 0 && <Card><h3 className="mb-3 font-semibold">Ajouter un service</h3>
+            <ServiceForm establishmentId={est.id} initial={{ name: "", weekdays: [1, 2, 3, 4, 5, 6, 7], firstTime: "", lastTime: "", slotMinutes: 30, slotCapacity: "", serviceCapacity: "", durationMinutes: 120, active: true }} /></Card>}
+        </div>
+        <div className="min-w-0 space-y-4">
+          <h2 className="text-base font-semibold">Exceptions du calendrier</h2>
+          {canEdit && services.length > 0 && <Card>
+            <ActionForm action={addExceptionAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label htmlFor="x-day" required>Date</Label><Input id="x-day" name="day" type="date" required min={today} /></div>
+                <div><Label htmlFor="x-svc">Service</Label><Select id="x-svc" name="serviceId" defaultValue=""><option value="">Toute la journée</option>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+                <div><Label htmlFor="x-kind">Type</Label><Select id="x-kind" name="kind" defaultValue="ferme"><option value="ferme">Fermé</option><option value="capacite">Capacité différente</option></Select></div>
+                <div><Label htmlFor="x-cap">Couverts (si capacité)</Label><Input id="x-cap" name="serviceCapacity" inputMode="numeric" /></div>
+              </div>
+              <div><Label htmlFor="x-note">Motif</Label><Input id="x-note" name="note" maxLength={200} placeholder="Ex. jour férié, privatisation, travaux" /></div>
+            </ActionForm>
+          </Card>}
+          <Card>
+            {exceptions.length ? <ul className="divide-y divide-border">{exceptions.map(({ x, service }) => (
+              <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span><span className="first-letter:uppercase">{fmt(x.day)}</span> · {service ?? "toute la journée"} · {x.closed ? <b className="text-warning">fermé</b> : <b>{x.serviceCapacity} couverts</b>}{x.note ? ` · ${x.note}` : ""}</span>
+                {canEdit && <ActionForm action={removeExceptionAction} hidden={{ id: x.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-3 text-xs hover:border-danger" />}
+              </li>
+            ))}</ul> : <p className="text-sm text-muted">Aucune exception à venir.</p>}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

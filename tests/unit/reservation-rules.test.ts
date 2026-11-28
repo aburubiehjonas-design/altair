@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { canTransition, formatPhone, mondayOf, normalizePhone, parisInstant, serviceSlots, slotOf, suggestTables, timeInService } from "@/lib/reservations/rules";
+
+describe("réservations : règles", () => {
+  it("créneaux d'un service, y compris après minuit", () => {
+    expect(serviceSlots({ firstTime: "19:00", lastTime: "21:00", slotMinutes: 30 })).toEqual(["19:00", "19:30", "20:00", "20:30", "21:00"]);
+    expect(serviceSlots({ firstTime: "23:00", lastTime: "00:30", slotMinutes: 30 })).toEqual(["23:00", "23:30", "00:00", "00:30"]);
+    expect(slotOf("20:14", { firstTime: "19:00", slotMinutes: 30 })).toBe("20:00");
+    expect(slotOf("00:10", { firstTime: "23:00", slotMinutes: 30 })).toBe("00:00");
+    expect(timeInService("00:15", { firstTime: "23:00", lastTime: "00:30" })).toBe(true);
+    expect(timeInService("18:59", { firstTime: "19:00", lastTime: "22:00" })).toBe(false);
+  });
+  it("heure de Paris → UTC, été comme hiver", () => {
+    expect(parisInstant("2026-12-05", "20:00").toISOString()).toBe("2026-12-05T19:00:00.000Z");
+    expect(parisInstant("2026-07-14", "20:00").toISOString()).toBe("2026-07-14T18:00:00.000Z");
+    expect(parisInstant("2026-12-31", "00:30", true).toISOString()).toBe("2026-12-31T23:30:00.000Z");
+    // Jour du passage à l'heure d'été (29 mars 2026) : 12 h = 10 h UTC.
+    expect(parisInstant("2026-03-29", "12:00").toISOString()).toBe("2026-03-29T10:00:00.000Z");
+  });
+  it("téléphones", () => {
+    expect(normalizePhone("06 12 34 56 78")).toBe("+33612345678");
+    expect(normalizePhone("0033 6 12 34 56 78")).toBe("+33612345678");
+    expect(normalizePhone("+44 20 7946 0000")).toBe("+442079460000");
+    expect(normalizePhone("12")).toBeNull();
+    expect(formatPhone("+33612345678")).toBe("06 12 34 56 78");
+  });
+  it("statuts : passages autorisés", () => {
+    expect(canTransition("confirmee", "arrivee")).toBe(true);
+    expect(canTransition("terminee", "annulee")).toBe(false);
+    expect(canTransition("annulee", "confirmee")).toBe(true);
+  });
+  it("tables proposées : la plus petite qui suffit d'abord", () => {
+    expect(suggestTables([{ id: "a", seats: 6 }, { id: "b", seats: 2 }, { id: "c", seats: 4 }], 3).map((x) => x.id)).toEqual(["c", "a"]);
+  });
+  it("lundi de la semaine", () => {
+    expect(mondayOf("2026-12-06")).toBe("2026-11-30");
+    expect(mondayOf("2026-11-30")).toBe("2026-11-30");
+  });
+});

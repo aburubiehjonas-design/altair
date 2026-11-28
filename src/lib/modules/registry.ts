@@ -43,7 +43,7 @@ export const MODULES: readonly ModuleDef[] = [
   ns("studio", "Studio", "Croissance", "Palette", 8, 24, "Création visuelle et vidéo assistée par IA."),
   ns("reseaux-sociaux", "Réseaux sociaux", "Croissance", "Share2", 8, 25, "Publication multicanal avec validation."),
   ns("reputation", "Réputation", "Croissance", "Star", 8, 26, "Avis clients et Google Business Profile."),
-  ns("reservations", "Réservations", "Clients", "CalendarCheck", 7, 27, "Réservation 360, moteur anti-double réservation."),
+  { slug: "reservations", label: "Réservations", group: "Clients", icon: "CalendarCheck", phase: 7, status: "partial", href: "/reservations", specSection: 27, summary: "Agenda jour et semaine, prise de réservation en quelques touches avec places restantes par créneau, tables sans double réservation, horaires et exceptions, provenance, e-mails au client ; acomptes et réservation en ligne à venir." },
   { slug: "plan-de-salle", label: "Plan de salle", group: "Clients", icon: "LayoutGrid", phase: 7, status: "partial", href: "/salle", specSection: 27, summary: "Éditeur de salles sur téléphone et ordinateur : tables rondes, carrées ou rectangulaires au numéro libre, murs, bar, portes, fenêtres, zones ; attribution aux réservations à venir." },
   ns("clientele", "Clientèle", "Clients", "Contact", 7, 29, "CRM restauration avec consentements."),
   ns("gmail", "Gmail", "Clients", "Mail", 6, 30, "Messagerie multicomptes via OAuth Google."),

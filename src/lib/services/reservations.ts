@@ -1,0 +1,508 @@
+/**
+ * Réservations (lot 6, étape 2).
+ * - Services (Midi, Soir…) par jour de la semaine, créneaux, capacité par créneau et par service, exceptions du calendrier.
+ * - Réservation : date, heure, couverts, client (fiche retrouvée par téléphone ou e-mail, sinon créée), provenance,
+ *   demande du client, note interne, tables attribuées.
+ * - Anti double réservation : une table n'est jamais occupée deux fois au même moment (contrainte d'exclusion en base).
+ * - E-mails de confirmation, de modification et d'annulation par la boîte Gmail d'ALTAIR, seulement si demandé.
+ */
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { reservationCancelledMail, reservationChangedMail, reservationConfirmedMail } from "@/lib/mail/messages";
+import {
+  RESERVATION_SOURCES, addDays, canTransition, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
+  type ReservationSource, type ReservationStatus,
+} from "@/lib/reservations/rules";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class ReservationError extends Error {}
+/** Morceau de téléphone recherché : « 06 12 » → « 612 » (les numéros français sont enregistrés en +33…). */
+function phoneFragment(term: string): string | null {
+  if (!/^[\d\s.+()-]+$/.test(term)) return null;
+  let d = term.replace(/\D/g, "");
+  if (d.startsWith("0033")) d = d.slice(4); else if (d.startsWith("33") && d.length > 9) d = d.slice(2); else if (d.startsWith("0")) d = d.slice(1);
+  return d.length >= 2 ? d : null;
+}
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide (HH:MM)");
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const optInt = (min: number, max: number, msg: string) => z.union([z.literal(""), z.null(), z.coerce.number().int().min(min, msg).max(max, msg)]).optional().transform((v) => (v === "" || v === undefined || v === null ? null : v));
+const isExclusion = (e: unknown) => ((e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code) === "23P01";
+
+/* ───────── Services et exceptions ───────── */
+
+export const serviceSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  name: z.string().trim().min(1, "Nom du service obligatoire").max(40),
+  weekdays: z.array(z.coerce.number().int().min(1).max(7)).min(1, "Choisissez au moins un jour d'ouverture."),
+  firstTime: hhmm, lastTime: hhmm,
+  slotMinutes: z.coerce.number().int().refine((v) => [15, 30, 60].includes(v), "Créneaux de 15, 30 ou 60 minutes"),
+  slotCapacity: optInt(1, 2000, "Couverts par créneau : 1 à 2 000"),
+  serviceCapacity: optInt(1, 5000, "Couverts par service : 1 à 5 000"),
+  durationMinutes: z.coerce.number().int().min(15, "Durée : 15 min au moins").max(720, "Durée : 12 h au plus"),
+  active: z.boolean().default(true),
+});
+export type ServiceInput = z.input<typeof serviceSchema>;
+
+export async function listServices(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const s = schema.reservationServices;
+  return dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), eq(s.establishmentId, establishmentId))).orderBy(asc(s.sortOrder), asc(s.firstTime));
+}
+
+export async function saveService(ctx: AccessContext, id: string | null, input: ServiceInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  const d = serviceSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const values = { name: d.name, weekdays: [...new Set(d.weekdays)].sort(), firstTime: d.firstTime, lastTime: d.lastTime, slotMinutes: d.slotMinutes, slotCapacity: d.slotCapacity, serviceCapacity: d.serviceCapacity, durationMinutes: d.durationMinutes, active: d.active };
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      if (!isUuid(id)) throw new ReservationError("Service introuvable.");
+      const [before] = await tx.select().from(schema.reservationServices).where(and(eq(schema.reservationServices.id, id), eq(schema.reservationServices.organizationId, ctx.organizationId)));
+      if (!before || before.establishmentId !== d.establishmentId) throw new ReservationError("Service introuvable.");
+      const [row] = await tx.update(schema.reservationServices).set(values).where(eq(schema.reservationServices.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation_service.update", entityType: "reservation_service", entityId: id, before, after: row });
+      return row!;
+    }
+    const [{ n }] = await tx.select({ n: sql<number>`coalesce(max(${schema.reservationServices.sortOrder}), -1)::int + 1` }).from(schema.reservationServices).where(eq(schema.reservationServices.establishmentId, d.establishmentId)) as [{ n: number }];
+    const [row] = await tx.insert(schema.reservationServices).values({ ...values, organizationId: ctx.organizationId, establishmentId: d.establishmentId, sortOrder: n }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation_service.create", entityType: "reservation_service", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+/** Services proposés au démarrage : midi et soir, tous les jours (à ajuster). */
+export async function createDefaultServices(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  if ((await listServices(ctx, establishmentId, dbx)).length) throw new ReservationError("Des services existent déjà.");
+  const all = [1, 2, 3, 4, 5, 6, 7];
+  await saveService(ctx, null, { establishmentId, name: "Midi", weekdays: all, firstTime: "12:00", lastTime: "14:00", slotMinutes: 30, durationMinutes: 90 }, dbx);
+  await saveService(ctx, null, { establishmentId, name: "Soir", weekdays: all, firstTime: "19:00", lastTime: "22:00", slotMinutes: 30, durationMinutes: 120 }, dbx);
+}
+
+export const exceptionSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  day: isoDate,
+  serviceId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Service invalide"),
+  closed: z.boolean(),
+  serviceCapacity: optInt(1, 5000, "Couverts : 1 à 5 000"),
+  note: optText(200),
+}).refine((v) => v.closed || (v.serviceId && v.serviceCapacity), { message: "Pour changer la capacité, choisissez le service et le nombre de couverts." });
+
+export async function addException(ctx: AccessContext, input: z.input<typeof exceptionSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  const d = exceptionSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  if (d.serviceId) {
+    const [s] = await dbx.select({ e: schema.reservationServices.establishmentId }).from(schema.reservationServices).where(eq(schema.reservationServices.id, d.serviceId));
+    if (s?.e !== d.establishmentId) throw new ReservationError("Service introuvable.");
+  }
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.reservationExceptions).values({ organizationId: ctx.organizationId, establishmentId: d.establishmentId, day: d.day, serviceId: d.serviceId, closed: d.closed, serviceCapacity: d.closed ? null : d.serviceCapacity, note: d.note, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation_exception.create", entityType: "reservation_exception", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function removeException(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  if (!isUuid(id)) throw new ReservationError("Exception introuvable.");
+  const [x] = await dbx.select().from(schema.reservationExceptions).where(and(eq(schema.reservationExceptions.id, id), eq(schema.reservationExceptions.organizationId, ctx.organizationId)));
+  if (!x) throw new ReservationError("Exception introuvable.");
+  await requireEstablishment(ctx, x.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.delete(schema.reservationExceptions).where(eq(schema.reservationExceptions.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation_exception.delete", entityType: "reservation_exception", entityId: id, before: x });
+  });
+}
+
+export async function listExceptions(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const x = schema.reservationExceptions;
+  return dbx.select({ x, service: schema.reservationServices.name }).from(x).leftJoin(schema.reservationServices, eq(schema.reservationServices.id, x.serviceId))
+    .where(and(eq(x.organizationId, ctx.organizationId), eq(x.establishmentId, establishmentId), gte(x.day, from), lte(x.day, to))).orderBy(asc(x.day));
+}
+
+/* ───────── Lecture : jour, semaine, disponibilités ───────── */
+
+type ServiceRow = typeof schema.reservationServices.$inferSelect;
+type ExceptionRow = typeof schema.reservationExceptions.$inferSelect;
+
+/** Services ouverts un jour donné, avec la capacité du jour (exceptions appliquées). */
+function servicesForDay(services: ServiceRow[], exceptions: ExceptionRow[], day: string) {
+  const ex = exceptions.filter((e) => e.day === day);
+  const dayClosed = ex.find((e) => e.closed && !e.serviceId);
+  return services.filter((s) => serviceOpensOn(s, day)).map((s) => {
+    const own = ex.filter((e) => e.serviceId === s.id);
+    const closed = !!dayClosed || own.some((e) => e.closed);
+    const override = own.find((e) => !e.closed && e.serviceCapacity);
+    return { service: s, closed, closedNote: (dayClosed ?? own.find((e) => e.closed))?.note ?? null, serviceCapacity: override?.serviceCapacity ?? s.serviceCapacity };
+  });
+}
+
+async function loadDayData(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB) {
+  const r = schema.reservations;
+  const [services, exceptions, rows] = await Promise.all([
+    dbx.select().from(schema.reservationServices).where(and(eq(schema.reservationServices.organizationId, ctx.organizationId), eq(schema.reservationServices.establishmentId, establishmentId))).orderBy(asc(schema.reservationServices.sortOrder), asc(schema.reservationServices.firstTime)),
+    dbx.select().from(schema.reservationExceptions).where(and(eq(schema.reservationExceptions.establishmentId, establishmentId), gte(schema.reservationExceptions.day, from), lte(schema.reservationExceptions.day, to))),
+    dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, from), lte(r.day, to))).orderBy(asc(r.day), asc(r.startsAt), asc(r.name)),
+  ]);
+  return { services, exceptions, rows };
+}
+
+/** Rattache une réservation à un service (celui enregistré, sinon celui dont l'heure tombe dans les horaires). */
+const serviceOfRow = (row: { serviceId: string | null; time: string }, services: ServiceRow[]) =>
+  (row.serviceId && services.find((s) => s.id === row.serviceId)) || services.find((s) => timeInService(row.time, s)) || null;
+
+/** Agenda d'un jour : services (créneaux, couverts réservés, places restantes) et réservations avec leurs tables. */
+export async function dayAgenda(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const { services, exceptions, rows } = await loadDayData(ctx, establishmentId, day, day, dbx);
+  const ids = rows.map((r) => r.id);
+  const tables = ids.length ? await dbx.select({ reservationId: schema.reservationTables.reservationId, tableId: schema.reservationTables.tableId, label: schema.floorItems.label, released: schema.reservationTables.releasedAt })
+    .from(schema.reservationTables).innerJoin(schema.floorItems, eq(schema.floorItems.id, schema.reservationTables.tableId)).where(inArray(schema.reservationTables.reservationId, ids)) : [];
+  const withTables = rows.map((r) => ({ ...r, tables: tables.filter((t) => t.reservationId === r.id && (!t.released || !isActive(r.status))).map((t) => ({ id: t.tableId, label: t.label ?? "" })) }));
+  const open = servicesForDay(services, exceptions, day);
+  const blocks = open.map((o) => {
+    const mine = withTables.filter((r) => serviceOfRow(r, services)?.id === o.service.id);
+    const counted = mine.filter((r) => isCounted(r.status));
+    const perSlot = new Map<string, number>();
+    for (const r of mine.filter((x) => isActive(x.status) || x.status === "terminee")) { const k = slotOf(r.time, o.service); perSlot.set(k, (perSlot.get(k) ?? 0) + r.covers); }
+    return {
+      ...o, reservations: mine,
+      covers: counted.reduce((a, r) => a + r.covers, 0), count: counted.length,
+      slots: serviceSlots(o.service).map((t) => ({ time: t, used: perSlot.get(t) ?? 0, capacity: o.service.slotCapacity })),
+    };
+  });
+  const outside = withTables.filter((r) => !serviceOfRow(r, services) || !open.some((o) => o.service.id === serviceOfRow(r, services)?.id));
+  const counted = withTables.filter((r) => isCounted(r.status));
+  return {
+    day, services: blocks, outside, all: withTables,
+    totals: { count: counted.length, covers: counted.reduce((a, r) => a + r.covers, 0), noShow: withTables.filter((r) => r.status === "no_show").length, pending: withTables.filter((r) => r.status === "en_attente").length },
+    closedDay: exceptions.find((e) => e.day === day && e.closed && !e.serviceId) ?? null,
+    hasServices: services.length > 0,
+  };
+}
+
+/** Semaine : pour chaque jour, réservations et couverts par service. */
+export async function weekAgenda(ctx: AccessContext, establishmentId: string, monday: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const sunday = addDays(monday, 6);
+  const { services, exceptions, rows } = await loadDayData(ctx, establishmentId, monday, sunday, dbx);
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(monday, i);
+    const mine = rows.filter((r) => r.day === day);
+    const counted = mine.filter((r) => isCounted(r.status));
+    return {
+      day, count: counted.length, covers: counted.reduce((a, r) => a + r.covers, 0), pending: mine.filter((r) => r.status === "en_attente").length,
+      services: servicesForDay(services, exceptions, day).map((o) => ({ ...o, reservations: mine.filter((r) => serviceOfRow(r, services)?.id === o.service.id) })),
+      outside: mine.filter((r) => !serviceOfRow(r, services)),
+    };
+  });
+}
+
+/** Disponibilités d'un jour pour un nombre de couverts : créneaux de chaque service avec les places restantes. */
+export async function availability(ctx: AccessContext, establishmentId: string, day: string, covers: number, opts: { excludeReservationId?: string } = {}, dbx: DB = defaultDb) {
+  const a = await dayAgenda(ctx, establishmentId, day, dbx);
+  return a.services.map((s) => {
+    const others = s.reservations.filter((r) => r.id !== opts.excludeReservationId && (isActive(r.status) || r.status === "terminee"));
+    const used = others.reduce((x, r) => x + r.covers, 0);
+    const serviceLeft = s.serviceCapacity === null ? null : s.serviceCapacity - used;
+    return {
+      service: s.service, closed: s.closed, closedNote: s.closedNote, serviceCapacity: s.serviceCapacity, used, serviceLeft,
+      slots: serviceSlots(s.service).map((t) => {
+        const u = others.filter((r) => slotOf(r.time, s.service) === t).reduce((x, r) => x + r.covers, 0);
+        const slotLeft = s.service.slotCapacity === null ? null : s.service.slotCapacity - u;
+        const left = slotLeft === null ? serviceLeft : serviceLeft === null ? slotLeft : Math.min(slotLeft, serviceLeft);
+        return { time: t, used: u, capacity: s.service.slotCapacity, left, full: s.closed || (left !== null && left < covers) };
+      }),
+    };
+  });
+}
+
+/** Tables libres sur un créneau (tables de salles actives, non occupées par une autre réservation). */
+export async function freeTables(ctx: AccessContext, establishmentId: string, startsAt: Date, endsAt: Date, excludeReservationId?: string | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.floorItems, rt = schema.reservationTables;
+  const all = await dbx.select({ id: t.id, label: t.label, seats: t.seats, shape: t.shape, room: schema.floorRooms.name, roomId: t.roomId }).from(t)
+    .innerJoin(schema.floorRooms, eq(schema.floorRooms.id, t.roomId))
+    .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), eq(t.kind, "table"), isNull(t.archivedAt), isNull(schema.floorRooms.archivedAt)))
+    .orderBy(asc(schema.floorRooms.sortOrder), sql`length(${t.label})`, asc(t.label));
+  const busy = await dbx.select({ tableId: rt.tableId }).from(rt)
+    .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), sql`${rt.startsAt} < ${endsAt.toISOString()}::timestamptz`, sql`${rt.endsAt} > ${startsAt.toISOString()}::timestamptz`,
+      excludeReservationId ? sql`${rt.reservationId} <> ${excludeReservationId}` : undefined));
+  const b = new Set(busy.map((x) => x.tableId));
+  return all.map((x) => ({ ...x, free: !b.has(x.id) }));
+}
+
+/* ───────── Écriture ───────── */
+
+export const reservationSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  day: isoDate,
+  time: hhmm,
+  covers: z.coerce.number().int().min(1, "Au moins 1 couvert").max(500, "500 couverts au plus"),
+  serviceId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Service invalide"),
+  name: z.string().trim().min(1, "Nom du client obligatoire").max(80),
+  firstName: optText(60),
+  phone: optText(30),
+  email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+  source: z.enum(RESERVATION_SOURCES.map((s) => s.code) as [ReservationSource, ...ReservationSource[]]).default("telephone"),
+  status: z.enum(["en_attente", "confirmee"]).default("confirmee"),
+  request: optText(500),
+  internalNote: optText(500),
+  tableIds: z.array(z.string().refine(isUuid, "Table invalide")).max(12, "12 tables au plus").default([]),
+  durationMinutes: z.union([z.literal(""), z.null(), z.coerce.number().int().min(15, "Durée : 15 min au moins").max(720, "Durée : 12 h au plus")]).optional().transform((v) => (v === "" || v === undefined || v === null ? null : v)),
+  /** Accepter malgré une capacité dépassée ou un service fermé (décision de la personne qui réserve). */
+  force: z.boolean().default(false),
+  sendEmail: z.boolean().default(false),
+});
+export type ReservationInput = z.input<typeof reservationSchema>;
+
+/** Retrouve la fiche client par téléphone ou e-mail, sinon la crée ; complète les coordonnées manquantes. */
+async function upsertCustomer(tx: Tx, organizationId: string, c: { name: string; firstName: string | null; phone: string | null; email: string | null }) {
+  const cu = schema.customers;
+  if (!c.phone && !c.email) return null;
+  const [found] = await tx.select().from(cu).where(and(eq(cu.organizationId, organizationId), or(c.phone ? eq(cu.phone, c.phone) : undefined, c.email ? eq(cu.email, c.email) : undefined))).orderBy(asc(cu.createdAt)).limit(1);
+  if (found) {
+    const patch: Partial<typeof found> = {};
+    if (!found.phone && c.phone) patch.phone = c.phone;
+    if (!found.email && c.email) patch.email = c.email;
+    if (!found.firstName && c.firstName) patch.firstName = c.firstName;
+    if (Object.keys(patch).length) await tx.update(cu).set({ ...patch, updatedAt: new Date() }).where(eq(cu.id, found.id));
+    return found.id;
+  }
+  const [row] = await tx.insert(cu).values({ organizationId, lastName: c.name, firstName: c.firstName, phone: c.phone, email: c.email }).returning({ id: cu.id });
+  return row!.id;
+}
+
+/** Contrôle service, horaires et capacité ; renvoie le service retenu et l'instant de début. */
+async function checkSlot(ctx: AccessContext, d: z.output<typeof reservationSchema>, excludeId: string | null, dbx: DB) {
+  const avail = await availability(ctx, d.establishmentId, d.day, d.covers, { excludeReservationId: excludeId ?? undefined }, dbx);
+  const services = avail.map((a) => a.service);
+  const svc = (d.serviceId ? avail.find((a) => a.service.id === d.serviceId) : null) ?? avail.find((a) => timeInService(d.time, a.service)) ?? null;
+  const problems: string[] = [];
+  if (d.serviceId && !avail.some((a) => a.service.id === d.serviceId)) problems.push("ce service n'ouvre pas ce jour-là");
+  if (!svc && services.length) problems.push("l'heure est en dehors des services ouverts ce jour-là");
+  if (svc?.closed) problems.push(`le service ${svc.service.name} est fermé ce jour-là${svc.closedNote ? ` (${svc.closedNote})` : ""}`);
+  if (svc && !svc.closed) {
+    const slot = svc.slots.find((s) => s.time === slotOf(d.time, svc.service));
+    const left = slot?.left ?? svc.serviceLeft;
+    if (left !== null && left !== undefined && left < d.covers) problems.push(`il reste ${Math.max(left, 0)} place(s) sur ce créneau`);
+  }
+  if (problems.length && !d.force) throw new ReservationError(`Impossible : ${problems.join(", ")}. Cochez « Accepter quand même » pour forcer.`);
+  // Service après minuit : une heure avant la première heure du service tombe le lendemain.
+  const nextDay = !!svc && toMinutes(svc.service.lastTime) < toMinutes(svc.service.firstTime) && toMinutes(d.time) < toMinutes(svc.service.firstTime);
+  const startsAt = parisInstant(d.day, d.time, nextDay);
+  const duration = d.durationMinutes ?? svc?.service.durationMinutes ?? 120;
+  return { serviceId: svc?.service.id ?? null, startsAt, endsAt: new Date(startsAt.getTime() + duration * 60_000), forced: problems };
+}
+
+async function attachTables(tx: Tx, ctx: AccessContext, establishmentId: string, reservationId: string, tableIds: string[], startsAt: Date, endsAt: Date) {
+  if (!tableIds.length) return [];
+  const ids = [...new Set(tableIds)];
+  const t = schema.floorItems;
+  const rows = await tx.select({ id: t.id, label: t.label }).from(t).innerJoin(schema.floorRooms, eq(schema.floorRooms.id, t.roomId))
+    .where(and(inArray(t.id, ids), eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), eq(t.kind, "table"), isNull(t.archivedAt), isNull(schema.floorRooms.archivedAt)));
+  if (rows.length !== ids.length) throw new ReservationError("Table introuvable dans le plan de salle.");
+  // Message clair si une table est déjà prise (la contrainte d'exclusion reste la garantie finale).
+  const busy = await tx.select({ label: t.label, name: schema.reservations.name, time: schema.reservations.time }).from(schema.reservationTables)
+    .innerJoin(t, eq(t.id, schema.reservationTables.tableId)).innerJoin(schema.reservations, eq(schema.reservations.id, schema.reservationTables.reservationId))
+    .where(and(inArray(schema.reservationTables.tableId, ids), isNull(schema.reservationTables.releasedAt), sql`${schema.reservationTables.reservationId} <> ${reservationId}`,
+      sql`${schema.reservationTables.startsAt} < ${endsAt.toISOString()}::timestamptz`, sql`${schema.reservationTables.endsAt} > ${startsAt.toISOString()}::timestamptz`)).limit(1);
+  if (busy.length) throw new ReservationError(`Table ${busy[0]!.label} déjà réservée sur ce créneau (${busy[0]!.name}, ${busy[0]!.time.replace(":", " h ")}).`);
+  await tx.insert(schema.reservationTables).values(ids.map((tableId) => ({ organizationId: ctx.organizationId, establishmentId, reservationId, tableId, startsAt, endsAt })));
+  return rows.map((r) => r.label ?? "");
+}
+
+async function mailContext(tx: Tx | DB, organizationId: string, establishmentId: string) {
+  const cfg = await activeMailConfig(organizationId, tx);
+  if (!cfg) return null;
+  const [e] = await tx.select().from(schema.establishments).where(eq(schema.establishments.id, establishmentId));
+  const address = [e?.addressLine, [e?.postalCode, e?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+  return { cfg, restaurant: e?.name ?? "", address };
+}
+
+/** Crée une réservation. Renvoie la réservation et si un e-mail de confirmation a été mis en file. */
+export async function createReservation(ctx: AccessContext, input: ReservationInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const d = reservationSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const phone = normalizePhone(d.phone);
+  if (d.sendEmail && !d.email) throw new ReservationError("Indiquez l'e-mail du client pour lui envoyer la confirmation.");
+  const slot = await checkSlot(ctx, d, null, dbx);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const customerId = await upsertCustomer(tx, ctx.organizationId, { name: d.name, firstName: d.firstName, phone, email: d.email });
+      const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
+      const [row] = await tx.insert(schema.reservations).values({
+        organizationId: ctx.organizationId, establishmentId: d.establishmentId, serviceId: slot.serviceId, customerId, day: d.day, time: d.time, startsAt: slot.startsAt, endsAt: slot.endsAt,
+        covers: d.covers, status: d.status, source: d.source, name, phone, email: d.email, request: d.request, internalNote: d.internalNote, createdBy: ctx.userId,
+      }).returning();
+      const labels = await attachTables(tx, ctx, d.establishmentId, row!.id, d.tableIds, slot.startsAt, slot.endsAt);
+      let emailed = false;
+      if (d.sendEmail && d.email) {
+        const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
+        if (m) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "reservation_confirmation", to: d.email, ...reservationConfirmedMail({ name, restaurant: m.restaurant, address: m.address, day: d.day, time: d.time, covers: d.covers, request: d.request, sender: m.cfg.senderName }) }, m.cfg);
+        if (emailed) await tx.update(schema.reservations).set({ confirmationSentAt: new Date() }).where(eq(schema.reservations.id, row!.id));
+      }
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.create", entityType: "reservation", entityId: row!.id, after: { ...row, tables: labels, forced: slot.forced } });
+      return { reservation: row!, tables: labels, emailed };
+    });
+  } catch (e) {
+    if (isExclusion(e)) throw new ReservationError("Une des tables vient d'être réservée sur ce créneau : choisissez-en une autre.");
+    throw e;
+  }
+}
+
+async function loadReservation(ctx: AccessContext, id: string, dbx: DB | Tx) {
+  if (!isUuid(id)) throw new ReservationError("Réservation introuvable.");
+  const [r] = await dbx.select().from(schema.reservations).where(and(eq(schema.reservations.id, id), eq(schema.reservations.organizationId, ctx.organizationId)));
+  if (!r) throw new ReservationError("Réservation introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx as DB);
+  return r;
+}
+
+export async function getReservation(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  const r = await loadReservation(ctx, id, dbx);
+  const tables = await dbx.select({ id: schema.floorItems.id, label: schema.floorItems.label, seats: schema.floorItems.seats, released: schema.reservationTables.releasedAt })
+    .from(schema.reservationTables).innerJoin(schema.floorItems, eq(schema.floorItems.id, schema.reservationTables.tableId)).where(eq(schema.reservationTables.reservationId, r.id));
+  const [by] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, r.createdBy));
+  const history = await dbx.select({ action: schema.auditLog.action, at: schema.auditLog.createdAt, who: schema.users.displayName, after: schema.auditLog.after }).from(schema.auditLog)
+    .leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId)).where(and(eq(schema.auditLog.entityType, "reservation"), eq(schema.auditLog.entityId, r.id))).orderBy(desc(schema.auditLog.createdAt)).limit(30);
+  const visits = r.customerId ? await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.reservations).where(and(eq(schema.reservations.customerId, r.customerId), inArray(schema.reservations.status, ["arrivee", "terminee"]))) : [{ n: 0 }];
+  const noShows = r.customerId ? await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.reservations).where(and(eq(schema.reservations.customerId, r.customerId), eq(schema.reservations.status, "no_show"))) : [{ n: 0 }];
+  return { reservation: r, tables: tables.filter((t) => !t.released || !isActive(r.status)), createdBy: by?.name ?? "", history, visits: visits[0]!.n, noShows: noShows[0]!.n };
+}
+
+/** Modifie date, heure, couverts, tables, coordonnées ou notes d'une réservation encore à venir ou en cours. */
+export async function updateReservation(ctx: AccessContext, id: string, input: ReservationInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const d = reservationSchema.parse(input);
+  const before = await loadReservation(ctx, id, dbx);
+  if (before.establishmentId !== d.establishmentId) throw new ReservationError("Une réservation ne change pas d'établissement.");
+  if (!isActive(before.status)) throw new ReservationError(`Réservation ${statusLabel(before.status).toLowerCase()} : remettez-la en « Confirmée » pour la modifier.`);
+  const phone = normalizePhone(d.phone);
+  const slot = await checkSlot(ctx, d, id, dbx);
+  try {
+    return await dbx.transaction(async (tx) => {
+      const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
+      const customerId = before.customerId ?? await upsertCustomer(tx, ctx.organizationId, { name: d.name, firstName: d.firstName, phone, email: d.email });
+      const [row] = await tx.update(schema.reservations).set({
+        serviceId: slot.serviceId, customerId, day: d.day, time: d.time, startsAt: slot.startsAt, endsAt: slot.endsAt, covers: d.covers, source: d.source, name, phone, email: d.email,
+        request: d.request, internalNote: d.internalNote, status: before.status === "arrivee" ? "arrivee" : d.status, updatedAt: new Date(),
+      }).where(eq(schema.reservations.id, id)).returning();
+      await tx.delete(schema.reservationTables).where(and(eq(schema.reservationTables.reservationId, id), isNull(schema.reservationTables.releasedAt)));
+      const labels = await attachTables(tx, ctx, d.establishmentId, id, d.tableIds, slot.startsAt, slot.endsAt);
+      let emailed = false;
+      const changed = before.day !== d.day || before.time !== d.time || before.covers !== d.covers;
+      if (d.sendEmail && d.email && changed) {
+        const m = await mailContext(tx, ctx.organizationId, d.establishmentId);
+        if (m) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "reservation_modification", to: d.email, ...reservationChangedMail({ name, restaurant: m.restaurant, day: d.day, time: d.time, covers: d.covers, sender: m.cfg.senderName }) }, m.cfg);
+      }
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.update", entityType: "reservation", entityId: id, before, after: { ...row, tables: labels, forced: slot.forced } });
+      return { reservation: row!, tables: labels, emailed };
+    });
+  } catch (e) {
+    if (isExclusion(e)) throw new ReservationError("Une des tables vient d'être réservée sur ce créneau : choisissez-en une autre.");
+    throw e;
+  }
+}
+
+/**
+ * Change le statut : arrivée (heure posée), partie (tables libérées), non venue, annulation (motif obligatoire, tables libérées),
+ * remise en « Confirmée » (les tables sont reprises si elles sont encore libres).
+ */
+export async function setReservationStatus(ctx: AccessContext, id: string, status: ReservationStatus, opts: { reason?: string | null; notify?: boolean } = {}, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const r = await loadReservation(ctx, id, dbx);
+  if (r.status === status) return { reservation: r, emailed: false };
+  if (!canTransition(r.status, status)) throw new ReservationError(`Passage impossible de « ${statusLabel(r.status)} » à « ${statusLabel(status)} ».`);
+  const reason = opts.reason?.trim() || null;
+  if (status === "annulee" && (!reason || reason.length < 3)) throw new ReservationError("Indiquez le motif de l'annulation.");
+  try {
+    return await dbx.transaction(async (tx) => {
+      const rt = schema.reservationTables;
+      const patch: Partial<typeof schema.reservations.$inferInsert> = { status, updatedAt: now };
+      if (status === "arrivee") { patch.arrivedAt = r.arrivedAt ?? now; patch.finishedAt = null; }
+      if (status === "terminee") patch.finishedAt = now;
+      if (status === "annulee") { patch.cancelledAt = now; patch.cancelReason = reason!.slice(0, 300); }
+      if (status === "confirmee" || status === "en_attente") { patch.cancelledAt = null; patch.cancelReason = null; patch.arrivedAt = null; patch.finishedAt = null; }
+      if (!isActive(status)) {
+        await tx.update(rt).set({ releasedAt: now }).where(and(eq(rt.reservationId, id), isNull(rt.releasedAt)));
+      } else if (!isActive(r.status)) {
+        // Reprise des tables de la réservation (dernière attribution) si elles sont encore libres.
+        const last = await tx.select().from(rt).where(eq(rt.reservationId, id)).orderBy(desc(rt.releasedAt));
+        const stamp = last[0]?.releasedAt?.getTime();
+        const ids = last.filter((x) => x.releasedAt?.getTime() === stamp).map((x) => x.tableId);
+        await tx.delete(rt).where(eq(rt.reservationId, id));
+        if (ids.length) await tx.insert(rt).values(ids.map((tableId) => ({ organizationId: r.organizationId, establishmentId: r.establishmentId, reservationId: id, tableId, startsAt: r.startsAt, endsAt: r.endsAt })));
+      }
+      const [row] = await tx.update(schema.reservations).set(patch).where(eq(schema.reservations.id, id)).returning();
+      let emailed = false;
+      if (status === "annulee" && opts.notify && r.email) {
+        const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
+        if (m) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "reservation_annulation", to: r.email, ...reservationCancelledMail({ name: r.name, restaurant: m.restaurant, day: r.day, time: r.time, sender: m.cfg.senderName }) }, m.cfg);
+      }
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `reservation.status`, entityType: "reservation", entityId: id, before: { status: r.status }, after: { status, reason } });
+      return { reservation: row!, emailed };
+    });
+  } catch (e) {
+    if (isExclusion(e)) throw new ReservationError("Ses tables ont été données à une autre réservation : remettez-la en « Confirmée » puis choisissez une table.");
+    throw e;
+  }
+}
+
+/** Envoie (ou renvoie) l'e-mail de confirmation. */
+export async function sendConfirmation(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const r = await loadReservation(ctx, id, dbx);
+  if (!r.email) throw new ReservationError("Aucun e-mail pour ce client.");
+  if (!isActive(r.status)) throw new ReservationError("Cette réservation n'est plus active.");
+  return dbx.transaction(async (tx) => {
+    const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
+    if (!m) throw new ReservationError("L'envoi d'e-mails n'est pas activé (Équipe › E-mails et signature).");
+    await enqueueMail(tx, ctx.organizationId, { kind: "reservation_confirmation", to: r.email!, ...reservationConfirmedMail({ name: r.name, restaurant: m.restaurant, address: m.address, day: r.day, time: r.time, covers: r.covers, request: r.request, sender: m.cfg.senderName }) }, m.cfg);
+    await tx.update(schema.reservations).set({ confirmationSentAt: new Date() }).where(eq(schema.reservations.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.email", entityType: "reservation", entityId: id, after: { to: r.email } });
+    return true;
+  });
+}
+
+/** Recherche par nom, téléphone ou e-mail (un an en arrière, un an en avant). */
+export async function searchReservations(ctx: AccessContext, establishmentId: string, q: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const r = schema.reservations;
+  const like = `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const phone = phoneFragment(term);
+  return dbx.select().from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), gte(r.day, addDays(today, -366)), lte(r.day, addDays(today, 366)),
+    or(ilike(r.name, like), ilike(r.email, like), phone ? ilike(r.phone, `%${phone}%`) : undefined))).orderBy(desc(r.day), asc(r.time)).limit(50);
+}
+
+/** Clients connus (pour la saisie rapide) : recherche par nom, téléphone ou e-mail. */
+export async function findCustomers(ctx: AccessContext, q: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.manage");
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const c = schema.customers;
+  const like = `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
+  const phone = phoneFragment(term);
+  return dbx.select({ id: c.id, firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email, vip: c.vip, allergies: c.allergies, notes: c.notes }).from(c)
+    .where(and(eq(c.organizationId, ctx.organizationId), or(ilike(c.lastName, like), ilike(c.firstName, like), ilike(c.email, like), phone ? ilike(c.phone, `%${phone}%`) : undefined)))
+    .orderBy(asc(c.lastName)).limit(8);
+}

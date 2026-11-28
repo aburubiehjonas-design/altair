@@ -63,3 +63,25 @@ export function signatureRefusedMail(o: { employee: string; title: string; note:
     text: `Bonjour,\n\n${o.employee} a refusé de signer « ${o.title} ».${o.note ? `\nMotif : « ${o.note} »` : ""}${sign(o.sender)}`,
   };
 }
+
+/** Réservations (lot 6) : e-mails au client, sans aucune note interne. */
+export function reservationConfirmedMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; request: string | null; sender: string }) {
+  return {
+    subject: `Votre réservation au ${o.restaurant} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\nUn empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.\n\nÀ très bientôt,${sign(o.sender)}`,
+  };
+}
+
+export function reservationChangedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string }) {
+  return {
+    subject: `Réservation modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} a été modifiée. La voici à jour :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nPour toute question, répondez simplement à cet e-mail.${sign(o.sender)}`,
+  };
+}
+
+export function reservationCancelledMail(o: { name: string; restaurant: string; day: string; time: string; sender: string }) {
+  return {
+    subject: `Réservation annulée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nVotre réservation au ${o.restaurant} du ${frDate(o.day)} à ${o.time.replace(":", " h ")} est annulée.\n\nNous espérons vous accueillir une prochaine fois : répondez à cet e-mail pour réserver une autre date.${sign(o.sender)}`,
+  };
+}
