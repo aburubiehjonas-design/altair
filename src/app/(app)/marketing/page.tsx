@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Megaphone, Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { RESULT_DAYS, segmentLabel } from "@/lib/marketing/rules";
+import { listCampaigns, segmentCounts } from "@/lib/services/marketing";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../scope-data";
+
+export const metadata: Metadata = { title: "Marketing" };
+const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" });
+
+export default async function MarketingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("marketing.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: true });
+  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const today = todayParis();
+  const [rows, counts] = await Promise.all([
+    listCampaigns(s.ctx, scope.selection),
+    scope.selection !== "all" ? segmentCounts(s.ctx, scope.selection, today) : scope.establishments.length === 1 ? segmentCounts(s.ctx, scope.establishments[0]!.id, today) : Promise.resolve(null),
+  ]);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Marketing" title="Campagnes e-mail" description="Écrivez à vos clients qui ont donné leur accord : nouvelle carte, soirée, anniversaire, clients à faire revenir. Chaque e-mail contient un lien de désabonnement."
+        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle campagne</Link> : undefined} />
+      {counts && (
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num text-xl font-semibold" data-consenting>{counts.accord}</p></Card>
+          <Card><p className="text-xs text-muted">À faire revenir</p><p className="num text-xl font-semibold">{counts.inactifs}</p><p className="text-xs text-muted">pas venus depuis 90 jours</p></Card>
+          <Card><p className="text-xs text-muted">Anniversaires à venir</p><p className="num text-xl font-semibold">{counts.anniversaire}</p><p className="text-xs text-muted">30 prochains jours</p></Card>
+          <Card><p className="text-xs text-muted">Habitués</p><p className="num text-xl font-semibold">{counts.habitues}</p><p className="text-xs text-muted">3 visites et plus</p></Card>
+        </div>
+      )}
+      {rows.length === 0 ? (
+        <EmptyState title="Aucune campagne pour l'instant" action={manage ? <Link href="/marketing/nouvelle" className="text-sm text-accent hover:underline">Préparer une campagne</Link> : undefined}>
+          Les accords e-mail se notent sur la fiche de chaque client (Clients › fiche › Consentements). Sans accord, aucun e-mail promotionnel ne part.
+        </EmptyState>
+      ) : (
+        <Card className="p-0">
+          <ul className="divide-y divide-border">{rows.map((c) => (
+            <li key={c.id}>
+              <Link href={`/marketing/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2" data-campaign={c.title}>
+                <Megaphone className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block font-medium">{c.title}</span>
+                  <span className="block text-xs text-muted">{segmentLabel(c.segment)}{scope.selection === "all" ? ` · ${c.establishment}` : ""}{c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${c.recipientsCount} client(s)` : ""}</span>
+                  {c.results && <span className="block text-xs">{c.results.bookings} réservation(s) en {RESULT_DAYS} jours · {c.results.unsubscribed} désabonnement(s)</span>}
+                </span>
+                <Badge tone={c.status === "envoyee" ? "success" : "neutral"}>{c.status === "envoyee" ? "Envoyée" : "Brouillon"}</Badge>
+              </Link>
+            </li>
+          ))}</ul>
+        </Card>
+      )}
+    </>
+  );
+}

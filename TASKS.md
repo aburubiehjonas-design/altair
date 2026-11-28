@@ -55,6 +55,10 @@
 - [x] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
 - [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables, fusion de fiches clients en double, campagnes marketing (lot marketing)
 
+## Lot « marketing »
+- [x] Étape 1 : campagnes e-mail aux clients d'accord, segments, désabonnement, résultats (v0.32.0)
+- [ ] Étape 2 : avis clients et réputation (saisie, réponses, note moyenne)
+
 ## Lot 8 « documents, devis, rapports »
 - [x] Étape 1 : devis (privatisations, groupes, séminaires) avec envoi, accord en ligne, acompte (v0.29.0)
 - [x] Étape 2 : documents et échéances (contrats, assurances, contrôles) (v0.30.0)

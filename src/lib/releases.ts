@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.32.0",
+    date: "2026-11-28",
+    title: "Campagnes e-mail",
+    highlights: [
+      { text: "Écrivez à vos clients qui ont donné leur accord : tous, les VIP, les habitués, ceux qui ne sont pas venus depuis 90 jours, les nouveaux ou ceux dont l'anniversaire approche.", href: "/marketing" },
+      { text: "Le prénom du client s'insère tout seul ; vous relisez l'aperçu et vous envoyez un test à vous-même avant l'envoi réel." },
+      { text: "Chaque e-mail contient un lien de désabonnement : la fiche du client est mise à jour toute seule. Vous voyez ensuite combien de destinataires ont réservé dans les 30 jours." },
+    ],
+  },
+  {
     version: "0.31.0",
     date: "2026-11-28",
     title: "Rapports",

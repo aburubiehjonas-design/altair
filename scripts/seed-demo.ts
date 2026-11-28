@@ -27,6 +27,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/bank";
 import { createQuote, sendQuote } from "@/lib/services/quotes";
+import { createCampaign } from "@/lib/services/marketing";
 import { addDocument } from "@/lib/services/business-docs";
 
 const SLUG = "altair-demo";
@@ -177,7 +178,11 @@ async function main() {
   await updateCustomer(ctx, lefevre.reservation.customerId!, { lastName: "Lefèvre (démo)", firstName: "Claire", phone: "0600000091", vip: true, allergies: "Fruits à coque", preferences: "Table près de la fenêtre" });
   await setConsent(ctx, lefevre.reservation.customerId!, { email: false, sms: true, source: "oral" });
   await R(today, "12:30", 4, "Moreau", "4", { source: "site", request: "Chaise haute" });
-  await R(today, "20:00", 6, "Garnier", "6", { source: "thefork", request: "Anniversaire", phone: "0600000092" });
+  const garnier = await R(today, "20:00", 6, "Garnier", "6", { source: "thefork", request: "Anniversaire", phone: "0600000092" });
+  if (garnier.reservation.customerId) {
+    await updateCustomer(ctx, garnier.reservation.customerId, { lastName: "Garnier (démo)", firstName: "Hugo", phone: "0600000092", email: "garnier.demo@example.com" });
+    await setConsent(ctx, garnier.reservation.customerId, { email: true, sms: false, source: "ecrit" });
+  }
   await R(today, "20:30", 2, "Roux", null, { status: "en_attente", source: "email" });
   await R(addDays(today, 1), "19:30", 5, "Fournier", "12", { source: "telephone" });
   // Banque de démonstration : compte ouvert il y a 70 jours, relevé fictif (remises carte, URSSAF, loyer, salaires, énergie), flux prévus.
@@ -205,6 +210,9 @@ async function main() {
     clientName: "Paul Martin (démo)", clientCompany: "Société Exemple (démo)", clientEmail: "devis.demo@example.com", validUntil: addDays(today, 14), depositPercent: "30",
     lines: [{ label: "Menu de fête (démo)", description: "Entrée, plat, dessert", quantity: "30", unitPriceTtc: "48", vatRate: "10" }, { label: "Forfait vins (démo)", quantity: "30", unitPriceTtc: "15", vatRate: "20" }] }, today);
   await sendQuote(ctx, demoQuote.id, "http://localhost", { email: false });
+  // Campagne e-mail fictive en brouillon (jamais envoyée : organisation de démonstration).
+  await createCampaign(ctx, { establishmentId: brasserie.id, title: "Carte d'hiver (démo)", segment: "accord", subject: "{prénom}, notre carte d'hiver arrive",
+    body: "Bonjour {prénom},\n\nNotre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison.\n\nRéservez votre table en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe (démo)" });
   // Documents fictifs avec échéances (sans fichier).
   await addDocument(ctx, { establishmentId: brasserie.id, category: "assurance", title: "Assurance multirisque (démo)", party: "Assureur fictif", expiresOn: addDays(today, 40), annualCost: "3200" }, null);
   await addDocument(ctx, { establishmentId: brasserie.id, category: "controle", title: "Nettoyage de la hotte (démo)", party: "Prestataire fictif", expiresOn: addDays(today, -5) }, null);

@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.32.0] — 28/11/2026 — Marketing, étape 1 : campagnes e-mail
+### Ajouté
+- **Campagnes** (`/marketing`, `/marketing/nouvelle`, `/marketing/[id]`, `/marketing/[id]/modifier`) ; migration `0029_marketing_campaigns` : tables `marketing_campaigns` et `campaign_recipients` (destinataires figés à l'envoi, empreinte du jeton de désabonnement).
+- Segments sur l'historique des réservations de l'établissement, toujours limités aux fiches avec accord e-mail, adresse et non anonymisées : tous, VIP, habitués (3 visites), à faire revenir (plus de 90 jours), nouveaux (moins de 60 jours), anniversaires (30 jours) ; une adresse ne reçoit qu'un e-mail par campagne.
+- `{prénom}` dans l'objet et le message ; pied de page avec le nom de l'établissement et un lien de désabonnement personnel ; aperçu, e-mail de test, envoi unique (réservation atomique), 400 destinataires au plus par campagne et 450 par 24 h (limite de Gmail).
+- **Désabonnement** public (`/desabonnement`, jeton dans l'ancre de l'URL) : retire l'accord e-mail de la fiche (origine « désabonnement », date), journalisé.
+- **Résultats** : réservations prises par les destinataires dans les 30 jours suivant l'envoi (honorées, couverts), désabonnements.
+- Le planificateur renvoie aussi les e-mails restés en file (lots de 50) ; l'envoi après une action enchaîne jusqu'à 10 lots.
+- Permissions `marketing.view` (direction, gérant, lecture seule) et `marketing.manage` (direction, gérant). Aucun envoi pour l'organisation de démonstration. Démo : une campagne en brouillon, un client d'accord.
+### Tests
+- Règles (personnalisation, anniversaires, segments) ; intégration (segments, droits et isolation, envoi unique personnalisé, résultats, désabonnement, démo) ; scénario e2e sur iPhone.
+
 ## [0.31.0] — 28/11/2026 — Lot 8, étape 3 : rapports
 ### Ajouté
 - **Rapports** (`/rapports`, PDF `/rapports/pdf`, exports `/rapports/export/[code]`) : rapport de gestion d'une période (mois dernier, ce mois-ci, semaine dernière, cette semaine ou dates choisies, un an au plus) pour un établissement ou le groupe.

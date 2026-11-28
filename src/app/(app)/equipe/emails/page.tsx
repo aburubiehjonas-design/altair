@@ -15,7 +15,7 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
 };
 const KIND: Record<string, string> = {
   test: "Test", invitation: "Invitation", planning: "Planning", absence_demande: "Demande d'absence", absence_reponse: "Réponse absence",
-  signature_demande: "Document à signer", signature_code: "Code de signature", signature_faite: "Document signé", signature_refus: "Signature refusée", devis: "Devis", devis_accepte: "Devis accepté", devis_refuse: "Devis refusé", rapport: "Rapport de gestion",
+  signature_demande: "Document à signer", signature_code: "Code de signature", signature_faite: "Document signé", signature_refus: "Signature refusée", devis: "Devis", devis_accepte: "Devis accepté", devis_refuse: "Devis refusé", rapport: "Rapport de gestion", campagne: "Campagne", campagne_test: "Campagne (test)",
 };
 const OUT: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = { envoye: { label: "Envoyé", tone: "success" }, en_attente: { label: "En attente", tone: "warning" }, echec: { label: "Échec", tone: "danger" } };
 const when = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });

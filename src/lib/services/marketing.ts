@@ -1,0 +1,203 @@
+/**
+ * Marketing, étape 1 : campagnes e-mail aux clients qui ont donné leur accord (RGPD), segmentées sur l'historique
+ * des réservations, avec désabonnement en un clic et suivi des réservations qui suivent l'envoi.
+ * Aucun envoi pour l'organisation de démonstration ; aucun envoi sans boîte Gmail configurée.
+ */
+import { randomBytes } from "node:crypto";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { MAX_MARKETING_PER_DAY, MAX_PER_CAMPAIGN, RESULT_DAYS, SEGMENTS, campaignText, inSegment, personalize } from "@/lib/marketing/rules";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { hashToken } from "./auth";
+import { writeAudit } from "./audit";
+import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+
+export class CampaignError extends Error {}
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+export const campaignSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  title: z.string().trim().min(2, "Nom de la campagne obligatoire").max(120),
+  segment: z.enum(SEGMENTS.map((s) => s.code) as [string, ...string[]], { message: "Choisissez les destinataires" }),
+  subject: z.string().trim().min(3, "Objet obligatoire").max(150),
+  body: z.string().trim().min(10, "Message trop court").max(5000, "Message trop long (5 000 caractères au plus)"),
+});
+export type CampaignInput = z.input<typeof campaignSchema>;
+
+/** Clients d'accord de l'établissement, avec leur historique de visites (réservations honorées dans cet établissement). */
+async function audience(ctx: AccessContext, establishmentId: string, segment: string, today: string, dbx: DB) {
+  const c = schema.customers, r = schema.reservations;
+  const st = dbx.select({
+    customerId: r.customerId,
+    visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee'))::int`.as("visits"),
+    firstVisit: sql<string | null>`min(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as("first_visit"),
+    lastVisit: sql<string | null>`max(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as("last_visit"),
+  }).from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), sql`${r.customerId} is not null`)).groupBy(r.customerId).as("st");
+  // Une fiche sans aucune réservation (saisie à la main) n'est visible que d'une personne qui a accès à tous les établissements.
+  const anywhere = sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id})`;
+  const rows = await dbx.select({ id: c.id, email: c.email, firstName: c.firstName, vip: c.vip, birthday: c.birthday, visits: st.visits, firstVisit: st.firstVisit, lastVisit: st.lastVisit })
+    .from(c).leftJoin(st, eq(st.customerId, c.id))
+    .where(and(eq(c.organizationId, ctx.organizationId), eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`, isNull(c.anonymizedAt),
+      ctx.establishmentIds === null ? sql`(${st.customerId} is not null or not ${anywhere})` : sql`${st.customerId} is not null`));
+  const seen = new Set<string>();
+  return rows.map((x) => ({ ...x, email: x.email!.toLowerCase(), visits: x.visits ?? 0 }))
+    .filter((x) => inSegment(segment, x, today) && !seen.has(x.email) && seen.add(x.email));
+}
+
+/** Nombre de destinataires par segment (pour choisir avant d'écrire). */
+export async function segmentCounts(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const all = await audience(ctx, establishmentId, "accord", today, dbx);
+  return Object.fromEntries(SEGMENTS.map((s) => [s.code, all.filter((x) => inSegment(s.code, x, today)).length])) as Record<string, number>;
+}
+
+async function load(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new CampaignError("Campagne introuvable.");
+  const [row] = await dbx.select().from(schema.marketingCampaigns).where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.organizationId, ctx.organizationId)));
+  if (!row) throw new CampaignError("Campagne introuvable.");
+  await requireEstablishment(ctx, row.establishmentId, dbx).catch(() => { throw new CampaignError("Campagne introuvable."); });
+  return row;
+}
+
+export async function createCampaign(ctx: AccessContext, input: CampaignInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const v = campaignSchema.parse(input);
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const [row] = await dbx.insert(schema.marketingCampaigns).values({ organizationId: ctx.organizationId, ...v, createdBy: ctx.userId }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.create", entityType: "campaign", entityId: row!.id, after: { title: v.title, segment: v.segment } });
+  return row!;
+}
+
+export async function updateCampaign(ctx: AccessContext, id: string, input: CampaignInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const c = await load(ctx, id, dbx);
+  if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
+  const v = campaignSchema.parse(input);
+  if (v.establishmentId !== c.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
+  await dbx.update(schema.marketingCampaigns).set({ ...v, updatedAt: new Date() }).where(eq(schema.marketingCampaigns.id, id));
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.update", entityType: "campaign", entityId: id, before: { title: c.title, segment: c.segment }, after: { title: v.title, segment: v.segment } });
+}
+
+export async function duplicateCampaign(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const c = await load(ctx, id, dbx);
+  return createCampaign(ctx, { establishmentId: c.establishmentId, title: `${c.title} (copie)`.slice(0, 120), segment: c.segment, subject: c.subject, body: c.body }, dbx);
+}
+
+export async function deleteCampaign(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const c = await load(ctx, id, dbx);
+  if (c.status !== "brouillon") throw new CampaignError("Une campagne envoyée reste dans l'historique.");
+  await dbx.delete(schema.marketingCampaigns).where(eq(schema.marketingCampaigns.id, id));
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.delete", entityType: "campaign", entityId: id, before: { title: c.title } });
+}
+
+/** Résultats : désabonnements et réservations des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
+async function results(ids: string[], dbx: DB) {
+  if (!ids.length) return new Map<string, { unsubscribed: number; bookings: number; covers: number; honored: number }>();
+  const cr = schema.campaignRecipients, r = schema.reservations, mc = schema.marketingCampaigns;
+  const [unsub, bookings] = await Promise.all([
+    dbx.select({ id: cr.campaignId, n: sql<number>`count(*) filter (where ${cr.unsubscribedAt} is not null)::int` }).from(cr).where(inArray(cr.campaignId, ids)).groupBy(cr.campaignId),
+    dbx.select({ id: cr.campaignId, n: sql<number>`count(${r.id})::int`, covers: sql<number>`coalesce(sum(${r.covers}), 0)::int`,
+      honored: sql<number>`count(${r.id}) filter (where ${r.status} in ('arrivee','terminee'))::int` })
+      .from(cr).innerJoin(mc, eq(mc.id, cr.campaignId))
+      .innerJoin(r, and(eq(r.customerId, cr.customerId), eq(r.establishmentId, mc.establishmentId), sql`${r.createdAt} >= ${mc.sentAt}`, sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`))
+      .where(inArray(cr.campaignId, ids)).groupBy(cr.campaignId),
+  ]);
+  const m = new Map<string, { unsubscribed: number; bookings: number; covers: number; honored: number }>();
+  for (const id of ids) m.set(id, { unsubscribed: unsub.find((u) => u.id === id)?.n ?? 0, bookings: 0, covers: 0, honored: 0 });
+  for (const b of bookings) Object.assign(m.get(b.id)!, { bookings: b.n, covers: b.covers, honored: b.honored });
+  return m;
+}
+
+export async function listCampaigns(ctx: AccessContext, selection: string | "all", dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const ids = await resolveEstablishmentScope(ctx, selection, dbx);
+  if (!ids.length) return [];
+  const mc = schema.marketingCampaigns;
+  const rows = await dbx.select({ c: mc, establishment: schema.establishments.name }).from(mc).innerJoin(schema.establishments, eq(schema.establishments.id, mc.establishmentId))
+    .where(and(eq(mc.organizationId, ctx.organizationId), inArray(mc.establishmentId, ids))).orderBy(desc(mc.createdAt)).limit(200);
+  const res = await results(rows.filter((r) => r.c.status === "envoyee").map((r) => r.c.id), dbx);
+  return rows.map((r) => ({ ...r.c, establishment: r.establishment, results: res.get(r.c.id) ?? null }));
+}
+
+export async function getCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const c = await load(ctx, id, dbx);
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, c.establishmentId));
+  const pending = c.status === "brouillon" ? (await audience(ctx, c.establishmentId, c.segment, today, dbx)).length : null;
+  const res = c.status === "envoyee" ? (await results([c.id], dbx)).get(c.id)! : null;
+  return { ...c, establishment: est?.name ?? "", audienceCount: pending, results: res, preview: campaignText(c.body, "Camille", { establishment: est?.name ?? "", unsubscribe: "(lien personnel de désabonnement)" }) };
+}
+
+/** Envoie un exemplaire de test à l'adresse donnée (sans lien de désabonnement réel). */
+export async function sendTest(ctx: AccessContext, id: string, to: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const c = await load(ctx, id, dbx);
+  if (!z.string().email().safeParse(to.trim()).success) throw new CampaignError("Adresse de test invalide.");
+  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Équipe › E-mails).");
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, c.establishmentId));
+  await enqueueMail(dbx, ctx.organizationId, { kind: "campagne_test", to, subject: `[Test] ${personalize(c.subject, "Camille")}`, text: campaignText(c.body, "Camille", { establishment: est?.name ?? "", unsubscribe: "(lien personnel dans l'envoi réel)" }) }, cfg);
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.test", entityType: "campaign", entityId: id });
+}
+
+/** Envoi réel : destinataires figés, un lien de désabonnement par personne, limites de Gmail respectées. */
+export async function sendCampaign(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb): Promise<{ recipients: number }> {
+  assertPermission(ctx, "marketing.manage");
+  const c = await load(ctx, id, dbx);
+  if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée.");
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  if (org?.isDemo) throw new CampaignError("Organisation de démonstration : aucun e-mail n'est envoyé à des clients.");
+  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  if (!cfg) throw new CampaignError("Boîte d'envoi non configurée (Équipe › E-mails) : aucun e-mail ne peut partir.");
+  const list = await audience(ctx, c.establishmentId, c.segment, today, dbx);
+  if (!list.length) throw new CampaignError("Aucun client d'accord dans ce segment.");
+  if (list.length > MAX_PER_CAMPAIGN) throw new CampaignError(`${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`);
+  const cr = schema.campaignRecipients;
+  const [{ n: sentToday } = { n: 0 }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(cr).where(and(eq(cr.organizationId, ctx.organizationId), gte(cr.createdAt, sql`now() - interval '24 hours'`)));
+  if (sentToday + list.length > MAX_MARKETING_PER_DAY) throw new CampaignError(`Limite d'envoi de Gmail : ${MAX_MARKETING_PER_DAY - sentToday} destinataire(s) possible(s) d'ici demain, ${list.length} prévus.`);
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, c.establishmentId));
+
+  await dbx.transaction(async (tx) => {
+    const claimed = await tx.update(schema.marketingCampaigns).set({ status: "envoyee", sentAt: new Date(), recipientsCount: list.length, updatedAt: new Date() })
+      .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon"))).returning({ id: schema.marketingCampaigns.id });
+    if (!claimed.length) throw new CampaignError("Campagne déjà envoyée.");
+    for (const p of list) {
+      const token = randomBytes(24).toString("base64url");
+      await tx.insert(cr).values({ organizationId: ctx.organizationId, campaignId: id, customerId: p.id, email: p.email, unsubscribeTokenHash: hashToken(token) });
+      await enqueueMail(tx, ctx.organizationId, { kind: "campagne", to: p.email, subject: personalize(c.subject, p.firstName),
+        text: campaignText(c.body, p.firstName, { establishment: est?.name ?? "", unsubscribe: `${cfg.appUrl}/desabonnement#jeton=${token}` }) }, cfg);
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.send", entityType: "campaign", entityId: id, after: { recipients: list.length, segment: c.segment } });
+  });
+  return { recipients: list.length };
+}
+
+/** Page publique de désabonnement : qui se désabonne (nom de l'établissement seulement, aucune donnée personnelle). */
+export async function unsubscribeInfo(token: string, dbx: DB = defaultDb) {
+  if (!token || token.length > 100) return null;
+  const cr = schema.campaignRecipients;
+  const [row] = await dbx.select({ done: cr.unsubscribedAt, establishment: schema.establishments.name }).from(cr)
+    .innerJoin(schema.marketingCampaigns, eq(schema.marketingCampaigns.id, cr.campaignId)).innerJoin(schema.establishments, eq(schema.establishments.id, schema.marketingCampaigns.establishmentId))
+    .where(eq(cr.unsubscribeTokenHash, hashToken(token))).limit(1);
+  return row ? { establishment: row.establishment, done: !!row.done } : null;
+}
+
+/** Retire l'accord e-mail de la fiche client (et de toute fiche à la même adresse dans l'organisation). */
+export async function unsubscribe(token: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<boolean> {
+  if (!token || token.length > 100) return false;
+  const cr = schema.campaignRecipients;
+  const [row] = await dbx.select().from(cr).where(eq(cr.unsubscribeTokenHash, hashToken(token))).limit(1);
+  if (!row) return false;
+  await dbx.transaction(async (tx) => {
+    await tx.update(cr).set({ unsubscribedAt: row.unsubscribedAt ?? now }).where(eq(cr.id, row.id));
+    await tx.update(schema.customers).set({ consentEmail: false, consentAt: now, consentSource: "desabonnement", updatedAt: now })
+      .where(and(eq(schema.customers.organizationId, row.organizationId), sql`lower(${schema.customers.email}) = ${row.email}`, eq(schema.customers.consentEmail, true)));
+    if (!row.unsubscribedAt) await writeAudit(tx, { organizationId: row.organizationId, userId: null, action: "campaign.unsubscribe", entityType: "customer", entityId: row.customerId, after: { campaignId: row.campaignId } });
+  });
+  return true;
+}

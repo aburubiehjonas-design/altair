@@ -1,4 +1,5 @@
 import { runDueSchedules } from "@/lib/services/reports";
+import { deliverAllPending } from "@/lib/services/mail";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -13,13 +14,17 @@ export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("e
 const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
 let running = false;
 
-/** Une passe : rapports programmés dus (à partir de 7 h, heure de Paris). Les autres tâches périodiques viendront s'ajouter ici. */
+/** Une passe : e-mails restés en file (campagnes de plus de 50 destinataires, nouvel essai après une erreur), puis rapports programmés dus (à partir de 7 h, heure de Paris). */
 export async function tick(now = new Date()) {
-  if (running || parisHour(now) < 7) return;
+  if (running) return;
   running = true;
   try {
-    const r = await runDueSchedules(todayParis(now), publicAppUrl());
-    if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
+    const m = await deliverAllPending();
+    if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
+    if (parisHour(now) >= 7) {
+      const r = await runDueSchedules(todayParis(now), publicAppUrl());
+      if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
+    }
   } catch (e) {
     console.error("[planificateur]", e);
   } finally {

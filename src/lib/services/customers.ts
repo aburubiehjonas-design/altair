@@ -21,7 +21,7 @@ export const CONSENT_SOURCES = [
   { code: "email", label: "Accord par e-mail" },
   { code: "site", label: "Case cochée sur le site" },
 ] as const;
-export const consentSourceLabel = (c: string | null) => CONSENT_SOURCES.find((x) => x.code === c)?.label ?? c ?? "";
+export const consentSourceLabel = (c: string | null) => (c === "desabonnement" ? "Désabonnement par le lien d'un e-mail" : CONSENT_SOURCES.find((x) => x.code === c)?.label ?? c ?? "");
 
 export const CUSTOMER_FILTERS = [
   { code: "tous", label: "Tous" },

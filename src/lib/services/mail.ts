@@ -6,7 +6,7 @@
  *
  * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
  */
-import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -177,6 +177,22 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb)
     }
   } catch (e) {
     console.error("[mail] envoi", e);
+  }
+  return { sent, failed };
+}
+
+/** Relance des e-mails restés en file (planificateur) : organisations avec des e-mails en attente de moins de 7 jours. */
+export async function deliverAllPending(dbx: DB = defaultDb): Promise<{ sent: number; failed: number }> {
+  const o = schema.emailOutbox;
+  const orgs = await dbx.selectDistinct({ id: o.organizationId }).from(o)
+    .where(and(eq(o.status, "en_attente"), lt(o.attempts, MAX_ATTEMPTS), sql`${o.createdAt} > now() - interval '7 days'`));
+  let sent = 0, failed = 0;
+  for (const { id } of orgs) {
+    for (let i = 0; i < 10; i++) {
+      const r = await deliverOutbox(id, dbx);
+      sent += r.sent; failed += r.failed;
+      if (r.sent < 50) break;
+    }
   }
   return { sent, failed };
 }
