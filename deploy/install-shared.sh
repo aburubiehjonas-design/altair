@@ -148,6 +148,7 @@ EOF
   umask 022
   chown altair:altair /opt/altair/.env; chmod 600 /opt/altair/.env
 fi
+grep -qx "ALTAIR_DOMAIN=$DOMAIN" /opt/altair/.env || sed -i "s|^ALTAIR_DOMAIN=.*|ALTAIR_DOMAIN=$DOMAIN|" /opt/altair/.env
 install -d -m 700 -o altair -g altair /home/altair/.ssh
 AK=/home/altair/.ssh/authorized_keys; touch "$AK"
 KEYBODY=$(echo "$PUBKEY" | awk '{print $2}')
@@ -162,6 +163,11 @@ fi
 log "5. Site Nginx pour $DOMAIN"
 SITE=/etc/nginx/sites-available/altair
 if [ -f "$SITE" ] && ! grep -q 'ALTAIR-SITE' "$SITE"; then die "$SITE existe déjà et n'a pas été créé par ALTAIR"; fi
+if [ -f "$SITE" ] && ! grep -Eq "server_name[[:space:]]+$DOMAIN;" "$SITE"; then
+  # Changement d'adresse (ex. .com → .fr) : possible tant qu'aucun certificat n'a été posé sur l'ancienne.
+  grep -q 'listen 443' "$SITE" && die "le site ALTAIR a déjà un certificat pour une autre adresse : changement à faire avec le mainteneur"
+  echo "Adresse modifiée : site ALTAIR régénéré pour $DOMAIN"; rm -f "$SITE"
+fi
 if [ ! -f "$SITE" ]; then
   cat > "$SITE" <<EOF
 # ALTAIR-SITE — ajouté par install-shared.sh. Ne concerne que $DOMAIN (pas de default_server).
