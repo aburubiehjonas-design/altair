@@ -14,9 +14,9 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Intelligence | 8 | 9 | Non commencé | |
 | Comptabilité (Pennylane) | 11 | 2 | Non commencé | Bloqué par vérification d'accès API |
 | Banque | 12 | 2 | Non commencé | Dépend de Pennylane |
-| Achats | 14 | 3 | Partiel | Factures et avoirs fournisseurs (lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée), synthèse par fournisseur/catégorie, historique et alertes de prix, intégration au résultat estimé. À venir : bons de commande, réception, OCR, Negotiator |
+| Achats | 14 | 3 | Partiel | Factures et avoirs fournisseurs (lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée), synthèse par fournisseur/catégorie, historique et alertes de prix, intégration au résultat estimé. Bons de commande avec conditions fournisseur (minimum, frais de port, délai), réception et facture préremplie. À venir : demandes d'avoir, import des tarifs, OCR, Negotiator |
 | Fournisseurs | 14 | 3 | Partiel | Fiches, délais de paiement, archivage, historique des pièces. À venir : catalogues, contrats |
-| Stocks | 15 | 3 | Partiel | Produits, stock en continu, seuils et alertes, pertes, export, inventaires figés, consommation réelle. À venir : bons de commande, DLC, stock théorique par les ventes |
+| Stocks | 15 | 3 | Partiel | Produits, stock en continu, seuils et alertes, pertes, export, inventaires figés, consommation réelle. Réceptions intégrées au stock. À venir : DLC, stock théorique par les ventes |
 | Menus | 16 | 3 | Partiel | Fiches techniques, coût par portion, food cost, coefficient, marge. À venir : sous-recettes, allergènes structurés, menu engineering |
 | RH, Planning, Pointeuse | 17–19 | 4 | Non commencé | |
 | HACCP, Tâches, Maintenance | 20–22 | 5 | Non commencé | |

@@ -1,0 +1,80 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FinancialInputError } from "@/lib/finance";
+import { OrderError, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
+
+export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
+
+function toError(e: unknown): OrderState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[commandes]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+export async function createOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.manage");
+  let id: string;
+  try { id = (await createOrder(s.ctx, { establishmentId: str(f, "establishmentId"), supplierId: str(f, "supplierId"), expectedDate: str(f, "expectedDate"), comment: str(f, "comment") })).id; }
+  catch (e) { return toError(e); }
+  redirect(`/achats/commandes/${id}`);
+}
+
+/** Brouillon : payload JSON { expectedDate, comment, lines } ; intent save | send. */
+export async function saveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.manage");
+  const id = str(f, "id");
+  let payload: OrderLinesInput;
+  try { payload = JSON.parse(str(f, "payload")) as OrderLinesInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
+  let lines: number;
+  try {
+    lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
+    if (str(f, "intent") === "send") await sendOrder(s.ctx, id);
+  } catch (e) { return toError(e); }
+  if (str(f, "intent") === "send") {
+    // L'éditeur de brouillon disparaît : le message est affiché par la page.
+    revalidatePath("/achats", "layout");
+    redirect(`/achats/commandes/${id}?ok=envoyee`);
+  }
+  revalidatePath(`/achats/commandes/${id}`);
+  return { status: "success", message: `Brouillon enregistré : ${lines} produit${lines > 1 ? "s" : ""}.` };
+}
+
+export async function confirmOrderAction(f: FormData): Promise<void> {
+  const s = await requirePage("purchases.manage");
+  await confirmOrder(s.ctx, str(f, "id"));
+  revalidatePath("/achats", "layout");
+}
+
+export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.manage");
+  try { await cancelOrder(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: "Commande annulée." };
+}
+
+export async function deleteDraftOrderAction(f: FormData): Promise<void> {
+  const s = await requirePage("purchases.manage");
+  await deleteDraftOrder(s.ctx, str(f, "id"));
+  revalidatePath("/achats", "layout");
+  redirect("/achats/commandes");
+}
+
+/** Réception : champs rq:<lineId>, rp:<lineId>, rn:<lineId>. */
+export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.manage");
+  const ids = [...new Set([...f.keys()].filter((k) => k.startsWith("rq:")).map((k) => k.slice(3)))];
+  const input: ReceptionInput = {
+    receivedDate: str(f, "receivedDate"), receivedTime: str(f, "receivedTime"), deliveryNoteNumber: str(f, "deliveryNoteNumber"), comment: str(f, "comment"),
+    lines: ids.map((lineId) => ({ lineId, receivedQuantity: str(f, `rq:${lineId}`), receivedUnitPriceHt: str(f, `rp:${lineId}`), note: str(f, `rn:${lineId}`) })),
+  };
+  const id = str(f, "id");
+  try { await receiveOrder(s.ctx, id, input); } catch (e) { return toError(e); }
+  revalidatePath("/", "layout");
+  redirect(`/achats/commandes/${id}?ok=recue`);
+}

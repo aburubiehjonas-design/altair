@@ -1,0 +1,93 @@
+/**
+ * Notes de version destinées à l'utilisateur (page « Nouveautés »).
+ * Une entrée par version, la plus récente en premier, en langage simple.
+ * Le test `tests/unit/releases.test.ts` échoue si la version de package.json
+ * n'a pas d'entrée ici ou dans CHANGELOG.md : chaque mise à jour publiée
+ * apparaît donc automatiquement sur la page.
+ */
+export type ReleaseNote = {
+  version: string;
+  /** Date de mise en ligne, AAAA-MM-JJ. */
+  date: string;
+  title: string;
+  /** Ce qui change concrètement pour l'utilisateur. */
+  highlights: { text: string; href?: string }[];
+  fixes?: string[];
+};
+
+export const RELEASES = [
+  {
+    version: "0.8.0",
+    date: "2026-11-28",
+    title: "Commandes fournisseurs et réceptions",
+    highlights: [
+      { text: "Bons de commande : ALTAIR propose les quantités à commander d'après le stock minimum et la cible, en colis si le produit a un conditionnement.", href: "/achats/commandes" },
+      { text: "Conditions de chaque fournisseur : minimum de commande, heure limite, délai de livraison et frais de port (fixes, en pourcentage ou par paliers), calculés en direct dans la commande.", href: "/fournisseurs" },
+      { text: "Bon de commande imprimable ou en PDF, et e-mail prérempli à envoyer depuis votre messagerie (ALTAIR n'envoie rien tout seul)." },
+      { text: "Réception de la livraison : quantités et prix réellement livrés, numéro de bon de livraison, écarts surlignés. Le stock se met à jour dès la réception." },
+      { text: "Commandes en retard signalées en rouge, et facture préremplie à partir de la réception." },
+      { text: "Page « Nouveautés » : chaque mise à jour du site y apparaît automatiquement.", href: "/nouveautes" },
+    ],
+  },
+  {
+    version: "0.7.0",
+    date: "2026-11-28",
+    title: "Produits, stock en continu et pertes",
+    highlights: [
+      { text: "Stock en continu : dernier inventaire + achats − pertes, avec alertes de rupture et de stock sous le minimum, filtres et export Excel.", href: "/stocks" },
+      { text: "Fiche produit sans attendre une facture : famille, zone de stockage, conditionnement, fournisseur habituel et prix catalogue." },
+      { text: "Seuils de stock (minimum et cible) modifiables en masse.", href: "/stocks/seuils" },
+      { text: "Déclaration des pertes avec motif (péremption, casse, repas du personnel…), valorisées au dernier prix.", href: "/stocks/pertes" },
+    ],
+  },
+  {
+    version: "0.6.0",
+    date: "2026-11-28",
+    title: "Inventaires et fiches techniques",
+    highlights: [
+      { text: "Inventaires physiques par établissement, valorisés au dernier prix d'achat et figés une fois validés.", href: "/stocks/inventaires" },
+      { text: "Consommation réelle entre deux inventaires, par catégorie." },
+      { text: "Fiches techniques : coût par portion, food cost (alerte à partir de 32 %), coefficient et marge.", href: "/menus" },
+    ],
+  },
+  {
+    version: "0.5.0",
+    date: "2026-11-28",
+    title: "Achats et fournisseurs",
+    highlights: [
+      { text: "Fiches fournisseurs avec délai de paiement et historique des pièces.", href: "/fournisseurs" },
+      { text: "Saisie des factures et avoirs ligne par ligne, avec contrôle du total TTC.", href: "/achats" },
+      { text: "Historique des prix d'achat et alerte de hausse.", href: "/achats/prix" },
+    ],
+  },
+  {
+    version: "0.4.0",
+    date: "2026-11-28",
+    title: "Sécurité du compte",
+    highlights: [
+      { text: "Page « Mon profil » : mot de passe, sessions ouvertes.", href: "/profil" },
+      { text: "Double authentification par application et codes de secours." },
+    ],
+  },
+  {
+    version: "0.3.1",
+    date: "2026-11-28",
+    title: "Mise en ligne",
+    highlights: [{ text: "ALTAIR est accessible sur altair.klencio.fr, avec mise à jour automatique." }],
+  },
+  {
+    version: "0.1.0",
+    date: "2026-11-27",
+    title: "Fondations",
+    highlights: [
+      { text: "Centre de commande, résultat estimé, import des ventes, saisie des charges." },
+      { text: "Organisation, sociétés et établissements, rôles et journal d'audit.", href: "/administration" },
+    ],
+  },
+] as const satisfies readonly ReleaseNote[];
+
+export const CURRENT_RELEASE: ReleaseNote = RELEASES[0];
+
+export function formatReleaseDate(iso: string) {
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+}

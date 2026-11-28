@@ -56,3 +56,44 @@ export function dueDateFrom(invoiceDate: string, termsDays: number | null): stri
   d.setUTCDate(d.getUTCDate() + termsDays);
   return d.toISOString().slice(0, 10);
 }
+
+/* ───────────── Bons de commande (FIN-PURCH-002) ───────────── */
+
+export type DeliveryFeeMode = "none" | "fixed" | "tiers" | "percent";
+export interface DeliveryFeeRule { mode: DeliveryFeeMode; fixed?: string | null; percent?: string | null; tiers?: readonly { from: string; fee: string }[] | null }
+
+/** Paliers valides : seuils strictement croissants à partir de 0, frais ≥ 0. */
+export function assertFeeTiers(tiers: readonly { from: string; fee: string }[]): void {
+  let prev: D | null = null;
+  tiers.forEach((t, i) => {
+    const from = toDecimal(t.from, `palier ${i + 1}`), fee = toDecimal(t.fee, `frais palier ${i + 1}`);
+    if (from.isNegative() || fee.isNegative()) throw new FinancialInputError(`Palier ${i + 1} : montants positifs attendus.`);
+    if (prev && !from.gt(prev)) throw new FinancialInputError(`Palier ${i + 1} : le seuil doit être supérieur au précédent.`);
+    prev = from;
+  });
+}
+
+/**
+ * Frais de livraison HT d'une commande selon les conditions du fournisseur.
+ * Paliers : on retient le palier au seuil le plus élevé ≤ montant (seuil inclus) ; sous le premier seuil, pas de frais.
+ */
+export function deliveryFee(rule: DeliveryFeeRule, linesHt: Money): Money {
+  switch (rule.mode) {
+    case "fixed": return rule.fixed ? Money.of(rule.fixed).round() : Money.zero();
+    case "percent": return rule.percent ? Money.of(linesHt.amount.times(toDecimal(rule.percent, "pourcentage"))).round() : Money.zero();
+    case "tiers": {
+      const tiers = [...(rule.tiers ?? [])];
+      assertFeeTiers(tiers);
+      let fee = Money.zero();
+      for (const t of tiers) if (linesHt.amount.gte(toDecimal(t.from, "palier"))) fee = Money.of(t.fee).round();
+      return fee;
+    }
+    default: return Money.zero();
+  }
+}
+
+/** Nombre de colis à commander pour couvrir une quantité (arrondi au colis supérieur). */
+export function packsFor(quantity: D, packSize: D | null): D {
+  if (!packSize || packSize.lte(0)) return quantity;
+  return quantity.div(packSize).toDecimalPlaces(0, D.ROUND_CEIL);
+}

@@ -1,0 +1,125 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Mail } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, type OrderStatus } from "@/lib/services/orders";
+import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { CancelOrderForm, OrderEditor, ReceptionForm, type CatalogRow } from "../order-forms";
+import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
+
+export const metadata: Metadata = { title: "Bon de commande" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {
+  const s = await requirePage("purchases.view");
+  const { id } = await params;
+  const { ok } = await searchParams;
+  const data = await getOrder(s.ctx, id);
+  if (!data) notFound();
+  const { order: o, supplier, lines, invoice } = data;
+  const status = o.status as OrderStatus;
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  let catalog: CatalogRow[] = [], others: CatalogRow[] = [];
+  if (status === "draft" && canManage) {
+    const cat = await orderCatalog(s.ctx, id);
+    catalog = cat.map((c) => ({ itemId: c.itemId, name: c.name, unit: c.unit, family: c.family, supplierRef: c.supplierRef, packLabel: c.packLabel, packSize: c.packSize?.toString() ?? null,
+      stock: c.stock?.toString() ?? null, incoming: c.incoming.toString(), status: c.status, price: c.price?.price ?? null, priceSource: c.price?.source ?? null, suggested: c.suggested?.toString() ?? null }));
+    others = (await otherOrderableItems(s.ctx, catalog.map((c) => c.itemId))).map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, family: null, supplierRef: null, packLabel: i.packLabel, packSize: i.packSize,
+      stock: null, incoming: "0", status: "inconnu", price: i.catalogPriceHt, priceSource: i.catalogPriceHt ? "catalogue" : null, suggested: null }));
+  }
+  const mail = supplier.email && o.number ? orderEmailText(data, s.org.name) : null;
+  const mailto = mail ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
+  const receivedRows = lines.map((l) => ({ ...l, gap: l.line.receivedQuantity !== null && !new D(l.line.receivedQuantity).eq(l.line.quantity) }));
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title={o.number ? `Commande ${o.number}` : "Bon de commande (brouillon)"}
+        description={`${supplier.name} · ${data.establishmentName} · livraison souhaitée le ${day(o.expectedDate)}`}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" ? "neutral" : "warning"}>{ORDER_STATUS_LABELS[status]}</Badge>
+          {status !== "draft" && <Link href={`/achats/commandes/${id}/bon`} className={buttonClass("secondary", "sm")}>Bon imprimable</Link>}
+          {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
+          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
+        </div>} />
+      {ok === "envoyee" && o.number && status !== "draft" && <div className="mb-4"><Alert tone="success" title={`Commande ${o.number} enregistrée comme envoyée.`}>Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable.</Alert></div>}
+      {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
+      {data.late && <div className="mb-4"><Alert tone="danger" title="Livraison en retard">La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.</Alert></div>}
+      {status === "draft" && canManage && (
+        <Card>
+          <CardTitle hint={[supplier.minOrderHt ? `Minimum ${formatEUR(Money.of(supplier.minOrderHt))} HT` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
+            action={<form action={deleteDraftOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="ghost" size="sm">Supprimer le brouillon</Button></form>}>Produits à commander</CardTitle>
+          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier) }}
+            initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
+          <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro. ALTAIR n&apos;envoie rien au fournisseur : vous la transmettez par l&apos;e-mail prérempli ou le bon imprimable.</p>
+        </Card>
+      )}
+      {status !== "draft" && (
+        <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+          <Card>
+            <CardTitle hint={status === "received" ? `Reçue le ${day(o.receivedDate)}${o.receivedTime ? ` à ${o.receivedTime}` : ""}${o.deliveryNoteNumber ? ` · BL ${o.deliveryNoteNumber}` : ""}` : undefined}>Produits</CardTitle>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Produit</th><th className="text-right">Commandé</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th>{status === "received" && <><th className="text-right">Reçu</th><th className="text-right">Livré HT</th></>}</tr></thead>
+                <tbody>
+                  {receivedRows.map((l) => (
+                    <tr key={l.line.id}>
+                      <td>{l.name}{l.line.receptionNote && <p className="text-[11px] text-warning">{l.line.receptionNote}</p>}</td>
+                      <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}{l.line.packs && <p className="text-[11px] text-muted">{formatQuantity(l.line.packs)} {l.line.packLabel}</p>}</td>
+                      <td className="num text-right">{formatUnitPrice(l.line.unitPriceHt)}</td>
+                      <td className="num text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+                      {status === "received" && <>
+                        <td className={`num text-right ${l.gap ? "text-warning" : ""}`}>{formatQuantity(l.line.receivedQuantity ?? "0")} {l.unit}</td>
+                        <td className="num text-right">{formatEUR(Money.of(l.line.receivedLineHt ?? "0"))}</td>
+                      </>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
+              <dt className="text-muted">Produits</dt><dd className="num text-right">{formatEUR(Money.of(o.linesHt))}</dd>
+              <dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
+              <dt className="font-semibold">Total commandé HT</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+              {o.receivedHt && <><dt className="font-semibold">Livré HT (hors frais)</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.receivedHt))}</dd></>}
+            </dl>
+            {o.comment && <p className="mt-3 text-sm text-muted">Commentaire : {o.comment}</p>}
+            {o.receptionComment && <p className="mt-1 text-sm text-muted">Réception : {o.receptionComment}</p>}
+            {o.cancelReason && <p className="mt-3 text-sm text-danger">Annulée : {o.cancelReason}</p>}
+          </Card>
+          <Card>
+            {(status === "sent" || status === "confirmed") && canManage && (
+              <div className="space-y-3">
+                <CardTitle>Suivi</CardTitle>
+                <p className="text-sm text-muted">Commande validée le {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}{supplier.email ? "" : " · aucun e-mail sur la fiche fournisseur"}.</p>
+                {status === "sent" && <form action={confirmOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="secondary" size="sm">Le fournisseur a confirmé</Button></form>}
+                <CancelOrderForm id={id} />
+              </div>
+            )}
+            {status === "received" && (
+              <div className="space-y-3">
+                <CardTitle>Facture</CardTitle>
+                {invoice ? <p className="text-sm">Facture <Link href={`/achats/factures/${invoice.id}`} className="font-medium text-accent hover:underline">{invoice.number}</Link> enregistrée.</p> : (
+                  <>
+                    <p className="text-sm text-muted">Saisissez la facture du fournisseur : les lignes reçues sont préremplies et le stock n&apos;est pas compté deux fois.</p>
+                    {hasPermission(s.ctx.role, "purchases.manage") && <Link href={`/achats/factures/nouvelle?commande=${id}`} className={buttonClass("primary", "sm")}>Saisir la facture</Link>}
+                  </>
+                )}
+              </div>
+            )}
+            {status === "cancelled" && <p className="text-sm text-muted">Commande annulée : elle reste consultable mais n&apos;entre pas dans le stock.</p>}
+            {!canManage && status !== "received" && status !== "cancelled" && <p className="text-sm text-muted">Lecture seule.</p>}
+          </Card>
+        </div>
+      )}
+      {(status === "sent" || status === "confirmed") && canManage && (
+        <Card className="mt-6">
+          <CardTitle hint="Quantités et prix réellement livrés">Réceptionner la livraison</CardTitle>
+          <ReceptionForm orderId={id} today={todayParis()} lines={lines.map((l) => ({ id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel }))} />
+        </Card>
+      )}
+    </>
+  );
+}

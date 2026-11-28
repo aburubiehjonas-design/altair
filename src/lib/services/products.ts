@@ -1,6 +1,6 @@
 /**
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
- * Stock en continu = dernier inventaire validé + achats nets depuis − pertes depuis (FINANCIAL_RULES §11).
+ * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
  */
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -197,7 +197,13 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
   const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
     .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
     .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId),
-      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, asOf), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`));
+      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, asOf), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
+      // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
+      isNull(schema.purchaseInvoices.purchaseOrderId)));
+  const receptions = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, kind: sql<string>`'invoice'`, quantity: sql<string>`${schema.purchaseOrderLines.receivedQuantity}`, date: sql<string>`${schema.purchaseOrders.receivedDate}` })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, establishmentId),
+      eq(schema.purchaseOrders.status, "received"), lte(schema.purchaseOrders.receivedDate, asOf)));
   const losses = await dbx.select({ itemId: schema.stockLosses.itemId, quantity: schema.stockLosses.quantity, date: schema.stockLosses.lossDate })
     .from(schema.stockLosses)
     .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, asOf)));
@@ -206,7 +212,7 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
 
   const purchased = new Map<string, D>(), lost = new Map<string, D>(), last = new Map<string, string>();
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
-  for (const p of purchases) {
+  for (const p of [...purchases, ...receptions]) {
     bump(last, p.itemId!, p.date);
     if (p.date <= since) continue;
     const q = new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1);
@@ -313,18 +319,24 @@ export async function productMovements(ctx: AccessContext, itemId: string, estab
     .from(schema.inventoryLines).innerJoin(schema.inventories, eq(schema.inventories.id, schema.inventoryLines.inventoryId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.inventories.establishmentId))
     .where(and(eq(schema.inventoryLines.itemId, itemId), eq(schema.inventoryLines.organizationId, ctx.organizationId), eq(schema.inventories.status, "validated"), inArray(schema.inventories.establishmentId, establishmentIds)));
-  const buy = await dbx.select({ date: schema.purchaseInvoices.invoiceDate, quantity: schema.purchaseInvoiceLines.quantity, kind: schema.purchaseInvoices.kind, est: schema.establishments.name, id: schema.purchaseInvoices.id, supplier: schema.suppliers.name, cancelled: schema.purchaseInvoices.cancelledAt })
+  const buy = await dbx.select({ date: schema.purchaseInvoices.invoiceDate, quantity: schema.purchaseInvoiceLines.quantity, kind: schema.purchaseInvoices.kind, est: schema.establishments.name, id: schema.purchaseInvoices.id, supplier: schema.suppliers.name, cancelled: schema.purchaseInvoices.cancelledAt, fromOrder: schema.purchaseInvoices.purchaseOrderId })
     .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseInvoices.establishmentId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
     .where(and(eq(schema.purchaseInvoiceLines.itemId, itemId), eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId), inArray(schema.purchaseInvoices.establishmentId, establishmentIds)));
+  const rec = await dbx.select({ date: schema.purchaseOrders.receivedDate, quantity: schema.purchaseOrderLines.receivedQuantity, est: schema.establishments.name, id: schema.purchaseOrders.id, number: schema.purchaseOrders.number, supplier: schema.suppliers.name })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseOrders.establishmentId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+    .where(and(eq(schema.purchaseOrderLines.itemId, itemId), eq(schema.purchaseOrderLines.organizationId, ctx.organizationId), eq(schema.purchaseOrders.status, "received"), inArray(schema.purchaseOrders.establishmentId, establishmentIds)));
   const lossRows = await dbx.select({ date: schema.stockLosses.lossDate, quantity: schema.stockLosses.quantity, reason: schema.stockLosses.reason, est: schema.establishments.name, cancelled: schema.stockLosses.cancelledAt })
     .from(schema.stockLosses).innerJoin(schema.establishments, eq(schema.establishments.id, schema.stockLosses.establishmentId))
     .where(and(eq(schema.stockLosses.itemId, itemId), eq(schema.stockLosses.organizationId, ctx.organizationId), inArray(schema.stockLosses.establishmentId, establishmentIds)));
   const reasonLabel = (c: string) => LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
   return [
     ...inv.map((r) => ({ date: r.date, kind: "inventaire" as const, label: "Inventaire (quantité comptée)", quantity: new D(r.quantity), establishment: r.est, href: `/stocks/inventaires/${r.id}`, cancelled: false })),
-    ...buy.map((r) => ({ date: r.date, kind: r.kind === "credit_note" ? ("avoir" as const) : ("achat" as const), label: `${r.kind === "credit_note" ? "Avoir" : "Facture"} ${r.supplier}`, quantity: new D(r.quantity).times(r.kind === "credit_note" ? -1 : 1), establishment: r.est, href: `/achats/factures/${r.id}`, cancelled: !!r.cancelled })),
+    ...rec.map((r) => ({ date: r.date!, kind: "reception" as const, label: `Réception ${r.number ?? ""} ${r.supplier}`, quantity: new D(r.quantity ?? "0"), establishment: r.est, href: `/achats/commandes/${r.id}`, cancelled: false })),
+    ...buy.filter((r) => !r.fromOrder).map((r) => ({ date: r.date, kind: r.kind === "credit_note" ? ("avoir" as const) : ("achat" as const), label: `${r.kind === "credit_note" ? "Avoir" : "Facture"} ${r.supplier}`, quantity: new D(r.quantity).times(r.kind === "credit_note" ? -1 : 1), establishment: r.est, href: `/achats/factures/${r.id}`, cancelled: !!r.cancelled })),
     ...lossRows.map((r) => ({ date: r.date, kind: "perte" as const, label: `Perte : ${reasonLabel(r.reason)}`, quantity: new D(r.quantity).negated(), establishment: r.est, href: null, cancelled: !!r.cancelled })),
   ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }

@@ -1,10 +1,53 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createSupplierAction, updateSupplierAction, type ActionState } from "../achats/actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 
-type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes", string | null>> & { paymentTermsDays?: number | null };
+type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
+  & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null };
+
+const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
+const pct = (v: string | null | undefined) => (v ? String(Number(v) * 100).replace(".", ",") : "");
+
+function OrderConditions({ supplier }: { supplier?: Values }) {
+  const [mode, setMode] = useState(supplier?.deliveryFeeMode ?? "none");
+  const [tiers, setTiers] = useState<{ from: string; fee: string }[]>(() => (supplier?.deliveryFeeTiers?.length ? supplier.deliveryFeeTiers.map((t) => ({ from: money(t.from), fee: money(t.fee) })) : [{ from: "0", fee: "" }]));
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
+      <legend className="px-1 text-sm font-semibold">Conditions de commande</legend>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div><Label htmlFor="s-min">Minimum de commande HT (€)</Label><Input id="s-min" name="minOrderHt" inputMode="decimal" defaultValue={money(supplier?.minOrderHt)} placeholder="Ex. 200" /></div>
+        <div><Label htmlFor="s-cutoff">Heure limite de commande</Label><Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} /></div>
+        <div><Label htmlFor="s-lead">Délai de livraison (jours)</Label><Input id="s-lead" name="leadTimeDays" inputMode="numeric" defaultValue={supplier?.leadTimeDays ?? ""} placeholder="Ex. 1" /></div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div><Label htmlFor="s-feemode">Frais de livraison</Label>
+          <Select id="s-feemode" name="deliveryFeeMode" value={mode} onChange={(e) => setMode(e.target.value)}>
+            <option value="none">Aucun</option><option value="fixed">Montant fixe</option><option value="tiers">Par paliers</option><option value="percent">Pourcentage de la commande</option>
+          </Select></div>
+        {mode === "fixed" && <div><Label htmlFor="s-feefixed">Montant HT (€)</Label><Input id="s-feefixed" name="deliveryFeeFixed" inputMode="decimal" defaultValue={money(supplier?.deliveryFeeFixed)} /></div>}
+        {mode === "percent" && <div><Label htmlFor="s-feepct">Pourcentage (%)</Label><Input id="s-feepct" name="deliveryFeePercent" inputMode="decimal" defaultValue={pct(supplier?.deliveryFeePercent)} placeholder="Ex. 3,5" /></div>}
+      </div>
+      {mode === "tiers" && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted">À partir d&apos;un montant HT de commande (inclus), les frais deviennent… Sous le premier seuil, pas de frais.</p>
+          {tiers.map((t, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted">À partir de</span>
+              <Input aria-label={`Seuil palier ${i + 1}`} name="tierFrom" value={t.from} onChange={(e) => setTiers((ts) => ts.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))} inputMode="decimal" className="h-8 w-24 text-right" />
+              <span className="text-muted">€ HT : frais de</span>
+              <Input aria-label={`Frais palier ${i + 1}`} name="tierFee" value={t.fee} onChange={(e) => setTiers((ts) => ts.map((x, j) => (j === i ? { ...x, fee: e.target.value } : x)))} inputMode="decimal" className="h-8 w-24 text-right" />
+              <span className="text-muted">€ HT</span>
+              {tiers.length > 1 && <button type="button" onClick={() => setTiers((ts) => ts.filter((_, j) => j !== i))} className="text-xs text-muted hover:text-danger">Retirer</button>}
+            </div>
+          ))}
+          <Button type="button" variant="secondary" size="sm" onClick={() => setTiers((ts) => [...ts, { from: "", fee: "" }])}>Ajouter un palier</Button>
+        </div>
+      )}
+    </fieldset>
+  );
+}
 
 export function SupplierForm({ supplier }: { supplier?: Values & { id: string } }) {
   const [s, a, p] = useActionState<ActionState, FormData>(supplier ? updateSupplierAction : createSupplierAction, { status: "idle", message: null, fieldErrors: {} });
@@ -35,8 +78,9 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
         <div className="sm:col-span-2">{field("addressLine", "Adresse")}</div>
         {field("postalCode", "Code postal")}
         {field("city", "Ville")}
+        <OrderConditions supplier={supplier} />
         <div className="sm:col-span-2">
-          <Label htmlFor="s-notes">Notes (jours de livraison, minimum de commande…)</Label>
+          <Label htmlFor="s-notes">Notes (jours de livraison…)</Label>
           <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg" />
         </div>
       </div>

@@ -6,7 +6,9 @@ import { listTrackedItemNames } from "@/lib/services/purchases-read";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { InvoiceForm } from "./invoice-form";
+import { InvoiceForm, type InvoicePrefill } from "./invoice-form";
+import { getOrder } from "@/lib/services/orders";
+import { formatQuantity } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Nouvelle facture d'achat" };
 
@@ -15,7 +17,18 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const [suppliers, items] = await Promise.all([listSuppliers(s.ctx), listTrackedItemNames(s.ctx)]);
-  const wanted = typeof sp.fournisseur === "string" ? sp.fournisseur : "";
+  let wanted = typeof sp.fournisseur === "string" ? sp.fournisseur : "";
+  let prefill: InvoicePrefill | undefined;
+  let estDefault = scope.selection === "all" ? scope.establishments[0]?.id ?? "" : scope.selection;
+  if (typeof sp.commande === "string") {
+    const o = await getOrder(s.ctx, sp.commande);
+    if (o && o.order.status === "received" && !o.invoice) {
+      wanted = o.order.supplierId;
+      estDefault = o.order.establishmentId;
+      prefill = { purchaseOrderId: o.order.id, orderNumber: o.order.number ?? "", lines: o.lines.filter((l) => l.line.receivedQuantity && Number(l.line.receivedQuantity) > 0)
+        .map((l) => ({ label: l.name, category: l.category, quantity: formatQuantity(l.line.receivedQuantity!).replace(",", "."), unit: l.unit, unitPriceHt: l.line.receivedUnitPriceHt!.replace(/0+$/, "").replace(/\.$/, "") })) };
+    }
+  }
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Saisir une facture ou un avoir"
@@ -28,7 +41,8 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
             establishments={scope.establishments}
             suppliers={suppliers.map((x) => ({ id: x.id, name: x.name, defaultCategory: x.defaultCategory, paymentTermsDays: x.paymentTermsDays }))}
             items={items}
-            defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, supplierId: suppliers.some((x) => x.id === wanted) ? wanted : suppliers[0]!.id, invoiceDate: todayParis() }}
+            prefill={prefill}
+            defaults={{ establishmentId: estDefault, supplierId: suppliers.some((x) => x.id === wanted) ? wanted : suppliers[0]!.id, invoiceDate: todayParis() }}
           />
         )}
       </Card>

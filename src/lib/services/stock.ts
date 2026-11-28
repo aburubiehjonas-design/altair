@@ -20,7 +20,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-
 const qtyStr = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
-export type PriceSource = "facture" | "catalogue";
+export type PriceSource = "facture" | "reception" | "catalogue";
 /**
  * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
  * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
@@ -40,6 +40,24 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     ))
     .orderBy(desc(schema.purchaseInvoices.invoiceDate), desc(schema.purchaseInvoiceLines.createdAt));
   for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "facture" });
+  // Réceptions de commandes : prix réellement livré, retenu s'il est plus récent que la dernière facture.
+  const rec = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, price: schema.purchaseOrderLines.receivedUnitPriceHt, date: schema.purchaseOrders.receivedDate, supplier: schema.suppliers.name, qty: schema.purchaseOrderLines.receivedQuantity })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+    .where(and(
+      eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.establishmentId, establishmentIds), eq(schema.purchaseOrders.status, "received"),
+      sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
+      asOf ? lte(schema.purchaseOrders.receivedDate, asOf) : undefined,
+      itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
+    ))
+    .orderBy(desc(schema.purchaseOrders.receivedDate), desc(schema.purchaseOrders.updatedAt));
+  const seen = new Set<string>();
+  for (const r of rec) {
+    if (seen.has(r.itemId) || !r.price || !r.date) continue;
+    seen.add(r.itemId);
+    const cur = out.get(r.itemId);
+    if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "reception" });
+  }
   const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name })
     .from(schema.purchaseItems).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
     .where(and(

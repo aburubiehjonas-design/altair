@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { getOrder } from "@/lib/services/orders";
+import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { PrintButton } from "../../order-forms";
+
+export const metadata: Metadata = { title: "Bon de commande" };
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+
+export default async function PrintOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("purchases.view");
+  const { id } = await params;
+  const data = await getOrder(s.ctx, id);
+  if (!data || !data.order.number) notFound();
+  const { order: o, supplier, lines } = data;
+  return (
+    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-[13px] text-black print:max-w-none print:border-0 print:p-0">
+      <div className="mb-6 flex items-center justify-between print:hidden">
+        <Link href={`/achats/commandes/${id}`} className="text-sm text-gray-600 hover:underline">← Retour à la commande</Link>
+        <PrintButton />
+      </div>
+      <header className="flex justify-between gap-6 border-b border-gray-300 pb-4">
+        <div><p className="text-xl font-semibold">Bon de commande</p><p className="mt-1 text-gray-600">{o.number}</p></div>
+        <div className="text-right"><p className="font-semibold">{s.org.name}</p><p className="text-gray-600">Livraison : {data.establishmentName}</p></div>
+      </header>
+      <section className="mt-4 grid grid-cols-2 gap-6">
+        <div><p className="text-[11px] uppercase tracking-wider text-gray-500">Fournisseur</p><p className="font-medium">{supplier.name}</p>
+          {supplier.contactName && <p>{supplier.contactName}</p>}{supplier.addressLine && <p>{supplier.addressLine}</p>}{(supplier.postalCode || supplier.city) && <p>{supplier.postalCode} {supplier.city}</p>}{supplier.email && <p>{supplier.email}</p>}{supplier.phone && <p>{supplier.phone}</p>}</div>
+        <div className="text-right"><p>Date de commande : {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}</p><p className="font-medium">Livraison souhaitée : {day(o.expectedDate)}</p></div>
+      </section>
+      <table className="mt-6 w-full border-collapse">
+        <thead><tr className="border-b border-gray-400 text-left text-[11px] uppercase tracking-wider text-gray-500"><th className="py-2">Réf.</th><th>Produit</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th></tr></thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.line.id} className="border-b border-gray-200">
+              <td className="py-1.5 text-gray-600">{l.supplierRef ?? ""}</td>
+              <td>{l.name}</td>
+              <td className="text-right">{l.line.packs ? `${formatQuantity(l.line.packs)} ${l.line.packLabel} de ${formatQuantity(l.line.packSize!)} ${l.unit}` : `${formatQuantity(l.line.quantity)} ${l.unit}`}</td>
+              <td className="text-right">{formatUnitPrice(l.line.unitPriceHt)} / {l.unit}</td>
+              <td className="text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="ml-auto mt-4 grid w-64 grid-cols-[1fr_auto] gap-y-1">
+        <dt>Produits</dt><dd className="text-right">{formatEUR(Money.of(o.linesHt))}</dd>
+        <dt>Frais de livraison</dt><dd className="text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</dd>
+        <dt className="font-semibold">Total HT estimé</dt><dd className="text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
+      </dl>
+      {o.comment && <p className="mt-6"><span className="font-medium">Commentaire :</span> {o.comment}</p>}
+      <p className="mt-8 text-[11px] text-gray-500">Prix indicatifs selon nos derniers tarifs connus ; la facture du fournisseur fait foi.</p>
+    </div>
+  );
+}
