@@ -334,9 +334,10 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByText("Méthode de valorisation enregistrée").waitFor();
 });
 
+let first = "";
 await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, registre du personnel", async () => {
   const p = owner.page;
-  const first = `E2E${Date.now().toString().slice(-6)}`;
+  first = `E2E${Date.now().toString().slice(-6)}`;
   await p.goto(BASE + "/equipe/nouveau");
   await p.fill("#e-team", "Cuisine");
   await p.fill("#e-firstName", first);
@@ -367,6 +368,36 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   const body = await csv.text();
   assert.ok(body.includes(`Testeur;;${first}`), "ligne du registre");
   assert.ok(!body.includes("290022A"), "pas de NIR dans le registre");
+});
+
+await step("planning : shift, repos, alerte HCR, publication, vue jour", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 23/11` }).click();
+  await p.fill("#sh-start", "10:00");
+  await p.fill("#sh-end", "23:30");
+  await p.fill("#sh-break", "30");
+  await p.fill("#sh-tag", "Fermeture");
+  await p.click("button:has-text('Ajouter le shift')");
+  await p.waitForURL(/\/planning\?e=.*semaine=2026-11-23$/);
+  await p.getByText("10:00–23:30").first().waitFor();
+  await p.getByText(`${first} Testeur : 13h le 23/11 : 11h maximum par jour`).waitFor();
+  await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 24/11` }).click();
+  await p.fill("#sh-start", "08:00"); await p.fill("#sh-end", "12:00");
+  await p.click("button:has-text('Ajouter le shift')");
+  await p.getByText(/Repos de 8h30 avant le 24\/11/).waitFor();
+  const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
+  await row.getByRole("link", { name: "Repos" }).nth(2).click();
+  await p.click("button:has-text('Poser pour')");
+  await row.getByText("Repos").first().waitFor();
+  await p.click("button:has-text('Publier la semaine'), button:has-text('Republier')");
+  await p.getByText("Planning publié.").waitFor();
+  await p.getByText(/Publié le/).waitFor();
+  await shot(p, "23-planning-semaine");
+  await p.getByRole("link", { name: "Jour", exact: true }).click();
+  await p.getByRole("link", { name: "Lun 23/11" }).click();
+  await p.getByText("Qui travaille le lundi 23/11").waitFor();
+  await shot(p, "24-planning-jour");
 });
 
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {

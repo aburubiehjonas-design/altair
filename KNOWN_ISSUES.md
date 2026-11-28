@@ -39,3 +39,6 @@
 | K-035 | Info | Les alertes sont calculées à l'ouverture de la page : pas encore de notification e-mail ou push | Avec un prestataire d'envoi validé par le porteur |
 | K-036 | Info | Le registre du personnel est un export CSV : pas encore de PDF signé ni de date de sortie par avenant (une ligne par embauche) | Documents RH, étape 4 du lot 4 |
 | K-037 | Info | Les minima conventionnels HCR et le SMIC ne sont pas contrôlés à la saisie du salaire (ils changent par avenant) | À vérifier avec l'expert-comptable ; contrôle possible avec une grille datée |
+| K-038 | Info | Le coût du planning est un coût brut estimé (heures × taux du contrat) : sans charges patronales, majorations d'heures supplémentaires, primes ni avantages en nature | Heures réelles et budget (étape 3) ; la paie reste celle du cabinet |
+| K-039 | Info | Les alertes HCR sont une aide : pas de moyenne sur 12 semaines, pas de règles mineurs, veilleurs ou cadres au forfait | Compléter si besoin avec l'expert-comptable |
+| K-040 | Info | La publication du planning ne prévient pas encore les salariés | Étape 6 (e-mails via Gmail) |

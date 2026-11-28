@@ -1,0 +1,263 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getWeek } from "@/lib/services/planning";
+import { formatEUR, Money } from "@/lib/finance";
+import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate, span, workedMinutes } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { loadScope } from "../scope-data";
+import { AbsenceEditor, ShiftEditor, WeekActions } from "./editors";
+
+export const metadata: Metadata = { title: "Planning" };
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
+
+export default async function PlanningPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("team.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Planning" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
+  const today = todayParis();
+  const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
+  const vue = sp.vue === "jour" ? "jour" : "semaine";
+  const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
+  const w = await getWeek(s.ctx, est.id, monday);
+  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const base = `/planning?e=${est.id}`;
+  const weekHref = (m: string) => `${base}&semaine=${m}${vue === "jour" ? `&vue=jour&jour=${addDays(m, (Date.parse(jour) - Date.parse(monday)) / 86_400_000)}` : ""}`;
+  const c = { establishmentId: est.id, vue };
+  const employees = w.rows.filter((r) => !r.employee.archivedAt).map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
+  const allShifts = [...w.rows.flatMap((r) => r.shifts), ...w.unassigned];
+
+  // Panneau d'édition (paramètres ajout / shift / absence).
+  const editShift = typeof sp.shift === "string" ? allShifts.find((x) => x.id === sp.shift) : undefined;
+  const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
+  const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
+  const editDate = isDate(sp.date) ? sp.date : jour;
+  const closeHref = vue === "jour" ? `${base}&semaine=${monday}&vue=jour&jour=${jour}` : `${base}&semaine=${monday}`;
+  const panel = canManage && (editShift || addFor || absFor) ? (
+    <Card className="mb-6 max-w-3xl">
+      <CardTitle action={<Link href={closeHref} className="text-xs text-muted hover:text-fg">Fermer</Link>}>
+        {editShift ? "Modifier le shift" : absFor ? `Repos ou absence · ${absFor.employee.firstName} ${absFor.employee.lastName}` : "Nouveau shift"}
+      </CardTitle>
+      {absFor ? (
+        <AbsenceEditor c={c} employee={{ id: absFor.employee.id, name: absFor.employee.firstName }} date={editDate}
+          existing={absFor.absences.filter((a) => a.date === editDate).map((a) => ({ id: a.id, label: `${absenceLabel(a.kind)}${PART[a.part] ?? ""}` }))} />
+      ) : (
+        <ShiftEditor c={c} employees={employees} teams={w.teams} shift={editShift}
+          defaults={addFor ? (addFor.startsWith("equipe:") ? { team: addFor.slice(7), date: editDate } : { employeeId: addFor, date: editDate }) : undefined} />
+      )}
+    </Card>
+  ) : null;
+
+  const statusBadge = w.status === "publie" ? <Badge tone="success">Publié le {w.publishedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</Badge>
+    : w.status === "modifie" ? <Badge tone="warning">Modifié depuis la publication</Badge> : <Badge>Brouillon</Badge>;
+  const dayMinutes = (d: string) => allShifts.filter((x) => x.date === d && x.employeeId).reduce((n, x) => n + workedMinutes(x), 0);
+  const alertsBy = (empId: string) => w.alerts.filter((a) => a.employeeId === empId);
+  const chip = (x: (typeof allShifts)[number]) => (
+    <Link key={x.id} href={canManage ? `${base}&semaine=${monday}&shift=${x.id}${vue === "jour" ? `&vue=jour&jour=${jour}` : ""}` : "#"}
+      className={cn("block rounded-md border px-1.5 py-1 text-[11px] leading-tight", x.tag && /ferm/i.test(x.tag) ? "border-accent/50 bg-accent/10" : "border-border bg-surface-2", canManage && "hover:border-accent")}>
+      <span className="num font-medium">{x.startTime}–{x.endTime}</span>
+      {x.tag && <span className="block text-muted">{x.tag}</span>}
+    </Link>
+  );
+
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Équipe" title="Planning"
+        description="Planifiez la semaine par équipe, posez repos et congés, dupliquez la semaine précédente puis publiez. Les alertes rappellent les limites de la convention HCR. L'envoi du planning par e-mail arrive avec l'étape « e-mails et signature »." />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Choisir l'établissement">
+          {scope.establishments.length > 1 && <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="p-e" name="e" defaultValue={est.id} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+          <input type="hidden" name="semaine" value={monday} />
+          {scope.establishments.length > 1 && <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>}
+        </form>
+        <div className="flex items-center gap-2">
+          <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
+          <span className="num text-sm font-medium">Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}/{addDays(monday, 6).slice(0, 4)}</span>
+          <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
+          <Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("secondary", "sm") + " h-9"}>Aujourd&apos;hui</Link>
+        </div>
+        <div className="flex gap-1 rounded-lg border border-border p-0.5 text-sm">
+          <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "semaine" ? "bg-surface-2 font-medium" : "text-muted")}>Semaine</Link>
+          <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={cn("rounded-md px-3 py-1", vue === "jour" ? "bg-surface-2 font-medium" : "text-muted")}>Jour</Link>
+        </div>
+      </div>
+
+      <Card className="mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            {statusBadge}
+            <span><span className="text-muted">Heures planifiées </span><span className="num font-medium">{fmtHours(w.plannedMinutes)}</span></span>
+            <span title="Heures planifiées × taux horaire brut du contrat, hors charges patronales, primes et heures supplémentaires majorées">
+              <span className="text-muted">Coût brut estimé </span>
+              <span className="num font-medium">{w.cost ? formatEUR(Money.of(w.cost.toFixed(2))) : w.costPartial ? `${formatEUR(Money.of(w.costPartial.toFixed(2)))} (incomplet)` : "Donnée manquante"}</span>
+            </span>
+            {w.unassigned.length > 0 && <span className="text-warning">{w.unassigned.length} shift(s) à pourvoir</span>}
+            {w.alerts.length > 0 && <span className="text-danger">{w.alerts.length} alerte(s) HCR</span>}
+          </div>
+          {canManage && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
+        </div>
+      </Card>
+
+      {panel}
+
+      {!w.rows.length && !w.unassigned.length ? (
+        <EmptyState title="Personne à planifier" action={canManage ? <Link href="/equipe/nouveau" className={buttonClass("secondary", "sm")}>Créer une fiche salarié</Link> : undefined}>
+          Le planning affiche les salariés de {est.name} sous contrat cette semaine.
+        </EmptyState>
+      ) : vue === "semaine" ? (
+        <Card className="overflow-x-auto p-0">
+          <table className="w-full min-w-[980px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted">
+                <th className="sticky left-0 z-10 w-52 bg-surface px-3 py-2 text-left font-semibold">Salarié</th>
+                {w.days.map((d, i) => (
+                  <th key={d} className={cn("px-2 py-2 text-left font-semibold", d === today && "text-accent")}>
+                    <Link href={`${base}&semaine=${monday}&vue=jour&jour=${d}`} className="hover:text-fg">{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
+                    <span className="block font-normal normal-case tracking-normal">{fmtHours(dayMinutes(d))}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {w.teams.map((team) => (
+                <TeamRows key={team} team={team} />
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ) : (
+        <DayView />
+      )}
+
+      {w.alerts.length > 0 && (
+        <Card className="mt-6">
+          <CardTitle hint="Aide au respect de la convention HCR : la décision reste à l'employeur">Alertes de la semaine</CardTitle>
+          <ul className="space-y-1.5 text-sm">
+            {w.alerts.map((a, i) => {
+              const r = w.rows.find((x) => x.employee.id === a.employeeId);
+              return <li key={i} className="flex items-start gap-2"><AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", a.level === "danger" ? "text-danger" : "text-warning")} /><span><span className="font-medium">{r?.employee.firstName} {r?.employee.lastName}</span> : {a.message}</span></li>;
+            })}
+          </ul>
+        </Card>
+      )}
+    </>
+  );
+
+  function TeamRows({ team }: { team: string }) {
+    const rows = w.rows.filter((r) => r.employee.team === team);
+    const open = w.unassigned.filter((x) => x.team === team);
+    return (
+      <>
+        <tr className="bg-surface-2/60"><td colSpan={8} className="px-3 py-1.5 text-xs font-semibold">{team} <span className="font-normal text-muted">· {rows.length}</span></td></tr>
+        {rows.map((r) => {
+          const al = alertsBy(r.employee.id);
+          return (
+            <tr key={r.employee.id} className="border-b border-border/60 align-top">
+              <td className="sticky left-0 z-10 bg-surface px-3 py-2">
+                <Link href={`/equipe/${r.employee.id}`} className="font-medium hover:text-accent">{r.employee.firstName} {r.employee.lastName}</Link>
+                <p className="num text-[11px] text-muted">
+                  {fmtHours(r.minutes)}{r.contractMinutes !== null ? ` / ${fmtHours(r.contractMinutes)}` : ""}
+                  {r.diffMinutes !== null && r.diffMinutes !== 0 && <span className={r.diffMinutes > 0 ? "text-warning" : ""}> ({r.diffMinutes > 0 ? "+" : ""}{fmtHours(r.diffMinutes)})</span>}
+                </p>
+                {al.length > 0 && <p className="text-[11px] text-danger" title={al.map((a) => a.message).join("\n")}>{al.length} alerte(s)</p>}
+              </td>
+              {w.days.map((d) => {
+                const abs = r.absences.filter((a) => a.date === d);
+                const sh = r.shifts.filter((x) => x.date === d);
+                const noContract = !r.contractByDay[d];
+                return (
+                  <td key={d} className={cn("group px-1.5 py-1.5", noContract && "bg-surface-2/40")}>
+                    <div className="space-y-1">
+                      {abs.map((a) => (
+                        <Link key={a.id} href={canManage ? `${base}&semaine=${monday}&absence=${r.employee.id}&date=${d}` : "#"} title={absenceLabel(a.kind)}
+                          className="block rounded-md border border-dashed border-border px-1.5 py-1 text-[11px] text-muted">{absenceShort(a.kind)}{PART[a.part]}</Link>
+                      ))}
+                      {sh.map(chip)}
+                      {canManage && !noContract && (
+                        <div className="flex gap-1 opacity-60 group-hover:opacity-100">
+                          <Link href={`${base}&semaine=${monday}&ajout=${r.employee.id}&date=${d}`} aria-label={`Ajouter un shift pour ${r.employee.firstName} le ${shortDate(d)}`} className="rounded px-1 text-muted hover:bg-surface-2 hover:text-fg"><Plus className="h-3.5 w-3.5" /></Link>
+                          {!abs.length && <Link href={`${base}&semaine=${monday}&absence=${r.employee.id}&date=${d}`} className="rounded px-1 text-[10px] leading-5 text-muted hover:bg-surface-2 hover:text-fg">Repos</Link>}
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+        {(open.length > 0 || canManage) && (
+          <tr className="border-b border-border/60 align-top">
+            <td className="sticky left-0 z-10 bg-surface px-3 py-2 text-xs text-muted">À pourvoir</td>
+            {w.days.map((d) => (
+              <td key={d} className="group px-1.5 py-1.5">
+                <div className="space-y-1">
+                  {open.filter((x) => x.date === d).map(chip)}
+                  {canManage && <Link href={`${base}&semaine=${monday}&ajout=equipe:${encodeURIComponent(team)}&date=${d}`} aria-label={`Ajouter un shift à pourvoir en ${team} le ${shortDate(d)}`} className="inline-block rounded px-1 text-muted opacity-60 hover:bg-surface-2 hover:text-fg group-hover:opacity-100"><Plus className="h-3.5 w-3.5" /></Link>}
+                </div>
+              </td>
+            ))}
+          </tr>
+        )}
+      </>
+    );
+  }
+
+  function DayView() {
+    // Frise de 6 h à 2 h du matin ; « qui travaille aujourd'hui ».
+    const from = 6 * 60, to = 26 * 60, width = to - from;
+    const pos = (m: number) => `${(Math.min(Math.max(m, from), to) - from) / width * 100}%`;
+    const dayShifts = allShifts.filter((x) => x.date === jour);
+    return (
+      <Card>
+        <div className="mb-4 flex flex-wrap gap-1">
+          {w.days.map((d, i) => (
+            <Link key={d} href={`${base}&semaine=${monday}&vue=jour&jour=${d}`} aria-current={d === jour ? "page" : undefined}
+              className={cn("rounded-md px-2.5 py-1 text-xs", d === jour ? "bg-accent text-white" : "text-muted hover:bg-surface-2")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
+          ))}
+        </div>
+        <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`} action={canManage ? <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=equipe:${encodeURIComponent(w.teams[0] ?? "Salle")}&date=${jour}`} className="text-xs text-accent hover:underline">Ajouter un shift</Link> : undefined}>
+          Qui travaille le {DAY_LABELS[w.days.indexOf(jour)]?.toLowerCase()} {shortDate(jour)}
+        </CardTitle>
+        {!dayShifts.length ? <p className="text-sm text-muted">Personne n&apos;est planifié ce jour-là.</p> : (
+          <div className="space-y-5">
+            {w.teams.map((team) => {
+              const list = dayShifts.filter((x) => x.team === team).sort((a, b) => a.startTime.localeCompare(b.startTime));
+              if (!list.length) return null;
+              return (
+                <div key={team}>
+                  <h3 className="mb-2 text-sm font-semibold">{team}</h3>
+                  <div className="space-y-1.5">
+                    {list.map((x) => {
+                      const r = w.rows.find((y) => y.employee.id === x.employeeId);
+                      const sp2 = span(x);
+                      return (
+                        <div key={x.id} className="grid grid-cols-[9rem_1fr] items-center gap-2 text-xs">
+                          <span className="truncate">{r ? `${r.employee.firstName} ${r.employee.lastName}` : <span className="text-warning">À pourvoir</span>}</span>
+                          <div className="relative h-7 rounded bg-surface-2">
+                            <Link href={canManage ? `${base}&semaine=${monday}&vue=jour&jour=${jour}&shift=${x.id}` : "#"} className="absolute inset-y-0 flex items-center overflow-hidden rounded bg-accent/25 px-1.5 text-[11px] hover:bg-accent/40"
+                              style={{ left: pos(sp2.start), width: `calc(${pos(sp2.end)} - ${pos(sp2.start)})` }}>
+                              <span className="num whitespace-nowrap">{x.startTime}–{x.endTime}{x.tag ? ` · ${x.tag}` : ""}</span>
+                            </Link>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+            <div className="grid grid-cols-[9rem_1fr] gap-2 text-[10px] text-muted"><span /><div className="flex justify-between"><span>6h</span><span>10h</span><span>14h</span><span>18h</span><span>22h</span><span>2h</span></div></div>
+          </div>
+        )}
+      </Card>
+    );
+  }
+}

@@ -17,6 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.14.0",
+    date: "2026-11-28",
+    title: "Planning de l'équipe",
+    highlights: [
+      { text: "Nouveau planning : la semaine par équipe (Cuisine, Salle…), un clic sur + pour ajouter un shift avec ses horaires, sa pause et son étiquette (Matin, Fermeture…). Les services qui finissent après minuit sont gérés.", href: "/planning" },
+      { text: "Repos hebdomadaire, congé payé, maladie, évènement familial… se posent sur une journée, une demi-journée ou une période entière." },
+      { text: "Pour chaque salarié : heures planifiées face aux heures du contrat, et en haut le total de la semaine et le coût brut estimé (hors charges)." },
+      { text: "Alertes de la convention HCR : plus de 48 h dans la semaine, journée trop longue, moins de 11 h de repos entre deux journées, moins de 2 jours de repos, shift posé sur un congé." },
+      { text: "Dupliquer la semaine précédente en un clic (les congés et les salariés partis sont respectés), puis publier. Le planning indique s'il a été modifié depuis sa publication." },
+      { text: "Vue Jour : qui travaille aujourd'hui, sur une frise de 6 h à 2 h du matin." },
+    ],
+  },
+  {
     version: "0.13.0",
     date: "2026-11-28",
     title: "Équipe : fiches salariés et contrats",
