@@ -115,7 +115,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   await shot(p, "07-administration");
-  await p.goto(BASE + "/modules/maintenance");
+  await p.goto(BASE + "/modules/marketing");
   await p.getByText("Non commencé").waitFor();
 });
 
@@ -460,7 +460,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
-  await p.getByRole("button", { name: "Ouvrir l'accès salarié" }).click();
+  await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien d'invitation").inputValue();
   assert.match(invite, /\/bienvenue#jeton=[\w-]{40,}$/);
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
@@ -741,6 +741,58 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   const pdf = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   await ctx.close();
+});
+
+await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, panne avec photo, réparée par la direction", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/equipe?q=Sacha");
+  await p.getByRole("link", { name: "Sacha Fictif" }).click();
+  await p.getByLabel("Cuisine : HACCP seulement").check();
+  await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
+  const invite = await p.getByLabel("Lien d'invitation").inputValue();
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const m = await ctx.newPage();
+  await m.goto(invite.replace(/^https?:\/\/[^/]+/, BASE));
+  await m.fill("#password", "CuisineDemo-2026!");
+  await m.fill("#confirm", "CuisineDemo-2026!");
+  await m.click("button:has-text('Créer mon accès')");
+  await m.waitForURL(/\/haccp$/);
+  const tabs = m.getByRole("navigation", { name: "Raccourcis" });
+  for (const t of ["HACCP", "Relevés", "Tâches", "Panne", "Compte"]) await tabs.getByRole("link", { name: t }).waitFor();
+  for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat"]) {
+    await m.goto(BASE + url);
+    await m.waitForURL(/acces-refuse/);
+  }
+  await m.goto(BASE + "/taches");
+  const row = m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" });
+  await row.getByRole("button", { name: /Marquer .* comme fait/ }).click();
+  await m.locator("li", { hasText: "✓ Vérifier les DLC de la chambre froide (démo)" }).waitFor();
+  await shot(m, "47-cuisine-taches-mobile");
+  await m.goto(BASE + "/maintenance/panne");
+  await m.click("button:has-text('Lave-vaisselle (démo)')");
+  await m.click("button:has-text('Bloquant (à l')");
+  await m.fill("#is-t", "Ne chauffe plus au rinçage (e2e)");
+  await m.setInputFiles("#is-photo", { name: "panne.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64") });
+  await m.locator('img[alt="Photo de la panne"]').waitFor();
+  await m.click("button:has-text('Signaler la panne')");
+  await m.waitForURL(/\/maintenance\/pannes\/[0-9a-f-]+\?ok=1/);
+  await m.getByText("Panne signalée.", { exact: false }).waitFor();
+  const scrollW = await m.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
+  await shot(m, "48-cuisine-panne-mobile");
+  const issueUrl = m.url().replace(/\?.*$/, "");
+  await ctx.close();
+  await p.goto(BASE + "/alertes");
+  await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
+  await p.goto(issueUrl);
+  await p.fill("#in-desc", "Résistance de rinçage remplacée");
+  await p.fill("#in-c", "245,80");
+  await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();
+  await p.getByText("Intervention enregistrée.").waitFor();
+  await p.goto(BASE + "/maintenance");
+  await p.getByText("Aucune panne en cours.").waitFor();
+  await p.getByText(/245,80/).first().waitFor();
+  await shot(p, "49-maintenance-registre");
 });
 
 await step("thème clair", async () => {

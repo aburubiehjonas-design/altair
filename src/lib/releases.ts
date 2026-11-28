@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.23.0",
+    date: "2026-11-28",
+    title: "Tâches du jour, maintenance et compte Cuisine",
+    highlights: [
+      { text: "Compte « Cuisine : HACCP seulement » : sur la fiche du salarié (Équipe), choisissez ce type d'accès. Le cuisinier installe ALTAIR en icône sur son téléphone et ne voit que l'HACCP, les tâches du jour et « Signaler une panne »." },
+      { text: "Tâches : prévoyez les tâches récurrentes (tous les jours, certains jours, une fois par mois) avec une heure limite. L'équipe coche « Fait » sur téléphone ; les retards apparaissent dans les Alertes.", href: "/taches" },
+      { text: "Maintenance : registre des équipements (marque, n° de série, garantie, société d'entretien), pannes signalées avec photo, réparations et entretiens avec leur coût et la prochaine échéance.", href: "/maintenance" },
+      { text: "Nouveaux types d'équipement : four, piano, lave-vaisselle, hotte, machine à café, machine à glaçons, climatisation, sécurité.", href: "/haccp/equipements" },
+    ],
+  },
+  {
     version: "0.22.0",
     date: "2026-11-28",
     title: "HACCP : traçabilité, températures produit et dossier PDF",

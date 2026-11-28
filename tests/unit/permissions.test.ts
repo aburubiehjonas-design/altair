@@ -24,6 +24,10 @@ describe("RBAC", () => {
     expect(hasPermission("staff", "finance.view")).toBe(false);
     expect(hasPermission("staff", "dashboard.view")).toBe(false);
   });
+  it("le compte Cuisine ne voit que l'HACCP, les tâches et les pannes", () => {
+    const allowed = PERMISSIONS.filter((p) => hasPermission("cuisine", p));
+    expect(allowed.sort()).toEqual(["haccp.record", "haccp.view", "maintenance.report", "maintenance.view", "tasks.do", "tasks.view"]);
+  });
   it("restreint l'accès par établissement", () => {
     expect(() => assertEstablishment(ctx("manager", ["e1"]), "e2")).toThrow(/établissement/);
     expect(() => assertEstablishment(ctx("manager", ["e1"]), "e1")).not.toThrow();

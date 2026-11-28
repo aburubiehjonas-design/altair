@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Wrench } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { equipmentRegister, listIssues, maintenanceCost } from "@/lib/services/maintenance";
+import { equipmentKindLabel } from "@/lib/haccp/rules";
+import { issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
+import { Money, formatEUR } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../scope-data";
+import { BigLink, EstablishmentPicker, fmtDateTime } from "../haccp/ui";
+
+export const metadata: Metadata = { title: "Maintenance" };
+const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
+const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("maintenance.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const canReport = hasPermission(s.ctx.role, "maintenance.report"), canManage = hasPermission(s.ctx.role, "maintenance.manage");
+  const today = todayParis();
+  const [reg, issues, cost] = est ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true }), maintenanceCost(s.ctx, est.id, minus(today, 364), today)]) : [[], [], null];
+  const q = est ? `?e=${est.id}` : "";
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Opérations" title="Maintenance" description="Registre des équipements, pannes signalées par l'équipe, entretiens et réparations avec leur coût et la prochaine échéance."
+        actions={<EstablishmentPicker action="/maintenance" establishments={scope.establishments} selected={est?.id ?? ""} />} />
+      {!est ? <EmptyState title="Aucun établissement accessible" /> : (
+        <div className="space-y-6">
+          {canReport && <div className="grid gap-3 sm:grid-cols-2"><BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} /></div>}
+          <Card className="min-w-0">
+            <CardTitle hint="non réparées">Pannes en cours ({issues.length})</CardTitle>
+            {!issues.length ? <p className="text-sm text-muted">Aucune panne en cours.</p> : (
+              <ul className="divide-y divide-border">{issues.map((i) => (
+                <li key={i.id} className="py-2">
+                  <Link href={`/maintenance/pannes/${i.id}`} className="flex flex-wrap items-center gap-2 text-sm hover:text-accent">
+                    <Badge tone={i.severity === "bloquant" ? "danger" : i.severity === "genant" ? "warning" : "neutral"}>{issueSeverityLabel(i.severity).split(" (")[0]}</Badge>
+                    <span className="font-medium">{i.equipmentName}</span><span className="min-w-0 flex-1 truncate">{i.title}</span>
+                    <span className="text-xs text-muted">{issueStatusLabel(i.status)} · {fmtDateTime(i.reportedAt)}</span>
+                  </Link>
+                </li>
+              ))}</ul>
+            )}
+          </Card>
+          <Card className="min-w-0">
+            <CardTitle hint={cost && cost.totalHt !== null ? `Coût des interventions sur 12 mois : ${formatEUR(Money.of(cost.totalHt))} HT (${cost.priced} chiffrée(s) sur ${cost.count})` : "Coût sur 12 mois : donnée manquante"}>Registre des équipements</CardTitle>
+            {!reg.length ? <EmptyState title="Aucun équipement" action={canManage ? <Link href={`/haccp/equipements${q}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>Les équipements se créent dans HACCP › Équipements (frigos, four, lave-vaisselle, hotte…).</EmptyState> : (
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Équipement</th><th>Type</th><th>Pannes</th><th>Dernier entretien</th><th>Prochain entretien</th><th>Garantie</th></tr></thead>
+                  <tbody>{reg.map((r) => (
+                    <tr key={r.equipment.id}>
+                      <td><Link href={`/maintenance/equipements/${r.equipment.id}`} className="font-medium hover:text-accent">{r.equipment.name}</Link>{r.equipment.location && <p className="text-[11px] text-muted">{r.equipment.location}</p>}</td>
+                      <td className="text-xs">{equipmentKindLabel(r.equipment.kind)}</td>
+                      <td>{r.openIssues ? <Badge tone={r.blockingIssues ? "danger" : "warning"}>{r.openIssues} en cours</Badge> : <span className="text-xs text-muted">—</span>}</td>
+                      <td className="num">{fr(r.lastServiceOn)}</td>
+                      <td>{r.nextDue ? <><span className="num">{fr(r.nextDue)}</span> {r.due === "overdue" ? <Badge tone="danger">en retard</Badge> : r.due === "soon" ? <Badge tone="warning">bientôt</Badge> : null}</> : <span className="text-xs text-muted">Non planifié</span>}</td>
+                      <td className="text-xs">{r.equipment.warrantyUntil ? (r.underWarranty ? `jusqu'au ${fr(r.equipment.warrantyUntil)}` : "terminée") : "—"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

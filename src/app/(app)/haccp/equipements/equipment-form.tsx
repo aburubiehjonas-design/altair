@@ -24,7 +24,7 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
       <div><Label htmlFor="eq-name" required>Nom</Label><Input id="eq-name" name="name" required maxLength={80} defaultValue={initial.name} placeholder="Ex. Frigo cuisine 1, Chambre négative" /></div>
       <div>
         <Label htmlFor="eq-kind" required>Type</Label>
-        <Select id="eq-kind" name="kind" defaultValue={initial.kind} onChange={(e) => { const k = kinds.find((x) => x.code === e.target.value); if (k) { setMin(f(k.min)); setMax(f(k.max)); setTracked(k.code !== "friteuse"); } }}>
+        <Select id="eq-kind" name="kind" defaultValue={initial.kind} onChange={(e) => { const k = kinds.find((x) => x.code === e.target.value); if (k) { setMin(f(k.min)); setMax(f(k.max)); setTracked(k.min !== null || k.max !== null); } }}>
           {kinds.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
         </Select>
       </div>

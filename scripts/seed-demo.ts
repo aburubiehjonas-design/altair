@@ -15,6 +15,8 @@ import { createExpense } from "@/lib/services/expenses";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
 import { createChecklistPresets, createCleaningPreset } from "@/lib/services/haccp-routines";
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { saveTask } from "@/lib/services/tasks";
+import { saveEquipmentDetails } from "@/lib/services/maintenance";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence } from "@/lib/services/planning";
 import { mondayOf } from "@/lib/team/planning";
@@ -133,11 +135,18 @@ async function main() {
   for (const e of eqs) {
     const q = await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: e.name, kind: e.kind, tempMin: e.tempMin, tempMax: e.tempMax, location: "Cuisine" });
     entries.push({ equipmentId: q.id, temperature: e.t });
+    await saveEquipmentDetails(ctx, q.id, { brand: "Marque démo", installedOn: addDays(today, -300), serviceEveryMonths: "12", servicePartner: "Froid Service (démo)" });
   }
   await recordTemperatures(ctx, { establishmentId: brasserie.id, entries });
   await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: "Friteuse (démo)", kind: "friteuse", tempTracked: false, location: "Cuisine" });
   await createCleaningPreset(ctx, brasserie.id);
   await createChecklistPresets(ctx, brasserie.id);
+  const lv = await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: "Lave-vaisselle (démo)", kind: "lave_vaisselle", tempTracked: false, location: "Plonge" });
+  await saveEquipmentDetails(ctx, lv.id, { installedOn: addDays(today, -400), serviceEveryMonths: "6", servicePartner: "Plonge Service (démo)" });
+  await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Vérifier les DLC de la chambre froide (démo)", frequency: "daily", dueTime: "10:00", category: "hygiene" });
+  await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Sortir les poubelles (démo)", frequency: "daily", dueTime: "23:30", category: "hygiene" });
+  await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Commande boucher (démo)", frequency: "weekly", weekdays: [1, 4], dueTime: "10:00", category: "commandes" });
+  await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Inventaire du mois (démo)", frequency: "monthly", monthDay: 31, category: "commandes" });
   await recordTrace(ctx, { establishmentId: brasserie.id, productLabel: "Crème fraîche 35 % (démo)", usage: "ouverture", lotNumber: "DEMO-L001", dlc: "2030-01-15", allergens: ["lait"] }, null);
   await startProductTemperature(ctx, { establishmentId: brasserie.id, kind: "coeur_chaud", productLabel: "Poulet rôti (démo)", temperature: "74" });
 

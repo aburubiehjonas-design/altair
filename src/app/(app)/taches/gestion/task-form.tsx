@@ -1,0 +1,47 @@
+"use client";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { saveTaskAction } from "../actions";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import type { FormState } from "@/components/ui/action-form";
+
+const idle: FormState = { status: "idle", message: null };
+export type TaskInitial = { id?: string; title: string; instructions: string; category: string; frequency: string; weekdays: number[]; monthDay: string; onceDate: string; dueTime: string; assigneeUserId: string };
+type Opt = { code: string; label: string };
+
+export function TaskForm({ establishmentId, initial, frequencies, categories, weekdays, users }: {
+  establishmentId: string; initial: TaskInitial; frequencies: readonly Opt[]; categories: readonly Opt[]; weekdays: readonly { n: number; short: string }[]; users: { id: string; name: string }[];
+}) {
+  const [s, action, pending] = useActionState(saveTaskAction, idle);
+  const [freq, setFreq] = useState(initial.frequency);
+  const [days, setDays] = useState<number[]>(initial.weekdays);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setFreq("daily"); setDays([]); } }, [s, initial.id]);
+  return (
+    <form ref={ref} action={action} className="space-y-4">
+      <input type="hidden" name="establishmentId" value={establishmentId} />
+      {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      <input type="hidden" name="frequency" value={freq} />
+      {days.map((d) => <input key={d} type="hidden" name="weekday" value={d} />)}
+      <div><Label htmlFor="t-title" required>Tâche</Label><Input id="t-title" name="title" required maxLength={120} defaultValue={initial.title} placeholder="Ex. Commande boucher, sortir les poubelles" /></div>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Quand</legend>
+        <div className="grid grid-cols-2 gap-2">{frequencies.map((f) => (
+          <button key={f.code} type="button" aria-pressed={freq === f.code} onClick={() => setFreq(f.code)} className={`min-h-11 rounded-lg border px-2 text-xs font-medium ${freq === f.code ? "border-accent bg-accent-soft" : "border-border"}`}>{f.label}</button>
+        ))}</div>
+      </fieldset>
+      {freq === "weekly" && <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de la semaine">{weekdays.map((w) => {
+        const on = days.includes(w.n);
+        return <button key={w.n} type="button" aria-pressed={on} onClick={() => setDays((d) => (on ? d.filter((x) => x !== w.n) : [...d, w.n]))} className={`h-11 w-12 rounded-lg border text-sm font-medium ${on ? "border-accent bg-accent-soft" : "border-border"}`}>{w.short}</button>;
+      })}</div>}
+      {freq === "monthly" && <div><Label htmlFor="t-md" required>Jour du mois</Label><Input id="t-md" name="monthDay" type="number" min={1} max={31} defaultValue={initial.monthDay} placeholder="1 à 31 (31 = dernier jour)" /></div>}
+      {freq === "once" && <div><Label htmlFor="t-od" required>Date</Label><Input id="t-od" name="onceDate" type="date" defaultValue={initial.onceDate} /></div>}
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="t-due">Avant (heure)</Label><Input id="t-due" name="dueTime" type="time" defaultValue={initial.dueTime} /></div>
+        <div><Label htmlFor="t-cat">Catégorie</Label><Select id="t-cat" name="category" defaultValue={initial.category}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+      </div>
+      <div><Label htmlFor="t-who">Pour</Label><Select id="t-who" name="assigneeUserId" defaultValue={initial.assigneeUserId}><option value="">Toute l&apos;équipe</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></div>
+      <div><Label htmlFor="t-ins">Consignes (procédure)</Label><textarea id="t-ins" name="instructions" maxLength={2000} rows={3} defaultValue={initial.instructions} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" /></div>
+      <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : initial.id ? "Enregistrer" : "Ajouter la tâche"}</Button>
+      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+    </form>
+  );
+}

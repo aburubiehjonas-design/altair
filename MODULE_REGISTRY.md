@@ -20,7 +20,8 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Menus | 16 | 3 | Partiel | Fiches techniques, coût par portion, food cost, coefficient, marge. À venir : sous-recettes, allergènes structurés, menu engineering |
 | RH, Planning, Pointeuse | 17–19 | 4 | Non commencé | |
 | HACCP | 20 | 5 | Partiel | Équipements, relevés de température, contrôles à réception, tableau de bord (v0.20.0), nettoyage, check-lists, huiles (v0.21.0), traçabilité, températures produit, dossier PDF (v0.22.0) |
-| Tâches, Maintenance | 21–22 | 5 | Non commencé | |
+| Tâches | 21 | 5 | Partiel | Tâches récurrentes, heure limite, cochées sur téléphone, retards en alerte (v0.23.0) |
+| Maintenance | 22 | 5 | Partiel | Registre des équipements, pannes avec photo, interventions et coûts, échéances (v0.23.0) |
 | Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | Non commencé | |
 | Réservations, Plan de salle, Clientèle (+ Voice) | 27–29 | 7 | Non commencé | |
 | Marketing, Studio, Réseaux sociaux, Réputation | 23–26 | 8 | Non commencé | |

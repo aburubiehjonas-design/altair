@@ -19,6 +19,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const s0 = await requirePage();
   // Compte « Employé » : son espace remplace le centre de commande.
   if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "self.view")) redirect("/moi");
+  if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "haccp.view")) redirect("/haccp");
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canFinance = hasPermission(s.ctx.role, "finance.view");

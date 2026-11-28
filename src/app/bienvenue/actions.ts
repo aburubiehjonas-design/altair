@@ -21,5 +21,5 @@ export async function acceptInviteAction(_p: WelcomeState, f: FormData): Promise
     return { error: "Erreur technique : réessayez dans un instant." };
   }
   await setSessionCookie(session.token, session.expiresAt);
-  redirect("/moi");
+  redirect("/");
 }

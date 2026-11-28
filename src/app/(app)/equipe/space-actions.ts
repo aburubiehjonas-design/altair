@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, uploadEmployeeFile } from "@/lib/services/employee-space";
+import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFile } from "@/lib/services/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -26,12 +26,21 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    const r = await grantEmployeeAccess(s.ctx, id);
+    const r = await grantEmployeeAccess(s.ctx, id, undefined, str(f, "kind") === "cuisine" ? "cuisine" : "staff");
     revalidatePath(`/equipe/${id}`);
     if (!r.token) return { status: "success", message: "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
     return { status: "success", message: r.emailed ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :" : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
   } catch (e) { return fail(e); }
+}
+
+export async function accessKindAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const id = str(f, "employeeId");
+  const kind = str(f, "kind") === "cuisine" ? "cuisine" : "staff";
+  try { await setEmployeeAccessKind(s.ctx, id, kind); } catch (e) { return fail(e); }
+  revalidatePath(`/equipe/${id}`);
+  return { status: "success", message: kind === "cuisine" ? "Accès limité à l'HACCP (relevés, tâches, pannes)." : "Accès à l'espace salarié complet." };
 }
 
 export async function revokeAccessAction(_p: FormState, f: FormData): Promise<FormState> {

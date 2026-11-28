@@ -354,8 +354,11 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
  * et lien d'invitation valable 7 jours pour choisir son mot de passe. Un compte existant qui s'est déjà connecté
  * n'obtient jamais de lien (il garde son mot de passe) : impossible de prendre la main sur le compte d'un autre.
  */
-export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb): Promise<{ token: string | null; expiresAt: Date | null; emailed: boolean }> {
+export type EmployeeAccessKind = "staff" | "cuisine";
+
+export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, kind: EmployeeAccessKind = "staff"): Promise<{ token: string | null; expiresAt: Date | null; emailed: boolean }> {
   assertPermission(ctx, "team.manage");
+  if (kind !== "staff" && kind !== "cuisine") throw new SpaceError("Type d'accès invalide.");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
   if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
@@ -370,8 +373,10 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     const user = u!;
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
     if (!m) {
-      const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: "staff", allEstablishments: false }).returning({ id: schema.memberships.id });
+      const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: kind, allEstablishments: false }).returning({ id: schema.memberships.id });
       await tx.insert(schema.membershipEstablishments).values({ membershipId: nm!.id, establishmentId: e.establishmentId });
+    } else if ((m.role === "staff" || m.role === "cuisine") && m.role !== kind) {
+      await tx.update(schema.memberships).set({ role: kind }).where(eq(schema.memberships.id, m.id));
     }
     await tx.update(schema.employees).set({ userId: user.id, updatedAt: new Date() }).where(eq(schema.employees.id, e.id));
     const [prior] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.accountInvites).where(eq(schema.accountInvites.userId, user.id));
@@ -389,8 +394,24 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
       const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
       if (cfg) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "invitation", to: email, ...invitationMail({ firstName: e.firstName, organization: org?.name ?? "", link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
     }
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed, kind } });
     return { token, expiresAt, emailed };
+  });
+}
+
+/** Change le type d'accès d'un salarié déjà connecté : espace salarié complet ou cuisine (HACCP seulement). */
+export async function setEmployeeAccessKind(ctx: AccessContext, employeeId: string, kind: EmployeeAccessKind, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (kind !== "staff" && kind !== "cuisine") throw new SpaceError("Type d'accès invalide.");
+  const e = await loadEmployeeFor(ctx, employeeId, dbx);
+  if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+  const [m] = await dbx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
+  if (m.role !== "staff" && m.role !== "cuisine") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
+  if (m.role === kind) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.memberships).set({ role: kind }).where(eq(schema.memberships.id, m.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_kind", entityType: "employee", entityId: e.id, before: { role: m.role }, after: { role: kind } });
   });
 }
 
@@ -402,7 +423,7 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
   if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
   await dbx.transaction(async (tx) => {
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
-    if (m && m.role !== "staff") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
+    if (m && m.role !== "staff" && m.role !== "cuisine") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
     if (m) await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
     await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, e.userId!), isNull(schema.accountInvites.usedAt)));
     await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, e.userId!), eq(schema.sessions.organizationId, ctx.organizationId)));

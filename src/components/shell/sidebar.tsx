@@ -19,11 +19,16 @@ const PERSONAL = [
   { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
+  { href: "/taches", label: "Tâches du jour", icon: ListChecks, match: (p: string) => p.startsWith("/taches") },
+  { href: "/maintenance/panne", label: "Signaler une panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
   { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
 ];
+/** Compte « Cuisine » : uniquement l'HACCP, les tâches et les pannes. */
+const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne"];
+const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
-/** `limited` : compte « Employé », seul l'espace personnel est proposé. `unread` : messages non lus. */
-export function Sidebar({ activePath, limited = false, unread = 0 }: { activePath: string; limited?: boolean; unread?: number }) {
+/** `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus. */
+export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0 }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
@@ -32,7 +37,8 @@ export function Sidebar({ activePath, limited = false, unread = 0 }: { activePat
         <div className="mt-4">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>
           <ul>
-            {PERSONAL.filter((x) => limited || (x.href !== "/moi/equipe" && x.href !== "/haccp")).map((x) => {
+            {(haccpOnly ? [...PERSONAL.filter((x) => HACCP_ONLY.includes(x.href)), { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") }]
+              : PERSONAL.filter((x) => limited || !LIMITED_ONLY.includes(x.href))).map((x) => {
               const active = x.match(activePath);
               return (
                 <li key={x.href}>

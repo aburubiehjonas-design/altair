@@ -227,3 +227,20 @@ describe("Messagerie", () => {
     void other;
   });
 });
+
+describe("compte Cuisine (HACCP seulement)", () => {
+  it("accès limité à l'HACCP de son établissement, modifiable ensuite", async () => {
+    const { setEmployeeAccessKind } = await import("@/lib/services/employee-space");
+    const chefDePartie = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Sam", birthName: "Exemple", email: "sam@test.local" })).id;
+    const r = await grantEmployeeAccess(A.ctx, chefDePartie, undefined, "cuisine");
+    const s = await acceptInvite(r.token!, "Cuisine-Test-2026!", META);
+    const ctx = (await loadAccessContext(s.userId, A.org.id))!;
+    expect(ctx.role).toBe("cuisine");
+    expect(ctx.establishmentIds).toEqual([est]);
+    expect(await unreadTotal(ctx)).toBe(0);
+    await expect(listConversations(ctx)).rejects.toThrow(PermissionDeniedError);
+    await setEmployeeAccessKind(A.ctx, chefDePartie, "staff");
+    expect((await loadAccessContext(s.userId, A.org.id))!.role).toBe("staff");
+    await expect(setEmployeeAccessKind(A.ctx, chefDePartie, "admin" as "staff")).rejects.toThrow(/invalide/);
+  });
+});
