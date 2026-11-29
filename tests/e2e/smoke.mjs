@@ -1497,7 +1497,8 @@ await step("boîte à idées : feuille de route, devenir testeur, micro-question
   const g = await loginAs("demo.gerant@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.clock.install();
-  for (let i = 0; i < 3; i++) await g.page.goto(BASE + "/stocks");
+  // Chaque visite doit être hydratée pour compter (le compteur vit dans un useEffect).
+  for (let i = 0; i < 3; i++) { await g.page.goto(BASE + "/stocks"); await g.page.waitForLoadState("networkidle"); }
   await g.page.clock.fastForward(21_000);
   const q = g.page.getByRole("dialog", { name: "Une petite question" });
   await q.getByText("« Stocks » vous a fait gagner du temps ?").waitFor();
@@ -1508,6 +1509,7 @@ await step("boîte à idées : feuille de route, devenir testeur, micro-question
   await q.getByText("Merci, c'est noté").waitFor();
   // Déjà répondu pour cette partie : plus de question.
   await g.page.goto(BASE + "/stocks");
+  await g.page.waitForLoadState("networkidle");
   await g.page.clock.fastForward(21_000);
   assert.equal(await g.page.getByRole("dialog", { name: "Une petite question" }).count(), 0);
   await g.page.goto(BASE + "/idees");
