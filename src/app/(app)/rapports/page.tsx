@@ -90,9 +90,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             {exports.length > 0 && (
               <Card className="min-w-0 space-y-3">
                 <h2 className="font-semibold">Exports pour Excel</h2>
-                <p className="text-xs text-muted">Fichiers CSV (séparateur « ; », montants avec virgule) de la période affichée, à ouvrir dans Excel ou à transmettre au comptable.</p>
+                <p className="text-xs text-muted">Données de la période affichée : « Excel » donne un classeur .xlsx prêt à l'emploi (montants en nombres), « CSV » un fichier texte (séparateur « ; ») pour le comptable ou un autre logiciel.</p>
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                  {exports.map((x) => <a key={x.code} href={`/rapports/export/${x.code}?${q.qs}`} className={btn} download><Sheet className="h-4 w-4" aria-hidden />{x.label}</a>)}
+                  {exports.map((x) => (
+                    <div key={x.code} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border p-2" data-export={x.code}>
+                      <span className="min-w-0 flex-1 text-sm">{x.label}</span>
+                      <a href={`/rapports/export/${x.code}?${q.qs}${q.qs ? "&" : ""}format=xlsx`} className={btn} download aria-label={`${x.label} au format Excel`}><Sheet className="h-4 w-4" aria-hidden />Excel</a>
+                      <a href={`/rapports/export/${x.code}?${q.qs}`} className={btn} download aria-label={`${x.label} au format CSV`}>CSV</a>
+                    </div>
+                  ))}
                 </div>
               </Card>
             )}

@@ -1376,7 +1376,11 @@ await step("rapports : rapport de gestion, PDF, export Excel, envoi automatique"
   const pdf = await p.request.get(BASE + pdfHref);
   assert.equal(pdf.headers()["content-type"], "application/pdf");
   assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
-  const csvHref = await p.getByRole("link", { name: "Ventes (lignes)" }).getAttribute("href");
+  const xlsxHref = await p.getByRole("link", { name: "Ventes (lignes) au format Excel" }).getAttribute("href");
+  const xlsx = await p.request.get(BASE + xlsxHref);
+  assert.equal(xlsx.headers()["content-type"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.equal((await xlsx.body()).subarray(0, 2).toString(), "PK", "classeur .xlsx (archive zip)");
+  const csvHref = await p.getByRole("link", { name: "Ventes (lignes) au format CSV" }).getAttribute("href");
   const csv = await p.request.get(BASE + csvHref);
   assert.match(csv.headers()["content-type"], /text\/csv/);
   assert.ok((await csv.text()).replace(/^\uFEFF/, "").startsWith("Date;Établissement;Ticket"), "en-têtes CSV");

@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -6,7 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { importSalesFile } from "@/lib/services/sales";
 import { createQuote, sendQuote } from "@/lib/services/quotes";
 import { addDocument } from "@/lib/services/business-docs";
-import { addSchedule, exportCsv, listSchedules, managementReport, removeSchedule, reportPdf, runDueSchedules } from "@/lib/services/reports";
+import { addSchedule, exportCsv, exportXlsx, listSchedules, managementReport, removeSchedule, reportPdf, runDueSchedules } from "@/lib/services/reports";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -60,6 +61,13 @@ describe("rapport de gestion", () => {
     await expect(exportCsv(B.ctx, "ventes", est, NOV)).rejects.toThrow(PermissionDeniedError);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "report.export"));
     expect(audit.length).toBe(2);
+    const x = await exportXlsx(A.ctx, "ventes", est, NOV);
+    expect(x.fileName).toBe("altair-ventes-2026-11-01-2026-11-30.xlsx");
+    const sheet = strFromU8(unzipSync(x.body)["xl/worksheets/sheet1.xml"]!);
+    expect(sheet).toContain("<v>100.00</v>");
+    expect(sheet).toContain("Le Bistrot");
+    await expect(exportXlsx({ ...A.ctx, role: "chef" }, "banque", est, NOV)).rejects.toThrow(PermissionDeniedError);
+    await expect(exportXlsx(B.ctx, "ventes", est, NOV)).rejects.toThrow(PermissionDeniedError);
   });
 });
 

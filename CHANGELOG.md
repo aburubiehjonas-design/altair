@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.45.0] — 29/11/2026 — Export Excel natif des rapports
+### Ajouté
+- **Classeurs Excel (.xlsx)** pour chaque export de `/rapports` (ventes, achats, banque, devis…) : bouton « Excel » à côté de « CSV ». Une feuille, ligne d'en-tête en gras et figée, largeur des colonnes ajustée ; les montants sont de vrais nombres (somme possible directement dans Excel), convertis depuis le texte sans passer par un nombre JavaScript. Dates, numéros de téléphone et codes restent du texte.
+- Mêmes droits, même cloisonnement et même journal d'audit (`report.export`) que le CSV.
+### Tests
+- Unitaires (détection des nombres, contenu du classeur, échappement) ; intégration (export .xlsx, droits, autre organisation) ; parcours e2e (téléchargement Excel).
+
 ## [0.44.0] — 29/11/2026 — Rappel des réservations la veille
 ### Ajouté
 - **Rappel par e-mail la veille** (`/reservations/horaires`, droit `reservations.settings`) : désactivé par défaut, heure de départ au choix (7 h – 21 h, heure de Paris). Le planificateur envoie un rappel à chaque réservation confirmée du lendemain qui a un e-mail, une seule fois (`reservations.reminder_sent_at`) ; sans boîte Gmail configurée, rien ne part et l'écran le signale ; jamais d'envoi pour l'organisation de démonstration.

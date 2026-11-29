@@ -13,6 +13,7 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { bankCategoryLabel } from "@/lib/bank/rules";
 import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
+import { xlsxDoc } from "@/lib/reports/xlsx";
 import { csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
 import { treasury } from "./bank";
@@ -122,39 +123,51 @@ export const EXPORTS = [
 export type ExportCode = (typeof EXPORTS)[number]["code"];
 
 export async function exportCsv(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: string }> {
+  const t = await exportTable(ctx, code, selection, period, dbx);
+  return { fileName: `${t.base}.csv`, body: csvDoc(t.head, t.rows) };
+}
+
+/** Même export au format Excel (.xlsx) : montants en nombres, en-tête figé. */
+export async function exportXlsx(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: Uint8Array }> {
+  const t = await exportTable(ctx, code, selection, period, dbx);
+  return { fileName: `${t.base}.xlsx`, body: xlsxDoc(t.label, t.head, t.rows) };
+}
+
+async function exportTable(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB) {
   const def = EXPORTS.find((e) => e.code === code);
   if (!def) throw new ReportError("Export inconnu.");
   assertPermission(ctx, def.permission);
   const ids = await resolveEstablishmentScope(ctx, selection, dbx);
   if (!ids.length) throw new PermissionDeniedError("establishment");
   const est = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));
-  const fileName = `altair-${code}-${period.from}-${period.to}.csv`;
-  let body: string;
+  const base = `altair-${code}-${period.from}-${period.to}`;
+  let head: string[];
+  let rows: (string | number | null)[][];
   if (code === "ventes") {
     const s = schema.salesEntries;
-    const rows = await dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, ids), gte(s.businessDate, period.from), lte(s.businessDate, period.to))).orderBy(asc(s.businessDate), asc(s.ticketRef));
-    body = csvDoc(["Date", "Établissement", "Ticket", "Catégorie", "HT", "Taux TVA", "TVA", "TTC", "Couverts", "Paiement", "Statut"],
-      rows.map((r) => [frDate(r.businessDate), est.get(r.establishmentId) ?? "", r.ticketRef, r.category, csvAmount(r.amountHt), `${Money.of(r.vatRate).mul(100).toFixed().replace(".", ",")} %`, csvAmount(r.vatAmount), csvAmount(r.amountTtc), r.covers, r.paymentMethod, DATA_STATUS_LABEL[r.dataStatus]]));
+    const data = await dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, ids), gte(s.businessDate, period.from), lte(s.businessDate, period.to))).orderBy(asc(s.businessDate), asc(s.ticketRef));
+    head = ["Date", "Établissement", "Ticket", "Catégorie", "HT", "Taux TVA", "TVA", "TTC", "Couverts", "Paiement", "Statut"];
+      rows = data.map((r) => [frDate(r.businessDate), est.get(r.establishmentId) ?? "", r.ticketRef, r.category, csvAmount(r.amountHt), `${Money.of(r.vatRate).mul(100).toFixed().replace(".", ",")} %`, csvAmount(r.vatAmount), csvAmount(r.amountTtc), r.covers, r.paymentMethod, DATA_STATUS_LABEL[r.dataStatus]]);
   } else if (code === "achats") {
     const p = schema.purchaseInvoices;
-    const rows = await dbx.select({ p, supplier: schema.suppliers.name }).from(p).innerJoin(schema.suppliers, eq(schema.suppliers.id, p.supplierId))
+    const data = await dbx.select({ p, supplier: schema.suppliers.name }).from(p).innerJoin(schema.suppliers, eq(schema.suppliers.id, p.supplierId))
       .where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, ids), isNull(p.cancelledAt), gte(p.invoiceDate, period.from), lte(p.invoiceDate, period.to))).orderBy(asc(p.invoiceDate));
-    body = csvDoc(["Date", "Établissement", "Fournisseur", "Numéro", "Type", "HT", "TVA", "TTC", "Échéance", "Payée le"],
-      rows.map(({ p: r, supplier }) => [frDate(r.invoiceDate), est.get(r.establishmentId) ?? "", supplier, r.invoiceNumber, r.kind === "credit_note" ? "Avoir" : "Facture", csvAmount(r.totalHt), csvAmount(r.totalVat), csvAmount(r.totalTtc), frDate(r.dueDate), frDate(r.paidAt)]));
+    head = ["Date", "Établissement", "Fournisseur", "Numéro", "Type", "HT", "TVA", "TTC", "Échéance", "Payée le"];
+      rows = data.map(({ p: r, supplier }) => [frDate(r.invoiceDate), est.get(r.establishmentId) ?? "", supplier, r.invoiceNumber, r.kind === "credit_note" ? "Avoir" : "Facture", csvAmount(r.totalHt), csvAmount(r.totalVat), csvAmount(r.totalTtc), frDate(r.dueDate), frDate(r.paidAt)]);
   } else if (code === "banque") {
     const t = schema.bankTransactions;
-    const rows = await dbx.select({ t, account: schema.bankAccounts.name }).from(t).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, t.accountId))
+    const data = await dbx.select({ t, account: schema.bankAccounts.name }).from(t).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, t.accountId))
       .where(and(eq(t.organizationId, ctx.organizationId), inArray(t.establishmentId, ids), gte(t.bookingDate, period.from), lte(t.bookingDate, period.to))).orderBy(asc(t.bookingDate));
-    body = csvDoc(["Date", "Établissement", "Compte", "Libellé", "Montant", "Catégorie", "Note"],
-      rows.map(({ t: r, account }) => [frDate(r.bookingDate), est.get(r.establishmentId) ?? "", account, r.label, csvAmount(r.amount), bankCategoryLabel(r.category), r.note]));
+    head = ["Date", "Établissement", "Compte", "Libellé", "Montant", "Catégorie", "Note"];
+      rows = data.map(({ t: r, account }) => [frDate(r.bookingDate), est.get(r.establishmentId) ?? "", account, r.label, csvAmount(r.amount), bankCategoryLabel(r.category), r.note]);
   } else {
     const q = schema.quotes;
-    const rows = await dbx.select().from(q).where(and(eq(q.organizationId, ctx.organizationId), inArray(q.establishmentId, ids), gte(q.issuedOn, period.from), lte(q.issuedOn, period.to))).orderBy(asc(q.issuedOn));
-    body = csvDoc(["Numéro", "Date", "Établissement", "Client", "Société", "Objet", "Date de l'événement", "Personnes", "HT", "TVA", "TTC", "Acompte", "Acompte reçu le", "Statut"],
-      rows.map((r) => [r.number, frDate(r.issuedOn), est.get(r.establishmentId) ?? "", r.clientName, r.clientCompany, r.title, frDate(r.eventDate), r.guests, csvAmount(r.totalHt), csvAmount(r.totalVat), csvAmount(r.totalTtc), csvAmount(r.depositAmount), frDate(r.depositReceivedOn), quoteStatusLabel(r.status)]));
+    const data = await dbx.select().from(q).where(and(eq(q.organizationId, ctx.organizationId), inArray(q.establishmentId, ids), gte(q.issuedOn, period.from), lte(q.issuedOn, period.to))).orderBy(asc(q.issuedOn));
+    head = ["Numéro", "Date", "Établissement", "Client", "Société", "Objet", "Date de l'événement", "Personnes", "HT", "TVA", "TTC", "Acompte", "Acompte reçu le", "Statut"];
+      rows = data.map((r) => [r.number, frDate(r.issuedOn), est.get(r.establishmentId) ?? "", r.clientName, r.clientCompany, r.title, frDate(r.eventDate), r.guests, csvAmount(r.totalHt), csvAmount(r.totalVat), csvAmount(r.totalTtc), csvAmount(r.depositAmount), frDate(r.depositReceivedOn), quoteStatusLabel(r.status)]);
   }
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.export", entityType: "report", after: { code, period, establishments: ids.length } });
-  return { fileName, body };
+  return { base, label: def.label, head, rows };
 }
 
 /* ───────── Envoi automatique ───────── */
