@@ -67,7 +67,7 @@ export default async function AdminPage() {
         {members && (
           <Card className="xl:col-span-2" data-members>
             <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">Membres ({members.length})</CardTitle>
-            <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} />
+            <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}
         {members && mfa && (

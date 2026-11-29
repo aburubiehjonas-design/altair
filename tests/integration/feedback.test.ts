@@ -79,6 +79,8 @@ describe("Boîte à idées", () => {
     expect(await toggleVote(A.ctx, ideaId)).toEqual({ voted: true });
     expect(await toggleVote(A.ctx, ideaId)).toEqual({ voted: false });
     await toggleVote(A.ctx, ideaId);
+    const votes = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, ideaId), eq(schema.auditLog.action, "feedback.vote")));
+    expect(votes.map((v) => v.after)).toEqual([{ voted: true }, { voted: false }, { voted: true }]);
     const list = await listFeedback(staff, { kind: "idee" });
     expect(list[0]).toMatchObject({ id: ideaId, votes: 2, myVote: true });
     expect((await listFeedback(staff, { mine: true })).map((x) => x.id)).toEqual([ideaId]);
@@ -100,6 +102,23 @@ describe("Boîte à idées", () => {
     expect(await unreadNotificationCount(cook)).toBe(before + 1);
     await expect(toggleVote(cook, dupId)).rejects.toThrow("regroupée");
     await expect(mergeFeedback(A.ctx, ideaId, 1)).rejects.toThrow("elle-même");
+    // Un problème reste privé : ni regroupé dans une idée, ni receveur d'une idée.
+    const bugNumber = (await getFeedback(A.ctx, bugId)).item.number;
+    await expect(mergeFeedback(A.ctx, bugId, 1)).rejects.toThrow("Un problème ne se regroupe pas");
+    await expect(mergeFeedback(A.ctx, ideaId, bugNumber)).rejects.toThrow("Un problème ne se regroupe pas");
+    expect((await getFeedback(staff, ideaId)).thread.some((c) => c.body?.includes("frigo 2"))).toBe(false);
+    expect(await getFeedback(staff, dupId)).toMatchObject({ isMerged: true, mergedInto: { id: ideaId } });
+    expect((await getFeedback(staff, ideaId)).isMerged).toBe(false);
+  });
+
+  it("données anciennes : une idée regroupée dans un problème privé reste fermée sans en dévoiler le titre", async () => {
+    const legacy = (await submitFeedback(staff, { kind: "idee", title: "Ancienne idée regroupée" }, null)).id;
+    await db.update(schema.feedbackItems).set({ mergedIntoId: bugId }).where(eq(schema.feedbackItems.id, legacy));
+    const seen = await getFeedback(staff, legacy);
+    expect(seen).toMatchObject({ isMerged: true, mergedInto: null });
+    expect(JSON.stringify(seen)).not.toContain("frigo 2");
+    await expect(toggleVote(staff, legacy)).rejects.toThrow("regroupée");
+    expect((await getFeedback(A.ctx, legacy)).mergedInto).toMatchObject({ id: bugId });
   });
 
   it("prévient l'auteur et les votants à chaque statut, et crédite l'idée livrée dans les Nouveautés", async () => {

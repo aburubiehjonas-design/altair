@@ -55,10 +55,18 @@ describe("commercial", () => {
     const g = await getLead(A.ctx, l.id, TODAY);
     expect(g.lead.stage).toBe("gagne");
     expect(g.lead.closedAt).not.toBeNull();
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, l.id));
+    expect(audit.filter((a) => a.action === "lead.stage").map((a) => a.after)).toEqual(expect.arrayContaining([{ stage: "devis", via: `quote:${q.id}` }, { stage: "gagne", via: `quote:${q.id}` }]));
     expect(g.quotes).toHaveLength(1);
     const all = await listLeads(A.ctx, { selection: est, filter: "tous" }, TODAY);
     expect(all.stats.wonTtc).toBe("1500.00");
     await expect(attachQuote(B.ctx, l.id, q.id)).rejects.toThrow(LeadError);
+  });
+
+  it("recherche : % et _ sont cherchés tels quels", async () => {
+    await createLead(A.ctx, { ...lead(), title: "Remise 100% groupe" });
+    expect((await listLeads(A.ctx, { selection: est, filter: "tous", q: "%" }, TODAY)).leads.map((x) => x.title)).toEqual(["Remise 100% groupe"]);
+    expect((await listLeads(A.ctx, { selection: est, filter: "tous", q: "S_minaire" }, TODAY)).leads).toHaveLength(0);
   });
 
   it("perdue : raison obligatoire ; modification journalisée", async () => {

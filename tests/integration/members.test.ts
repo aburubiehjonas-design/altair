@@ -5,7 +5,9 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { acceptInvite } from "@/lib/services/employee-space";
 import { loadAccessContext } from "@/lib/services/access";
-import { inviteMember, listMembers, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { inviteMember, listMembers, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { completePasswordReset, createResetToken, resetInfo } from "@/lib/services/password-reset";
+import type { DB } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -72,5 +74,66 @@ describe("membres de l'organisation", () => {
     expect(await loadAccessContext(compta.userId, A.org.id)).toBeNull();
     const audit = await db.select({ action: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.org.id));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["member.invite", "member.update", "member.reinvite", "member.remove"]));
+  });
+
+  it("administrateur limité à un établissement : ni « tous les établissements », ni membre hors de son périmètre", async () => {
+    const r = await inviteMember(A.ctx, { name: "Carole", email: "carole@test.local", role: "admin", allEstablishments: false, establishmentIds: [est1] });
+    const carole = (await loadAccessContext((await acceptInvite(r.token!, "UnTresBonMotDePasse-42", META)).userId, A.org.id))!;
+    expect(carole.establishmentIds).toEqual([est1]);
+    await expect(inviteMember(carole, { name: "Complice", email: "complice@test.local", role: "director", allEstablishments: true })).rejects.toThrow(/périmètre/);
+    await expect(inviteMember(carole, { name: "Complice", email: "complice@test.local", role: "director", allEstablishments: false, establishmentIds: [est2] })).rejects.toThrow(PermissionDeniedError);
+    const ok = await inviteMember(carole, { name: "Chef", email: "chef-e1@test.local", role: "chef", allEstablishments: false, establishmentIds: [est1] });
+    expect(ok.token).toBeTruthy();
+    const list = await listMembers(A.ctx);
+    const paul = list.find((m) => m.email === "gerant@test.local")!; // directeur sur les deux établissements
+    await expect(updateMember(carole, paul.id, { role: "manager", allEstablishments: false, establishmentIds: [est1] })).rejects.toThrow(/hors de votre périmètre/);
+    await expect(removeMember(carole, paul.id)).rejects.toThrow(/hors de votre périmètre/);
+    const chef = list.find((m) => m.email === "chef-e1@test.local")!;
+    // La liste vue par Carole ne propose pas de modifier un membre hors de son périmètre (même règle que le service).
+    const seen = await listMembers(carole);
+    expect(seen.find((m) => m.email === "gerant@test.local")!.editable).toBe(false);
+    expect(seen.find((m) => m.email === "chef-e1@test.local")!.editable).toBe(true);
+    expect((await listMembers(A.ctx)).find((m) => m.email === "gerant@test.local")!.editable).toBe(true);
+    await expect(updateMember(carole, chef.id, { role: "chef", allEstablishments: true })).rejects.toThrow(/périmètre/);
+    await updateMember(carole, chef.id, { role: "manager", allEstablishments: false, establishmentIds: [est1] });
+  });
+
+  it("comptes partagés entre organisations : aucun lien de mot de passe remis par l'autre organisation", async () => {
+    // Bob, invité par A, n'a pas encore cliqué ; B l'ajoute : pas de lien pour B.
+    const ra = await inviteMember(A.ctx, { name: "Bob", email: "bob@test.local", role: "director", allEstablishments: true });
+    const rb = await inviteMember(B.ctx, { name: "Bob", email: "bob@test.local", role: "viewer", allEstablishments: true });
+    expect(rb.token).toBeNull();
+    expect(rb.reason).toBe("shared_pending");
+    const bobB = (await listMembers(B.ctx)).find((m) => m.email === "bob@test.local")!;
+    expect(bobB.shared).toBe(true);
+    expect((await listMembers(A.ctx)).find((m) => m.email === "bob@test.local")!.shared).toBe(true);
+    await expect(resendInvite(B.ctx, bobB.id)).rejects.toThrow(/autre organisation/);
+    // Jamais connecté mais partagé : le message renvoie vers « mot de passe oublié », pas vers un lien d'invitation (refusé lui aussi).
+    await expect(memberResetLink(B.ctx, bobB.id)).rejects.toThrow(/autre organisation/);
+    // Le compte est désormais partagé : le lien de A ne fixe plus le mot de passe non plus (sinon A prendrait la main sur l'accès à B).
+    await expect(acceptInvite(ra.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/mot de passe oublié/);
+    // Bob s'est connecté (via « mot de passe oublié ») : B ne peut pas obtenir de lien de nouveau mot de passe pour lui.
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, bobB.userId));
+    await expect(memberResetLink(B.ctx, bobB.id)).rejects.toThrow(/autre organisation/);
+    // Lien remis par l'administrateur de A avant que Bob ne rejoigne B : il ne vaut plus une fois le compte partagé.
+    const dan = await inviteMember(A.ctx, { name: "Dan", email: "dan@test.local", role: "viewer", allEstablishments: true });
+    const danId = (await acceptInvite(dan.token!, "UnTresBonMotDePasse-42", META)).userId;
+    const danA = (await listMembers(A.ctx)).find((m) => m.email === "dan@test.local")!;
+    expect(danA.shared).toBe(false);
+    const link = await memberResetLink(A.ctx, danA.id);
+    // Dan s'est déjà connecté : il garde son mot de passe (pas un compte partagé en attente).
+    expect((await inviteMember(B.ctx, { name: "Dan", email: "dan@test.local", role: "viewer", allEstablishments: true })).reason).toBe("existing");
+    expect(await resetInfo(link.token)).toBeNull();
+    await expect(completePasswordReset(link.token, "PrisDeContrôle-2026", META)).rejects.toThrow(/plus valable/);
+    // Un lien demandé par la personne elle-même (mot de passe oublié) reste utilisable.
+    const own = await db.transaction((tx) => createResetToken(tx as unknown as DB, A.org.id, danId, danId, 3_600_000));
+    expect(await resetInfo(own.token)).not.toBeNull();
+  });
+
+  it("invitation créée par une organisation, compte ajouté ensuite à une autre : le lien ne fixe plus le mot de passe", async () => {
+    const rb = await inviteMember(B.ctx, { name: "Eve", email: "eve@test.local", role: "viewer", allEstablishments: true });
+    const ra = await inviteMember(A.ctx, { name: "Eve", email: "eve@test.local", role: "director", allEstablishments: true });
+    expect(ra.token).toBeNull();
+    await expect(acceptInvite(rb.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/mot de passe oublié/);
   });
 });

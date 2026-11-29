@@ -7,7 +7,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR, DATA_STATUS_LABEL, type Figure, type Period } from "@/lib/finance";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { bankCategoryLabel } from "@/lib/bank/rules";
@@ -22,6 +22,8 @@ import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
 import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
+import { loadAccessContext } from "./access";
+import { todayParis } from "@/lib/web/scope";
 
 export class ReportError extends Error {}
 
@@ -73,7 +75,8 @@ export async function managementReport(ctx: AccessContext, selection: string | "
     const q = schema.quotes;
     const rows = await dbx.select({ status: q.status, ttc: q.totalTtc, acceptedAt: q.acceptedAt, sentAt: q.sentAt }).from(q)
       .where(and(eq(q.organizationId, ctx.organizationId), inArray(q.establishmentId, ids)));
-    const inP = (d: Date | null) => !!d && d.toISOString().slice(0, 10) >= period.from && d.toISOString().slice(0, 10) <= period.to;
+    // Les périodes sont des dates calendaires de Paris : un devis envoyé le 1er à 00 h 30 (heure de Paris) appartient au 1er.
+    const inP = (d: Date | null) => { if (!d) return false; const day = todayParis(d); return day >= period.from && day <= period.to; };
     const sent = rows.filter((r) => inP(r.sentAt)), accepted = rows.filter((r) => r.status === "accepte" && inP(r.acceptedAt));
     if (sent.length || accepted.length) sections.push({ title: "Devis", lines: [
       { label: "Devis envoyés", value: `${sent.length} · ${eur(Money.sum(sent.map((r) => Money.of(r.ttc))).toFixed())} TTC` },
@@ -219,23 +222,26 @@ function reportMail(r: ManagementReport, link: string | null, sender: string) {
 
 /**
  * Envoie les rapports programmés dont la période est échue et pas encore envoyée (appelé toutes les heures par le planificateur).
- * Le rapport est établi avec les droits de la personne qui a programmé l'envoi ; une personne sans accès ne reçoit rien.
+ * Le rapport est établi avec les droits de la personne qui a programmé l'envoi (rôle et établissements autorisés,
+ * relus à chaque envoi) ; si elle a quitté l'organisation, est désactivée ou n'a plus le droit de programmer, rien n'est envoyé.
  */
 export async function runDueSchedules(today: string, appUrl: string | null, dbx: DB = defaultDb): Promise<{ sent: number; skipped: number }> {
   let sent = 0, skipped = 0;
-  const due = await dbx.select({ s: schema.reportSchedules, role: schema.memberships.role, isDemo: schema.organizations.isDemo }).from(schema.reportSchedules)
-    .innerJoin(schema.memberships, and(eq(schema.memberships.userId, schema.reportSchedules.createdBy), eq(schema.memberships.organizationId, schema.reportSchedules.organizationId)))
+  const due = await dbx.select({ s: schema.reportSchedules, disabledAt: schema.users.disabledAt, isDemo: schema.organizations.isDemo }).from(schema.reportSchedules)
+    .innerJoin(schema.users, eq(schema.users.id, schema.reportSchedules.createdBy))
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.reportSchedules.organizationId))
     .where(eq(schema.reportSchedules.active, true));
   const orgs = new Set<string>();
-  for (const { s, role, isDemo } of due) {
+  for (const { s, disabledAt, isDemo } of due) {
     const period = duePeriod(s.frequency, today);
     if (s.lastPeriodFrom && s.lastPeriodFrom >= period.from) continue;
-    if (isDemo) { skipped++; continue; }
+    if (isDemo || disabledAt) { skipped++; continue; }
     const cfg = await activeMailConfig(s.organizationId, dbx);
     if (!cfg) { skipped++; continue; }
     try {
-      const ctx: AccessContext = { userId: s.createdBy, organizationId: s.organizationId, role: role as Role, establishmentIds: null };
+      // Droits réels de la personne (dont la restriction à certains établissements), jamais « tous les établissements » par défaut.
+      const ctx = await loadAccessContext(s.createdBy, s.organizationId, dbx);
+      if (!ctx || !hasPermission(ctx.role, "reports.manage")) { skipped++; continue; }
       const r = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
       const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}) });
       await dbx.transaction(async (tx) => {

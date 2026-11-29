@@ -31,7 +31,8 @@ export type CreditReason = (typeof CREDIT_REASONS)[number]["code"];
 export const creditReasonLabel = (code: string) => CREDIT_REASONS.find((r) => r.code === code)?.label ?? code;
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const today = () => parisDate(new Date());
 const num = (label: string, scale: number) => z.string().trim().transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
   .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`)
   .refine((v) => !/^\d{1,13}(\.\d+)?$/.test(v) || new D(v).gt(0), `${label} : doit être supérieur à 0`);
@@ -72,6 +73,7 @@ async function loadRequest(ctx: AccessContext, id: string, dbx: DB) {
   await requireEstablishment(ctx, r.establishmentId, dbx);
   return r;
 }
+const CHANGED_MEANWHILE = "La demande d'avoir vient d'être modifiée (envoyée, soldée ou annulée) : rechargez la page.";
 async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: CreditStatus[]) {
   const r = await loadRequest(ctx, id, dbx);
   if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
@@ -159,7 +161,10 @@ export async function markCreditRequestSent(ctx: AccessContext, id: string, dbx:
   assertPermission(ctx, "purchases.manage");
   await mustLoad(ctx, id, dbx, ["open"]);
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.creditRequests).set({ status: "sent", sentAt: new Date(), updatedAt: new Date() }).where(eq(schema.creditRequests.id, id));
+    const sent = await tx.update(schema.creditRequests).set({ status: "sent", sentAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(schema.creditRequests.id, id), eq(schema.creditRequests.organizationId, ctx.organizationId), eq(schema.creditRequests.status, "open")))
+      .returning({ id: schema.creditRequests.id });
+    if (!sent.length) throw new CreditRequestError(CHANGED_MEANWHILE);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.send", entityType: "credit_request", entityId: id, before: { status: "open" }, after: { status: "sent" } });
   });
 }
@@ -171,7 +176,11 @@ export async function closeCreditRequest(ctx: AccessContext, id: string, outcome
   const why = reason.trim();
   if (why.length < 3) throw new CreditRequestError(outcome === "refused" ? "Indiquez la réponse du fournisseur." : "Indiquez le motif de l'annulation.");
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.creditRequests).set({ status: outcome, closedAt: new Date(), closedBy: ctx.userId, closeReason: why.slice(0, 300), updatedAt: new Date() }).where(eq(schema.creditRequests.id, id));
+    // Statut revérifié dans l'UPDATE : un avoir a pu solder la demande depuis le contrôle ci-dessus.
+    const [closed] = await tx.update(schema.creditRequests).set({ status: outcome, closedAt: new Date(), closedBy: ctx.userId, closeReason: why.slice(0, 300), updatedAt: new Date() })
+      .where(and(eq(schema.creditRequests.id, id), eq(schema.creditRequests.organizationId, ctx.organizationId), inArray(schema.creditRequests.status, ["open", "sent"])))
+      .returning({ id: schema.creditRequests.id });
+    if (!closed) throw new CreditRequestError(CHANGED_MEANWHILE);
     if (outcome === "cancelled") {
       // Demande abandonnée : la marchandise retirée du stock y revient.
       const losses = await tx.update(schema.stockLosses).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: `Demande d'avoir ${r.number} annulée` })
@@ -196,8 +205,9 @@ export async function listCreditRequests(ctx: AccessContext, establishmentIds: s
       opts.supplierId && isUuid(opts.supplierId) ? eq(schema.creditRequests.supplierId, opts.supplierId) : undefined,
     ))
     .orderBy(sql`case ${schema.creditRequests.status} when 'open' then 0 when 'sent' then 1 else 2 end`, desc(schema.creditRequests.requestDate), desc(schema.creditRequests.createdAt));
+  // Écart entre deux dates calendaires de Paris (la date d'envoi aussi, pas sa date UTC).
   const t = Date.parse(today());
-  return rows.map((r) => ({ ...r, waitingDays: r.req.status === "sent" && r.req.sentAt ? Math.max(0, Math.floor((t - Date.parse(r.req.sentAt.toISOString().slice(0, 10))) / 86_400_000)) : null }));
+  return rows.map((r) => ({ ...r, waitingDays: r.req.status === "sent" && r.req.sentAt ? Math.max(0, Math.round((t - Date.parse(parisDate(r.req.sentAt))) / 86_400_000)) : null }));
 }
 
 /** Montant HT des demandes non soldées (à envoyer ou envoyées). */

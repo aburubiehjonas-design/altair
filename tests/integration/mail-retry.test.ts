@@ -73,4 +73,35 @@ describe("renvoi des e-mails en échec", () => {
     expect((await row(ok!.id)).status).toBe("envoye");
     expect((await row(code!.id)).status).toBe("echec");
   });
+
+  it("envois simultanés : un e-mail en cours d'envoi n'est pas repris par une autre passe", async () => {
+    await enqueueMail(db, A.org.id, { kind: "planning", to: "verrou@test.local", subject: "Planning", text: "t" });
+    const id = (await lastOf("verrou@test.local")).id;
+    // Une autre passe tient l'e-mail (verrou de ligne) : celle-ci le laisse.
+    let locked!: () => void, release!: () => void;
+    const isLocked = new Promise<void>((r) => { locked = r; });
+    const held = db.transaction(async (tx) => {
+      await tx.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, id)).for("update");
+      locked();
+      await new Promise<void>((r) => { release = r; });
+    });
+    await isLocked;
+    expect(await deliverOutbox(A.org.id, db, at(0))).toEqual({ sent: 0, failed: 0 });
+    release();
+    await held;
+    expect(await row(id)).toMatchObject({ status: "en_attente", attempts: 0 });
+
+    // Un e-mail réservé par une passe (prochain essai repoussé) n'est pas repris par la suivante tant que la réservation court.
+    await db.update(schema.emailOutbox).set({ nextAttemptAt: at(60) }).where(eq(schema.emailOutbox.id, id));
+    expect(await deliverAllPending(db, at(1))).toEqual({ sent: 0, failed: 0 });
+    // Réservation expirée (serveur arrêté en plein envoi) : l'e-mail repart.
+    expect(await deliverOutbox(A.org.id, db, at(61))).toEqual({ sent: 1, failed: 0 });
+
+    // Plusieurs passes lancées en même temps : chaque e-mail part une seule fois.
+    for (let i = 0; i < 12; i++) await enqueueMail(db, A.org.id, { kind: "campagne", to: `client${i}@test.local`, subject: "Offre", text: "t" });
+    const runs = await Promise.all([1, 2, 3, 4].map(() => deliverOutbox(A.org.id, db, at(62))));
+    expect(runs.reduce((n, r) => n + r.sent, 0)).toBe(12);
+    const rows = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "campagne")));
+    expect(rows.every((r) => r.status === "envoye" && r.attempts === 1)).toBe(true);
+  });
 });

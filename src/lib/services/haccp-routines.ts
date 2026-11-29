@@ -208,7 +208,7 @@ export async function recordCleaning(ctx: AccessContext, input: { establishmentI
   });
 }
 
-export async function listCleaningRecords(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+export async function listCleaningRecords(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb, limit = 5000) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
@@ -220,7 +220,7 @@ export async function listCleaningRecords(ctx: AccessContext, establishmentIds: 
     .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
     .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds), sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
-    .orderBy(desc(r.doneAt)).limit(5000);
+    .orderBy(desc(r.doneAt)).limit(limit);
 }
 
 export const cancelCleaningRecord = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.cleaningRecords, "cleaning_record", id, reason, dbx);
@@ -323,7 +323,7 @@ export async function submitChecklist(ctx: AccessContext, input: z.input<typeof 
   });
 }
 
-export async function listChecklistRuns(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+export async function listChecklistRuns(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb, limit = 2000) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
@@ -332,7 +332,7 @@ export async function listChecklistRuns(ctx: AccessContext, establishmentIds: st
     .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
     .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds), sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
-    .orderBy(desc(r.doneAt)).limit(2000);
+    .orderBy(desc(r.doneAt)).limit(limit);
 }
 
 export const cancelChecklistRun = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.checklistRuns, "checklist_run", id, reason, dbx);
@@ -380,7 +380,7 @@ export async function recordOilCheck(ctx: AccessContext, input: z.input<typeof o
   });
 }
 
-export async function listOilChecks(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+export async function listOilChecks(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb, limit = 5000) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
@@ -390,7 +390,7 @@ export async function listOilChecks(ctx: AccessContext, establishmentIds: string
     .innerJoin(schema.establishments, eq(schema.establishments.id, o.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, o.recordedBy))
     .where(and(eq(o.organizationId, ctx.organizationId), inArray(o.establishmentId, establishmentIds), sql`${dayOf(o.checkedAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
-    .orderBy(desc(o.checkedAt)).limit(5000);
+    .orderBy(desc(o.checkedAt)).limit(limit);
 }
 
 export const cancelOilCheck = (ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) => cancelRow(ctx, schema.oilChecks, "oil_check", id, reason, dbx);

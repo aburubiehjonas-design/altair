@@ -4,7 +4,7 @@
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -133,18 +133,30 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  const [pin] = await dbx.select().from(schema.clockPins).where(eq(schema.clockPins.employeeId, e.id));
-  if (!pin) throw new ClockError("Pas de code PIN : demandez-le à votre responsable.");
-  if (pin.lockedUntil && pin.lockedUntil > now) throw new ClockError(`Trop d'erreurs : réessayez dans ${Math.max(1, Math.ceil((pin.lockedUntil.getTime() - now.getTime()) / 60000))} min ou voyez votre responsable.`);
-  if (!(await verifyPassword(pin.pinHash, v.pin.trim()))) {
-    const failed = pin.failedAttempts + 1;
-    const lock = failed >= PIN_MAX_FAILURES;
-    await dbx.update(schema.clockPins).set({ failedAttempts: lock ? 0 : failed, lockedUntil: lock ? new Date(now.getTime() + PIN_LOCK_MINUTES * 60000) : pin.lockedUntil })
-      .where(eq(schema.clockPins.employeeId, e.id));
-    if (lock) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_locked", entityType: "employee", entityId: e.id });
-    throw new ClockError(lock ? `Code incorrect. Pointage bloqué ${PIN_LOCK_MINUTES} minutes.` : "Code incorrect.");
+  const t = schema.clockPins;
+  const lockedMessage = (until: Date) => `Trop d'erreurs : réessayez dans ${Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60000))} min ou voyez votre responsable.`;
+  // L'essai est réservé (compté) de façon atomique AVANT la vérification du code : des appuis simultanés
+  // ne peuvent pas tous lire le même compteur, et le 5e essai pose le blocage avant même la vérification.
+  const lockUntil = new Date(now.getTime() + PIN_LOCK_MINUTES * 60000);
+  const reachesLimit = sql`${t.failedAttempts} + 1 >= ${PIN_MAX_FAILURES}`;
+  const [pin] = await dbx.update(t).set({
+    failedAttempts: sql`CASE WHEN ${reachesLimit} THEN 0 ELSE ${t.failedAttempts} + 1 END`,
+    lockedUntil: sql`CASE WHEN ${reachesLimit} THEN ${lockUntil.toISOString()}::timestamptz ELSE ${t.lockedUntil} END`,
+  }).where(and(eq(t.employeeId, e.id), eq(t.organizationId, ctx.organizationId), or(isNull(t.lockedUntil), lte(t.lockedUntil, now))))
+    .returning({ pinHash: t.pinHash, lockedUntil: t.lockedUntil });
+  if (!pin) {
+    const [cur] = await dbx.select({ lockedUntil: t.lockedUntil }).from(t).where(and(eq(t.employeeId, e.id), eq(t.organizationId, ctx.organizationId)));
+    if (!cur) throw new ClockError("Pas de code PIN : demandez-le à votre responsable.");
+    throw new ClockError(lockedMessage(cur.lockedUntil && cur.lockedUntil > now ? cur.lockedUntil : lockUntil));
   }
-  return record(ctx, e, v.establishmentId, v.kind, now, dbx, pin.failedAttempts > 0);
+  const lockedNow = !!pin.lockedUntil && pin.lockedUntil > now;
+  if (!(await verifyPassword(pin.pinHash, v.pin.trim()))) {
+    if (lockedNow) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_locked", entityType: "employee", entityId: e.id });
+    throw new ClockError(lockedNow ? `Code incorrect. Pointage bloqué ${PIN_LOCK_MINUTES} minutes.` : "Code incorrect.");
+  }
+  // Bon code : le compteur repart de zéro (et un blocage posé par cet essai même est levé).
+  await dbx.update(t).set({ failedAttempts: 0, lockedUntil: null }).where(and(eq(t.employeeId, e.id), eq(t.organizationId, ctx.organizationId)));
+  return record(ctx, e, v.establishmentId, v.kind, now, dbx);
 }
 
 /* ───────────── Pointage par QR code (téléphone du salarié) ───────────── */

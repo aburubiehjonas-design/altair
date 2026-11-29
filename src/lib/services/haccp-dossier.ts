@@ -19,6 +19,8 @@ import { listProductTemperatures, listTraces } from "./haccp-trace";
 import { requireEstablishment } from "./scope";
 
 const MAX_DAYS = 366;
+/** Plafond par rubrique : au-delà, le dossier est refusé (jamais tronqué en silence) et la période doit être découpée. */
+export const DOSSIER_MAX_ROWS = 20_000;
 const t = (v: string | null | undefined) => (v ? formatTemperature(v) : "-");
 const cancelled = (c: { cancelledAt: Date | string | null; cancelReason: string | null }) => (c.cancelledAt ? ` [ANNULÉ : ${c.cancelReason ?? ""}]` : "");
 const ok = (b: boolean | null) => (b === null ? "-" : b ? "Conforme" : "NON CONFORME");
@@ -31,7 +33,7 @@ export function dossierPeriodError(p: Period): string | null {
   return null;
 }
 
-export async function haccpDossier(ctx: AccessContext, establishmentId: string, period: Period, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function haccpDossier(ctx: AccessContext, establishmentId: string, period: Period, now: Date = new Date(), dbx: DB = defaultDb, maxRows: number = DOSSIER_MAX_ROWS) {
   assertPermission(ctx, "haccp.view");
   const err = dossierPeriodError(period);
   if (err) throw new HaccpError(err);
@@ -41,11 +43,16 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
   if (!est) throw new HaccpError("Établissement introuvable.");
   const ids = [establishmentId];
+  // Une ligne de plus que le plafond : permet de détecter une liste incomplète au lieu de la présenter comme le total.
+  const limit = maxRows + 1;
   const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps] = await Promise.all([
-    listEquipment(ctx, ids, { includeArchived: true }, dbx), listReadings(ctx, ids, period, {}, dbx), listReceptionControls(ctx, ids, period, dbx),
-    listCleaningRecords(ctx, ids, period, dbx), listChecklistRuns(ctx, ids, period, dbx), listOilChecks(ctx, ids, period, dbx),
-    listTraces(ctx, ids, period, {}, dbx), listProductTemperatures(ctx, ids, period, {}, dbx),
+    listEquipment(ctx, ids, { includeArchived: true }, dbx), listReadings(ctx, ids, period, { limit }, dbx), listReceptionControls(ctx, ids, period, dbx, limit),
+    listCleaningRecords(ctx, ids, period, dbx, limit), listChecklistRuns(ctx, ids, period, dbx, limit), listOilChecks(ctx, ids, period, dbx, limit),
+    listTraces(ctx, ids, period, { limit }, dbx), listProductTemperatures(ctx, ids, period, { limit }, dbx),
   ]);
+  const tooMany = [["relevés de température", readings], ["contrôles à réception", receptions], ["nettoyage", cleaning], ["check-lists", checklists],
+    ["huiles de friture", oils], ["traçabilité", traces], ["températures produit", productTemps]].filter(([, rows]) => (rows as unknown[]).length > maxRows).map(([label]) => label as string);
+  if (tooMany.length) throw new HaccpError(`Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`);
   const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
   const asc = <T>(rows: T[]) => [...rows].reverse();
   const nc = (rows: { conform: boolean | null; cancelledAt: unknown }[]) => rows.filter((r) => r.conform === false && !r.cancelledAt).length;

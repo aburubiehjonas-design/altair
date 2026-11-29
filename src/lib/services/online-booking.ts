@@ -72,9 +72,15 @@ async function loadPublic(token: string, dbx: DB) {
     .where(eq(t.onlineToken, token)).limit(1);
   if (!r || !r.s.onlineEnabled || !r.s.onlineBy) return null;
   // Le compte qui a ouvert la page doit toujours pouvoir prendre des réservations, sinon la page se ferme d'elle-même.
-  const [m] = await dbx.select({ role: schema.memberships.role }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+  const [m] = await dbx.select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.userId, r.s.onlineBy), eq(schema.memberships.organizationId, r.s.organizationId), sql`${schema.users.disabledAt} is null`));
   if (!m || !hasPermission(m.role, "reservations.manage")) return null;
+  // …et avoir encore accès à cet établissement (périmètre restreint retiré ou modifié depuis : la page se ferme).
+  if (!m.all) {
+    const [scoped] = await dbx.select({ id: schema.membershipEstablishments.membershipId }).from(schema.membershipEstablishments)
+      .where(and(eq(schema.membershipEstablishments.membershipId, m.id), eq(schema.membershipEstablishments.establishmentId, r.s.establishmentId)));
+    if (!scoped) return null;
+  }
   const ctx: AccessContext = { userId: r.s.onlineBy, organizationId: r.s.organizationId, role: m.role, establishmentIds: [r.s.establishmentId] };
   return { s: r.s, e: r.e, ctx };
 }

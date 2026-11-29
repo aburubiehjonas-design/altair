@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { cancelInvoice, createInvoice, createSupplier } from "@/lib/services/purchases";
-import { createInventory, getRecipe, saveInventoryCounts, saveRecipe, validateInventory } from "@/lib/services/stock";
+import { createInventory, getRecipe, lastPrices, saveInventoryCounts, saveRecipe, validateInventory } from "@/lib/services/stock";
+import { createOrder, saveOrderDraft } from "@/lib/services/orders";
 import {
   cancelLoss, createProduct, getProduct, listLosses, productMovements, productVocabulary, recordLoss, saveStockSettings, setProductArchived, stockLevels, updateProduct,
 } from "@/lib/services/products";
@@ -110,5 +111,62 @@ describe("Stock en continu", () => {
     await expect(recordLoss(B.ctx, { establishmentId: est, itemId: farine, lossDate: "2026-11-10", quantity: "1", unit: "kg", reason: "casse" })).rejects.toThrow();
     await setProductArchived(A.ctx, creme, true);
     expect((await stockLevels(A.ctx, est)).map((r) => r.item.id)).not.toContain(creme);
+  });
+});
+
+describe("Unité figée et prix catalogue datés", () => {
+  it("fige l'unité d'un produit seulement commandé, ou doté de seuils de stock ou d'un historique de prix", async () => {
+    const commande = (await createProduct(A.ctx, { name: "Beurre commandé", unit: "kg", category: "food" })).id;
+    const po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).id;
+    await saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [{ itemId: commande, amount: "5", unitPriceHt: "8.00" }] });
+    await expect(updateProduct(A.ctx, commande, { name: "Beurre commandé", unit: "g", category: "food" })).rejects.toThrow(/ne peut plus changer/);
+    expect((await getProduct(A.ctx, commande))?.used).toBe(true);
+
+    const seuil = (await createProduct(A.ctx, { name: "Sel seuil", unit: "kg", category: "food" })).id;
+    await saveStockSettings(A.ctx, est, [{ itemId: seuil, minStock: "", targetStock: "" }]); // seuils vides : pas d'usage
+    await updateProduct(A.ctx, seuil, { name: "Sel seuil", unit: "g", category: "food" });
+    await saveStockSettings(A.ctx, est, [{ itemId: seuil, minStock: "500", targetStock: "" }]);
+    await expect(updateProduct(A.ctx, seuil, { name: "Sel seuil", unit: "kg", category: "food" })).rejects.toThrow(/ne peut plus changer/);
+
+    const prix = (await createProduct(A.ctx, { name: "Poivre prix", unit: "kg", category: "food", catalogPriceHt: "20" })).id;
+    await updateProduct(A.ctx, prix, { name: "Poivre prix", unit: "kg", category: "food", catalogPriceHt: "22" }); // historique en €/kg
+    await expect(updateProduct(A.ctx, prix, { name: "Poivre prix", unit: "g", category: "food", catalogPriceHt: "0,022" })).rejects.toThrow(/ne peut plus changer/);
+  });
+
+  it("valorise à une date passée au prix catalogue alors en vigueur, d'après l'historique", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Catalogue SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Catalogue Nantes" })).id;
+    const huile = (await createProduct(A.ctx, { name: "Huile catalogue", unit: "L", category: "food", catalogPriceHt: "10" })).id;
+    // Produit créé et tarifé le 5 janvier, prix changé ensuite (aujourd'hui) à 12.
+    await db.update(schema.purchaseItems).set({ catalogPriceDate: "2026-01-05", createdAt: new Date("2026-01-05T09:00:00Z") }).where(eq(schema.purchaseItems.id, huile));
+    await updateProduct(A.ctx, huile, { name: "Huile catalogue", unit: "L", category: "food", catalogPriceHt: "12" });
+    expect((await lastPrices(A.ctx, [e], null, [huile])).get(huile)?.price).toBe("12.000000");
+    expect((await lastPrices(A.ctx, [e], "2026-02-28", [huile])).get(huile)?.price).toBe("10.000000");
+    expect(await lastPrices(A.ctx, [e], "2025-12-31", [huile])).toEqual(new Map()); // avant la création du produit : inconnu
+    const inv = (await createInventory(A.ctx, { establishmentId: e, countDate: "2026-02-28" })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: huile, quantity: "3" }]);
+    expect((await validateInventory(A.ctx, inv)).toFixed()).toBe("30.00");
+
+    // Mercuriale importée : le prix daté au plus tard à la date l'emporte, même si la fiche porte un prix futur.
+    const vinaigre = (await createProduct(A.ctx, { name: "Vinaigre catalogue", unit: "L", category: "food" })).id;
+    await db.update(schema.purchaseItems).set({ catalogPriceHt: "4", catalogPriceDate: "2099-01-01" }).where(eq(schema.purchaseItems.id, vinaigre));
+    await db.insert(schema.catalogPriceChanges).values([
+      { organizationId: A.ctx.organizationId, itemId: vinaigre, supplierId: sup, oldPriceHt: null, newPriceHt: "3", effectiveDate: "2026-02-01", source: "import", createdBy: A.ctx.userId },
+      { organizationId: A.ctx.organizationId, itemId: vinaigre, supplierId: sup, oldPriceHt: "3", newPriceHt: "4", effectiveDate: "2099-01-01", source: "import", createdBy: A.ctx.userId },
+    ]);
+    const p = (await lastPrices(A.ctx, [e], "2026-03-01", [vinaigre])).get(vinaigre);
+    expect([p?.price, p?.date, p?.source]).toEqual(["3.000000", "2026-02-01", "catalogue"]);
+    expect(await lastPrices(A.ctx, [e], "2026-01-15", [vinaigre])).toEqual(new Map()); // ancien prix d'un import : non repris
+    expect(await lastPrices(B.ctx, [e], "2026-03-01", [vinaigre])).toEqual(new Map());
+
+    // Mercuriale à effet futur (14 au 15 décembre) saisie le 20 novembre, puis prix changé à la main (15) le 29 novembre :
+    // l'ancien prix du changement manuel (14) n'a jamais été en vigueur le 1er novembre, il n'est donc pas repris.
+    const sel = (await createProduct(A.ctx, { name: "Sel catalogue", unit: "kg", category: "food", catalogPriceHt: "10" })).id;
+    await db.update(schema.purchaseItems).set({ catalogPriceHt: "14", catalogPriceDate: "2026-12-15", createdAt: new Date("2026-01-05T09:00:00Z") }).where(eq(schema.purchaseItems.id, sel));
+    await db.insert(schema.catalogPriceChanges).values({ organizationId: A.ctx.organizationId, itemId: sel, supplierId: sup, oldPriceHt: "10", newPriceHt: "14", effectiveDate: "2026-12-15", source: "import", createdBy: A.ctx.userId, createdAt: new Date("2026-11-20T09:00:00Z") });
+    await db.insert(schema.catalogPriceChanges).values({ organizationId: A.ctx.organizationId, itemId: sel, supplierId: null, oldPriceHt: "14", newPriceHt: "15", effectiveDate: "2026-11-29", source: "manual", createdBy: A.ctx.userId, createdAt: new Date("2026-11-29T09:00:00Z") });
+    await db.update(schema.purchaseItems).set({ catalogPriceHt: "15", catalogPriceDate: "2026-11-29" }).where(eq(schema.purchaseItems.id, sel));
+    expect(await lastPrices(A.ctx, [e], "2026-11-01", [sel])).toEqual(new Map()); // pas 14
+    expect((await lastPrices(A.ctx, [e], "2026-11-29", [sel])).get(sel)?.price).toBe("15.000000");
   });
 });

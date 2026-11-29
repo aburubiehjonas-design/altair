@@ -21,6 +21,7 @@ import { listQuotes } from "./quotes";
 import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
+import { todayParis } from "@/lib/web/scope";
 
 export class AssistantError extends Error {}
 export const AI_PROVIDER = "anthropic";
@@ -38,11 +39,22 @@ async function connection(organizationId: string, dbx: DB) {
   return c ?? null;
 }
 
+/** Début du mois en cours à Paris (et non en UTC), en instant. */
+const parisMonthStart = (now: Date) => sql`(date_trunc('month', ${now.toISOString()}::timestamptz AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris')`;
+const DELETE_ACTION = "ai.conversation_delete";
+
+/**
+ * Dépense du mois (heure de Paris) : messages présents + coût des conversations supprimées ce mois-ci,
+ * repris de leur trace d'audit (supprimer une conversation ne fait pas passer sous le plafond).
+ */
 async function monthSpend(organizationId: string, now: Date, dbx: DB): Promise<string> {
-  const m = schema.aiMessages;
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const m = schema.aiMessages, a = schema.auditLog;
+  const from = parisMonthStart(now);
+  const month = todayParis(now).slice(0, 7);
   const [r] = await dbx.select({ total: sql<string>`coalesce(sum(${m.costUsd}), 0)::text` }).from(m).where(and(eq(m.organizationId, organizationId), gte(m.createdAt, from)));
-  return toDecimal(r?.total ?? "0").toFixed(2);
+  const [d] = await dbx.select({ total: sql<string>`coalesce(sum((${a.after} -> 'costByMonth' ->> ${month})::numeric), 0)::text` }).from(a)
+    .where(and(eq(a.organizationId, organizationId), eq(a.action, DELETE_ACTION), gte(a.createdAt, from)));
+  return toDecimal(r?.total ?? "0").plus(toDecimal(d?.total ?? "0")).toFixed(2);
 }
 
 /** Réglages affichables (jamais la clé). */
@@ -189,7 +201,16 @@ export async function getConversation(ctx: AccessContext, id: string, dbx: DB = 
 export async function deleteConversation(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "ai.use");
   await ownConversation(ctx, id, dbx);
-  await dbx.delete(schema.aiConversations).where(eq(schema.aiConversations.id, id));
+  const m = schema.aiMessages;
+  await dbx.transaction(async (tx) => {
+    // Coût des messages par mois de Paris, gardé dans l'audit : les messages partent avec la conversation (cascade).
+    const costs = await tx.select({ month: sql<string>`to_char(${m.createdAt} AT TIME ZONE 'Europe/Paris', 'YYYY-MM')`, total: sql<string>`sum(${m.costUsd})::text`, n: sql<number>`count(*)::int` })
+      .from(m).where(and(eq(m.conversationId, id), eq(m.organizationId, ctx.organizationId))).groupBy(sql`1`);
+    const deleted = await tx.delete(schema.aiConversations).where(and(eq(schema.aiConversations.id, id), eq(schema.aiConversations.organizationId, ctx.organizationId), eq(schema.aiConversations.userId, ctx.userId))).returning({ id: schema.aiConversations.id });
+    if (!deleted.length) throw new AssistantError("Conversation introuvable.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: DELETE_ACTION, entityType: "ai_conversation", entityId: id,
+      after: { messages: costs.reduce((s, c) => s + Number(c.n), 0), costByMonth: Object.fromEntries(costs.map((c) => [c.month, c.total])) } });
+  });
 }
 
 const TOOL_LABEL: Record<string, string> = { rapport_de_gestion: "Rapport de gestion", alertes: "Alertes", reservations_du_jour: "Réservations du jour", devis: "Devis" };

@@ -98,8 +98,13 @@ export async function renewDocument(ctx: AccessContext, id: string, input: { iss
   if (d.expiresOn && v.expiresOn <= d.expiresOn) throw new DocError("La nouvelle échéance doit être après l'ancienne.");
   const f = checkFile(file);
   return dbx.transaction(async (tx) => {
+    // Archivage gardé d'abord (archived_at IS NULL) : deux renouvellements simultanés ne peuvent pas créer deux versions actives.
+    const archived = await tx.update(schema.businessDocuments).set({ archivedAt: new Date() })
+      .where(and(eq(schema.businessDocuments.id, id), eq(schema.businessDocuments.organizationId, ctx.organizationId), isNull(schema.businessDocuments.archivedAt)))
+      .returning({ id: schema.businessDocuments.id });
+    if (!archived.length) throw new DocError("Ce document a déjà été renouvelé ou archivé.");
     const [n] = await tx.insert(schema.businessDocuments).values({ organizationId: ctx.organizationId, ...values(v), ...(f ?? {}), createdBy: ctx.userId }).returning({ id: schema.businessDocuments.id });
-    await tx.update(schema.businessDocuments).set({ archivedAt: new Date(), replacedById: n!.id }).where(eq(schema.businessDocuments.id, id));
+    await tx.update(schema.businessDocuments).set({ replacedById: n!.id }).where(and(eq(schema.businessDocuments.id, id), eq(schema.businessDocuments.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "document.renew", entityType: "document", entityId: n!.id, before: { id, expiresOn: d.expiresOn }, after: { expiresOn: v.expiresOn, sha256: f?.sha256 ?? null } });
     return n!.id;
   });

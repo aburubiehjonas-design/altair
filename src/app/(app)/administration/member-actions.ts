@@ -28,7 +28,9 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
     revalidatePath("/administration");
-    if (!r.token) return { status: "success", message: "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
+    if (!r.token) return { status: "success", message: r.reason === "shared_pending"
+      ? "Membre ajouté. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
+      : "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
     return { status: "success", message: r.emailed ? "Invitation envoyée par e-mail. Vous pouvez aussi transmettre le lien vous-même :" : "Membre ajouté. Transmettez-lui ce lien pour choisir son mot de passe :", link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: LINK_LABEL };
   } catch (e) { return fail(e); }

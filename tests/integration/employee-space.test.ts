@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/employee-space";
 import { MessagingError, contacts, getConversation, leaveConversation, listConversations, sendMessage, startConversation, unreadTotal } from "@/lib/services/messaging";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { inviteMember, removeMember } from "@/lib/services/members";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -72,7 +73,7 @@ describe("Accès salarié", () => {
     expect(cookCtx.establishmentIds).toEqual([est]);
     expect((await login("ines@test.local", "MotDePasseInes-2026", META)).ok).toBe(true);
     // Compte déjà utilisé : plus jamais de lien (pas de prise de contrôle).
-    expect((await grantEmployeeAccess(A.ctx, cook)).token).toBeNull();
+    expect(await grantEmployeeAccess(A.ctx, cook)).toMatchObject({ token: null, reason: "existing" });
     expect(await employeeAccess(A.ctx, cook)).toMatchObject({ linked: true, role: "staff", active: true, pendingInviteUntil: null });
   });
 
@@ -83,6 +84,23 @@ describe("Accès salarié", () => {
     const [m] = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, A.userId));
     expect(m!.role).toBe("owner");
     await expect(revokeEmployeeAccess(A.ctx, boss)).rejects.toThrow(/propre accès/);
+  });
+
+  it("compte invité par une autre organisation : pas de lien, et retirer l'accès n'annule pas son invitation", async () => {
+    // A invite Dan comme directeur ; il n'a pas encore cliqué. B a une fiche salarié avec la même adresse.
+    const invA = await inviteMember(A.ctx, { name: "Dan", email: "dan-partage@test.local", role: "director", allEstablishments: true });
+    const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
+    const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Autre resto" })).id;
+    const danB = (await createEmployee(B.ctx, { establishmentId: estB, team: "Salle", firstName: "Dan", birthName: "Exemple", email: "dan-partage@test.local" })).id;
+    const g = await grantEmployeeAccess(B.ctx, danB);
+    expect(g.token).toBeNull();
+    expect(g.reason).toBe("shared_pending"); // jamais connecté et invité ailleurs : « mot de passe oublié »
+    expect((await grantEmployeeAccess(B.ctx, danB)).token).toBeNull();
+    expect(await employeeAccess(B.ctx, danB)).toMatchObject({ linked: true, pendingInviteUntil: null });
+    await revokeEmployeeAccess(B.ctx, danB);
+    // L'invitation de A n'a pas été annulée par B.
+    expect(await inviteInfo(invA.token!)).toMatchObject({ email: "dan-partage@test.local" });
+    expect((await acceptInvite(invA.token!, "MotDePasseDan-2026", META)).ok).toBe(true);
   });
 
   it("un salarié n'accède à rien de la direction", async () => {
@@ -175,14 +193,31 @@ describe("Demandes d'absence", () => {
     await decideAbsenceRequest(A.ctx, r1, true);
     await expect(decideAbsenceRequest(A.ctx, r1, false)).rejects.toThrow(/déjà/);
     await decideAbsenceRequest(A.ctx, r2, false, "Service complet ce jour-là");
+    // Annulée pendant que le responsable décide : la demande est verrouillée par l'annulation en cours, la décision lit encore
+    // « en attente », puis l'annulation est validée. La décision doit être refusée et rien ne doit être posé au planning.
+    const r4 = await requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(40) });
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("UPDATE absence_requests SET status = 'annulee' WHERE id = $1", [r4]);
+      const decision = decideAbsenceRequest(A.ctx, r4, true).then(() => "ok", (e: Error) => e.message);
+      for (let i = 0; i < 100; i++) {
+        const { rows } = await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()");
+        if (rows.length) break;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await client.query("COMMIT");
+      expect(await decision).toMatch(/déjà/);
+    } finally { client.release(); }
+    expect(await db.select().from(schema.planningAbsences).where(eq(schema.planningAbsences.date, future(40)))).toHaveLength(0);
     const abs = await db.select().from(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, cook));
     expect(abs.map((a) => a.kind)).toEqual(["conge_paye", "conge_paye", "conge_paye"]);
     const mine = await myAbsenceRequests(cookCtx);
-    expect(Object.fromEntries(mine.map((m) => [m.id, m.status]))).toEqual({ [r1]: "acceptee", [r2]: "refusee", [r3]: "annulee" });
+    expect(Object.fromEntries(mine.map((m) => [m.id, m.status]))).toEqual({ [r1]: "acceptee", [r2]: "refusee", [r3]: "annulee", [r4]: "annulee" });
     expect(mine.find((m) => m.id === r2)!.decisionNote).toBe("Service complet ce jour-là");
     const list = await listAbsenceRequests(A.ctx, [est]);
     expect(list.pending).toHaveLength(0);
-    expect(list.decided).toHaveLength(3);
+    expect(list.decided).toHaveLength(4);
   });
 });
 
@@ -242,5 +277,19 @@ describe("compte Cuisine (HACCP seulement)", () => {
     await setEmployeeAccessKind(A.ctx, chefDePartie, "staff");
     expect((await loadAccessContext(s.userId, A.org.id))!.role).toBe("staff");
     await expect(setEmployeeAccessKind(A.ctx, chefDePartie, "admin" as "staff")).rejects.toThrow(/invalide/);
+  });
+});
+
+describe("Compte invité puis retiré, jamais connecté", () => {
+  it("une autre organisation peut lui envoyer un lien d'activation", async () => {
+    const inv = await inviteMember(A.ctx, { name: "Eve", email: "eve-retiree@test.local", role: "viewer", allEstablishments: true });
+    expect(inv.token).not.toBeNull();
+    const [m] = await db.select().from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId)).where(eq(schema.users.email, "eve-retiree@test.local"));
+    await removeMember(A.ctx, m!.memberships.id);
+    const coB = await createCompany(B.ctx, { legalName: "Troisième SAS" });
+    const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Troisième resto" })).id;
+    const eveB = (await createEmployee(B.ctx, { establishmentId: estB, team: "Salle", firstName: "Eve", birthName: "Exemple", email: "eve-retiree@test.local" })).id;
+    const r = await grantEmployeeAccess(B.ctx, eveB);
+    expect(r.token).not.toBeNull();
   });
 });

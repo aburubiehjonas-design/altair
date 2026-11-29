@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.76.0] — 29/11/2026 — Fiabilité et sécurité (audit complet)
+### Corrigé
+- **Réservations** : deux réservations simultanées ne peuvent plus dépasser la capacité d'un service (verrou par jour de service, contrôle dans la transaction) ; un client sans réservation installé après minuit compte dans le service de la veille ; contrôles de table et du lien public limités à l'organisation et à l'établissement.
+- **Stocks et produits** : l'unité d'un produit ne change plus s'il figure dans une commande, un seuil ou un historique de prix ; valorisation d'inventaire à la date de l'inventaire (prix du catalogue en vigueur ce jour-là) ; changements de statut d'inventaire verrouillés.
+- **Achats** : statuts de commande, facture et demande d'avoir protégés contre deux validations simultanées ; jours d'attente calculés à la date de Paris.
+- **Rapports et budget** : les rapports programmés respectent les droits de leur créateur (et s'arrêtent s'il est désactivé) ; réalisé du mois en cours proratisé ; périodes à la date de Paris.
+- **Paie et planning** : contrat pris semaine par semaine ; salariés ayant changé d'établissement bien comptés.
+- **Pointeuse et signatures** : compteurs d'essais de code PIN et de code de signature atomiques ; refus et annulation de signature protégés.
+- **Comptes** : pas de lien d'invitation ou de réinitialisation pour un compte partagé avec une autre organisation ; un responsable limité à certains établissements ne peut plus donner accès à tous ; décisions d'absence atomiques.
+- **HACCP et documents** : périodes trop longues refusées pour le dossier et les exports (erreur claire au lieu d'une erreur serveur) ; renouvellement de document protégé.
+- **Automatisations et e-mails** : aperçu et historique limités aux établissements de l'utilisateur ; un e-mail en file n'est plus envoyé deux fois.
+- **Devis, idées, assistant** : réponse et renvoi de devis protégés ; recherche avec `%` ou `_` correcte ; regroupement d'idées vérifié ; votes, suppressions de conversation et réponses aux devis inscrits au journal ; le lien public d'un devis ne dépend plus de l'adresse demandée.
+### Tests
+- Nouveaux tests d'intégration sur ces cas (réservations simultanées, route du dossier HACCP, comptes partagés…).
+
 ## [0.75.0] — 29/11/2026 — Saisie conservée en cas d'erreur
 ### Corrigé
 - **Formulaires** : quand l'enregistrement est refusé (champ invalide, doublon, droit manquant…), ce qui a été tapé reste à l'écran pour être corrigé, au lieu d'être effacé. Après un succès, le formulaire se vide comme avant. Concerne une quarantaine de formulaires (fiches, HACCP, achats, équipe, planning, réservations, devis…), via `useKeptSubmit` (`src/components/ui/kept-submit.ts`) et le composant commun `ActionForm`. Le bouton utilisé pour envoyer (par exemple « Enregistrer » ou « Valider ») est toujours transmis. Les champs secrets restent vidés après une erreur : mots de passe, codes de double authentification et de signature, codes PIN de la pointeuse, jetons et clés d'API (la connexion, la double authentification et la création ou réinitialisation de mot de passe gardent leur comportement d'origine). Les formulaires continuent de fonctionner même si la page n'a pas fini de charger (l'action serveur reste branchée sur le formulaire).

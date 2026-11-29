@@ -177,6 +177,48 @@ describe("Signature électronique", () => {
     await expect(cancelSignature(A.ctx, w)).rejects.toThrow(/en attente/);
   });
 
+  it("code : des essais simultanés ne dépassent pas 5, chacun journalisé", async () => {
+    const id = (await requestSignature(A.ctx, emp, "avertissement", contractId, { warningKind: "retard", rank: "1", date: future(-1), detail: "Essais simultanés" })).id;
+    await sendSignatureCode({ ctx: empCtx, id }, META);
+    const code = await lastCode();
+    const wrongs = Array.from({ length: 9 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, "0"));
+    const results = await Promise.allSettled(wrongs.map((c) => signDocument({ ctx: empCtx, id }, { code: c, typedName: "Léa Fictive", consent: true }, META)));
+    const messages = results.map((r) => (r.status === "rejected" ? String((r.reason as Error).message) : "signé"));
+    expect(messages.filter((m) => m.startsWith("Code erroné"))).toHaveLength(5);
+    expect(messages.filter((m) => m === "Trop d'essais : demandez un nouveau code.")).toHaveLength(4);
+    await expect(signDocument({ ctx: empCtx, id }, { code, typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(/Trop d'essais/);
+    const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id));
+    expect(row!.codeAttempts).toBe(5);
+    expect(row!.events.filter((e) => e.event === "code_errone")).toHaveLength(5);
+    await cancelSignature(A.ctx, id);
+  });
+
+  it("annulation ou refus concurrents d'une signature : la signature n'est jamais écrasée", async () => {
+    // Simule une signature validée entre la lecture (en attente) et l'écriture de l'annulation ou du refus.
+    const signedMeanwhile = (id: string) => new Proxy(db, {
+      get(target, prop) {
+        if (prop === "transaction") return async (fn: Parameters<typeof db.transaction>[0]) => {
+          await db.update(schema.signatureRequests).set({ status: "signe", signedAt: new Date() }).where(eq(schema.signatureRequests.id, id));
+          return target.transaction(fn);
+        };
+        const v = Reflect.get(target, prop, target);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    }) as typeof db;
+    const statusOf = async (id: string) => (await db.select({ s: schema.signatureRequests.status }).from(schema.signatureRequests).where(eq(schema.signatureRequests.id, id)))[0]!.s;
+    const opts = { warningKind: "retard", rank: "1", date: future(-1), detail: "Course" } as const;
+    const a = (await requestSignature(A.ctx, emp, "avertissement", contractId, opts)).id;
+    await expect(cancelSignature(A.ctx, a, signedMeanwhile(a))).rejects.toThrow(/en attente/);
+    expect(await statusOf(a)).toBe("signe");
+    const b = (await requestSignature(A.ctx, emp, "avertissement", contractId, opts)).id;
+    const refusals = (await outbox("signature_refus")).length;
+    await expect(refuseSignature({ ctx: empCtx, id: b }, "Non", META, signedMeanwhile(b))).rejects.toThrow(/plus en attente/);
+    expect(await statusOf(b)).toBe("signe");
+    expect(await outbox("signature_refus")).toHaveLength(refusals); // aucun e-mail de refus envoyé
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.org.id));
+    expect(audit.some((x) => (x.action === "signature.cancel" && JSON.stringify(x.after).includes(a)) || (x.action === "signature.refuse" && JSON.stringify(x.after).includes(b)))).toBe(false);
+  });
+
   it("désactiver l'envoi efface le mot de passe et bloque les envois", async () => {
     await disconnectMail(A.ctx);
     expect(await activeMailConfig(A.org.id)).toBeNull();

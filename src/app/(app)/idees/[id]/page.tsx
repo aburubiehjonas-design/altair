@@ -24,12 +24,14 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
       <PageHeader eyebrow={`Idées et suggestions · n°${it.number}`} title={it.title}
         actions={<Link href="/idees" className="text-sm text-accent hover:underline">Toutes les idées</Link>} />
       {sp.merci === "1" && <div className="mb-4"><Alert tone="success" title="Merci, c'est envoyé !">Vous recevrez une réponse sous 7 jours, dans la cloche en haut de l&apos;écran{it.kind === "idee" ? ". Votre voix est déjà comptée." : "."}</Alert></div>}
-      {f.mergedInto && <div className="mb-4"><Alert tone="info" title={`Regroupée avec l'idée n°${f.mergedInto.number}`}>Elle disait la même chose : <Link href={`/idees/${f.mergedInto.id}`} className="text-accent underline">{f.mergedInto.title}</Link>. Votre voix y est comptée.</Alert></div>}
+      {f.isMerged && <div className="mb-4">{f.mergedInto
+        ? <Alert tone="info" title={`Regroupée avec l'idée n°${f.mergedInto.number}`}>Elle disait la même chose : <Link href={`/idees/${f.mergedInto.id}`} className="text-accent underline">{f.mergedInto.title}</Link>. Votre voix y est comptée.</Alert>
+        : <Alert tone="info" title="Regroupée avec une autre demande">Elle est suivie avec une demande traitée directement par la direction. Les votes, les commentaires et les changements de statut sont fermés ici.</Alert>}</div>}
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-4">
           <Card>
             <div className="flex items-start gap-3">
-              {it.kind !== "probleme" && !f.mergedInto && <VoteButton id={it.id} votes={f.votes} voted={f.myVote} />}
+              {it.kind !== "probleme" && !f.isMerged && <VoteButton id={it.id} votes={f.votes} voted={f.myVote} />}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                   <StatusBadge status={it.status} /><KindBadge kind={it.kind} /><span>{moduleLabel(it.module)}</span><span>·</span><span>{f.authorName}, le {frDay(it.createdAt)}</span>
@@ -64,14 +66,14 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
                 ))}
               </ol>
             )}
-            {!f.mergedInto && <div className="mt-4"><CommentForm id={it.id} official={f.canManage} /></div>}
+            {!f.isMerged && <div className="mt-4"><CommentForm id={it.id} official={f.canManage} /></div>}
           </Card>
         </div>
         <div className="space-y-4">
           {f.merged.length > 0 && (
             <Card><CardTitle>Idées regroupées ici</CardTitle><ul className="space-y-1 text-sm">{f.merged.map((m) => <li key={m.id}><IdeaLink {...m} /></li>)}</ul></Card>
           )}
-          {f.canManage && !f.mergedInto && (
+          {f.canManage && !f.isMerged && (
             <Card><CardTitle hint="L'auteur et les votants sont prévenus">Répondre et décider</CardTitle>
               <StatusForm id={it.id} status={it.status} statuses={FEEDBACK_STATUSES} version={it.releaseVersion ?? CURRENT_RELEASE.version} />
               <div className="mt-5 border-t border-border pt-4"><MergeForm id={it.id} /></div>

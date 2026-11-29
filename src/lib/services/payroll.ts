@@ -47,16 +47,25 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
     dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId))),
   ]);
   const ids = new Set<string>([...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])), ...events.map((e) => e.employeeId), ...absences.map((x) => x.a.employeeId)]);
-  const people = employees.filter((e) => ids.has(e.id) || !e.archivedAt);
+  // Un salarié muté vers un autre établissement en cours de mois garde ses heures ici : on charge aussi les salariés
+  // présents dans les shifts / pointages de cet établissement, quel que soit leur rattachement actuel.
+  const known = new Set(employees.map((e) => e.id));
+  const moved = [...ids].filter((id) => !known.has(id));
+  const others = moved.length ? await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, moved))) : [];
+  const people = [...employees.filter((e) => ids.has(e.id) || !e.archivedAt), ...others];
   const contracts = people.length ? await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId),
     inArray(schema.employeeContracts.employeeId, people.map((p) => p.id)), lte(schema.employeeContracts.startDate, to))).orderBy(asc(schema.employeeContracts.startDate)) : [];
 
   const rows: PayrollRow[] = people.map((p) => {
-    const c = contracts.filter((x) => x.employeeId === p.id && (!x.endDate || x.endDate >= from)).at(-1) ?? null;
-    const contractMin = c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null;
+    const own = contracts.filter((x) => x.employeeId === p.id);
+    // Contrat affiché : le dernier en cours sur la période. Le seuil des heures complémentaires est, lui, pris semaine par semaine (avenant en cours de mois).
+    const c = own.filter((x) => !x.endDate || x.endDate >= from).at(-1) ?? null;
     const row: PayrollRow = { employee: { id: p.id, name: fullName(p), team: p.team }, contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours } : null,
       workedMin: 0, plannedMin: 0, days: { validated: 0, clock: 0, planned: 0 }, split: EMPTY_SPLIT, meals: 0, noShows: 0, absences: {}, pendingClock: 0 };
     for (const monday of mondays) {
+      const sunday = addDays(monday, 6);
+      const wc = own.filter((x) => x.startDate <= sunday && (!x.endDate || x.endDate >= monday)).at(-1) ?? null;
+      const contractMin = wc?.weeklyHours ? Math.round(Number(wc.weeklyHours) * 60) : null;
       let week = 0;
       for (let i = 0; i < 7; i++) {
         const day = addDays(monday, i);
@@ -80,7 +89,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         week += worked;
       }
       row.workedMin += week;
-      row.split = addSplits(row.split, splitWeek(week, c?.kind === "extra" ? null : contractMin));
+      row.split = addSplits(row.split, splitWeek(week, wc?.kind === "extra" ? null : contractMin));
     }
     for (const { a } of absences.filter((x) => x.a.employeeId === p.id)) {
       row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);

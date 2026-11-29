@@ -18,6 +18,7 @@ import { requireEstablishment } from "./scope";
 import { listEstablishments } from "./structure";
 
 export class StockError extends Error {}
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
 const qtyStr = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
@@ -63,16 +64,56 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     const cur = out.get(r.itemId);
     if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "reception" });
   }
-  const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name })
+  const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name, createdAt: schema.purchaseItems.createdAt })
     .from(schema.purchaseItems).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
     .where(and(
       eq(schema.purchaseItems.organizationId, ctx.organizationId), sql`${schema.purchaseItems.catalogPriceHt} IS NOT NULL`,
-      asOf ? sql`coalesce(${schema.purchaseItems.catalogPriceDate}, '0001-01-01') <= ${asOf}` : undefined,
       itemIds ? inArray(schema.purchaseItems.id, itemIds) : undefined,
     ));
+  // La fiche produit ne garde que le dernier prix catalogue : pour une date passée, on relit l'historique des changements.
+  const history = asOf ? await catalogPricesAsOf(ctx, asOf, catalog.filter((c) => c.date && c.date > asOf).map((c) => c.id), dbx) : new Map<string, { price: string; date: string; supplier: string | null }>();
   for (const c of catalog) {
+    let cand: { price: string; date: string; supplier: string | null } | undefined;
+    if (!asOf || (c.date ?? "0001-01-01") <= asOf) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
+    else {
+      const h = history.get(c.id);
+      // Ancien prix d'un changement manuel postérieur : retenu seulement si le produit existait déjà à cette date.
+      if (h && (h.date || parisDate(c.createdAt) <= asOf)) cand = h;
+    }
+    if (!cand) continue;
     const cur = out.get(c.id);
-    if (!cur || (opts.preferNewerCatalog && c.date && c.date > cur.date)) out.set(c.id, { price: c.price!, date: c.date ?? "", supplier: c.supplier ?? "Prix catalogue", source: "catalogue" });
+    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date > cur.date)) out.set(c.id, { price: cand.price, date: cand.date, supplier: cand.supplier ?? "Prix catalogue", source: "catalogue" });
+  }
+  return out;
+}
+
+const parisDate = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+
+/**
+ * Prix catalogue en vigueur à `asOf` d'après l'historique (catalog_price_changes) : dernier changement daté au plus tard ce jour.
+ * À défaut, ancien prix du premier changement manuel postérieur (c'était le prix de la fiche juste avant ; date de début inconnue → ""),
+ * seulement si aucun changement n'a été enregistré avant lui : sinon cet ancien prix a été posé par ce changement antérieur
+ * (par exemple une mercuriale à effet futur) et n'était pas forcément en vigueur à `asOf`.
+ * Les anciens prix des imports ne sont pas repris : ils peuvent provenir d'une facture et non du catalogue.
+ */
+async function catalogPricesAsOf(ctx: AccessContext, asOf: string, itemIds: string[], dbx: DB) {
+  const out = new Map<string, { price: string; date: string; supplier: string | null }>();
+  if (!itemIds.length) return out;
+  const rows = await dbx.select({ id: schema.catalogPriceChanges.id, createdAt: schema.catalogPriceChanges.createdAt, itemId: schema.catalogPriceChanges.itemId, oldPrice: schema.catalogPriceChanges.oldPriceHt, newPrice: schema.catalogPriceChanges.newPriceHt, date: schema.catalogPriceChanges.effectiveDate, source: schema.catalogPriceChanges.source, supplier: schema.suppliers.name })
+    .from(schema.catalogPriceChanges).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.catalogPriceChanges.supplierId))
+    .where(and(eq(schema.catalogPriceChanges.organizationId, ctx.organizationId), inArray(schema.catalogPriceChanges.itemId, itemIds)))
+    .orderBy(asc(schema.catalogPriceChanges.effectiveDate), asc(schema.catalogPriceChanges.createdAt));
+  const before = new Map<string, (typeof rows)[number]>(), firstAfter = new Map<string, (typeof rows)[number]>(), firstCreated = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    if (r.date <= asOf) before.set(r.itemId, r); // tri croissant : le dernier vu est le plus récent
+    else if (!firstAfter.has(r.itemId)) firstAfter.set(r.itemId, r);
+    const f = firstCreated.get(r.itemId);
+    if (!f || r.createdAt < f.createdAt) firstCreated.set(r.itemId, r); // premier changement enregistré (ordre de saisie)
+  }
+  for (const id of itemIds) {
+    const b = before.get(id), a = firstAfter.get(id);
+    if (b) out.set(id, { price: b.newPrice, date: b.date, supplier: b.supplier });
+    else if (a && a.source === "manual" && a.oldPrice !== null && firstCreated.get(id)?.id === a.id) out.set(id, { price: a.oldPrice, date: "", supplier: a.supplier });
   }
   return out;
 }
@@ -120,6 +161,14 @@ async function loadInventory(ctx: AccessContext, id: string, dbx: DB) {
   return inv;
 }
 
+/** Verrouille l'inventaire dans la transaction et revérifie qu'il est toujours en brouillon (validation concurrente). */
+async function lockDraftInventory(ctx: AccessContext, tx: Tx, id: string, message: string) {
+  const [cur] = await tx.select({ status: schema.inventories.status }).from(schema.inventories)
+    .where(and(eq(schema.inventories.id, id), eq(schema.inventories.organizationId, ctx.organizationId))).for("update");
+  if (!cur) throw new StockError("Inventaire introuvable.");
+  if (cur.status !== "draft") throw new StockError(message);
+}
+
 export async function getInventory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   const inv = await loadInventory(ctx, id, dbx);
@@ -149,6 +198,7 @@ export async function saveInventoryCounts(ctx: AccessContext, id: string, counts
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, parsed.map((p) => p.itemId)))) : [];
   if (items.length !== parsed.length) throw new StockError("Article inconnu dans cet inventaire.");
   await dbx.transaction(async (tx) => {
+    await lockDraftInventory(ctx, tx, id, "Inventaire déjà validé : il ne peut plus être modifié.");
     await tx.delete(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, id));
     if (parsed.length) await tx.insert(schema.inventoryLines).values(parsed.map((p) => ({ organizationId: ctx.organizationId, inventoryId: id, itemId: p.itemId, quantity: p.quantity })));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.counts_saved", entityType: "inventory", entityId: id, after: { lines: parsed.length } });
@@ -177,6 +227,11 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   let total = Money.zero();
   try {
     await dbx.transaction(async (tx) => {
+      await lockDraftInventory(ctx, tx, id, "Inventaire déjà validé.");
+      // Les quantités ont pu être réenregistrées depuis leur lecture : on ne valorise que des lignes inchangées.
+      const now = await tx.select({ id: schema.inventoryLines.id, quantity: schema.inventoryLines.quantity }).from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, id));
+      const read = new Map(data.lines.map((l) => [l.line.id, l.line.quantity]));
+      if (now.length !== read.size || now.some((l) => read.get(l.id) !== l.quantity)) throw new StockError("Les quantités de cet inventaire viennent d'être modifiées : rechargez la page puis validez à nouveau.");
       for (const l of data.lines) {
         const last = prices.get(l.line.itemId)!.price;
         const pl = prevLines.get(l.line.itemId);
@@ -186,7 +241,8 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
         total = total.add(value);
         await tx.update(schema.inventoryLines).set({ unitCost: cost, value: value.toFixed() }).where(eq(schema.inventoryLines.id, l.line.id));
       }
-      await tx.update(schema.inventories).set({ status: "validated", totalValue: total.toFixed(), validatedBy: ctx.userId, validatedAt: new Date() }).where(eq(schema.inventories.id, id));
+      await tx.update(schema.inventories).set({ status: "validated", totalValue: total.toFixed(), validatedBy: ctx.userId, validatedAt: new Date() })
+        .where(and(eq(schema.inventories.id, id), eq(schema.inventories.status, "draft")));
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.validate", entityType: "inventory", entityId: id, after: { totalValue: total.toFixed(), lines: data.lines.length, method } });
     });
   } catch (e) {
@@ -202,7 +258,8 @@ export async function deleteDraftInventory(ctx: AccessContext, id: string, dbx: 
   if (!inv) throw new StockError("Inventaire introuvable.");
   if (inv.status !== "draft") throw new StockError("Un inventaire validé ne peut pas être supprimé.");
   await dbx.transaction(async (tx) => {
-    await tx.delete(schema.inventories).where(eq(schema.inventories.id, id));
+    await lockDraftInventory(ctx, tx, id, "Un inventaire validé ne peut pas être supprimé.");
+    await tx.delete(schema.inventories).where(and(eq(schema.inventories.id, id), eq(schema.inventories.status, "draft")));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.delete_draft", entityType: "inventory", entityId: id, before: inv });
   });
 }

@@ -12,6 +12,7 @@ import { EVENT_KINDS } from "@/lib/quotes/rules";
 import { ACTIVITY_KINDS, LEAD_SOURCES, LEAD_STAGES, LOST_REASONS, OPEN_STAGES, isDue, isOverdue, lostReasonLabel, pipelineStats, stageAfterQuote, stageLabel, type LeadStage } from "@/lib/commercial/rules";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+import { likePattern } from "./search";
 
 export class LeadError extends Error {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -170,6 +171,10 @@ export async function onQuoteEvent(dbx: DB, organizationId: string, quoteId: str
       await tx.update(schema.leads).set({ stage: next, closedAt: closing ? new Date() : null, ...(closing ? { nextActionOn: null, nextAction: null } : {}), updatedAt: new Date() }).where(eq(schema.leads.id, l.id));
       await log(tx, organizationId, l.id, "etape", `${stageLabel(l.stage)} → ${stageLabel(next)}`, userId);
     }
+    // Trace d'audit, comme pour un changement d'étape à la main (setStage) ; userId nul quand le client répond en ligne.
+    await writeAudit(tx, next
+      ? { organizationId, userId, action: "lead.stage", entityType: "lead", entityId: l.id, before: { stage: l.stage }, after: { stage: next, via: `quote:${quoteId}` } }
+      : { organizationId, userId, action: "lead.quote_event", entityType: "lead", entityId: l.id, after: { event, via: `quote:${quoteId}` } });
   });
 }
 
@@ -184,7 +189,7 @@ export async function listLeads(ctx: AccessContext, opts: { selection: string | 
   const all = await dbx.select({ l: schema.leads, est: schema.establishments.name }).from(schema.leads)
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.leads.establishmentId))
     .where(and(eq(schema.leads.organizationId, ctx.organizationId), inArray(schema.leads.establishmentId, ests),
-      ...(q ? [or(ilike(schema.leads.title, `%${q}%`), ilike(schema.leads.contactName, `%${q}%`), ilike(schema.leads.company, `%${q}%`))!] : [])))
+      ...(q ? [or(ilike(schema.leads.title, likePattern(q)), ilike(schema.leads.contactName, likePattern(q)), ilike(schema.leads.company, likePattern(q)))!] : [])))
     .orderBy(sql`${schema.leads.nextActionOn} ASC NULLS LAST`, desc(schema.leads.createdAt));
   const ids = all.map((r) => r.l.id);
   const quotes = ids.length ? await dbx.select({ id: schema.quotes.id, leadId: schema.quotes.leadId, number: schema.quotes.number, status: schema.quotes.status, totalTtc: schema.quotes.totalTtc, createdAt: schema.quotes.createdAt })

@@ -111,10 +111,12 @@ export async function budgetVsActual(ctx: AccessContext, establishmentIds: strin
   const rows = establishmentIds.length
     ? await dbx.select().from(t).where(and(eq(t.organizationId, ctx.organizationId), inArray(t.establishmentId, establishmentIds), eq(t.month, period.from)))
     : [];
-  const r = await getOperatingResult(ctx, establishmentIds, period, dbx);
   const daysInMonth = Number(period.to.slice(8, 10));
   const elapsed = today < period.from ? 0 : today > period.to ? daysInMonth : Number(today.slice(8, 10));
   const current = elapsed > 0 && elapsed < daysInMonth;
+  // Mois en cours : réalisé sur les jours écoulés, comme l'objectif au prorata ; sinon les charges mensuelles
+  // (loyer, salaires) compteraient en entier face à un chiffre d'affaires partiel.
+  const r = await getOperatingResult(ctx, establishmentIds, current ? { from: period.from, to: today } : period, dbx);
 
   // Un objectif manquant sur un établissement rend le cumul incomparable au réalisé de tous : pas d'objectif affiché.
   const complete = rows.length > 0 && rows.length === establishmentIds.length;

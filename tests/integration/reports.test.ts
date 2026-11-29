@@ -9,6 +9,7 @@ import { createQuote, sendQuote } from "@/lib/services/quotes";
 import { addDocument } from "@/lib/services/business-docs";
 import { addSchedule, exportCsv, exportXlsx, listSchedules, managementReport, removeSchedule, reportPdf, runDueSchedules } from "@/lib/services/reports";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createUser } from "@/lib/services/auth";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -97,5 +98,41 @@ describe("envoi automatique", () => {
     expect(mails[0]!.subject).toBe("Rapport de gestion : novembre 2026");
     expect(mails[0]!.text).toContain("http://localhost:3000/rapports?");
     expect((await runDueSchedules("2027-01-01", null)).sent).toBe(1);
+  });
+});
+
+describe("envoi automatique : droits réels de la personne qui programme", () => {
+  it("restriction d'établissements respectée, personne désactivée : rien n'est envoyé", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Café SARL" });
+    const est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Café" })).id;
+    const restricted = await createUser({ email: "restreint@test.local", displayName: "Directrice Café", password: "MotDePasseTest-123" });
+    const [m] = await db.insert(schema.memberships).values({ userId: restricted, organizationId: A.org.id, role: "director", allEstablishments: false }).returning();
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: est2 });
+    await addSchedule({ userId: restricted, organizationId: A.org.id, role: "director", establishmentIds: [est2] }, { frequency: "monthly", recipients: "restreint@example.com" });
+    const disabled = await createUser({ email: "desactive@test.local", displayName: "Ancien directeur", password: "MotDePasseTest-123" });
+    await db.insert(schema.memberships).values({ userId: disabled, organizationId: A.org.id, role: "director" });
+    await addSchedule({ userId: disabled, organizationId: A.org.id, role: "director", establishmentIds: null }, { frequency: "monthly", recipients: "desactive@example.com" });
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, disabled));
+
+    const res = await runDueSchedules("2027-02-01", null);
+    expect(res.skipped).toBe(1);
+    const mails = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "rapport"));
+    const mine = mails.filter((x) => x.toEmail === "restreint@example.com");
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.text).toContain("(Le Café)");
+    expect(mine[0]!.text).not.toMatch(/\(Le Bistrot/);
+    expect(mails.some((x) => x.toEmail === "desactive@example.com")).toBe(false);
+  });
+});
+
+describe("devis : dates de Paris", () => {
+  it("un devis envoyé le 1er novembre à 00 h 30 (Paris) compte en novembre, pas en octobre", async () => {
+    const q = await createQuote(A.ctx, { establishmentId: est, title: "Séminaire", eventKind: "groupe", clientName: "Client Minuit", validUntil: "2026-12-31", lines: [{ label: "Menu", quantity: "5", unitPriceTtc: "20", vatRate: "10" }] }, "2026-10-30");
+    await sendQuote(A.ctx, q.id, "http://localhost:3000", { email: false });
+    await db.update(schema.quotes).set({ sentAt: new Date("2026-10-31T23:30:00Z") }).where(eq(schema.quotes.id, q.id));
+    const nov = await managementReport(A.ctx, est, NOV, TODAY);
+    expect(nov.sections.find((s) => s.title === "Devis")!.lines[0]!.value).toMatch(/^2 · /);
+    const oct = await managementReport(A.ctx, est, { from: "2026-10-01", to: "2026-10-31" }, TODAY);
+    expect(oct.sections.find((s) => s.title === "Devis")).toBeUndefined();
   });
 });

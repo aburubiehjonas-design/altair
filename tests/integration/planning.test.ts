@@ -95,3 +95,22 @@ describe("Planning", () => {
     expect(logs.map((l) => l.action).sort()).toEqual(["shift.create", "shift.delete", "shift.update"]);
   });
 });
+
+describe("Planning : salarié muté vers un autre établissement", () => {
+  it("ses shifts passés restent visibles et comptés dans l'établissement d'origine", async () => {
+    const W = "2027-01-04";
+    const moved = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Noé", birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+    await createShift(A.ctx, { establishmentId: est, employeeId: moved, date: W, startTime: "10:00", endTime: "15:00" });
+    await db.update(schema.employees).set({ establishmentId: est2 }).where(eq(schema.employees.id, moved));
+    const w = await getWeek(A.ctx, est, W);
+    const r = w.rows.find((x) => x.employee.id === moved);
+    expect(r?.minutes).toBe(300);
+    expect(w.unassigned).toHaveLength(0);
+    expect(w.plannedMinutes).toBe(300);
+    expect(w.cost!.toFixed(2)).toBe("60.00");
+    expect((await getWeek(A.ctx, est2, W)).rows.find((x) => x.employee.id === moved)?.shifts ?? []).toHaveLength(0);
+    // La duplication ne recrée pas de shift dans l'ancien établissement pour un salarié muté.
+    expect(await duplicateWeek(A.ctx, est, W, "2027-01-11")).toEqual({ copied: 0, skipped: 1 });
+  });
+});

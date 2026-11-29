@@ -18,6 +18,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = { draft: "Brouil
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const num = (label: string, scale: number) => z.string().trim().transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
   .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
@@ -37,6 +38,21 @@ async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: OrderS
   if (!o) throw new OrderError("Bon de commande introuvable.");
   if (!allowed.includes(o.status as OrderStatus)) throw new OrderError(`Action impossible : commande ${ORDER_STATUS_LABELS[o.status as OrderStatus].toLowerCase()}.`);
   return o;
+}
+
+/**
+ * Verrouille la commande dans la transaction et revérifie son statut : le contrôle fait par mustLoad
+ * avant la transaction peut être périmé (double clic, deux onglets). Sans ce verrou, un deuxième envoi
+ * renumérotait la commande, ou un brouillon remplaçait les lignes d'une commande déjà envoyée.
+ */
+async function lockOrder(tx: Tx, ctx: AccessContext, id: string, allowed: OrderStatus[]) {
+  const [row] = await tx.select({ status: schema.purchaseOrders.status }).from(schema.purchaseOrders)
+    .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId))).for("update");
+  if (!row) throw new OrderError("Bon de commande introuvable.");
+  if (!allowed.includes(row.status as OrderStatus)) {
+    throw new OrderError(`La commande vient d'être modifiée (${ORDER_STATUS_LABELS[row.status as OrderStatus].toLowerCase()}) : rechargez la page.`);
+  }
+  return row.status as OrderStatus;
 }
 
 export async function createOrder(ctx: AccessContext, input: { establishmentId: string; supplierId: string; expectedDate: string; comment?: string }, dbx: DB = defaultDb) {
@@ -89,6 +105,7 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const linesHt = Money.sum(lines.map((l) => Money.of(l.lineHt)));
   const fee = lines.length ? deliveryFee(feeRule(sup!), linesHt) : Money.zero();
   await dbx.transaction(async (tx) => {
+    await lockOrder(tx, ctx, id, ["draft"]);
     await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
     if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
     await tx.update(schema.purchaseOrders).set({ expectedDate: data.expectedDate, comment: data.comment, linesHt: linesHt.toFixed(), deliveryFeeHt: fee.toFixed(), totalHt: linesHt.add(fee).toFixed(), updatedAt: new Date() })
@@ -111,6 +128,9 @@ export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaul
     const number = `BC-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
     try {
       await dbx.transaction(async (tx) => {
+        await lockOrder(tx, ctx, id, ["draft"]);
+        const [{ k }] = await tx.select({ k: sql<number>`count(*)::int` }).from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id)) as [{ k: number }];
+        if (!k) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
         await tx.update(schema.purchaseOrders).set({ status: "sent", number, orderedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
         await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.send", entityType: "purchase_order", entityId: id, before: { status: o.status }, after: { status: "sent", number } });
       });
@@ -126,6 +146,7 @@ export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = def
   assertPermission(ctx, "purchases.manage");
   await mustLoad(ctx, id, dbx, ["sent"]);
   await dbx.transaction(async (tx) => {
+    await lockOrder(tx, ctx, id, ["sent"]);
     await tx.update(schema.purchaseOrders).set({ status: "confirmed", confirmedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.confirm", entityType: "purchase_order", entityId: id });
   });
@@ -133,12 +154,13 @@ export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = def
 
 export async function cancelOrder(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  const o = await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);
+  await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);
   const why = reason.trim();
   if (why.length < 3) throw new OrderError("Indiquez le motif de l'annulation.");
   await dbx.transaction(async (tx) => {
+    const status = await lockOrder(tx, ctx, id, ["draft", "sent", "confirmed"]);
     await tx.update(schema.purchaseOrders).set({ status: "cancelled", cancelledAt: new Date(), cancelReason: why.slice(0, 300), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cancel", entityType: "purchase_order", entityId: id, before: { status: o.status }, after: { reason: why } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cancel", entityType: "purchase_order", entityId: id, before: { status }, after: { reason: why } });
   });
 }
 
@@ -154,7 +176,7 @@ export type ReceptionInput = z.input<typeof receptionSchema>;
 /** Réception : quantités et prix réellement livrés (0 = manquant). La commande est ensuite figée et entre dans le stock. */
 export async function receiveOrder(ctx: AccessContext, id: string, input: ReceptionInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  const o = await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
+  await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
   const data = receptionSchema.parse(input);
   if (data.receivedDate > today()) throw new OrderError("La date de réception ne peut pas être dans le futur.");
   const lines = await dbx.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
@@ -162,6 +184,7 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   if (lines.some((l) => !given.has(l.id)) || data.lines.length !== lines.length) throw new OrderError("Renseignez chaque ligne de la commande.");
   let total = Money.zero();
   await dbx.transaction(async (tx) => {
+    const status = await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
     for (const l of lines) {
       const g = given.get(l.id)!;
       const ht = Money.of(new D(g.receivedQuantity).times(g.receivedUnitPriceHt)).round();
@@ -171,7 +194,7 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
     }
     await tx.update(schema.purchaseOrders).set({ status: "received", receivedDate: data.receivedDate, receivedTime: data.receivedTime, deliveryNoteNumber: data.deliveryNoteNumber, receptionComment: data.comment, receivedHt: total.toFixed(), receivedBy: ctx.userId, updatedAt: new Date() })
       .where(eq(schema.purchaseOrders.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status: o.status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber } });
   });
   return total;
 }
@@ -180,6 +203,7 @@ export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB =
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   await dbx.transaction(async (tx) => {
+    await lockOrder(tx, ctx, id, ["draft"]);
     await tx.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.delete_draft", entityType: "purchase_order", entityId: id, before: o });
   });

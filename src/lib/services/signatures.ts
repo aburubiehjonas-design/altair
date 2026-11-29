@@ -7,7 +7,7 @@
  * Chaque étape est horodatée dans le journal de preuve de la demande et dans l'audit.
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -36,6 +36,8 @@ export type Locator = { token: string } | { ctx: AccessContext; id: string };
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const event = (name: string, meta?: Partial<Meta>) => ({ at: new Date().toISOString(), event: name, ip: meta?.ip ?? null, ua: meta?.userAgent?.slice(0, 200) ?? null });
 const maskEmail = (e: string) => e.replace(/^(.)(.*)(.@.*)$/, (_m, a: string, b: string, c: string) => `${a}${"•".repeat(Math.min(b.length, 6))}${c}`);
+/** Ajoute un événement au journal de preuve sans réécrire le tableau lu plus tôt (pas de perte en cas d'accès simultanés). */
+const appendEvent = (ev: ReturnType<typeof event>) => sql`${schema.signatureRequests.events} || ${JSON.stringify([ev])}::jsonb`;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
 
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
@@ -114,7 +116,10 @@ export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = 
   const r = await loadForManager(ctx, id, dbx);
   if (r.status !== "en_attente") throw new SignatureError("Seule une demande en attente peut être annulée.");
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.signatureRequests).set({ status: "annule", codeHash: null, events: [...r.events, event("annulation")] }).where(eq(schema.signatureRequests.id, r.id));
+    // Garde sur le statut : une signature validée entre-temps n'est jamais écrasée par l'annulation.
+    const [done] = await tx.update(schema.signatureRequests).set({ status: "annule", codeHash: null, events: appendEvent(event("annulation")) })
+      .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente"))).returning({ id: schema.signatureRequests.id });
+    if (!done) throw new SignatureError("Seule une demande en attente peut être annulée.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "signature.cancel", entityType: "employee", entityId: r.employeeId, after: { id: r.id } });
   });
 }
@@ -236,14 +241,25 @@ export async function signDocument(loc: Locator, input: z.input<typeof signInput
   assertOpen(r);
   if (!r.codeHash || !r.codeExpiresAt || r.codeExpiresAt < new Date()) throw new SignatureError("Code expiré : demandez un nouveau code.");
   if (r.codeAttempts >= MAX_ATTEMPTS) throw new SignatureError("Trop d'essais : demandez un nouveau code.");
+  // L'essai est réservé de façon atomique AVANT la comparaison : des envois simultanés ne peuvent pas dépasser MAX_ATTEMPTS
+  // (garde sur le compteur, le statut et le code en cours, qu'un nouveau code remet à zéro).
+  const sr = schema.signatureRequests;
+  const sameCode = and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.codeHash, r.codeHash));
+  const [slot] = await dbx.update(sr).set({ codeAttempts: sql`${sr.codeAttempts} + 1` })
+    .where(and(sameCode, lt(sr.codeAttempts, MAX_ATTEMPTS))).returning({ attempts: sr.codeAttempts });
+  if (!slot) throw new SignatureError("Trop d'essais : demandez un nouveau code.");
   const expected = Buffer.from(r.codeHash, "hex"), given = Buffer.from(hashToken(`${r.id}:${v.code}`), "hex");
   if (!timingSafeEqual(expected, given)) {
-    await dbx.update(schema.signatureRequests).set({ codeAttempts: r.codeAttempts + 1, events: [...r.events, event("code_errone", meta)] }).where(eq(schema.signatureRequests.id, r.id));
-    throw new SignatureError(r.codeAttempts + 1 >= MAX_ATTEMPTS ? "Code erroné. Trop d'essais : demandez un nouveau code." : "Code erroné.");
+    await dbx.update(sr).set({ events: appendEvent(event("code_errone", meta)) }).where(eq(sr.id, r.id));
+    throw new SignatureError(slot.attempts >= MAX_ATTEMPTS ? "Code erroné. Trop d'essais : demandez un nouveau code." : "Code erroné.");
   }
   const { e, organization } = await employeeOf(r, dbx);
   const typed = norm(v.typedName), last = norm(e.lastName), first = norm(e.firstName);
-  if (!typed.includes(last) || !typed.includes(first)) throw new SignatureError(`Saisissez vos nom et prénom tels qu'ils figurent sur le document (${e.firstName} ${e.lastName}).`);
+  if (!typed.includes(last) || !typed.includes(first)) {
+    // Bon code mais nom mal saisi : l'essai n'est pas compté comme une erreur de code.
+    await dbx.update(sr).set({ codeAttempts: sql`greatest(${sr.codeAttempts} - 1, 0)` }).where(sameCode);
+    throw new SignatureError(`Saisissez vos nom et prénom tels qu'ils figurent sur le document (${e.firstName} ${e.lastName}).`);
+  }
   const signedAt = new Date();
   const events = [...r.events, event("signature", meta)];
   const sealed = await sealSignedPdf(new Uint8Array(r.documentPdf), {
@@ -280,7 +296,10 @@ export async function refuseSignature(loc: Locator, note: string | null, meta: M
   const refusalNote = note?.trim().slice(0, 500) || null;
   const cfg = await activeMailConfig(r.organizationId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.signatureRequests).set({ status: "refuse", refusalNote, codeHash: null, events: [...r.events, event("refus", meta)] }).where(eq(schema.signatureRequests.id, r.id));
+    // Garde sur le statut : un refus concurrent d'une signature (ou d'une annulation) ne l'écrase pas.
+    const [done] = await tx.update(schema.signatureRequests).set({ status: "refuse", refusalNote, codeHash: null, events: appendEvent(event("refus", meta)) })
+      .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente"))).returning({ id: schema.signatureRequests.id });
+    if (!done) throw new SignatureError("Cette demande de signature n'est plus en attente.");
     if (cfg) await enqueueMail(tx, r.organizationId, { kind: "signature_refus", to: cfg.address, ...signatureRefusedMail({ employee: `${e.firstName} ${e.lastName}`, title: r.title, note: refusalNote, sender: cfg.senderName }) }, cfg);
     await writeAudit(tx, { organizationId: r.organizationId, userId: "ctx" in loc ? loc.ctx.userId : e.userId, action: "signature.refuse", entityType: "employee", entityId: r.employeeId, ip: meta.ip, after: { id: r.id } });
   });

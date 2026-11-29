@@ -20,6 +20,8 @@ export class MailError extends Error {}
 
 export const MAIL_PROVIDER = "gmail";
 const MAX_ATTEMPTS = 5;
+/** Réservation d'un e-mail pendant son envoi : passé ce délai (serveur arrêté en plein envoi), il redevient envoyable. */
+const CLAIM_MIN = 60;
 /** Attente avant le nouvel essai, selon le nombre d'essais déjà faits : 5 min, 15 min, 1 h, 4 h (5 essais sur environ 5 h 20). */
 export const RETRY_DELAYS_MIN = [5, 15, 60, 240] as const;
 export const nextAttempt = (attempts: number, now: Date) => new Date(now.getTime() + (RETRY_DELAYS_MIN[Math.min(attempts, RETRY_DELAYS_MIN.length) - 1] ?? 5) * 60_000);
@@ -147,19 +149,30 @@ function explain(e: unknown): string {
 
 /**
  * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
- * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur.
+ * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur. Chaque e-mail est réservé avant l'envoi
+ * (SELECT … FOR UPDATE SKIP LOCKED, puis prochain essai repoussé de CLAIM_MIN minutes) : deux passes simultanées ne l'envoient pas deux fois.
  */
 export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb, now = new Date()): Promise<{ sent: number; failed: number }> {
   let sent = 0, failed = 0;
+  let claimed: (typeof schema.emailOutbox.$inferSelect)[] = [];
+  const lease = new Date(now.getTime() + CLAIM_MIN * 60_000);
+  const done = new Set<string>();
   try {
     const c = await connection(organizationId, dbx);
     if (!c?.secretEnc || c.status !== "connected") return { sent, failed };
     const cfg = c.publicConfig as MailConfig;
-    const pending = await dbx.select().from(schema.emailOutbox)
-      .where(and(eq(schema.emailOutbox.organizationId, organizationId), eq(schema.emailOutbox.status, "en_attente"), lt(schema.emailOutbox.attempts, MAX_ATTEMPTS),
-        or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now))))
-      .orderBy(asc(schema.emailOutbox.createdAt)).limit(50);
+    // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
+    // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.
+    const pending = await dbx.transaction(async (tx) => {
+      const rows = await tx.select().from(schema.emailOutbox)
+        .where(and(eq(schema.emailOutbox.organizationId, organizationId), eq(schema.emailOutbox.status, "en_attente"), lt(schema.emailOutbox.attempts, MAX_ATTEMPTS),
+          or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now))))
+        .orderBy(asc(schema.emailOutbox.createdAt)).limit(50).for("update", { skipLocked: true });
+      if (rows.length) await tx.update(schema.emailOutbox).set({ nextAttemptAt: lease }).where(inArray(schema.emailOutbox.id, rows.map((m) => m.id)));
+      return rows;
+    });
     if (!pending.length) return { sent, failed };
+    claimed = pending;
     const t = transporter(cfg.address, open(c.secretEnc));
     const signIds = pending.map((m) => m.signatureRequestId).filter((x): x is string => !!x);
     const docs = signIds.length ? await dbx.select({ id: schema.signatureRequests.id, pdf: schema.signatureRequests.signedPdf, fileName: schema.signatureRequests.fileName })
@@ -176,10 +189,12 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
         });
         // Un code de signature ne reste pas lisible en base une fois envoyé.
         const scrub = m.kind === "signature_code" && !logTransport() ? { subject: "Votre code de signature", text: "(code masqué après envoi)" } : {};
+        done.add(m.id);
         await dbx.update(schema.emailOutbox).set({ status: "envoye", sentAt: new Date(), attempts: m.attempts + 1, lastError: null, nextAttemptAt: null, ...scrub }).where(eq(schema.emailOutbox.id, m.id));
         sent++;
       } catch (e) {
         const attempts = m.attempts + 1;
+        done.add(m.id);
         await dbx.update(schema.emailOutbox).set({ attempts, lastError: explain(e), status: attempts >= MAX_ATTEMPTS ? "echec" : "en_attente", nextAttemptAt: attempts >= MAX_ATTEMPTS ? null : nextAttempt(attempts, now) }).where(eq(schema.emailOutbox.id, m.id));
         failed++;
         if ((e as { code?: string }).code === "EAUTH") {
@@ -190,6 +205,13 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
     }
   } catch (e) {
     console.error("[mail] envoi", e);
+  }
+  // E-mails réservés mais pas tentés (identification refusée, erreur imprévue) : libérés tout de suite, sans attendre la fin de la réservation.
+  for (const m of claimed.filter((x) => !done.has(x.id))) {
+    try {
+      await dbx.update(schema.emailOutbox).set({ nextAttemptAt: m.nextAttemptAt })
+        .where(and(eq(schema.emailOutbox.id, m.id), eq(schema.emailOutbox.status, "en_attente"), eq(schema.emailOutbox.attempts, m.attempts), eq(schema.emailOutbox.nextAttemptAt, lease)));
+    } catch (e) { console.error("[mail] libération", e); }
   }
   return { sent, failed };
 }

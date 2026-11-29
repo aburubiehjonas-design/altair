@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HaccpError } from "@/lib/haccp/errors";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+
+const dossier = vi.fn();
+vi.mock("@/lib/auth/session", () => ({ currentSession: async () => ({ ctx: { role: "manager", organizationId: "org", userId: "u" } }) }));
+vi.mock("@/lib/services/haccp-dossier", () => ({ dossierPeriodError: () => null, haccpDossier: (...a: unknown[]) => dossier(...a) }));
+vi.mock("@/lib/web/scope", () => ({ todayParis: () => "2026-11-29" }));
+
+const GET = async (r: Request) => (await import("@/app/(app)/haccp/dossier/pdf/route")).GET(r);
+const req = () => new Request("http://localhost/haccp/dossier/pdf?e=11111111-1111-4111-8111-111111111111&from=2026-01-01&to=2026-11-29");
+
+describe("route du dossier HACCP en PDF", () => {
+  beforeEach(() => { dossier.mockReset(); });
+
+  it("transmet le refus métier (dossier trop chargé) au lieu d'un « Accès refusé »", async () => {
+    dossier.mockImplementation(async () => { throw new HaccpError("Trop d'enregistrements sur la période pour un seul dossier (relevés de température : plus de 20 000). Découpez la période en plusieurs dossiers."); });
+    const res = await GET(req());
+    expect(res.status).toBe(422);
+    expect(res.headers.get("Content-Type")).toContain("text/plain");
+    expect(await res.text()).toMatch(/Découpez la période/);
+  });
+
+  it("garde 403 pour un refus d'accès", async () => {
+    dossier.mockImplementation(async () => { throw new PermissionDeniedError("establishment"); });
+    const res = await GET(req());
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("Accès refusé");
+  });
+
+  it("renvoie le PDF quand le dossier est produit", async () => {
+    dossier.mockResolvedValue({ bytes: new Uint8Array([37, 80, 68, 70]), establishmentName: "Le Bistrot" });
+    const res = await GET(req());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Disposition")).toContain("dossier-haccp-le-bistrot-2026-01-01-2026-11-29");
+  });
+
+  it("refuse un établissement mal formé sans appeler le service", async () => {
+    const res = await GET(new Request("http://localhost/haccp/dossier/pdf?e=est&from=2026-01-01&to=2026-11-29"));
+    expect(res.status).toBe(400);
+    expect(dossier).not.toHaveBeenCalled();
+  });
+});

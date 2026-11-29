@@ -5,7 +5,7 @@
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { MFA_REQUIRED_ROLES, ROLE_LABEL, assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
@@ -16,9 +16,11 @@ import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken } from "./auth";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { INVITE_DAYS } from "./employee-space";
-import { RESET_ADMIN_HOURS, createResetToken } from "./password-reset";
+import { RESET_ADMIN_HOURS, createResetToken, hasMembershipOutside } from "./password-reset";
 
 export class MemberError extends Error {}
+
+const FOREIGN_ACCOUNT = "Ce compte a aussi accès à une autre organisation : pour sa sécurité, la personne passe elle-même par « mot de passe oublié » sur la page de connexion.";
 
 /** Rôles qu'on peut donner depuis l'administration (le Propriétaire reste celui qui a créé l'organisation). */
 export const GRANTABLE_ROLES = ["admin", "director", "manager", "accountant", "chef", "viewer", "staff", "cuisine"] as const satisfies readonly Role[];
@@ -42,10 +44,23 @@ function assertCanHandle(ctx: AccessContext, role: Role) {
   if (role === "admin" && ctx.role !== "owner") throw new MemberError("Seul le propriétaire peut gérer un administrateur.");
 }
 
+/** Un administrateur limité à certains établissements ne donne pas « tous les établissements » et reste dans son périmètre. */
 async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, dbx: DB) {
+  if (d.allEstablishments && ctx.establishmentIds !== null) throw new MemberError("Vous ne pouvez donner accès qu'aux établissements de votre périmètre.");
   const ids = d.allEstablishments ? [] : [...new Set(d.establishmentIds)];
   for (const id of ids) { if (!isUuid(id)) throw new MemberError("Établissement invalide."); await requireEstablishment(ctx, id, dbx); }
   return ids;
+}
+
+/** Pourquoi aucun lien n'a été créé : compte existant qui garde son mot de passe, ou compte partagé jamais activé (« mot de passe oublié »). */
+export type NoLinkReason = "existing" | "shared_pending";
+export type InviteResult = { token: string; expiresAt: Date; emailed: boolean; reason: null } | { token: null; expiresAt: null; emailed: false; reason: NoLinkReason };
+
+/** Même règle que loadMember : un appelant limité à certains établissements ne gère pas un membre qui voit plus que lui. */
+function withinCallerScope(ctx: AccessContext, all: boolean, establishmentIds: readonly string[]) {
+  if (ctx.establishmentIds === null) return true;
+  const allowed = new Set(ctx.establishmentIds);
+  return !all && establishmentIds.every((id) => allowed.has(id));
 }
 
 export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
@@ -61,15 +76,23 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
   const invites = userIds.length ? await dbx.select({ userId: schema.accountInvites.userId, expiresAt: sql<Date>`max(${schema.accountInvites.expiresAt})` }).from(schema.accountInvites)
     .where(and(inArray(schema.accountInvites.userId, userIds), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt), sql`${schema.accountInvites.expiresAt} > now()`))
     .groupBy(schema.accountInvites.userId) : [];
-  return rows.map((r) => ({
-    ...r, role: r.role as Role, establishments: scopes.filter((s) => s.membershipId === r.id).map((s) => ({ id: s.id, name: s.name })),
-    pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !!r.mfaAt,
-    editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner"),
-  }));
+  // Comptes qui ont aussi accès à une autre organisation : ni lien d'invitation ni lien de mot de passe depuis ici.
+  const shared = userIds.length ? new Set((await dbx.selectDistinct({ userId: m.userId }).from(m)
+    .where(and(inArray(m.userId, userIds), ne(m.organizationId, ctx.organizationId)))).map((r) => r.userId)) : new Set<string>();
+  return rows.map((r) => {
+    const establishments = scopes.filter((s) => s.membershipId === r.id).map((s) => ({ id: s.id, name: s.name }));
+    return {
+      ...r, role: r.role as Role, establishments,
+      pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !!r.mfaAt,
+      shared: shared.has(r.userId),
+      editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner") && withinCallerScope(ctx, r.all, establishments.map((e) => e.id)),
+    };
+  });
 }
 
 async function newInvite(tx: DB, ctx: AccessContext, user: { id: string; email: string; displayName: string }) {
-  await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+  // Seuls les liens de cette organisation sont annulés : l'invitation d'une autre organisation reste valable.
+  await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt)));
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
   await tx.insert(schema.accountInvites).values({ organizationId: ctx.organizationId, userId: user.id, tokenHash: hashToken(token), expiresAt, createdBy: ctx.userId });
@@ -85,9 +108,10 @@ async function newInvite(tx: DB, ctx: AccessContext, user: { id: string; email: 
 
 /**
  * Invite un membre. Compte créé si l'e-mail est inconnu (mot de passe choisi via le lien) ; un compte existant qui s'est déjà
- * connecté est simplement ajouté à l'organisation et garde son mot de passe (aucun lien : impossible de prendre la main sur son compte).
+ * connecté, ou qui a accès à une autre organisation, est simplement ajouté à l'organisation et garde son mot de passe
+ * (aucun lien : impossible de prendre la main sur son compte).
  */
-export async function inviteMember(ctx: AccessContext, input: z.input<typeof inviteSchema>, dbx: DB = defaultDb): Promise<{ token: string | null; expiresAt: Date | null; emailed: boolean }> {
+export async function inviteMember(ctx: AccessContext, input: z.input<typeof inviteSchema>, dbx: DB = defaultDb): Promise<InviteResult> {
   assertPermission(ctx, "members.manage");
   const d = inviteSchema.parse(input);
   assertCanHandle(ctx, d.role);
@@ -100,13 +124,17 @@ export async function inviteMember(ctx: AccessContext, input: z.input<typeof inv
       if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
     }
     const created = !u;
+    // Avant l'ajout : le compte a-t-il accès à une autre organisation ? Alors aucun lien (il garde son mot de passe).
+    const foreign = !!u && await hasMembershipOutside(tx as unknown as DB, u.id, ctx.organizationId);
     if (!u) [u] = await tx.insert(schema.users).values({ email: d.email, displayName: d.name, passwordHash: await hashPassword(randomBytes(32).toString("base64url")) }).returning();
     const user = u!;
     const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: d.role, allEstablishments: d.allEstablishments }).returning({ id: schema.memberships.id });
     if (ests.length) await tx.insert(schema.membershipEstablishments).values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
-    const invite = created || !user.lastLoginAt ? await newInvite(tx as unknown as DB, ctx, user) : { token: null, expiresAt: null, emailed: false };
+    const invite: InviteResult = created || (!user.lastLoginAt && !foreign)
+      ? { ...(await newInvite(tx as unknown as DB, ctx, user)), reason: null }
+      : { token: null, expiresAt: null, emailed: false, reason: !user.lastLoginAt && foreign ? "shared_pending" : "existing" };
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.invite", entityType: "membership", entityId: nm!.id,
-      after: { userId: user.id, role: d.role, allEstablishments: d.allEstablishments, establishments: ests, created, invite: !!invite.token, emailed: invite.emailed } });
+      after: { userId: user.id, role: d.role, allEstablishments: d.allEstablishments, establishments: ests, created, invite: !!invite.token, emailed: invite.emailed, reason: invite.reason } });
     return invite;
   });
 }
@@ -119,6 +147,11 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
   if (!m) throw new MemberError("Membre introuvable.");
   if (m.m.userId === ctx.userId) throw new MemberError("Vous ne pouvez pas modifier votre propre accès.");
   assertCanHandle(ctx, m.m.role as Role);
+  if (ctx.establishmentIds !== null) {
+    // Appelant limité à certains établissements : il ne gère pas un membre qui voit plus que lui.
+    const own = await dbx.select({ id: schema.membershipEstablishments.establishmentId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, membershipId));
+    if (!withinCallerScope(ctx, m.m.allEstablishments, own.map((e) => e.id))) throw new MemberError("Ce membre a accès à des établissements hors de votre périmètre.");
+  }
   return m;
 }
 
@@ -145,6 +178,7 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
   assertPermission(ctx, "members.manage");
   const m = await loadMember(ctx, membershipId, dbx);
   if (m.lastLoginAt) throw new MemberError("Cette personne s'est déjà connectée : elle utilise son mot de passe (« mot de passe oublié » sinon).");
+  if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
   return dbx.transaction(async (tx) => {
     const r = await newInvite(tx as unknown as DB, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.reinvite", entityType: "membership", entityId: membershipId, after: { emailed: r.emailed } });
@@ -152,12 +186,18 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
   });
 }
 
-/** Lien de nouveau mot de passe (24 h, une utilisation) pour un membre qui a oublié le sien : à lui transmettre directement. */
+/**
+ * Lien de nouveau mot de passe (24 h, une utilisation) pour un membre qui a oublié le sien : à lui transmettre directement.
+ * Refusé pour un compte qui a aussi accès à une autre organisation (sinon un administrateur prendrait la main sur un compte qu'il ne gère pas).
+ */
 export async function memberResetLink(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "members.manage");
   const m = await loadMember(ctx, membershipId, dbx);
+  // Compte partagé d'abord : lui conseiller un lien d'invitation serait faux (resendInvite le refuse aussi).
+  if (await hasMembershipOutside(dbx, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
   if (!m.lastLoginAt) throw new MemberError("Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.");
   return dbx.transaction(async (tx) => {
+    if (await hasMembershipOutside(tx as unknown as DB, m.m.userId, ctx.organizationId)) throw new MemberError(FOREIGN_ACCOUNT);
     const r = await createResetToken(tx as unknown as DB, ctx.organizationId, m.m.userId, ctx.userId, RESET_ADMIN_HOURS * 3_600_000);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.reset_link", entityType: "membership", entityId: membershipId });
     return r;
