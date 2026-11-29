@@ -2,19 +2,20 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { createExpense, deleteExpense } from "@/lib/services/expenses";
+import { createExpense, deleteExpense, doubleCountWarning } from "@/lib/services/expenses";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 
-export type ExpenseFormState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string>; values: Record<string, string> };
+export type ExpenseFormState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string>; values: Record<string, string>; warning?: string | null };
 
 export async function createExpenseAction(_prev: ExpenseFormState, form: FormData): Promise<ExpenseFormState> {
   const s = await requirePage("expenses.create");
-  const values = Object.fromEntries(["establishmentId", "category", "label", "supplier", "periodStart", "periodEnd", "amountHt", "vatRate", "dataStatus"].map((k) => [k, String(form.get(k) ?? "")]));
+  const values = Object.fromEntries(["establishmentId", "category", "label", "supplier", "periodStart", "periodEnd", "amountHt", "vatRate", "dataStatus", "recurrence", "recurrenceUntil"].map((k) => [k, String(form.get(k) ?? "")]));
   try {
-    await createExpense(s.ctx, values as never);
+    const row = await createExpense(s.ctx, values as never);
+    const warning = await doubleCountWarning(s.ctx, row);
     revalidatePath("/", "layout");
-    return { status: "success", message: `Charge « ${values.label} » enregistrée.`, fieldErrors: {}, values: { establishmentId: values.establishmentId ?? "", periodStart: values.periodStart ?? "", periodEnd: values.periodEnd ?? "" } };
+    return { status: "success", message: `Charge « ${values.label} » enregistrée.`, warning: warning?.message ?? null, fieldErrors: {}, values: { establishmentId: values.establishmentId ?? "", periodStart: values.periodStart ?? "", periodEnd: values.periodEnd ?? "" } };
   } catch (e) {
     if (e instanceof ZodError) {
       const fieldErrors: Record<string, string> = {};

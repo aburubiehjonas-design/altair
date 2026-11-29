@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
-import { MODULES, type ModuleDef } from "@/lib/modules/registry";
+import { MODULES, isModuleStarted, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { WhatsNewLink } from "./whats-new";
@@ -80,7 +80,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
             <ul>
               {MODULES.filter((m) => m.group === g).map((m) => {
                 const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href);
-                const started = m.status !== "not_started";
+                const started = isModuleStarted(m);
                 return (
                   <li key={m.slug}>
                     <Link

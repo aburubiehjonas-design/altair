@@ -1,6 +1,7 @@
 "use client";
-import { useActionState } from "react";
-import { createCompanyAction, createEstablishmentAction, createHoldingAction, type AdminState } from "./actions";
+import { useActionState, useState } from "react";
+import { createCompanyAction, createEstablishmentAction, createHoldingAction, updateEstablishmentAction, type AdminState } from "./actions";
+import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
@@ -42,6 +43,7 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
         <div><Label htmlFor="e-cp">Code postal</Label><Input id="e-cp" name="postalCode" /></div>
         <div><Label htmlFor="e-city">Ville</Label><Input id="e-city" name="city" /></div>
       </div>
+      <IdentityFields prefix="e" />
       <Button type="submit" size="sm" disabled={p}>Créer l&apos;établissement</Button>
       <Result s={s} />
     </form>
@@ -60,6 +62,73 @@ export function HoldingForm({ companies }: { companies: { id: string; legalName:
       </div>
       <div><Label htmlFor="h-pct" required>Pourcentage de détention</Label><Input id="h-pct" name="ownershipPct" inputMode="decimal" placeholder="Ex. 51" /></div>
       <Button type="submit" size="sm" disabled={p}>Enregistrer la participation</Button>
+      <Result s={s} />
+    </form>
+  );
+}
+
+type Identity = { siret?: string | null; apeCode?: string | null; idcc?: string | null };
+
+/** SIRET, code APE et convention collective (IDCC) : saisis à la création comme à la modification. */
+export function IdentityFields({ prefix, values = {} }: { prefix: string; values?: Identity }) {
+  const known = IDCC_OPTIONS.some((o) => o.code === values.idcc);
+  const [choice, setChoice] = useState(values.idcc ? (known ? values.idcc : "autre") : "");
+  return (
+    <fieldset className="space-y-3 rounded-lg border border-border p-3" data-identity-fields>
+      <legend className="px-1 text-xs font-semibold">Identité de l&apos;établissement</legend>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label htmlFor={`${prefix}-siret`}>SIRET</Label>
+          <Input id={`${prefix}-siret`} name="siret" inputMode="numeric" placeholder="14 chiffres" defaultValue={values.siret ?? ""} />
+          <p className="mt-1 text-[11px] text-muted">Clé de contrôle vérifiée. Figure sur l&apos;avis de situation Sirene ou le Kbis.</p>
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-ape`}>Code APE</Label>
+          <Input id={`${prefix}-ape`} name="apeCode" placeholder="Ex. 56.10A" list={`${prefix}-ape-list`} defaultValue={values.apeCode ?? ""} />
+          <datalist id={`${prefix}-ape-list`}>{COMMON_APE.map((a) => <option key={a.code} value={a.code}>{a.label}</option>)}</datalist>
+          <p className="mt-1 text-[11px] text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label htmlFor={`${prefix}-idcc`}>Convention collective</Label>
+          <Select id={`${prefix}-idcc`} name="idccChoice" value={choice} onChange={(ev) => setChoice(ev.target.value)}>
+            <option value="">Non renseignée</option>
+            {IDCC_OPTIONS.map((o) => <option key={o.code} value={o.code}>{o.label} (IDCC {o.code})</option>)}
+            <option value="autre">Autre (numéro IDCC)</option>
+          </Select>
+        </div>
+        {choice === "autre" && (
+          <div>
+            <Label htmlFor={`${prefix}-idcc-other`} required>Numéro IDCC</Label>
+            <Input id={`${prefix}-idcc-other`} name="idccOther" inputMode="numeric" maxLength={4} placeholder="4 chiffres" defaultValue={known ? "" : values.idcc ?? ""} />
+          </div>
+        )}
+      </div>
+      <p className="text-[11px] text-muted">{IDCC_DISCLAIMER}</p>
+    </fieldset>
+  );
+}
+
+type EstablishmentValues = Identity & { id: string; name: string; kind: string; addressLine: string | null; postalCode: string | null; city: string | null };
+
+export function EstablishmentEditForm({ establishment: e }: { establishment: EstablishmentValues }) {
+  const [s, a, p] = useActionState(updateEstablishmentAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-3" data-establishment-edit>
+      <input type="hidden" name="establishmentId" value={e.id} />
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="ee-name" required>Nom</Label><Input id="ee-name" name="name" required defaultValue={e.name} /></div>
+        <div><Label htmlFor="ee-kind">Type</Label><Select id="ee-kind" name="kind" defaultValue={e.kind}><option value="restaurant">Restaurant</option><option value="brasserie">Brasserie</option><option value="cafe">Café</option><option value="bar">Bar</option><option value="autre">Autre</option></Select></div>
+      </div>
+      <div><Label htmlFor="ee-addr">Adresse</Label><Input id="ee-addr" name="addressLine" defaultValue={e.addressLine ?? ""} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="ee-cp">Code postal</Label><Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} /></div>
+        <div><Label htmlFor="ee-city">Ville</Label><Input id="ee-city" name="city" defaultValue={e.city ?? ""} /></div>
+      </div>
+      <IdentityFields prefix="ee" values={e} />
+      <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>
       <Result s={s} />
     </form>
   );

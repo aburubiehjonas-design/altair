@@ -132,7 +132,10 @@ export const establishments = pgTable("establishments", {
   postalCode: text("postal_code"),
   city: text("city"),
   siret: text("siret"),
+  /** Code APE au format NN.NNL (ex. 56.10A). */
   apeCode: text("ape_code"),
+  /** Convention collective choisie par le restaurateur (IDCC à 4 chiffres, ex. 1979 HCR) : à confirmer avec l'expert-comptable. */
+  idcc: text("idcc"),
   country: text("country").notNull().default("FR"),
   timezone: text("timezone").notNull().default("Europe/Paris"),
   currency: text("currency").notNull().default("EUR"),
@@ -201,6 +204,10 @@ export const expenseEntries = pgTable("expense_entries", {
   amountTtc: money("amount_ttc").notNull(),
   dataStatus: dataStatusEnum("data_status").notNull(),
   source: text("source").notNull().default("manual"),
+  /** none : période saisie ; monthly / quarterly / yearly : montant par échéance, première échéance = [period_start, period_end] (FIN-ALLOC-003). */
+  recurrence: text("recurrence").notNull().default("none"),
+  /** Dernier jour couvert d'une charge récurrente (inclus) ; null = sans fin. */
+  recurrenceUntil: date("recurrence_until"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   deletedBy: uuid("deleted_by").references(() => users.id),
@@ -209,6 +216,8 @@ export const expenseEntries = pgTable("expense_entries", {
 }, (t) => [
   index("expenses_period_idx").on(t.organizationId, t.establishmentId, t.periodStart, t.periodEnd),
   check("expenses_period_ck", sql`${t.periodStart} <= ${t.periodEnd}`),
+  check("expenses_recurrence_ck", sql`${t.recurrence} IN ('none', 'monthly', 'quarterly', 'yearly')`),
+  check("expenses_recurrence_until_ck", sql`${t.recurrenceUntil} IS NULL OR (${t.recurrence} <> 'none' AND ${t.recurrenceUntil} >= ${t.periodStart})`),
   check("expenses_ttc_consistency_ck", sql`${t.amountTtc} = ${t.amountHt} + ${t.vatAmount}`),
 ]);
 

@@ -32,7 +32,7 @@ beforeAll(async () => {
   B = await makeTenant("Ailleurs");
   const co = await createCompany(A.ctx, { legalName: "Courrier Restauration SAS", legalForm: "SAS", siren: "123456789" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Courrier Paris", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" })).id;
-  await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Gérant", siret: "123 456 789 00011", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris", urssaf: "URSSAF Île-de-France" });
+  await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Gérant", siret: "123 456 789 00007", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris", urssaf: "URSSAF Île-de-France" });
   const r = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", gender: "F", firstName: "Léa", birthName: "Fictive", email: "lea@test.local",
     birthDate: "1995-03-01", birthPlace: "Lyon", nationality: "française", addressLine: "2 rue Fictive", postalCode: "75000", city: "Paris",
     contract: { kind: "cdi", startDate: "2026-01-05", trialEndDate: future(20), position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12,5" } });

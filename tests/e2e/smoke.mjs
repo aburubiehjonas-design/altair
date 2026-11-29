@@ -113,6 +113,18 @@ await step("propriétaire : saisie de charge avec validation puis succès", asyn
   await p.click("text=Enregistrer la charge");
   await p.getByText("Charge « Test e2e maintenance » enregistrée.").waitFor();
   await shot(p, "04-charges");
+  // Charge fixe récurrente : saisie une fois, fin de période remplacée par la fin de récurrence.
+  await p.fill("#x-label", "Test e2e assurance annuelle");
+  await p.selectOption("#x-cat", "insurance");
+  await p.selectOption("#x-rec", "yearly");
+  assert.equal(await p.locator("#x-to").count(), 0);
+  await p.fill("#x-ht", "1200");
+  await p.click("text=Enregistrer la charge");
+  await p.getByText("Charge « Test e2e assurance annuelle » enregistrée.").waitFor();
+  await p.locator('td[data-recurrence="yearly"]').first().waitFor();
+  // Achats alimentaires : avertissement de double comptage (K-020) dès le choix de la catégorie.
+  await p.selectOption("#x-cat", "food");
+  await p.locator("[data-double-count-warning]").waitFor();
 });
 
 await step("propriétaire : résultat estimé, Connect, administration, module non commencé", async () => {
@@ -123,6 +135,13 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.goto(BASE + "/connect");
   await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
   await shot(p, "06-connect");
+  // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
+  await p.locator('[data-connect-filter] [data-family="caisse"]').click();
+  await p.waitForURL(BASE + "/connect?categorie=caisse");
+  assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
+  assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
+  await p.locator('[data-connect-filter] [data-family="banque"]').click();
+  await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   const inv = p.locator("[data-invite]");
@@ -140,7 +159,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await mfa.getByRole("button", { name: "Enregistrer" }).click();
   await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
   await p.goto(BASE + "/modules/gmail");
-  await p.getByText("Non commencé").waitFor();
+  await p.getByText("Non développée").waitFor();
 });
 
 await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
@@ -521,7 +540,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.goto(BASE + "/equipe/employeur");
   await p.fill("#em-representativeName", "Direction Démo");
   await p.fill("#em-representativeTitle", "Gérant");
-  await p.fill("#em-siret", "123 456 789 00011");
+  await p.fill("#em-siret", "123 456 789 00007");
   await p.fill("#em-addressLine", "1 rue de l'Exemple");
   await p.fill("#em-postalCode", "75000");
   await p.fill("#em-city", "Paris");

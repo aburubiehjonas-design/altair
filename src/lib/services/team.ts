@@ -12,6 +12,7 @@ import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HC
 import { writeAudit } from "./audit";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "./scope";
+import { offboardEmployee, type ExitOutcome } from "./employee-exit";
 
 export class TeamError extends Error {}
 
@@ -186,20 +187,24 @@ export async function endContract(ctx: AccessContext, contractId: string, input:
   assertPermission(ctx, "team.manage");
   if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
   const [c] = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
-  if (!c || !(await loadEmployee(ctx, c.employeeId, dbx))) throw new TeamError("Contrat introuvable.");
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.");
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
     const [row] = await tx.update(schema.employeeContracts).set({ endDate, endReason: input.endReason, updatedAt: new Date() }).where(eq(schema.employeeContracts.id, contractId)).returning();
     const later = await tx.select({ id: schema.employeeContracts.id }).from(schema.employeeContracts)
       .where(and(eq(schema.employeeContracts.employeeId, c.employeeId), sql`${schema.employeeContracts.startDate} > ${endDate}`));
-    if (!later.length && endDate < today()) await tx.update(schema.employees).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(schema.employees.id, c.employeeId));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.end", entityType: "employee_contract", entityId: contractId, before: c, after: row });
+    // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
+    if (later.length || endDate >= today()) return { exited: null };
+    await tx.update(schema.employees).set({ archivedAt: new Date(), updatedAt: new Date() }).where(eq(schema.employees.id, c.employeeId));
+    return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp) };
   });
 }
 
-/** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs. */
+/** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */
 export async function setEmployeeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, id, dbx);
@@ -209,9 +214,11 @@ export async function setEmployeeArchived(ctx: AccessContext, id: string, archiv
       .where(and(eq(schema.employeeContracts.employeeId, id), sql`coalesce(${schema.employeeContracts.endDate}, '9999-12-31') >= ${today()}`));
     if (open.length) throw new TeamError("Un contrat est encore en cours : saisissez d'abord sa fin.");
   }
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
     await tx.update(schema.employees).set({ archivedAt: archived ? new Date() : null, updatedAt: new Date() }).where(eq(schema.employees.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "employee.archive" : "employee.restore", entityType: "employee", entityId: id });
+    // Sortie : accès ALTAIR à cette organisation et code PIN de pointeuse retirés. Une réintégration ne les rend pas d'office.
+    return { exited: archived ? await offboardEmployee(tx, ctx, e) : null };
   });
 }
 

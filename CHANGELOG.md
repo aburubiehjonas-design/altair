@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.80.0] — 29/11/2026 — Mise en route complète et garde-fous
+### Ajouté
+- **Fiche de l'établissement** (`/administration/etablissements/[id]`) : SIRET contrôlé par la clé de Luhn, code APE au format officiel NN.NNL (les codes « 5610A » existants sont convertis en « 56.10A »), convention collective (IDCC) à confirmer avec l'expert-comptable. Mêmes champs à la création.
+- **Charges fixes récurrentes** (mensuelle, trimestrielle, annuelle, avec date de fin) proratisées par le moteur de résultat estimé (règle FIN-ALLOC-003), avec un avertissement quand une charge ressemble à une facture d'achat déjà saisie (double comptage, K-020).
+- **« Bien démarrer » complet** : établissement, logiciels, charges récurrentes, budget, rapport programmé, invitation d'un collaborateur, chaque étape calculée sur les vraies données.
+- **Connect** : filtre par catégorie (caisse, comptabilité, banque, e-mail, réservation et livraison, réseaux sociaux) et état honnête de chaque connecteur.
+- **Page `/modules`** : état de tous les modules avec les 7 statuts du cahier des charges.
+- **Sortie d'un salarié** : son accès ALTAIR et son code PIN sont retirés, avec audit et garde-fous (propriétaire jamais retiré). Une fin saisie à l'avance est appliquée par le planificateur (K-101).
+### Sécurité
+- Le seed de démonstration refuse de s'exécuter en production, sur une base « prod » ou dans une organisation qui n'est pas de démonstration (`src/lib/demo/seed-guard.ts`).
+### Technique
+- Migration 0061 (identité de l'établissement, récurrence des charges, étapes de mise en route). Registres des modules et des intégrations vérifiés par `tests/unit/registries.test.ts`. Parcours e2e lancé en CI (job `e2e`, non bloquant pour l'instant, K-100). ADR-080 à ADR-083, K-093, K-094, K-100, K-101 ; l'entrée Studio K-089 en double devient K-102.
+### Tests
+- Tests unitaires (identifiants, récurrence, registres, garde-fou démo) et d'intégration (mise en route, sortie d'un salarié, garde-fou démo).
+
 ## [0.79.0] — 29/11/2026 — Studio de visuels
 ### Ajouté
 - **Studio** (`/studio`, module passé de « non commencé » à « partiel ») : visuels prêts à publier dessinés dans le navigateur (`<canvas>`), sans service externe ni payant. Quatre modèles : menu du jour (lignes, formules, mention), plat à la une (photo cadrée automatiquement, bandeau, prix), événement (photo de fond assombrie, bouton), avis client (étoiles, prénom et initiale seulement). Quatre formats : Instagram carré 1080×1080, portrait 1080×1350, story 1080×1920, Facebook 1200×630. Export PNG à la taille exacte, partage direct (feuille de partage du téléphone ou de l'iPad), légende proposée et modifiable.

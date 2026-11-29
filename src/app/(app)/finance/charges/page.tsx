@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listExpenses } from "@/lib/services/expenses";
-import { EXPENSE_CATEGORIES, Money, formatEUR, type DataStatus } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, Money, formatEUR, isPurchaseLikeCategory, recurrenceLabel, type DataStatus } from "@/lib/finance";
 import { Alert, Card, CardTitle, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -36,7 +36,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
           ) : <Alert tone="info" title="Votre rôle ne permet pas de saisir des charges." />}
         </Card>
         <Card>
-          <CardTitle hint={`Charges dont la période chevauche la sélection — total HT non proratisé : ${formatEUR(total)}`}>Charges enregistrées</CardTitle>
+          <CardTitle hint={`Charges dont la période chevauche la sélection (récurrentes : montant par échéance) — total HT non proratisé : ${formatEUR(total)}`}>Charges enregistrées</CardTitle>
           {rows.length === 0 ? <EmptyState title="Aucune charge sur cette période">Les catégories sans charge sont signalées comme manquantes dans le résultat estimé.</EmptyState> : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
@@ -44,8 +44,10 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id}>
-                      <td className="num whitespace-nowrap text-xs">{day(r.periodStart)}<br />{day(r.periodEnd)}</td>
-                      <td><p className="font-medium">{r.label}</p><p className="text-xs text-muted">{EXPENSE_CATEGORIES.find((c) => c.code === r.category)?.label}{r.supplier ? ` · ${r.supplier}` : ""}{scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}</p></td>
+                      <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>{r.recurrence === "none" ? (<>{day(r.periodStart)}<br />{day(r.periodEnd)}</>) : (
+                        <>{recurrenceLabel(r.recurrence)}<br />dès le {day(r.periodStart)}<br />{r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}</>
+                      )}</td>
+                      <td><p className="font-medium">{r.label}</p>{isPurchaseLikeCategory(r.category) && <p className="text-[11px] text-warning">Vérifiez qu&apos;elle n&apos;est pas aussi saisie dans Achats (double comptage).</p>}<p className="text-xs text-muted">{EXPENSE_CATEGORIES.find((c) => c.code === r.category)?.label}{r.supplier ? ` · ${r.supplier}` : ""}{scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}</p></td>
                       <td className="num text-right">{formatEUR(Money.of(r.amountHt))}</td>
                       <td className="num text-right text-muted">{formatEUR(Money.of(r.amountTtc))}</td>
                       <td><StatusBadge status={r.dataStatus as DataStatus} /></td>

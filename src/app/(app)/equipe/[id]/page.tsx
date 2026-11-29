@@ -173,7 +173,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           {canManage && (
             <Card className="xl:col-span-2">
               <CardTitle>Effectifs</CardTitle>
-              <p className="mb-3 text-xs text-muted">{e.archivedAt ? "Ce salarié n'apparaît plus dans l'équipe ni dans le planning. Il reste dans le registre du personnel (conservation 5 ans après le départ)." : "Pour un départ, enregistrez d'abord la fin du contrat dans l'onglet Contrats : la fiche sort alors des effectifs automatiquement."}</p>
+              <p className="mb-3 text-xs text-muted">{e.archivedAt ? "Ce salarié n'apparaît plus dans l'équipe ni dans le planning. Il reste dans le registre du personnel (conservation 5 ans après le départ)." : "Pour un départ, enregistrez d'abord la fin du contrat dans l'onglet Contrats : la fiche sort alors des effectifs automatiquement (le jour qui suit une fin à venir). À la sortie, son accès à ALTAIR et son code PIN de pointeuse sont retirés."}</p>
               <ArchiveEmployeeForm id={e.id} archived={!!e.archivedAt} />
             </Card>
           )}

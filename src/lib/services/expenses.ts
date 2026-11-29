@@ -1,8 +1,11 @@
-import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { EXPENSE_CATEGORY_CODES, Money, fromHT, parseVatRate, type Period } from "@/lib/finance";
+import {
+  EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CODES, Money, RECURRENCE_CODES, expandExpenses, firstOccurrenceEnd, fromHT, isPurchaseLikeCategory, parseVatRate,
+  type DataStatus, type ExpenseCategory, type ExpenseInput, type Period, type Recurrence,
+} from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -16,23 +19,40 @@ export const expenseSchema = z.object({
   label: z.string().trim().min(2, "Libellé obligatoire").max(160),
   supplier: z.string().trim().max(120).optional().transform((v) => v || null),
   periodStart: isoDate,
-  periodEnd: isoDate,
+  /** Ignorée pour une charge récurrente : la fin de la première échéance est calculée. */
+  periodEnd: z.string().optional().transform((v) => v?.trim() || null),
   amountHt: decimalStr,
   vatRate: z.string().trim().min(1, "Taux de TVA obligatoire"),
   dataStatus: z.enum(["real_unvalidated", "provisional", "estimated", "forecast"]),
-}).refine((v) => v.periodStart <= v.periodEnd, { message: "La fin de période doit suivre le début", path: ["periodEnd"] });
+  /** none : montant pour la période saisie ; sinon montant HT par échéance (FIN-ALLOC-003). */
+  recurrence: z.enum(RECURRENCE_CODES).default("none"),
+  recurrenceUntil: z.string().optional().transform((v) => v?.trim() || null),
+}).superRefine((v, c) => {
+  const ok = (d: string | null) => d === null || /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (v.recurrence === "none") {
+    if (!v.periodEnd || !ok(v.periodEnd)) c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["periodEnd"] });
+    else if (v.periodStart > v.periodEnd) c.addIssue({ code: "custom", message: "La fin de période doit suivre le début", path: ["periodEnd"] });
+    if (v.recurrenceUntil) c.addIssue({ code: "custom", message: "Une date de fin de récurrence ne s'applique qu'à une charge récurrente", path: ["recurrenceUntil"] });
+  } else if (!ok(v.recurrenceUntil)) c.addIssue({ code: "custom", message: "Date au format AAAA-MM-JJ", path: ["recurrenceUntil"] });
+  else if (v.recurrenceUntil && v.recurrenceUntil < v.periodStart) c.addIssue({ code: "custom", message: "La fin de récurrence doit suivre la première échéance", path: ["recurrenceUntil"] });
+});
+
+/** Avertissement de double comptage (K-020) : nul si la catégorie ne recoupe pas les factures d'achat. */
+export type DoubleCountWarning = { category: ExpenseCategory; purchaseInvoices: number; message: string };
 
 export async function createExpense(ctx: AccessContext, input: z.input<typeof expenseSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.create");
   const data = expenseSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const b = fromHT(Money.of(data.amountHt), parseVatRate(data.vatRate));
+  const periodEnd = data.recurrence === "none" ? data.periodEnd! : firstOccurrenceEnd(data.periodStart, data.recurrence);
   const [row] = await dbx.transaction(async (tx) => {
     const r = await tx.insert(schema.expenseEntries).values({
       organizationId: ctx.organizationId, establishmentId: data.establishmentId, category: data.category, label: data.label,
-      supplier: data.supplier, periodStart: data.periodStart, periodEnd: data.periodEnd,
+      supplier: data.supplier, periodStart: data.periodStart, periodEnd,
       amountHt: b.ht.toFixed(), vatRate: b.rate.toFixed(4), vatAmount: b.vat.toFixed(), amountTtc: b.ttc.toFixed(),
-      dataStatus: data.dataStatus, source: "manual", createdBy: ctx.userId,
+      dataStatus: data.dataStatus, source: "manual", recurrence: data.recurrence, recurrenceUntil: data.recurrence === "none" ? null : data.recurrenceUntil,
+      createdBy: ctx.userId,
     }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "expense.create", entityType: "expense", entityId: r[0]!.id, after: r[0] });
     return r;
@@ -56,15 +76,52 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
   });
 }
 
-/** Charges actives dont la période chevauche la fenêtre analysée. */
+/**
+ * Charges actives qui touchent la fenêtre analysée : période qui la chevauche, ou charge récurrente
+ * commencée avant sa fin et pas encore terminée à son début.
+ */
 export async function listExpenses(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.view");
   if (!establishmentIds.length) return [];
-  return dbx.select().from(schema.expenseEntries).where(and(
-    eq(schema.expenseEntries.organizationId, ctx.organizationId),
-    inArray(schema.expenseEntries.establishmentId, establishmentIds),
-    isNull(schema.expenseEntries.deletedAt),
-    lte(schema.expenseEntries.periodStart, period.to),
-    gte(schema.expenseEntries.periodEnd, period.from),
-  )).orderBy(desc(schema.expenseEntries.periodStart));
+  const x = schema.expenseEntries;
+  return dbx.select().from(x).where(and(
+    eq(x.organizationId, ctx.organizationId),
+    inArray(x.establishmentId, establishmentIds),
+    isNull(x.deletedAt),
+    lte(x.periodStart, period.to),
+    or(gte(x.periodEnd, period.from), and(ne(x.recurrence, "none"), or(isNull(x.recurrenceUntil), gte(x.recurrenceUntil, period.from)))),
+  )).orderBy(desc(x.periodStart));
+}
+
+/** Charges de la fenêtre prêtes pour le moteur : les récurrentes sont déroulées en échéances (FIN-ALLOC-003). */
+export async function expenseInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<ExpenseInput[]> {
+  const rows = await listExpenses(ctx, establishmentIds, period, dbx);
+  return expandExpenses(rows.map((e) => ({
+    id: e.id, category: e.category as ExpenseCategory, periodStart: e.periodStart, periodEnd: e.periodEnd, amountHt: e.amountHt,
+    status: e.dataStatus as DataStatus, recurrence: e.recurrence as Recurrence, recurrenceUntil: e.recurrenceUntil,
+  })), period);
+}
+
+/**
+ * Risque de double comptage avec les factures d'achat (K-020) : une charge « achats alimentaires » ou
+ * « boissons » recoupe ce que le module Achats compte déjà. L'avertissement est renforcé quand des factures
+ * de la même catégorie existent pour l'établissement sur la période couverte par la charge.
+ */
+export async function doubleCountWarning(ctx: AccessContext, input: { establishmentId: string; category: string; periodStart: string; periodEnd: string | null; recurrence?: string; recurrenceUntil?: string | null }, dbx: DB = defaultDb): Promise<DoubleCountWarning | null> {
+  assertPermission(ctx, "expenses.view");
+  if (!isPurchaseLikeCategory(input.category)) return null;
+  await requireEstablishment(ctx, input.establishmentId, dbx);
+  const recurring = input.recurrence && input.recurrence !== "none";
+  const to = recurring ? input.recurrenceUntil ?? null : input.periodEnd;
+  const i = schema.purchaseInvoices, l = schema.purchaseInvoiceLines;
+  const [r] = await dbx.select({ n: sql<number>`count(distinct ${i.id})::int` }).from(l).innerJoin(i, eq(i.id, l.invoiceId)).where(and(
+    eq(i.organizationId, ctx.organizationId), eq(i.establishmentId, input.establishmentId), isNull(i.cancelledAt), eq(l.category, input.category),
+    gte(i.invoiceDate, input.periodStart), ...(to ? [lte(i.invoiceDate, to)] : []),
+  ));
+  const n = r?.n ?? 0;
+  const label = EXPENSE_CATEGORIES.find((c) => c.code === input.category)?.label ?? input.category;
+  const message = n > 0
+    ? `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé.`
+    : `« ${label} » : si vous saisissez aussi ces factures dans Achats, elles seront comptées deux fois dans le résultat estimé.`;
+  return { category: input.category as ExpenseCategory, purchaseInvoices: n, message };
 }

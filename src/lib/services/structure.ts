@@ -2,7 +2,9 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
   const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
@@ -51,6 +53,11 @@ export const establishmentSchema = z.object({
   addressLine: z.string().trim().max(200).optional().transform((v) => v || null),
   postalCode: z.string().trim().max(10).optional().transform((v) => v || null),
   city: z.string().trim().max(80).optional().transform((v) => v || null),
+  siret: siretField,
+  apeCode: apeField,
+  /** IDCC à 4 chiffres choisi par le restaurateur (à confirmer avec l'expert-comptable). */
+  idcc: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || isValidIdcc(v), "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979)."),
 });
 
 export async function createEstablishment(ctx: AccessContext, input: z.input<typeof establishmentSchema>, dbx: DB = defaultDb) {
@@ -68,6 +75,22 @@ export async function createEstablishment(ctx: AccessContext, input: z.input<typ
       if (m) await tx.insert(schema.membershipEstablishments).values({ membershipId: m.id, establishmentId: e!.id }).onConflictDoNothing();
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.create", entityType: "establishment", entityId: e!.id, after: e });
+    return e!;
+  });
+}
+
+export const establishmentUpdateSchema = establishmentSchema.omit({ companyId: true });
+
+/** Fiche de l'établissement : nom, type, adresse, SIRET (clé de Luhn), APE (NN.NNL) et convention collective. */
+export async function updateEstablishment(ctx: AccessContext, establishmentId: string, input: z.input<typeof establishmentUpdateSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "structure.manage");
+  const before = await requireEstablishment(ctx, establishmentId, dbx);
+  const data = establishmentUpdateSchema.parse(input);
+  return dbx.transaction(async (tx) => {
+    const [e] = await tx.update(schema.establishments).set(data)
+      .where(and(eq(schema.establishments.id, before.id), eq(schema.establishments.organizationId, ctx.organizationId))).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.update", entityType: "establishment", entityId: before.id,
+      before: { name: before.name, kind: before.kind, addressLine: before.addressLine, postalCode: before.postalCode, city: before.city, siret: before.siret, apeCode: before.apeCode, idcc: before.idcc }, after: data });
     return e!;
   });
 }

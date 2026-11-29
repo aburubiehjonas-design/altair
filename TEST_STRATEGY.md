@@ -9,6 +9,7 @@
 | Bout en bout | Playwright | tests/e2e/smoke.mjs | Connexion, tableau de bord démo, import valide/invalide/doublon, saisie de charge avec erreurs, pages Connect/Admin/modules, thème, rôles lecture seule et gérant restreint, mobile 390 px |
 
 Résultat au 27/11/2026 : 62/62 (unitaires + intégration), 11/11 scénarios e2e.
+Depuis le 29/11/2026 (v0.80 prévue) : l'e2e tourne aussi en CI (job `e2e` de `.github/workflows/ci.yml`, base neuve, démonstration, build de production ; 51/51 scénarios en local dans les mêmes conditions). Garde-fous testés : `tests/unit/registries.test.ts` (liens et 7 statuts des modules, source et date de chaque intégration), `tests/unit/demo-seed-guard.test.ts` et `tests/integration/demo-seed-guard.test.ts` (refus de la démonstration en production), `tests/integration/employee-exit.test.ts` (accès et code PIN retirés à la sortie d'un salarié).
 
 ## Règles
 - Base de test dédiée (`TEST_DATABASE_URL` doit contenir « test » ; réinitialisée à chaque exécution).

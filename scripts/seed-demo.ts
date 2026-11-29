@@ -6,7 +6,6 @@
  */
 import "./env";
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/auth";
 import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
@@ -35,8 +34,9 @@ import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
 import { saveBudget } from "@/lib/services/budget";
+import { DEMO_SLUG, assertDemoSeedAllowed } from "@/lib/demo/seed-guard";
 
-const SLUG = "altair-demo";
+const SLUG = DEMO_SLUG;
 
 function prng(seed: number) {
   return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
@@ -50,9 +50,8 @@ function monthBounds(iso: string, back: number) {
 }
 
 async function main() {
-  if (process.env.ALTAIR_ENV === "production" || process.env.NODE_ENV === "production") throw new Error("Seed de démonstration interdit en production.");
-  const [existing] = await db.select().from(schema.organizations).where(eq(schema.organizations.slug, SLUG));
-  if (existing) { console.log("L'organisation de démonstration existe déjà. Rien à faire."); return; }
+  // Refus en production, sur une base de production, ou si l'adresse de la démo est prise par une organisation réelle (src/lib/demo/seed-guard.ts).
+  if ((await assertDemoSeedAllowed(process.env, db)) === "exists") { console.log("L'organisation de démonstration existe déjà. Rien à faire."); return; }
 
   const password = process.env.DEMO_PASSWORD || `Demo-${randomBytes(6).toString("base64url")}-2026`;
   const [org] = await db.insert(schema.organizations).values({ name: "ALTAIR Démo", slug: SLUG, isDemo: true }).returning();

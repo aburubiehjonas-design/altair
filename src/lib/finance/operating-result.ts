@@ -105,14 +105,16 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const salesDaysCovered = daily.size;
 
   // Charges proratisées
-  const byCat = new Map<ExpenseCategory, { amount: Money; entries: number }>();
+  const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
   const usedExpenses: ExpenseInput[] = [];
   for (const e of expenses) {
     const f = prorataFactor({ from: e.periodStart, to: e.periodEnd }, period);
     if (f.isZero()) continue;
     usedExpenses.push(e);
-    const cur = byCat.get(e.category) ?? { amount: Money.zero(), entries: 0 };
-    byCat.set(e.category, { amount: cur.amount.add(Money.of(e.amountHt).mul(f)), entries: cur.entries + 1 });
+    // Une charge récurrente arrive en plusieurs échéances (même id) : « entries » compte les charges, pas les échéances.
+    const cur = byCat.get(e.category) ?? { amount: Money.zero(), ids: new Set<string>() };
+    cur.ids.add(e.id);
+    byCat.set(e.category, { amount: cur.amount.add(Money.of(e.amountHt).mul(f)), ids: cur.ids });
   }
   const chargesHt = Money.sum([...byCat.values()].map((v) => v.amount));
   const cat = (c: ExpenseCategory) => byCat.get(c)?.amount ?? Money.zero();
@@ -138,7 +140,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const salesSources = ["Ventes importées (CSV) — module ALTAIR Ventes"];
   const expenseSources = ["Charges saisies — module ALTAIR Finance", ...(usedExpenses.some((e) => e.source === "purchase") ? ["Factures et avoirs d'achat — module ALTAIR Achats"] : [])];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
-  const evidenceExp = usedExpenses.map((e) => `${e.source === "purchase" ? "achat" : "charge"}:${e.id}`);
+  const evidenceExp = [...new Set(usedExpenses.map((e) => `${e.source === "purchase" ? "achat" : "charge"}:${e.id}`))];
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
   const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure => ({
@@ -205,7 +207,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       category,
       label: EXPENSE_CATEGORIES.find((c) => c.code === category)?.label ?? category,
       amountHt: v.amount.toFixed(),
-      entries: v.entries,
+      entries: v.ids.size,
     })),
     dailyRevenueHt,
     salesDaysCovered,
