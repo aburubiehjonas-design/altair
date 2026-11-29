@@ -29,6 +29,7 @@ import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "
 import { createQuote, sendQuote } from "@/lib/services/quotes";
 import { addActivity, attachQuote, createLead } from "@/lib/services/commercial";
 import { createScenario } from "@/lib/services/investments";
+import { createRule } from "@/lib/services/automations";
 import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
@@ -235,6 +236,8 @@ async function main() {
   await createScenario(ctx, { name: "Rachat d'un bistrot voisin (démo)", kind: "rachat_fonds", price: "320000", fees: "28000", works: "45000", workingCapital: "12000", equity: "90000",
     loanRatePct: "4.2", loanYears: 7, revenueHt: "680000", ebe: "118000", adjustments: "15000", ownerPay: "42000", maintenanceCapex: "6000",
     notes: "Chiffres d'exemple pour la démonstration." });
+  // Règle d'automatisation fictive (cloche seulement ; aucun e-mail n'est jamais envoyé depuis la démonstration).
+  await createRule(ctx, { name: "Ruptures et produits sous le minimum (démo)", trigger: "stock", minSeverity: "warning", recipientIds: [ctx.userId] });
   // Campagne e-mail fictive en brouillon (jamais envoyée : organisation de démonstration).
   await createCampaign(ctx, { establishmentId: brasserie.id, title: "Carte d'hiver (démo)", segment: "accord", subject: "{prénom}, notre carte d'hiver arrive",
     body: "Bonjour {prénom},\n\nNotre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison.\n\nRéservez votre table en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe (démo)" });

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.38.0",
+    date: "2026-11-29",
+    title: "Automatisations",
+    highlights: [
+      { text: "Créez des règles simples : SI un produit passe sous le minimum, une température est hors plage ou une relance est due, ALORS ALTAIR prévient les bonnes personnes.", href: "/automatisations" },
+      { text: "Le message arrive dans la cloche, et par e-mail si vous le souhaitez. Chacun ne reçoit que ce qu'il a le droit de voir, une seule fois par jour, jamais la nuit." },
+      { text: "« Voir ce qu'elle signalerait » montre ce qu'une règle enverrait maintenant, avant de compter dessus." },
+      { text: "Un bouton d'arrêt d'urgence coupe toutes les automatisations d'un coup ; elles repartent quand vous le décidez." },
+    ],
+  },
+  {
     version: "0.37.0",
     date: "2026-11-29",
     title: "Investissements",

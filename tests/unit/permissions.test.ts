@@ -45,4 +45,8 @@ describe("RBAC", () => {
     expect(hasPermission("accountant", "investments.manage")).toBe(false);
     for (const r of ["manager", "chef", "staff", "cuisine", "viewer"] as const) expect(hasPermission(r, "investments.view")).toBe(false);
   });
+  it("automatisations : réservées à la direction", () => {
+    expect(hasPermission("director", "automations.manage")).toBe(true);
+    for (const r of ["manager", "accountant", "chef", "staff", "cuisine", "viewer"] as const) expect(hasPermission(r, "automations.manage")).toBe(false);
+  });
 });

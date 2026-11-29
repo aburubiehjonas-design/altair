@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { SEVERITIES, TRIGGERS, RUN_FROM_HOUR, RUN_UNTIL_HOUR, triggerLabel } from "@/lib/automations/rules";
+import { automationsOverview, members } from "@/lib/services/automations";
+import { activeMailConfig } from "@/lib/services/mail";
+import { listEstablishments } from "@/lib/services/structure";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { deleteRuleAction, pauseAction, previewAction, saveRuleAction, toggleRuleAction } from "./actions";
+
+export const metadata: Metadata = { title: "Automatisations" };
+const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function RuleFields({ prefix, v, establishments, people, mail }: {
+  prefix: string; mail: boolean;
+  v: { name: string; trigger: string; minSeverity: string; establishmentId: string | null; recipientIds: string[]; byEmail: boolean };
+  establishments: { id: string; name: string }[]; people: { id: string; name: string; role: string }[];
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="sm:col-span-2"><Label htmlFor={`${prefix}-name`} required>Nom</Label><Input id={`${prefix}-name`} name="name" required defaultValue={v.name} placeholder="Ex. Prévenir le chef d'une rupture" /></div>
+      <div><Label htmlFor={`${prefix}-trigger`}>SI cette situation apparaît</Label>
+        <Select id={`${prefix}-trigger`} name="trigger" defaultValue={v.trigger}>{TRIGGERS.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
+      <div><Label htmlFor={`${prefix}-sev`}>Gravité</Label>
+        <Select id={`${prefix}-sev`} name="minSeverity" defaultValue={v.minSeverity}>{SEVERITIES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
+      <div className="sm:col-span-2"><Label htmlFor={`${prefix}-est`}>Établissement</Label>
+        <Select id={`${prefix}-est`} name="establishmentId" defaultValue={v.establishmentId ?? ""}><option value="">Tous</option>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-1.5 text-xs font-medium text-muted">ALORS prévenir (chacun ne reçoit que ce qu&apos;il a le droit de voir)</legend>
+        <div className="grid gap-1 sm:grid-cols-2">{people.map((p) => (
+          <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+            <input type="checkbox" name="recipientIds" value={p.id} defaultChecked={v.recipientIds.includes(p.id)} className="h-4 w-4" />
+            <span className="truncate">{p.name}</span><span className="text-xs text-muted">{ROLE_LABEL[p.role as Role] ?? p.role}</span>
+          </label>
+        ))}</div>
+      </fieldset>
+      <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="byEmail" defaultChecked={v.byEmail} className="h-4 w-4" />
+        Aussi par e-mail{mail ? "" : " (la boîte d'envoi n'est pas configurée : seule la cloche sera utilisée)"}
+      </label>
+    </div>
+  );
+}
+
+export default async function AutomationsPage() {
+  const s = await requirePage("automations.manage");
+  const o = await automationsOverview(s.ctx);
+  const people = await members(s.ctx);
+  const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  const mail = !!(await activeMailConfig(s.ctx.organizationId));
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Ancien membre";
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Système" title="Automatisations"
+        description={`SI une situation apparaît, ALORS ALTAIR prévient les bonnes personnes, dans la cloche et par e-mail si vous le souhaitez. Les règles tournent toutes les 15 minutes de ${RUN_FROM_HOUR} h à ${RUN_UNTIL_HOUR} h ; une situation n'est signalée qu'une fois par jour et par personne. Aucune règle ne modifie vos données.`} />
+
+      <div className="mb-6">
+        {o.state.paused ? (
+          <Card className="border-danger/60">
+            <Alert tone="danger" title="Arrêt d'urgence actif : aucune automatisation ne tourne.">{o.state.pausedReason ? `Motif : ${o.state.pausedReason}` : null}{o.state.pausedAt ? ` (depuis le ${stamp(o.state.pausedAt)})` : ""}</Alert>
+            <ActionForm action={pauseAction} hidden={{ paused: "0" }} submit="Relancer les automatisations" buttonClass={`${btn} mt-3`} />
+          </Card>
+        ) : (
+          <Card>
+            <CardTitle hint="Coupe immédiatement toutes les règles, sans les supprimer. Utile si une règle prévient trop ou à tort.">Arrêt d&apos;urgence</CardTitle>
+            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-xl bg-danger px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0">
+              <div className="min-w-0 flex-1"><Label htmlFor="stop-reason" required>Motif</Label><Input id="stop-reason" name="reason" required minLength={3} placeholder="Ex. trop de messages pendant l'inventaire" /></div>
+            </ActionForm>
+          </Card>
+        )}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+        <div className="min-w-0 space-y-4">
+          {o.rules.length === 0 ? (
+            <EmptyState title="Aucune règle">Exemples : prévenir le chef quand un produit passe sous le minimum, la direction d&apos;une non-conformité HACCP, le gérant d&apos;une relance commerciale du jour.</EmptyState>
+          ) : o.rules.map((r) => (
+            <Card key={r.id} data-rule={r.name}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium">{r.name}</p>
+                  <p className="text-xs text-muted">SI {triggerLabel(r.trigger).toLowerCase()}{r.minSeverity === "danger" ? " (urgent seulement)" : ""} · {r.establishmentName ?? "tous les établissements"}</p>
+                  <p className="text-xs text-muted">ALORS prévenir {r.recipientIds.map(nameOf).join(", ")}{r.byEmail ? " · cloche et e-mail" : " · cloche"}{r.lastTriggeredAt ? ` · dernier envoi le ${stamp(r.lastTriggeredAt)}` : ""}</p>
+                </div>
+                <Badge tone={r.enabled && !o.state.paused ? "success" : "neutral"}>{!r.enabled ? "En pause" : o.state.paused ? "Arrêt d'urgence" : "Active"}</Badge>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <ActionForm action={previewAction} hidden={{ id: r.id }} submit="Voir ce qu'elle signalerait" pending="Calcul…" buttonClass={btn} className="w-full space-y-2" />
+                <ActionForm action={toggleRuleAction} hidden={{ id: r.id, on: r.enabled ? "0" : "1" }} submit={r.enabled ? "Mettre en pause" : "Réactiver"} buttonClass={btn} className="space-y-0" />
+                <ActionForm action={deleteRuleAction} hidden={{ id: r.id }} submit="Supprimer" confirm="Supprimer cette règle ?" buttonClass={`${btn} text-danger`} className="space-y-0" />
+              </div>
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm text-accent">Modifier</summary>
+                <ActionForm action={saveRuleAction} hidden={{ id: r.id }} submit="Enregistrer" buttonClass={btn} className="mt-3">
+                  <RuleFields prefix={`r-${r.id.slice(0, 8)}`} v={r} establishments={ests} people={people} mail={mail} />
+                </ActionForm>
+              </details>
+            </Card>
+          ))}
+        </div>
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardTitle>Nouvelle règle</CardTitle>
+            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+              <RuleFields prefix="new" v={{ name: "", trigger: "stock", minSeverity: "warning", establishmentId: null, recipientIds: [s.ctx.userId], byEmail: false }} establishments={ests} people={people} mail={mail} />
+            </ActionForm>
+          </Card>
+          <Card>
+            <CardTitle hint={`${o.last7Days} signalement(s) sur 7 jours.`}>Journal</CardTitle>
+            {o.runs.length === 0 ? <p className="text-sm text-muted">Rien n&apos;a encore été signalé.</p> : (
+              <ul className="space-y-2 text-sm">{o.runs.map((x) => (
+                <li key={x.run.id}><p className="text-xs text-muted">{stamp(x.run.createdAt)} · {x.rule} → {x.who}{x.run.emailed ? " (e-mail)" : ""}</p><p>{x.run.title}</p></li>
+              ))}</ul>
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

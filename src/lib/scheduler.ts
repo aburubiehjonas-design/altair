@@ -1,5 +1,6 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
+import { runAllAutomations } from "@/lib/services/automations";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -14,11 +15,14 @@ export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("e
 const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
 let running = false;
 
-/** Une passe : e-mails restés en file (campagnes de plus de 50 destinataires, nouvel essai après une erreur), puis rapports programmés dus (à partir de 7 h, heure de Paris). */
+/** Une passe : automatisations (7 h – 22 h), e-mails restés en file (campagnes de plus de 50 destinataires, nouvel essai après une erreur), puis rapports programmés dus (à partir de 7 h, heure de Paris). */
 export async function tick(now = new Date()) {
   if (running) return;
   running = true;
   try {
+    // Automatisations d'abord : leurs e-mails partent dans la même passe.
+    const a = await runAllAutomations(todayParis(now), parisHour(now));
+    if (a.notified) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.emailed} e-mail(s)`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
     if (parisHour(now) >= 7) {

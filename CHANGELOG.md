@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.38.0] — 29/11/2026 — Automatisations
+### Ajouté
+- **Règles SI/ALORS** (`/automatisations`, permission `automations.manage` : propriétaire, administrateur, direction) : SI une situation apparaît (HACCP, tâches en retard, panne ou entretien, stock, commande en retard, avoir sans réponse, hausse de prix, marge, fiche incomplète, document à renouveler, relance commerciale), gravité au choix, un ou tous les établissements, ALORS prévenir des membres choisis.
+- **Prévenir sans trop prévenir** : cloche de l'application, et e-mail récapitulatif si demandé et si la boîte d'envoi est configurée (jamais depuis la démonstration) ; chaque destinataire ne reçoit que ce qu'il a le droit de voir ; une situation une fois par jour et par personne ; au plus 10 messages par passe, puis un récapitulatif ; de 7 h à 22 h, toutes les 15 minutes (planificateur interne).
+- **Aperçu** (« Voir ce qu'elle signalerait »), pause d'une règle, modification, suppression, journal des signalements.
+- **Arrêt d'urgence** avec motif obligatoire : plus rien ne tourne, y compris une passe déjà commencée ; reprise en un clic. Tout est journalisé.
+- Aucune règle ne modifie de données : les actions automatiques (commande, message client) viendront plus tard.
+- Migration `0035_automations` : tables `automation_rules`, `automation_runs` (unicité par règle, personne, jour et situation), `automation_settings`. Démo : une règle fictive.
+### Tests
+- Règles (gravité, clé, heures) ; intégration (droits, destinataires, une fois par jour, droits de chaque destinataire, heures, arrêt d'urgence, pause, journal) ; e2e sur téléphone.
+
 ## [0.37.0] — 29/11/2026 — Investissements
 ### Ajouté
 - **Simulations** (`/investissements`, permissions `investments.view` : direction et comptable ; `investments.manage` : direction) : rachat d'un fonds ou de parts, travaux, équipement, ouverture ; rattachées à l'organisation ou à un établissement (masquées hors périmètre).
