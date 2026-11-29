@@ -28,7 +28,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Plan de salle | 27 | 7 | Partiel (v0.26.0) | Éditeur de salles et de tables, état en direct |
 | Réservations | 27 | 7 | Partiel (v0.26.0) | Agenda, créneaux, tables, e-mails, service en direct |
 | Clientèle (+ Voice) | 28–29 | 7 | Partiel (v0.26.0) | Fiches clients, consentements, export, RGPD ; téléphonie non commencée |
-| Studio, Réseaux sociaux, Réputation | 24–26 | 8 | Non commencé | |
+| Studio, Réseaux sociaux, Réputation | 24–26 | 8 | Partiel (v0.40.0) | Réputation : avis saisis ou importés, indicateurs, réponses préparées, alerte, QR code (v0.40.0) ; Studio et Réseaux sociaux non commencés |
 | Marketing | 23 | 8 | Partiel (v0.32.0) | Campagnes e-mail segmentées aux clients d'accord, désabonnement, résultats en réservations ; réseaux sociaux, avis, SMS plus tard |
 | Rapports | 34 | 9 | Partiel (v0.31.0) | Rapport de gestion PDF, exports CSV pour Excel, envoi automatique hebdomadaire ou mensuel ; pièce jointe et .xlsx plus tard |
 | Investissements | 36 | 10 | Partiel (v0.37.0) | Simulations de rachat, travaux, ouverture : emprunt, amortissement, EBE retraité, DSCR, scénarios dégradés, variantes |

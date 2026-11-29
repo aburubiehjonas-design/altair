@@ -1,0 +1,64 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { SENTIMENT_LABEL, sentimentOf, sourceLabel } from "@/lib/reputation/rules";
+import { ReviewError, getReview } from "@/lib/services/reputation";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { deleteReviewAction, noteAction, replyAction } from "../actions";
+import { ReplyBox } from "../reply-box";
+import { Stars, frDay } from "../ui";
+
+export const metadata: Metadata = { title: "Avis client" };
+const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("reviews.view");
+  const { id } = await params;
+  const g = await getReview(s.ctx, id).catch((e) => { if (e instanceof ReviewError) notFound(); throw e; });
+  const r = g.review;
+  const manage = hasPermission(s.ctx.role, "reviews.manage");
+  const sent = sentimentOf(r.rating);
+  return (
+    <>
+      <PageHeader eyebrow={`ALTAIR Réputation · ${g.establishmentName}`} title={`Avis de ${r.author ?? "un client anonyme"}`} description={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`} />
+      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <div className="mb-2 flex flex-wrap items-center gap-2"><Stars n={r.rating} /><Badge tone={sent === "negatif" ? "danger" : sent === "neutre" ? "warning" : "success"}>{SENTIMENT_LABEL[sent]}</Badge>
+              {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Voir sur {sourceLabel(r.source)}</a>}</div>
+            <p className="whitespace-pre-line text-sm">{r.text ?? "Avis sans texte."}</p>
+          </Card>
+          {r.repliedAt && r.replyText && (
+            <Card><CardTitle hint={`Enregistrée le ${stamp(r.repliedAt)}`}>Votre réponse</CardTitle><p className="whitespace-pre-line text-sm">{r.replyText}</p></Card>
+          )}
+          {manage && (
+            <Card>
+              <CardTitle hint="Note visible seulement dans ALTAIR (cause, mesure prise, client recontacté…).">Note interne</CardTitle>
+              <ActionForm action={noteAction} hidden={{ id: r.id }} submit="Enregistrer la note" buttonClass={btn}>
+                <textarea id="note" name="note" defaultValue={r.internalNote ?? ""} aria-label="Note interne" className="min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm" />
+              </ActionForm>
+            </Card>
+          )}
+        </div>
+        {manage && (
+          <div className="min-w-0 space-y-6">
+            <Card>
+              <CardTitle>{r.repliedAt ? "Modifier la réponse" : "Répondre"}</CardTitle>
+              {!r.repliedAt && sent === "negatif" && <div className="mb-3"><Alert tone="warning" title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs." /></div>}
+              <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+                <ReplyBox name="reply" initial={r.replyText ?? g.draft} />
+                <p className="text-xs text-muted">Brouillon préparé selon la note : relisez-le, personnalisez-le, copiez-le sur {sourceLabel(r.source)}, puis enregistrez-le ici. ALTAIR ne publie rien lui-même.</p>
+              </ActionForm>
+            </Card>
+            <Card>
+              <ActionForm action={deleteReviewAction} hidden={{ id: r.id }} submit="Supprimer cet avis d'ALTAIR" confirm="Supprimer cet avis d'ALTAIR ? (Il reste sur la plateforme.)" buttonClass={`${btn} text-danger`} />
+            </Card>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

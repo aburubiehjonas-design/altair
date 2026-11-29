@@ -25,9 +25,11 @@ export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
 import { lateFeedbackCount } from "./feedback";
+import { lateNegativeReviews } from "./reputation";
+import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { RESPONSE_DAYS } from "@/lib/feedback/rules";
 
-export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee";
+export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -72,6 +74,13 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
     for (const d of await dueDocuments(ctx, establishmentIds, today, dbx)) {
       out.push({ kind: "document", severity: d.due.state === "expired" ? "danger" : "warning", title: `${d.title} : ${dueLabel(d.due.state, d.due.days).toLowerCase()}`,
         detail: `${docCategoryLabel(d.category)}${d.party ? ` · ${d.party}` : ""} · ${d.establishment}`, href: `/documents/${d.id}`, date: d.expiresOn });
+    }
+  }
+  // Réputation : avis négatifs (1-2 étoiles) sans réponse depuis plus de 2 jours.
+  if (can("reviews.view")) {
+    for (const r of await lateNegativeReviews(ctx, establishmentIds, today, dbx)) {
+      out.push({ kind: "avis", severity: r.rating === 1 ? "danger" : "warning", title: `Avis ${r.rating} ★ sans réponse${r.author ? ` (${r.author})` : ""}`,
+        detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")}`, href: `/reputation/${r.id}`, date: r.reviewedOn });
     }
   }
   const since = minusDays(today, PRICE_ALERT_DAYS);

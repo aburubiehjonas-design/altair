@@ -30,6 +30,7 @@ import { createQuote, sendQuote } from "@/lib/services/quotes";
 import { addActivity, attachQuote, createLead } from "@/lib/services/commercial";
 import { createScenario } from "@/lib/services/investments";
 import { createRule } from "@/lib/services/automations";
+import { addReview, saveReply, saveSettings } from "@/lib/services/reputation";
 import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
@@ -238,6 +239,19 @@ async function main() {
     notes: "Chiffres d'exemple pour la démonstration." });
   // Règle d'automatisation fictive (cloche seulement ; aucun e-mail n'est jamais envoyé depuis la démonstration).
   await createRule(ctx, { name: "Ruptures et produits sous le minimum (démo)", trigger: "stock", minSeverity: "warning", recipientIds: [ctx.userId] });
+  // Avis clients fictifs (aucun lien avec une plateforme réelle).
+  const demoReviews = [
+    { rating: 5, author: "Claire M. (démo)", text: "Accueil chaleureux, blanquette excellente. On reviendra !", days: 3, source: "google" as const },
+    { rating: 4, author: "Hugo (démo)", text: "Très bon repas, un peu d'attente au dessert.", days: 9, source: "google" as const },
+    { rating: 2, author: "Nadia B. (démo)", text: "Plat arrivé tiède et serveur débordé samedi soir.", days: 4, source: "google" as const },
+    { rating: 5, author: "Tom (démo)", text: "Terrasse au top, prix raisonnables.", days: 20, source: "tripadvisor" as const },
+    { rating: 3, author: null, text: "Correct sans plus.", days: 40, source: "thefork" as const },
+  ];
+  for (const r of demoReviews) {
+    const added = await addReview(ctx, { establishmentId: brasserie.id, source: r.source, reviewedOn: addDays(today, -r.days), rating: r.rating, author: r.author, text: r.text }, today);
+    if (r.rating === 5 && r.source === "google") await saveReply(ctx, added.id, "Merci Claire pour ce joli message, à très bientôt ! L'équipe (démo)");
+  }
+  await saveSettings(ctx, brasserie.id, { reviewUrl: "https://example.com/avis-demo", signature: "L'équipe de la Brasserie (démo)" });
   // Campagne e-mail fictive en brouillon (jamais envoyée : organisation de démonstration).
   await createCampaign(ctx, { establishmentId: brasserie.id, title: "Carte d'hiver (démo)", segment: "accord", subject: "{prénom}, notre carte d'hiver arrive",
     body: "Bonjour {prénom},\n\nNotre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison.\n\nRéservez votre table en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe (démo)" });

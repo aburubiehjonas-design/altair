@@ -1268,6 +1268,41 @@ await step("automatisations sur téléphone : règle créée, aperçu, arrêt d'
   await ro.ctx.close();
 });
 
+await step("réputation sur téléphone : note moyenne, avis négatif en alerte, réponse préparée, QR code ; lecture seule", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/alertes");
+  await p.getByText(/Avis 2 ★ sans réponse \(Nadia B\. \(démo\)\)/).first().waitFor();
+  await p.goto(BASE + "/reputation");
+  // (5 + 4 + 2 + 5 + 3) / 5 = 3,8
+  await p.locator("[data-figure='reviews.average']", { hasText: "3,8 / 5" }).waitFor();
+  await p.fill("#rv-author", "Avis E2E");
+  await p.selectOption("#rv-rating", "1");
+  await p.fill("#rv-text", "Attente trop longue (e2e).");
+  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await p.getByText("Avis enregistré.").waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "57-reputation");
+  await p.locator("[data-review='Nadia B. (démo)']").click();
+  await p.waitForURL(/\/reputation\/[0-9a-f-]{36}$/);
+  assert.match(await p.inputValue("#reply"), /^Bonjour Nadia,[\s\S]*désolés[\s\S]*L'équipe de la Brasserie \(démo\)$/);
+  await p.getByRole("button", { name: "J'ai publié cette réponse" }).click();
+  await p.getByText("Réponse enregistrée comme publiée.").waitFor();
+  await p.goto(BASE + "/reputation/lien");
+  await p.getByRole("img", { name: "QR code vers la page d'avis" }).waitFor();
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/reputation");
+  await ro.page.getByText("Avis E2E").first().waitFor();
+  assert.equal(await ro.page.getByRole("button", { name: "Ajouter", exact: true }).count(), 0, "lecture seule : pas de saisie");
+  await ro.ctx.close();
+});
+
 await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();

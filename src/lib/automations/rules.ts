@@ -14,6 +14,7 @@ export const TRIGGERS = [
   { code: "marge", label: "Marge d'un plat sous l'objectif", source: "alerte" },
   { code: "fiche", label: "Fiche technique au coût incomplet", source: "alerte" },
   { code: "document", label: "Document ou contrat à renouveler", source: "alerte" },
+  { code: "avis", label: "Avis client négatif sans réponse", source: "alerte" },
   { code: "relance", label: "Relance commerciale à faire", source: "commercial" },
 ] as const;
 export type TriggerCode = (typeof TRIGGERS)[number]["code"];

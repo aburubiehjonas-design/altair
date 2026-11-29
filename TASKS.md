@@ -60,7 +60,7 @@
 - [x] Commercial : demandes de groupes et privatisations, étapes, relances, historique, devis créé depuis la demande, indicateurs (v0.36.0)
 - [x] Investissements : simulations de rachat, emprunt, EBE, DSCR, scénarios dégradés, variantes (v0.37.0)
 - [x] Automatisations : règles SI/ALORS (cloche, e-mail), aperçu, journal, arrêt d'urgence (v0.38.0)
-- [ ] Réputation : avis clients
+- [x] Réputation : avis saisis ou importés, indicateurs, réponses préparées, alerte, QR code (v0.40.0)
 ## Boîte à idées (contribution des utilisateurs)
 - [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
 - [x] Lot 2 : feuille de route (interne), micro-questions après usage, programme Testeurs ALTAIR (v0.39.0)
