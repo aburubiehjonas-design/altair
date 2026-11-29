@@ -8,7 +8,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { REVIEW_SOURCES, parseReviewsCsv, replyDraft, reviewFingerprint, reviewStats, type ReviewSource } from "@/lib/reputation/rules";
+import { REVIEW_SOURCES, isTheme, parseReviewsCsv, replyDraft, reviewFingerprint, reviewStats, themeStats, themesOf, type ReviewSource } from "@/lib/reputation/rules";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 
@@ -102,17 +102,20 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
 export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
-export async function listReviews(ctx: AccessContext, opts: { selection: string | "all"; filter?: ReviewFilter; source?: string }, today: string, dbx: DB = defaultDb) {
+export async function listReviews(ctx: AccessContext, opts: { selection: string | "all"; filter?: ReviewFilter; source?: string; theme?: string }, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
   const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
-  if (!ests.length) return { rows: [], stats: reviewStats([], today) };
+  if (!ests.length) return { rows: [], stats: reviewStats([], today), themes: themeStats([]) };
   const all = await dbx.select({ r: V, est: schema.establishments.name }).from(V).innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
     .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests))).orderBy(desc(V.reviewedOn), desc(V.createdAt));
   const stats = reviewStats(all.map((x) => x.r), today);
   const f = opts.filter ?? "tous";
-  const rows = all.filter(({ r }) => (f === "a_repondre" ? !r.repliedAt : f === "negatifs" ? r.rating <= 2 : true) && (!opts.source || r.source === opts.source))
-    .slice(0, 300).map(({ r, est }) => ({ ...r, establishmentName: est }));
-  return { rows, stats };
+  const theme = opts.theme && isTheme(opts.theme) ? opts.theme : null;
+  const rows = all.map(({ r, est }) => ({ ...r, establishmentName: est, themes: themesOf(r.text) }))
+    .filter((r) => (f === "a_repondre" ? !r.repliedAt : f === "negatifs" ? r.rating <= 2 : true) && (!opts.source || r.source === opts.source) && (!theme || r.themes.includes(theme)))
+    .slice(0, 300);
+  const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
+  return { rows, stats, themes: themeStats(all.map(({ r }) => r).filter((r) => r.reviewedOn > yearAgo)) };
 }
 
 export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

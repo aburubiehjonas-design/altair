@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { SENTIMENT_LABEL, sentimentOf, sourceLabel } from "@/lib/reputation/rules";
+import Link from "next/link";
+import { SENTIMENT_LABEL, sentimentOf, sourceLabel, themeLabel, themesOf } from "@/lib/reputation/rules";
 import { ReviewError, getReview } from "@/lib/services/reputation";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -30,6 +31,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <div className="mb-2 flex flex-wrap items-center gap-2"><Stars n={r.rating} /><Badge tone={sent === "negatif" ? "danger" : sent === "neutre" ? "warning" : "success"}>{SENTIMENT_LABEL[sent]}</Badge>
               {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Voir sur {sourceLabel(r.source)}</a>}</div>
             <p className="whitespace-pre-line text-sm">{r.text ?? "Avis sans texte."}</p>
+            {themesOf(r.text).length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted" data-review-themes>Thèmes repérés :{themesOf(r.text).map((t) => <Link key={t} href={`/reputation?t=${t}`} className="rounded-full bg-surface-2 px-2 py-0.5 hover:text-accent">{themeLabel(t)}</Link>)}</p>}
           </Card>
           {r.repliedAt && r.replyText && (
             <Card><CardTitle hint={`Enregistrée le ${stamp(r.repliedAt)}`}>Votre réponse</CardTitle><p className="whitespace-pre-line text-sm">{r.replyText}</p></Card>

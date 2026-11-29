@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReviewsCsv, replyDraft, reviewFingerprint, reviewStats, sentimentOf } from "@/lib/reputation/rules";
+import { parseReviewsCsv, replyDraft, reviewFingerprint, reviewStats, sentimentOf, themeStats, themesOf } from "@/lib/reputation/rules";
 
 const TODAY = "2026-11-29";
 
@@ -35,5 +35,30 @@ describe("réputation : règles", () => {
     expect(r.errors.map((e) => e.line)).toEqual([3, 4]);
     expect(parseReviewsCsv("auteur;texte\nA;B\n", "google", TODAY).errors[0]!.message).toMatch(/date/);
     expect(reviewFingerprint(r.rows[0]!)).toBe(reviewFingerprint({ ...r.rows[0]!, text: "  excellent " }));
+  });
+});
+
+describe("thèmes des avis", () => {
+  it("repère les thèmes sans tenir compte des accents ni des majuscules", () => {
+    expect(themesOf("Service très lent, 45 min d'ATTENTE pour le plat. Trop cher !")).toEqual(["service", "attente", "cuisine", "prix"]);
+    expect(themesOf("Cadre chaleureux, portions copieuses")).toEqual(["quantite", "ambiance"]);
+    expect(themesOf("Toilettes sales")).toEqual(["proprete"]);
+    expect(themesOf("Parfait")).toEqual([]);
+    expect(themesOf(null)).toEqual([]);
+    expect(themesOf("prolongé")).toEqual([]); // « long » seulement en mot entier
+  });
+  it("compte par thème, les plus critiqués d'abord", () => {
+    const t = themeStats([
+      { rating: 1, text: "Attente interminable" }, { rating: 2, text: "Attendu une heure, serveur désagréable" },
+      { rating: 5, text: "Serveur adorable" }, { rating: 5, text: "Service parfait" }, { rating: 4, text: null },
+    ]);
+    expect(t.analysed).toBe(4);
+    expect(t.themes[0]).toEqual({ code: "attente", label: "Attente", count: 2, negative: 2, positive: 0 });
+    expect(t.themes[1]).toMatchObject({ code: "service", count: 3, negative: 1, positive: 2 });
+    expect(t.themes).toHaveLength(2);
+  });
+  it("le brouillon de réponse reprend les thèmes d'un avis négatif", () => {
+    expect(replyDraft({ rating: 1, author: null, text: "Très long et trop cher" }, "Le Bistrot", "L'équipe")).toContain("vos remarques sur l'attente et les prix avec l'équipe");
+    expect(replyDraft({ rating: 2, author: null, text: "Bof" }, "Le Bistrot", "L'équipe")).toContain("Nous avons partagé vos remarques avec l'équipe.");
   });
 });

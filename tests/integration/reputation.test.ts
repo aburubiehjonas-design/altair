@@ -45,6 +45,7 @@ describe("réputation", () => {
     const g = await getReview(A.ctx, id);
     expect(g.draft).toMatch(/^Bonjour Marie,/);
     expect(g.draft).toMatch(/Paul, le patron$/);
+    expect(g.draft).toContain("vos remarques sur le service et l'attente");
     await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"));
     await saveNote(A.ctx, id, "Rappelée, offert un dessert");
     expect((await listAlerts(A.ctx, [est], TODAY)).some((x) => x.kind === "avis")).toBe(false);
@@ -61,6 +62,11 @@ describe("réputation", () => {
     expect(again.errors).toEqual([{ line: 4, message: "Note invalide (1 à 5)" }]);
     const { rows, stats } = await listReviews(A.ctx, { selection: est }, TODAY);
     expect(stats).toMatchObject({ count: 3, average: "3.7" });
+    const th = await listReviews(A.ctx, { selection: est, theme: "attente" }, TODAY);
+    expect(th.rows.map((r) => r.author)).toEqual(["Marie Test"]);
+    expect(th.rows[0]!.themes).toEqual(["service", "attente"]);
+    expect(th.themes).toMatchObject({ analysed: 3, themes: [{ code: "service", negative: 1 }, { code: "attente", negative: 1 }] });
+    expect((await listReviews(A.ctx, { selection: est, theme: "inconnu" }, TODAY)).rows).toHaveLength(3);
     await deleteReview(A.ctx, rows[0]!.id);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
     expect(audit.map((x) => x.action)).toEqual(expect.arrayContaining(["review.create", "review.reply", "review.note", "review.import", "review.delete", "review.settings"]));

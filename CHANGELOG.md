@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.46.0] — 29/11/2026 — Thèmes des avis clients
+### Ajouté
+- **« Ce dont parlent vos clients »** sur `/reputation` : service et accueil, attente, plats, prix, portions, ambiance, propreté, réservation, repérés par mots-clés dans le texte des avis des 12 derniers mois (sans IA, rien ne sort d'ALTAIR). Pour chaque thème : nombre d'avis, dont négatifs et positifs ; les plus critiqués en haut. Indicatif, présenté comme tel.
+- Filtre par thème (`/reputation?t=attente`), thèmes affichés sur chaque avis et sur la fiche.
+- Le brouillon de réponse à un avis négatif cite les thèmes relevés (« vos remarques sur le service et l'attente »).
+### Tests
+- Unitaires (repérage sans accents, mots entiers, statistiques, brouillon) ; intégration (filtre, statistiques) ; parcours e2e (thèmes, filtre, brouillon).
+
 ## [0.45.0] — 29/11/2026 — Export Excel natif des rapports
 ### Ajouté
 - **Classeurs Excel (.xlsx)** pour chaque export de `/rapports` (ventes, achats, banque, devis…) : bouton « Excel » à côté de « CSV ». Une feuille, ligne d'en-tête en gras et figée, largeur des colonnes ajustée ; les montants sont de vrais nombres (somme possible directement dans Excel), convertis depuis le texte sans passer par un nombre JavaScript. Dates, numéros de téléphone et codes restent du texte.
