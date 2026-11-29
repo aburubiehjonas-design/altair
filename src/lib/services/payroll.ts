@@ -1,0 +1,93 @@
+/**
+ * Préparation de la paie du mois, par établissement : pour chaque salarié, heures travaillées (shift validé,
+ * sinon pointage, sinon planning à défaut, signalé), heures complémentaires et supplémentaires par tranche HCR,
+ * repas pris sur place, absences par motif, pointages à valider. Export CSV pour le cabinet de paie.
+ * Ce n'est pas un bulletin : les montants ne sont pas calculés ici.
+ */
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { ABSENCE_KINDS, addDays, realWorkedMinutes } from "@/lib/team/planning";
+import { buildSessions, plannedMinutes, workedMinutes, type ClockKind } from "@/lib/team/clock";
+import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeek, type WeekSplit } from "@/lib/team/payroll";
+import { requireEstablishment } from "./scope";
+
+export class PayrollError extends Error {}
+const fullName = (e: { firstName: string; lastName: string; birthName: string }) => `${e.firstName} ${e.lastName || e.birthName}`.trim();
+
+export type PayrollRow = {
+  employee: { id: string; name: string; team: string };
+  contract: { kind: string; weeklyHours: string | null } | null;
+  workedMin: number;
+  plannedMin: number;
+  /** Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). */
+  days: { validated: number; clock: number; planned: number };
+  split: WeekSplit;
+  meals: number;
+  noShows: number;
+  absences: Record<string, number>;
+  pendingClock: number;
+};
+
+/** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
+export async function payrollMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
+  const mondays = mondaysOfMonth(month);
+  // Semaines entières rattachées au mois (lundi dans le mois) : du premier lundi au dimanche suivant le dernier.
+  const from = mondays[0]!, to = addDays(mondays[mondays.length - 1]!, 6);
+  const org = eq(schema.shifts.organizationId, ctx.organizationId);
+  const [shifts, events, absences, employees] = await Promise.all([
+    dbx.select().from(schema.shifts).where(and(org, eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, from), lte(schema.shifts.date, to))),
+    dbx.select().from(schema.clockEvents).where(and(eq(schema.clockEvents.organizationId, ctx.organizationId), eq(schema.clockEvents.establishmentId, establishmentId),
+      gte(schema.clockEvents.day, from), lte(schema.clockEvents.day, to))).orderBy(asc(schema.clockEvents.at)),
+    dbx.select({ a: schema.planningAbsences }).from(schema.planningAbsences).innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
+      .where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId), gte(schema.planningAbsences.date, from), lte(schema.planningAbsences.date, to))),
+    dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId))),
+  ]);
+  const ids = new Set<string>([...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])), ...events.map((e) => e.employeeId), ...absences.map((x) => x.a.employeeId)]);
+  const people = employees.filter((e) => ids.has(e.id) || !e.archivedAt);
+  const contracts = people.length ? await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId),
+    inArray(schema.employeeContracts.employeeId, people.map((p) => p.id)), lte(schema.employeeContracts.startDate, to))).orderBy(asc(schema.employeeContracts.startDate)) : [];
+
+  const rows: PayrollRow[] = people.map((p) => {
+    const c = contracts.filter((x) => x.employeeId === p.id && (!x.endDate || x.endDate >= from)).at(-1) ?? null;
+    const contractMin = c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null;
+    const row: PayrollRow = { employee: { id: p.id, name: fullName(p), team: p.team }, contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours } : null,
+      workedMin: 0, plannedMin: 0, days: { validated: 0, clock: 0, planned: 0 }, split: EMPTY_SPLIT, meals: 0, noShows: 0, absences: {}, pendingClock: 0 };
+    for (const monday of mondays) {
+      let week = 0;
+      for (let i = 0; i < 7; i++) {
+        const day = addDays(monday, i);
+        const mine = shifts.filter((s) => s.employeeId === p.id && s.date === day);
+        const planned = mine.reduce((t, s) => t + plannedMinutes(s), 0);
+        row.plannedMin += planned;
+        row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
+        row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
+        const ev = events.filter((e) => e.employeeId === p.id && e.day === day);
+        row.pendingClock += ev.filter((e) => e.status === "a_valider").length;
+        let worked = 0;
+        if (mine.length && mine.every((s) => s.validatedAt)) {
+          worked = mine.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
+          if (worked > 0) row.days.validated++;
+        } else {
+          const ok = ev.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
+          const clocked = ok.length ? workedMinutes(buildSessions(ok).sessions) : null;
+          if (clocked !== null && clocked > 0) { worked = clocked; row.days.clock++; }
+          else if (planned > 0) { worked = planned; row.days.planned++; }
+        }
+        week += worked;
+      }
+      row.workedMin += week;
+      row.split = addSplits(row.split, splitWeek(week, c?.kind === "extra" ? null : contractMin));
+    }
+    for (const { a } of absences.filter((x) => x.a.employeeId === p.id)) {
+      row.absences[a.kind] = (row.absences[a.kind] ?? 0) + (a.part === "journee" ? 1 : 0.5);
+    }
+    return row;
+  }).filter((r) => r.workedMin > 0 || r.plannedMin > 0 || Object.keys(r.absences).length > 0 || r.pendingClock > 0)
+    .sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
+
+  return { month, from, to, weeks: mondays.length, rows, absenceKinds: ABSENCE_KINDS.filter((k) => rows.some((r) => r.absences[k.code])) };
+}

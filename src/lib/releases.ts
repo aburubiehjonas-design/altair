@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.65.0",
+    date: "2026-11-29",
+    title: "Préparer la paie du mois",
+    highlights: [
+      { text: "Dans Pointeuse › Paie du mois : les heures de chacun, les heures sup par tranche (+10 %, +20 %, +50 %), les repas et les absences, prêts à envoyer au cabinet de paie en un fichier.", href: "/pointeuse/paie" },
+    ],
+  },
+  {
     version: "0.64.0",
     date: "2026-11-29",
     title: "Double authentification obligatoire",
