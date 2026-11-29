@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.37.0] — 29/11/2026 — Investissements
+### Ajouté
+- **Simulations** (`/investissements`, permissions `investments.view` : direction et comptable ; `investments.manage` : direction) : rachat d'un fonds ou de parts, travaux, équipement, ouverture ; rattachées à l'organisation ou à un établissement (masquées hors périmètre).
+- **Saisie avec résultat en direct** : prix, frais, travaux, stock et trésorerie de départ, apport, taux, durée, chiffre d'affaires, EBE, retraitements, rémunération du dirigeant, renouvellement du matériel ; montants à la française (« 250 000 », « 4,5 »).
+- **Résultats** : besoin total, part de l'apport, emprunt, mensualité (prêt amortissable), intérêts et coût total du crédit, tableau d'amortissement annuel au centime, EBE retraité et marge, disponible pour rembourser, couverture de la dette (DSCR) avec repère usuel de 1,25 à confirmer avec la banque, reste après remboursement, rendement de l'apport, prix rapporté à l'EBE, emprunt possible à ce taux ; scénarios dégradés (EBE −10 %, −20 %, taux +1 point).
+- **Variantes** : copie d'une simulation pour comparer ; statuts À l'étude, Retenu, Abandonné, Réalisé ; tout est journalisé. EBE non saisi : « Donnée manquante », jamais zéro.
+- Migration `0034_investments` : table `investment_scenarios`. Démo : une simulation de rachat fictive.
+### Tests
+- Règles (mensualité, amortissement au centime, DSCR, multiple, capacité d'emprunt, EBE manquant) ; intégration (saisie, droits, périmètre, variante, statut, journal) ; e2e sur téléphone (calcul en direct, enregistrement, variante, refus au gérant).
+
 ## [0.36.0] — 29/11/2026 — Commercial
 ### Ajouté
 - **Demandes commerciales** (`/commercial`, droits des devis : `quotes.view` en lecture, `quotes.manage` pour agir) : groupes, privatisations, séminaires, mariages, traiteur ; objet, date, convives, budget annoncé, contact, origine, notes.

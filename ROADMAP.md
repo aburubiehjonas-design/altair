@@ -12,7 +12,7 @@
 | 7 | Réservations, plan de salle, CRM, téléphonie | **Lot 6 terminé** — plan de salle modifiable (v0.24.0), réservations avec agenda, créneaux, horaires, exceptions, provenance et e-mails (v0.25.0), service en direct sur le plan et fiches clients avec consentements et RGPD (v0.26.0) ; acomptes, réservation en ligne, plateformes et téléphonie plus tard |
 | 8 | Marketing, studio IA, réseaux sociaux, réputation | À faire |
 | 9 | Intelligence centrale, prévisions, audit | À faire |
-| 10 | Consolidation groupe, investissements, commercialisation | À faire |
+| 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — simulations d'investissement (v0.37.0) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
 ## Prochaines étapes recommandées (ordre)

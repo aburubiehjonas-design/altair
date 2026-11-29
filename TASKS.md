@@ -58,7 +58,7 @@
 ## Modules restants (nuit du 28 au 29/11)
 - [x] Pointeuse : borne avec code PIN, hors ligne, présences, écarts, corrections, report dans le planning (v0.34.0)
 - [x] Commercial : demandes de groupes et privatisations, étapes, relances, historique, devis créé depuis la demande, indicateurs (v0.36.0)
-- [ ] Investissements : simulations de rachat, EBE, DSCR
+- [x] Investissements : simulations de rachat, emprunt, EBE, DSCR, scénarios dégradés, variantes (v0.37.0)
 - [ ] Automatisations : règles SI/ALORS avec arrêt d'urgence
 - [ ] Réputation : avis clients
 ## Boîte à idées (contribution des utilisateurs)

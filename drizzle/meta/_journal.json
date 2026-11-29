@@ -239,6 +239,13 @@
       "when": 1795911726934,
       "tag": "0033_commercial",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795911900566,
+      "tag": "0034_investments",
+      "breakpoints": true
     }
   ]
 }

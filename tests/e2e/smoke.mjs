@@ -115,7 +115,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   await shot(p, "07-administration");
-  await p.goto(BASE + "/modules/investissements");
+  await p.goto(BASE + "/modules/studio");
   await p.getByText("Non commencé").waitFor();
 });
 
@@ -1183,6 +1183,50 @@ await step("commercial sur téléphone : demande notée, appel, relance, devis c
   await ro.page.getByText("Séminaire E2E").first().waitFor();
   assert.equal(await ro.page.getByRole("link", { name: /Nouvelle demande/ }).count(), 0, "lecture seule : pas de création");
   await ro.ctx.close();
+});
+
+await step("investissements sur téléphone : simulation de rachat calculée en direct, variante, lecture interdite au gérant", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/investissements");
+  await p.getByText(/Rachat d'un bistrot voisin \(démo\)/).first().waitFor();
+  await p.goto(BASE + "/investissements/nouveau");
+  await p.fill("#s-name", "Rachat E2E");
+  await p.fill("#s-price", "300 000");
+  await p.fill("#s-fees", "25 000");
+  await p.fill("#s-works", "40 000");
+  await p.fill("#s-workingCapital", "15 000");
+  await p.fill("#s-equity", "80 000");
+  await p.fill("#s-loanRatePct", "4,5");
+  await p.fill("#s-loanYears", "7");
+  await p.fill("#s-ebe", "120 000");
+  await p.fill("#s-adjustments", "10 000");
+  await p.fill("#s-ownerPay", "40 000");
+  await p.fill("#s-maintenanceCapex", "5 000");
+  // 300 000 € sur 7 ans à 4,5 % : 4 170,05 € par mois ; (130 000 − 45 000) / 50 040,60 = 1,70
+  await p.locator("[data-sim-monthly='4170.05']").waitFor();
+  await p.locator("[data-sim-dscr='1.70']").waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "54-investissement-saisie");
+  await p.getByRole("button", { name: "Enregistrer la simulation" }).click();
+  await p.waitForURL(/\/investissements\/[0-9a-f-]{36}$/);
+  await p.getByText(/Confortable : couverture de 1,70/).waitFor();
+  await p.getByText("Tableau d'amortissement").waitFor();
+  await shot(p, "55-investissement-resultat");
+  await p.getByRole("button", { name: "Créer une variante" }).click();
+  await p.waitForURL(/\/investissements\/[0-9a-f-]{36}\/modifier$/);
+  assert.equal(await p.inputValue("#s-name"), "Rachat E2E (variante)");
+  assert.equal(await p.inputValue("#s-loanRatePct"), "4,5");
+  await ctx.close();
+  const g = await loginAs("demo.gerant@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/investissements");
+  assert.equal(await g.page.getByText(/Rachat d'un bistrot voisin/).count(), 0, "gérant : pas d'accès aux simulations");
+  await g.ctx.close();
 });
 
 await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {

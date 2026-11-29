@@ -1985,3 +1985,40 @@ export const leadActivities = pgTable("lead_activities", {
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [index("lead_activities_lead_idx").on(t.leadId, t.createdAt)]);
+
+/* ───────── Investissements (simulations de rachat et de projets) ───────── */
+
+/** Simulation : hypothèses saisies (montants HT ou TTC selon le projet, au choix de l'utilisateur) ; jamais comptable. */
+export const investmentScenarios = pgTable("investment_scenarios", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Établissement concerné (travaux, équipement) ; null pour un rachat ou une ouverture. */
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("etude"),
+  price: money("price").notNull().default("0"),
+  fees: money("fees").notNull().default("0"),
+  works: money("works").notNull().default("0"),
+  workingCapital: money("working_capital").notNull().default("0"),
+  equity: money("equity").notNull().default("0"),
+  loanRatePct: numeric("loan_rate_pct", { precision: 6, scale: 3 }).notNull().default("0"),
+  loanYears: integer("loan_years").notNull().default(7),
+  revenueHt: money("revenue_ht"),
+  ebe: money("ebe"),
+  adjustments: money("adjustments").notNull().default("0"),
+  ownerPay: money("owner_pay").notNull().default("0"),
+  maintenanceCapex: money("maintenance_capex").notNull().default("0"),
+  notes: text("notes"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("investment_scenarios_org_idx").on(t.organizationId, t.updatedAt),
+  check("investment_scenarios_kind_ck", sql`${t.kind} IN ('rachat_fonds', 'rachat_parts', 'travaux', 'equipement', 'ouverture', 'autre')`),
+  check("investment_scenarios_status_ck", sql`${t.status} IN ('etude', 'retenu', 'abandonne', 'realise')`),
+  check("investment_scenarios_years_ck", sql`${t.loanYears} BETWEEN 1 AND 30`),
+  check("investment_scenarios_rate_ck", sql`${t.loanRatePct} >= 0 AND ${t.loanRatePct} <= 20`),
+  check("investment_scenarios_amounts_ck", sql`${t.price} >= 0 AND ${t.fees} >= 0 AND ${t.works} >= 0 AND ${t.workingCapital} >= 0 AND ${t.equity} >= 0 AND ${t.ownerPay} >= 0 AND ${t.maintenanceCapex} >= 0`),
+]);
