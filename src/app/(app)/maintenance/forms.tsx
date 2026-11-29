@@ -4,6 +4,7 @@ import { recordInterventionAction, reportIssueAction, saveDetailsAction, setIssu
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 const big = "h-12 text-base";
@@ -52,18 +53,19 @@ export function IssueForm({ equipment, severities, selected }: { equipment: { id
 
 export function IssueStatusForm({ id, status }: { id: string; status: string }) {
   const [s, action, pending] = useActionState(setIssueStatusAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   return (
     <div className="space-y-3">
-      {status === "ouvert" && <form action={action}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value="en_cours" /><Button type="submit" disabled={pending}>Prendre en charge</Button></form>}
+      {status === "ouvert" && <form action={action} onSubmit={actionSubmit}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value="en_cours" /><Button type="submit" disabled={pending}>Prendre en charge</Button></form>}
       {status !== "resolu" ? (
-        <form action={action} className="space-y-2">
+        <form action={action} onSubmit={actionSubmit} className="space-y-2">
           <input type="hidden" name="id" value={id} /><input type="hidden" name="status" value="resolu" />
           <Label htmlFor="iss-r" required>Réparée : ce qui a été fait</Label>
           <Input id="iss-r" name="resolution" required maxLength={2000} placeholder="Ex. joint changé par nos soins" />
           <Button type="submit" disabled={pending}>Marquer réparée</Button>
         </form>
       ) : (
-        <form action={action}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value="ouvert" /><button type="submit" disabled={pending} className="text-xs text-muted hover:text-danger">Réouvrir la panne</button></form>
+        <form action={action} onSubmit={actionSubmit}><input type="hidden" name="id" value={id} /><input type="hidden" name="status" value="ouvert" /><button type="submit" disabled={pending} className="text-xs text-muted hover:text-danger">Réouvrir la panne</button></form>
       )}
       <Msg s={s} />
     </div>
@@ -72,10 +74,11 @@ export function IssueStatusForm({ id, status }: { id: string; status: string }) 
 
 export function InterventionForm({ equipment, kinds, issueId, today, defaultKind = "preventive" }: { equipment: { id: string; name: string }[]; kinds: readonly Opt[]; issueId?: string; today: string; defaultKind?: string }) {
   const [s, action, pending] = useActionState(recordInterventionAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (s.status === "success") ref.current?.reset(); }, [s]);
   return (
-    <form ref={ref} action={action} className="space-y-3">
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3">
       {issueId && <input type="hidden" name="issueId" value={issueId} />}
       {equipment.length === 1 ? <input type="hidden" name="equipmentId" value={equipment[0]!.id} /> : (
         <div><Label htmlFor="in-eq" required>Équipement</Label><Select id="in-eq" name="equipmentId" required>{equipment.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
@@ -102,11 +105,12 @@ export function InterventionForm({ equipment, kinds, issueId, today, defaultKind
 export type DetailsInitial = { id: string; brand: string; model: string; serialNumber: string; installedOn: string; warrantyUntil: string; servicePartner: string; servicePhone: string; serviceEveryMonths: string; purchasePriceHt: string };
 export function DetailsForm({ initial }: { initial: DetailsInitial }) {
   const [s, action, pending] = useActionState(saveDetailsAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const f = (name: keyof DetailsInitial, label: string, extra: Record<string, unknown> = {}) => (
     <div><Label htmlFor={`dt-${name}`}>{label}</Label><Input id={`dt-${name}`} name={name} defaultValue={initial[name]} maxLength={120} {...extra} /></div>
   );
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="id" value={initial.id} />
       <div className="grid grid-cols-2 gap-3">
         {f("brand", "Marque")}{f("model", "Modèle")}{f("serialNumber", "N° de série")}{f("installedOn", "Mise en service", { type: "date" })}

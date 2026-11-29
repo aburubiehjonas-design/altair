@@ -4,6 +4,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { answerAction, quoteInfoAction, type AnswerState } from "./actions";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Info = NonNullable<Awaited<ReturnType<typeof quoteInfoAction>>>;
 const IDLE: AnswerState = { status: "idle", message: null };
@@ -22,6 +23,7 @@ export function QuoteClientView() {
     void quoteInfoAction(t).then(setInfo);
   }, []);
   const [answer, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
+  const actSubmit = useKeptSubmit(answer, act);
   const [refusing, setRefusing] = useState(false);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du devis…</p>;
@@ -75,7 +77,7 @@ export function QuoteClientView() {
         : (
           <section className="rounded-2xl border border-accent/40 bg-surface p-4">
             {!refusing ? (
-              <form action={act} className="space-y-3">
+              <form action={act} onSubmit={actSubmit} className="space-y-3">
                 <input type="hidden" name="decision" value="accept" />
                 <h2 className="font-semibold">Donner votre accord</h2>
                 <div><Label htmlFor="ans-name" required>Vos prénom et nom</Label><Input id="ans-name" name="name" required minLength={3} maxLength={120} autoComplete="name" /></div>
@@ -86,7 +88,7 @@ export function QuoteClientView() {
                 <button type="button" className="w-full text-center text-xs text-muted underline hover:text-fg" onClick={() => setRefusing(true)}>Je ne donne pas suite</button>
               </form>
             ) : (
-              <form action={act} className="space-y-3">
+              <form action={act} onSubmit={actSubmit} className="space-y-3">
                 <input type="hidden" name="decision" value="refuse" />
                 <h2 className="font-semibold">Ne pas donner suite</h2>
                 <div><Label htmlFor="ans-note">Un mot pour le restaurant (facultatif)</Label><Input id="ans-note" name="note" maxLength={500} placeholder="Ex. date changée, budget" /></div>

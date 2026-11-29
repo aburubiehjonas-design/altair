@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { recordOilAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aide à la saisie : la conformité officielle est recalculée par le serveur. */
@@ -10,6 +11,7 @@ const num = (v: string) => Number(v.replace(",", "."));
 
 export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: { establishmentId: string; fryers: { id: string; name: string }[]; kinds: readonly { code: string; label: string }[]; polarMax: string; tempMax: string }) {
   const [s, action, pending] = useActionState(recordOilAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
   const [kind, setKind] = useState("controle");
   const [temp, setTemp] = useState("");
@@ -19,7 +21,7 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
   const out = (temp && num(temp) > num(tempMax)) || (polar && num(polar) > num(polarMax));
   const big = "h-12 text-base";
   return (
-    <form ref={ref} action={action} className="space-y-4">
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="equipmentId" value={fryer} />
       <input type="hidden" name="kind" value={kind} />

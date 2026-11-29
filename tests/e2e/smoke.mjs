@@ -250,6 +250,12 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   await p.fill("#p-barcode", "123");
   await p.click("button:has-text('Créer le produit')");
   await p.getByText(/Code-barres : 8, 12, 13 ou 14 chiffres/).waitFor();
+  assert.equal(await p.inputValue("#p-name"), name, "la saisie reste après une erreur");
+  assert.equal(await p.inputValue("#p-price"), "4,20");
+  // Le formulaire rendu par le serveur reste branché sur l'action serveur (envoi possible avant le chargement du JavaScript).
+  const ssr = await (await p.request.get(BASE + "/stocks/produits/nouveau")).text();
+  assert.match(ssr, /<form[^>]*method="POST"/i, "formulaire produit en POST côté serveur");
+  assert.match(ssr, /name="\$ACTION_ID_/, "action serveur présente dans le HTML");
   await p.fill("#p-barcode", ean);
   await p.click("button:has-text('Créer le produit')");
   await p.waitForURL(/\/stocks\/produits\/[0-9a-f-]{36}\?cree=1/);

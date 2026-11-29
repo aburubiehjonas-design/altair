@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
@@ -13,6 +14,7 @@ type Kind = { code: string; label: string; twoStep: boolean; rule: string };
 
 export function StartForm({ establishmentId, kinds, products }: { establishmentId: string; kinds: readonly Kind[]; products: string[] }) {
   const [s, action, pending] = useActionState(startProductTempAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
   const ref = useRef<HTMLFormElement>(null);
@@ -20,7 +22,7 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
   const def = kinds.find((k) => k.code === kind)!;
   const out = temp !== "" && !Number.isNaN(num(temp)) && ((kind === "coeur_chaud" && num(temp) < 63) || (kind === "coeur_froid" && num(temp) > 3));
   return (
-    <form ref={ref} action={action} className="space-y-4">
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
       <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Contrôle</legend>
@@ -45,6 +47,7 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
 
 export function FinishForm({ id, kind, startAt, establishmentId }: { id: string; kind: string; startAt: string; establishmentId: string }) {
   const [s, action, pending] = useActionState(finishProductTempAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -54,7 +57,7 @@ export function FinishForm({ id, kind, startAt, establishmentId }: { id: string;
   const t = num(temp);
   const bad = late || (temp !== "" && !Number.isNaN(t) && (kind === "refroidissement" ? !(t < 10) : t < 63));
   return (
-    <form action={action} className="space-y-2">
+    <form action={action} onSubmit={actionSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
       <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>{minutes} min écoulées sur {limit}{late ? " : délai dépassé" : ""}</p>

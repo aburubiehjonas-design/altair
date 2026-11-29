@@ -3,6 +3,7 @@ import { useActionState, useEffect, useState } from "react";
 import { recordTemperaturesAction } from "./actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type RoundRow = { id: string; name: string; location: string | null; min: string | null; max: string | null; range: string; todayCount: number; expected: number; last: string | null; lastConform: boolean | null };
 
@@ -23,10 +24,11 @@ const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 /** Tournée des températures sur téléphone : un champ par équipement, signe − prérempli pour le froid négatif, action corrective demandée si hors plage. */
 export function RoundForm({ establishmentId, rows }: { establishmentId: string; rows: RoundRow[] }) {
   const [s, action, pending] = useActionState(recordTemperaturesAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [round, setRound] = useState(0);
   useEffect(() => { if (s.status === "success") setRound((r) => r + 1); }, [s]);
   return (
-    <form action={action} className="space-y-3" key={round}>
+    <form action={action} onSubmit={actionSubmit} className="space-y-3" key={round}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <datalist id="haccp-actions">{CORRECTIVE_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
       <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} />)}</ul>

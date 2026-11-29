@@ -3,11 +3,13 @@ import { useActionState } from "react";
 import { importSalesAction, type ImportState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance/money";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ImportForm({ establishments, defaultEstablishment }: { establishments: { id: string; name: string }[]; defaultEstablishment: string }) {
   const [state, action, pending] = useActionState<ImportState, FormData>(importSalesAction, { status: "idle" });
+  const actionSubmit = useKeptSubmit(state, action);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="establishmentId" required>Établissement</Label>

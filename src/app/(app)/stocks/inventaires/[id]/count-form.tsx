@@ -8,6 +8,7 @@ import { cn } from "@/components/ui/cn";
 import { D } from "@/lib/finance";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type CountRow = {
   itemId: string; name: string; unit: string; category: string; categoryLabel: string;
@@ -36,6 +37,7 @@ function writeBackup(id: string, v: Record<string, Entry> | null) {
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
 export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
   const [s, a, p] = useActionState(saveCountsAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.itemId, r.quantity ? splitPacks(normNum(r.quantity), r.packSize) : { packs: "", units: "" }])), [rows]);
   const [entries, setEntries] = useState<Record<string, Entry>>(initial);
   const [backup, setBackup] = useState<Record<string, Entry> | null>(null);
@@ -82,7 +84,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
   const ordered = [...groups.entries()].sort(([x], [y]) => x.localeCompare(y, "fr"));
 
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="id" value={id} />
       {rows.map((r) => { const t = totalOf(r); return <input key={r.itemId} type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />; })}
 

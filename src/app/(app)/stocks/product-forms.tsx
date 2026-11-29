@@ -4,6 +4,7 @@ import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsActi
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -19,11 +20,12 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   families: string[]; zones: string[]; unitLocked: boolean;
 }) {
   const [s, a, p] = useActionState(saveProductAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [unit, setUnit] = useState(initial.unit);
   // Envoi sans remise à zéro du formulaire : une erreur (code-barres, nom en double…) ne fait pas perdre la saisie.
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => a(fd)); };
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <datalist id="p-families">{families.map((f) => <option key={f} value={f} />)}</datalist>
       <datalist id="p-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
@@ -59,8 +61,9 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
 
 export function SettingsForm({ establishmentId, rows, compact }: { establishmentId: string; rows: { itemId: string; name: string; unit: string; family: string | null; minStock: string; targetStock: string }[]; compact?: boolean }) {
   const [s, a, p] = useActionState(saveSettingsAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -89,13 +92,14 @@ export function LossForm({ establishments, items, reasons, defaults }: {
   defaults: { establishmentId: string; lossDate: string; itemId?: string };
 }) {
   const [s, a, p] = useActionState(recordLossAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
   const [qty, setQty] = useState("");
   useEffect(() => { if (s.status === "success") setQty(""); }, [s]);
   const item = items.find((i) => i.id === itemId);
   const units = item ? COMPATIBLE[item.unit] ?? [item.unit] : [];
   return (
-    <form action={a} className="space-y-3">
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div><Label htmlFor="l-est" required>Établissement</Label><Select id="l-est" name="establishmentId" defaultValue={defaults.establishmentId}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         <div><Label htmlFor="l-date" required>Date</Label><Input id="l-date" type="date" name="lossDate" defaultValue={defaults.lossDate} required /></div>
@@ -115,10 +119,11 @@ export function LossForm({ establishments, items, reasons, defaults }: {
 
 export function CancelLossForm({ id }: { id: string }) {
   const [s, a, p] = useActionState(cancelLossAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">Annuler</button>;
   return (
-    <form action={a} className="flex flex-wrap items-center gap-2">
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
       <Input name="reason" aria-label="Motif d'annulation" placeholder="Motif" className="h-8 w-36 text-xs" required minLength={3} />
       <Button type="submit" variant="secondary" size="sm" disabled={p}>Confirmer</Button>

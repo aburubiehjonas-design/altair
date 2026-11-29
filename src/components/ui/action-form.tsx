@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
 import { cn } from "./cn";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null; link?: string | null; linkLabel?: string | null };
 export const IDLE: FormState = { status: "idle", message: null };
@@ -12,10 +13,11 @@ export function ActionForm({ action, children, submit, pending = "Enregistrement
   className?: string; buttonClass?: string; hidden?: Record<string, string>; confirm?: string;
 }) {
   const [s, a, p] = useActionState(action, IDLE);
+  const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (reset && s.status === "success") ref.current?.reset(); }, [s, reset]);
   return (
-    <form ref={ref} action={a} className={cn("space-y-3", className)} onSubmit={confirm ? (e) => { if (!window.confirm(confirm)) e.preventDefault(); } : undefined}>
+    <form ref={ref} action={a} onSubmit={(e) => { if (confirm && !window.confirm(confirm)) { e.preventDefault(); return; } aSubmit(e); }} className={cn("space-y-3", className)}>
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
       <button type="submit" disabled={p} className={buttonClass ?? "inline-flex h-9 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50"}>{p ? pending : submit}</button>

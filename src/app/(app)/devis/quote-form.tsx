@@ -6,6 +6,7 @@ import { EVENT_KINDS, QUOTE_VAT_RATES, computeQuote, type QuoteTotals } from "@/
 import { IDLE } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label, Select } from "@/components/ui/primitives";
 import { saveQuoteAction } from "./actions";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type Line = { label: string; description: string; quantity: string; unitPriceTtc: string; vatRate: string };
 export interface QuoteFormValue {
@@ -26,6 +27,7 @@ const PRESETS: Line[] = [
 export function QuoteForm({ id, initial, establishments, leadId }: { id: string | null; initial: QuoteFormValue; establishments: { id: string; name: string }[]; leadId?: string | null }) {
   const [v, setV] = useState(initial);
   const [state, action, pending] = useActionState(saveQuoteAction, IDLE);
+  const actionSubmit = useKeptSubmit(state, action);
   const set = <K extends keyof QuoteFormValue>(k: K, x: QuoteFormValue[K]) => setV((o) => ({ ...o, [k]: x }));
   const setLine = (i: number, patch: Partial<Line>) => setV((o) => ({ ...o, lines: o.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
   const guests = Number(v.guests) || 0;
@@ -38,7 +40,7 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
   const payload = JSON.stringify({ ...v, lines: v.lines.filter((l) => l.label.trim() || l.unitPriceTtc.trim()) });
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} onSubmit={actionSubmit} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
       {id && <input type="hidden" name="id" value={id} />}
       {!id && leadId && <input type="hidden" name="leadId" value={leadId} />}

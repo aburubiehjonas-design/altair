@@ -4,14 +4,16 @@ import { createExpenseAction, type ExpenseFormState } from "./actions";
 import { Alert, Button, FieldError, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ExpenseForm({ establishments, defaults }: { establishments: { id: string; name: string }[]; defaults: { establishmentId: string; periodStart: string; periodEnd: string } }) {
   const [state, action, pending] = useActionState<ExpenseFormState, FormData>(createExpenseAction, { status: "idle", message: null, fieldErrors: {}, values: {} });
+  const actionSubmit = useKeptSubmit(state, action);
   const v = (k: string, d = "") => state.values[k] ?? d;
   const err = (k: string) => state.fieldErrors[k];
   const key = state.status === "success" ? state.message : "form";
   return (
-    <form action={action} className="space-y-4" key={key}>
+    <form action={action} onSubmit={actionSubmit} className="space-y-4" key={key}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="x-est" required>Établissement</Label>

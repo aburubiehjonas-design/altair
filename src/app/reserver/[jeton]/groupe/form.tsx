@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import { groupAction, type GroupState } from "../actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const KINDS = [
   { code: "groupe", label: "Repas de groupe" }, { code: "privatisation", label: "Privatisation" }, { code: "seminaire", label: "Séminaire / repas d'affaires" },
@@ -10,6 +11,7 @@ const KINDS = [
 
 export function GroupRequest({ token, info }: { token: string; info: { restaurant: string; firstDay: string; lastDay: string } }) {
   const [state, action, pending] = useActionState<GroupState, FormData>(groupAction, { status: "idle", message: null });
+  const actionSubmit = useKeptSubmit(state, action);
   if (state.status === "done") return (
     <div role="status" className="space-y-2 text-sm" data-group-done>
       <p className="text-base font-semibold">Demande envoyée</p>
@@ -17,7 +19,7 @@ export function GroupRequest({ token, info }: { token: string; info: { restauran
     </div>
   );
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="token" value={token} />
       <div aria-hidden className="absolute -left-[9999px]"><label>Site web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       <div><Label htmlFor="gr-kind" required>Type d&apos;événement</Label>

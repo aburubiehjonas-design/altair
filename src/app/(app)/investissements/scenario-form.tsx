@@ -7,6 +7,7 @@ import { DATA_STATUS_LABEL, type DataStatus } from "@/lib/finance/data-status";
 import type { EstablishmentBaseline } from "@/lib/services/investments";
 import { saveScenarioAction } from "./actions";
 import { VERDICT_TONE, eur, fr } from "./ui";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export interface ScenarioFormValue {
   name: string; kind: string; establishmentId: string; price: string; fees: string; works: string; workingCapital: string; equity: string;
@@ -22,6 +23,7 @@ const ok = (v: string, signed = false) => v === "" || new RegExp(`^${signed ? "-
 export function ScenarioForm({ id, initial, establishments, baselines = {} }: { id: string | null; initial: ScenarioFormValue; establishments: { id: string; name: string }[]; baselines?: Record<string, EstablishmentBaseline> }) {
   const [v, setV] = useState(initial);
   const [state, action, pending] = useActionState(saveScenarioAction, IDLE);
+  const actionSubmit = useKeptSubmit(state, action);
   const set = (k: keyof ScenarioFormValue) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
   const sim = useMemo<Simulation | null>(() => {
     const c = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) as Record<keyof ScenarioFormValue, string>;
@@ -38,7 +40,7 @@ export function ScenarioForm({ id, initial, establishments, baselines = {} }: { 
     <div><Label htmlFor={`s-${k}`}>{label}</Label><Input id={`s-${k}`} inputMode={mode} value={v[k]} onChange={set(k)} />{hint && <p className="mt-1 text-xs text-muted">{hint}</p>}</div>
   );
   return (
-    <form action={action} className="grid gap-6 xl:grid-cols-[1fr_360px]">
+    <form action={action} onSubmit={actionSubmit} className="grid gap-6 xl:grid-cols-[1fr_360px]">
       <input type="hidden" name="payload" value={JSON.stringify(v)} />
       {id && <input type="hidden" name="id" value={id} />}
       <div className="min-w-0 space-y-6">

@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import { createCompanyAction, createEstablishmentAction, createHoldingAction, type AdminState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const init: AdminState = { status: "idle", message: null };
 function Result({ s }: { s: AdminState }) {
@@ -10,8 +11,9 @@ function Result({ s }: { s: AdminState }) {
 
 export function CompanyForm() {
   const [s, a, p] = useActionState(createCompanyAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-3" key={s.status === "success" ? Math.random() : "f"}>
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div><Label htmlFor="c-name" required>Raison sociale</Label><Input id="c-name" name="legalName" required /></div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="c-form">Forme juridique</Label><Input id="c-form" name="legalForm" placeholder="SAS, SARL…" /></div>
@@ -26,9 +28,10 @@ export function CompanyForm() {
 
 export function EstablishmentForm({ companies }: { companies: { id: string; legalName: string }[] }) {
   const [s, a, p] = useActionState(createEstablishmentAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
-    <form action={a} className="space-y-3" key={s.status === "success" ? Math.random() : "f"}>
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div><Label htmlFor="e-co" required>Société exploitante</Label><Select id="e-co" name="companyId">{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="e-name" required>Nom</Label><Input id="e-name" name="name" required /></div>
@@ -47,9 +50,10 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
 
 export function HoldingForm({ companies }: { companies: { id: string; legalName: string }[] }) {
   const [s, a, p] = useActionState(createHoldingAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   if (companies.length < 2) return <p className="text-sm text-muted">Au moins deux sociétés sont nécessaires.</p>;
   return (
-    <form action={a} className="space-y-3">
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="h-p" required>Société détentrice</Label><Select id="h-p" name="parentCompanyId">{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>
         <div><Label htmlFor="h-c" required>Société détenue</Label><Select id="h-c" name="childCompanyId" defaultValue={companies[1]?.id}>{companies.map((c) => <option key={c.id} value={c.id}>{c.legalName}</option>)}</Select></div>

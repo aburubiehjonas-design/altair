@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { recordCleaningAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; late?: boolean; dueBy?: string | null; last: string | null }[] };
@@ -11,13 +12,14 @@ export type CleaningZoneView = { id: string; name: string; tasks: { id: string; 
 /** Postes à nettoyer, cochés au doigt, validés en une fois. */
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
   const [s, action, pending] = useActionState(recordCleaningAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   useEffect(() => { if (s.status === "success") setChecked(new Set()); }, [s]);
   const toggle = (id: string) => setChecked((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const due = zones.reduce((n, z) => n + z.tasks.filter((t) => t.due).length, 0);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {[...checked].map((id) => <input key={id} type="hidden" name="taskId" value={id} />)}
       <div className="flex items-center justify-between gap-2">

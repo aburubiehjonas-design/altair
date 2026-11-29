@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { saveServiceAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 const DAYS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Jeu"], [5, "Ven"], [6, "Sam"], [7, "Dim"]] as const;
@@ -10,13 +11,14 @@ export type ServiceInitial = { id?: string; name: string; weekdays: number[]; fi
 
 export function ServiceForm({ establishmentId, initial }: { establishmentId: string; initial: ServiceInitial }) {
   const [s, action, pending] = useActionState(saveServiceAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [active, setActive] = useState(initial.active);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setDays([1, 2, 3, 4, 5, 6, 7]); } }, [s, initial.id]);
   const p = initial.id ?? "new";
   return (
-    <form ref={ref} action={action} className="space-y-3">
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="active" value={active ? "1" : "0"} />

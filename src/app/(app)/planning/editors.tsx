@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { deleteShiftAction, duplicateWeekAction, publishWeekAction, removeAbsenceAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_TAGS } from "@/lib/team/planning";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -18,12 +19,14 @@ export function ShiftEditor({ c, employees, teams, shift, defaults }: {
   defaults?: { employeeId?: string; team?: string; date: string };
 }) {
   const [s, a, p] = useActionState(saveShiftAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   const [ds, da, dp] = useActionState(deleteShiftAction, init);
+  const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
   const v = shift ?? { employeeId: defaults?.employeeId ?? null, team: defaults?.team ?? "", date: defaults?.date ?? "", startTime: "", endTime: "", breakMinutes: 0, tag: null, note: null };
   return (
     <div className="space-y-3">
-      <form action={a} className="space-y-3">
+      <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -54,7 +57,7 @@ export function ShiftEditor({ c, employees, teams, shift, defaults }: {
         <Msg s={s} />
       </form>
       {shift && (
-        <form action={da}>
+        <form action={da} onSubmit={daSubmit}>
           <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
           <Button type="submit" size="sm" variant="danger" disabled={dp}>Supprimer ce shift</Button>
           <Msg s={ds} />
@@ -66,7 +69,9 @@ export function ShiftEditor({ c, employees, teams, shift, defaults }: {
 
 export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employee: { id: string; name: string }; date: string; existing: { id: string; label: string }[] }) {
   const [s, a, p] = useActionState(setAbsenceAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   const [rs, ra] = useActionState(removeAbsenceAction, init);
+  const raSubmit = useKeptSubmit(rs, ra);
   return (
     <div className="space-y-3">
       {existing.length > 0 && (
@@ -74,13 +79,13 @@ export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employe
           {existing.map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-2">
               <span>{x.label}</span>
-              <form action={ra}><Hidden c={c} /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="date" value={date} /><button className="text-xs text-muted hover:text-danger">Retirer</button></form>
+              <form action={ra} onSubmit={raSubmit}><Hidden c={c} /><input type="hidden" name="id" value={x.id} /><input type="hidden" name="date" value={date} /><button className="text-xs text-muted hover:text-danger">Retirer</button></form>
             </li>
           ))}
           <Msg s={rs} />
         </ul>
       )}
-      <form action={a} className="space-y-3">
+      <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         <input type="hidden" name="employeeId" value={employee.id} />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -99,17 +104,19 @@ export function AbsenceEditor({ c, employee, date, existing }: { c: Ctx; employe
 
 export function WeekActions({ c, week, published }: { c: Ctx; week: string; published: boolean }) {
   const [ds, da, dp] = useActionState(duplicateWeekAction, init);
+  const daSubmit = useKeptSubmit(ds, da);
   const [ps, pa, pp] = useActionState(publishWeekAction, init);
+  const paSubmit = useKeptSubmit(ps, pa);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <form action={da}><Hidden c={c} /><input type="hidden" name="week" value={week} /><Button type="submit" size="sm" variant="secondary" disabled={dp}>{dp ? "Copie…" : "Dupliquer la semaine précédente"}</Button></form>
-        <form action={pa}>
+        <form action={da} onSubmit={daSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><Button type="submit" size="sm" variant="secondary" disabled={dp}>{dp ? "Copie…" : "Dupliquer la semaine précédente"}</Button></form>
+        <form action={pa} onSubmit={paSubmit}>
           <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
           <Button type="submit" size="sm" disabled={pp}>{published ? "Republier" : "Publier la semaine"}</Button>
         </form>
         {published && (
-          <form action={pa}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp}>Repasser en brouillon</Button></form>
+          <form action={pa} onSubmit={paSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp}>Repasser en brouillon</Button></form>
         )}
       </div>
       <Msg s={ds.message ? ds : ps} />
@@ -119,11 +126,13 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
 
 export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date: string; startTime: string; endTime: string; breakMinutes: number; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; meals: number; noShow: boolean; validated: boolean } }) {
   const [s, a, p] = useActionState(validateShiftAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   const [us, ua, up] = useActionState(unvalidateShiftAction, init);
+  const uaSubmit = useKeptSubmit(us, ua);
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <h3 className="text-sm font-semibold">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
-      <form action={a} className="space-y-3">
+      <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
         <div className="grid gap-3 sm:grid-cols-4">
           <div><Label htmlFor="va-start">Arrivée</Label><Input id="va-start" name="actualStart" type="time" defaultValue={shift.actualStart ?? shift.startTime} /></div>
@@ -138,7 +147,7 @@ export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date
         <Msg s={s} />
       </form>
       {shift.validated && (
-        <form action={ua}><Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><Button type="submit" size="sm" variant="ghost" disabled={up}>Annuler la validation</Button><Msg s={us} /></form>
+        <form action={ua} onSubmit={uaSubmit}><Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><Button type="submit" size="sm" variant="ghost" disabled={up}>Annuler la validation</Button><Msg s={us} /></form>
       )}
     </div>
   );
@@ -146,8 +155,9 @@ export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date
 
 export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; pending: number }) {
   const [s, a, p] = useActionState(validateDayAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-1">
+    <form action={a} onSubmit={aSubmit} className="space-y-1">
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <div className="flex items-center gap-1">
         <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-[11px]"><option value="0">0 repas</option><option value="1">1 repas</option><option value="2">2 repas</option></Select>
@@ -160,8 +170,9 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
 
 export function BudgetForm({ c, week, salesForecastHt, hoursBudget }: { c: Ctx; week: string; salesForecastHt: string; hoursBudget: string }) {
   const [s, a, p] = useActionState(setBudgetAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-2">
+    <form action={a} onSubmit={aSubmit} className="space-y-2">
       <Hidden c={c} /><input type="hidden" name="week" value={week} />
       <div className="flex flex-wrap items-end gap-2">
         <div><Label htmlFor="bu-sales">CA HT prévu (€)</Label><Input id="bu-sales" name="salesForecastHt" inputMode="decimal" defaultValue={salesForecastHt} className="h-9 w-36" /></div>

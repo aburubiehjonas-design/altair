@@ -3,15 +3,17 @@ import { useActionState, useState } from "react";
 import { Check } from "lucide-react";
 import { completeTaskAction } from "./actions";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 
 /** Gros bouton « Fait » ; le commentaire est facultatif. */
 export function DoneButton({ taskId, title }: { taskId: string; title: string }) {
   const [s, action, pending] = useActionState(completeTaskAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [note, setNote] = useState(false);
   return (
-    <form action={action} className="flex shrink-0 flex-col items-end gap-1.5">
+    <form action={action} onSubmit={actionSubmit} className="flex shrink-0 flex-col items-end gap-1.5">
       <input type="hidden" name="taskId" value={taskId} />
       {note && <input name="comment" maxLength={500} placeholder="Commentaire" aria-label={`Commentaire pour ${title}`} className="h-10 w-44 rounded-lg border border-border bg-surface-2 px-2 text-sm" />}
       <div className="flex items-center gap-2">

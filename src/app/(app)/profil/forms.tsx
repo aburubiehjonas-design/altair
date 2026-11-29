@@ -5,6 +5,7 @@ import {
   changePasswordAction, disableMfaAction, enrollAction, regenerateCodesAction, type CodesState, type EnrollState, type FormState,
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 function Result({ s }: { s: FormState }) {
@@ -13,8 +14,9 @@ function Result({ s }: { s: FormState }) {
 
 export function PasswordForm() {
   const [s, a, p] = useActionState(changePasswordAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-3" key={s.status === "success" ? "ok" + Date.now() : "f"}>
+    <form action={a} onSubmit={aSubmit} className="space-y-3" key={s.status === "success" ? "ok" + Date.now() : "f"}>
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div><Label htmlFor="pw-cur" required>Mot de passe actuel</Label><Input id="pw-cur" name="current" type="password" autoComplete="current-password" required /></div>
       <div><Label htmlFor="pw-new" required>Nouveau mot de passe</Label><Input id="pw-new" name="next" type="password" autoComplete="new-password" required minLength={12} aria-describedby="pw-hint" /></div>
@@ -48,6 +50,7 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
 export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: string } | null }) {
   const init: EnrollState = pending ? { step: "scan", status: "idle", message: null, ...pending } : { step: "start", status: "idle", message: null };
   const [s, a, p] = useActionState(enrollAction, init);
+  const aSubmit = useKeptSubmit(s, a);
   if (s.step === "codes" && s.codes) return <div className="space-y-3"><Result s={s} /><RecoveryCodes codes={s.codes} /></div>;
   if (s.step === "scan" && s.qrSvg && s.secret) {
     return (
@@ -65,7 +68,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
             <p className="num break-all font-mono text-sm">{s.secret.replace(/(.{4})/g, "$1 ").trim()}</p>
           </div>
         </div>
-        <form action={a} className="flex flex-wrap items-end gap-2">
+        <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="intent" value="confirm" />
           <div><Label htmlFor="mfa-code" required>Code à 6 chiffres</Label><Input id="mfa-code" name="code" autoComplete="one-time-code" inputMode="numeric" maxLength={7} required className="w-36 text-center tracking-[0.25em]" /></div>
           <Button type="submit" size="sm" disabled={p}>{p ? "Vérification…" : "Activer"}</Button>
@@ -76,7 +79,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
     );
   }
   return (
-    <form action={a} className="space-y-3">
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="intent" value="begin" />
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div><Label htmlFor="mfa-pw" required>Mot de passe actuel</Label><Input id="mfa-pw" name="password" type="password" autoComplete="current-password" required /></div>
@@ -88,9 +91,10 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
 
 export function RegenerateCodes() {
   const [s, a, p] = useActionState<CodesState, FormData>(regenerateCodesAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   if (s.codes) return <RecoveryCodes codes={s.codes} />;
   return (
-    <form action={a} className="flex flex-wrap items-end gap-2">
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-2">
       <div><Label htmlFor="rc-pw" required>Mot de passe actuel</Label><Input id="rc-pw" name="password" type="password" autoComplete="current-password" required /></div>
       <Button type="submit" size="sm" variant="secondary" disabled={p}>Générer de nouveaux codes</Button>
       <div className="w-full"><Result s={s} /></div>
@@ -100,8 +104,9 @@ export function RegenerateCodes() {
 
 export function DisableMfa() {
   const [s, a, p] = useActionState(disableMfaAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="flex flex-wrap items-end gap-2">
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-2">
       <div><Label htmlFor="dis-pw" required>Mot de passe actuel</Label><Input id="dis-pw" name="password" type="password" autoComplete="current-password" required /></div>
       <Button type="submit" size="sm" variant="danger" disabled={p}>Désactiver</Button>
       <div className="w-full"><Result s={s} /></div>

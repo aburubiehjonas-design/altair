@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.75.0] — 29/11/2026 — Saisie conservée en cas d'erreur
+### Corrigé
+- **Formulaires** : quand l'enregistrement est refusé (champ invalide, doublon, droit manquant…), ce qui a été tapé reste à l'écran pour être corrigé, au lieu d'être effacé. Après un succès, le formulaire se vide comme avant. Concerne une quarantaine de formulaires (fiches, HACCP, achats, équipe, planning, réservations, devis…), via `useKeptSubmit` (`src/components/ui/kept-submit.ts`) et le composant commun `ActionForm`. Le bouton utilisé pour envoyer (par exemple « Enregistrer » ou « Valider ») est toujours transmis. Les champs secrets restent vidés après une erreur : mots de passe, codes de double authentification et de signature, codes PIN de la pointeuse, jetons et clés d'API (la connexion, la double authentification et la création ou réinitialisation de mot de passe gardent leur comportement d'origine). Les formulaires continuent de fonctionner même si la page n'a pas fini de charger (l'action serveur reste branchée sur le formulaire).
+- Administration : les fiches société et établissement ne se vident plus pendant l'envoi après un premier enregistrement réussi.
+- Fournisseur : après l'enregistrement, la liste « Frais de livraison » garde le mode choisi (elle revenait à l'ancien mode à l'écran).
+### Tests
+- e2e : saisie de la fiche produit conservée après un code-barres refusé ; formulaire rendu par le serveur toujours relié à son action serveur.
+
 ## [0.74.0] — 29/11/2026 — Codes-barres produits
 ### Ajouté
 - **Code-barres sur la fiche produit** (EAN-13, EAN-8, UPC-A, GTIN-14) : clé de contrôle GS1 vérifiée, forme unique (UPC-A et GTIN-14 ramenés à l'EAN-13), unique par organisation (index partiel `purchase_items_org_barcode_uq`, migration `0055_product_barcode`).

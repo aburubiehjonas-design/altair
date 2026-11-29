@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { refuseAction, sendCodeAction, signAction, signatureInfoAction, type ClientLocator, type SignState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
 const IDLE: SignState = { status: "idle", message: null };
@@ -22,7 +23,9 @@ export function SignerFlow({ id }: { id?: string }) {
   const [code, setCode] = useState<SignState>(IDLE);
   const [codePending, startCode] = useTransition();
   const [signed, sign, signing] = useActionState(signAction.bind(null, loc ?? { id: "" }), IDLE);
+  const signSubmit = useKeptSubmit(signed, sign);
   const [refused, refuse, refusing] = useActionState(refuseAction.bind(null, loc ?? { id: "" }), IDLE);
+  const refuseSubmit = useKeptSubmit(refused, refuse);
   const [showRefuse, setShowRefuse] = useState(false);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Vérification du lien…</p>;
@@ -66,7 +69,7 @@ export function SignerFlow({ id }: { id?: string }) {
             </Button>
             {code.message && <div className="mt-2"><Alert tone={code.status === "success" ? "success" : "danger"} title={code.message} /></div>}
           </section>
-          <form action={sign} className="space-y-3">
+          <form action={sign} onSubmit={signSubmit} className="space-y-3">
             <p className="text-sm font-medium">3. Signez</p>
             <div><Label htmlFor="sg-code" required>Code reçu (6 chiffres)</Label><Input id="sg-code" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="one-time-code" /></div>
             <div><Label htmlFor="sg-name" required>Vos prénom et nom</Label><Input id="sg-name" name="typedName" required placeholder={info.fullName} autoComplete="name" /></div>
@@ -77,7 +80,7 @@ export function SignerFlow({ id }: { id?: string }) {
           </form>
           <div className="border-t border-border pt-4">
             {!showRefuse ? <button type="button" className="text-xs text-muted underline hover:text-fg" onClick={() => setShowRefuse(true)}>Je ne souhaite pas signer</button> : (
-              <form action={refuse} className="space-y-2">
+              <form action={refuse} onSubmit={refuseSubmit} className="space-y-2">
                 <Label htmlFor="sg-note">Motif (facultatif, transmis à votre responsable)</Label>
                 <Input id="sg-note" name="note" maxLength={500} />
                 {refused.status === "error" && <Alert tone="danger" title={refused.message ?? "Erreur"} />}

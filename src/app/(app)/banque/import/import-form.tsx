@@ -3,11 +3,13 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/primitives";
 import { importAction, type ImportResult } from "../actions";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ImportForm({ accounts, establishmentId }: { accounts: { id: string; name: string }[]; establishmentId: string }) {
   const [s, action, pending] = useActionState(importAction, { status: "idle", message: null } as ImportResult);
+  const actionSubmit = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <label className="block text-sm">Compte
         <select name="accountId" required defaultValue={accounts[0]?.id} className="mt-1 block h-12 w-full rounded-xl border border-border bg-surface-2 px-3 text-base lg:h-10 lg:text-sm">
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

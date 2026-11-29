@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { saveEquipmentAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 type Kind = { code: string; label: string; min: string | null; max: string | null };
@@ -11,6 +12,7 @@ export type EquipmentInitial = { id?: string; name: string; kind: string; locati
 /** Ajout ou modification d'un équipement : le type propose la plage réglementaire, modifiable. */
 export function EquipmentForm({ establishmentId, kinds, initial }: { establishmentId: string; kinds: readonly Kind[]; initial: EquipmentInitial }) {
   const [s, a, p] = useActionState(saveEquipmentAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [min, setMin] = useState(initial.tempMin);
   const [max, setMax] = useState(initial.tempMax);
   const [tracked, setTracked] = useState(initial.tempTracked);
@@ -18,7 +20,7 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
   useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setMin(kinds[0]!.min ?? ""); setMax(kinds[0]!.max ?? ""); setTracked(true); } }, [s, initial.id, kinds]);
   const f = (v: string | null) => (v ?? "").replace(".", ",");
   return (
-    <form ref={ref} action={a} className="space-y-4">
+    <form ref={ref} action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <div><Label htmlFor="eq-name" required>Nom</Label><Input id="eq-name" name="name" required maxLength={80} defaultValue={initial.name} placeholder="Ex. Frigo cuisine 1, Chambre négative" /></div>

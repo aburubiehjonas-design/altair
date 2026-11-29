@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { saveTaskAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 export type TaskInitial = { id?: string; title: string; instructions: string; category: string; frequency: string; weekdays: number[]; monthDay: string; onceDate: string; dueTime: string; assigneeUserId: string };
@@ -12,12 +13,13 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
   establishmentId: string; initial: TaskInitial; frequencies: readonly Opt[]; categories: readonly Opt[]; weekdays: readonly { n: number; short: string }[]; users: { id: string; name: string }[];
 }) {
   const [s, action, pending] = useActionState(saveTaskAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [freq, setFreq] = useState(initial.frequency);
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setFreq("daily"); setDays([]); } }, [s, initial.id]);
   return (
-    <form ref={ref} action={action} className="space-y-4">
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="frequency" value={freq} />

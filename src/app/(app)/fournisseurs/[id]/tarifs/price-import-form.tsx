@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { applyPriceListAction, previewPriceListAction, type ApplyState, type PreviewRow, type PriceImportState } from "./actions";
 import { Alert, Badge, Button, Input, Label } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: PriceImportState = { status: "idle" };
 const applyIdle: ApplyState = { status: "idle", message: null };
@@ -28,9 +29,10 @@ const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
 export function PriceImportForm({ supplierId, today }: { supplierId: string; today: string }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   return (
     <div className="space-y-5">
-      <form action={a} className="space-y-3" encType="multipart/form-data">
+      <form action={a} onSubmit={aSubmit} className="space-y-3" encType="multipart/form-data">
         <input type="hidden" name="supplierId" value={supplierId} />
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
           <div><Label htmlFor="t-file" required>Fichier de tarifs</Label><Input id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt" required className="h-auto py-2" /></div>
@@ -51,6 +53,7 @@ export function PriceImportForm({ supplierId, today }: { supplierId: string; tod
 
 function Preview({ supplierId, state }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }> }) {
   const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
+  const aSubmit = useKeptSubmit(r, a);
   const [checked, setChecked] = useState<Set<number>>(() => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)));
   const counts = useMemo(() => {
     const c = { strong: 0, up: 0, down: 0, unknown: 0 };
@@ -63,7 +66,7 @@ function Preview({ supplierId, state }: { supplierId: string; state: Extract<Pri
 
   if (r.status === "success") return <Alert tone="success" title={r.message!}><a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a></Alert>;
   return (
-    <form action={a} className="space-y-3">
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="supplierId" value={supplierId} />
       <input type="hidden" name="fileName" value={state.fileName} />
       <input type="hidden" name="effectiveDate" value={state.effectiveDate} />
