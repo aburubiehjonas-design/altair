@@ -12,6 +12,7 @@ import { listAlerts, type AlertKind } from "@/lib/services/alerts";
 import { dashboardTiles } from "@/lib/services/dashboard";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
+import { sameLastYear } from "@/lib/reports/period";
 import { loadScope } from "./scope-data";
 
 const tile = "block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent";
@@ -38,7 +39,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const r = canFinance ? await getOperatingResult(s.ctx, scope.establishmentIds, scope.period) : null;
+  const [r, n1] = canFinance
+    ? await Promise.all([getOperatingResult(s.ctx, scope.establishmentIds, scope.period), getOperatingResult(s.ctx, scope.establishmentIds, sameLastYear(scope.period))])
+    : [null, null];
   const today = todayParis();
   const [alerts, tiles] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today)]);
   const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
@@ -65,19 +68,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </Alert>
           )}
           <section aria-label="Activité" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <FigureCard figure={r.revenueTtc} />
-            <FigureCard figure={r.revenueHt} />
-            <FigureCard figure={r.covers} />
-            <FigureCard figure={r.averageTicketTtc} />
+            <FigureCard figure={r.revenueTtc} previous={n1?.revenueTtc} />
+            <FigureCard figure={r.revenueHt} previous={n1?.revenueHt} />
+            <FigureCard figure={r.covers} previous={n1?.covers} />
+            <FigureCard figure={r.averageTicketTtc} previous={n1?.averageTicketTtc} />
           </section>
           <section aria-label="Rentabilité" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <FigureCard figure={r.operatingResult} emphasis />
-            <FigureCard figure={r.operatingMargin} />
-            <FigureCard figure={r.chargesHt} />
-            <FigureCard figure={r.primeCostRatio} />
-            <FigureCard figure={r.foodCostRatio} />
-            <FigureCard figure={r.beverageCostRatio} />
-            <FigureCard figure={r.laborCostRatio} />
+            <FigureCard figure={r.operatingResult} previous={n1?.operatingResult} emphasis />
+            <FigureCard figure={r.operatingMargin} previous={n1?.operatingMargin} />
+            <FigureCard figure={r.chargesHt} previous={n1?.chargesHt} lowerIsBetter />
+            <FigureCard figure={r.primeCostRatio} previous={n1?.primeCostRatio} lowerIsBetter />
+            <FigureCard figure={r.foodCostRatio} previous={n1?.foodCostRatio} lowerIsBetter />
+            <FigureCard figure={r.beverageCostRatio} previous={n1?.beverageCostRatio} lowerIsBetter />
+            <FigureCard figure={r.laborCostRatio} previous={n1?.laborCostRatio} lowerIsBetter />
           </section>
           <Card>
             <CardTitle hint={`Ventes présentes sur ${r.salesDaysCovered} jour(s) sur ${r.periodDays}`}>Chiffre d&apos;affaires HT par jour</CardTitle>

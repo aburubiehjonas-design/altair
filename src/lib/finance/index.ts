@@ -10,3 +10,4 @@ export * from "./format";
 export * from "./stock";
 export * from "./recipe-graph";
 export * from "./valuation";
+export * from "./compare";

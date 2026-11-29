@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.61.0",
+    date: "2026-11-29",
+    title: "Comparer avec l'an dernier",
+    highlights: [
+      { text: "Sur le centre de commande, chaque chiffre montre la même période l'an dernier et l'évolution, en vert quand c'est bon signe. S'il n'y a pas de données l'an dernier, c'est écrit clairement.", href: "/" },
+    ],
+  },
+  {
     version: "0.60.0",
     date: "2026-11-29",
     title: "Demandes de groupe en ligne",
