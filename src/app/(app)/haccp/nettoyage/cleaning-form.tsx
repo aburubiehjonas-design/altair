@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 
 const idle: FormState = { status: "idle", message: null };
-export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; last: string | null }[] };
+export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; late?: boolean; dueBy?: string | null; last: string | null }[] };
 
 /** Postes à nettoyer, cochés au doigt, validés en une fois. */
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
@@ -39,8 +39,8 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                       className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left touch-manipulation ${on ? "border-success bg-success/10" : "border-border bg-surface"}`}>
                       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}>{on && <Check className="h-5 w-5" aria-hidden />}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-fg">{t.name}</span>
-                        <span className="block text-[11px] text-muted">{t.frequency}{t.method ? ` · ${t.method}` : ""}</span>
+                        <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/15 px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span>}</span>
+                        <span className="block text-[11px] text-muted">{t.frequency}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}{t.method ? ` · ${t.method}` : ""}</span>
                         <span className={`block text-[11px] ${t.due ? "text-warning" : "text-muted"}`}>{t.last ? `Dernier : ${t.last}` : "Jamais fait : donnée manquante"}</span>
                       </span>
                     </button>

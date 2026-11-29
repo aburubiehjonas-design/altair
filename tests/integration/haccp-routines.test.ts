@@ -134,5 +134,20 @@ describe("tableau de bord", () => {
     const cleared = await saveChecklistTemplate(A.ctx, t.id, { establishmentId: est, name: "Avant service", items: ["Point"], dueBy: "" });
     expect(cleared.dueBy).toBeNull();
   });
+
+  it("heure limite d'un poste de nettoyage : retard le jour où il est à faire", async () => {
+    const z = await saveZone(A.ctx, null, { establishmentId: est, name: "Terrasse" });
+    await expect(saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Sol", frequency: "jour", dueBy: "9h" })).rejects.toThrow(/Heure limite/);
+    const t = await saveCleaningTask(A.ctx, null, { zoneId: z.id, name: "Tables terrasse", frequency: "jour", dueBy: "11:00" });
+    expect(t.dueBy).toBe("11:00");
+    const at10 = await routineStats(A.ctx, est, new Date("2026-06-15T08:00:00Z")); // 10:00 à Paris
+    expect(at10.cleaning.lateToday).not.toContain("Tables terrasse (avant 11:00)");
+    const at12 = await routineStats(A.ctx, est, new Date("2026-06-15T10:00:00Z"));
+    expect(at12.cleaning.lateToday).toContain("Tables terrasse (avant 11:00)");
+    const plan = await cleaningPlan(A.ctx, est, { now: new Date("2026-06-15T10:00:00Z") });
+    expect(plan.flatMap((p) => p.tasks).find((x) => x.id === t.id)).toMatchObject({ due: true, late: true });
+    const cleared = await saveCleaningTask(A.ctx, t.id, { zoneId: z.id, name: "Tables terrasse", frequency: "jour", dueBy: "" });
+    expect(cleared.dueBy).toBeNull();
+  });
 });
 

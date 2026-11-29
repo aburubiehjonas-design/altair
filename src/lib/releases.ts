@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.52.0",
+    date: "2026-11-29",
+    title: "Nettoyage : heure limite",
+    highlights: [
+      { text: "Chaque poste du plan de nettoyage peut avoir une heure « à faire avant ». Passé l'heure, il apparaît en retard pour l'équipe et vous êtes alerté.", href: "/haccp/nettoyage/plan" },
+    ],
+  },
+  {
     version: "0.51.0",
     date: "2026-11-29",
     title: "Annuler un import de ventes",

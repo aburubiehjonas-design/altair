@@ -48,6 +48,7 @@ export const cleaningTaskSchema = z.object({
   name: z.string().trim().min(1, "Poste à nettoyer obligatoire").max(120),
   frequency: z.enum(CLEANING_FREQUENCIES.map((f) => f.code) as [CleaningFrequency, ...CleaningFrequency[]], { message: "Fréquence invalide" }),
   method: optText(300),
+  dueBy: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (HH:MM)"),
 });
 
 async function loadZone(ctx: AccessContext, id: string, dbx: DB | Tx) {
@@ -81,7 +82,7 @@ export async function saveCleaningTask(ctx: AccessContext, id: string | null, in
   const data = cleaningTaskSchema.parse(input);
   const zone = await loadZone(ctx, data.zoneId, dbx);
   if (zone.archivedAt) throw new HaccpError("Cette zone est archivée.");
-  const values = { zoneId: data.zoneId, name: data.name, frequency: data.frequency, method: data.method };
+  const values = { zoneId: data.zoneId, name: data.name, frequency: data.frequency, method: data.method, dueBy: data.dueBy };
   return dbx.transaction(async (tx) => {
     if (id) {
       if (!isUuid(id)) throw new HaccpError("Poste introuvable.");
@@ -157,7 +158,7 @@ export async function createCleaningPreset(ctx: AccessContext, establishmentId: 
   }
 }
 
-export type PlanTask = typeof schema.cleaningTasks.$inferSelect & { lastDoneAt: Date | null; lastBy: string | null; due: boolean; doneToday: number };
+export type PlanTask = typeof schema.cleaningTasks.$inferSelect & { lastDoneAt: Date | null; lastBy: string | null; due: boolean; late: boolean; doneToday: number };
 
 /** Plan de nettoyage d'un établissement avec, pour chaque poste, le dernier passage et s'il est à faire aujourd'hui. */
 export async function cleaningPlan(ctx: AccessContext, establishmentId: string, opts: { includeArchived?: boolean; now?: Date } = {}, dbx: DB = defaultDb) {
@@ -172,6 +173,7 @@ export async function cleaningPlan(ctx: AccessContext, establishmentId: string, 
     .orderBy(asc(schema.cleaningTasks.position), asc(schema.cleaningTasks.name));
   const r = schema.cleaningRecords;
   const today = parisDay(opts.now ?? new Date());
+  const nowHHMM = parisHHMM(opts.now ?? new Date());
   const last = tasks.length ? await dbx.selectDistinctOn([r.taskId], { id: r.taskId, doneAt: r.doneAt, by: schema.users.displayName })
     .from(r).innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
     .where(and(inArray(r.taskId, tasks.map((t) => t.id)), isNull(r.cancelledAt))).orderBy(r.taskId, desc(r.doneAt)) : [];
@@ -183,7 +185,8 @@ export async function cleaningPlan(ctx: AccessContext, establishmentId: string, 
     tasks: tasks.filter((t) => t.zoneId === zone.id).map((t): PlanTask => {
       const x = l.get(t.id);
       const lastDoneAt = x ? new Date(x.doneAt) : null;
-      return { ...t, lastDoneAt, lastBy: x?.by ?? null, doneToday: c.get(t.id) ?? 0, due: !t.archivedAt && cleaningDue(t.frequency, lastDoneAt ? parisDay(lastDoneAt) : null, today) };
+      const due = !t.archivedAt && cleaningDue(t.frequency, lastDoneAt ? parisDay(lastDoneAt) : null, today);
+      return { ...t, lastDoneAt, lastBy: x?.by ?? null, doneToday: c.get(t.id) ?? 0, due, late: due && checklistDue(t.dueBy, false, nowHHMM) === "en_retard" };
     }),
   }));
 }
@@ -395,7 +398,7 @@ export const cancelOilCheck = (ctx: AccessContext, id: string, reason: string, d
 /* ──────────────── Tableau de bord ──────────────── */
 
 export type RoutineStats = {
-  cleaning: { last: Date | null; total: number; freshness: Freshness; dueToday: number; tasks: number };
+  cleaning: { last: Date | null; total: number; freshness: Freshness; dueToday: number; tasks: number; lateToday: string[] };
   checklists: { last: Date | null; total: number; freshness: Freshness; templates: number; notDoneToday: string[]; lateToday: string[] };
   oils: { last: Date | null; total: number; freshness: Freshness; fryers: number };
   nonConform7d: number;
@@ -418,7 +421,8 @@ export async function routineStats(ctx: AccessContext, establishmentId: string, 
   const fryers = await listFryers(ctx, establishmentId, dbx);
   const cl = toDate(cs!.last), rl = toDate(rs!.last), ol = toDate(os!.last);
   return {
-    cleaning: { last: cl, total: Number(cs!.total), freshness: tasks.length || cl ? freshness(cl, now) : "missing", dueToday: tasks.filter((t) => t.due).length, tasks: tasks.length },
+    cleaning: { last: cl, total: Number(cs!.total), freshness: tasks.length || cl ? freshness(cl, now) : "missing", dueToday: tasks.filter((t) => t.due).length, tasks: tasks.length,
+      lateToday: tasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.dueBy})`) },
     checklists: { last: rl, total: Number(rs!.total), freshness: freshness(rl, now), templates: templates.length, notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name),
       lateToday: templates.filter((t) => checklistDue(t.template.dueBy, Number(t.doneToday) > 0, parisHHMM(now)) === "en_retard").map((t) => `${t.template.name} (avant ${t.template.dueBy})`) },
     oils: { last: ol, total: Number(os!.total), freshness: freshness(ol, now), fryers: fryers.length },
