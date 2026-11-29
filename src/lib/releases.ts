@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.73.0",
+    date: "2026-11-29",
+    title: "Commander à nouveau",
+    highlights: [
+      { text: "Sur une commande passée, « Commander à nouveau » prépare un nouveau bon avec les mêmes produits et quantités, aux derniers prix connus. Vous vérifiez, ajustez et validez.", href: "/achats/commandes" },
+    ],
+  },
+  {
     version: "0.72.0",
     date: "2026-11-29",
     title: "Photos sur les demandes d'avoir",

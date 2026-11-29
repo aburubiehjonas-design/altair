@@ -252,6 +252,36 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     });
 }
 
+/**
+ * « Commander à nouveau » : nouveau brouillon chez le même fournisseur avec les produits et quantités commandés
+ * d'une commande précédente, aux derniers prix connus (sinon au prix de la commande d'origine). Produits archivés ignorés.
+ */
+export async function reorderOrder(ctx: AccessContext, sourceId: string, expectedDate: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const src = await mustLoad(ctx, sourceId, dbx, ["sent", "confirmed", "received", "cancelled"]);
+  const date = isoDate.parse(expectedDate);
+  if (date < today()) throw new OrderError("La date de livraison souhaitée est déjà passée.");
+  const srcLines = await dbx.select({ line: schema.purchaseOrderLines, item: schema.purchaseItems }).from(schema.purchaseOrderLines)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(eq(schema.purchaseOrderLines.orderId, src.id)).orderBy(asc(schema.purchaseOrderLines.position));
+  const kept = srcLines.filter((r) => !r.item.archivedAt);
+  if (!kept.length) throw new OrderError("Aucun produit de cette commande n'est encore actif.");
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const created = await createOrder(ctx, { establishmentId: src.establishmentId, supplierId: src.supplierId, expectedDate: date, comment: src.comment ?? undefined }, t);
+    const prices = new Map((await orderCatalog(ctx, created.id, t)).map((c) => [c.itemId, c.price?.price ?? null]));
+    const lines = kept.map(({ line: l, item }) => {
+      const packSize = item.packSize ? new D(item.packSize) : null;
+      const amount = packSize ? (l.packs && l.packSize && new D(l.packSize).eq(packSize) ? new D(l.packs) : new D(l.quantity).div(packSize).ceil()) : new D(l.quantity);
+      const price = prices.get(item.id) ?? l.unitPriceHt;
+      return { itemId: item.id, amount: amount.toFixed(4), unitPriceHt: new D(price).toFixed(6) };
+    });
+    await saveOrderDraft(ctx, created.id, { expectedDate: date, comment: src.comment, lines }, t);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.reorder", entityType: "purchase_order", entityId: created.id, after: { sourceId: src.id, lines: lines.length, skipped: srcLines.length - kept.length } });
+    return { id: created.id, lines: lines.length, skipped: srcLines.length - kept.length };
+  });
+}
+
 /** Produits de l'organisation qui ne sont pas dans le catalogue du fournisseur (ajout manuel à une commande). */
 export async function otherOrderableItems(ctx: AccessContext, exclude: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");

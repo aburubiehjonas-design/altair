@@ -8,11 +8,12 @@ import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, o
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
-import { CancelOrderForm, OrderEditor, ReceptionForm, type CatalogRow } from "../order-forms";
+import { CancelOrderForm, OrderEditor, ReceptionForm, ReorderForm, type CatalogRow } from "../order-forms";
 import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
 
 export const metadata: Metadata = { title: "Bon de commande" };
+const tomorrow = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {
@@ -46,6 +47,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
+      {ok === "recommande" && status === "draft" && <div className="mb-4"><Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.</Alert></div>}
       {ok === "envoyee" && o.number && status !== "draft" && <div className="mb-4"><Alert tone="success" title={`Commande ${o.number} enregistrée comme envoyée.`}>Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable.</Alert></div>}
       {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
       {data.late && <div className="mb-4"><Alert tone="danger" title="Livraison en retard">La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.</Alert></div>}
@@ -120,6 +122,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
             {status === "cancelled" && <p className="text-sm text-muted">Commande annulée : elle reste consultable mais n&apos;entre pas dans le stock.</p>}
             {!canManage && status !== "received" && status !== "cancelled" && <p className="text-sm text-muted">Lecture seule.</p>}
+            {canManage && (
+              <div className="mt-6 space-y-2 border-t border-border pt-4">
+                <CardTitle hint="Mêmes produits, derniers prix connus">Commander à nouveau</CardTitle>
+                <ReorderForm id={id} today={todayParis()} defaultDate={tomorrow(todayParis())} />
+              </div>
+            )}
           </Card>
         </div>
       )}

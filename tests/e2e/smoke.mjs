@@ -321,6 +321,12 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.waitForURL(/achats\/factures\/[0-9a-f-]{36}\?cree=1/);
   await p.click("text=demande d'avoir");
   await p.getByText("Avoir reçu", { exact: true }).first().waitFor();
+  // Commander à nouveau depuis la commande reçue : brouillon prérempli.
+  await p.goto(orderUrl);
+  await p.locator("[data-reorder-form]").getByRole("button", { name: "Commander à nouveau" }).click();
+  await p.waitForURL(/achats\/commandes\/[0-9a-f-]{36}\?ok=recommande/);
+  await p.getByText("Nouveau brouillon prérempli depuis la commande précédente.").waitFor();
+  assert.notEqual(p.url().split("?")[0], orderUrl.split("?")[0]);
 });
 
 await step("menus : fiche technique avec coût par portion et food cost exacts", async () => {
