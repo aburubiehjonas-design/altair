@@ -16,7 +16,7 @@ import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken } from "./auth";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { INVITE_DAYS } from "./employee-space";
-import { RESET_ADMIN_HOURS, createResetToken, hasMembershipOutside } from "./password-reset";
+import { RESET_ADMIN_HOURS, assertAttachable, createResetToken, hasMembershipOutside } from "./password-reset";
 
 export class MemberError extends Error {}
 
@@ -66,7 +66,7 @@ function withinCallerScope(ctx: AccessContext, all: boolean, establishmentIds: r
 export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "members.manage");
   const m = schema.memberships, u = schema.users;
-  const rows = await dbx.select({ id: m.id, userId: u.id, name: u.displayName, email: u.email, role: m.role, all: m.allEstablishments, lastLoginAt: u.lastLoginAt, disabledAt: u.disabledAt, mfaAt: u.totpEnabledAt })
+  const rows = await dbx.select({ id: m.id, userId: u.id, name: u.displayName, email: u.email, role: m.role, all: m.allEstablishments, lastLoginAt: u.lastLoginAt, disabledAt: u.disabledAt, mfaAt: u.totpEnabledAt, createdBy: u.createdByOrganizationId })
     .from(m).innerJoin(u, eq(u.id, m.userId)).where(eq(m.organizationId, ctx.organizationId)).orderBy(asc(u.displayName));
   const ids = rows.map((r) => r.id);
   const scopes = ids.length ? await dbx.select({ membershipId: schema.membershipEstablishments.membershipId, id: schema.establishments.id, name: schema.establishments.name })
@@ -79,11 +79,13 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
   // Comptes qui ont aussi accès à une autre organisation : ni lien d'invitation ni lien de mot de passe depuis ici.
   const shared = userIds.length ? new Set((await dbx.selectDistinct({ userId: m.userId }).from(m)
     .where(and(inArray(m.userId, userIds), ne(m.organizationId, ctx.organizationId)))).map((r) => r.userId)) : new Set<string>();
-  return rows.map((r) => {
+  return rows.map(({ createdBy, ...r }) => {
     const establishments = scopes.filter((s) => s.membershipId === r.id).map((s) => ({ id: s.id, name: s.name }));
+    // Compte partagé créé ailleurs : sa dernière connexion et sa double authentification ne regardent pas cette organisation.
+    const hidden = shared.has(r.userId) && createdBy !== ctx.organizationId && r.userId !== ctx.userId;
     return {
-      ...r, role: r.role as Role, establishments,
-      pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !!r.mfaAt,
+      ...r, role: r.role as Role, establishments, lastLoginAt: hidden ? null : r.lastLoginAt, disabledAt: hidden ? null : r.disabledAt, mfaAt: hidden ? null : r.mfaAt,
+      pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !hidden && !!r.mfaAt, hidden,
       shared: shared.has(r.userId),
       editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner") && withinCallerScope(ctx, r.all, establishments.map((e) => e.id)),
     };
@@ -107,9 +109,9 @@ async function newInvite(tx: DB, ctx: AccessContext, user: { id: string; email: 
 }
 
 /**
- * Invite un membre. Compte créé si l'e-mail est inconnu (mot de passe choisi via le lien) ; un compte existant qui s'est déjà
- * connecté, ou qui a accès à une autre organisation, est simplement ajouté à l'organisation et garde son mot de passe
- * (aucun lien : impossible de prendre la main sur son compte).
+ * Invite un membre. Compte créé si l'e-mail est inconnu (mot de passe choisi via le lien). Un compte existant n'est ajouté que
+ * s'il appartient à l'organisation (créé par elle, ou jamais utilisé) et n'a accès à aucune autre : sinon refus, car celle
+ * qui l'a créé a pu choisir son mot de passe et la personne n'a rien accepté. Un compte déjà connecté garde son mot de passe (aucun lien).
  */
 export async function inviteMember(ctx: AccessContext, input: z.input<typeof inviteSchema>, dbx: DB = defaultDb): Promise<InviteResult> {
   assertPermission(ctx, "members.manage");
@@ -117,22 +119,25 @@ export async function inviteMember(ctx: AccessContext, input: z.input<typeof inv
   assertCanHandle(ctx, d.role);
   const ests = await checkScope(ctx, d, dbx);
   return dbx.transaction(async (tx) => {
-    let [u] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${d.email}`).limit(1);
+    // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
+    let [u] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${d.email}`).limit(1).for("update");
     if (u) {
       const [m] = await tx.select({ id: schema.memberships.id }).from(schema.memberships).where(and(eq(schema.memberships.userId, u.id), eq(schema.memberships.organizationId, ctx.organizationId)));
       if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
       if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
+      // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
+      if (await assertAttachable(tx as unknown as DB, u, ctx.organizationId, (msg) => new MemberError(msg))) {
+        await tx.update(schema.users).set({ createdByOrganizationId: ctx.organizationId }).where(eq(schema.users.id, u.id));
+      }
     }
     const created = !u;
-    // Avant l'ajout : le compte a-t-il accès à une autre organisation ? Alors aucun lien (il garde son mot de passe).
-    const foreign = !!u && await hasMembershipOutside(tx as unknown as DB, u.id, ctx.organizationId);
-    if (!u) [u] = await tx.insert(schema.users).values({ email: d.email, displayName: d.name, passwordHash: await hashPassword(randomBytes(32).toString("base64url")) }).returning();
+    if (!u) [u] = await tx.insert(schema.users).values({ email: d.email, displayName: d.name, passwordHash: await hashPassword(randomBytes(32).toString("base64url")), createdByOrganizationId: ctx.organizationId }).returning();
     const user = u!;
     const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: d.role, allEstablishments: d.allEstablishments }).returning({ id: schema.memberships.id });
     if (ests.length) await tx.insert(schema.membershipEstablishments).values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
-    const invite: InviteResult = created || (!user.lastLoginAt && !foreign)
+    const invite: InviteResult = created || !user.lastLoginAt
       ? { ...(await newInvite(tx as unknown as DB, ctx, user)), reason: null }
-      : { token: null, expiresAt: null, emailed: false, reason: !user.lastLoginAt && foreign ? "shared_pending" : "existing" };
+      : { token: null, expiresAt: null, emailed: false, reason: "existing" };
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.invite", entityType: "membership", entityId: nm!.id,
       after: { userId: user.id, role: d.role, allEstablishments: d.allEstablishments, establishments: ests, created, invite: !!invite.token, emailed: invite.emailed, reason: invite.reason } });
     return invite;

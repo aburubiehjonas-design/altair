@@ -1,0 +1,159 @@
+/**
+ * Suppression définitive d'un établissement (Administration, propriétaire seulement).
+ *
+ * - Refusée s'il s'agit du dernier établissement de l'organisation.
+ * - Confirmation forte : le nom exact de l'établissement doit être retapé.
+ * - Tout ce qui dépend de l'établissement est effacé dans UNE transaction. Les dépendances sont lues dans le catalogue
+ *   PostgreSQL (clés étrangères) : une table ajoutée plus tard est donc prise en compte sans modifier ce fichier.
+ *   Les gardes « ajout seul » (HACCP, pertes, inventaires validés…) sont levées pour cette seule transaction et pour les seules
+ *   lignes de cet établissement (migration 0059, réglage altair.purge_establishment). Le journal d'audit n'est jamais effacé.
+ * - Fichiers : ALTAIR garde les photos et documents dans la base (colonnes bytea), pas sur le disque. Effacer les lignes
+ *   efface donc aussi les fichiers ; il n'y a rien à supprimer ailleurs.
+ * - Si une donnée d'un AUTRE établissement dépend d'une donnée à effacer, le lien est retiré quand il est facultatif ;
+ *   sinon la suppression est refusée (rien n'est effacé).
+ * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
+ */
+import { and, eq, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Conn = DB | Tx;
+
+export class EstablishmentDeletionError extends Error {
+  constructor(message: string) { super(message); this.name = "EstablishmentDeletionError"; }
+}
+
+/** Libellés lisibles, regroupés par thème, pour l'écran de confirmation et le journal d'audit. */
+const GROUPS: { key: string; label: string; tables: Record<string, string> }[] = [
+  { key: "sales", label: "Ventes", tables: { sales_import_batches: "imports de ventes (caisse)", sales_entries: "lignes de ventes", monthly_budgets: "budgets mensuels" } },
+  { key: "purchases", label: "Achats et factures", tables: { purchase_invoices: "factures d'achat", purchase_invoice_lines: "lignes de factures", purchase_orders: "bons de commande", purchase_order_lines: "lignes de commandes", credit_requests: "demandes d'avoir", credit_request_lines: "lignes d'avoir", credit_request_photos: "photos d'avoir", expense_entries: "charges saisies" } },
+  { key: "team", label: "Équipe et paie", tables: { employees: "salariés", employee_contracts: "contrats", employee_files: "documents des salariés", shifts: "créneaux de planning", planning_weeks: "semaines de planning", planning_absences: "absences au planning", absence_requests: "demandes d'absence", clock_events: "pointages", clock_pins: "codes de pointage", signature_requests: "demandes de signature" } },
+  { key: "haccp", label: "Hygiène (HACCP)", tables: { equipment: "équipements", temperature_readings: "relevés de température", reception_controls: "contrôles à réception", reception_control_lines: "lignes de contrôle à réception", cleaning_zones: "zones de nettoyage", cleaning_tasks: "tâches de nettoyage", cleaning_records: "nettoyages enregistrés", checklist_templates: "modèles de checklist", checklist_runs: "checklists remplies", oil_checks: "contrôles des huiles", trace_labels: "étiquettes de traçabilité", product_temperatures: "refroidissements et remises en température" } },
+  { key: "documents", label: "Documents commerciaux", tables: { business_documents: "documents (factures clients, bons…)", quotes: "devis" } },
+  { key: "stock", label: "Stock", tables: { inventories: "inventaires", inventory_lines: "lignes d'inventaire", item_stock_settings: "réglages de stock", stock_losses: "pertes" } },
+  { key: "bank", label: "Banque et comptabilité", tables: { bank_accounts: "comptes bancaires", bank_imports: "imports bancaires", bank_transactions: "opérations bancaires", cash_plan_items: "lignes de prévision de trésorerie", pennylane_records: "pièces lues dans Pennylane", integration_connections: "connexions (Pennylane…)" } },
+  { key: "customers", label: "Salle, réservations et clients", tables: { floor_rooms: "salles", floor_items: "tables et éléments du plan", reservations: "réservations", reservation_tables: "tables réservées", reservation_services: "services de réservation", reservation_exceptions: "fermetures et exceptions", reservation_settings: "réglages de réservation", reviews: "avis clients", reputation_settings: "réglages des avis", leads: "contacts commerciaux", lead_activities: "suivis commerciaux", marketing_campaigns: "campagnes", campaign_recipients: "destinataires de campagnes" } },
+  { key: "tasks", label: "Tâches et maintenance", tables: { task_definitions: "tâches", task_completions: "tâches faites", maintenance_issues: "pannes signalées", maintenance_interventions: "interventions" } },
+];
+const TABLE_GROUP = new Map(GROUPS.flatMap((g) => Object.entries(g.tables).map(([t, label]) => [t, { group: g.key, label }] as const)));
+const INTERNAL = new Set(["establishments", "membership_establishments"]);
+
+export interface DeletionGroup { key: string; label: string; total: number; items: { table: string; label: string; count: number }[] }
+export interface DeletionPreview { establishment: { id: string; name: string }; isLast: boolean; groups: DeletionGroup[]; total: number; accessesRemoved: number; blockers: string[] }
+
+interface Fk { child: string; col: string; parent: string; pcol: string; action: string; nullable: boolean }
+
+const q = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
+
+async function loadGraph(dbx: Conn) {
+  const fks = (await dbx.execute(sql`
+    SELECT cc.relname AS child, a.attname AS col, pc.relname AS parent, pa.attname AS pcol, c.confdeltype::text AS action, NOT a.attnotnull AS nullable
+    FROM pg_constraint c
+    JOIN pg_class cc ON cc.oid = c.conrelid JOIN pg_class pc ON pc.oid = c.confrelid
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+    JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
+    WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND array_length(c.conkey, 1) = 1
+    ORDER BY 1, 2`)).rows as unknown as Fk[];
+  const withEst = new Set(((await dbx.execute(sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'establishment_id'`)).rows as { table_name: string }[]).map((r) => r.table_name));
+  return { fks, withEst };
+}
+
+/**
+ * Parcourt les données qui dépendent de l'établissement, des plus profondes aux plus proches.
+ * mode « count » : ne fait que compter. mode « delete » : efface (enfants d'abord), et retire les liens facultatifs
+ * depuis les autres établissements.
+ */
+async function walk(dbx: Conn, establishmentId: string, mode: "count" | "delete") {
+  const { fks, withEst } = await loadGraph(dbx);
+  const counts = new Map<string, number>();
+  const seen = new Map<string, string[]>(); // mode « count » : une ligne atteinte par deux chemins n'est comptée qu'une fois
+  const blockers: string[] = [];
+  const target = `'${establishmentId}'::uuid`;
+  const count = async (table: string, where: string) => Number(((await dbx.execute(sql.raw(`SELECT count(*)::int AS n FROM ${q(table)} WHERE ${where}`))).rows[0] as { n: number }).n);
+
+  async function visit(table: string, where: string, path: string[]) {
+    for (const fk of fks) {
+      // « SET NULL » : PostgreSQL retire le lien lui-même. Auto-référence : effacée dans la même instruction que la table.
+      if (fk.parent !== table || fk.child === table || path.includes(fk.child) || fk.action === "n" || fk.action === "d") continue;
+      const refs = `${q(fk.col)} IN (SELECT ${q(fk.pcol)} FROM ${q(table)} WHERE ${where})`;
+      let childWhere = refs;
+      if (fk.col !== "establishment_id" && withEst.has(fk.child)) {
+        childWhere = `${refs} AND establishment_id = ${target}`;
+        const others = `${refs} AND establishment_id <> ${target}`;
+        const n = await count(fk.child, others);
+        if (n > 0) {
+          if (fk.nullable && mode === "delete") await dbx.execute(sql.raw(`UPDATE ${q(fk.child)} SET ${q(fk.col)} = NULL WHERE ${others}`));
+          else if (!fk.nullable) blockers.push(`${TABLE_GROUP.get(fk.child)?.label ?? fk.child} d'un autre établissement (${n})`);
+        }
+      }
+      await visit(fk.child, childWhere, [...path, fk.child]);
+    }
+    if (mode === "count") seen.set(table, [...(seen.get(table) ?? []), where]);
+    else {
+      const r = await dbx.execute(sql.raw(`DELETE FROM ${q(table)} WHERE ${where}`));
+      counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
+    }
+  }
+  await visit("establishments", `id = ${target}`, ["establishments"]);
+  for (const [table, wheres] of seen) counts.set(table, await count(table, wheres.map((w) => `(${w})`).join(" OR ")));
+  return { counts, blockers };
+}
+
+function summarize(counts: Map<string, number>) {
+  const groups = new Map<string, DeletionGroup>(GROUPS.map((g) => [g.key, { key: g.key, label: g.label, total: 0, items: [] }]));
+  groups.set("other", { key: "other", label: "Autres réglages et données", total: 0, items: [] });
+  for (const [table, n] of counts) {
+    if (!n || INTERNAL.has(table)) continue;
+    const meta = TABLE_GROUP.get(table);
+    const g = groups.get(meta?.group ?? "other")!;
+    g.items.push({ table, label: meta?.label ?? table.replace(/_/g, " "), count: n });
+    g.total += n;
+  }
+  const list = [...groups.values()].filter((g) => g.total > 0);
+  return { groups: list, total: list.reduce((s, g) => s + g.total, 0), accessesRemoved: counts.get("membership_establishments") ?? 0 };
+}
+
+async function guard(ctx: AccessContext, establishmentId: string, dbx: Conn) {
+  assertPermission(ctx, "structure.manage");
+  if (ctx.role !== "owner") throw new PermissionDeniedError("structure.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx as DB);
+  const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
+  return { e, isLast: (n?.n ?? 0) <= 1 };
+}
+
+/** Ce qui sera effacé (aucune modification). */
+export async function previewEstablishmentDeletion(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DeletionPreview> {
+  const { e, isLast } = await guard(ctx, establishmentId, dbx);
+  const { counts, blockers } = await walk(dbx, e.id, "count");
+  return { establishment: { id: e.id, name: e.name }, isLast, blockers, ...summarize(counts) };
+}
+
+/** Efface l'établissement et tout ce qui en dépend, dans une seule transaction. */
+export async function deleteEstablishment(ctx: AccessContext, input: { establishmentId: string; confirmName: string }, dbx: DB = defaultDb) {
+  return dbx.transaction(async (tx) => {
+    const { e, isLast } = await guard(ctx, input.establishmentId, tx);
+    if (isLast) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
+    if (input.confirmName.trim() !== e.name.trim()) throw new EstablishmentDeletionError(`Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`);
+    // Verrou : deux suppressions en même temps ne peuvent pas laisser l'organisation sans établissement.
+    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
+    const [left] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
+    if ((left?.n ?? 0) <= 1) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
+    await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${e.id}, true)`);
+    const { counts, blockers } = await walk(tx, e.id, "delete");
+    if (blockers.length) throw new EstablishmentDeletionError(`Suppression impossible : des données d'un autre établissement en dépendent (${blockers.join(", ")}). Rien n'a été effacé.`);
+    await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);
+    const [still] = await tx.select({ id: schema.establishments.id }).from(schema.establishments)
+      .where(and(eq(schema.establishments.id, e.id), eq(schema.establishments.organizationId, ctx.organizationId)));
+    if (still) throw new EstablishmentDeletionError("Suppression incomplète : rien n'a été effacé.");
+    const s = summarize(counts);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.delete", entityType: "establishment", entityId: e.id,
+      before: { name: e.name, companyId: e.companyId, city: e.city },
+      after: { total: s.total, accessesRemoved: s.accessesRemoved, counts: Object.fromEntries([...counts].filter(([, n]) => n > 0)) },
+    });
+    return { name: e.name, ...s };
+  });
+}

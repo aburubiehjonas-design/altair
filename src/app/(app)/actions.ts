@@ -2,7 +2,9 @@
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/lib/db/client";
-import { currentSession } from "@/lib/auth/session";
+import { revalidatePath } from "next/cache";
+import { currentSession, requirePage } from "@/lib/auth/session";
+import { dismissGettingStarted } from "@/lib/services/getting-started";
 import { writeAudit } from "@/lib/services/audit";
 
 export async function switchOrganizationAction(form: FormData) {
@@ -13,4 +15,11 @@ export async function switchOrganizationAction(form: FormData) {
   await db.update(schema.sessions).set({ organizationId: orgId }).where(and(eq(schema.sessions.id, s.sessionId), eq(schema.sessions.userId, s.user.id)));
   await writeAudit(db, { organizationId: orgId, userId: s.user.id, action: "session.switch_organization", entityType: "organization", entityId: orgId });
   redirect("/");
+}
+
+/** Masque la liste « Bien démarrer » de la page d'accueil (direction uniquement, tracé dans l'audit). */
+export async function dismissGettingStartedAction() {
+  const s = await requirePage("structure.manage");
+  await dismissGettingStarted(s.ctx);
+  revalidatePath("/");
 }

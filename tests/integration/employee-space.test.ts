@@ -92,11 +92,17 @@ describe("Accès salarié", () => {
     const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
     const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Autre resto" })).id;
     const danB = (await createEmployee(B.ctx, { establishmentId: estB, team: "Salle", firstName: "Dan", birthName: "Exemple", email: "dan-partage@test.local" })).id;
+    // Compte d'une autre organisation : B ne peut pas le rattacher.
+    await expect(grantEmployeeAccess(B.ctx, danB)).rejects.toThrow(/autre organisation/);
+    // Compte partagé d'avant cette règle (donnée existante) : fiche reliée, pas de lien pour B.
+    const [danU] = await db.select().from(schema.users).where(eq(schema.users.email, "dan-partage@test.local"));
+    const [mB] = await db.insert(schema.memberships).values({ userId: danU!.id, organizationId: B.org.id, role: "staff", allEstablishments: false }).returning();
+    await db.insert(schema.membershipEstablishments).values({ membershipId: mB!.id, establishmentId: estB });
     const g = await grantEmployeeAccess(B.ctx, danB);
     expect(g.token).toBeNull();
     expect(g.reason).toBe("shared_pending"); // jamais connecté et invité ailleurs : « mot de passe oublié »
     expect((await grantEmployeeAccess(B.ctx, danB)).token).toBeNull();
-    expect(await employeeAccess(B.ctx, danB)).toMatchObject({ linked: true, pendingInviteUntil: null });
+    expect(await employeeAccess(B.ctx, danB)).toMatchObject({ linked: true, pendingInviteUntil: null, shared: true, lastLoginAt: null });
     await revokeEmployeeAccess(B.ctx, danB);
     // L'invitation de A n'a pas été annulée par B.
     expect(await inviteInfo(invA.token!)).toMatchObject({ email: "dan-partage@test.local" });

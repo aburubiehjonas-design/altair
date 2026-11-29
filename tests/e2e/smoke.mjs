@@ -678,6 +678,96 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
   } finally { await sql.end(); }
 });
 
+await step("inscription publique d'un restaurant : confirmation de l'adresse, connexion, liste « Bien démarrer », textes juridiques", async () => {
+  // Envoi simulé : une organisation de test créée pour l'essai (copie de la boîte Gmail de démonstration de l'étape précédente) sert
+  // de boîte de la plateforme ; le lien est lu en base. La boîte d'une organisation de démonstration n'est jamais acceptée.
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR", colorScheme: "dark" });
+  const testSlug = `test-e2e-${Date.now()}`;
+  try {
+    const [demoBox] = (await sql.query("SELECT organization_id, secret_enc, public_config FROM integration_connections WHERE provider = 'gmail' AND status = 'connected' AND establishment_id IS NULL AND public_config->>'address' = 'restaurant.demo@gmail.com'")).rows;
+    assert.ok(demoBox, "boîte Gmail de démonstration connectée (étape précédente)");
+    // Boîte d'une organisation de démonstration : inscription indisponible.
+    await sql.query("INSERT INTO platform_settings (id, signup_open, mail_organization_id) VALUES (1, true, $1) ON CONFLICT (id) DO UPDATE SET signup_open = true, mail_organization_id = $1", [demoBox.organization_id]);
+    const pd = await ctx.newPage();
+    await pd.goto(BASE + "/inscription");
+    await pd.locator("[data-signup-unavailable]").waitFor();
+    await pd.close();
+    const [{ id: mailOrg }] = (await sql.query("INSERT INTO organizations (name, slug, is_test) VALUES ('TEST e2e', $1, true) RETURNING id", [testSlug])).rows;
+    await sql.query("INSERT INTO integration_connections (organization_id, provider, status, secret_enc, public_config) VALUES ($1, 'gmail', 'connected', $2, $3)", [mailOrg, demoBox.secret_enc, demoBox.public_config]);
+    await sql.query("UPDATE platform_settings SET mail_organization_id = $1 WHERE id = 1", [mailOrg]);
+    const email = `inscription.${Date.now()}@exemple.test`;
+    const p = await ctx.newPage();
+    await p.goto(BASE + "/login");
+    await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
+    await p.waitForURL(BASE + "/inscription");
+    await p.fill("#companyName", "SAS Essai E2E");
+    await p.fill("#establishmentName", "Bistrot E2E");
+    await p.fill("#city", "Nantes");
+    await p.fill("#firstName", "Alex");
+    await p.fill("#lastName", "Essai");
+    await p.fill("#email", email);
+    await p.fill("#password", "InscriptionE2E-2026");
+    await p.fill("#confirm", "InscriptionE2E-2026");
+    await p.getByRole("checkbox", { name: /J.accepte les/ }).check();
+    await shot(p, "29c-inscription");
+    // Temps de saisie minimum (3 secondes) : un formulaire validé plus vite est refusé.
+    await p.waitForTimeout(3200);
+    await p.getByRole("button", { name: "Créer mon compte" }).click();
+    await p.locator("[data-signup-done]").waitFor();
+    const row = (await sql.query("SELECT text FROM email_outbox WHERE kind = 'inscription' AND to_email = $1 ORDER BY created_at DESC LIMIT 1", [email])).rows[0];
+    const token = /#jeton=([\w-]+)/.exec(row?.text ?? "")?.[1];
+    assert.ok(token, "e-mail de confirmation en file");
+    // Avant confirmation : connexion refusée, avec un lien pour recevoir un nouveau lien.
+    await p.goto(BASE + "/login");
+    await p.fill("#email", email);
+    await p.fill("#password", "InscriptionE2E-2026");
+    await p.click("button[type=submit]");
+    await p.getByText(/pas encore confirmée/).waitFor();
+    await p.goto(`${BASE}/inscription/confirmer#jeton=${token}`);
+    // Le lien seul ne suffit pas : mauvais mot de passe refusé, puis le mot de passe choisi à l'inscription confirme.
+    await p.fill("#password", "MauvaisMotDePasse-1");
+    await p.getByRole("button", { name: "Confirmer mon adresse e-mail" }).click();
+    await p.getByText(/Mot de passe incorrect/).waitFor();
+    await p.fill("#password", "InscriptionE2E-2026");
+    await p.getByRole("button", { name: "Confirmer mon adresse e-mail" }).click();
+    await p.locator("[data-confirm-ok]").waitFor();
+    assert.ok(!p.url().includes("jeton"), "jeton retiré de l'adresse");
+    // Le lien ne sert qu'une fois (nouvelle page : un simple changement de #fragment ne recharge pas).
+    await p.goto("about:blank");
+    await p.goto(`${BASE}/inscription/confirmer#jeton=${token}`);
+    await p.fill("#password", "InscriptionE2E-2026");
+    await p.getByRole("button", { name: "Confirmer mon adresse e-mail" }).click();
+    await p.locator("[data-confirm-invalid]").waitFor();
+    await p.goto(BASE + "/login");
+    await p.fill("#email", email);
+    await p.fill("#password", "InscriptionE2E-2026");
+    await p.click("button[type=submit]");
+    await p.waitForURL(BASE + "/");
+    const start = p.locator("[data-getting-started]");
+    await start.waitFor();
+    assert.equal(await start.locator('[data-step="fournisseur"]').getAttribute("data-done"), "0");
+    await start.locator('[data-step="cashpad"]').getByText("bientôt", { exact: true }).waitFor();
+    await shot(p, "29d-bien-demarrer");
+    await start.locator('[data-step="horaires"] a').click();
+    await p.waitForURL(/\/reservations\/horaires/);
+    // Aucune donnée d'une autre organisation n'est visible.
+    await p.goto(BASE + "/fournisseurs");
+    assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
+    await p.goto(BASE + "/cgu");
+    await p.getByText("Projet de texte à faire valider par un professionnel").waitFor();
+    await p.goto(BASE + "/confidentialite");
+    await p.locator("[data-legal-draft]").waitFor();
+  } finally {
+    await sql.query("UPDATE platform_settings SET mail_organization_id = NULL WHERE id = 1").catch(() => {});
+    // Supprime l'organisation de test de l'essai (sa boîte et ses e-mails en file partent avec elle).
+    await sql.query("DELETE FROM organizations WHERE slug = $1 AND is_test = true", [testSlug]).catch((e) => console.warn("nettoyage TEST e2e :", e.message));
+    await sql.end();
+    await ctx.close();
+  }
+});
+
 await step("téléphone : installation, barre d'onglets, inventaire avec boutons − / +", async () => {
   const manifest = await owner.page.request.get(BASE + "/manifest.webmanifest");
   const m = await manifest.json();
@@ -1283,7 +1373,8 @@ await step("Pennylane en lecture seule : connexion par jeton (simulé), comparai
   await p.getByRole("button", { name: "Lire Pennylane maintenant" }).click();
   await p.getByText(/Lecture terminée/).waitFor();
   p.once("dialog", (d) => d.accept());
-  await p.getByRole("button", { name: "Déconnecter et effacer la copie" }).click();
+  await p.getByRole("button", { name: "Déconnecter Pennylane et effacer les pièces lues" }).click();
+  await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièce\(s\)/).waitFor();
   await p.getByText("Déconnecté", { exact: true }).waitFor();
 });
 
@@ -1802,6 +1893,22 @@ await step("entraide : question, réponse, solution retenue, ambassadeur nommé,
   await g.page.waitForURL(/\/idees\/[0-9a-f-]+\?merci=1/);
   await g.page.getByText("Issu du sujet d'entraide", { exact: false }).waitFor();
   await g.ctx.close();
+});
+
+await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/plateforme");
+  // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
+  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  assert.equal(await p.getByText("Plateforme ALTAIR").count(), 0);
+  await p.goto(BASE + "/");
+  assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
+  assert.equal(await p.getByText("Société de test", { exact: true }).count(), 0, "la démonstration n'est pas la société de test");
+  await ctx.close();
 });
 
 await step("mobile : navigation repliable", async () => {

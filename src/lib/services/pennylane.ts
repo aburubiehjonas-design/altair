@@ -5,7 +5,7 @@
  * en garde une copie, et les compare à ses propres factures d'achat. Rien n'est jamais écrit dans Pennylane :
  * Pennylane reste la comptabilité officielle.
  */
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -117,16 +117,33 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
   return result;
 }
 
-/** Arrête la lecture et efface le jeton ; la copie déjà lue peut être effacée aussi. */
-export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, eraseCopy: boolean, dbx: DB = defaultDb) {
+/**
+ * Déconnexion : efface le jeton ET tout ce qui a été lu dans Pennylane, dans une seule transaction.
+ * Sont effacées les pièces de cet établissement, ainsi que celles des autres établissements de l'organisation qui n'ont
+ * plus de jeton (restes d'une ancienne connexion), parmi ceux auxquels la personne a accès. Les réglages affichés (société, 4 derniers caractères du jeton,
+ * résultat de la dernière lecture) sont effacés aussi. Rien n'est jamais supprimé dans Pennylane.
+ * La table pennylane_records est la seule à contenir des données issues de Pennylane (aucune table de rapprochement :
+ * la comparaison avec les factures d'ALTAIR est recalculée à chaque affichage).
+ */
+export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<{ recordsDeleted: number }> {
   assertPermission(ctx, "connect.manage");
   const c = await connection(ctx, establishmentId, dbx);
-  if (!c) return;
-  await dbx.transaction(async (tx) => {
-    const cfg = c.publicConfig as PennylaneConfig;
-    await tx.update(schema.integrationConnections).set({ status: "disabled", secretEnc: null, lastError: null, publicConfig: eraseCopy ? { ...cfg, lastSync: {} } : cfg }).where(eq(schema.integrationConnections.id, c.id));
-    if (eraseCopy) await tx.delete(schema.pennylaneRecords).where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, establishmentId)));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.disconnect", entityType: "integration", after: { establishmentId, eraseCopy } });
+  return dbx.transaction(async (tx) => {
+    if (c) await tx.update(schema.integrationConnections).set({ status: "disabled", secretEnc: null, lastError: null, lastSyncAt: null, publicConfig: { companyId: null, companyName: null, tokenHint: null } satisfies PennylaneConfig })
+      .where(and(eq(schema.integrationConnections.id, c.id), eq(schema.integrationConnections.organizationId, ctx.organizationId)));
+    const mine = await tx.delete(schema.pennylaneRecords)
+      .where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, establishmentId)))
+      .returning({ id: schema.pennylaneRecords.id });
+    // Restes des autres établissements : seulement ceux que la personne a le droit de voir (jamais hors de son périmètre).
+    const scope = ctx.establishmentIds === null ? undefined
+      : ctx.establishmentIds.length ? inArray(schema.pennylaneRecords.establishmentId, ctx.establishmentIds) : sql`false`;
+    const orphans = await tx.delete(schema.pennylaneRecords).where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId), scope, sql`NOT EXISTS (
+      SELECT 1 FROM ${schema.integrationConnections} ic WHERE ic.organization_id = ${ctx.organizationId} AND ic.provider = ${PENNYLANE_PROVIDER}
+        AND ic.establishment_id = ${schema.pennylaneRecords.establishmentId} AND ic.secret_enc IS NOT NULL)`)).returning({ id: schema.pennylaneRecords.id });
+    const recordsDeleted = mine.length + orphans.length;
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.disconnect", entityType: "integration", entityId: c?.id ?? null,
+      after: { establishmentId, tokenErased: !!c?.secretEnc, recordsDeleted, fromThisEstablishment: mine.length, leftovers: orphans.length } });
+    return { recordsDeleted };
   });
 }
 

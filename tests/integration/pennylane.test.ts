@@ -84,13 +84,46 @@ describe("Pennylane en lecture seule", () => {
     expect(o.gaps).toEqual({ missing: 1, paid: 1, amount: 1 });
   });
 
-  it("déconnexion : jeton effacé, copie effacée sur demande", async () => {
-    await disconnectPennylane(A.ctx, est, true);
+  it("déconnexion : jeton et toutes les pièces lues effacés en une fois, journalisé avec le nombre de pièces", async () => {
+    // Restes d'une ancienne connexion sur un 2e établissement (sans jeton) et pièces d'une autre organisation.
+    const co = (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.ctx.organizationId)))[0]!;
+    const est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Cantine" })).id;
+    await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est2, kind: "supplier_invoice", externalId: "old-1" });
+    const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
+    const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+    await db.insert(schema.pennylaneRecords).values({ organizationId: B.ctx.organizationId, establishmentId: estB, kind: "supplier_invoice", externalId: "b-1" });
+
+    await expect(disconnectPennylane(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(disconnectPennylane({ ...A.ctx, role: "director" }, est)).rejects.toThrow(PermissionDeniedError);
+    expect((await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est))).length).toBe(4);
+
+    const r = await disconnectPennylane(A.ctx, est);
+    expect(r.recordsDeleted).toBe(5);
     const s = await getPennylaneSettings(A.ctx, est);
-    expect(s).toMatchObject({ status: "disabled", hasToken: false });
-    expect((await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est))).length).toBe(0);
+    expect(s).toMatchObject({ status: "disabled", hasToken: false, companyName: null, tokenHint: null, lastSync: {} });
+    const [c] = await db.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, A.ctx.organizationId), eq(schema.integrationConnections.provider, "pennylane")));
+    expect(c!.secretEnc).toBeNull();
+    expect((await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.organizationId, A.ctx.organizationId))).length).toBe(0);
+    // L'autre organisation garde ses pièces.
+    expect((await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.organizationId, B.ctx.organizationId))).length).toBe(1);
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "pennylane.disconnect")));
+    expect(audit!.after).toMatchObject({ establishmentId: est, tokenErased: true, recordsDeleted: 5, fromThisEstablishment: 4, leftovers: 1 });
     const o = await pennylaneOverview(A.ctx, est, "2026-11-30");
     expect(o.figures.supplierDue.value).toBeNull();
     await expect(syncPennylane(A.ctx, est, db, fake)).rejects.toThrow(/pas connecté/);
+  });
+
+  it("déconnexion par un membre limité à un établissement : les restes des établissements hors de son périmètre sont gardés", async () => {
+    const [est2] = await db.select({ id: schema.establishments.id }).from(schema.establishments).where(and(eq(schema.establishments.organizationId, A.ctx.organizationId), eq(schema.establishments.name, "La Cantine")));
+    await db.insert(schema.pennylaneRecords).values([
+      { organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "mine-1" },
+      { organizationId: A.ctx.organizationId, establishmentId: est2!.id, kind: "supplier_invoice", externalId: "other-1" },
+    ]);
+    const limited = { ...A.ctx, role: "admin" as const, establishmentIds: [est] };
+    await expect(disconnectPennylane(limited, est2!.id)).rejects.toThrow();
+    const r = await disconnectPennylane(limited, est);
+    expect(r.recordsDeleted).toBe(1);
+    const left = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.organizationId, A.ctx.organizationId));
+    expect(left.map((x) => x.externalId)).toEqual(["other-1"]);
   });
 });

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -28,12 +28,24 @@ const PERSONAL = [
 const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne", "/idees"];
 const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
-/** `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus. */
-export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, seenRelease = null }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; seenRelease?: string | null }) {
+/**
+ * `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus.
+ * `platformAdmin` : lien vers la console de la plateforme (le droit est revérifié côté serveur sur la page) ; `testOrganization` : pastille « Société de test ».
+ */
+export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
+      {testOrganization && (
+        <p className="mx-5 -mt-2 mb-2 inline-flex w-fit items-center rounded-full border border-info/30 bg-info/10 px-2 py-0.5 text-[11px] font-medium text-info" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</p>
+      )}
       <div className="border-b border-border px-3 pb-2">
+        {platformAdmin && (
+          <Link href="/plateforme" aria-current={activePath.startsWith("/plateforme") ? "page" : undefined}
+            className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${activePath.startsWith("/plateforme") ? "bg-accent-soft text-fg" : "text-fg/85 hover:bg-surface-2"}`}>
+            <Building2 className="h-4 w-4 shrink-0" aria-hidden /><span className="flex-1 truncate">Plateforme</span>
+          </Link>
+        )}
         {!limited && (
           <Link href="/recherche" aria-current={activePath.startsWith("/recherche") ? "page" : undefined} data-search-link
             className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${activePath.startsWith("/recherche") ? "bg-accent-soft text-fg" : "text-fg/85 hover:bg-surface-2"}`}>

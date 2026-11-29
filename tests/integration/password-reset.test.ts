@@ -6,6 +6,7 @@ import { login } from "@/lib/services/auth";
 import { acceptInvite, inviteInfo } from "@/lib/services/employee-space";
 import { inviteMember, listMembers, memberResetLink } from "@/lib/services/members";
 import { completePasswordReset, requestPasswordReset, resetInfo } from "@/lib/services/password-reset";
+import { PLATFORM_RESET_KIND, canResend, deliverOutbox, recentMails, scrubExpiredLinks } from "@/lib/services/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -74,5 +75,95 @@ describe("mot de passe oublié", () => {
     expect(n.token).toBeTruthy();
     const j = (await listMembers(A.ctx)).find((x) => x.email === "jamais@test.local")!;
     await expect(memberResetLink(A.ctx, j.id)).rejects.toThrow(/jamais connectée/);
+  });
+});
+
+describe("mot de passe oublié par la boîte de la plateforme (restaurant inscrit en ligne sans Gmail)", () => {
+  const M = { ip: "203.0.113.60", userAgent: "vitest" };
+  let T: Awaited<ReturnType<typeof makeTenant>>;
+  let S: Awaited<ReturnType<typeof makeTenant>>;
+  let ownerEmail = "";
+  const platformRows = async () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, PLATFORM_RESET_KIND)).orderBy(desc(schema.emailOutbox.createdAt));
+
+  beforeAll(async () => {
+    T = await makeTenant("TEST");
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
+    await db.insert(schema.integrationConnections).values({ organizationId: T.org.id, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "altair.exploitant@example.com", senderName: "ALTAIR", appUrl: "https://altair.example" } });
+    await db.insert(schema.platformSettings).values({ id: 1, mailOrganizationId: T.org.id }).onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: T.org.id } });
+    S = await makeTenant("Inscrit");
+    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, S.org.id));
+    ownerEmail = (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, S.userId)))[0]!.e;
+    // Adresse confirmée par le lien d'inscription (comme confirmSignupEmail).
+    await db.insert(schema.auditLog).values({ organizationId: S.org.id, userId: S.userId, action: "auth.email_verified", entityType: "user", entityId: S.userId });
+  });
+
+  it("lien envoyé par la boîte de l'organisation de test, effacé de la file après l'envoi, visible sans le lien dans ses e-mails", async () => {
+    const r = await requestPasswordReset(ownerEmail, M);
+    expect(r).toMatchObject({ ok: true, sent: true, organizationId: T.org.id });
+    const [row] = await platformRows();
+    expect(row).toMatchObject({ organizationId: T.org.id, toEmail: ownerEmail, status: "en_attente" });
+    const token = /reinitialiser#jeton=([\w-]+)/.exec(row!.text)?.[1];
+    expect(token).toBeTruthy();
+    // Aucun nom de compte (texte choisi par un restaurant) dans un e-mail de la plateforme.
+    expect(row!.text.startsWith("Bonjour,\n")).toBe(true);
+    // Le lien est rattaché au restaurant, pas à l'organisation de test.
+    const [inv] = await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.userId, S.userId)).orderBy(desc(schema.accountInvites.createdAt)).limit(1);
+    expect(inv).toMatchObject({ organizationId: S.org.id, purpose: "reset" });
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "auth.reset_request")).orderBy(desc(schema.auditLog.createdAt)).limit(1);
+    expect(audit).toMatchObject({ organizationId: S.org.id, after: { emailed: true, via: "plateforme", mailOrganizationId: T.org.id } });
+
+    expect((await deliverOutbox(T.org.id)).sent).toBeGreaterThanOrEqual(1);
+    const [after] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, row!.id));
+    expect(after).toMatchObject({ status: "envoye", text: "(lien masqué après envoi)" });
+    expect(after!.text).not.toContain(token!);
+    // Équipe › E-mails de l'organisation de test : destinataire et objet seulement.
+    const list = await recentMails(T.ctx);
+    const shown = list.find((x) => x.id === row!.id)!;
+    expect(shown).toMatchObject({ to: ownerEmail, kind: PLATFORM_RESET_KIND, subject: "ALTAIR : choisir un nouveau mot de passe" });
+    expect(Object.keys(shown)).not.toContain("text");
+
+    await completePasswordReset(token!, "MotDePasseRetrouve-2026", M);
+    expect((await login(ownerEmail, "MotDePasseRetrouve-2026", M)).ok).toBe(true);
+  });
+
+  it("refusé quand la boîte de la plateforme n'appartient pas à une organisation de test, ou quand l'adresse n'est pas confirmée", async () => {
+    const before = (await platformRows()).length;
+    await db.update(schema.organizations).set({ isTest: false }).where(eq(schema.organizations.id, T.org.id));
+    expect(await requestPasswordReset(ownerEmail, M)).toEqual({ ok: true, sent: false });
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
+    await db.update(schema.users).set({ emailVerificationPending: true }).where(eq(schema.users.id, S.userId));
+    expect(await requestPasswordReset(ownerEmail, M)).toEqual({ ok: true, sent: false });
+    await db.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, S.userId));
+    // Organisation créée autrement que par l'inscription (sans Gmail) : jamais par la boîte de la plateforme.
+    await db.update(schema.organizations).set({ createdVia: null }).where(eq(schema.organizations.id, S.org.id));
+    expect(await requestPasswordReset(ownerEmail, M)).toEqual({ ok: true, sent: false });
+    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, S.org.id));
+    expect((await platformRows()).length).toBe(before);
+  });
+
+  it("jamais pour un compte créé par le restaurant (Membres) : son adresse n'a pas été prouvée par la plateforme", async () => {
+    const before = (await platformRows()).length;
+    const r = await inviteMember(S.ctx, { name: "GAGNEZ 1000 EUR sur http://evil.example", email: "victime@ailleurs.example", role: "manager", allEstablishments: true });
+    expect(await requestPasswordReset("victime@ailleurs.example", M)).toEqual({ ok: true, sent: false });
+    // Même après que le restaurant a utilisé lui-même le lien d'invitation (connexion, mot de passe choisi).
+    await acceptInvite(r.token!, PW, M);
+    await login("victime@ailleurs.example", PW, M);
+    expect(await requestPasswordReset("victime@ailleurs.example", M)).toEqual({ ok: true, sent: false });
+    expect((await platformRows()).length).toBe(before);
+  });
+
+  it("le texte est aussi effacé après un échec définitif, ou 2 heures après la demande si l'e-mail n'est jamais parti ; jamais renvoyable", async () => {
+    const [failing] = await db.insert(schema.emailOutbox).values({ organizationId: T.org.id, kind: PLATFORM_RESET_KIND, toEmail: "x@refus-temporaire.invalid", subject: "s",
+      text: "https://altair.example/reinitialiser#jeton=secret-echec", attempts: 4 }).returning();
+    await deliverOutbox(T.org.id);
+    const [f] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, failing!.id));
+    expect(f).toMatchObject({ status: "echec", text: "(lien masqué après envoi)" });
+    expect(canResend(f!)).toBe(false);
+    const [stale] = await db.insert(schema.emailOutbox).values({ organizationId: T.org.id, kind: PLATFORM_RESET_KIND, toEmail: "y@test.local", subject: "s",
+      text: "https://altair.example/reinitialiser#jeton=secret-vieux", createdAt: new Date(Date.now() - 3 * 3_600_000) }).returning();
+    expect(await scrubExpiredLinks()).toBeGreaterThanOrEqual(1);
+    const [st] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, stale!.id));
+    expect(st).toMatchObject({ status: "echec", text: "(lien masqué après envoi)" });
   });
 });

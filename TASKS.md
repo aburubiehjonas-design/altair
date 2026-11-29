@@ -129,6 +129,16 @@
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
+## Inscription publique des restaurants (29/11/2026)
+- [x] Page /inscription (société, restaurant, ville, prénom, nom, e-mail, mot de passe, acceptation des CGU) : organisation, société, établissement, compte propriétaire et audit en une transaction
+- [x] Confirmation de l'adresse e-mail (lien 24 h à usage unique, /inscription/confirmer), renvoi limité (/inscription/renvoyer), connexion refusée avant confirmation
+- [x] Anti-abus : limites par IP et par adresse, champ piège, temps de saisie minimum, réponses identiques, inscription fermable (`platform_settings.signup_open`)
+- [x] Liste « Bien démarrer » sur l'accueil des restaurants inscrits, calculée sur les vraies données, masquable
+- [x] Projets de CGU (/cgu) et de politique de confidentialité (/confidentialite) avec bandeau « à faire valider »
+- [ ] Choisir la boîte d'envoi de la plateforme en production (`ALTAIR_PLATFORM_MAIL_ORG` ou console de la plateforme) — accord du porteur
+- [ ] Faire valider CGU et politique de confidentialité par un professionnel, compléter les passages « à compléter »
+- [ ] Écran de la console de la plateforme pour ouvrir/fermer l'inscription et choisir la boîte d'envoi
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

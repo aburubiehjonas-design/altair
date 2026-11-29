@@ -25,9 +25,21 @@ export const organizations = pgTable("organizations", {
   stockValuation: text("stock_valuation").notNull().default("dernier_prix"),
   /** Double authentification imposée aux rôles de direction (MFA_REQUIRED_ROLES) : sans elle, seul le profil reste accessible. */
   requireMfa: boolean("require_mfa").notNull().default(false),
+  /** Origine de l'organisation : « inscription » = créée depuis la page publique /inscription. Vide : installation, script ou démonstration. */
+  createdVia: text("created_via"),
+  /** Liste « Bien démarrer » masquée par la direction (page d'accueil). */
+  onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
+  /**
+   * Société de test interne (essais du porteur sur des données réelles de test), distincte de la démonstration
+   * (is_demo : données fictives de scripts/seed-demo.ts) et des restaurants en production (ni l'un ni l'autre).
+   */
+  isTest: boolean("is_test").notNull().default(false),
+  /** Organisation suspendue par la plateforme (/plateforme) : ses membres ne peuvent plus se connecter tant qu'elle n'est pas réactivée. */
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   check("organizations_stock_valuation_ck", sql`${t.stockValuation} IN ('dernier_prix', 'cump', 'fifo')`),
+  check("organizations_demo_or_test_ck", sql`NOT (${t.isDemo} AND ${t.isTest})`),
 ]);
 
 export const users = pgTable("users", {
@@ -49,6 +61,15 @@ export const users = pgTable("users", {
   /** Dernière version de la page « Nouveautés » consultée (pastille de la barre latérale, suit le compte d'un appareil à l'autre). */
   seenRelease: text("seen_release"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  /** Super-administrateur de la plateforme : accès à la console /plateforme (comptes, inscriptions, suspensions), jamais aux données métier des autres organisations. */
+  platformAdmin: boolean("platform_admin").notNull().default(false),
+  /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
+  emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
+  /**
+   * Organisation qui a créé le compte (installation, invitation, accès salarié). Un compte n'est jamais rattaché à une autre
+   * organisation : celle qui l'a créé a pu choisir son mot de passe. Vide : compte créé par un script de la plateforme.
+   */
+  createdByOrganizationId: uuid("created_by_organization_id").references(() => organizations.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`)]);
 
@@ -816,11 +837,11 @@ export const accountInvites = pgTable("account_invites", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
-  /** invite : premier mot de passe (compte jamais utilisé) ; reset : nouveau mot de passe (oublié, ou lien donné par l'administrateur). */
+  /** invite : premier mot de passe (compte jamais utilisé) ; reset : nouveau mot de passe (oublié, ou lien donné par l'administrateur) ; verify : confirmation de l'adresse e-mail après l'inscription publique. */
   purpose: text("purpose").notNull().default("invite"),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("account_invites_token_uq").on(t.tokenHash), index("account_invites_user_idx").on(t.userId),
-  check("account_invites_purpose_ck", sql`${t.purpose} IN ('invite', 'reset')`)]);
+  check("account_invites_purpose_ck", sql`${t.purpose} IN ('invite', 'reset', 'verify')`)]);
 
 /** Demande d'absence faite par un salarié depuis son espace ; acceptée, elle pose l'absence au planning. */
 export const absenceRequests = pgTable("absence_requests", {
@@ -2286,3 +2307,19 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* ── Inscription publique des restaurants ───────────────────────────────── */
+
+/**
+ * Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations.
+ * Sans ligne : inscriptions ouvertes, aucune boîte d'envoi de la plateforme choisie (repli sur ALTAIR_PLATFORM_MAIL_ORG).
+ */
+export const platformSettings = pgTable("platform_settings", {
+  id: integer("id").primaryKey().default(1),
+  /** Inscription publique de nouveaux restaurants ouverte (/inscription). */
+  signupOpen: boolean("signup_open").notNull().default(true),
+  /** Organisation dont la boîte Gmail connectée envoie les e-mails de la plateforme (confirmation d'inscription). */
+  mailOrganizationId: uuid("mail_organization_id").references(() => organizations.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)]);

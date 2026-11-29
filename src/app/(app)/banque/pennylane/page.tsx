@@ -43,6 +43,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
   const st = STATUS[o.settings.status] ?? STATUS.not_configured!;
   const connected = o.settings.hasToken && o.settings.status !== "disabled";
   const hidden = { establishmentId: est.id };
+  const erased = typeof sp.efface === "string" && /^\d{1,7}$/.test(sp.efface) ? Number(sp.efface) : null;
 
   return (
     <>
@@ -50,6 +51,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
         description="ALTAIR lit votre comptabilité Pennylane sans jamais rien y écrire : factures fournisseurs, factures clients et transactions, comparées à vos factures d'achat. Pennylane reste la comptabilité officielle."
         actions={<EstablishmentPicker action="/banque/pennylane" establishments={scope.establishments} selected={est.id} />} />
 
+      {erased !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Pennylane déconnecté. Jeton effacé et ${erased} pièce(s) lue(s) dans Pennylane effacée(s) d'ALTAIR. Rien n'a été supprimé dans Pennylane.`} /></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle hint={o.settings.lastSyncAt ? `Dernière lecture : ${when(o.settings.lastSyncAt)}` : "Jamais lu"}>
@@ -79,10 +81,10 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
                 <li>Choisissez « API V2 », droits <strong>Lecture seule</strong>, et cochez au moins factures fournisseurs, factures clients et transactions. Durée : 12 mois conseillé.</li>
                 <li>Collez le jeton ici. Il est chiffré et ne s&apos;affiche plus jamais. Ne l&apos;envoyez à personne, ni par message ni par e-mail.</li>
               </ol>
-              {o.settings.hasToken && (
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-                  <ActionForm action={disconnectAction} hidden={hidden} submit="Déconnecter (garder la copie)" pending="…" className="space-y-2" buttonClass={small} confirm="Arrêter la lecture de Pennylane et effacer le jeton ? Les pièces déjà lues restent consultables." />
-                  <ActionForm action={disconnectAction} hidden={{ ...hidden, erase: "1" }} submit="Déconnecter et effacer la copie" pending="…" className="space-y-2" buttonClass={`${small} text-danger hover:border-danger`} confirm="Effacer le jeton et toutes les pièces Pennylane copiées dans ALTAIR ? Rien n'est supprimé dans Pennylane." />
+              {(o.settings.hasToken || o.counts.suppliers + o.counts.customers + o.counts.transactions > 0) && (
+                <div className="mt-4 space-y-2 border-t border-border pt-4">
+                  <p className="text-xs text-muted">Déconnecter efface le jeton <strong>et tout ce qu&apos;ALTAIR a lu dans Pennylane</strong> pour cet établissement (factures fournisseurs, factures clients, transactions). Rien n&apos;est supprimé dans Pennylane. Vous pourrez reconnecter Pennylane plus tard : tout sera relu.</p>
+                  <ActionForm action={disconnectAction} hidden={hidden} submit="Déconnecter Pennylane et effacer les pièces lues" pending="Déconnexion…" className="space-y-2" buttonClass={`${small} text-danger hover:border-danger`} confirm="Déconnecter Pennylane ? Le jeton et toutes les pièces lues dans Pennylane seront effacés d'ALTAIR. Rien n'est supprimé dans Pennylane." />
                 </div>
               )}
             </>

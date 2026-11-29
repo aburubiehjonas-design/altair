@@ -1,0 +1,26 @@
+"use client";
+import { useActionState, useState } from "react";
+import { deleteEstablishmentAction, type DeleteState } from "./actions";
+import { Alert, Input, Label } from "@/components/ui/primitives";
+
+const init: DeleteState = { status: "idle", message: null };
+
+/** Confirmation forte : le bouton ne s'active qu'une fois le nom exact retapé. */
+export function DeleteEstablishmentForm({ id, name }: { id: string; name: string }) {
+  const [s, a, p] = useActionState(deleteEstablishmentAction, init);
+  const [typed, setTyped] = useState("");
+  const ok = typed.trim() === name.trim();
+  return (
+    <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok || !window.confirm(`Supprimer définitivement « ${name} » et toutes ses données ?`)) e.preventDefault(); }}>
+      <input type="hidden" name="establishmentId" value={id} />
+      <div>
+        <Label htmlFor="del-name" required>Pour confirmer, retapez le nom de l&apos;établissement : « {name} »</Label>
+        <Input id="del-name" name="confirmName" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </div>
+      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-lg bg-danger px-4 text-sm font-medium text-white disabled:opacity-50">
+        {p ? "Suppression…" : "Supprimer définitivement l'établissement"}
+      </button>
+      <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
+    </form>
+  );
+}

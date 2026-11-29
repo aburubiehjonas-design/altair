@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { login, logout } from "@/lib/services/auth";
 import { completeMfaLogin } from "@/lib/services/account";
+import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
 import { clearMfaCookie, clearSessionCookie, readMfaToken, readSessionToken, requestMeta, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
 
-export type LoginState = { error: string | null; email: string };
+export type LoginState = { error: string | null; email: string; unverified?: boolean };
 
 const schema = z.object({ email: z.string().trim().email("Adresse e-mail invalide").max(200), password: z.string().min(1, "Mot de passe obligatoire").max(256) });
 
@@ -26,8 +27,10 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
       locked: "Compte temporairement verrouillé après plusieurs échecs. Réessayez dans 15 minutes.",
       disabled: "Ce compte est désactivé.",
       throttled: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes.",
+      unverified: "Adresse e-mail pas encore confirmée : ouvrez le lien reçu par e-mail après l'inscription.",
+      suspended: SUSPENDED_MESSAGE,
     }[result.reason];
-    return { error: msg, email };
+    return { error: msg, email, unverified: result.reason === "unverified" };
   }
   if (result.ok === "mfa") {
     await setMfaCookie(result.challengeToken, result.expiresAt);

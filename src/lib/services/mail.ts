@@ -26,7 +26,15 @@ const CLAIM_MIN = 60;
 export const RETRY_DELAYS_MIN = [5, 15, 60, 240] as const;
 export const nextAttempt = (attempts: number, now: Date) => new Date(now.getTime() + (RETRY_DELAYS_MIN[Math.min(attempts, RETRY_DELAYS_MIN.length) - 1] ?? 5) * 60_000);
 /** Types d'e-mails qu'on ne renvoie pas à la main : un code de signature a expiré entre-temps. */
-const NOT_RESENDABLE = ["signature_code", "test", "campagne_test"];
+/**
+ * Lien de nouveau mot de passe envoyé par la boîte de la plateforme pour un restaurant inscrit en ligne (password-reset.ts) :
+ * le texte (qui contient le lien) est effacé de la file dès l'envoi, dès l'échec définitif et au plus tard 2 heures après la
+ * demande (lien valable 1 heure), y compris en mode « log ». Jamais renvoyé depuis la page : la personne refait une demande.
+ */
+export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
+export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND];
+export const SCRUBBED_TEXT = "(lien masqué après envoi)";
+const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
 
 export interface MailConfig { address: string; senderName: string; appUrl: string }
 
@@ -54,10 +62,27 @@ export async function getMailSettings(ctx: AccessContext, dbx: DB = defaultDb) {
   };
 }
 
+/** État de la boîte d'une organisation, sans contrôle de droit : réservé aux services de la plateforme (jamais le mot de passe). */
+export async function mailboxSummary(organizationId: string, dbx: DB | Tx = defaultDb) {
+  const c = await connection(organizationId, dbx);
+  const cfg = (c?.publicConfig ?? {}) as Partial<MailConfig>;
+  return { address: cfg.address ?? "", senderName: cfg.senderName ?? "", status: c?.status ?? "not_configured", active: !!(await activeMailConfig(organizationId, dbx)) };
+}
+
 /** Configuration utilisable pour envoyer, ou null : boîte non configurée, non testée ou désactivée. */
+/**
+ * Organisation suspendue par la plateforme : aucun e-mail ne part de sa boîte, ni mis en file (campagnes, automatisations,
+ * rappels, réservations…), ni envoyé depuis la file. Les e-mails déjà en file restent en attente jusqu'à la réactivation.
+ */
+async function isSuspended(organizationId: string, dbx: DB | Tx) {
+  const [o] = await dbx.select({ suspendedAt: schema.organizations.suspendedAt }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+  return !!o?.suspendedAt;
+}
+
 export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
   const c = await connection(organizationId, dbx);
   if (!c || c.status !== "connected" || !c.secretEnc) return null;
+  if (await isSuspended(organizationId, dbx)) return null;
   const cfg = c.publicConfig as Partial<MailConfig>;
   return cfg.address && cfg.senderName && cfg.appUrl ? { address: cfg.address, senderName: cfg.senderName, appUrl: cfg.appUrl } : null;
 }
@@ -159,7 +184,7 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
   const done = new Set<string>();
   try {
     const c = await connection(organizationId, dbx);
-    if (!c?.secretEnc || c.status !== "connected") return { sent, failed };
+    if (!c?.secretEnc || c.status !== "connected" || await isSuspended(organizationId, dbx)) return { sent, failed };
     const cfg = c.publicConfig as MailConfig;
     // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
     // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.
@@ -187,15 +212,19 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
           headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, cfg.address) : undefined,
           attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }] : undefined,
         });
-        // Un code de signature ne reste pas lisible en base une fois envoyé.
-        const scrub = m.kind === "signature_code" && !logTransport() ? { subject: "Votre code de signature", text: "(code masqué après envoi)" } : {};
+        // Un code de signature, un lien d'invitation ou de nouveau mot de passe ne restent pas lisibles en base une fois envoyés.
+        const scrub = ALWAYS_SCRUBBED.includes(m.kind) ? { text: SCRUBBED_TEXT }
+          : logTransport() ? {} : m.kind === "signature_code" ? { subject: "Votre code de signature", text: "(code masqué après envoi)" }
+          : m.kind === "invitation" || m.kind === "inscription" ? { text: SCRUBBED_TEXT } : {};
         done.add(m.id);
         await dbx.update(schema.emailOutbox).set({ status: "envoye", sentAt: new Date(), attempts: m.attempts + 1, lastError: null, nextAttemptAt: null, ...scrub }).where(eq(schema.emailOutbox.id, m.id));
         sent++;
       } catch (e) {
         const attempts = m.attempts + 1;
         done.add(m.id);
-        await dbx.update(schema.emailOutbox).set({ attempts, lastError: explain(e), status: attempts >= MAX_ATTEMPTS ? "echec" : "en_attente", nextAttemptAt: attempts >= MAX_ATTEMPTS ? null : nextAttempt(attempts, now) }).where(eq(schema.emailOutbox.id, m.id));
+        const final = attempts >= MAX_ATTEMPTS;
+        await dbx.update(schema.emailOutbox).set({ attempts, lastError: explain(e), status: final ? "echec" : "en_attente", nextAttemptAt: final ? null : nextAttempt(attempts, now),
+          ...(final && ALWAYS_SCRUBBED.includes(m.kind) ? { text: SCRUBBED_TEXT } : {}) }).where(eq(schema.emailOutbox.id, m.id));
         failed++;
         if ((e as { code?: string }).code === "EAUTH") {
           await dbx.update(schema.integrationConnections).set({ status: "error", lastError: explain(e) }).where(eq(schema.integrationConnections.id, c.id));
@@ -216,9 +245,21 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
   return { sent, failed };
 }
 
+/**
+ * Liens de nouveau mot de passe de la plateforme restés en file plus de 2 heures (boîte coupée, Gmail injoignable) : le lien
+ * a expiré, l'e-mail passe en échec et son texte est effacé. Appelé par le planificateur (deliverAllPending).
+ */
+export async function scrubExpiredLinks(dbx: DB = defaultDb, now = new Date()): Promise<number> {
+  const o = schema.emailOutbox;
+  const rows = await dbx.update(o).set({ status: "echec", text: SCRUBBED_TEXT, nextAttemptAt: null, lastError: "Lien expiré avant l'envoi : la personne doit refaire une demande." })
+    .where(and(inArray(o.kind, [...ALWAYS_SCRUBBED]), eq(o.status, "en_attente"), lt(o.createdAt, new Date(now.getTime() - 2 * 3_600_000)))).returning({ id: o.id });
+  return rows.length;
+}
+
 /** Relance des e-mails restés en file (planificateur) : organisations avec des e-mails en attente de moins de 7 jours. */
 export async function deliverAllPending(dbx: DB = defaultDb, now = new Date()): Promise<{ sent: number; failed: number }> {
   const o = schema.emailOutbox;
+  await scrubExpiredLinks(dbx, now);
   const orgs = await dbx.selectDistinct({ id: o.organizationId }).from(o)
     .where(and(eq(o.status, "en_attente"), lt(o.attempts, MAX_ATTEMPTS), or(isNull(o.nextAttemptAt), lte(o.nextAttemptAt, now)), sql`${o.createdAt} > now() - interval '7 days'`));
   let sent = 0, failed = 0;

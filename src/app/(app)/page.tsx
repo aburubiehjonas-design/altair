@@ -15,6 +15,8 @@ import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { sameLastYear } from "@/lib/reports/period";
 import { loadScope } from "./scope-data";
+import { gettingStarted } from "@/lib/services/getting-started";
+import { GettingStarted } from "@/components/onboarding/getting-started";
 
 const tile = "block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent";
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
@@ -29,11 +31,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const canFinance = hasPermission(s.ctx.role, "finance.view");
+  const start = hasPermission(s.ctx.role, "structure.manage") ? await gettingStarted(s.ctx) : null;
+  const startCard = start?.show ? <GettingStarted steps={start.steps} done={start.done} total={start.total} /> : null;
 
   if (!scope.establishments.length) {
     return (
       <>
         <PageHeader eyebrow={s.org.name} title="Centre de commande" />
+        {startCard}
         <EmptyState title="Aucun établissement configuré" action={hasPermission(s.ctx.role, "structure.manage") ? <Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link> : undefined}>
           Les indicateurs s&apos;afficheront dès qu&apos;un établissement aura été créé et que des ventes auront été importées.
         </EmptyState>
@@ -61,6 +66,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         actions={<ScopeFilter action="/" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />}
       />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      {startCard}
       {!r ? (
         <Alert tone="info" title="Indicateurs financiers non accessibles avec votre rôle." />
       ) : (
