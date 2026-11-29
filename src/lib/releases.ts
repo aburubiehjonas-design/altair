@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.37.0",
+    date: "2026-11-29",
+    title: "Investissements",
+    highlights: [
+      { text: "Simulez un rachat, des travaux ou une ouverture : prix, apport, emprunt et EBE de l'affaire. La mensualité et la capacité à rembourser se calculent pendant que vous tapez.", href: "/investissements/nouveau" },
+      { text: "ALTAIR vous dit si l'affaire couvre ses échéances, avec quelle marge, et ce qui se passe si l'EBE baisse de 10 ou 20 % ou si le taux monte d'un point." },
+      { text: "Tableau d'amortissement, coût total du crédit, prix rapporté à l'EBE et montant que vous pourriez emprunter : de quoi préparer le rendez-vous avec la banque." },
+      { text: "Créez des variantes (autre prix, autre apport, autre durée) pour les comparer côte à côte.", href: "/investissements" },
+    ],
+  },
+  {
     version: "0.36.0",
     date: "2026-11-29",
     title: "Commercial",

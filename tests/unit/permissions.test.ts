@@ -39,4 +39,10 @@ describe("RBAC", () => {
     expect(() => assertEstablishment(ctx("manager", ["e1"]), "e1")).not.toThrow();
     expect(() => assertEstablishment(ctx("manager", null), "e2")).not.toThrow();
   });
+  it("investissements : direction seule à modifier, comptable en lecture", () => {
+    expect(hasPermission("director", "investments.manage")).toBe(true);
+    expect(hasPermission("accountant", "investments.view")).toBe(true);
+    expect(hasPermission("accountant", "investments.manage")).toBe(false);
+    for (const r of ["manager", "chef", "staff", "cuisine", "viewer"] as const) expect(hasPermission(r, "investments.view")).toBe(false);
+  });
 });

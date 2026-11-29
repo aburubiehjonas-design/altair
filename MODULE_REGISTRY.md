@@ -31,6 +31,6 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Studio, Réseaux sociaux, Réputation | 24–26 | 8 | Non commencé | |
 | Marketing | 23 | 8 | Partiel (v0.32.0) | Campagnes e-mail segmentées aux clients d'accord, désabonnement, résultats en réservations ; réseaux sociaux, avis, SMS plus tard |
 | Rapports | 34 | 9 | Partiel (v0.31.0) | Rapport de gestion PDF, exports CSV pour Excel, envoi automatique hebdomadaire ou mensuel ; pièce jointe et .xlsx plus tard |
-| Investissements | 36 | 10 | Non commencé | |
+| Investissements | 36 | 10 | Partiel (v0.37.0) | Simulations de rachat, travaux, ouverture : emprunt, amortissement, EBE retraité, DSCR, scénarios dégradés, variantes |
 
 Les spécifications détaillées sont dans `docs/modules/`.
