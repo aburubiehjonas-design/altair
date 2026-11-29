@@ -1963,6 +1963,48 @@ export const feedbackTesters = pgTable("feedback_testers", {
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.userId] })]);
 
+/** Entraide (forum interne) : questions, astuces et discussions entre les membres d'une organisation. */
+export const forumTopics = pgTable("forum_topics", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(),
+  category: text("category").notNull().default("question"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  module: text("module"),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  pinned: boolean("pinned").notNull().default(false),
+  locked: boolean("locked").notNull().default(false),
+  hidden: boolean("hidden").notNull().default(false),
+  solutionReplyId: uuid("solution_reply_id"),
+  ideaId: uuid("idea_id").references(() => feedbackItems.id, { onDelete: "set null" }),
+  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("forum_topics_number_uq").on(t.organizationId, t.number),
+  index("forum_topics_org_idx").on(t.organizationId, t.pinned, t.lastActivityAt),
+  check("forum_topics_category_ck", sql`${t.category} IN ('question', 'astuce', 'discussion')`),
+]);
+
+/** Réponses d'un sujet d'entraide ; une réponse masquée par la modération reste dans le journal. */
+export const forumReplies = pgTable("forum_replies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  topicId: uuid("topic_id").notNull().references(() => forumTopics.id, { onDelete: "cascade" }),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  body: text("body").notNull(),
+  hidden: boolean("hidden").notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [index("forum_replies_topic_idx").on(t.topicId, t.createdAt)]);
+
+/** Ambassadeurs ALTAIR : membres désignés par la direction pour animer l'entraide (épingler, marquer la solution, accueillir). */
+export const feedbackAmbassadors = pgTable("feedback_ambassadors", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  appointedBy: uuid("appointed_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.organizationId, t.userId] })]);
+
 /** Commercial : demande d'un groupe, d'une privatisation, d'un séminaire ou d'un traiteur, suivie jusqu'au devis accepté. */
 export const leads = pgTable("leads", {
   id: uuid("id").primaryKey().defaultRandom(),

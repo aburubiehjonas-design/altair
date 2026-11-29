@@ -134,3 +134,32 @@ export function yesShare(yes: number, total: number): number | null {
   if (!Number.isInteger(yes) || !Number.isInteger(total) || total <= 0) return null;
   return Math.floor((yes * 200 + total) / (total * 2));
 }
+
+/* ──────────────── Lot 3 : entraide et contributeurs ──────────────── */
+
+export const FORUM_CATEGORIES = [
+  { code: "question", label: "Question", hint: "Vous cherchez comment faire quelque chose" },
+  { code: "astuce", label: "Astuce", hint: "Vous partagez une façon de gagner du temps" },
+  { code: "discussion", label: "Discussion", hint: "Un échange sur la façon de travailler" },
+] as const;
+export type ForumCategory = (typeof FORUM_CATEGORIES)[number]["code"];
+export const FORUM_CATEGORY_CODES = FORUM_CATEGORIES.map((c) => c.code) as unknown as readonly [ForumCategory, ...ForumCategory[]];
+export const forumCategoryDef = (code: string) => FORUM_CATEGORIES.find((c) => c.code === code) ?? FORUM_CATEGORIES[0];
+
+/** Barème des points de contribution (entiers). */
+export const CONTRIBUTION_POINTS = { idea: 2, delivered: 10, voteReceived: 1, reply: 1, solution: 5, topic: 1 } as const;
+export type ContributionCounts = { ideas: number; delivered: number; votesReceived: number; replies: number; solutions: number; topics: number };
+
+export function contributionPoints(c: ContributionCounts): number {
+  const P = CONTRIBUTION_POINTS;
+  return c.ideas * P.idea + c.delivered * P.delivered + c.votesReceived * P.voteReceived + c.replies * P.reply + c.solutions * P.solution + c.topics * P.topic;
+}
+
+/** Niveau affiché à côté du nom, selon les points. */
+export const CONTRIBUTION_LEVELS = [
+  { min: 50, label: "Pilier d'ALTAIR" },
+  { min: 20, label: "Contributeur confirmé" },
+  { min: 5, label: "Contributeur" },
+  { min: 0, label: "Nouveau venu" },
+] as const;
+export const contributionLevel = (points: number) => CONTRIBUTION_LEVELS.find((l) => points >= l.min)!.label;

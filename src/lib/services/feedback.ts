@@ -290,12 +290,12 @@ export async function deliveredIdeas(ctx: AccessContext, limit = 30, dbx: DB = d
 
 /* ──────────────── Notifications ──────────────── */
 
-async function managerIds(dbx: DB | Tx, organizationId: string) {
+export async function managerIds(dbx: DB | Tx, organizationId: string) {
   const rows = await dbx.select({ u: schema.memberships.userId, role: schema.memberships.role }).from(schema.memberships).where(eq(schema.memberships.organizationId, organizationId));
   return rows.filter((r) => hasPermission(r.role, "feedback.manage")).map((r) => r.u);
 }
 
-async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null }) {
+export async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null }) {
   if (!userIds.length) return;
   await dbx.insert(schema.notifications).values(userIds.map((userId) => ({ organizationId, userId, kind: n.kind, title: n.title.slice(0, 200), body: n.body ?? null, href: n.href ?? null })));
 }

@@ -6,6 +6,7 @@ import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { RESPONSE_DAYS, moduleLabel, yesShare } from "@/lib/feedback/rules";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { IdeaLink, KindBadge, frDay } from "../ui";
+import { IdeasNav } from "../nav";
 
 export const metadata: Metadata = { title: "Idées à trier" };
 
@@ -17,7 +18,8 @@ export default async function TriagePage() {
     <>
       <PageHeader eyebrow="Idées et suggestions" title="À trier"
         description={`Les retours qui attendent une première réponse, les plus anciens d'abord. Engagement : une réponse sous ${RESPONSE_DAYS} jours. Ouvrez un retour pour répondre, changer son statut ou le regrouper avec un doublon.`}
-        actions={<><Link href="/idees/feuille-de-route" className="text-sm text-accent hover:underline">Feuille de route</Link><Link href="/idees" className="text-sm text-accent hover:underline">Toutes les idées</Link></>} />
+/>
+      <IdeasNav current="/idees/gestion" manage />
       {!rows.length ? <EmptyState title="Tout est trié">Chaque retour a reçu une réponse. Bravo !</EmptyState> : (
         <Card className="overflow-x-auto p-0">
           {late > 0 && <p className="border-b border-border px-4 py-2 text-sm text-warning">{late} retour(s) dépassent le délai de {RESPONSE_DAYS} jours.</p>}
