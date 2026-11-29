@@ -7,6 +7,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 |---|---|---|---|---|
 | Accueil / Dashboard | 9 | 1 | Partiel | Centre de commande traçable, filtres période/établissement/groupe |
 | Finance (résultat) | 10 | 2 | Partiel | Résultat opérationnel estimé, ratios |
+| Budget | 10 | 2 | Opérationnel | Objectifs mensuels par établissement, budget contre réalisé estimé |
 | Charges | 10 | 2 | Partiel | Saisie, suppression tracée |
 | Ventes | 13 | 2 | Partiel | Import CSV ALTAIR v1, historique des lots |
 | Groupe / Administration | 37 | 1 | Partiel | Sociétés, participations, établissements, membres (lecture), audit |

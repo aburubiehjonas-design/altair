@@ -10,6 +10,7 @@ import { RevenueChart } from "@/components/finance/revenue-chart";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { listAlerts, type AlertKind } from "@/lib/services/alerts";
 import { dashboardTiles } from "@/lib/services/dashboard";
+import { budgetVsActual } from "@/lib/services/budget";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { sameLastYear } from "@/lib/reports/period";
@@ -43,7 +44,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ? await Promise.all([getOperatingResult(s.ctx, scope.establishmentIds, scope.period), getOperatingResult(s.ctx, scope.establishmentIds, sameLastYear(scope.period))])
     : [null, null];
   const today = todayParis();
-  const [alerts, tiles] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today)]);
+  const [alerts, tiles, budget] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
+    canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null]);
+  const budgetRevenue = budget?.lines.find((l) => l.key === "revenueHt");
   const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
   const alertDanger = alerts.some((a) => a.severity === "danger");
   const alertSummary = ALERT_KIND_LABELS.map(([k, l]) => [alerts.filter((a) => a.kind === k).length, l] as const).filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(" · ");
@@ -95,6 +98,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <p className={`num mt-1 text-2xl font-semibold ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
               <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
             </Link>
+            {budget && (
+              <Link href={`/finance/budget${q}`} className={tile} data-tile="budget">
+                <p className="text-xs text-muted">Budget du mois (CA HT)</p>
+                <p className={`num mt-1 text-2xl font-semibold ${budgetRevenue?.favourable === true ? "text-success" : budgetRevenue?.favourable === false ? "text-danger" : "text-muted"}`}>
+                  {budgetRevenue?.attainment ? `${budgetRevenue.attainment.replace(".", ",")} %` : "—"}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">{!budget.complete ? "Aucun objectif saisi pour ce mois : fixez-le dans Budget." : budgetRevenue?.attainment ? `de l'objectif à date (${budget.elapsed} j sur ${budget.daysInMonth}). Estimation, pas un résultat comptable.` : "Objectif saisi ; ventes du mois : Donnée manquante."}</p>
+              </Link>
+            )}
             {tiles.bank && (
               <Link href={`/banque${q}`} className={tile} data-tile="banque">
                 <p className="text-xs text-muted">Solde bancaire</p>

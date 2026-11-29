@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.62.0",
+    date: "2026-11-29",
+    title: "Budget mensuel",
+    highlights: [
+      { text: "Dans Finance › Budget, fixez vos objectifs du mois (chiffre d'affaires, couverts, charges, food cost, labor cost). ALTAIR vous montre où vous en êtes, même en cours de mois. L'accueil affiche le pourcentage atteint.", href: "/finance/budget" },
+    ],
+  },
+  {
     version: "0.61.0",
     date: "2026-11-29",
     title: "Comparer avec l'an dernier",
