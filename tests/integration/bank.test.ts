@@ -7,6 +7,7 @@ import {
   addRule, createDefaultRules, importStatement, listAccounts, listTransactions, matchInvoice, matchSuggestions, saveAccount, savePlanItem, setCategory, setInvoicePaid, treasury, unmatchInvoice,
 } from "@/lib/services/bank";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { dashboardTiles } from "@/lib/services/dashboard";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -94,5 +95,18 @@ describe("banque", () => {
     const t2 = await treasury(A.ctx, est, "2026-12-07", 30);
     expect(t2.hasData && t2.invoices.length).toBe(0);
     await expect(treasury({ ...A.ctx, role: "staff" }, est, "2026-12-07", 30)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("centre de commande : tuiles calculées par les modules, selon les droits", async () => {
+    const t = await treasury(A.ctx, est, "2026-12-07", 30, { includeSales: false });
+    const tiles = await dashboardTiles(A.ctx, [est], est, "2026-12-07");
+    expect(t.hasData).toBe(true);
+    expect(tiles.bank).toMatchObject({ balance: t.hasData ? t.start : null, covered: 1, total: 1 });
+    expect(tiles.bookings).toMatchObject({ count: 0, covers: 0, withServices: 0 });
+    expect(tiles.reviews).toEqual({ average: null, count: 0, unanswered: 0, lateNegative: 0 });
+    const staff = await dashboardTiles({ ...A.ctx, role: "staff" }, [est], est, "2026-12-07");
+    expect(staff.bank).toBeNull();
+    const none = await dashboardTiles(A.ctx, [], "all", "2026-12-07");
+    expect(none).toEqual({ bank: null, bookings: null, reviews: null });
   });
 });
