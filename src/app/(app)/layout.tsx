@@ -11,6 +11,7 @@ import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
+import { seenRelease } from "@/lib/services/account";
 import { switchOrganizationAction } from "./actions";
 import { logoutAction } from "../login/actions";
 
@@ -18,12 +19,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const s = await requirePage();
   const limited = !hasPermission(s.ctx.role, "dashboard.view");
   const haccpOnly = limited && !hasPermission(s.ctx.role, "self.view");
-  const [unread, notes] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx)]);
+  const [unread, notes, seen] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId)]);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
-        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} />
+        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} seenRelease={seen} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">

@@ -6,11 +6,13 @@ import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { MarkReleasesSeen } from "@/components/shell/whats-new";
 import { hasPermission } from "@/lib/auth/permissions";
 import { deliveredIdeas } from "@/lib/services/feedback";
+import { markReleaseSeen } from "@/lib/services/account";
 
 export const metadata: Metadata = { title: "Nouveautés" };
 
 export default async function NouveautesPage() {
   const s = await requirePage();
+  await markReleaseSeen(s.ctx, CURRENT_RELEASE.version);
   const ideas = hasPermission(s.ctx.role, "feedback.use") ? await deliveredIdeas(s.ctx, 12) : [];
   return (
     <>

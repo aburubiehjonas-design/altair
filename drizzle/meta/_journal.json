@@ -372,6 +372,13 @@
       "when": 1795955445841,
       "tag": "0052_customer_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795957192407,
+      "tag": "0053_seen_release",
+      "breakpoints": true
     }
   ]
 }

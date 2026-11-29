@@ -29,11 +29,11 @@ const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne", "/idees"];
 const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
 /** `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus. */
-export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0 }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number }) {
+export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, seenRelease = null }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; seenRelease?: string | null }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
-      <div className="border-b border-border px-3 pb-2"><WhatsNewLink version={CURRENT_RELEASE.version} active={activePath.startsWith("/nouveautes")} /></div>
+      <div className="border-b border-border px-3 pb-2"><WhatsNewLink version={CURRENT_RELEASE.version} seen={seenRelease} active={activePath.startsWith("/nouveautes")} /></div>
       <div className="flex-1 overflow-y-auto px-3 pb-6">
         <div className="mt-4">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>
