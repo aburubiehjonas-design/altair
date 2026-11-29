@@ -4,11 +4,11 @@
  * personne ne reçoit ce qu'il ne pourrait pas voir. Aucune règle ne modifie de données. Arrêt d'urgence : tout s'arrête.
  * Droits : `automations.manage` (propriétaire, administrateur, direction).
  */
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { MAX_ITEMS_PER_PASS, SEVERITIES, TRIGGERS, inRunWindow, matches, situationKey, triggerLabel, type Situation } from "@/lib/automations/rules";
+import { EVENT_WINDOW_HOURS, GROUP_COVERS, MAX_ITEMS_PER_PASS, SEVERITIES, TRIGGERS, inRunWindow, isEventTrigger, matches, situationKey, triggerLabel, type Situation } from "@/lib/automations/rules";
 import { listAlerts } from "./alerts";
 import { dueFollowUps } from "./commercial";
 import { loadAccessContext } from "./access";
@@ -128,12 +128,39 @@ export async function automationsOverview(ctx: AccessContext, dbx: DB = defaultD
 }
 
 /** Situations visibles par une personne, pour un type donné, sur les établissements de la règle. */
-async function situationsFor(person: AccessContext, rule: { trigger: string; establishmentId: string | null }, today: string, dbx: DB): Promise<Situation[]> {
+const frDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Événements récents (annulation, groupe, devis accepté), dans les établissements de la personne et selon ses droits. */
+async function eventsFor(person: AccessContext, trigger: string, ests: string[], today: string, now: Date, dbx: DB): Promise<Situation[]> {
+  const since = new Date(now.getTime() - EVENT_WINDOW_HOURS * 3_600_000);
+  const Rv = schema.reservations;
+  if (trigger === "resa_annulee" || trigger === "groupe") {
+    if (!hasPermission(person.role, "reservations.view")) return [];
+    const base = [eq(Rv.organizationId, person.organizationId), inArray(Rv.establishmentId, ests), gte(Rv.day, today)];
+    if (trigger === "resa_annulee") {
+      const rows = await dbx.select().from(Rv).where(and(...base, eq(Rv.status, "annulee"), isNotNull(Rv.cancelledAt), gte(Rv.cancelledAt, since), lte(Rv.day, plusDays(today, 1))));
+      return rows.map((r) => ({ kind: "resa_annulee", severity: r.day === today ? "danger" : "warning", title: `Réservation annulée : ${r.name} (${r.covers} couv.)`, detail: `${r.day === today ? "Aujourd'hui" : "Demain"} à ${r.time}${r.cancelReason ? ` · ${r.cancelReason}` : ""} : la table se libère`, href: `/reservations/${r.id}` }));
+    }
+    const rows = await dbx.select().from(Rv).where(and(...base, ne(Rv.status, "annulee"), gte(Rv.covers, GROUP_COVERS), gte(Rv.createdAt, since)));
+    return rows.map((r) => ({ kind: "groupe", severity: "warning", title: `Réservation de groupe : ${r.name} (${r.covers} couv.)`, detail: `Le ${frDay(r.day)} à ${r.time}${r.request ? ` · ${r.request}` : ""}`, href: `/reservations/${r.id}` }));
+  }
+  if (trigger === "devis_accepte") {
+    if (!hasPermission(person.role, "quotes.view")) return [];
+    const Q = schema.quotes;
+    const rows = await dbx.select().from(Q).where(and(eq(Q.organizationId, person.organizationId), inArray(Q.establishmentId, ests), eq(Q.status, "accepte"), isNotNull(Q.acceptedAt), gte(Q.acceptedAt, since)));
+    return rows.map((q) => ({ kind: "devis_accepte", severity: "warning", title: `Devis accepté : ${q.number} (${q.clientName})`, detail: `${q.title}${q.eventDate ? ` · le ${frDay(q.eventDate)}` : ""}${q.acceptedVia === "lien" ? " · accepté en ligne" : ""}`, href: `/devis/${q.id}` }));
+  }
+  return [];
+}
+
+async function situationsFor(person: AccessContext, rule: { trigger: string; establishmentId: string | null }, today: string, dbx: DB, now: Date = new Date()): Promise<Situation[]> {
   let ests: string[];
   if (rule.establishmentId) ests = canAccessEstablishment(person, rule.establishmentId) ? [rule.establishmentId] : [];
   else if (person.establishmentIds) ests = [...person.establishmentIds];
   else ests = (await dbx.select({ id: schema.establishments.id }).from(schema.establishments).where(eq(schema.establishments.organizationId, person.organizationId))).map((e) => e.id);
   if (!ests.length) return [];
+  if (isEventTrigger(rule.trigger)) return eventsFor(person, rule.trigger, ests, today, now, dbx);
   if (rule.trigger === "relance") {
     if (!hasPermission(person.role, "quotes.view")) return [];
     const due = await dueFollowUps(person, ests, today, dbx);
@@ -160,7 +187,7 @@ export async function previewRule(ctx: AccessContext, id: string, today: string,
  * Une passe pour une organisation : chaque règle active, pour chaque destinataire, signale les situations nouvelles du jour
  * (cloche ; e-mail récapitulatif si demandé, boîte configurée et organisation réelle). Rien pendant l'arrêt d'urgence.
  */
-export async function runAutomations(organizationId: string, today: string, parisHour: number, dbx: DB = defaultDb) {
+export async function runAutomations(organizationId: string, today: string, parisHour: number, dbx: DB = defaultDb, now: Date = new Date()) {
   const res = { rules: 0, notified: 0, emailed: 0, paused: false, outsideHours: false };
   if (!inRunWindow(parisHour)) { res.outsideHours = true; return res; }
   if ((await automationState(organizationId, dbx)).paused) { res.paused = true; return res; }
@@ -174,7 +201,13 @@ export async function runAutomations(organizationId: string, today: string, pari
     for (const uid of rule.recipientIds) {
       const person = await loadAccessContext(uid, organizationId, dbx);
       if (!person) continue;
-      const found = (await situationsFor(person, rule, today, dbx)).filter((s) => matches(rule, s));
+      let found = (await situationsFor(person, rule, today, dbx, now)).filter((s) => matches(rule, s));
+      if (found.length && isEventTrigger(rule.trigger)) {
+        // Un événement déjà signalé (un autre jour) ne revient pas.
+        const seen = new Set((await dbx.select({ k: schema.automationRuns.itemKey }).from(schema.automationRuns)
+          .where(and(eq(schema.automationRuns.ruleId, rule.id), eq(schema.automationRuns.userId, uid), inArray(schema.automationRuns.itemKey, found.map(situationKey))))).map((x) => x.k));
+        found = found.filter((s) => !seen.has(situationKey(s)));
+      }
       if (!found.length) continue;
       const fresh: Situation[] = [];
       await dbx.transaction(async (tx) => {

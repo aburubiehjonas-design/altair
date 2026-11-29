@@ -1269,6 +1269,7 @@ await step("automatisations sur téléphone : règle créée, aperçu, arrêt d'
   await p.goto(BASE + "/automatisations");
   await p.getByText(/Ruptures et produits sous le minimum \(démo\)/).first().waitFor();
   await p.fill("#new-name", "Relances E2E");
+  assert.equal(await p.locator("#new-trigger optgroup[label^=\"Événements\"] option[value=devis_accepte]").count(), 1, "déclencheur sur événement proposé");
   await p.selectOption("#new-trigger", "relance");
   await p.getByRole("button", { name: "Créer la règle" }).click();
   await p.getByText(/Règle créée/).waitFor();

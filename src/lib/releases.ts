@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.47.0",
+    date: "2026-11-29",
+    title: "Être prévenu d'une annulation, d'un groupe ou d'un devis signé",
+    highlights: [
+      { text: "Les automatisations peuvent vous prévenir dès qu'une réservation du jour ou du lendemain est annulée, qu'un groupe de 8 personnes ou plus réserve, ou qu'un client accepte un devis.", href: "/automatisations" },
+    ],
+  },
+  {
     version: "0.46.0",
     date: "2026-11-29",
     title: "Ce dont parlent vos clients",

@@ -66,6 +66,7 @@
 - [x] Rappel des réservations la veille par e-mail (v0.44.0)
 - [x] Export Excel natif (.xlsx) des rapports (v0.45.0)
 - [x] Thèmes des avis clients et brouillon de réponse ciblé (v0.46.0)
+- [x] Automatisations sur événements : annulation, groupe, devis accepté (v0.47.0)
 ## Boîte à idées (contribution des utilisateurs)
 - [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
 - [x] Lot 2 : feuille de route (interne), micro-questions après usage, programme Testeurs ALTAIR (v0.39.0)
