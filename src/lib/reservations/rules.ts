@@ -123,3 +123,17 @@ export const remaining = (capacity: number | null, used: number) => (capacity ==
 export function suggestTables<T extends { id: string; seats: number | null }>(free: T[], covers: number): T[] {
   return [...free].filter((t) => (t.seats ?? 0) >= covers).sort((a, b) => (a.seats ?? 0) - (b.seats ?? 0));
 }
+
+export type TableFit = "table" | "assembler" | "aucune";
+/**
+ * Les tables du plan permettent-elles d'asseoir `covers` personnes de `start` à `end` ? Une table libre assez grande
+ * (« table »), sinon assez de places libres en rapprochant des tables (« assembler »), sinon « aucune ».
+ * null quand le plan de salle n'a pas de table : rien à dire. Indicatif : la capacité réglée reste la règle.
+ */
+export function tableFit(tables: { id: string; seats: number | null }[], busy: { tableId: string; startsAt: Date; endsAt: Date }[], start: Date, end: Date, covers: number): TableFit | null {
+  if (!tables.length) return null;
+  const taken = new Set(busy.filter((b) => b.startsAt < end && b.endsAt > start).map((b) => b.tableId));
+  const free = tables.filter((t) => !taken.has(t.id));
+  if (free.some((t) => (t.seats ?? 0) >= covers)) return "table";
+  return free.reduce((a, t) => a + (t.seats ?? 0), 0) >= covers ? "assembler" : "aucune";
+}

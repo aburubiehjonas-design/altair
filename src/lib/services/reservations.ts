@@ -13,7 +13,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { reservationCancelledMail, reservationChangedMail, reservationConfirmedMail, reservationReminderMail } from "@/lib/mail/messages";
 import {
-  RESERVATION_SOURCES, addDays, canTransition, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
+  RESERVATION_SOURCES, addDays, canTransition, tableFit, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
   type ReservationSource, type ReservationStatus,
 } from "@/lib/reservations/rules";
 import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
@@ -215,6 +215,15 @@ export async function weekAgenda(ctx: AccessContext, establishmentId: string, mo
 /** Disponibilités d'un jour pour un nombre de couverts : créneaux de chaque service avec les places restantes. */
 export async function availability(ctx: AccessContext, establishmentId: string, day: string, covers: number, opts: { excludeReservationId?: string } = {}, dbx: DB = defaultDb) {
   const a = await dayAgenda(ctx, establishmentId, day, dbx);
+  // Tables du plan et leurs occupations autour du jour (service après minuit compris), pour signaler un créneau sans table.
+  const t = schema.floorItems, rt = schema.reservationTables;
+  const [plan, busyRows] = await Promise.all([
+    dbx.select({ id: t.id, seats: t.seats }).from(t).innerJoin(schema.floorRooms, eq(schema.floorRooms.id, t.roomId))
+      .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), eq(t.kind, "table"), isNull(t.archivedAt), isNull(schema.floorRooms.archivedAt))),
+    dbx.select({ tableId: rt.tableId, startsAt: rt.startsAt, endsAt: rt.endsAt, reservationId: rt.reservationId }).from(rt)
+      .where(and(eq(rt.establishmentId, establishmentId), isNull(rt.releasedAt), sql`${rt.endsAt} > ${parisInstant(day, "00:00").toISOString()}::timestamptz`, sql`${rt.startsAt} < ${parisInstant(addDays(day, 2), "00:00").toISOString()}::timestamptz`)),
+  ]);
+  const busy = busyRows.filter((b) => b.reservationId !== opts.excludeReservationId);
   return a.services.map((s) => {
     const others = s.reservations.filter((r) => r.id !== opts.excludeReservationId && (isActive(r.status) || r.status === "terminee"));
     const used = others.reduce((x, r) => x + r.covers, 0);
@@ -225,7 +234,10 @@ export async function availability(ctx: AccessContext, establishmentId: string, 
         const u = others.filter((r) => slotOf(r.time, s.service) === t).reduce((x, r) => x + r.covers, 0);
         const slotLeft = s.service.slotCapacity === null ? null : s.service.slotCapacity - u;
         const left = slotLeft === null ? serviceLeft : serviceLeft === null ? slotLeft : Math.min(slotLeft, serviceLeft);
-        return { time: t, used: u, capacity: s.service.slotCapacity, left, full: s.closed || (left !== null && left < covers) };
+        const nextDay = toMinutes(s.service.lastTime) < toMinutes(s.service.firstTime) && toMinutes(t) < toMinutes(s.service.firstTime);
+        const start = parisInstant(day, t, nextDay);
+        const tables = tableFit(plan, busy, start, new Date(start.getTime() + s.service.durationMinutes * 60_000), covers);
+        return { time: t, used: u, capacity: s.service.slotCapacity, left, full: s.closed || (left !== null && left < covers), tables };
       }),
     };
   });

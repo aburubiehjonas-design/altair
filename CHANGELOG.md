@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.50.0] — 29/11/2026 — Créneaux : tables réellement libres
+### Ajouté
+- **Formulaire de réservation** : chaque créneau indique, d'après le plan de salle et les tables déjà attribuées, s'il n'y a « Aucune table libre » pour ce nombre de couverts sur toute la durée du repas, ou s'il faut « Tables à rapprocher » (assez de places libres, mais pas sur une seule table).
+- Indicatif : la capacité réglée par créneau et par service reste la règle de refus ; sans plan de salle, rien n'est affiché.
+### Tests
+- Unitaire (une table, tables à rapprocher, aucune, table qui se libère) ; intégration (indication par créneau selon les tables prises).
+
 ## [0.49.0] — 29/11/2026 — Service en direct : client qui reste plus longtemps
 ### Ajouté
 - **Alerte « table encore occupée »** dans `/reservations/service` : à partir de 10 minutes avant la fin prévue d'un client installé, si la réservation suivante sur la même table arrive dans les 45 minutes (ou est déjà là), un bandeau le signale avec le nom et l'heure.

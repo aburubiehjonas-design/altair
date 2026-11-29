@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.50.0",
+    date: "2026-11-29",
+    title: "Créneaux et tables libres",
+    highlights: [
+      { text: "En prenant une réservation, chaque heure indique s'il reste vraiment une table libre pour ce nombre de personnes, ou s'il faudra rapprocher des tables.", href: "/reservations" },
+    ],
+  },
+  {
     version: "0.49.0",
     date: "2026-11-29",
     title: "Quand un client reste plus longtemps",
