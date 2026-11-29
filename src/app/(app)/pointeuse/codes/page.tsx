@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { pinList } from "@/lib/services/clock";
+import { getQrEnabled, pinList } from "@/lib/services/clock";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { removePinAction, setPinAction } from "../actions";
+import { removePinAction, setPinAction, setQrAction } from "../actions";
 
 export const metadata: Metadata = { title: "Codes PIN de pointage" };
 
@@ -15,6 +15,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const list = est ? await pinList(s.ctx, est.id) : [];
   const withPin = list.filter((p) => p.hasPin).length;
+  const qrOn = est ? await getQrEnabled(s.ctx, est.id) : false;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Codes PIN de pointage"
@@ -24,6 +25,13 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
         <EmptyState title="Aucun salarié actif dans cet établissement">Ajoutez d&apos;abord les salariés dans Équipe.</EmptyState>
       ) : (
         <div className="max-w-3xl space-y-4">
+          <Card data-clock-qr>
+            <p className="font-medium">Pointage par QR code</p>
+            <p className="mt-1 text-sm text-muted">La borne affiche en plus un QR code qui change toutes les 30 secondes. Le salarié le scanne avec son téléphone, connecté à son espace ALTAIR (son compte doit être relié à sa fiche salarié), et pointe sans code PIN. Il faut être devant la borne : une photo du code ne fonctionne plus après 2 minutes.</p>
+            <ActionForm action={setQrAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-3 space-y-0">
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={qrOn} className="h-5 w-5" />Proposer le pointage par QR code sur la borne</label>
+            </ActionForm>
+          </Card>
           <p className="text-sm text-muted">{withPin} salarié(s) sur {list.length} peuvent pointer.</p>
           <Card className="min-w-0">
             <ul className="divide-y divide-border">{list.map((p) => (

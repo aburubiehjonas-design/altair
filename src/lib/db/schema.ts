@@ -1881,7 +1881,7 @@ export const clockEvents = pgTable("clock_events", {
   index("clock_events_est_day_idx").on(t.establishmentId, t.day),
   index("clock_events_emp_day_idx").on(t.employeeId, t.day, t.at),
   check("clock_events_kind_ck", sql`${t.kind} IN ('in', 'break_start', 'break_end', 'out')`),
-  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne')`),
+  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne', 'qr')`),
   check("clock_events_status_ck", sql`${t.status} IN ('ok', 'a_valider', 'annule')`),
 ]);
 /* ──────────────── Boîte à idées (v0.34.0) ──────────────── */
@@ -2246,3 +2246,16 @@ export const monthlyBudgets = pgTable("monthly_budgets", {
   check("monthly_budgets_values_ck", sql`(${t.revenueHt} IS NULL OR ${t.revenueHt} >= 0) AND (${t.chargesHt} IS NULL OR ${t.chargesHt} >= 0) AND (${t.covers} IS NULL OR ${t.covers} >= 0)
     AND (${t.foodCostPct} IS NULL OR ${t.foodCostPct} BETWEEN 0 AND 100) AND (${t.beverageCostPct} IS NULL OR ${t.beverageCostPct} BETWEEN 0 AND 100) AND (${t.laborCostPct} IS NULL OR ${t.laborCostPct} BETWEEN 0 AND 100)`),
 ]);
+
+/**
+ * Pointage par QR code (v0.63.0) : la borne affiche un code qui change toutes les 30 secondes ; le salarié le scanne
+ * avec son téléphone, connecté à son espace. `secret` sert seulement à signer ces codes (jamais affiché).
+ */
+export const clockQrSettings = pgTable("clock_qr_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  secret: text("secret").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

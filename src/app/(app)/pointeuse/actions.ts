@@ -4,7 +4,9 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskRoster, punch, punchOffline, removePin, setPin } from "@/lib/services/clock";
+import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, kioskRoster, punch, punchOffline, punchQr, removePin, setPin, setQrEnabled } from "@/lib/services/clock";
+import { headers } from "next/headers";
+import QRCode from "qrcode";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -79,4 +81,34 @@ export async function kioskOfflineAction(items: { establishmentId: string; emplo
 export async function kioskRosterAction(establishmentId: string) {
   const s = await requirePage("clock.kiosk");
   return kioskRoster(s.ctx, establishmentId);
+}
+
+/* Pointage par QR code */
+export async function setQrAction(_p: FormState, f: FormData): Promise<FormState> {
+  const enabled = str(f, "enabled") === "1";
+  return run("clock.manage", "qr", async (ctx) => { await setQrEnabled(ctx, str(f, "establishmentId"), enabled); return enabled ? "Pointage par QR code activé : le code s'affiche sur la borne." : "Pointage par QR code désactivé."; });
+}
+
+/** QR code de la borne (image SVG) ; null si la fonction est coupée. */
+export async function kioskQrAction(establishmentId: string): Promise<{ svg: string; url: string; refreshInMs: number } | null> {
+  const s = await requirePage("clock.kiosk");
+  try {
+    const t = await kioskQrToken(s.ctx, establishmentId);
+    if (!t) return null;
+    const h = await headers();
+    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+    const url = `${origin}/moi/pointer?b=${establishmentId}&t=${encodeURIComponent(t.token)}`;
+    return { svg: await QRCode.toString(url, { type: "svg", margin: 1 }), url, refreshInMs: Math.max(1000, t.refreshInMs) };
+  } catch (e) { errorMessage(e, "qr"); return null; }
+}
+
+export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  const kind = str(f, "kind") as ClockKind;
+  try {
+    const r = await punchQr(s.ctx, { establishmentId: str(f, "establishmentId"), token: str(f, "token"), kind });
+    revalidatePath("/pointeuse", "layout");
+    revalidatePath("/moi/pointer");
+    return { status: "success", message: `${r.firstName}, pointage « ${CLOCK_KIND_LABEL[r.kind]} » enregistré à ${r.time.replace(":", " h ")}.` };
+  } catch (e) { return { status: "error", message: errorMessage(e, "qr") }; }
 }

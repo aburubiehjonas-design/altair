@@ -344,6 +344,13 @@
       "when": 1795951788434,
       "tag": "0048_monthly_budgets",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795952410607,
+      "tag": "0049_clock_qr",
+      "breakpoints": true
     }
   ]
 }

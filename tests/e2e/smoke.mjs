@@ -543,6 +543,22 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
   await m.getByText(`Bonjour, c'est ${first}`).waitFor();
   await shot(m, "29-salarie-message");
+  // Pointage par QR code : la direction l'active, la borne affiche le code, le salarié le scanne avec son téléphone.
+  await p.goto(BASE + "/pointeuse/codes");
+  const qrCard = p.locator("[data-clock-qr]");
+  await qrCard.getByRole("checkbox", { name: /Proposer le pointage par QR code/ }).check();
+  await qrCard.getByRole("button", { name: "Enregistrer" }).click();
+  await qrCard.getByText(/QR code activé/).waitFor();
+  await p.goto(BASE + "/pointeuse/borne");
+  const qrUrl = await p.locator("[data-kiosk-qr]").getAttribute("data-qr-url");
+  assert.match(qrUrl ?? "", /\/moi\/pointer\?b=[0-9a-f-]{36}&t=[\w-]{22}$/);
+  await m.goto(qrUrl.replace(/^https?:\/\/[^/]+/, BASE));
+  await m.locator("[data-qr-punch]").getByText(`Bonjour ${first}`).waitFor();
+  await m.getByRole("button", { name: "Arrivée" }).click();
+  await m.locator("[data-qr-done]").getByText(/pointage « Arrivée » enregistré/).waitFor();
+  await shot(m, "29b-salarie-pointage-qr");
+  await m.goto(BASE + "/moi/pointer?b=00000000-0000-0000-0000-000000000000&t=faux");
+  await m.getByText(/QR code|pas activé|expiré/).first().waitFor();
   await ctx.close();
   // La direction accepte la demande et lit le message.
   await p.goto(BASE + "/equipe/demandes");

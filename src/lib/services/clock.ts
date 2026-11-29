@@ -3,6 +3,7 @@
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -109,7 +110,7 @@ export async function kioskRoster(ctx: AccessContext, establishmentId: string, n
 }
 
 const punchSchema = z.object({ establishmentId: z.string().uuid("Établissement invalide"), employeeId: z.string().uuid("Salarié invalide"), kind: kindSchema, pin: z.string() });
-async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false) {
+async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: "borne" | "qr" = "borne") {
   const day = serviceDay(now);
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
@@ -118,9 +119,9 @@ async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelec
   return dbx.transaction(async (tx) => {
     if (resetPin) await tx.update(schema.clockPins).set({ failedAttempts: 0 }).where(eq(schema.clockPins.employeeId, e.id));
     const [row] = await tx.insert(schema.clockEvents).values({
-      organizationId: ctx.organizationId, establishmentId, employeeId: e.id, kind, at: now, day, source: "borne", status: "ok", createdBy: ctx.userId,
+      organizationId: ctx.organizationId, establishmentId, employeeId: e.id, kind, at: now, day, source, status: "ok", createdBy: ctx.userId,
     }).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.punch", entityType: "clock_event", entityId: row!.id, after: { employeeId: e.id, kind, at: now.toISOString() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: source === "qr" ? "clock.punch_qr" : "clock.punch", entityType: "clock_event", entityId: row!.id, after: { employeeId: e.id, kind, at: now.toISOString() } });
     return { id: row!.id, firstName: e.firstName, kind, time: parisHHMM(now) };
   });
 }
@@ -144,6 +145,83 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
     throw new ClockError(lock ? `Code incorrect. Pointage bloqué ${PIN_LOCK_MINUTES} minutes.` : "Code incorrect.");
   }
   return record(ctx, e, v.establishmentId, v.kind, now, dbx, pin.failedAttempts > 0);
+}
+
+/* ───────────── Pointage par QR code (téléphone du salarié) ───────────── */
+
+/** Le code affiché change toutes les 30 s et reste accepté 2 minutes : une photo du code ne sert pas plus tard. */
+export const QR_WINDOW_SECONDS = 30;
+const QR_VALID_WINDOWS = 4;
+const qrWindow = (now: Date) => Math.floor(now.getTime() / (QR_WINDOW_SECONDS * 1000));
+const qrSign = (secret: string, establishmentId: string, w: number) => createHmac("sha256", secret).update(`altair-clock:${establishmentId}:${w}`).digest("base64url").slice(0, 22);
+
+async function qrSettings(organizationId: string, establishmentId: string, dbx: DB) {
+  const [r] = await dbx.select().from(schema.clockQrSettings).where(and(eq(schema.clockQrSettings.establishmentId, establishmentId), eq(schema.clockQrSettings.organizationId, organizationId)));
+  return r ?? null;
+}
+
+export async function getQrEnabled(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.kiosk");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return (await qrSettings(ctx.organizationId, establishmentId, dbx))?.enabled ?? false;
+}
+
+/** Active ou coupe le pointage par QR code pour un établissement (clé de signature créée à la première activation). */
+export async function setQrEnabled(ctx: AccessContext, establishmentId: string, enabled: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.clockQrSettings;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(t).values({ establishmentId, organizationId: ctx.organizationId, enabled, secret: randomBytes(32).toString("base64url"), updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: t.establishmentId, set: { enabled, updatedBy: ctx.userId, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.qr_settings", entityType: "establishment", entityId: establishmentId, after: { enabled } });
+  });
+}
+
+/** Code à afficher sur la borne ; null si le pointage par QR code est coupé. */
+export async function kioskQrToken(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.kiosk");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const s = await qrSettings(ctx.organizationId, establishmentId, dbx);
+  if (!s?.enabled) return null;
+  const w = qrWindow(now);
+  return { token: qrSign(s.secret, establishmentId, w), refreshInMs: (w + 1) * QR_WINDOW_SECONDS * 1000 - now.getTime() };
+}
+
+/** Vérifie le code scanné et retrouve la fiche salarié du compte connecté dans cet établissement. */
+async function qrContext(ctx: AccessContext, establishmentId: string, token: string, now: Date, dbx: DB) {
+  assertPermission(ctx, "self.view");
+  if (!isUuid(establishmentId)) throw new ClockError("QR code inconnu : scannez celui de la borne.");
+  const s = await qrSettings(ctx.organizationId, establishmentId, dbx);
+  if (!s?.enabled) throw new ClockError("Le pointage par QR code n'est pas activé dans cet établissement.");
+  const w = qrWindow(now);
+  const given = Buffer.from(String(token).slice(0, 64));
+  const ok = Array.from({ length: QR_VALID_WINDOWS }, (_, i) => Buffer.from(qrSign(s.secret, establishmentId, w - i)))
+    .some((b) => b.length === given.length && timingSafeEqual(b, given));
+  if (!ok) throw new ClockError("Ce QR code a expiré : scannez à nouveau celui de la borne.");
+  const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId),
+    eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt)));
+  if (!e) throw new ClockError("Votre compte n'est relié à aucune fiche salarié de cet établissement : voyez votre responsable.");
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, establishmentId));
+  return { e, establishmentName: est?.name ?? "" };
+}
+
+/** Ce que voit le salarié après avoir scanné : son état et les pointages possibles. */
+export async function qrPunchInfo(ctx: AccessContext, establishmentId: string, token: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const { e, establishmentName } = await qrContext(ctx, establishmentId, token, now, dbx);
+  const mine = await dayEvents(ctx, establishmentId, [serviceDay(now)], dbx, e.id);
+  const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
+  return { establishmentName, firstName: e.firstName, state: stateAfter(last), next: allowedNext(last), since: mine.length ? parisHHMM(mine[mine.length - 1]!.at) : null };
+}
+
+const qrPunchSchema = z.object({ establishmentId: z.string().uuid("QR code inconnu"), token: z.string().min(1).max(64), kind: kindSchema });
+
+/** Pointage depuis le téléphone du salarié, après scan du QR code de la borne (heure du serveur). */
+export async function punchQr(ctx: AccessContext, input: z.input<typeof qrPunchSchema>, now: Date = new Date(), dbx: DB = defaultDb) {
+  const v = qrPunchSchema.parse(input);
+  const { e } = await qrContext(ctx, v.establishmentId, v.token, now, dbx);
+  // Le compte du salarié n'a pas forcément accès à l'établissement en gestion : la vérification porte sur sa fiche.
+  return record({ ...ctx, establishmentIds: [v.establishmentId] }, e, v.establishmentId, v.kind, now, dbx, false, "qr");
 }
 
 const offlineSchema = z.object({ establishmentId: z.string().uuid(), employeeId: z.string().uuid(), kind: kindSchema, at: z.string().datetime({ offset: true, message: "Heure invalide" }) });

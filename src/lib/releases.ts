@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.63.0",
+    date: "2026-11-29",
+    title: "Pointer avec son téléphone",
+    highlights: [
+      { text: "La borne peut afficher un QR code : vos salariés le scannent avec leur téléphone et pointent sans code PIN. Le code change toutes les 30 secondes, il faut donc être sur place. À activer dans Pointeuse › Codes PIN.", href: "/pointeuse/codes" },
+    ],
+  },
+  {
     version: "0.62.0",
     date: "2026-11-29",
     title: "Budget mensuel",
