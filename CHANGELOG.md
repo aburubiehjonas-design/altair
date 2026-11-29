@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.71.0] — 29/11/2026 — Recherche globale
+### Ajouté
+- **Recherche globale** (`/recherche`, champ dans l'en-tête sur ordinateur, loupe sur téléphone) : clients, équipe, fournisseurs, produits, fiches techniques, réservations (à venir d'abord), devis, demandes commerciales et documents, 6 résultats par famille.
+- Chaque famille n'est cherchée que si le rôle peut la consulter ; filtrage par organisation et par établissements accessibles (mêmes règles que les listes) ; lecture seule ; jokers SQL échappés.
+### Tests
+- Intégration (familles, casse, longueur minimale, jokers, rôle chef, périmètre d'établissement, cloisonnement) et e2e (recherche depuis l'en-tête).
+
 ## [0.70.0] — 29/11/2026 — Nouveautés vues par compte
 ### Modifié
 - La pastille « Nouveautés » de la barre latérale suit le **compte** (colonne `users.seen_release`, migration `0053_seen_release`) et non plus seulement le navigateur : une version lue sur un appareil ne s'affiche plus comme nouvelle sur un autre. Une écriture et une ligne de journal (`user.release_seen`) par version.

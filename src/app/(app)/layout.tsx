@@ -48,7 +48,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </select>
             {s.orgs.length > 1 && <button className="h-9 rounded-lg border border-border px-3 text-xs text-muted hover:text-fg" type="submit">Changer</button>}
           </form>
-          <div className="ml-auto flex items-center gap-1">
+          {!limited && (
+            <form method="get" action="/recherche" role="search" className="ml-auto hidden md:block" data-global-search>
+              <label htmlFor="global-q" className="sr-only">Rechercher dans ALTAIR</label>
+              <input id="global-q" name="q" type="search" minLength={2} maxLength={60} placeholder="Rechercher : client, salarié, produit…" autoComplete="off"
+                className="h-9 w-56 rounded-lg border border-border bg-surface px-3 text-[13px] text-fg placeholder:text-muted lg:w-72" />
+            </form>
+          )}
+          <div className={`${limited ? "ml-auto " : "md:ml-0 ml-auto "}flex items-center gap-1`}>
             <FeedbackHeaderButtons unread={notes} />
             <Link href="/profil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface-2" title="Mon profil et sécurité du compte">
               <span className="hidden text-right sm:block">

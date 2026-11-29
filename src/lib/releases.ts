@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.71.0",
+    date: "2026-11-29",
+    title: "Recherche partout",
+    highlights: [
+      { text: "Un champ de recherche en haut de chaque page : tapez un nom, un produit ou un numéro de devis, ALTAIR cherche dans les clients, l'équipe, les fournisseurs, les produits, les fiches techniques, les réservations, les devis, les demandes et les documents.", href: "/recherche" },
+    ],
+  },
+  {
     version: "0.70.0",
     date: "2026-11-29",
     title: "Nouveautés suivies sur votre compte",

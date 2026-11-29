@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarDays, Circle, Lightbulb, MessageSquare, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { Bell, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -33,7 +33,15 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
-      <div className="border-b border-border px-3 pb-2"><WhatsNewLink version={CURRENT_RELEASE.version} seen={seenRelease} active={activePath.startsWith("/nouveautes")} /></div>
+      <div className="border-b border-border px-3 pb-2">
+        {!limited && (
+          <Link href="/recherche" aria-current={activePath.startsWith("/recherche") ? "page" : undefined} data-search-link
+            className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${activePath.startsWith("/recherche") ? "bg-accent-soft text-fg" : "text-fg/85 hover:bg-surface-2"}`}>
+            <Search className="h-4 w-4 shrink-0" aria-hidden /><span className="flex-1 truncate">Rechercher</span>
+          </Link>
+        )}
+        <WhatsNewLink version={CURRENT_RELEASE.version} seen={seenRelease} active={activePath.startsWith("/nouveautes")} />
+      </div>
       <div className="flex-1 overflow-y-auto px-3 pb-6">
         <div className="mt-4">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>

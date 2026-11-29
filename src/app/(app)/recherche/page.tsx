@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { globalSearch } from "@/lib/services/search";
+import { todayParis } from "@/lib/web/scope";
+import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+
+export const metadata: Metadata = { title: "Recherche" };
+
+/** Recherche globale (clients, équipe, fournisseurs, produits, fiches, réservations, devis, demandes, documents) selon les droits. */
+export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("dashboard.view");
+  const sp = await searchParams;
+  const raw = typeof sp.q === "string" ? sp.q : "";
+  const { q, groups } = await globalSearch(s.ctx, raw, todayParis());
+  const total = groups.reduce((a, g) => a + g.items.length, 0);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR" title="Recherche" description="Un nom, un produit, un numéro de devis : ALTAIR cherche partout où votre rôle a accès." />
+      <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
+        <label htmlFor="search-q" className="sr-only">Rechercher</label>
+        <input id="search-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={60} autoFocus placeholder="Ex. Lefèvre, saumon, D-2026-…" autoComplete="off"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base sm:max-w-lg lg:h-10 lg:text-sm" />
+        <button type="submit" className="h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10">Rechercher</button>
+      </form>
+      {q.length < 2 ? (
+        <p className="text-sm text-muted">Tapez au moins 2 caractères.</p>
+      ) : total === 0 ? (
+        <EmptyState title={`Aucun résultat pour « ${q} »`}>Vérifiez l&apos;orthographe ou essayez une partie du nom.</EmptyState>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-search-results>
+          {groups.map((g) => (
+            <Card key={g.key} className="p-0" data-search-group={g.key}>
+              <div className="px-4 pt-4"><CardTitle hint={g.items.length >= 6 ? "6 premiers résultats" : undefined}>{g.label}</CardTitle></div>
+              <ul className="divide-y divide-border">
+                {g.items.map((it) => (
+                  <li key={it.id}><Link href={it.href} className="block px-4 py-2.5 hover:bg-surface-2">
+                    <span className="block truncate text-sm font-medium">{it.title}</span>
+                    {it.detail && <span className="block truncate text-xs text-muted">{it.detail}</span>}
+                  </Link></li>
+                ))}
+              </ul>
+            </Card>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
