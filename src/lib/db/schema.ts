@@ -1103,6 +1103,8 @@ export const checklistTemplates = pgTable("checklist_templates", {
   name: text("name").notNull(),
   /** Points de contrôle, dans l'ordre. */
   items: jsonb("items").$type<string[]>().notNull(),
+  /** Heure limite facultative (« HH:MM », heure de Paris) : passée sans check-list remplie, l'alerte devient importante. */
+  dueBy: text("due_by"),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),

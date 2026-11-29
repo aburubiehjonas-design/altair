@@ -122,4 +122,17 @@ describe("tableau de bord", () => {
     expect(s.oils.total).toBe(2);
     expect(s.nonConform7d).toBe(1);
   });
+
+  it("heure limite d'une check-list : contrôle de saisie et retard du jour", async () => {
+    await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Midi", items: ["Point"], dueBy: "25:00" })).rejects.toThrow(/Heure limite/);
+    const t = await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Avant service", items: ["Point"], dueBy: "11:30" });
+    expect(t.dueBy).toBe("11:30");
+    const morning = await routineStats(A.ctx, est, new Date("2026-06-15T08:00:00Z")); // 10:00 à Paris
+    expect(morning.checklists.lateToday).not.toContain("Avant service (avant 11:30)");
+    const noon = await routineStats(A.ctx, est, new Date("2026-06-15T10:00:00Z")); // 12:00 à Paris
+    expect(noon.checklists.lateToday).toContain("Avant service (avant 11:30)");
+    const cleared = await saveChecklistTemplate(A.ctx, t.id, { establishmentId: est, name: "Avant service", items: ["Point"], dueBy: "" });
+    expect(cleared.dueBy).toBeNull();
+  });
 });
+

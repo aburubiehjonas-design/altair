@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { checklistDue } from "@/lib/haccp/rules";
+import { parisHHMM } from "@/lib/team/clock";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -37,7 +39,12 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
                 <div key={t.id} className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div><p className="font-semibold">{t.name}</p><p className="text-xs text-muted">{t.items.length} point(s) · {lastDoneAt ? `dernière le ${fmtDateTime(lastDoneAt)}` : "jamais remplie"}</p></div>
-                    {Number(doneToday) > 0 ? <Badge tone="success">Faite aujourd&apos;hui</Badge> : <Badge tone="warning">À faire</Badge>}
+                    {(() => {
+                      const due = checklistDue(t.dueBy, Number(doneToday) > 0, parisHHMM(new Date()));
+                      return due === "faite" ? <Badge tone="success">Faite aujourd&apos;hui</Badge>
+                        : due === "en_retard" ? <Badge tone="danger">En retard (avant {t.dueBy})</Badge>
+                        : <Badge tone="warning">{t.dueBy ? `À faire avant ${t.dueBy}` : "À faire"}</Badge>;
+                    })()}
                   </div>
                   <div className="mt-auto flex items-center gap-3">
                     {canRecord && <Link href={`/haccp/checklists/${t.id}`} className={buttonClass("primary")}>Remplir</Link>}

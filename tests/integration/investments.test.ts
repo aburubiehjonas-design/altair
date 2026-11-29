@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { ScenarioError, createScenario, duplicateScenario, getScenario, listScenarios, setScenarioStatus, updateScenario, type ScenarioFormInput } from "@/lib/services/investments";
+import { ScenarioError, createScenario, establishmentBaselines, last12Months, duplicateScenario, getScenario, listScenarios, setScenarioStatus, updateScenario, type ScenarioFormInput } from "@/lib/services/investments";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { importSalesFile } from "@/lib/services/sales";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -58,5 +59,16 @@ describe("investissements", () => {
     await expect(getScenario(restricted, v.id)).rejects.toThrow(PermissionDeniedError);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["investment.create", "investment.duplicate", "investment.update", "investment.status"]));
+  });
+
+  it("chiffres des 12 derniers mois pour préremplir, selon les droits", async () => {
+    expect(last12Months("2026-11-29")).toEqual({ from: "2025-11-01", to: "2026-10-31" });
+    expect(last12Months("2026-01-05")).toEqual({ from: "2025-01-01", to: "2025-12-31" });
+    await importSalesFile(A.ctx, { establishmentId: est, fileName: "ventes-12m.csv", content: ["date;reference;categorie;montant_ttc;taux_tva;couverts", "2026-10-02;T1;Cuisine;110,00;10;2", "2026-11-03;T2;Cuisine;220,00;10;2"].join("\n"), today: "2026-11-29" });
+    const b = await establishmentBaselines(A.ctx, [est, other], "2026-11-29");
+    expect(b[est]).toMatchObject({ revenueHt: expect.stringMatching(/^100(\.0+)?$/), from: "2025-11-01", to: "2026-10-31" });
+    expect(b[other]?.revenueHt ?? null).toBeNull();
+    expect(await establishmentBaselines(as("director", [other]), [est, other], "2026-11-29")).not.toHaveProperty(est);
+    await expect(establishmentBaselines(as("accountant"), [est], "2026-11-29")).rejects.toThrow(PermissionDeniedError);
   });
 });

@@ -25,6 +25,11 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
         <Card>
           <ActionForm action={saveChecklistTemplateAction} hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }} submit={t ? "Enregistrer" : "Créer la check-list"}>
             <div><Label htmlFor="cl-name" required>Nom</Label><Input id="cl-name" name="name" required maxLength={80} defaultValue={t?.name ?? ""} placeholder="Ex. Ouverture, Fermeture, Fin de service" /></div>
+            <div className="max-w-48">
+              <Label htmlFor="cl-due">À faire avant (facultatif)</Label>
+              <Input id="cl-due" name="dueBy" type="time" defaultValue={t?.dueBy ?? ""} />
+              <p className="mt-1 text-xs text-muted">Passé cette heure sans check-list remplie, l&apos;alerte devient importante.</p>
+            </div>
             <div>
               <Label htmlFor="cl-items" required>Points de contrôle (un par ligne)</Label>
               <textarea id="cl-items" name="items" required rows={12} defaultValue={t?.items.join("\n") ?? ""} placeholder={"Mains lavées, tenue propre\nTempératures relevées\nPlans de travail désinfectés"}

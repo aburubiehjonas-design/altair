@@ -130,7 +130,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
-  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items: str(f, "items").split(/\r?\n/) }); } catch (e) { return toError(e); }
+  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items: str(f, "items").split(/\r?\n/), dueBy: str(f, "dueBy") }); } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/checklists?e=${est}`);
 }

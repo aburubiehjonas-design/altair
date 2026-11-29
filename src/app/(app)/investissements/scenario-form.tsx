@@ -2,7 +2,9 @@
 import { useActionState, useMemo, useState } from "react";
 import { SCENARIO_KINDS, VERDICT_LABEL, simulate, type Simulation } from "@/lib/investments/rules";
 import { IDLE } from "@/components/ui/action-form";
-import { Alert, Badge, Card, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
+import { DATA_STATUS_LABEL, type DataStatus } from "@/lib/finance/data-status";
+import type { EstablishmentBaseline } from "@/lib/services/investments";
 import { saveScenarioAction } from "./actions";
 import { VERDICT_TONE, eur, fr } from "./ui";
 
@@ -11,12 +13,13 @@ export interface ScenarioFormValue {
   loanRatePct: string; loanYears: string; revenueHt: string; ebe: string; adjustments: string; ownerPay: string; maintenanceCapex: string; notes: string;
 }
 
+const frDate = (d: string) => d.split("-").reverse().join("/");
 const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
 const clean = (v: string) => v.replace(/[\s  €%]/g, "").replace(",", ".");
 const ok = (v: string, signed = false) => v === "" || new RegExp(`^${signed ? "-?" : ""}\\d{1,10}(\\.\\d{1,3})?$`).test(v);
 
 /** Formulaire de simulation : les résultats se recalculent à chaque saisie, avec le même moteur que le serveur. */
-export function ScenarioForm({ id, initial, establishments }: { id: string | null; initial: ScenarioFormValue; establishments: { id: string; name: string }[] }) {
+export function ScenarioForm({ id, initial, establishments, baselines = {} }: { id: string | null; initial: ScenarioFormValue; establishments: { id: string; name: string }[]; baselines?: Record<string, EstablishmentBaseline> }) {
   const [v, setV] = useState(initial);
   const [state, action, pending] = useActionState(saveScenarioAction, IDLE);
   const set = (k: keyof ScenarioFormValue) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
@@ -63,6 +66,27 @@ export function ScenarioForm({ id, initial, establishments }: { id: string | nul
         </Card>
         <Card>
           <h2 className="mb-3 text-sm font-semibold">Rentabilité de l&apos;affaire (par an)</h2>
+          {(() => {
+            const b = v.establishmentId ? baselines[v.establishmentId] : undefined;
+            if (!b) return null;
+            const plain = (x: string) => x.replace(/\.0+$|(\.\d*?)0+$/, "$1").replace(".", ",");
+            return (
+              <div className="mb-4 rounded-xl border border-border bg-surface-2 p-3 text-sm" data-baseline>
+                <p className="font-medium">Dans ALTAIR, du {frDate(b.from)} au {frDate(b.to)}</p>
+                <p className="mt-1 text-muted">
+                  CA HT : {b.revenueHt ? eur(b.revenueHt) : "Donnée manquante"} · Résultat estimé : {b.result ? eur(b.result) : "Donnée manquante"}
+                  {" "}({DATA_STATUS_LABEL[b.status as DataStatus] ?? b.status})
+                </p>
+                <p className="mt-1 text-xs text-muted">Estimation de gestion (ventes importées moins charges saisies), pas un EBE comptable : vérifiez avec votre bilan.</p>
+                {(b.revenueHt || b.result) && (
+                  <button type="button" className={buttonClass("secondary", "sm") + " mt-2"}
+                    onClick={() => setV((o) => ({ ...o, revenueHt: b.revenueHt ? plain(b.revenueHt) : o.revenueHt, ebe: b.result ? plain(b.result) : o.ebe }))}>
+                    Reprendre ces chiffres
+                  </button>
+                )}
+              </div>
+            );
+          })()}
           <div className="grid gap-4 sm:grid-cols-2">
             {field("revenueHt", "Chiffre d'affaires HT (€)", "Celui du dernier bilan, ou votre prévision")}
             {field("ebe", "EBE (€)", "Excédent brut d'exploitation du bilan ou de la prévision")}

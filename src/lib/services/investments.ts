@@ -7,7 +7,8 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { getOperatingResult } from "./reporting";
 import { SCENARIO_KINDS, SCENARIO_STATUSES, simulate, type ScenarioInput } from "@/lib/investments/rules";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -121,4 +122,37 @@ export async function getScenario(ctx: AccessContext, id: string, dbx: DB = defa
   const s = await load(ctx, id, dbx);
   const [est] = s.establishmentId ? await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, s.establishmentId)) : [];
   return { scenario: s, establishmentName: est?.name ?? null, sim: simulate(toInput(s)) };
+}
+
+/** Les 12 derniers mois complets avant `today` (AAAA-MM-JJ) : du 1er du mois M-12 au dernier jour du mois M-1. */
+export function last12Months(today: string): { from: string; to: string } {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+  const start = new Date(Date.UTC(y, m - 13, 1));
+  const end = new Date(Date.UTC(y, m - 1, 0));
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
+}
+
+export interface EstablishmentBaseline {
+  revenueHt: string | null;
+  result: string | null;
+  status: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * Chiffres des 12 derniers mois d'un établissement suivi dans ALTAIR, pour préremplir une simulation (extension, travaux).
+ * Réservé à qui voit la finance ; le résultat est une estimation de gestion (ventes importées moins charges saisies), jamais un EBE comptable.
+ */
+export async function establishmentBaselines(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<Record<string, EstablishmentBaseline>> {
+  assertPermission(ctx, "investments.manage");
+  if (!hasPermission(ctx.role, "finance.view")) return {};
+  const period = last12Months(today);
+  const out: Record<string, EstablishmentBaseline> = {};
+  for (const id of establishmentIds) {
+    if (!canAccessEstablishment(ctx, id)) continue;
+    const r = await getOperatingResult(ctx, [id], period, dbx);
+    out[id] = { revenueHt: r.revenueHt.value, result: r.operatingResult.value, status: r.operatingResult.status, ...period };
+  }
+  return out;
 }

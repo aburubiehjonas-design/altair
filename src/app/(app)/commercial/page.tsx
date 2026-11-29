@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel } from "@/lib/quotes/rules";
-import { stageLabel } from "@/lib/commercial/rules";
+import { LEAD_STAGES, OPEN_STAGES, stageLabel } from "@/lib/commercial/rules";
 import { listLeads, type LeadFilter } from "@/lib/services/commercial";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -30,7 +30,8 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
   const list = await listLeads(s.ctx, { selection: scope.selection, filter, q }, today);
   const st = list.stats;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
-  const link = (o: Record<string, string>) => `/commercial?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(sp.e ? { e: String(sp.e) } : {}), ...o })}`;
+  const columns = sp.vue === "colonnes";
+  const link = (o: Record<string, string>) => `/commercial?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(sp.e ? { e: String(sp.e) } : {}), ...(columns ? { vue: "colonnes" } : {}), ...o })}`;
   const hasBudget = !Money.of(st.openBudgetTtc).isZero();
   return (
     <>
@@ -50,11 +51,36 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {FILTERS.map((f) => <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}{f.code === "a_relancer" && list.due ? ` (${list.due})` : ""}</Link>)}
+        <span className="ml-auto flex shrink-0 gap-2" aria-label="Affichage">
+          <Link href={link({ vue: "liste" })} aria-current={!columns ? "page" : undefined} className={pill(!columns)}>Liste</Link>
+          <Link href={link({ vue: "colonnes" })} aria-current={columns ? "page" : undefined} className={pill(columns)}>Colonnes</Link>
+        </span>
       </nav>
       {list.leads.length === 0 ? (
         <EmptyState title={q || filter !== "en_cours" ? "Aucune demande trouvée" : "Aucune demande en cours"} action={manage ? <Link href="/commercial/nouveau" className="text-sm text-accent hover:underline">Noter une demande</Link> : undefined}>
           Notez chaque demande de groupe dès le premier contact : date, nombre de personnes, budget, prochaine relance. Le devis se crée ensuite depuis la demande.
         </EmptyState>
+      ) : columns ? (
+        <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:px-0" data-kanban>
+          {LEAD_STAGES.filter((g) => OPEN_STAGES.includes(g.code) || list.leads.some((l) => l.stage === g.code)).map((g) => {
+            const items = list.leads.filter((l) => l.stage === g.code);
+            return (
+              <section key={g.code} aria-label={g.label} className="w-72 shrink-0 rounded-xl border border-border bg-surface-2/50 p-2">
+                <h2 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">{g.label}<Badge tone={STAGE_TONE[g.code] ?? "neutral"}>{items.length}</Badge></h2>
+                <ul className="space-y-2">{items.map((l) => (
+                  <li key={l.id}>
+                    <Link href={`/commercial/${l.id}`} className="block rounded-lg border border-border bg-surface p-3 hover:border-accent" data-lead={l.title}>
+                      <span className="block truncate text-sm font-medium">{l.title}</span>
+                      <span className="block truncate text-xs text-muted">{l.contactName}{l.eventDate ? ` · ${frDay(l.eventDate)}` : ""}{l.guests ? ` · ${l.guests} pers.` : ""}</span>
+                      {l.quotes[0] ? <span className="num mt-1 block text-sm font-semibold">{eur(l.quotes[0].totalTtc)}</span> : l.budgetTtc ? <span className="num mt-1 block text-xs text-muted" title="Budget annoncé par le client, pas un devis">≈ {eur(l.budgetTtc)}</span> : null}
+                      {l.nextActionOn && (l.overdue || l.due) && <span className={`mt-1 block text-xs font-medium ${l.overdue ? "text-danger" : "text-warning"}`}>{l.overdue ? "Relance en retard" : "À relancer aujourd'hui"}</span>}
+                    </Link>
+                  </li>
+                ))}{!items.length && <li className="px-1 py-2 text-xs text-muted">Aucune demande</li>}</ul>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <Card className="p-0">
           <ul className="divide-y divide-border">{list.leads.map((l) => {
