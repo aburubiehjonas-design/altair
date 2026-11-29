@@ -16,8 +16,17 @@ export const TRIGGERS = [
   { code: "document", label: "Document ou contrat à renouveler", source: "alerte" },
   { code: "avis", label: "Avis client négatif sans réponse", source: "alerte" },
   { code: "relance", label: "Relance commerciale à faire", source: "commercial" },
+  { code: "resa_annulee", label: "Réservation du jour ou du lendemain annulée", source: "evenement" },
+  { code: "groupe", label: "Nouvelle réservation de groupe (8 couverts ou plus)", source: "evenement" },
+  { code: "devis_accepte", label: "Devis accepté par un client", source: "evenement" },
 ] as const;
 export type TriggerCode = (typeof TRIGGERS)[number]["code"];
+/** Événement : signalé une seule fois par personne et par règle (pas chaque jour comme une situation qui dure). */
+export const isEventTrigger = (c: string) => TRIGGERS.some((t) => t.code === c && t.source === "evenement");
+/** Un événement est repris s'il date de moins de ce délai (une passe manquée la nuit ne le perd pas). */
+export const EVENT_WINDOW_HOURS = 24;
+/** Seuil d'une réservation de groupe. */
+export const GROUP_COVERS = 8;
 export const triggerLabel = (c: string) => TRIGGERS.find((t) => t.code === c)?.label ?? c;
 export const isTrigger = (c: string): c is TriggerCode => TRIGGERS.some((t) => t.code === c);
 

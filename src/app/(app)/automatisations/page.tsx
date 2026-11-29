@@ -22,7 +22,7 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><Label htmlFor={`${prefix}-name`} required>Nom</Label><Input id={`${prefix}-name`} name="name" required defaultValue={v.name} placeholder="Ex. Prévenir le chef d'une rupture" /></div>
       <div><Label htmlFor={`${prefix}-trigger`}>SI cette situation apparaît</Label>
-        <Select id={`${prefix}-trigger`} name="trigger" defaultValue={v.trigger}>{TRIGGERS.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
+        <Select id={`${prefix}-trigger`} name="trigger" defaultValue={v.trigger}><optgroup label="Situations à surveiller (signalées chaque jour tant qu'elles durent)">{TRIGGERS.filter((t) => t.source !== "evenement").map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</optgroup><optgroup label="Événements (signalés une seule fois)">{TRIGGERS.filter((t) => t.source === "evenement").map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</optgroup></Select></div>
       <div><Label htmlFor={`${prefix}-sev`}>Gravité</Label>
         <Select id={`${prefix}-sev`} name="minSeverity" defaultValue={v.minSeverity}>{SEVERITIES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
       <div className="sm:col-span-2"><Label htmlFor={`${prefix}-est`}>Établissement</Label>

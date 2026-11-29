@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.47.0] — 29/11/2026 — Automatisations sur événements
+### Ajouté
+- **Trois déclencheurs « événement »** dans `/automatisations` : réservation du jour ou du lendemain annulée (urgente si c'est pour aujourd'hui : la table se libère), nouvelle réservation de groupe (8 couverts ou plus), devis accepté par un client (en ligne ou à la main).
+- Un événement est signalé **une seule fois** par personne et par règle (cloche, e-mail si demandé), repris s'il date de moins de 24 h ; chacun ne reçoit que ce que son rôle lui permet de voir.
+- Liste des déclencheurs séparée entre « situations » (signalées chaque jour tant qu'elles durent) et « événements ».
+### Tests
+- Intégration (fenêtre de 24 h, annulations trop anciennes ou lointaines ignorées, droits, pas de deuxième signalement le lendemain) ; parcours e2e (déclencheur proposé).
+
 ## [0.46.0] — 29/11/2026 — Thèmes des avis clients
 ### Ajouté
 - **« Ce dont parlent vos clients »** sur `/reputation` : service et accueil, attente, plats, prix, portions, ambiance, propreté, réservation, repérés par mots-clés dans le texte des avis des 12 derniers mois (sans IA, rien ne sort d'ALTAIR). Pour chaque thème : nombre d'avis, dont négatifs et positifs ; les plus critiqués en haut. Indicatif, présenté comme tel.

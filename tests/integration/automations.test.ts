@@ -66,4 +66,32 @@ describe("automatisations", () => {
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["automation.create", "automation.emergency_stop", "automation.resume", "automation.disable", "automation.delete"]));
   });
+
+  it("événements : annulation du jour, groupe, devis accepté ; une seule fois, selon les droits", async () => {
+    const NOW = new Date("2026-12-01T10:00:00Z"), DAY = "2026-12-01";
+    const res = (name: string, covers: number, day: string, extra: Partial<typeof schema.reservations.$inferInsert> = {}) => ({
+      organizationId: A.ctx.organizationId, establishmentId: est, day, time: "20:00", startsAt: new Date(`${day}T19:00:00Z`), endsAt: new Date(`${day}T21:00:00Z`),
+      covers, name, createdBy: A.ctx.userId, createdAt: new Date("2026-12-01T08:00:00Z"), ...extra });
+    await db.insert(schema.reservations).values([
+      res("Annulé ce soir", 2, DAY, { status: "annulee", cancelledAt: new Date("2026-12-01T09:00:00Z"), cancelReason: "Malade" }),
+      res("Annulé dans 5 jours", 2, "2026-12-06", { status: "annulee", cancelledAt: new Date("2026-12-01T09:00:00Z") }),
+      res("Annulé il y a longtemps", 2, DAY, { status: "annulee", cancelledAt: new Date("2026-11-25T09:00:00Z") }),
+      res("Anniversaire Martin", 10, "2026-12-12", { request: "Gâteau" }),
+      res("Couple", 2, "2026-12-12"),
+      res("Groupe ancien", 12, "2026-12-12", { createdAt: new Date("2026-11-20T08:00:00Z") }),
+    ]);
+    await db.insert(schema.quotes).values({ organizationId: A.ctx.organizationId, establishmentId: est, number: "DEV-2026-0099", title: "Mariage", clientName: "Famille Test", status: "accepte", issuedOn: "2026-11-20", validUntil: "2026-12-20", totalHt: "100.00", totalVat: "10.00", totalTtc: "110.00", acceptedAt: new Date("2026-12-01T07:00:00Z"), acceptedVia: "lien", createdBy: A.ctx.userId });
+    const r1 = await createRule(A.ctx, { name: "Annulations", trigger: "resa_annulee", recipientIds: [managerId] });
+    const r2 = await createRule(A.ctx, { name: "Groupes", trigger: "groupe", recipientIds: [managerId] });
+    const r3 = await createRule(A.ctx, { name: "Devis signés", trigger: "devis_accepte", recipientIds: [managerId, staffId] });
+    const before = (await bell(managerId)).length;
+    expect((await runAutomations(A.ctx.organizationId, DAY, 11, db, NOW)).notified).toBe(3);
+    const titles = (await bell(managerId)).slice(before).map((n) => n.title).sort();
+    expect(titles).toEqual(["Devis accepté : DEV-2026-0099 (Famille Test)", "Réservation annulée : Annulé ce soir (2 couv.)", "Réservation de groupe : Anniversaire Martin (10 couv.)"]);
+    // Le serveur n'a pas accès aux devis : rien pour lui.
+    expect((await bell(staffId)).filter((n) => n.title.startsWith("Devis"))).toHaveLength(0);
+    // Le lendemain, toujours dans la fenêtre de 24 h : pas de nouveau signalement.
+    expect((await runAutomations(A.ctx.organizationId, "2026-12-02", 8, db, new Date("2026-12-02T07:00:00Z"))).notified).toBe(0);
+    for (const r of [r1, r2, r3]) await deleteRule(A.ctx, r.id);
+  });
 });
