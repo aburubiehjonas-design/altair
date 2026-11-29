@@ -1,11 +1,16 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 
-/** Construit le contexte d'accès d'un utilisateur dans une organisation, ou null s'il n'en est pas membre. */
+/**
+ * Construit le contexte d'accès d'un utilisateur dans une organisation, ou null s'il n'en est pas membre
+ * ou si l'organisation est suspendue par la plateforme (plus aucun accès, même avec une session déjà ouverte).
+ */
 export async function loadAccessContext(userId: string, organizationId: string, dbx: DB = defaultDb): Promise<AccessContext | null> {
-  const [m] = await dbx.select().from(schema.memberships)
-    .where(and(eq(schema.memberships.userId, userId), eq(schema.memberships.organizationId, organizationId))).limit(1);
+  const [row] = await dbx.select({ m: schema.memberships }).from(schema.memberships)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+    .where(and(eq(schema.memberships.userId, userId), eq(schema.memberships.organizationId, organizationId), isNull(schema.organizations.suspendedAt))).limit(1);
+  const m = row?.m;
   if (!m) return null;
   let establishmentIds: string[] | null = null;
   if (!m.allEstablishments) {
@@ -16,10 +21,11 @@ export async function loadAccessContext(userId: string, organizationId: string, 
   return { userId, organizationId, role: m.role as Role, establishmentIds };
 }
 
+/** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */
 export async function listUserOrganizations(userId: string, dbx: DB = defaultDb) {
-  return dbx.select({ id: schema.organizations.id, name: schema.organizations.name, isDemo: schema.organizations.isDemo, role: schema.memberships.role })
+  return dbx.select({ id: schema.organizations.id, name: schema.organizations.name, isDemo: schema.organizations.isDemo, isTest: schema.organizations.isTest, role: schema.memberships.role })
     .from(schema.memberships)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-    .where(eq(schema.memberships.userId, userId))
+    .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
     .orderBy(schema.organizations.name);
 }

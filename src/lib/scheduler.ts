@@ -3,6 +3,7 @@ import { deliverAllPending } from "@/lib/services/mail";
 import { runAllAutomations } from "@/lib/services/automations";
 import { runReservationReminders } from "@/lib/services/reservations";
 import { runMessageReminders } from "@/lib/services/messaging";
+import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -33,6 +34,9 @@ export async function tick(now = new Date()) {
     if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
+    // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
+    const pu = await purgeUnverifiedSignups(now);
+    if (pu) console.info(`[planificateur] inscriptions non confirmées supprimées : ${pu}`);
     if (parisHour(now) >= 7) {
       const r = await runDueSchedules(todayParis(now), publicAppUrl());
       if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);

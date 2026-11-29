@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.78.0",
+    date: "2026-11-29",
+    title: "Ouvert à tous les restaurants",
+    highlights: [
+      { text: "Un restaurant peut créer son compte ALTAIR depuis la page de connexion, confirmer son adresse e-mail et suivre la liste « Bien démarrer »." },
+      { text: "Un propriétaire peut supprimer un établissement (après avoir retapé son nom). Déconnecter Pennylane efface tout ce qui en avait été lu." },
+    ],
+  },
+  {
     version: "0.77.0",
     date: "2026-11-29",
     title: "L'assistant en sait plus",

@@ -9,6 +9,7 @@ import { PulsePrompt } from "@/components/feedback/pulse";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
+import { Badge } from "@/components/ui/primitives";
 import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
-        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} seenRelease={seen} />
+        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
@@ -44,10 +45,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action={switchOrganizationAction} className="flex items-center gap-2">
             <label htmlFor="org" className="sr-only">Organisation</label>
             <select id="org" name="organizationId" defaultValue={s.org.id} className="h-9 max-w-36 rounded-lg border border-border bg-surface px-2 text-[13px] text-fg sm:max-w-56">
-              {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : ""}</option>)}
+              {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : o.isTest ? " (test)" : ""}</option>)}
             </select>
             {s.orgs.length > 1 && <button className="h-9 rounded-lg border border-border px-3 text-xs text-muted hover:text-fg" type="submit">Changer</button>}
           </form>
+          {s.org.isTest && <Badge tone="info" className="hidden sm:inline-flex" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</Badge>}
           {!limited && (
             <form method="get" action="/recherche" role="search" className="ml-auto hidden md:block" data-global-search>
               <label htmlFor="global-q" className="sr-only">Rechercher dans ALTAIR</label>

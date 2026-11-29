@@ -16,7 +16,7 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "./auth";
 import { setAbsence } from "./planning";
-import { hasMembershipOutside } from "./password-reset";
+import { assertAttachable, hasMembershipOutside } from "./password-reset";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { absenceDecisionMail, absenceRequestMail, invitationMail } from "@/lib/mail/messages";
 
@@ -348,17 +348,21 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
   assertPermission(ctx, "team.view");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!e.userId) return { linked: false as const, email: e.email };
-  const [u] = await dbx.select({ email: schema.users.email, lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, e.userId));
+  const [u0] = await dbx.select({ email: schema.users.email, lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt, createdBy: schema.users.createdByOrganizationId }).from(schema.users).where(eq(schema.users.id, e.userId));
+  // Compte partagé créé par une autre organisation : sa dernière connexion et son état ne regardent pas cette organisation.
+  const shared = !!u0 && u0.createdBy !== ctx.organizationId && await hasMembershipOutside(dbx, e.userId, ctx.organizationId);
+  const u = u0 && shared ? { ...u0, lastLoginAt: null, disabledAt: null } : u0;
   const [m] = await dbx.select({ role: schema.memberships.role }).from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
   const [inv] = await dbx.select({ expiresAt: schema.accountInvites.expiresAt }).from(schema.accountInvites)
     .where(and(eq(schema.accountInvites.userId, e.userId), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt), sql`${schema.accountInvites.expiresAt} > now()`)).orderBy(desc(schema.accountInvites.createdAt)).limit(1);
-  return { linked: true as const, email: u?.email ?? e.email, lastLoginAt: u?.lastLoginAt ?? null, role: m?.role ?? null, active: !!m && !u?.disabledAt, pendingInviteUntil: inv?.expiresAt ?? null };
+  return { linked: true as const, email: u?.email ?? e.email, lastLoginAt: u?.lastLoginAt ?? null, role: m?.role ?? null, active: !!m && !u?.disabledAt, pendingInviteUntil: inv?.expiresAt ?? null, shared };
 }
 
 /**
  * Ouvre l'accès du salarié : compte (créé si besoin, rôle « Employé » limité à son établissement), lien avec la fiche,
  * et lien d'invitation valable 7 jours pour choisir son mot de passe. Un compte existant qui s'est déjà connecté
  * n'obtient jamais de lien (il garde son mot de passe) : impossible de prendre la main sur le compte d'un autre.
+ * Un compte d'une autre organisation n'est jamais rattaché (refus) : la personne n'a rien accepté.
  */
 export type EmployeeAccessKind = "staff" | "cuisine";
 
@@ -371,14 +375,19 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
   if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
   const email = e.email.trim().toLowerCase();
   return dbx.transaction(async (tx) => {
-    let [u] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`).limit(1);
+    // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
+    let [u] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`).limit(1).for("update");
     if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
     const created = !u;
     if (!u) {
-      [u] = await tx.insert(schema.users).values({ email, displayName: `${e.firstName} ${e.lastName}`.trim(), passwordHash: await hashPassword(randomBytes(32).toString("base64url")) }).returning();
+      [u] = await tx.insert(schema.users).values({ email, displayName: `${e.firstName} ${e.lastName}`.trim(), passwordHash: await hashPassword(randomBytes(32).toString("base64url")), createdByOrganizationId: ctx.organizationId }).returning();
     }
     const user = u!;
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+    // Pas encore membre : compte d'une autre organisation refusé ; compte jamais utilisé repris par cette organisation.
+    if (!m && !created && await assertAttachable(tx as unknown as DB, user, ctx.organizationId, (msg) => new SpaceError(msg))) {
+      await tx.update(schema.users).set({ createdByOrganizationId: ctx.organizationId }).where(eq(schema.users.id, user.id));
+    }
     if (!m) {
       const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: kind, allEstablishments: false }).returning({ id: schema.memberships.id });
       await tx.insert(schema.membershipEstablishments).values({ membershipId: nm!.id, establishmentId: e.establishmentId });

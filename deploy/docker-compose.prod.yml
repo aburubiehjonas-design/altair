@@ -39,6 +39,7 @@ services:
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       ALTAIR_SETUP_TOKEN: ${ALTAIR_SETUP_TOKEN:-}
       ALTAIR_ENCRYPTION_KEY: ${ALTAIR_ENCRYPTION_KEY:-}
+      ALTAIR_PLATFORM_MAIL_ORG: ${ALTAIR_PLATFORM_MAIL_ORG:-}
       ALTAIR_ENV: production
     depends_on:
       db: { condition: service_healthy }

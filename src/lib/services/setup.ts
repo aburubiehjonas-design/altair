@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hashPassword, validatePasswordPolicy } from "@/lib/services/auth";
 import { writeAudit } from "@/lib/services/audit";
@@ -51,6 +51,7 @@ export async function createFirstOwner(input: FirstOwnerInput, dbx: DB = default
     }).returning({ id: schema.users.id });
     const [org] = await tx.insert(schema.organizations).values({ name: input.orgName.trim(), slug: slugify(input.orgName), isDemo: false }).returning({ id: schema.organizations.id });
     await tx.insert(schema.memberships).values({ userId: u!.id, organizationId: org!.id, role: "owner" });
+    await tx.update(schema.users).set({ createdByOrganizationId: org!.id }).where(eq(schema.users.id, u!.id));
     await writeAudit(tx, { organizationId: org!.id, userId: u!.id, action: "organization.create", entityType: "organization", entityId: org!.id, after: { name: input.orgName.trim(), via: opts.allowExisting ? "script" : "installation" }, ip: opts.ip ?? null });
     return { ok: true as const, userId: u!.id, organizationId: org!.id };
   });

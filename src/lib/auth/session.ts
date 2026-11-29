@@ -45,7 +45,7 @@ export const currentSession = cache(async () => {
   const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   const org = ctx ? await getOrganization(ctx) : null;
-  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt }, sessionId: s.session.id, orgs, ctx, org };
+  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin }, sessionId: s.session.id, orgs, ctx, org };
 });
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */

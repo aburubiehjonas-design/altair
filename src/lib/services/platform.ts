@@ -1,0 +1,249 @@
+/**
+ * Console de la plateforme (/plateforme), réservée aux super-administrateurs (users.platform_admin).
+ *
+ * - Le droit est relu en base à chaque appel : jamais déduit de l'interface ni d'une session ancienne.
+ * - La console ne lit que des informations de compte (nom, type, dates, nombre d'établissements et de membres actifs,
+ *   dernière connexion, adresse confirmée) : jamais de ventes, de salariés, de clients ni d'autre donnée métier.
+ * - Chaque action (inscriptions ouvertes ou fermées, boîte d'envoi de la plateforme, suspension, réactivation) est inscrite
+ *   au journal d'audit, avec l'organisation visée.
+ * - Boîte d'envoi de la plateforme : seule une organisation de test (`is_test`, la société qui exploite ALTAIR) peut être choisie,
+ *   et seulement si sa boîte Gmail est connectée et testée.
+ */
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { writeAudit } from "./audit";
+import { mailboxSummary } from "./mail";
+import { getPlatformSettings, platformMail, platformMailOrganizationId } from "./platform-settings";
+
+type Meta = { ip: string | null };
+
+/** Refus d'accès à la console : la page répond « introuvable » (404), sans dire que la console existe. */
+export class PlatformAccessError extends Error {
+  constructor() {
+    super("Accès réservé aux administrateurs de la plateforme.");
+    this.name = "PlatformAccessError";
+  }
+}
+
+export class PlatformActionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PlatformActionError";
+  }
+}
+
+export async function isPlatformAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<boolean> {
+  if (!userId || !z.string().uuid().safeParse(userId).success) return false;
+  const [u] = await dbx.select({ admin: schema.users.platformAdmin, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  return !!u && u.admin && !u.disabledAt;
+}
+
+export async function assertPlatformAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<void> {
+  if (!(await isPlatformAdmin(userId, dbx))) throw new PlatformAccessError();
+}
+
+export type OrganizationKind = "demo" | "test" | "production";
+export const ORGANIZATION_KIND_LABEL: Record<OrganizationKind, string> = { demo: "Démonstration", test: "Test", production: "Production" };
+
+export function organizationKind(o: { isDemo: boolean; isTest: boolean }): OrganizationKind {
+  return o.isDemo ? "demo" : o.isTest ? "test" : "production";
+}
+
+export type PlatformOrganization = {
+  id: string;
+  name: string;
+  kind: OrganizationKind;
+  createdAt: Date;
+  createdVia: string | null;
+  suspendedAt: Date | null;
+  establishments: number;
+  activeMembers: number;
+  lastLoginAt: Date | null;
+  /** Inscription publique : true = adresse confirmée, false = en attente. null : compte créé autrement (installation, script). */
+  emailVerified: boolean | null;
+  /** Un super-administrateur en est membre : la suspendre fermerait la console, c'est refusé. */
+  hasPlatformAdmin: boolean;
+};
+
+/** Liste des organisations : informations de compte uniquement. */
+export async function listPlatformOrganizations(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformOrganization[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const o = schema.organizations;
+  const orgs = await dbx.select({ id: o.id, name: o.name, isDemo: o.isDemo, isTest: o.isTest, createdAt: o.createdAt, createdVia: o.createdVia, suspendedAt: o.suspendedAt })
+    .from(o).orderBy(o.createdAt);
+  if (!orgs.length) return [];
+  const ids = orgs.map((x) => x.id);
+  const est = await dbx.select({ org: schema.establishments.organizationId, n: sql<number>`count(*)::int` }).from(schema.establishments)
+    .where(inArray(schema.establishments.organizationId, ids)).groupBy(schema.establishments.organizationId);
+  const m = schema.memberships, u = schema.users;
+  const members = await dbx.select({
+    org: m.organizationId,
+    active: sql<number>`count(*) filter (where ${u.disabledAt} is null)::int`,
+    lastLogin: sql<string | null>`max(${u.lastLoginAt})`,
+    owners: sql<number>`count(*) filter (where ${m.role} = 'owner')::int`,
+    ownersPending: sql<number>`count(*) filter (where ${m.role} = 'owner' and ${u.emailVerificationPending})::int`,
+    admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
+  }).from(m).innerJoin(u, eq(u.id, m.userId)).where(inArray(m.organizationId, ids)).groupBy(m.organizationId);
+  const estBy = new Map(est.map((x) => [x.org, x.n]));
+  const memBy = new Map(members.map((x) => [x.org, x]));
+  return orgs.map((x) => {
+    const mm = memBy.get(x.id);
+    return {
+      id: x.id, name: x.name, kind: organizationKind(x), createdAt: x.createdAt, createdVia: x.createdVia, suspendedAt: x.suspendedAt,
+      establishments: estBy.get(x.id) ?? 0,
+      activeMembers: mm?.active ?? 0,
+      lastLoginAt: mm?.lastLogin ? new Date(mm.lastLogin) : null,
+      emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,
+      hasPlatformAdmin: (mm?.admins ?? 0) > 0,
+    };
+  });
+}
+
+/** Ouvre ou ferme l'inscription publique de nouveaux restaurants (/inscription). */
+export async function setSignupOpen(adminUserId: string, open: boolean, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return dbx.transaction(async (tx) => {
+    const before = await getPlatformSettings(tx);
+    await tx.insert(schema.platformSettings).values({ id: 1, signupOpen: open, updatedBy: adminUserId, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: schema.platformSettings.id, set: { signupOpen: open, updatedBy: adminUserId, updatedAt: new Date() } });
+    // Réglage commun à toute la plateforme : aucune organisation visée.
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: open ? "platform.signup_open" : "platform.signup_close",
+      entityType: "platform_settings", entityId: "1", before: { signupOpen: before.signupOpen }, after: { signupOpen: open }, ip: meta.ip });
+    return { signupOpen: open };
+  });
+}
+
+export type PlatformMailbox = { organizationId: string; name: string; address: string; senderName: string; status: string; active: boolean };
+
+/** Organisations pouvant envoyer les e-mails de la plateforme : les organisations de test, avec l'état de leur boîte. */
+export async function listPlatformMailboxes(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformMailbox[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const orgs = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
+    .where(and(eq(schema.organizations.isTest, true), eq(schema.organizations.isDemo, false))).orderBy(schema.organizations.createdAt);
+  const out: PlatformMailbox[] = [];
+  for (const o of orgs) out.push({ organizationId: o.id, name: o.name, ...(await mailboxSummary(o.id, dbx)) });
+  return out;
+}
+
+export type PlatformMailState = {
+  /** Organisation choisie (réglage en base ou variable ALTAIR_PLATFORM_MAIL_ORG), même si sa boîte ne marche pas. */
+  organizationId: string | null;
+  name: string | null;
+  source: "reglage" | "variable" | null;
+  address: string | null;
+  isTest: boolean;
+  /** Boîte connectée et testée : l'inscription peut envoyer ses e-mails de confirmation. */
+  usable: boolean;
+};
+
+/** État de la boîte d'envoi de la plateforme, pour la console. */
+export async function platformMailState(adminUserId: string, dbx: DB = defaultDb): Promise<PlatformMailState> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const settings = await getPlatformSettings(dbx);
+  const organizationId = await platformMailOrganizationId(dbx);
+  if (!organizationId) return { organizationId: null, name: null, source: null, address: null, isTest: false, usable: false };
+  const [org] = await dbx.select({ name: schema.organizations.name, isTest: schema.organizations.isTest }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+  const box = await mailboxSummary(organizationId, dbx);
+  return { organizationId, name: org?.name ?? null, source: settings.mailOrganizationId ? "reglage" : "variable", address: box.address || null, isTest: !!org?.isTest, usable: !!(await platformMail(dbx)) };
+}
+
+/**
+ * Choisit l'organisation dont la boîte Gmail envoie les e-mails de la plateforme (confirmation d'inscription, nouveau mot de
+ * passe des restaurants inscrits en ligne sans Gmail). `null` retire le choix : l'inscription devient indisponible.
+ */
+export async function setPlatformMailOrganization(adminUserId: string, organizationId: string | null, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return dbx.transaction(async (tx) => {
+    const before = await getPlatformSettings(tx);
+    let target: string | null = null;
+    if (organizationId) {
+      const id = idSchema.safeParse(organizationId);
+      if (!id.success) throw new PlatformActionError("Organisation introuvable.");
+      const [org] = await tx.select({ id: schema.organizations.id, isTest: schema.organizations.isTest, isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
+        .from(schema.organizations).where(eq(schema.organizations.id, id.data)).for("update");
+      if (!org) throw new PlatformActionError("Organisation introuvable.");
+      if (!org.isTest || org.isDemo) throw new PlatformActionError("Seule une organisation de test (la société qui exploite ALTAIR) peut envoyer les e-mails de la plateforme.");
+      if (org.suspendedAt) throw new PlatformActionError("Cette organisation est suspendue : réactivez-la d'abord.");
+      if (!(await mailboxSummary(org.id, tx)).active) throw new PlatformActionError("La boîte Gmail de cette organisation n'est pas connectée et testée : connectez-la d'abord dans Équipe › E-mails et signature.");
+      target = org.id;
+    }
+    if (before.mailOrganizationId === target) return { mailOrganizationId: target, changed: false };
+    await tx.insert(schema.platformSettings).values({ id: 1, mailOrganizationId: target, updatedBy: adminUserId, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: target, updatedBy: adminUserId, updatedAt: new Date() } });
+    // Inscrit au journal de l'organisation dont la boîte est choisie (ou retirée) : ses administrateurs le voient.
+    await writeAudit(tx, { organizationId: target ?? before.mailOrganizationId, userId: adminUserId, action: "platform.mail_organization",
+      entityType: "platform_settings", entityId: "1", before: { mailOrganizationId: before.mailOrganizationId }, after: { mailOrganizationId: target }, ip: meta.ip });
+    return { mailOrganizationId: target, changed: true };
+  });
+}
+
+const idSchema = z.string().uuid("Organisation introuvable.");
+
+async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[0], organizationId: string) {
+  const id = idSchema.safeParse(organizationId);
+  if (!id.success) throw new PlatformActionError("Organisation introuvable.");
+  const [org] = await tx.select({ id: schema.organizations.id, name: schema.organizations.name, suspendedAt: schema.organizations.suspendedAt })
+    .from(schema.organizations).where(eq(schema.organizations.id, id.data)).for("update");
+  if (!org) throw new PlatformActionError("Organisation introuvable.");
+  return org;
+}
+
+/**
+ * Suspend une organisation : ses membres ne peuvent plus se connecter (message explicatif à la connexion) et leurs sessions
+ * ouvertes sur elle sont fermées. Refusé pour une organisation dont un super-administrateur est membre (la console resterait sans gardien).
+ * Les données de l'organisation ne sont ni modifiées ni supprimées.
+ */
+export async function suspendOrganization(adminUserId: string, organizationId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return dbx.transaction(async (tx) => {
+    const org = await loadTarget(tx, organizationId);
+    if (org.suspendedAt) return { suspended: true, changed: false };
+    const [admin] = await tx.select({ id: schema.users.id }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(and(eq(schema.memberships.organizationId, org.id), eq(schema.users.platformAdmin, true))).limit(1);
+    if (admin) throw new PlatformActionError("Impossible de suspendre une organisation dont un administrateur de la plateforme est membre.");
+    const now = new Date();
+    await tx.update(schema.organizations).set({ suspendedAt: now }).where(eq(schema.organizations.id, org.id));
+    // Sessions ouvertes sur cette organisation : fermées tout de suite (les autres organisations du compte restent accessibles).
+    const memberIds = tx.select({ id: schema.memberships.userId }).from(schema.memberships).where(eq(schema.memberships.organizationId, org.id));
+    const closed = await tx.delete(schema.sessions).where(and(inArray(schema.sessions.userId, memberIds),
+      sql`(${schema.sessions.organizationId} = ${org.id} OR ${schema.sessions.organizationId} IS NULL OR NOT EXISTS (
+        SELECT 1 FROM ${schema.memberships} mm JOIN ${schema.organizations} oo ON oo.id = mm.organization_id
+        WHERE mm.user_id = ${schema.sessions.userId} AND oo.suspended_at IS NULL))`)).returning({ id: schema.sessions.id });
+    await writeAudit(tx, { organizationId: org.id, userId: adminUserId, action: "platform.organization_suspend", entityType: "organization", entityId: org.id,
+      before: { suspendedAt: null }, after: { suspendedAt: now.toISOString(), closedSessions: closed.length }, ip: meta.ip });
+    return { suspended: true, changed: true };
+  });
+}
+
+/** Réactive une organisation suspendue : ses membres peuvent de nouveau se connecter. */
+export async function reactivateOrganization(adminUserId: string, organizationId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return dbx.transaction(async (tx) => {
+    const org = await loadTarget(tx, organizationId);
+    if (!org.suspendedAt) return { suspended: false, changed: false };
+    await tx.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, org.id));
+    await writeAudit(tx, { organizationId: org.id, userId: adminUserId, action: "platform.organization_reactivate", entityType: "organization", entityId: org.id,
+      before: { suspendedAt: org.suspendedAt.toISOString() }, after: { suspendedAt: null }, ip: meta.ip });
+    return { suspended: false, changed: true };
+  });
+}
+
+/**
+ * Compte bloqué par une suspension : il appartient à au moins une organisation et toutes sont suspendues.
+ * Un super-administrateur n'est jamais bloqué (il doit pouvoir réactiver).
+ */
+export async function blockedBySuspension(userId: string, dbx: DB = defaultDb): Promise<boolean> {
+  const [row] = await dbx.select({
+    total: sql<number>`count(*)::int`,
+    active: sql<number>`count(*) filter (where ${schema.organizations.suspendedAt} is null)::int`,
+  }).from(schema.memberships).innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+    .where(eq(schema.memberships.userId, userId));
+  if (!row || row.total === 0 || row.active > 0) return false;
+  return !(await isPlatformAdmin(userId, dbx));
+}
+
+export const SUSPENDED_MESSAGE = "L'accès de votre société à ALTAIR est suspendu pour le moment. Vos données sont conservées. Pour en savoir plus ou demander la réactivation, contactez l'équipe ALTAIR.";
+
+/** Organisations non suspendues (filtre réutilisable). */
+export const notSuspended = () => isNull(schema.organizations.suspendedAt);

@@ -99,11 +99,12 @@ describe("membres de l'organisation", () => {
   });
 
   it("comptes partagés entre organisations : aucun lien de mot de passe remis par l'autre organisation", async () => {
-    // Bob, invité par A, n'a pas encore cliqué ; B l'ajoute : pas de lien pour B.
+    // Bob, invité par A, n'a pas encore cliqué ; B ne peut pas l'ajouter (compte d'une autre organisation).
     const ra = await inviteMember(A.ctx, { name: "Bob", email: "bob@test.local", role: "director", allEstablishments: true });
-    const rb = await inviteMember(B.ctx, { name: "Bob", email: "bob@test.local", role: "viewer", allEstablishments: true });
-    expect(rb.token).toBeNull();
-    expect(rb.reason).toBe("shared_pending");
+    await expect(inviteMember(B.ctx, { name: "Bob", email: "bob@test.local", role: "viewer", allEstablishments: true })).rejects.toThrow(/autre organisation/);
+    // Compte partagé d'avant cette règle (données existantes) : les garde-fous restent.
+    const [bobU] = await db.select().from(schema.users).where(eq(schema.users.email, "bob@test.local"));
+    await db.insert(schema.memberships).values({ userId: bobU!.id, organizationId: B.org.id, role: "viewer" });
     const bobB = (await listMembers(B.ctx)).find((m) => m.email === "bob@test.local")!;
     expect(bobB.shared).toBe(true);
     expect((await listMembers(A.ctx)).find((m) => m.email === "bob@test.local")!.shared).toBe(true);
@@ -121,8 +122,9 @@ describe("membres de l'organisation", () => {
     const danA = (await listMembers(A.ctx)).find((m) => m.email === "dan@test.local")!;
     expect(danA.shared).toBe(false);
     const link = await memberResetLink(A.ctx, danA.id);
-    // Dan s'est déjà connecté : il garde son mot de passe (pas un compte partagé en attente).
-    expect((await inviteMember(B.ctx, { name: "Dan", email: "dan@test.local", role: "viewer", allEstablishments: true })).reason).toBe("existing");
+    // Dan s'est déjà connecté : B ne peut pas l'ajouter ; ajouté quand même (donnée existante), le lien de A ne vaut plus.
+    await expect(inviteMember(B.ctx, { name: "Dan", email: "dan@test.local", role: "viewer", allEstablishments: true })).rejects.toThrow(/autre organisation/);
+    await db.insert(schema.memberships).values({ userId: danId, organizationId: B.org.id, role: "viewer" });
     expect(await resetInfo(link.token)).toBeNull();
     await expect(completePasswordReset(link.token, "PrisDeContrôle-2026", META)).rejects.toThrow(/plus valable/);
     // Un lien demandé par la personne elle-même (mot de passe oublié) reste utilisable.
@@ -132,8 +134,10 @@ describe("membres de l'organisation", () => {
 
   it("invitation créée par une organisation, compte ajouté ensuite à une autre : le lien ne fixe plus le mot de passe", async () => {
     const rb = await inviteMember(B.ctx, { name: "Eve", email: "eve@test.local", role: "viewer", allEstablishments: true });
-    const ra = await inviteMember(A.ctx, { name: "Eve", email: "eve@test.local", role: "director", allEstablishments: true });
-    expect(ra.token).toBeNull();
+    await expect(inviteMember(A.ctx, { name: "Eve", email: "eve@test.local", role: "director", allEstablishments: true })).rejects.toThrow(/autre organisation/);
+    // Compte partagé d'avant cette règle : le lien de B ne fixe plus le mot de passe.
+    const [eve] = await db.select().from(schema.users).where(eq(schema.users.email, "eve@test.local"));
+    await db.insert(schema.memberships).values({ userId: eve!.id, organizationId: A.org.id, role: "director" });
     await expect(acceptInvite(rb.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/mot de passe oublié/);
   });
 });

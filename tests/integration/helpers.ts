@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, schema } from "@/lib/db/pool";
@@ -16,6 +17,7 @@ export async function makeTenant(name: string, role: Role = "owner") {
   const userId = await createUser({ email: `${name.toLowerCase()}-${n}@test.local`, displayName: name, password: "MotDePasseTest-123" });
   const [org] = await db.insert(schema.organizations).values({ name, slug: `${name.toLowerCase()}-${n}` }).returning();
   await db.insert(schema.memberships).values({ userId, organizationId: org!.id, role });
+  await db.update(schema.users).set({ createdByOrganizationId: org!.id }).where(eq(schema.users.id, userId));
   const ctx: AccessContext = { userId, organizationId: org!.id, role, establishmentIds: null };
   return { ctx, org: org!, userId };
 }

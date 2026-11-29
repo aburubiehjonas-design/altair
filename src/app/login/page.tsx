@@ -3,13 +3,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
 import { currentSession } from "@/lib/auth/session";
+import { signupAvailability } from "@/lib/services/signup";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Connexion" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expire?: string; nouveau?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expire?: string; nouveau?: string; confirme?: string }> }) {
   if (await currentSession()) redirect("/");
-  const { expire, nouveau } = await searchParams;
+  const { expire, nouveau, confirme } = await searchParams;
+  // Lien « Créer un compte » montré seulement quand l'inscription est vraiment possible (jamais un lien vers « indisponible »).
+  const signupOpen = (await signupAvailability()).open;
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.18),transparent_60%)]" />
@@ -22,11 +25,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
         <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur">
           {expire && <p role="status" className="mb-4 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-warning">Vérification expirée ou trop d&apos;essais. Reconnectez-vous.</p>}
+          {confirme && <p role="status" className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success">Adresse e-mail confirmée. Connectez-vous pour démarrer.</p>}
           {nouveau && <p role="status" className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success">Mot de passe enregistré. Connectez-vous avec le nouveau.</p>}
           <LoginForm />
           <p className="mt-4 text-center text-sm"><Link href="/mot-de-passe-oublie" className="text-accent hover:underline">Mot de passe oublié ?</Link></p>
         </div>
-        <p className="mt-4 text-center text-[11px] text-muted">Accès réservé. Connexion protégée par double authentification lorsqu&apos;elle est activée sur le compte.</p>
+        {signupOpen && <p className="mt-4 text-center text-sm"><Link href="/inscription" className="text-accent hover:underline">Créer un compte pour mon restaurant</Link></p>}
+        <p className="mt-4 text-center text-[11px] text-muted"><Link href="/cgu" className="hover:text-fg">Conditions d&apos;utilisation</Link> · <Link href="/confidentialite" className="hover:text-fg">Confidentialité</Link></p>
+        <p className="mt-2 text-center text-[11px] text-muted">Connexion protégée par double authentification lorsqu&apos;elle est activée sur le compte.</p>
       </div>
     </main>
   );

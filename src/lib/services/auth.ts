@@ -1,8 +1,9 @@
 import { hash, verify } from "@node-rs/argon2";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "./audit";
+import { blockedBySuspension } from "./platform";
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
@@ -34,20 +35,36 @@ export const MFA_MAX_ATTEMPTS = 5;
 export type LoginResult =
   | { ok: true; token: string; expiresAt: Date; userId: string }
   | { ok: "mfa"; challengeToken: string; expiresAt: Date }
-  | { ok: false; reason: "invalid" | "locked" | "disabled" | "throttled" };
+  | { ok: false; reason: "invalid" | "locked" | "disabled" | "throttled" | "unverified" | "suspended" };
 
 type Meta = { ip: string | null; userAgent: string | null };
 
-/** Limitation de débit par adresse IP : nombre d'échecs récents, tous comptes confondus. */
+/**
+ * Limitation de débit par adresse IP : nombre d'échecs récents (connexion, double authentification), tous comptes confondus.
+ * Les demandes d'inscription et de renvoi du lien ne comptent pas : ce ne sont pas des échecs (elles ont leurs propres limites).
+ */
 export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promise<boolean> {
   if (!ip) return false;
   const since = new Date(Date.now() - THROTTLE_WINDOW_MINUTES * 60_000);
   const [row] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
-    .where(and(eq(schema.authThrottle.ip, ip), gt(schema.authThrottle.createdAt, since)));
+    .where(and(eq(schema.authThrottle.ip, ip), inArray(schema.authThrottle.kind, FAILURE_KINDS), gt(schema.authThrottle.createdAt, since)));
   return (row?.n ?? 0) >= THROTTLE_MAX_FAILURES;
 }
 
-export async function recordFailure(ip: string | null, kind: "login" | "mfa", dbx: DB = defaultDb): Promise<void> {
+/** Événements comptés par adresse IP : échecs de connexion ou de double authentification, demandes d'inscription et de renvoi du lien. */
+export type ThrottleKind = "login" | "mfa" | "signup" | "signup_resend";
+/** Types comptés comme échecs par isThrottled. */
+const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
+
+/** Nombre d'événements d'un type depuis une adresse IP sur la période donnée (limites propres à l'inscription). */
+export async function countRecent(ip: string | null, kind: ThrottleKind, minutes: number, dbx: DB = defaultDb): Promise<number> {
+  if (!ip) return 0;
+  const [row] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, ip), eq(schema.authThrottle.kind, kind), gt(schema.authThrottle.createdAt, new Date(Date.now() - minutes * 60_000))));
+  return row?.n ?? 0;
+}
+
+export async function recordFailure(ip: string | null, kind: ThrottleKind, dbx: DB = defaultDb): Promise<void> {
   if (!ip) return;
   await dbx.insert(schema.authThrottle).values({ ip, kind });
   // Purge opportuniste des entrées anciennes (la table ne sert qu'à la fenêtre courante).
@@ -89,6 +106,13 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     await writeAudit(dbx, { organizationId: null, userId: user.id, action: lock ? "auth.locked" : "auth.failed", entityType: "user", entityId: user.id, ip: meta.ip });
     await recordFailure(meta.ip, "login", dbx);
     return { ok: false, reason: lock ? "locked" : "invalid" };
+  }
+  // Inscription publique : pas de connexion tant que l'adresse e-mail n'est pas confirmée (dit seulement après le bon mot de passe).
+  if (user.emailVerificationPending) return { ok: false, reason: "unverified" };
+  // Organisation(s) suspendue(s) par la plateforme : connexion refusée avec un message explicatif (dit après le bon mot de passe).
+  if (await blockedBySuspension(user.id, dbx)) {
+    await writeAudit(dbx, { organizationId: null, userId: user.id, action: "auth.suspended", entityType: "user", entityId: user.id, ip: meta.ip });
+    return { ok: false, reason: "suspended" };
   }
 
   if (user.totpEnabledAt) {

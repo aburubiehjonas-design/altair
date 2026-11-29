@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { db, schema } from "@/lib/db/client";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CompanyForm, EstablishmentForm, HoldingForm } from "./forms";
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
@@ -13,10 +14,13 @@ import { MembersCard } from "./members";
 
 export const metadata: Metadata = { title: "Administration" };
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("structure.view");
+  const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx.role, "structure.manage");
+  // Suppression : propriétaire seulement, et jamais le dernier établissement.
+  const canDelete = s.ctx.role === "owner" && s.ctx.establishmentIds === null && ests.length > 1;
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   const members = hasPermission(s.ctx.role, "members.manage") ? await listMembers(s.ctx) : null;
   const mfa = members ? await getMfaPolicy(s.ctx) : null;
@@ -27,6 +31,7 @@ export default async function AdminPage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Groupe" title="Structure et administration" description="Organisation → sociétés (et participations) → établissements. Toutes les données métier sont isolées par organisation." />
+      {deleted === "1" && <div className="mb-6"><Alert tone="success" title="Établissement supprimé, avec toutes ses données." /></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={`${companies.length} société(s)`}>Sociétés et participations</CardTitle>
@@ -46,12 +51,14 @@ export default async function AdminPage() {
         </Card>
         <Card>
           <CardTitle hint={`${ests.length} établissement(s) accessible(s)`}>Établissements</CardTitle>
+          {canManage && <p className="mb-2 text-xs text-muted">Vous pouvez gérer plusieurs restaurants dans le même compte : ajoutez-en un avec « Nouvel établissement » ci-dessous.</p>}
           {ests.length === 0 ? <EmptyState title="Aucun établissement" /> : (
             <ul className="space-y-2">
               {ests.map(({ e, companyName }) => (
                 <li key={e.id} className="rounded-lg border border-border px-3 py-2">
                   <p className="font-medium">{e.name} <span className="text-xs font-normal capitalize text-muted">· {e.kind}</span></p>
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
+                  {canDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
               ))}
             </ul>
@@ -77,7 +84,7 @@ export default async function AdminPage() {
             <ActionForm action={requireMfaAction} submit="Enregistrer" className="flex flex-wrap items-center gap-3 space-y-0">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireMfa" value="1" defaultChecked={mfa.requireMfa} className="h-5 w-5" />Imposer la double authentification à la direction</label>
             </ActionForm>
-            <p className="mt-2 text-xs text-muted">{members.filter((m) => mfa.roles.includes(m.role) && !m.mfa).length} compte(s) de direction sans double authentification.</p>
+            <p className="mt-2 text-xs text-muted">{members.filter((m) => mfa.roles.includes(m.role) && !m.mfa && !m.hidden).length} compte(s) de direction sans double authentification.</p>
           </Card>
         )}
       </div>

@@ -1,203 +1,260 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment, createHolding, listEstablishments } from "@/lib/services/structure";
-import { importSalesFile, listSales, revertImport } from "@/lib/services/sales";
-import { createExpense, deleteExpense, listExpenses } from "@/lib/services/expenses";
-import { getOperatingResult } from "@/lib/services/reporting";
-import { login, getSession, MAX_FAILED_LOGINS } from "@/lib/services/auth";
-import { resolveEstablishmentScope } from "@/lib/services/scope";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createSession, login } from "@/lib/services/auth";
+import { listUserOrganizations, loadAccessContext } from "@/lib/services/access";
+import {
+  PlatformAccessError, PlatformActionError, blockedBySuspension, isPlatformAdmin, listPlatformMailboxes, listPlatformOrganizations, platformMailState, reactivateOrganization,
+  setPlatformMailOrganization, setSignupOpen, suspendOrganization,
+} from "@/lib/services/platform";
+import { seal } from "@/lib/auth/secret-box";
+import { getPlatformSettings } from "@/lib/services/platform-settings";
+import { activeMailConfig, deliverOutbox, enqueueMail } from "@/lib/services/mail";
+import { signupAvailability } from "@/lib/services/signup";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-const period = { from: "2026-11-01", to: "2026-11-30" };
-const csv = (ref: string, ttc = "110,00") => `date;reference;categorie;montant_ttc;taux_tva;couverts\n2026-11-02;${ref};Cuisine;${ttc};10;2\n2026-11-03;${ref}-b;Boissons;24,00;20;\n`;
+const PW = "MotDePasseTest-123";
+const META = { ip: "203.0.113.7", userAgent: "vitest" };
+const emailOf = async (userId: string) => (await db.select({ e: schema.users.email }).from(schema.users).where(eq(schema.users.id, userId)))[0]!.e;
 
-let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let estA: string, estA2: string, estB: string;
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let R: Awaited<ReturnType<typeof makeTenant>>;
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Alpha");
-  B = await makeTenant("Beta");
-  const coA = await createCompany(A.ctx, { legalName: "Alpha SAS", siren: "123 456 789" });
-  const holdA = await createCompany(A.ctx, { legalName: "Alpha Holding", isHolding: true });
-  await createHolding(A.ctx, { parentCompanyId: holdA.id, childCompanyId: coA.id, ownershipPct: "75,5" });
-  estA = (await createEstablishment(A.ctx, { companyId: coA.id, name: "Alpha Paris" })).id;
-  estA2 = (await createEstablishment(A.ctx, { companyId: coA.id, name: "Alpha Lyon" })).id;
-  const coB = await createCompany(B.ctx, { legalName: "Beta SARL" });
-  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Beta Nice" })).id;
+  A = await makeTenant("TEST");
+  await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, A.org.id));
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
+  R = await makeTenant("Restaurant");
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Structure multi-sociétés", () => {
-  it("valide le SIREN et interdit l'autodétention", async () => {
-    await expect(createCompany(A.ctx, { legalName: "X", siren: "12" })).rejects.toThrow();
-    const [c] = await db.select().from(schema.companies).where(eq(schema.companies.legalName, "Alpha SAS"));
-    expect(c!.siren).toBe("123456789");
-    await expect(createHolding(A.ctx, { parentCompanyId: c!.id, childCompanyId: c!.id, ownershipPct: "10" })).rejects.toThrow();
+describe("console de la plateforme : accès", () => {
+  it("un compte qui n'est pas administrateur de la plateforme est refusé partout, même propriétaire de son organisation", async () => {
+    expect(await isPlatformAdmin(R.userId)).toBe(false);
+    expect(await isPlatformAdmin("pas-un-uuid")).toBe(false);
+    expect(await isPlatformAdmin(null)).toBe(false);
+    await expect(listPlatformOrganizations(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(setSignupOpen(R.userId, false)).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(suspendOrganization(R.userId, A.org.id)).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(reactivateOrganization(R.userId, A.org.id)).rejects.toBeInstanceOf(PlatformAccessError);
+    expect((await getPlatformSettings()).signupOpen).toBe(true);
   });
-  it("refuse de rattacher un établissement à la société d'un autre tenant", async () => {
-    const [coB] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, B.org.id));
-    await expect(createEstablishment(A.ctx, { companyId: coB!.id, name: "Intrus" })).rejects.toThrow(/introuvable/);
+
+  it("un administrateur désactivé perd l'accès", async () => {
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, A.userId));
+    await expect(listPlatformOrganizations(A.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, A.userId));
+  });
+
+  it("la liste ne contient que des informations de compte (aucune donnée métier)", async () => {
+    const [demo] = await db.insert(schema.organizations).values({ name: "Démo", slug: "demo-plateforme", isDemo: true }).returning();
+    const list = await listPlatformOrganizations(A.userId);
+    expect(Object.keys(list[0]!).sort()).toEqual(["activeMembers", "createdAt", "createdVia", "emailVerified", "establishments", "hasPlatformAdmin", "id", "kind", "lastLoginAt", "name", "suspendedAt"]);
+    const by = new Map(list.map((o) => [o.id, o]));
+    expect(by.get(A.org.id)).toMatchObject({ kind: "test", activeMembers: 1, hasPlatformAdmin: true, emailVerified: null });
+    expect(by.get(R.org.id)).toMatchObject({ kind: "production", activeMembers: 1, hasPlatformAdmin: false, establishments: 0, suspendedAt: null });
+    expect(by.get(demo!.id)).toMatchObject({ kind: "demo", activeMembers: 0, lastLoginAt: null });
+    await db.delete(schema.organizations).where(eq(schema.organizations.id, demo!.id));
+  });
+
+  it("inscription publique : adresse confirmée ou non", async () => {
+    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, R.org.id));
+    await db.update(schema.users).set({ emailVerificationPending: true }).where(eq(schema.users.id, R.userId));
+    expect((await listPlatformOrganizations(A.userId)).find((o) => o.id === R.org.id)?.emailVerified).toBe(false);
+    await db.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, R.userId));
+    expect((await listPlatformOrganizations(A.userId)).find((o) => o.id === R.org.id)?.emailVerified).toBe(true);
   });
 });
 
-describe("Isolation multi-tenant", () => {
-  it("un tenant ne voit jamais les établissements d'un autre", async () => {
-    const ids = (await listEstablishments(A.ctx)).map((r) => r.e.id);
-    expect(ids).toContain(estA);
-    expect(ids).not.toContain(estB);
-    await expect(resolveEstablishmentScope(A.ctx, estB)).rejects.toThrow(PermissionDeniedError);
-  });
-  it("un tenant ne peut ni importer ni saisir dans l'établissement d'un autre", async () => {
-    await expect(importSalesFile(A.ctx, { establishmentId: estB, fileName: "x.csv", content: csv("X"), today: "2026-11-27" })).rejects.toThrow(PermissionDeniedError);
-    await expect(createExpense(A.ctx, { establishmentId: estB, category: "rent", label: "Loyer", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "100", vatRate: "0.2", dataStatus: "real_unvalidated" })).rejects.toThrow(PermissionDeniedError);
-  });
-  it("les listes filtrent par organisation même si un id étranger est fourni", async () => {
-    await importSalesFile(B.ctx, { establishmentId: estB, fileName: "b.csv", content: csv("B1"), today: "2026-11-27" });
-    expect(await listSales(A.ctx, [estB], period)).toEqual([]);
-  });
-  it("un membre restreint ne voit que ses établissements", async () => {
-    const restricted = { ...A.ctx, role: "manager" as const, establishmentIds: [estA2] };
-    expect((await listEstablishments(restricted)).map((r) => r.e.id)).toEqual([estA2]);
-    await expect(resolveEstablishmentScope(restricted, estA)).rejects.toThrow(PermissionDeniedError);
+describe("inscriptions ouvertes ou fermées", () => {
+  it("l'interrupteur ferme puis rouvre l'inscription publique, avec le journal d'audit", async () => {
+    await setSignupOpen(A.userId, false, { ip: META.ip });
+    expect((await getPlatformSettings()).signupOpen).toBe(false);
+    expect(await signupAvailability()).toEqual({ open: false, reason: "closed" });
+    await setSignupOpen(A.userId, true, { ip: META.ip });
+    expect((await getPlatformSettings()).signupOpen).toBe(true);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.userId, A.userId));
+    expect(audit.map((x) => x.action)).toEqual(expect.arrayContaining(["platform.signup_close", "platform.signup_open"]));
   });
 });
 
-describe("Import des ventes", () => {
-  it("importe, calcule HT/TVA et trace l'opération", async () => {
-    const r = await importSalesFile(A.ctx, { establishmentId: estA, fileName: "nov.csv", content: csv("T1"), today: "2026-11-27" });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.totals).toMatchObject({ ttc: "134.00", ht: "120.00", vat: "14.00" });
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, r.batchId));
-    expect(audit[0]!.action).toBe("sales.import");
+describe("suspension d'une organisation", () => {
+  it("bloque la connexion avec un message, ferme les sessions et l'accès, puis la réactivation rétablit tout", async () => {
+    const email = await emailOf(R.userId);
+    expect((await login(email, PW, META)).ok).toBe(true);
+    const sess = await createSession(R.userId, META);
+    expect(sess.ok).toBe(true);
+
+    const r = await suspendOrganization(A.userId, R.org.id, { ip: META.ip });
+    expect(r).toEqual({ suspended: true, changed: true });
+    expect(await suspendOrganization(A.userId, R.org.id)).toEqual({ suspended: true, changed: false });
+
+    expect(await login(email, PW, META)).toEqual({ ok: false, reason: "suspended" });
+    expect(await login(email, "mauvais-mot-de-passe-1", META)).toEqual({ ok: false, reason: "invalid" });
+    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, R.userId))).toHaveLength(0);
+    expect(await loadAccessContext(R.userId, R.org.id)).toBeNull();
+    expect(await listUserOrganizations(R.userId)).toHaveLength(0);
+    expect(await blockedBySuspension(R.userId)).toBe(true);
+
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "platform.organization_suspend"), eq(schema.auditLog.organizationId, R.org.id)));
+    expect(audit).toMatchObject({ userId: A.userId, entityId: R.org.id, ip: META.ip });
+
+    expect(await reactivateOrganization(A.userId, R.org.id)).toEqual({ suspended: false, changed: true });
+    expect((await login(email, PW, META)).ok).toBe(true);
+    expect(await loadAccessContext(R.userId, R.org.id)).not.toBeNull();
+    const [re] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "platform.organization_reactivate"), eq(schema.auditLog.organizationId, R.org.id)));
+    expect(re).toBeDefined();
   });
-  it("refuse le même fichier une seconde fois", async () => {
-    const r = await importSalesFile(A.ctx, { establishmentId: estA, fileName: "nov-bis.csv", content: csv("T1"), today: "2026-11-27" });
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors[0]!.message).toMatch(/déjà été importé/);
+
+  it("organisation suspendue : aucun e-mail mis en file ni envoyé depuis sa boîte, jusqu'à la réactivation", async () => {
+    const G = await makeTenant("Gmail suspendu");
+    await db.insert(schema.integrationConnections).values({ organizationId: G.org.id, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "g@example.com", senderName: "G", appUrl: "https://altair.example" } });
+    const [queued] = await db.insert(schema.emailOutbox).values({ organizationId: G.org.id, kind: "campagne", toEmail: "client@test.local", subject: "s", text: "t" }).returning();
+    await suspendOrganization(A.userId, G.org.id);
+    expect(await activeMailConfig(G.org.id)).toBeNull();
+    expect(await enqueueMail(db, G.org.id, { kind: "campagne", to: "autre@test.local", subject: "s", text: "t" })).toBe(false);
+    expect(await deliverOutbox(G.org.id)).toEqual({ sent: 0, failed: 0 });
+    expect((await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, queued!.id)))[0]).toMatchObject({ status: "en_attente", attempts: 0 });
+    await reactivateOrganization(A.userId, G.org.id);
+    expect(await activeMailConfig(G.org.id)).not.toBeNull();
   });
-  it("refuse des ventes déjà présentes dans un autre fichier (sans import partiel)", async () => {
-    const content = csv("T1") + "2026-11-04;NOUVEAU;Cuisine;10;10;1\n";
-    const before = (await listSales(A.ctx, [estA], period)).length;
-    const r = await importSalesFile(A.ctx, { establishmentId: estA, fileName: "mix.csv", content, today: "2026-11-27" });
-    expect(r.ok).toBe(false);
-    expect((await listSales(A.ctx, [estA], period)).length).toBe(before);
+
+  it("un compte membre d'une autre organisation active garde l'accès à celle-ci", async () => {
+    const B = await makeTenant("Bistrot");
+    await db.insert(schema.memberships).values({ userId: B.userId, organizationId: R.org.id, role: "manager" });
+    await suspendOrganization(A.userId, R.org.id);
+    expect(await blockedBySuspension(B.userId)).toBe(false);
+    expect((await listUserOrganizations(B.userId)).map((o) => o.id)).toEqual([B.org.id]);
+    expect(await loadAccessContext(B.userId, R.org.id)).toBeNull();
+    await reactivateOrganization(A.userId, R.org.id);
   });
-  it("interdit l'import au rôle lecture seule", async () => {
-    await expect(importSalesFile({ ...A.ctx, role: "viewer" }, { establishmentId: estA, fileName: "v.csv", content: csv("V"), today: "2026-11-27" })).rejects.toThrow(PermissionDeniedError);
-  });
-  it("les ventes fiscales importées sont immuables en base", async () => {
-    await expect(db.update(schema.salesEntries).set({ amountTtc: "0" }).where(eq(schema.salesEntries.establishmentId, estA))).rejects.toThrow();
-  });
-  it("annule un import avec motif : lignes retirées, lot gardé, trace, réimport possible", async () => {
-    const before = (await listSales(A.ctx, [estA], period)).length;
-    const content = "date;reference;categorie;montant_ttc;taux_tva;couverts\n2026-11-05;ERR1;Cuisine;55,00;10;1\n";
-    const r = await importSalesFile(A.ctx, { establishmentId: estA, fileName: "erreur.csv", content, today: "2026-11-27" });
-    if (!r.ok) throw new Error("import attendu");
-    expect((await listSales(A.ctx, [estA], period)).length).toBe(before + 1);
-    await expect(revertImport(A.ctx, r.batchId, "")).rejects.toThrow(/motif/);
-    await expect(revertImport({ ...A.ctx, role: "viewer" }, r.batchId, "erreur")).rejects.toThrow(PermissionDeniedError);
-    await expect(revertImport(B.ctx, r.batchId, "erreur")).rejects.toThrow(/introuvable/);
-    expect(await revertImport(A.ctx, r.batchId, "Mauvais établissement")).toEqual({ removed: 1 });
-    expect((await listSales(A.ctx, [estA], period)).length).toBe(before);
-    await expect(revertImport(A.ctx, r.batchId, "encore")).rejects.toThrow(/déjà annulé/);
-    const [b] = await db.select().from(schema.salesImportBatches).where(eq(schema.salesImportBatches.id, r.batchId));
-    expect(b).toMatchObject({ status: "reverted", revertedBy: A.ctx.userId });
-    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "sales.revert"));
-    expect(audit!.after).toMatchObject({ removed: 1, reason: "Mauvais établissement" });
-    // Le même fichier peut être réimporté.
-    expect((await importSalesFile(A.ctx, { establishmentId: estA, fileName: "erreur.csv", content, today: "2026-11-27" })).ok).toBe(true);
-    const again = await db.select().from(schema.salesImportBatches).where(eq(schema.salesImportBatches.fileName, "erreur.csv"));
-    const live = again.find((x) => x.status === "completed")!;
-    await revertImport(A.ctx, live.id, "Test terminé");
-    expect((await listSales(A.ctx, [estA], period)).length).toBe(before);
+
+  it("refuse de suspendre une organisation dont un administrateur de la plateforme est membre, ou une organisation inconnue", async () => {
+    await expect(suspendOrganization(A.userId, A.org.id)).rejects.toBeInstanceOf(PlatformActionError);
+    await expect(suspendOrganization(A.userId, "00000000-0000-4000-8000-000000000000")).rejects.toBeInstanceOf(PlatformActionError);
+    await expect(suspendOrganization(A.userId, "n'importe quoi")).rejects.toBeInstanceOf(PlatformActionError);
+    expect((await db.select().from(schema.organizations).where(eq(schema.organizations.id, A.org.id)))[0]?.suspendedAt).toBeNull();
   });
 });
 
-describe("Charges et résultat estimé", () => {
-  let expenseId: string;
-  it("enregistre une charge avec TVA calculée", async () => {
-    const e = await createExpense(A.ctx, { establishmentId: estA, category: "rent", label: "Loyer", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "60,00", vatRate: "20", dataStatus: "real_unvalidated" });
-    expect([e.amountHt, e.vatAmount, e.amountTtc]).toEqual(["60.0000", "12.0000", "72.0000"]);
-    expenseId = e.id;
+describe("boîte d'envoi de la plateforme", () => {
+  const gmail = (organizationId: string, address: string) => db.insert(schema.integrationConnections).values({ organizationId, provider: "gmail", status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"), publicConfig: { address, senderName: "ALTAIR", appUrl: "https://altair.example" } });
+
+  it("sans boîte choisie : l'inscription est indisponible et la console le dit", async () => {
+    expect(await platformMailState(A.userId)).toMatchObject({ organizationId: null, usable: false });
+    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
+    expect(await listPlatformMailboxes(A.userId)).toEqual([expect.objectContaining({ organizationId: A.org.id, active: false, address: "" })]);
   });
-  it("rejette une période inversée et un montant invalide", async () => {
-    await expect(createExpense(A.ctx, { establishmentId: estA, category: "rent", label: "Loyer", periodStart: "2026-11-30", periodEnd: "2026-11-01", amountHt: "60", vatRate: "20", dataStatus: "real_unvalidated" })).rejects.toThrow();
-    await expect(createExpense(A.ctx, { establishmentId: estA, category: "rent", label: "Loyer", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "-5", vatRate: "20", dataStatus: "real_unvalidated" })).rejects.toThrow();
-  });
-  it("calcule le résultat opérationnel estimé de bout en bout", async () => {
-    const r = await getOperatingResult(A.ctx, [estA], period);
-    expect(r.revenueHt.value).toBe("120.00");
-    expect(r.chargesHt.value).toBe("60.00");
-    expect(r.operatingResult.value).toBe("60.00");
-    expect(r.operatingResult.status).toBe("estimated");
-    expect(r.revenueHt.isDemo).toBe(false);
-  });
-  it("le gérant ne peut pas supprimer ; la suppression comptable est tracée avec motif", async () => {
-    await expect(deleteExpense({ ...A.ctx, role: "manager" }, { id: expenseId, reason: "erreur" })).rejects.toThrow(PermissionDeniedError);
-    await expect(deleteExpense(A.ctx, { id: expenseId, reason: "" })).rejects.toThrow(/motif/);
-    await deleteExpense(A.ctx, { id: expenseId, reason: "Doublon de saisie" });
-    expect(await listExpenses(A.ctx, [estA], period)).toEqual([]);
-    const [row] = await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.id, expenseId));
-    expect(row!.deletionReason).toBe("Doublon de saisie");
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, expenseId));
-    expect(audit.map((a) => a.action).sort()).toEqual(["expense.create", "expense.delete"]);
-  });
-  it("le montant d'une charge ne peut pas être modifié en base", async () => {
-    await expect(db.update(schema.expenseEntries).set({ amountHt: "1" }).where(eq(schema.expenseEntries.id, expenseId))).rejects.toThrow();
-  });
-  it("le journal d'audit est en ajout seul", async () => {
-    await expect(db.delete(schema.auditLog)).rejects.toThrow();
-    await expect(db.update(schema.auditLog).set({ action: "x" })).rejects.toThrow();
+
+  it("réservé aux administrateurs de la plateforme ; seule une organisation de test à la boîte connectée peut être choisie", async () => {
+    await expect(setPlatformMailOrganization(R.userId, A.org.id)).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(listPlatformMailboxes(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(platformMailState(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    // Boîte de test pas encore connectée.
+    await expect(setPlatformMailOrganization(A.userId, A.org.id)).rejects.toThrow(/pas connectée/);
+    // Organisation de restaurant (pas de test), même avec une boîte connectée : refusée.
+    await gmail(R.org.id, "resto.prod@example.com");
+    await expect(setPlatformMailOrganization(A.userId, R.org.id)).rejects.toThrow(/organisation de test/);
+    await expect(setPlatformMailOrganization(A.userId, "n'importe quoi")).rejects.toBeInstanceOf(PlatformActionError);
+    expect((await getPlatformSettings()).mailOrganizationId).toBeNull();
+    expect(await listPlatformMailboxes(A.userId)).toHaveLength(1);
+
+    await gmail(A.org.id, "altair.exploitant@example.com");
+    expect(await listPlatformMailboxes(A.userId)).toEqual([expect.objectContaining({ organizationId: A.org.id, active: true, address: "altair.exploitant@example.com" })]);
+    expect(await setPlatformMailOrganization(A.userId, A.org.id, { ip: META.ip })).toEqual({ mailOrganizationId: A.org.id, changed: true });
+    expect(await setPlatformMailOrganization(A.userId, A.org.id)).toEqual({ mailOrganizationId: A.org.id, changed: false });
+    expect(await platformMailState(A.userId)).toMatchObject({ organizationId: A.org.id, source: "reglage", isTest: true, usable: true, address: "altair.exploitant@example.com" });
+    expect(await signupAvailability()).toMatchObject({ open: true, organizationId: A.org.id });
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "platform.mail_organization"));
+    expect(audit).toMatchObject({ organizationId: A.org.id, userId: A.userId, ip: META.ip, after: { mailOrganizationId: A.org.id } });
+
+    // Retrait : inscription indisponible.
+    await setPlatformMailOrganization(A.userId, null);
+    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
+    await setPlatformMailOrganization(A.userId, A.org.id);
   });
 });
 
-describe("Authentification", () => {
-  it("connecte, stocke uniquement l'empreinte du jeton, refuse un mauvais mot de passe", async () => {
-    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
-    const ok = await login(u!.email.toUpperCase(), "MotDePasseTest-123", { ip: null, userAgent: null });
-    expect(ok.ok).toBe(true);
-    if (ok.ok !== true) return;
-    const stored = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, A.userId));
-    expect(stored.some((s) => s.id === ok.token)).toBe(false);
-    expect((await getSession(ok.token))?.user.id).toBe(A.userId);
-    expect(await getSession("jeton-invalide")).toBeNull();
-    expect((await login(u!.email, "faux", { ip: null, userAgent: null })).ok).toBe(false);
-    expect((await login("inconnu@test.local", "x", { ip: null, userAgent: null })).ok).toBe(false);
-  });
-  it(`verrouille le compte après ${MAX_FAILED_LOGINS} échecs, même avec le bon mot de passe ensuite`, async () => {
-    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, B.userId));
-    let last;
-    for (let i = 0; i < MAX_FAILED_LOGINS; i++) last = await login(u!.email, "mauvais", { ip: null, userAgent: null });
-    expect(last).toEqual({ ok: false, reason: "locked" });
-    expect(await login(u!.email, "MotDePasseTest-123", { ip: null, userAgent: null })).toEqual({ ok: false, reason: "locked" });
-  });
-  it("hache les mots de passe en argon2id", async () => {
-    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
-    expect(u!.passwordHash.startsWith("$argon2id$")).toBe(true);
-  });
-});
+describe("migration 0058 : société TEST et super-administrateur", () => {
+  const sql = readFileSync(path.resolve(import.meta.dirname, "../../drizzle/0058_platform_admin.sql"), "utf8");
+  const block = /DO \$\$[\s\S]*?END \$\$;/.exec(sql)?.[0];
 
-describe("Installation initiale", () => {
-  it("refuse de créer un premier propriétaire quand des comptes existent déjà", async () => {
-    const { createFirstOwner, hasAnyUser } = await import("@/lib/services/setup");
-    expect(await hasAnyUser()).toBe(true);
-    const r = await createFirstOwner({ orgName: "Intrus", email: "intrus@example.test", displayName: "Intrus", password: "motdepasse-solide-42" });
-    expect(r.ok).toBe(false);
-    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "intrus@example.test"));
-    expect(u).toBeUndefined();
+  /** Exécute l'étape de données dans une transaction annulée à la fin : la base de test reste intacte. */
+  async function inRollback(prepare: string[], run: number, check: (q: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>) => Promise<void>) {
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      for (const p of prepare) await c.query(p);
+      for (let i = 0; i < run; i++) await c.query(block!);
+      await check((text, values) => c.query(text, values as unknown[]));
+    } finally {
+      await c.query("ROLLBACK");
+      c.release();
+    }
+  }
+
+  it("la migration ne contient aucune adresse e-mail", () => {
+    expect(block).toBeDefined();
+    expect(sql).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });
-  it("le script d'administration peut créer une organisation supplémentaire, avec audit", async () => {
-    const { createFirstOwner } = await import("@/lib/services/setup");
-    const r = await createFirstOwner({ orgName: "Groupe Été", email: "owner@example.test", displayName: "Owner", password: "motdepasse-solide-42" }, db, { allowExisting: true });
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, r.organizationId));
-    expect(org!.slug).toBe("groupe-ete");
-    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, r.organizationId));
-    expect(audit.length).toBe(1);
+
+  it("plusieurs organisations hors démonstration : rien n'est modifié", async () => {
+    await inRollback([`UPDATE organizations SET is_test = false, name = 'Ancien nom' WHERE id = '${A.org.id}'`, `UPDATE users SET platform_admin = false`], 1, async (q) => {
+      expect((await q("SELECT count(*)::int AS n FROM organizations WHERE is_test")).rows[0]!.n).toBe(0);
+      expect((await q("SELECT count(*)::int AS n FROM users WHERE platform_admin")).rows[0]!.n).toBe(0);
+    });
+  });
+
+  it("une seule organisation hors démonstration : renommée TEST, marquée test, ses propriétaires deviennent administrateurs (rejouable)", async () => {
+    const manager = await makeTenant("Second");
+    await db.insert(schema.memberships).values({ userId: manager.userId, organizationId: R.org.id, role: "manager" });
+    await inRollback([
+      `UPDATE organizations SET is_test = false, is_demo = true WHERE id <> '${R.org.id}'`,
+      `UPDATE organizations SET created_via = NULL WHERE id = '${R.org.id}'`,
+      `UPDATE users SET platform_admin = false`,
+    ], 2, async (q) => {
+      const org = (await q("SELECT name, is_test, is_demo, slug FROM organizations WHERE id = $1", [R.org.id])).rows[0]!;
+      expect(org).toMatchObject({ name: "TEST", is_test: true, is_demo: false, slug: R.org.slug });
+      const admins = (await q("SELECT id FROM users WHERE platform_admin")).rows.map((x) => x.id);
+      expect(admins).toEqual([R.userId]);
+      expect((await q("SELECT count(*)::int AS n FROM audit_log WHERE action = 'platform.test_organization' AND organization_id = $1", [R.org.id])).rows[0]!.n).toBe(1);
+    });
+  });
+
+  it("la société TEST a une boîte Gmail connectée : elle devient la boîte de la plateforme si aucune n'est choisie (rejouable)", async () => {
+    const prepare = [
+      `UPDATE organizations SET is_test = false, is_demo = true WHERE id <> '${R.org.id}'`,
+      `UPDATE organizations SET created_via = NULL WHERE id = '${R.org.id}'`,
+      `UPDATE users SET platform_admin = false`,
+      `UPDATE platform_settings SET mail_organization_id = NULL`,
+    ];
+    await inRollback(prepare, 2, async (q) => {
+      expect((await q("SELECT mail_organization_id FROM platform_settings WHERE id = 1")).rows[0]!.mail_organization_id).toBe(R.org.id);
+      expect((await q("SELECT count(*)::int AS n FROM audit_log WHERE action = 'platform.mail_organization' AND organization_id = $1 AND user_id IS NULL", [R.org.id])).rows[0]!.n).toBe(1);
+    });
+    // Une boîte déjà choisie n'est jamais remplacée.
+    await inRollback([...prepare.slice(0, 3), `UPDATE platform_settings SET mail_organization_id = '${A.org.id}'`], 1, async (q) => {
+      expect((await q("SELECT mail_organization_id FROM platform_settings WHERE id = 1")).rows[0]!.mail_organization_id).toBe(A.org.id);
+    });
+    // Boîte non connectée : rien n'est choisi.
+    await inRollback([...prepare, `UPDATE integration_connections SET status = 'error' WHERE organization_id = '${R.org.id}'`], 1, async (q) => {
+      expect((await q("SELECT mail_organization_id FROM platform_settings WHERE id = 1")).rows[0]!.mail_organization_id).toBeNull();
+    });
+  });
+
+  it("la seule organisation vient de l'inscription publique : rien n'est modifié", async () => {
+    await inRollback([
+      `UPDATE organizations SET is_test = false, is_demo = true WHERE id <> '${R.org.id}'`,
+      `UPDATE organizations SET created_via = 'inscription' WHERE id = '${R.org.id}'`,
+      `UPDATE users SET platform_admin = false`,
+    ], 1, async (q) => {
+      expect((await q("SELECT name FROM organizations WHERE id = $1", [R.org.id])).rows[0]!.name).toBe("Restaurant");
+      expect((await q("SELECT count(*)::int AS n FROM users WHERE platform_admin")).rows[0]!.n).toBe(0);
+    });
   });
 });

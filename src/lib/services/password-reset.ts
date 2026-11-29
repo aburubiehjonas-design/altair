@@ -1,7 +1,16 @@
 /**
  * Mot de passe oublié.
  * - Demande publique par e-mail : réponse identique que le compte existe ou non (pas d'énumération), limitation par adresse IP
- *   et 3 demandes par heure et par compte ; lien valable 1 heure, envoyé par la boîte Gmail d'une organisation dont la personne est membre.
+ *   et 3 demandes par heure et par compte ; lien valable 1 heure, envoyé par la boîte Gmail de son organisation : la seule dont elle est
+ *   membre, ou celle dont elle est propriétaire. Jamais par la boîte d'une autre organisation de restaurant (qui lirait le lien dans
+ *   ses « Envoyés »).
+ * - Seule exception : un restaurant inscrit en ligne (`created_via = 'inscription'`) qui n'a pas encore sa propre boîte Gmail reçoit
+ *   le lien par la boîte de la plateforme, UNIQUEMENT si cette boîte appartient à une organisation de test (`is_test`, la société
+ *   qui exploite ALTAIR : ses administrateurs sont déjà les administrateurs de la plateforme). Seulement pour le compte qui a fait
+ *   l'inscription et confirmé son adresse par le lien reçu (jamais un compte créé par le restaurant), sans nom dans l'e-mail,
+ *   au plus PLATFORM_RESET_MAX_PER_HOUR envois par heure dans cette boîte. Le lien n'est jamais lisible par l'organisation de test :
+ *   le texte de l'e-mail est effacé de la file dès l'envoi ou l'échec définitif (au plus tard 2 heures après), et Équipe › E-mails
+ *   ne montre que le destinataire et l'objet ; Gmail en garde toutefois une copie dans « Envoyés » de cette boîte (K-090, ADR-071).
  * - Lien donné par l'administrateur depuis Administration › Membres (valable 24 heures), quand l'e-mail n'est pas configuré.
  * Le nouveau mot de passe ferme toutes les sessions ; on se reconnecte ensuite (double authentification comprise). Aucune connexion automatique.
  */
@@ -11,12 +20,15 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { passwordResetMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy } from "./auth";
-import { activeMailConfig, enqueueMail } from "./mail";
+import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "./mail";
+import { platformMail } from "./platform-settings";
 
 export class ResetError extends Error {}
 export const RESET_EMAIL_MINUTES = 60;
 export const RESET_ADMIN_HOURS = 24;
 export const RESET_MAX_PER_HOUR = 3;
+/** Limite globale des liens envoyés par la boîte de la plateforme (protège cette boîte contre l'envoi en masse). */
+export const PLATFORM_RESET_MAX_PER_HOUR = 30;
 type Meta = { ip: string | null; userAgent: string | null };
 
 /**
@@ -27,6 +39,51 @@ export async function hasMembershipOutside(dbx: DB, userId: string, organization
   const [r] = await dbx.select({ id: schema.memberships.id }).from(schema.memberships)
     .where(and(eq(schema.memberships.userId, userId), ne(schema.memberships.organizationId, organizationId))).limit(1);
   return !!r;
+}
+
+export const FOREIGN_EMAIL = "Cette adresse e-mail est déjà utilisée par un compte ALTAIR d'une autre organisation. Un compte n'est jamais partagé entre deux organisations : utilisez une autre adresse e-mail pour cette personne.";
+
+/**
+ * Inscription en ligne jamais confirmée (adresse jamais prouvée, aucune connexion) : elle ne bloque pas une organisation qui
+ * invite cette adresse. L'inscription est effacée comme après 7 jours (organisation vide renommée, liens annulés, mot de passe
+ * remplacé), puis l'organisation reprend le compte ; la personne choisit son mot de passe avec le lien d'invitation.
+ * Ne touche à rien si le compte a d'autres accès que cette inscription (organisation avec un seul membre, créée par inscription).
+ * Renvoie true si l'inscription a été libérée.
+ */
+async function releasePendingSignup(dbx: DB, user: { id: string; lastLoginAt: Date | null; emailVerificationPending?: boolean }, organizationId: string) {
+  if (!user.emailVerificationPending || user.lastLoginAt) return false;
+  const outside = await dbx.select({ membershipId: schema.memberships.id, orgId: schema.organizations.id, role: schema.memberships.role, createdVia: schema.organizations.createdVia,
+    members: sql<number>`(select count(*)::int from ${schema.memberships} m2 where m2.organization_id = ${schema.organizations.id})` })
+    .from(schema.memberships).innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+    .where(and(eq(schema.memberships.userId, user.id), ne(schema.memberships.organizationId, organizationId)));
+  if (!outside.length || !outside.every((o) => o.role === "owner" && o.createdVia === "inscription" && o.members === 1)) return false;
+  const now = new Date();
+  for (const o of outside) {
+    await dbx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
+    await dbx.update(schema.organizations).set({ name: "Inscription non confirmée (effacée)" }).where(eq(schema.organizations.id, o.orgId));
+    await writeAudit(dbx, { organizationId: o.orgId, userId: null, action: "auth.signup_released", entityType: "user", entityId: user.id,
+      after: { reason: "adresse invitée par une autre organisation avant toute confirmation", by: organizationId } });
+  }
+  await dbx.update(schema.accountInvites).set({ usedAt: now }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+  await dbx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+  // Le mot de passe choisi dans le formulaire n'est jamais repris : la personne en choisira un avec le lien d'invitation, qui prouve l'adresse.
+  await dbx.update(schema.users).set({ passwordHash: `effacé:${randomBytes(16).toString("hex")}`, emailVerificationPending: false, createdByOrganizationId: null, failedLoginCount: 0, lockedUntil: null })
+    .where(eq(schema.users.id, user.id));
+  return true;
+}
+
+/**
+ * Un compte existant ne rejoint une organisation que s'il lui appartient : créé par elle, ou jamais utilisé (aucun mot de passe
+ * choisi, aucune connexion). Jamais s'il a accès à une autre organisation : celle qui l'a créé a pu choisir son mot de passe,
+ * et la personne n'a rien accepté. Exception : une inscription en ligne jamais confirmée est libérée (releasePendingSignup).
+ * Renvoie true quand l'organisation « reprend » un compte jamais utilisé. À appeler dans une transaction (le compte est verrouillé).
+ */
+export async function assertAttachable(dbx: DB, user: { id: string; lastLoginAt: Date | null; passwordChangedAt: Date | null; createdByOrganizationId: string | null; emailVerificationPending?: boolean }, organizationId: string, makeError: (m: string) => Error) {
+  if (await releasePendingSignup(dbx, user, organizationId)) return true;
+  if (await hasMembershipOutside(dbx, user.id, organizationId)) throw makeError(FOREIGN_EMAIL);
+  if (user.createdByOrganizationId === organizationId) return false;
+  if (user.lastLoginAt || user.passwordChangedAt) throw makeError(FOREIGN_EMAIL);
+  return true;
 }
 
 /**
@@ -55,19 +112,54 @@ export async function requestPasswordReset(email: string, meta: Meta, dbx: DB = 
   const [recent] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.accountInvites)
     .where(and(eq(schema.accountInvites.userId, user.id), eq(schema.accountInvites.purpose, "reset"), gt(schema.accountInvites.createdAt, new Date(Date.now() - 3_600_000))));
   if ((recent?.n ?? 0) >= RESET_MAX_PER_HOUR) return { ok: true, sent: false };
-  const orgs = await dbx.select({ organizationId: schema.memberships.organizationId }).from(schema.memberships).where(eq(schema.memberships.userId, user.id)).orderBy(asc(schema.memberships.createdAt));
-  for (const { organizationId } of orgs) {
-    const cfg = await activeMailConfig(organizationId, dbx);
-    if (!cfg) continue;
+  const orgs = await dbx.select({ organizationId: schema.memberships.organizationId, role: schema.memberships.role }).from(schema.memberships).where(eq(schema.memberships.userId, user.id)).orderBy(asc(schema.memberships.createdAt), asc(schema.memberships.id));
+  // Une seule boîte possible : celle de sa seule organisation, sinon celle d'une organisation dont la personne est propriétaire.
+  // Sinon rien n'est envoyé (la personne demande un lien à son administrateur).
+  const home = orgs.length === 1 ? orgs[0] : orgs.find((o) => o.role === "owner");
+  if (home) {
+    const { organizationId } = home;
+    // Boîte de son organisation ; à défaut, pour un restaurant inscrit en ligne, la boîte de la plateforme si elle appartient à
+    // l'exploitant (organisation de test). Jamais la boîte d'un autre restaurant, qui pourrait lire le lien dans ses « Envoyés ».
+    const own = await activeMailConfig(organizationId, dbx);
+    const box: { organizationId: string; cfg: MailConfig; kind: string; via: "organisation" | "plateforme" } | null = own
+      ? { organizationId, cfg: own, kind: "invitation", via: "organisation" }
+      : await platformResetMailbox(dbx, organizationId, user);
+    if (!box) return { ok: true, sent: false };
     const sent = await dbx.transaction(async (tx) => {
       const { token, expiresAt } = await createResetToken(tx as unknown as DB, organizationId, user.id, user.id, RESET_EMAIL_MINUTES * 60_000);
-      const ok = await enqueueMail(tx, organizationId, { kind: "invitation", to: user.email, ...passwordResetMail({ name: user.displayName, link: `${cfg.appUrl}/reinitialiser#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
-      await writeAudit(tx, { organizationId, userId: user.id, action: "auth.reset_request", entityType: "user", entityId: user.id, ip: meta.ip, after: { emailed: ok } });
+      const sender = box.via === "plateforme" ? "L'équipe ALTAIR" : box.cfg.senderName;
+      const ok = await enqueueMail(tx, box.organizationId, { kind: box.kind, to: user.email, ...passwordResetMail({ name: box.via === "plateforme" ? undefined : user.displayName, link: `${box.cfg.appUrl}/reinitialiser#jeton=${token}`, expiresAt, sender }) }, box.cfg);
+      await writeAudit(tx, { organizationId, userId: user.id, action: "auth.reset_request", entityType: "user", entityId: user.id, ip: meta.ip,
+        after: { emailed: ok, ...(box.via === "plateforme" ? { via: "plateforme", mailOrganizationId: box.organizationId } : {}) } });
       return ok;
     });
-    return { ok: true, sent, organizationId };
+    return { ok: true, sent, organizationId: box.organizationId };
   }
   return { ok: true, sent: false };
+}
+
+/**
+ * Boîte de la plateforme pour le lien de nouveau mot de passe d'un restaurant inscrit en ligne sans Gmail à lui, ou null.
+ * Conditions : organisation créée par l'inscription publique (ni démonstration, ni suspendue), compte qui a lui-même fait cette
+ * inscription et confirmé son adresse avec le lien reçu par e-mail (journal `auth.email_verified`), boîte de la plateforme
+ * connectée ET appartenant à une organisation de test (l'exploitant), limite horaire non atteinte. Un compte créé par le restaurant
+ * (Administration › Membres, accès salarié) n'est jamais couvert : son adresse et son nom sont choisis par le restaurant, qui
+ * pourrait sinon faire écrire la boîte d'ALTAIR à n'importe qui. L'e-mail ne contient pas le nom du compte (« Bonjour, »).
+ */
+async function platformResetMailbox(dbx: DB, organizationId: string, user: { id: string; emailVerificationPending: boolean; createdByOrganizationId: string | null }) {
+  if (user.emailVerificationPending || user.createdByOrganizationId !== organizationId) return null;
+  const [proof] = await dbx.select({ id: schema.auditLog.id }).from(schema.auditLog)
+    .where(and(eq(schema.auditLog.action, "auth.email_verified"), eq(schema.auditLog.entityId, user.id), eq(schema.auditLog.organizationId, organizationId))).limit(1);
+  if (!proof) return null;
+  const [org] = await dbx.select({ createdVia: schema.organizations.createdVia, isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
+    .from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+  if (!org || org.createdVia !== "inscription" || org.isDemo || org.suspendedAt) return null;
+  const mail = await platformMail(dbx);
+  if (!mail || !mail.isTest || mail.organizationId === organizationId) return null;
+  const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.emailOutbox)
+    .where(and(eq(schema.emailOutbox.organizationId, mail.organizationId), eq(schema.emailOutbox.kind, PLATFORM_RESET_KIND), gt(schema.emailOutbox.createdAt, new Date(Date.now() - 3_600_000))));
+  if ((r?.n ?? 0) >= PLATFORM_RESET_MAX_PER_HOUR) return null;
+  return { organizationId: mail.organizationId, cfg: mail.cfg, kind: PLATFORM_RESET_KIND, via: "plateforme" as const };
 }
 
 async function loadReset(token: string, dbx: DB) {

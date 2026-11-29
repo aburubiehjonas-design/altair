@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PennylaneError, disconnectPennylane, savePennylaneToken, syncPennylane, testPennylane, type KindSync } from "@/lib/services/pennylane";
@@ -45,5 +46,10 @@ export async function testAction(_p: FormState, f: FormData): Promise<FormState>
 
 export async function disconnectAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("connect.manage");
-  try { await disconnectPennylane(s.ctx, str(f, "establishmentId"), str(f, "erase") === "1"); refresh(); return { status: "success", message: "Pennylane déconnecté, jeton effacé." }; } catch (e) { return fail(e); }
+  const establishmentId = str(f, "establishmentId");
+  let deleted: number;
+  try { deleted = (await disconnectPennylane(s.ctx, establishmentId)).recordsDeleted; } catch (e) { return fail(e); }
+  refresh();
+  // Le formulaire de déconnexion disparaît une fois Pennylane déconnecté : le message est affiché par la page.
+  redirect(`/banque/pennylane?e=${encodeURIComponent(establishmentId)}&efface=${deleted}`);
 }

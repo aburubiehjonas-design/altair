@@ -59,9 +59,17 @@ export async function createEstablishment(ctx: AccessContext, input: z.input<typ
   const [company] = await dbx.select().from(schema.companies)
     .where(and(eq(schema.companies.id, data.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
   if (!company) throw new Error("Société introuvable dans cette organisation");
-  const [e] = await dbx.insert(schema.establishments).values({ ...data, organizationId: ctx.organizationId }).returning();
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.create", entityType: "establishment", entityId: e!.id, after: e });
-  return e!;
+  return dbx.transaction(async (tx) => {
+    const [e] = await tx.insert(schema.establishments).values({ ...data, organizationId: ctx.organizationId }).returning();
+    // Un compte limité à certains établissements voit aussitôt celui qu'il vient de créer.
+    if (ctx.establishmentIds !== null) {
+      const [m] = await tx.select({ id: schema.memberships.id }).from(schema.memberships)
+        .where(and(eq(schema.memberships.userId, ctx.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
+      if (m) await tx.insert(schema.membershipEstablishments).values({ membershipId: m.id, establishmentId: e!.id }).onConflictDoNothing();
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.create", entityType: "establishment", entityId: e!.id, after: e });
+    return e!;
+  });
 }
 
 export const holdingSchema = z.object({

@@ -18,10 +18,27 @@ export function memberInvitationMail(o: { name: string; organization: string; ro
   };
 }
 
-export function passwordResetMail(o: { name: string; link: string; expiresAt: Date; sender: string }) {
+/** Sans `name` (envoi par la boîte de la plateforme) : « Bonjour, » seulement, aucun texte choisi par un restaurant. */
+export function passwordResetMail(o: { name?: string; link: string; expiresAt: Date; sender: string }) {
   return {
     subject: "ALTAIR : choisir un nouveau mot de passe",
-    text: `Bonjour ${o.name},\n\nUne demande de nouveau mot de passe a été faite pour votre compte ALTAIR.\n\nChoisissez-le avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste valable.${sign(o.sender)}`,
+    text: `Bonjour${o.name ? ` ${o.name}` : ""},\n\nUne demande de nouveau mot de passe a été faite pour votre compte ALTAIR.\n\nChoisissez-le avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste valable.${sign(o.sender)}`,
+  };
+}
+
+/** Aucun texte saisi par le visiteur (nom, société) : le formulaire public ne doit pas permettre d'écrire à un inconnu. */
+export function signupVerifyMail(o: { link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: "ALTAIR : confirmez votre adresse e-mail",
+    text: `Bonjour,\n\nUn compte ALTAIR (logiciel de gestion de restaurant) vient d'être demandé avec cette adresse e-mail.\n\nSi c'est vous, confirmez votre adresse avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois). Il vous sera demandé le mot de passe choisi à l'inscription :\n${o.link}\n\nSi vous n'avez pas demandé cette inscription, ignorez ce message : le compte ne pourra pas être utilisé et sera effacé sous 7 jours. Ne donnez jamais ce lien à quelqu'un d'autre.${sign(o.sender)}`,
+  };
+}
+
+/** Aucun nom : le nom d'un compte peut être choisi par un restaurant (invitation), jamais repris dans un e-mail de la plateforme. */
+export function signupExistingMail(o: { loginLink: string; forgotLink: string; sender: string }) {
+  return {
+    subject: "ALTAIR : tentative d'inscription avec votre adresse",
+    text: `Bonjour,\n\nQuelqu'un vient d'essayer de créer un nouveau compte ALTAIR avec votre adresse e-mail. Votre adresse a déjà un compte : aucun nouveau compte n'a été créé et rien n'a changé sur le vôtre.\n\nSi c'était vous, connectez-vous ici :\n${o.loginLink}\n\nMot de passe oublié ? Choisissez-en un nouveau ici :\n${o.forgotLink}\n\nSi ce n'était pas vous, ignorez cet e-mail.${sign(o.sender)}`,
   };
 }
 

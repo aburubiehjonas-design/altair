@@ -1,5 +1,28 @@
 # Journal des modifications
 
+## [0.78.0] — 29/11/2026 — Inscription des restaurants
+### Ajouté
+- **Inscription publique** (`/inscription`, lien depuis la connexion) : société, premier établissement et compte du propriétaire créés ensemble.
+  - Confirmation de l'adresse par un lien e-mail et le mot de passe choisi.
+  - Protections contre les abus : limites par adresse IP et par e-mail, champ piège, temps minimal de saisie, plafond d'e-mails par heure, réponses identiques que l'adresse existe ou non.
+  - Liste « Bien démarrer » calculée sur les vraies données.
+  - CGU et politique de confidentialité en projet, à faire valider par un professionnel.
+- **Société TEST et console du site** (`/plateforme`, réservée à l'administrateur de la plateforme) :
+  - La société d'origine devient « TEST » (migration 0058, seulement s'il n'existe qu'une société hors démonstration) et son propriétaire administre le site.
+  - Liste des sociétés (métadonnées seulement, aucune donnée métier), ouverture ou fermeture des inscriptions, suspension et réactivation d'une société, choix de la boîte d'envoi de la plateforme.
+- **Plusieurs établissements par compte** : un restaurant inscrit peut en ajouter. Un membre limité voit l'établissement qu'il crée.
+- **Suppression d'un établissement** : propriétaire seulement, nom à retaper, jamais le dernier. Liste de ce qui sera effacé et liens pour exporter d'abord. Fichiers supprimés, trace gardée au journal.
+- **Déconnexion de Pennylane** : le jeton et toutes les données lues depuis Pennylane sont effacés.
+### Sécurité
+- **Isolation entre restaurants revue avant l'ouverture** (`tests/integration/tenant-isolation.test.ts`) :
+  - Un compte n'est plus partagé entre deux sociétés (`users.created_by_organization_id`, `assertAttachable`).
+  - Un lien de mot de passe ne passe jamais par la boîte Gmail d'une autre société.
+  - Une société suspendue ne peut plus se connecter ni envoyer d'e-mails.
+- **Mot de passe oublié** pour un restaurant inscrit sans Gmail : le lien passe par la boîte de la plateforme (société TEST). Il est réservé au compte qui a fait et confirmé l'inscription, et masqué dans la file d'envoi après l'envoi.
+### Documentation
+- `ALTAIR_PROGRESS.md` : état des lieux complet du cahier des charges (434 points), à mettre à jour à chaque version.
+- KNOWN_ISSUES K-089 à K-092, DECISIONS ADR-070 et ADR-071.
+
 ## [0.77.0] — 29/11/2026 — L'assistant lit les stocks, le planning et les achats
 ### Ajouté
 - **Assistant** : trois nouveaux outils en lecture seule, avec les mêmes droits que les écrans :
