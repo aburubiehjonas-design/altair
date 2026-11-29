@@ -150,7 +150,7 @@ export async function onlineSettingsAction(_p: FormState, f: FormData): Promise<
   const enabled = str(f, "enabled") === "1";
   try {
     await saveOnlineSettings(s.ctx, { establishmentId: str(f, "establishmentId"), enabled, maxCovers: str(f, "maxCovers"), autoConfirm: str(f, "autoConfirm") === "1",
-      leadMinutes: String(Number(str(f, "leadHours") || "0") * 60), days: str(f, "days"), message: str(f, "message") }, { newLink: str(f, "newLink") === "1" });
+      leadMinutes: String(Number(str(f, "leadHours") || "0") * 60), days: str(f, "days"), message: str(f, "message"), groups: str(f, "groups") === "1" }, { newLink: str(f, "newLink") === "1" });
   } catch (e) { return fail(e); }
   revalidatePath("/reservations", "layout");
   return { status: "success", message: enabled ? "Réservation en ligne ouverte." : "Réservation en ligne fermée." };

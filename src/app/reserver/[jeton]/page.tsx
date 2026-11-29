@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { publicBookingPage } from "@/lib/services/online-booking";
 import { PublicBooking } from "./booking";
@@ -24,6 +25,7 @@ export default async function ReservePage({ params }: { params: Promise<{ jeton:
               {info.message && <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">{info.message}</p>}
             </div>
             <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><PublicBooking token={jeton} info={info} /></div>
+            {info.groups && <p className="mt-4 text-center text-sm">Groupe, privatisation ou séminaire ? <Link href={`/reserver/${jeton}/groupe`} className="text-accent underline" data-group-link>Faites une demande</Link></p>}
           </>
         )}
         <p className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>

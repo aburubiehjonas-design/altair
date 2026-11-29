@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.60.0] — 29/11/2026 — Demandes de groupe en ligne
+### Ajouté
+- **Formulaire public de demande de groupe, privatisation, séminaire, fête ou traiteur** (`/reserver/<jeton>/groupe`), proposé depuis la page de réservation en ligne quand la case « Accepter aussi les demandes de groupe et de privatisation » est cochée (Réservations › Horaires). Type d'événement, date souhaitée, nombre de personnes, contact (téléphone ou e-mail), société et message.
+- La demande arrive dans **Commercial** à l'étape « Nouveau », source « Site internet », avec une relance le jour même ; l'équipe commerciale est prévenue dans la cloche et le client reçoit un accusé de réception si la boîte Gmail est configurée. Rien n'est réservé ni chiffré automatiquement.
+- Mêmes garde-fous que la réservation en ligne (champ piège, 5 demandes par heure et par connexion, lien renouvelable) ; fermé si le compte qui a ouvert la page n'a plus le droit de gérer les devis.
+- Migration `0047_online_groups`.
+### Documentation
+- K-082 : formulaire public disponible ; la demande n'est toujours pas créée depuis un e-mail reçu.
+### Tests
+- Intégration (option fermée par défaut, demande créée dans Commercial, cloche, garde-fous) et e2e (demande depuis un téléphone, visible dans Commercial).
+
 ## [0.59.0] — 29/11/2026 — Réservation en ligne
 ### Ajouté
 - **Réservation en ligne par les clients** : dans Réservations › Horaires, une carte « Réservation en ligne » active un lien public personnel (`/reserver/…`) avec son QR code, à mettre sur le site, Google ou les réseaux. Le client choisit le jour, le nombre de couverts et un créneau réellement libre (services ouverts, capacité, délai minimal et horizon réglables), puis laisse ses coordonnées.

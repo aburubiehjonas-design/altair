@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.60.0",
+    date: "2026-11-29",
+    title: "Demandes de groupe en ligne",
+    highlights: [
+      { text: "Vos clients peuvent demander un repas de groupe, une privatisation ou un séminaire depuis votre page de réservation en ligne. La demande arrive dans Commercial, prête à être rappelée. Cochez l'option dans Réservations › Horaires.", href: "/commercial" },
+    ],
+  },
+  {
     version: "0.59.0",
     date: "2026-11-29",
     title: "Vos clients réservent en ligne",

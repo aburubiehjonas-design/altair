@@ -11,7 +11,9 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
-import { reservationRequestedMail } from "@/lib/mail/messages";
+import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
+import { eventKindLabel } from "@/lib/quotes/rules";
+import { createLead } from "./commercial";
 import { todayParis } from "@/lib/web/scope";
 import { ReservationError, availability, createReservation } from "./reservations";
 import { activeMailConfig, enqueueMail } from "./mail";
@@ -31,6 +33,7 @@ export const onlineSettingsSchema = z.object({
   leadMinutes: z.coerce.number().int().min(0, "Délai : 0 à 48 h").max(2880, "Délai : 0 à 48 h"),
   days: z.coerce.number().int().min(1, "Horizon : 1 à 365 jours").max(365, "Horizon : 1 à 365 jours"),
   message: z.string().trim().max(400).optional().nullable().transform((v) => v || null),
+  groups: z.boolean().optional().default(false),
 });
 
 export async function getOnlineSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -38,7 +41,7 @@ export async function getOnlineSettings(ctx: AccessContext, establishmentId: str
   await requireEstablishment(ctx, establishmentId, dbx);
   const [r] = await dbx.select().from(schema.reservationSettings).where(and(eq(schema.reservationSettings.establishmentId, establishmentId), eq(schema.reservationSettings.organizationId, ctx.organizationId)));
   return { enabled: r?.onlineEnabled ?? false, token: r?.onlineToken ?? null, maxCovers: r?.onlineMaxCovers ?? 8, autoConfirm: r?.onlineAutoConfirm ?? false,
-    leadMinutes: r?.onlineLeadMinutes ?? 120, days: r?.onlineDays ?? 60, message: r?.onlineMessage ?? null };
+    leadMinutes: r?.onlineLeadMinutes ?? 120, days: r?.onlineDays ?? 60, message: r?.onlineMessage ?? null, groups: r?.onlineGroups ?? false };
 }
 
 /** Enregistre les réglages ; à la première ouverture, crée le jeton de la page publique. `newLink` coupe l'ancien lien. */
@@ -51,12 +54,12 @@ export async function saveOnlineSettings(ctx: AccessContext, input: z.input<type
     const [cur] = await tx.select().from(t).where(and(eq(t.establishmentId, d.establishmentId), eq(t.organizationId, ctx.organizationId)));
     const token = !cur?.onlineToken || opts.newLink ? randomBytes(18).toString("base64url") : cur.onlineToken;
     const values = { onlineEnabled: d.enabled, onlineToken: token, onlineBy: d.enabled ? ctx.userId : cur?.onlineBy ?? ctx.userId, onlineMaxCovers: d.maxCovers, onlineAutoConfirm: d.autoConfirm,
-      onlineLeadMinutes: d.leadMinutes, onlineDays: d.days, onlineMessage: d.message, updatedAt: new Date() };
+      onlineLeadMinutes: d.leadMinutes, onlineDays: d.days, onlineMessage: d.message, onlineGroups: d.groups, updatedAt: new Date() };
     const [row] = await tx.insert(t).values({ establishmentId: d.establishmentId, organizationId: ctx.organizationId, ...values })
       .onConflictDoUpdate({ target: t.establishmentId, set: values, where: eq(t.organizationId, ctx.organizationId) }).returning();
     if (!row) throw new ReservationError("Établissement introuvable.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.online_settings", entityType: "establishment", entityId: d.establishmentId,
-      after: { enabled: d.enabled, maxCovers: d.maxCovers, autoConfirm: d.autoConfirm, leadMinutes: d.leadMinutes, days: d.days, newLink: !!opts.newLink || !cur?.onlineToken } });
+      after: { enabled: d.enabled, maxCovers: d.maxCovers, autoConfirm: d.autoConfirm, leadMinutes: d.leadMinutes, days: d.days, groups: d.groups, newLink: !!opts.newLink || !cur?.onlineToken } });
     return row;
   });
 }
@@ -81,7 +84,8 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
   if (!p) return null;
   const today = todayParis(now);
   const address = [p.e.addressLine, [p.e.postalCode, p.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm };
+  return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm,
+    groups: p.s.onlineGroups && hasPermission(p.ctx.role, "quotes.manage") };
 }
 
 /** Heures proposées au public : créneau ouvert, places suffisantes, une table (ou des tables à rapprocher) libre si un plan existe, délai respecté. */
@@ -124,11 +128,7 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   if (!p) throw new PublicBookingError("La réservation en ligne n'est pas disponible. Appelez le restaurant.");
   const d = publicBookingSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
-  if (meta.ip) {
-    const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
-      .where(and(eq(schema.authThrottle.ip, meta.ip), eq(schema.authThrottle.kind, "booking"), gt(schema.authThrottle.createdAt, new Date(Date.now() - ONLINE_IP_WINDOW_MINUTES * 60_000))));
-    if ((r?.n ?? 0) >= ONLINE_IP_LIMIT) throw new PublicBookingError("Trop de demandes depuis cette connexion. Appelez le restaurant.");
-  }
+  await throttle(meta, dbx);
   if (d.covers > p.s.onlineMaxCovers) throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
   const times = await openTimes(p, d.day, d.covers, now, dbx);
   if (!times.some((t) => t.time === d.time)) throw new PublicBookingError("Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.");
@@ -144,10 +144,7 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
     if (cfg) await enqueueMail(dbx, p.s.organizationId, { kind: "reservation_demande", to: d.email, ...reservationRequestedMail({ name: reservation.name, restaurant: p.e.name, day: d.day, time: d.time, covers: d.covers, sender: cfg.senderName }) }, cfg);
   }
   // Prévenir dans la cloche les personnes qui gèrent les réservations de cet établissement.
-  const members = await dbx.select({ userId: schema.memberships.userId, role: schema.memberships.role, all: schema.memberships.allEstablishments, id: schema.memberships.id })
-    .from(schema.memberships).where(eq(schema.memberships.organizationId, p.s.organizationId));
-  const scoped = await dbx.select({ membershipId: schema.membershipEstablishments.membershipId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.establishmentId, p.e.id));
-  const ids = members.filter((m) => hasPermission(m.role, "reservations.manage") && (m.all || scoped.some((s) => s.membershipId === m.id))).map((m) => m.userId);
+  const ids = await managersOf(p.s.organizationId, p.e.id, "reservations.manage", dbx);
   const frDay = d.day.split("-").reverse().join("/");
   await notify(dbx, p.s.organizationId, ids, { kind: "reservation_en_ligne", title: `Réservation en ligne${status === "en_attente" ? " à confirmer" : ""} : ${reservation.name}, ${d.covers} pers.`,
     body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`, href: `/reservations?e=${p.e.id}&d=${d.day}` });
@@ -155,3 +152,72 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
 }
 
 
+
+/** Membres ayant `permission` sur cet établissement (destinataires de la cloche). */
+async function managersOf(organizationId: string, establishmentId: string, permission: "reservations.manage" | "quotes.manage", dbx: DB) {
+  const members = await dbx.select({ userId: schema.memberships.userId, role: schema.memberships.role, all: schema.memberships.allEstablishments, id: schema.memberships.id })
+    .from(schema.memberships).where(eq(schema.memberships.organizationId, organizationId));
+  const scoped = await dbx.select({ membershipId: schema.membershipEstablishments.membershipId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.establishmentId, establishmentId));
+  return members.filter((m) => hasPermission(m.role, permission) && (m.all || scoped.some((s) => s.membershipId === m.id))).map((m) => m.userId);
+}
+
+// ——— Demandes de groupe, privatisation, séminaire (vers le module Commercial) ———
+
+export const publicGroupSchema = z.object({
+  eventKind: z.enum(["privatisation", "groupe", "seminaire", "mariage", "traiteur", "autre"], { message: "Type d'événement" }),
+  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide").optional().nullable().or(z.literal("")).transform((v) => v || null),
+  guests: z.coerce.number({ message: "Nombre de personnes" }).int("Nombre de personnes invalide").min(1, "Nombre de personnes invalide").max(5000, "Nombre de personnes invalide"),
+  contactName: z.string().trim().min(2, "Votre nom").max(120),
+  company: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
+  phone: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
+  email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+  message: z.string().trim().max(2000).optional().nullable().transform((v) => v || null),
+  website: z.string().optional().nullable(),
+}).refine((v) => v.phone || v.email, { message: "Indiquez un téléphone ou un e-mail pour que le restaurant vous réponde", path: ["phone"] });
+
+/** Ouverte si la page en ligne l'est, que l'établissement accepte les groupes et que le compte qui l'a ouverte peut gérer le commercial. */
+async function loadGroups(token: string, dbx: DB) {
+  const p = await loadPublic(token, dbx);
+  if (!p || !p.s.onlineGroups || !hasPermission(p.ctx.role, "quotes.manage")) return null;
+  return p;
+}
+
+export async function publicGroupPage(token: string, now = new Date(), dbx: DB = defaultDb) {
+  const p = await loadGroups(token, dbx);
+  if (!p) return null;
+  const today = todayParis(now);
+  return { restaurant: p.e.name, firstDay: today, lastDay: addDays(today, 730), message: p.s.onlineMessage };
+}
+
+async function throttle(meta: Meta, dbx: DB) {
+  if (!meta.ip) return;
+  const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, meta.ip), eq(schema.authThrottle.kind, "booking"), gt(schema.authThrottle.createdAt, new Date(Date.now() - ONLINE_IP_WINDOW_MINUTES * 60_000))));
+  if ((r?.n ?? 0) >= ONLINE_IP_LIMIT) throw new PublicBookingError("Trop de demandes depuis cette connexion. Appelez le restaurant.");
+}
+
+/** Crée la demande dans Commercial (étape « Nouveau », source « Site internet », relance aujourd'hui) et prévient l'équipe. */
+export async function publicGroupRequest(token: string, input: z.input<typeof publicGroupSchema>, meta: Meta, now = new Date(), dbx: DB = defaultDb) {
+  const p = await loadGroups(token, dbx);
+  if (!p) throw new PublicBookingError("Les demandes en ligne ne sont pas disponibles. Appelez le restaurant.");
+  const d = publicGroupSchema.parse(input);
+  if (d.website) throw new PublicBookingError("Demande refusée.");
+  await throttle(meta, dbx);
+  const today = todayParis(now);
+  if (d.eventDate && (d.eventDate < today || d.eventDate > addDays(today, 730))) throw new PublicBookingError("Choisissez une date à venir (jusqu'à deux ans).");
+  const kind = eventKindLabel(d.eventKind);
+  const lead = await createLead(p.ctx, {
+    establishmentId: p.e.id, title: `${kind} : ${d.guests} pers.${d.company ? ` (${d.company})` : ""}`, eventKind: d.eventKind, eventDate: d.eventDate, guests: d.guests,
+    contactName: d.contactName, company: d.company, email: d.email, phone: d.phone, source: "site", nextActionOn: today, nextAction: "Répondre à la demande en ligne",
+    notes: d.message ? `Message du client (demande en ligne) :\n${d.message}` : "Demande en ligne, sans message.",
+  }, dbx);
+  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
+  if (d.email) {
+    const cfg = await activeMailConfig(p.s.organizationId, dbx);
+    if (cfg) await enqueueMail(dbx, p.s.organizationId, { kind: "groupe_demande", to: d.email, ...groupRequestedMail({ name: d.contactName, restaurant: p.e.name, kind, guests: d.guests, day: d.eventDate, sender: cfg.senderName }) }, cfg);
+  }
+  const ids = await managersOf(p.s.organizationId, p.e.id, "quotes.manage", dbx);
+  await notify(dbx, p.s.organizationId, ids, { kind: "groupe_en_ligne", title: `Demande en ligne : ${kind.toLowerCase()}, ${d.guests} pers.`,
+    body: `${d.contactName}${d.company ? ` · ${d.company}` : ""}${d.eventDate ? ` · ${d.eventDate.split("-").reverse().join("/")}` : ""} · ${p.e.name}`, href: `/commercial/${lead.id}` });
+  return { leadId: lead.id, organizationId: p.s.organizationId };
+}

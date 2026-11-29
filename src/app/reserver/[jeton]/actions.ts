@@ -1,7 +1,8 @@
 "use server";
 import { ZodError } from "zod";
 import { requestMeta } from "@/lib/auth/session";
-import { PublicBookingError, publicBook, publicTimes } from "@/lib/services/online-booking";
+import { PublicBookingError, publicBook, publicGroupRequest, publicTimes } from "@/lib/services/online-booking";
+import { LeadError } from "@/lib/services/commercial";
 import { ReservationError } from "@/lib/services/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
@@ -21,6 +22,23 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
     if (e instanceof PublicBookingError || e instanceof ReservationError) return { status: "error", message: e.message };
     console.error("[réservation en ligne]", e);
+    return { status: "error", message: "Erreur technique : réessayez ou appelez le restaurant." };
+  }
+}
+
+export type GroupState = { status: "idle" | "done" | "error"; message: string | null };
+
+export async function groupAction(_p: GroupState, f: FormData): Promise<GroupState> {
+  const s = (k: string) => String(f.get(k) ?? "");
+  try {
+    const r = await publicGroupRequest(s("token"), { eventKind: s("eventKind") as "groupe", eventDate: s("eventDate"), guests: s("guests"), contactName: s("contactName"), company: s("company"),
+      phone: s("phone"), email: s("email"), message: s("message"), website: s("website") }, await requestMeta());
+    deliverAfterResponse(r.organizationId);
+    return { status: "done", message: null };
+  } catch (e) {
+    if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+    if (e instanceof PublicBookingError || e instanceof LeadError) return { status: "error", message: e.message };
+    console.error("[demande de groupe en ligne]", e);
     return { status: "error", message: "Erreur technique : réessayez ou appelez le restaurant." };
   }
 }
