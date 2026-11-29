@@ -6,6 +6,8 @@ import { db, schema } from "@/lib/db/client";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CompanyForm, EstablishmentForm, HoldingForm } from "./forms";
+import { listMembers } from "@/lib/services/members";
+import { MembersCard } from "./members";
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -14,10 +16,7 @@ export default async function AdminPage() {
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx.role, "structure.manage");
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
-  const members = hasPermission(s.ctx.role, "members.manage")
-    ? await db.select({ name: schema.users.displayName, email: schema.users.email, role: schema.memberships.role, all: schema.memberships.allEstablishments })
-        .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId)).where(eq(schema.memberships.organizationId, s.ctx.organizationId))
-    : null;
+  const members = hasPermission(s.ctx.role, "members.manage") ? await listMembers(s.ctx) : null;
   const audit = hasPermission(s.ctx.role, "audit.view")
     ? await db.select({ a: schema.auditLog, who: schema.users.displayName }).from(schema.auditLog).leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId))
         .where(eq(schema.auditLog.organizationId, s.ctx.organizationId)).orderBy(desc(schema.auditLog.createdAt)).limit(30)
@@ -63,11 +62,9 @@ export default async function AdminPage() {
           </>
         )}
         {members && (
-          <Card>
-            <CardTitle hint="L'invitation de membres sera ajoutée avec l'envoi d'e-mails (phase 6). En attendant : script scripts/create-admin.ts.">Membres</CardTitle>
-            <table className={tableClass}><thead><tr><th>Nom</th><th>Rôle</th><th>Périmètre</th></tr></thead>
-              <tbody>{members.map((m) => <tr key={m.email}><td>{m.name}<br /><span className="text-xs text-muted">{m.email}</span></td><td>{ROLE_LABEL[m.role as Role]}</td><td className="text-xs">{m.all ? "Tous les établissements" : "Restreint"}</td></tr>)}</tbody>
-            </table>
+          <Card className="xl:col-span-2" data-members>
+            <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">Membres ({members.length})</CardTitle>
+            <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} />
           </Card>
         )}
       </div>

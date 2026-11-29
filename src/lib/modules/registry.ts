@@ -55,7 +55,7 @@ export const MODULES: readonly ModuleDef[] = [
   { slug: "investissements", label: "Investissements", group: "Finance", icon: "TrendingUp", phase: 10, status: "partial", href: "/investissements", specSection: 36, summary: "Simulations de rachat (fonds, parts), de travaux ou d'ouverture : besoin de financement, apport, mensualité et tableau d'amortissement, EBE retraité, couverture de la dette, prix rapporté à l'EBE, emprunt possible, scénarios dégradés et variantes à comparer ; reprise automatique des chiffres d'un établissement à venir." },
   { slug: "groupe", label: "Groupe", group: "Pilotage", icon: "Network", phase: 1, status: "partial", href: "/administration", specSection: 37, summary: "Sociétés, participations, établissements ; consolidation en mode « tous les établissements »." },
   { slug: "integrations", label: "Intégrations", group: "Système", icon: "Plug", phase: 1, status: "partial", href: "/connect", specSection: 38, summary: "ALTAIR Connect : registre et état de chaque connecteur." },
-  { slug: "administration", label: "Administration", group: "Système", icon: "Settings", phase: 1, status: "partial", href: "/administration", specSection: 37, summary: "Structure multi-sociétés, membres et rôles, journal d'audit." },
+  { slug: "administration", label: "Administration", group: "Système", icon: "Settings", phase: 1, status: "partial", href: "/administration", specSection: 37, summary: "Structure multi-sociétés, invitation des membres avec rôle et établissements, modification et retrait des accès, journal d'audit." },
 ];
 
 export const MODULE_STATUS_LABEL: Record<ModuleStatus, string> = {

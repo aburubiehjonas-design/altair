@@ -11,6 +11,13 @@ export function invitationMail(o: { firstName: string; organization: string; lin
   };
 }
 
+export function memberInvitationMail(o: { name: string; organization: string; role: string; link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: `${o.organization} : votre accès à ALTAIR`,
+    text: `Bonjour ${o.name},\n\nVous avez été invité(e) dans ALTAIR, l'outil de gestion de ${o.organization}, avec le rôle « ${o.role} ».\n\nChoisissez votre mot de passe avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'attendiez pas cet e-mail, ignorez-le.${sign(o.sender)}`,
+  };
+}
+
 export interface PlanningLine { date: string; text: string }
 export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string }) {
   const days = o.lines.length ? o.lines.map((l) => `- ${frDate(l.date)} : ${l.text}`).join("\n") : "- Aucun shift cette semaine.";
