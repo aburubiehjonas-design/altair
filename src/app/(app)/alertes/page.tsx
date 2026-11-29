@@ -12,6 +12,7 @@ import { loadScope } from "../scope-data";
 export const metadata: Metadata = { title: "Alertes" };
 
 const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
+  { kind: "equipe", title: "Équipe", hint: "Contrat en cours payé sous le SMIC horaire brut (salariés majeurs ; apprentis et stagiaires non contrôlés)" },
   { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, check-lists et nettoyage du jour" },
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },
   { kind: "maintenance", title: "Maintenance", hint: "Pannes en cours et entretiens en retard" },

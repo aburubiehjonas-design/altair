@@ -119,9 +119,9 @@ async function main() {
   // Équipe fictive (aucune personne réelle).
   const staff = [
     { est: brasserie, team: "Cuisine", firstName: "Camille", birthName: "Exemple", position: "Chef de cuisine", kind: "cdi", level: "IV", hours: "39", rate: "16,50" },
-    { est: brasserie, team: "Cuisine", firstName: "Sacha", birthName: "Fictif", position: "Commis de cuisine", kind: "cdd", level: "I", hours: "35", rate: "12,10" },
+    { est: brasserie, team: "Cuisine", firstName: "Sacha", birthName: "Fictif", position: "Commis de cuisine", kind: "cdd", level: "I", hours: "35", rate: "12,40" },
     { est: brasserie, team: "Salle", firstName: "Alex", birthName: "Démo", position: "Chef de rang", kind: "cdi", level: "II", hours: "39", rate: "13,20" },
-    { est: brasserie, team: "Salle", firstName: "Noa", birthName: "Modèle", position: "Serveur", kind: "extra", level: "I", hours: "8", rate: "12,10" },
+    { est: brasserie, team: "Salle", firstName: "Noa", birthName: "Modèle", position: "Serveur", kind: "extra", level: "I", hours: "8", rate: "12,40" },
     { est: cafe, team: "Salle", firstName: "Lou", birthName: "Essai", position: "Barista", kind: "cdi", level: "II", hours: "24", rate: "12,60" },
   ] as const;
   const monday = mondayOf(today);

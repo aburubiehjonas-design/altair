@@ -3,13 +3,14 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { CDD_REASONS, CONTRACT_KINDS, contractChains, FIXED_TERM, HCR_LEVELS, HCR_STEPS, isActiveOn, mask, normalizeIban, normalizeNir, type ContractKind } from "@/lib/team/hr";
 import { writeAudit } from "./audit";
+import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment } from "./scope";
 
 export class TeamError extends Error {}
@@ -287,4 +288,24 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
       return { e: root.e, c: root.c, establishmentName: root.establishmentName, lastEndDate: last.c.endDate, lastPosition: last.c.position };
     })
     .sort((a, b) => a.c.startDate.localeCompare(b.c.startDate) || a.e.registryNumber - b.e.registryNumber);
+}
+
+/**
+ * Salariés actifs dont le contrat en cours est payé sous le SMIC horaire brut (aide, voir src/lib/team/minimum-wage.ts).
+ * Pour le centre d'alertes : nom, taux constaté et lien vers la fiche.
+ */
+export async function belowSmicEmployees(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!establishmentIds.length) return [];
+  const e = schema.employees, c = schema.employeeContracts;
+  const rows = await dbx.select({ id: e.id, firstName: e.firstName, lastName: e.lastName, birthName: e.birthName, birthDate: e.birthDate, c })
+    .from(c).innerJoin(e, eq(e.id, c.employeeId))
+    .where(and(eq(c.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds), isNull(e.archivedAt), lte(c.startDate, today), or(isNull(c.endDate), gte(c.endDate, today))))
+    .orderBy(asc(c.startDate));
+  const current = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) current.set(r.id, r); // le dernier commencé l'emporte
+  return [...current.values()].flatMap((r) => {
+    const below = belowSmic(r.c, r.birthDate, today);
+    return below ? [{ id: r.id, name: `${r.firstName} ${r.lastName || r.birthName}`.trim(), ...below }] : [];
+  });
 }

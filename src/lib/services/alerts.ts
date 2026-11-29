@@ -28,8 +28,9 @@ import { lateFeedbackCount } from "./feedback";
 import { lateNegativeReviews } from "./reputation";
 import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { RESPONSE_DAYS } from "@/lib/feedback/rules";
+import { belowSmicEmployees } from "./team";
 
-export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -142,6 +143,11 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       const margin = new D(100).minus(r.cost.foodCostPct);
       if (margin.lt(target)) out.push({ kind: "marge", severity: margin.lt(target.minus(10)) ? "danger" : "warning", title: `${r.recipe.name} : marge ${margin.toString().replace(".", ",")} %`, detail: `Objectif ${target.toString().replace(".", ",")} % · food cost ${r.cost.foodCostPct.toString().replace(".", ",")} %`, href: `/menus/${r.recipe.id}`, date: null });
     }
+  }
+  // Équipe : contrat en cours payé sous le SMIC horaire brut.
+  if (can("team.manage")) {
+    for (const x of await belowSmicEmployees(ctx, establishmentIds, today, dbx))
+      out.push({ kind: "equipe", severity: "danger", title: `${x.name} : taux horaire sous le SMIC`, detail: `${x.rate.replace(".", ",")} € brut de l'heure pour un SMIC à ${x.smic.replace(".", ",")} € : à vérifier avec l'expert-comptable.`, href: `/equipe/${x.id}?onglet=contrats`, date: null });
   }
   // Boîte à idées : retours sans réponse au-delà du délai promis.
   if (can("feedback.manage")) {
