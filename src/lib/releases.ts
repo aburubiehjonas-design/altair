@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.54.0",
+    date: "2026-11-29",
+    title: "Rapports : comparaison avec l'an dernier",
+    highlights: [
+      { text: "Le rapport de gestion compare maintenant vos ventes, charges et ratios avec la même période de l'année dernière (colonne N-1), en plus de la période précédente.", href: "/rapports" },
+    ],
+  },
+  {
     version: "0.53.0",
     date: "2026-11-29",
     title: "Maintenance : combien coûte chaque équipement",

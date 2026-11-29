@@ -60,7 +60,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <div className="min-w-0 space-y-6">
             <div>
               <h2 className="text-lg font-semibold first-letter:uppercase" data-report-label>{r.label}</h2>
-              <p className="text-xs text-muted">{r.establishments.join(", ")} · période précédente : {periodLabel(r.previous)}. Chiffres estimés à partir des données d&apos;ALTAIR : la comptabilité officielle reste Pennylane.</p>
+              <p className="text-xs text-muted">{r.establishments.join(", ")} · période précédente : {periodLabel(r.previous)} · un an avant (N-1) : {periodLabel(r.lastYear)}. Chiffres estimés à partir des données d&apos;ALTAIR : la comptabilité officielle reste Pennylane.</p>
             </div>
                         {r.sections.map((sec) => {
               const hasPrev = sec.lines.some((l) => l.previous !== undefined);
@@ -69,9 +69,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <h3 className="px-4 pt-4 font-semibold">{sec.title}</h3>
                   {sec.lines.length > 0 && (
                     <table className={tableClass}>
-                      <thead><tr><th>Indicateur</th><th className="text-right">{hasPrev ? "Période" : "Valeur"}</th>{hasPrev && <th className="text-right">Avant</th>}<th>Statut</th></tr></thead>
+                      <thead><tr><th>Indicateur</th><th className="text-right">{hasPrev ? "Période" : "Valeur"}</th>{hasPrev && <><th className="text-right">Avant</th><th className="text-right">N-1</th></>}<th>Statut</th></tr></thead>
                       <tbody>{sec.lines.map((l) => (
-                        <tr key={l.label}><td>{l.label}</td><td className="num text-right font-medium">{l.value}</td>{hasPrev && <td className="num text-right text-muted">{l.previous ?? "—"}</td>}<td className="text-xs text-muted">{l.note ?? ""}</td></tr>
+                        <tr key={l.label}><td>{l.label}</td><td className="num text-right font-medium">{l.value}</td>{hasPrev && <><td className="num text-right text-muted">{l.previous ?? "—"}</td><td className="num text-right text-muted" data-last-year>{l.lastYear ?? "—"}</td></>}<td className="text-xs text-muted">{l.note ?? ""}</td></tr>
                       ))}</tbody>
                     </table>
                   )}

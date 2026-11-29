@@ -11,7 +11,7 @@
 | K-007 | Moyenne | Charges proratisées en jours calendaires uniquement ; pas de TVA non récupérable | FINANCIAL_RULES §8 |
 | K-008 | Info | Format d'export Cashpad non analysé ; seul le format ALTAIR v1 est accepté | T-009 |
 | K-009 | Info | Le seed démo ne se réinitialise pas (triggers d'audit) : recréer la base de dev | RUNBOOK |
-| K-010 | Info | Comparaisons N-1, budget et granularité horaire non implémentées | Phase 2 |
+| K-010 | Info | Budget et granularité horaire non implémentés (la comparaison N-1 est dans le rapport de gestion depuis la v0.54.0, pas encore sur le tableau de bord) | Phase 2 |
 | K-012 | Moyenne | Sauvegardes stockées sur le même VPS | Activer la sauvegarde OVH et copier vers Object Storage (T-012) |
 | K-013 | Info | Pas encore de supervision externe | T-013 |
 | K-011 | Info | Le texte intégral du cahier des charges n'est pas encore versionné (synthèse uniquement) | T-001 |

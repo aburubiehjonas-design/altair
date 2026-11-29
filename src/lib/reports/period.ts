@@ -26,6 +26,18 @@ export function previousPeriod(p: Period): Period {
   return { from: addDaysIso(p.from, -days), to: addDaysIso(p.from, -1) };
 }
 
+/** Même période un an plus tôt (N-1) : mois entier → même mois de l'année d'avant ; un 29 février devient le 28. */
+export function sameLastYear(p: Period): Period {
+  const back = (s: string) => {
+    const y = Number(s.slice(0, 4)) - 1, md = s.slice(5);
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    return `${String(y).padStart(4, "0")}-${md === "02-29" && !leap ? "02-28" : md}`;
+  };
+  const m = monthOf(p.from);
+  if (m.from === p.from && m.to === p.to) return monthOf(back(p.from));
+  return { from: back(p.from), to: back(p.to) };
+}
+
 export const PRESETS = [
   { code: "mois-dernier", label: "Mois dernier" }, { code: "mois", label: "Ce mois-ci" },
   { code: "semaine-derniere", label: "Semaine dernière" }, { code: "semaine", label: "Cette semaine" },
