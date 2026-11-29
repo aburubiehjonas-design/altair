@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.45.0",
+    date: "2026-11-29",
+    title: "Exports en fichier Excel",
+    highlights: [
+      { text: "Chaque export des rapports existe maintenant en vrai fichier Excel : les montants sont des nombres, vous pouvez faire vos totaux et graphiques tout de suite.", href: "/rapports" },
+    ],
+  },
+  {
     version: "0.44.0",
     date: "2026-11-29",
     title: "Rappel des réservations la veille",
