@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsAction, type ProductState } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -11,7 +11,7 @@ const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.messag
 type Opt = { code: string; label: string };
 export type ProductInitial = {
   id?: string; name: string; unit: string; category: string; family: string; storageZone: string; packLabel: string; packSize: string;
-  defaultSupplierId: string; supplierRef: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[];
+  defaultSupplierId: string; supplierRef: string; barcode?: string; catalogPriceHt: string; allergens?: string[]; allergenTraces?: string[];
 };
 
 export function ProductForm({ initial, units, categories, suppliers, families, zones, unitLocked }: {
@@ -20,8 +20,10 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
 }) {
   const [s, a, p] = useActionState(saveProductAction, idle);
   const [unit, setUnit] = useState(initial.unit);
+  // Envoi sans remise à zéro du formulaire : une erreur (code-barres, nom en double…) ne fait pas perdre la saisie.
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => a(fd)); };
   return (
-    <form action={a} className="space-y-5">
+    <form onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <datalist id="p-families">{families.map((f) => <option key={f} value={f} />)}</datalist>
       <datalist id="p-zones">{zones.map((z) => <option key={z} value={z} />)}</datalist>
@@ -41,6 +43,7 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
         <div className="sm:col-span-2"><Label htmlFor="p-sup">Fournisseur habituel</Label>
           <Select id="p-sup" name="defaultSupplierId" defaultValue={initial.defaultSupplierId}><option value="">—</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
         <div><Label htmlFor="p-ref">Référence fournisseur</Label><Input id="p-ref" name="supplierRef" defaultValue={initial.supplierRef} /></div>
+        <div><Label htmlFor="p-barcode">Code-barres (EAN)</Label><Input id="p-barcode" name="barcode" inputMode="numeric" autoComplete="off" maxLength={20} defaultValue={initial.barcode ?? ""} placeholder="13 chiffres sous le code-barres" /></div>
         <div><Label htmlFor="p-price">Prix catalogue HT / {unit}</Label><Input id="p-price" name="catalogPriceHt" inputMode="decimal" defaultValue={initial.catalogPriceHt} placeholder="0,00" aria-describedby="p-price-hint" />
           <p id="p-price-hint" className="mt-1 text-[11px] text-muted">Utilisé tant qu&apos;aucune facture ne donne un prix réel.</p></div>
       </div>

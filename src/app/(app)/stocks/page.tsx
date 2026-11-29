@@ -31,7 +31,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const [all, vocab] = await Promise.all([stockLevels(s.ctx, est), productVocabulary(s.ctx)]);
   const q = one("q").trim().toLowerCase(), fam = one("famille"), zone = one("zone"), view = one("vue") || "tous";
   const rows = all.filter((r) =>
-    (!q || r.item.name.toLowerCase().includes(q) || (r.item.supplierRef ?? "").toLowerCase().includes(q))
+    (!q || r.item.name.toLowerCase().includes(q) || (r.item.supplierRef ?? "").toLowerCase().includes(q) || (r.item.barcode ?? "") === q.replace(/\s/g, ""))
     && (!fam || r.item.family === fam) && (!zone || r.item.storageZone === zone)
     && (view === "tous" || (view === "alertes" && (r.status === "rupture" || r.status === "sous_minimum"))
       || (view === "sans-mouvement" && (!r.lastMovement || daysBetween(r.lastMovement, today) > STALE_DAYS))));

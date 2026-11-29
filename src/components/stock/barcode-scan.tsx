@@ -1,0 +1,84 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { ScanBarcode, X } from "lucide-react";
+import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+
+type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
+type DetectorCtor = new (o: { formats: string[] }) => Detector;
+
+/**
+ * Lecture d'un code-barres : caméra du téléphone quand le navigateur sait lire les codes (Chrome, Android),
+ * sinon saisie du code ou douchette (qui tape les chiffres puis Entrée). Le code est vérifié (clé GS1) avant d'être transmis.
+ */
+export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCode: (code: string) => void; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [camera, setCamera] = useState<"off" | "on" | "unsupported" | "denied">("off");
+  const video = useRef<HTMLVideoElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const cb = useRef(onCode);
+  useEffect(() => { cb.current = onCode; }, [onCode]);
+
+  const submit = (raw: string) => {
+    try {
+      const code = normalizeBarcode(raw);
+      if (!code) { setError("Saisissez ou scannez un code."); return; }
+      setError(null); setTyped(""); setOpen(false); onCode(code);
+    } catch (e) { setError(e instanceof BarcodeError ? e.message : "Code illisible."); }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const Ctor = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
+    if (!Ctor || !navigator.mediaDevices?.getUserMedia) { setCamera("unsupported"); input.current?.focus(); return; }
+    let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
+    const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf"] });
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        if (stopped || !video.current) return;
+        video.current.srcObject = stream;
+        await video.current.play();
+        setCamera("on");
+        const tick = async () => {
+          if (stopped || !video.current) return;
+          try {
+            const found = await detector.detect(video.current);
+            const raw = found[0]?.rawValue;
+            if (raw) { try { const c = normalizeBarcode(raw); if (c) { stopped = true; setOpen(false); cb.current(c); return; } } catch { /* lecture partielle : on continue */ } }
+          } catch { /* image pas encore prête */ }
+          timer = setTimeout(tick, 250);
+        };
+        void tick();
+      } catch { setCamera("denied"); input.current?.focus(); }
+    })();
+    return () => { stopped = true; if (timer) clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); setCamera("off"); };
+  }, [open]);
+
+  if (!open) return (
+    <button type="button" onClick={() => { setError(null); setOpen(true); }} data-barcode-open
+      className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-fg hover:border-accent touch-manipulation lg:h-10">
+      <ScanBarcode className="h-4 w-4" aria-hidden /> {label}
+    </button>
+  );
+  return (
+    <div className="space-y-2 rounded-xl border border-accent/50 bg-surface-2 p-3" data-barcode-panel>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium">{label}</p>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:text-fg"><X className="h-4 w-4" /></button>
+      </div>
+      <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-lg bg-black object-cover" : "hidden"} />
+      {camera === "on" && <p className="text-[11px] text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>}
+      {camera === "unsupported" && <p className="text-[11px] text-muted">Ce navigateur ne lit pas les codes avec la caméra : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
+      {camera === "denied" && <p className="text-[11px] text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>}
+      <div className="flex gap-2">
+        <input ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(typed); } }}
+          inputMode="numeric" autoComplete="off" aria-label="Code-barres" placeholder="Ex. 3017620422003" data-barcode-input
+          className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none lg:h-10 lg:text-sm" />
+        <button type="button" onClick={() => submit(typed)} className="h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-white lg:h-10">OK</button>
+      </div>
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+    </div>
+  );
+}

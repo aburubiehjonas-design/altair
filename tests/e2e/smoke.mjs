@@ -243,6 +243,14 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   await p.fill("#p-pack", "Carton");
   await p.fill("#p-packsize", "6");
   await p.fill("#p-price", "4,20");
+  // Code-barres EAN-13 valide (clé GS1 calculée), unique à chaque exécution.
+  const body = ("200" + String(Date.now()).slice(-9)).padStart(12, "0");
+  const key = (10 - ([...body].reverse().reduce((t, c, i) => t + Number(c) * (i % 2 === 0 ? 3 : 1), 0) % 10)) % 10;
+  const ean = body + key;
+  await p.fill("#p-barcode", "123");
+  await p.click("button:has-text('Créer le produit')");
+  await p.getByText(/Code-barres : 8, 12, 13 ou 14 chiffres/).waitFor();
+  await p.fill("#p-barcode", ean);
   await p.click("button:has-text('Créer le produit')");
   await p.waitForURL(/\/stocks\/produits\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("4,20 € / L").first().waitFor();
@@ -264,6 +272,21 @@ await step("stocks : produit créé, seuils, perte déclarée, stock et export",
   assert.ok((await csv.text()).includes("Crème E2E"), "export CSV contient le produit");
   await p.goto(BASE + "/stocks/pertes");
   await p.getByText(name).first().waitFor();
+  // Scan à l'inventaire (code tapé, comme une douchette) : le produit est retrouvé.
+  await p.goto(BASE + "/stocks/inventaires");
+  await p.fill("#n-label", "E2E scan");
+  await p.getByRole("button", { name: /Commencer l.inventaire/ }).click();
+  await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
+  await p.click("[data-barcode-open]");
+  await p.fill("[data-barcode-input]", ean);
+  await p.press("[data-barcode-input]", "Enter");
+  await p.locator("[data-scan-result]").getByText(`${name} : saisissez la quantité comptée.`).waitFor();
+  await p.locator(`[aria-label="Quantité ${name}"]`).waitFor();
+  await shot(p, "14b-inventaire-scan");
+  await p.click("button:has-text('Supprimer ce brouillon')");
+  await p.waitForURL(/\/stocks\/inventaires$/);
+  await p.goto(BASE + "/recherche?q=" + ean);
+  await p.locator('[data-search-group="produits"]').getByRole("link", { name }).waitFor();
 });
 
 await step("commandes : bon de commande, réception partielle, facture préremplie, demande d'avoir soldée", async () => {

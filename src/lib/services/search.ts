@@ -9,6 +9,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "./customers";
 import { listEmployees } from "./team";
 import { resolveEstablishmentScope } from "./scope";
+import { normalizeBarcode } from "@/lib/stock/barcode";
 
 export const SEARCH_LIMIT = 6;
 export type SearchGroup = { key: string; label: string; items: { id: string; title: string; detail: string; href: string }[] };
@@ -46,8 +47,10 @@ export async function globalSearch(ctx: AccessContext, rawQuery: string, today: 
 
   if (can("stock.view")) {
     const p = schema.purchaseItems;
+    let code: string | null = null;
+    try { code = normalizeBarcode(q); } catch { /* pas un code-barres */ }
     tasks.push(dbx.select({ id: p.id, name: p.name, unit: p.unit, family: p.family }).from(p)
-      .where(and(eq(p.organizationId, org), isNull(p.archivedAt), ilike(p.name, like))).orderBy(asc(p.name)).limit(SEARCH_LIMIT)
+      .where(and(eq(p.organizationId, org), isNull(p.archivedAt), code ? or(ilike(p.name, like), eq(p.barcode, code)) : ilike(p.name, like))).orderBy(asc(p.name)).limit(SEARCH_LIMIT)
       .then((rows) => ({ key: "produits", label: "Produits", items: rows.map((x) => ({ id: x.id, title: x.name, detail: [x.family, `à l'unité : ${x.unit}`].filter(Boolean).join(" · "), href: `/stocks/produits/${x.id}` })) })));
   }
 

@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";
+import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, EXPENSE_CATEGORIES, Money, compatibleUnits, convertQuantity, valueStock, type ValuationMethod } from "@/lib/finance";
@@ -39,6 +40,9 @@ export const productSchema = z.object({
   packSize: decimalStr("Contenance du conditionnement", 4).refine((v) => v === null || new D(v).gt(0), "Contenance du conditionnement invalide"),
   defaultSupplierId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Fournisseur invalide"),
   supplierRef: optText(60),
+  /** Absent = inchangé ; vide = retiré. */
+  barcode: z.string().max(40).optional().nullable().superRefine((v, c) => { try { normalizeBarcode(v); } catch (e) { c.addIssue({ code: "custom", message: (e as Error).message }); } })
+    .transform((v) => (v === undefined ? undefined : normalizeBarcode(v))),
   catalogPriceHt: decimalStr("Prix catalogue", 6),
   allergens: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
   allergenTraces: z.array(z.string()).max(14).optional().default([]).transform((v) => normalizeAllergens(v)),
@@ -51,7 +55,9 @@ async function checkSupplier(ctx: AccessContext, id: string | null, dbx: DB) {
   if (!s) throw new ProductError("Fournisseur introuvable.");
 }
 
-const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
+const errText = (e: unknown) => String(e) + String((e as { cause?: unknown }).cause ?? "") + String((e as { cause?: { constraint?: string } }).cause?.constraint ?? "");
+const dupBarcode = (e: unknown) => /purchase_items_org_barcode_uq/.test(errText(e));
+const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test(errText(e));
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
 export async function createProduct(ctx: AccessContext, input: ProductInput, dbx: DB = defaultDb) {
@@ -65,9 +71,21 @@ export async function createProduct(ctx: AccessContext, input: ProductInput, dbx
       return row!;
     });
   } catch (e) {
+    if (dupBarcode(e)) throw new ProductError("Ce code-barres est déjà attribué à un autre produit.");
     if (dup(e)) throw new ProductError("Un produit porte déjà ce nom avec cette unité.");
     throw e;
   }
+}
+
+/** Produit actif de l'organisation portant ce code-barres (scan à l'inventaire, à la réception ou dans la recherche). */
+export async function findProductByBarcode(ctx: AccessContext, raw: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  let code: string | null;
+  try { code = normalizeBarcode(raw); } catch (e) { if (e instanceof BarcodeError) return { code: null, error: e.message, item: null }; throw e; }
+  if (!code) return { code: null, error: "Code-barres vide.", item: null };
+  const [item] = await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, archivedAt: schema.purchaseItems.archivedAt })
+    .from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), eq(schema.purchaseItems.barcode, code)));
+  return { code, error: null, item: item ?? null };
 }
 
 /** Nombre d'utilisations d'un produit (factures, inventaires, fiches, pertes) : au-delà de 0, son unité est figée. */
@@ -100,6 +118,7 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
       return row!;
     });
   } catch (e) {
+    if (dupBarcode(e)) throw new ProductError("Ce code-barres est déjà attribué à un autre produit.");
     if (dup(e)) throw new ProductError("Un produit porte déjà ce nom avec cette unité.");
     throw e;
   }
