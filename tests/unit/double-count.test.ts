@@ -86,3 +86,19 @@ describe("Double comptage charge / facture d'achat (FIN-RESULT-002)", () => {
     expect(r.flags[0]!.amountHt).toBe("150.0000");
   });
 });
+
+describe("FIN-PAYROLL-003 : catégories concernées", () => {
+  it("food, beverage et payroll peuvent recevoir une décision ; payroll n'est jamais rapprochée des factures d'achat", async () => {
+    const { isDedupCategory, isPurchaseLikeCategory, detectDoubleCounting } = await import("@/lib/finance");
+    expect(["food", "beverage", "payroll"].every(isDedupCategory)).toBe(true);
+    expect(isDedupCategory("rent")).toBe(false);
+    expect(isPurchaseLikeCategory("payroll")).toBe(false);
+    const r = detectDoubleCounting(
+      [{ id: "p1", establishmentId: "e1", category: "payroll", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "250.00", status: "real_unvalidated", supplier: "Intérim", decision: null, label: "Paie" }],
+      [{ invoiceId: "i1", establishmentId: "e1", category: "payroll", date: "2026-11-10", amountHt: "250.00", supplier: "Intérim", status: "real_unvalidated" }],
+      { from: "2026-11-01", to: "2026-11-30" },
+    );
+    expect(r.flags).toEqual([]);
+    expect(r.kept).toEqual([{ id: "p1", establishmentId: "e1", category: "payroll", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "250.00", status: "real_unvalidated" }]);
+  });
+});

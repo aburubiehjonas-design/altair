@@ -2390,3 +2390,28 @@ export const studioVisuals = pgTable("studio_visuals", {
   check("studio_visuals_format_ck", sql`${t.format} IN ('carre', 'portrait', 'story', 'facebook')`),
   check("studio_visuals_photo_ck", sql`(${t.photo} IS NULL) = (${t.photoMime} IS NULL) AND (${t.photoMime} IS NULL OR ${t.photoMime} IN ('image/jpeg', 'image/png', 'image/webp'))`),
 ]);
+
+/**
+ * Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement :
+ * le tableau de bord et les rapports recalculent N-1 et N-2, une valeur unique appliquerait le taux d'aujourd'hui à l'an dernier.
+ * Aucun coefficient par défaut : sans version en vigueur, la masse salariale chargée est « Donnée manquante ».
+ */
+export const payrollParameters = pgTable("payroll_parameters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** En vigueur à partir de cette date (incluse), jusqu'à la version suivante. */
+  effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
+  /** Coefficient de charges patronales en % du brut, saisi par le restaurant (à valider par l'expert-comptable). Null = non renseigné. */
+  employerChargePct: numeric("employer_charge_pct", { precision: 5, scale: 2 }),
+  /** Seuil d'alerte : masse salariale chargée estimée ÷ CA HT × 100. Null = objectif labor cost du budget du mois, sinon pas d'alerte. */
+  laborAlertPct: numeric("labor_alert_pct", { precision: 5, scale: 2 }),
+  /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
+  sourceNote: text("source_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("payroll_parameters_est_from_uq").on(t.establishmentId, t.effectiveFrom),
+  index("payroll_parameters_org_idx").on(t.organizationId),
+  check("payroll_parameters_pct_ck", sql`(${t.employerChargePct} IS NULL OR ${t.employerChargePct} BETWEEN 0 AND 100) AND (${t.laborAlertPct} IS NULL OR ${t.laborAlertPct} BETWEEN 0 AND 100)`),
+]);

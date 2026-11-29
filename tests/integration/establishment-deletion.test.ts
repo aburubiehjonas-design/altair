@@ -14,6 +14,7 @@ import { createUser } from "@/lib/services/auth";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { formStamp, registerRestaurant } from "@/lib/services/signup";
 import { seal } from "@/lib/auth/secret-box";
+import { savePayrollParameters } from "@/lib/services/payroll-cost";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -30,6 +31,7 @@ async function fill(ctx: typeof A.ctx, est: string, tag: string) {
   const [c0] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, emp));
   await addContract(ctx, emp, { kind: "cdi", startDate: "2026-06-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "13", amendsId: c0!.id });
   await createShift(ctx, { establishmentId: est, employeeId: emp, date: "2026-11-30", startTime: "09:00", endTime: "15:00", breakMinutes: "30", tag: "Matin" });
+  await savePayrollParameters(ctx, { establishmentId: est, effectiveFrom: "2026-01-01", employerChargePct: "42", sourceNote: "Taux fictif" });
   const frigo = (await saveEquipment(ctx, null, { establishmentId: est, name: `Frigo ${tag}`, kind: "refrigerateur", tempMin: "0", tempMax: "4" })).id;
   await recordTemperatures(ctx, { establishmentId: est, entries: [{ equipmentId: frigo, temperature: "3" }] });
   await createReceptionControl(ctx, { establishmentId: est, supplierId: sup, truckTemperature: "2", vehicleClean: true, decision: "accepte", lines: [{ label: "Farine", category: "ambiant" }] }, now);
@@ -107,7 +109,7 @@ describe("Suppression d'un établissement", () => {
     const g = Object.fromEntries(p.groups.map((x) => [x.key, Object.fromEntries(x.items.map((i) => [i.table, i.count]))]));
     expect(g.sales).toMatchObject({ sales_import_batches: 1, sales_entries: 2 });
     expect(g.purchases).toMatchObject({ purchase_invoices: 1, purchase_invoice_lines: 1 });
-    expect(g.team).toMatchObject({ employees: 1, employee_contracts: 2, shifts: 1 });
+    expect(g.team).toMatchObject({ employees: 1, employee_contracts: 2, shifts: 1, payroll_parameters: 1 });
     expect(g.haccp).toMatchObject({ equipment: 1, temperature_readings: 1, reception_controls: 1 });
     expect(g.stock).toMatchObject({ inventories: 1, inventory_lines: 1 });
     expect(p.accessesRemoved).toBe(1);

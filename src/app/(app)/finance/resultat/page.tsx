@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
 import { doubleCountFlags, listExpenses } from "@/lib/services/expenses";
-import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, formatEUR } from "@/lib/finance";
+import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, fmtPayrollHours, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { FigureCard, StatusBadge, formatFigure } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -20,6 +20,8 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
   const canExpenses = hasPermission(s.ctx.role, "expenses.view");
   const canDecide = hasPermission(s.ctx.role, "expenses.create");
   const canStock = hasPermission(s.ctx.role, "stock.view");
+  const canTeam = hasPermission(s.ctx.role, "team.view");
+  const canPayrollSettings = hasPermission(s.ctx.role, "budget.manage");
   const [r, sales, flags, expenses] = await Promise.all([
     getOperatingResult(s.ctx, scope.establishmentIds, scope.period),
     canSales ? getSalesMetrics(s.ctx, scope.establishmentIds, scope.period) : null,
@@ -34,13 +36,16 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
   const otherRows = rows.filter((c) => c.group !== "cost_of_goods");
   const revenue = r.revenueHt.value ? Money.of(r.revenueHt.value) : null;
   const pctOf = (amount: Money | null) => (amount && revenue && !revenue.isZero() ? amount.div(revenue.amount).mul(100).round().toFixed().replace(".", ",") + " %" : "—");
+  const payrollInjected = r.payrollMethod.detail.some((d) => d.injected);
+  const empName = new Map((r.payrollDetail ?? []).map((d) => [d.employeeId, d.name ?? "Salarié"]));
   const methodTone = r.cogsMethod.method === "purchases" || r.cogsMethod.detail.some((d) => d.warnings.length || d.fallbackCategories.length) ? "warning" : "info";
 
   const catRow = (c: (typeof rows)[number]) => {
     const amount = c.line ? Money.of(c.line.amountHt) : null;
     return (
       <tr key={c.code}>
-        <td className="pl-6">{c.label}{c.line && <span className="ml-1 text-xs text-muted">({c.line.entries})</span>}</td>
+        <td className="pl-6">{c.label}{c.line && <span className="ml-1 text-xs text-muted">({c.line.entries})</span>}
+          {c.code === "payroll" && payrollInjected && <span className="block text-[11px] text-muted">dont masse salariale chargée estimée ({r.payrollLoaded.value ? formatEUR(Money.of(r.payrollLoaded.value)) : r.payrollMethod.detail.some((d) => d.confidential) ? "montant non communiqué" : "Donnée manquante"}), coefficient à valider par l&apos;expert-comptable</span>}</td>
         <td className="num text-right">{amount ? (amount.isNegative() ? `+${formatEUR(amount.negate())}` : `−${formatEUR(amount)}`) : "Donnée manquante"}</td>
         <td className="num text-right text-muted">{pctOf(amount)}</td>
         <td>{c.line ? <StatusBadge status="estimated" /> : <StatusBadge status="missing" />}</td>
@@ -82,6 +87,92 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
           </ul>
         </Alert>
       </section>
+
+      <section className="mt-6" aria-label="Masse salariale estimée" data-section="payroll">
+        <div className="grid items-start gap-4 sm:grid-cols-3">
+          <FigureCard figure={r.payrollGross} />
+          <FigureCard figure={r.payrollLoaded} />
+          <FigureCard figure={r.laborCostRatio} />
+        </div>
+        <div className="mt-4">
+          <Alert tone={payrollInjected && r.payrollMethod.detail.every((d) => d.reliability !== "low") ? "info" : "warning"} title="Méthode de la masse salariale">
+            <p className="mb-2 text-xs">{r.payrollMethod.label}. Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.</p>
+            <ul className="list-disc space-y-2 pl-4">
+              {r.payrollMethod.detail.map((d) => (
+                <li key={d.establishmentId} data-payroll-est={d.establishmentId}>
+                  {scope.establishmentIds.length > 1 && <strong>{estName.get(d.establishmentId)} : </strong>}
+                  {d.confidential
+                    ? <>Heures et montants non communiqués : moins de deux salariés ont des heures valorisées, ils révéleraient un salaire individuel (droit « Équipe » requis).</>
+                    : <>Heures retenues : {fmtPayrollHours(d.hours.validated)} validées, {fmtPayrollHours(d.hours.clock)} pointées, {fmtPayrollHours(d.hours.planning)} au planning publié.</>}
+                  {d.draftMinutes > 0 && <span className="block text-xs">{fmtPayrollHours(d.draftMinutes)} planifiées dans une semaine non publiée : non comptées.</span>}
+                  {d.pendingClock > 0 && <span className="block text-xs text-warning">{d.pendingClock} pointage(s) à valider ignoré(s).</span>}
+                  {d.missingRate.length > 0 && <span className="block text-xs text-warning">Sans taux horaire (Donnée manquante) : {canTeam ? d.missingRate.map((m) => `${empName.get(m.employeeId) ?? "Salarié"} (${fmtPayrollHours(m.minutes)})`).join(", ") : `${d.missingRate.length} salarié(s)`}.</span>}
+                  {d.coefficient.value !== null
+                    ? <span className="block text-xs">Coefficient de charges patronales : {d.coefficient.value.replace(".", ",")} % — à valider par l&apos;expert-comptable{d.chargeRate?.sourceNote ? ` (${d.chargeRate.sourceNote})` : ""}.</span>
+                    : <span className="block text-xs text-warning">Coefficient de charges patronales : Donnée manquante — à renseigner{canPayrollSettings && <> dans <Link className="text-accent hover:underline" href={`/finance/masse-salariale?e=${d.establishmentId}`}>Finance › Masse salariale</Link></>}.</span>}
+                  {d.overtime.complementary + d.overtime.ot10 + d.overtime.ot20 + d.overtime.ot50 > 0 && <span className="block text-xs">Majorations non valorisées : {[d.overtime.complementary && `${fmtPayrollHours(d.overtime.complementary)} complémentaires`, d.overtime.ot10 && `${fmtPayrollHours(d.overtime.ot10)} à +10 %`, d.overtime.ot20 && `${fmtPayrollHours(d.overtime.ot20)} à +20 %`, d.overtime.ot50 && `${fmtPayrollHours(d.overtime.ot50)} à +50 %`].filter(Boolean).join(", ")}.</span>}
+                  {d.replacedDays.length > 0 && <span className="block text-xs">{d.replacedDays.length} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.</span>}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+        {r.payrollDetail && r.payrollDetail.length > 0 && (
+          <details className="mt-4 rounded-xl border border-border px-3 py-2" data-section="payroll-detail">
+            <summary className="cursor-pointer text-sm font-medium">Détail par salarié (brut estimé, hors charges)</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Salarié</th>{scope.establishmentIds.length > 1 && <th>Établissement</th>}<th className="text-right">Heures</th><th className="text-right">Brut estimé</th><th>Taux</th></tr></thead>
+                <tbody>
+                  {r.payrollDetail.map((d) => (
+                    <tr key={`${d.establishmentId}-${d.employeeId}`}>
+                      <td>{d.name ?? "Salarié"}</td>
+                      {scope.establishmentIds.length > 1 && <td className="text-xs">{estName.get(d.establishmentId)}</td>}
+                      <td className="num text-right">{fmtPayrollHours(d.minutes)}</td>
+                      <td className="num text-right">{d.grossHt ? formatEUR(Money.of(d.grossHt)) : "Donnée manquante"}{d.missingMinutes > 0 && d.grossHt && <span className="block text-[11px] text-warning">{fmtPayrollHours(d.missingMinutes)} sans taux</span>}</td>
+                      <td className="text-xs">{d.rateMethod === "hourly" ? "Taux horaire du contrat" : d.rateMethod === "monthly_converted" ? "Salaire mensuel converti" : "Donnée manquante"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
+      </section>
+
+      {r.payrollOverlaps.length > 0 && (
+        <Card className="mt-6" data-section="payroll-overlap">
+          <CardTitle hint="Charges « salaires et cotisations » saisies sur des jours où ALTAIR estime aussi la masse salariale. Par défaut, la charge saisie fait foi et remplace l'estimation de ces jours ; une charge prévisionnelle ne compte que pour les semaines sans heures estimées injectées. Rien n'est supprimé, chaque décision est tracée.">Charges de personnel remplacées ou exclues</CardTitle>
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>Charge</th><th className="text-right">HT sur la période</th><th>Traitement</th>{canDecide && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <tbody>
+                {r.payrollOverlaps.map((o) => (
+                  <tr key={o.expenseId} data-overlap={o.replaced ? "replaced" : o.partial ? "partial" : o.excluded ? "excluded" : "kept"}>
+                    <td><p className="font-medium">{o.label ?? expenseLabel.get(o.expenseId) ?? "Charge"}</p><p className="text-xs text-muted">Salaires et cotisations{scope.establishmentIds.length > 1 ? ` · ${estName.get(o.establishmentId)}` : ""}</p></td>
+                    <td className="num text-right">{formatEUR(Money.of(o.amountHt))}</td>
+                    <td className="text-xs">{o.replaced ? <Badge tone="info">Remplace l&apos;estimation</Badge>
+                      : o.partial ? <Badge tone="warning">Exclue sur les semaines estimées</Badge>
+                        : o.excluded ? <Badge tone="warning">Exclue du résultat</Badge>
+                          : o.decision === "keep" ? <Badge tone="info">S&apos;ajoute à l&apos;estimation</Badge>
+                            : <Badge tone="info">Comptée (aucune estimation injectée)</Badge>}<p className="mt-1 text-muted">{o.reason}</p></td>
+                    {canDecide && (
+                      <td className="whitespace-nowrap">
+                        <form action={resultDoubleCountAction} className="flex flex-col gap-1">
+                          <input type="hidden" name="id" value={o.expenseId} />
+                          {o.decision !== null && <button name="decision" value="" className={buttonClass("ghost", "sm")}>{o.status === "forecast" ? "Par défaut : l'estimation prime sur la prévision" : "La charge remplace l'estimation"}</button>}
+                          {o.decision !== "keep" && <button name="decision" value="keep" className={buttonClass("secondary", "sm")}>S&apos;ajoute à l&apos;estimation</button>}
+                          {o.decision !== "exclude" && <button name="decision" value="exclude" className={buttonClass("ghost", "sm")}>Exclure la charge</button>}
+                        </form>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {r.missingCategories.length > 0 && (
         <div className="mt-4"><Alert tone="warning" title="Résultat incomplet">Aucune charge saisie pour : {r.missingCategories.map((c) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label).join(", ")}. Le résultat affiché est donc surestimé.</Alert></div>

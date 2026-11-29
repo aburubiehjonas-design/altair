@@ -10,6 +10,7 @@ import { inviteMember, listMembers } from "@/lib/services/members";
 import { requestPasswordReset } from "@/lib/services/password-reset";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
 import { doubleCountFlags } from "@/lib/services/expenses";
+import { deletePayrollParameterVersion, getPayrollParameters, payrollCostInputs, payrollOverlapFlags, savePayrollParameters } from "@/lib/services/payroll-cost";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -120,5 +121,20 @@ describe("isolement des indicateurs financiers (v0.81)", () => {
     await expect(getSalesMetrics(A.ctx, [estB], nov)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(doubleCountFlags(A.ctx, [estA, estB], nov)).rejects.toBeInstanceOf(PermissionDeniedError);
     expect((await getOperatingResult(A.ctx, [estA], nov)).revenueHt.value).toBeNull();
+  });
+});
+
+describe("isolement de la masse salariale estimée (v0.82)", () => {
+  it("A ne lit ni ne modifie les paramètres de masse salariale de B, ni ses recoupements de charges de personnel", async () => {
+    const nov = { from: "2026-11-01", to: "2026-11-30" };
+    await savePayrollParameters(B.ctx, { establishmentId: estB, effectiveFrom: "2026-01-01", employerChargePct: "40", sourceNote: "Taux fictif de B" });
+    await expect(getPayrollParameters(A.ctx, estB)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(savePayrollParameters(A.ctx, { establishmentId: estB, effectiveFrom: "2026-01-01", employerChargePct: "0" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    const [v] = await getPayrollParameters(B.ctx, estB);
+    await expect(deletePayrollParameterVersion(A.ctx, { id: v!.id, reason: "attaque" })).rejects.toThrow(/introuvable/);
+    await expect(payrollOverlapFlags(A.ctx, [estB], nov)).rejects.toBeInstanceOf(PermissionDeniedError);
+    // Les entrées internes filtrent l'organisation : même appelées avec l'id de B, elles ne renvoient rien à A.
+    expect(await payrollCostInputs(A.ctx, [estB], nov)).toMatchObject({ days: [], versions: [] });
+    expect((await getPayrollParameters(B.ctx, estB))[0]!.employerChargePct).toBe("40.00");
   });
 });

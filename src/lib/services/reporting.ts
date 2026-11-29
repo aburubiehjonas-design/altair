@@ -1,8 +1,8 @@
 import { and, eq, inArray, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  Money, addDays, computeOperatingResult, computeSalesMetrics, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, valuationLabel,
+  Money, addDays, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, queryPurchaseLines } from "./expenses";
@@ -10,6 +10,7 @@ import { listSales } from "./sales";
 import { getOrganization } from "./structure";
 import { requireEstablishment } from "./scope";
 import { getValuationMethod } from "./valuation";
+import { payrollCostInputs } from "./payroll-cost";
 
 async function purchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
@@ -67,7 +68,9 @@ async function lastSalesImport(ctx: AccessContext, establishmentIds: string[], d
 /**
  * Résultat opérationnel estimé (FINANCIAL_RULES §7, §7 bis) : coût des marchandises par variation de stock quand deux
  * inventaires validés encadrent la période (FIN-RESULT-001), sinon achats à la date de facture ; charges suspectes de
- * double comptage exclues sans suppression (FIN-RESULT-002) ; marge brute (FIN-MARGIN-001).
+ * double comptage exclues sans suppression (FIN-RESULT-002) ; marge brute (FIN-MARGIN-001) ; masse salariale chargée estimée
+ * depuis le planning publié, la pointeuse et les contrats, sans double comptage avec les charges « salaires » saisies
+ * (FIN-PAYROLL-001 à 003). Le détail par salarié n'est rendu qu'avec le droit « team.view ».
  */
 export async function getOperatingResult(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "finance.view");
@@ -83,24 +86,33 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   // Le coût des marchandises filtre lui-même les dates qui le concernent.
   const dedupWin = dedupPurchaseWindow(expenses, period);
   const fetch: Period = { from: dedupWin.from < wide.from ? dedupWin.from : wide.from, to: dedupWin.to > wide.to ? dedupWin.to : wide.to };
-  const [org, sales, purchases, method, lastSyncAt] = await Promise.all([
+  const [org, sales, purchases, method, lastSyncAt, payrollInputs] = await Promise.all([
     getOrganization(ctx, dbx),
     listSales(ctx, establishmentIds, period, dbx),
     purchaseLines(ctx, establishmentIds, fetch, dbx),
     getValuationMethod(ctx, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
+    payrollCostInputs(ctx, establishmentIds, period, dbx),
   ]);
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases });
-  const dedup = detectDoubleCounting(expenses, purchases, period);
+  // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
+  const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), purchases, period);
+  const withDetail = hasPermission(ctx.role, "team.view");
+  const payroll = computePayrollEstimate({
+    period, establishmentIds, days: payrollInputs.days, versions: payrollInputs.versions, notes: payrollInputs.notes,
+    // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
+    payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: !withDetail, employeeNames: withDetail ? payrollInputs.employeeNames : undefined, isDemo: org?.isDemo ?? false,
+  });
   return computeOperatingResult({
     period,
     sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId })),
-    expenses: dedup.kept.concat(cogs.expenses),
+    expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses),
     lastSyncAt,
     isDemo: org?.isDemo ?? false,
     cogs: cogs.detail,
     doubleCount: dedup.flags,
     valuationLabel: valuationLabel(method),
+    payroll,
   });
 }
 

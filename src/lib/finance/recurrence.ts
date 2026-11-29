@@ -107,3 +107,9 @@ export function expandExpenses(rows: readonly RecurringExpenseInput[], window: P
 /** Catégories qui recoupent les factures d'achat (K-020) : risque de double comptage si saisies aussi en charges. */
 export const PURCHASE_LIKE_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage"];
 export const isPurchaseLikeCategory = (c: string) => (PURCHASE_LIKE_CATEGORIES as readonly string[]).includes(c);
+/**
+ * Catégories dont une charge saisie peut faire double emploi avec un calcul d'ALTAIR : factures d'achat (food, beverage,
+ * FIN-RESULT-002) ou masse salariale estimée depuis le planning et la pointeuse (payroll, FIN-PAYROLL-003).
+ */
+export const DEDUP_CATEGORIES: readonly ExpenseCategory[] = ["food", "beverage", "payroll"];
+export const isDedupCategory = (c: string) => (DEDUP_CATEGORIES as readonly string[]).includes(c);

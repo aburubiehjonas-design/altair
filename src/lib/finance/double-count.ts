@@ -1,5 +1,6 @@
-import { Money } from "./money";
-import type { Period } from "./data-status";
+import { D } from "./decimal";
+import { Money, formatEUR } from "./money";
+import type { DataStatus, Period } from "./data-status";
 import { prorataFactor } from "./period";
 import type { ExpenseCategory, ExpenseInput } from "./operating-result";
 import type { CogsPurchaseInput } from "./cost-of-goods";
@@ -16,6 +17,8 @@ export interface ExpenseForDedup extends ExpenseInput {
   establishmentId: string;
   supplier: string | null;
   decision: DoubleCountDecision | null;
+  /** Libellé de la charge (motifs affichés, FIN-PAYROLL-003). */
+  label?: string | null;
 }
 
 export interface DoubleCountFlag {
@@ -62,7 +65,7 @@ export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purch
   const kept: ExpenseInput[] = [];
   const flags = new Map<string, DoubleCountFlag & { amount: Money; certain: boolean; invoices: Set<string> }>();
   const strip = (e: ExpenseForDedup): ExpenseInput => {
-    const { supplier: _s, decision: _d, ...rest } = e;
+    const { supplier: _s, decision: _d, label: _l, ...rest } = e;
     return rest;
   };
   for (const e of expenses) {
@@ -107,4 +110,191 @@ export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purch
 export function excludedSummary(flags: readonly DoubleCountFlag[]): { count: number; amount: Money } {
   const ex = flags.filter((f) => f.excluded);
   return { count: ex.length, amount: Money.sum(ex.map((f) => Money.of(f.amountHt))) };
+}
+
+/* ── Masse salariale : charge « salaires et cotisations » saisie / estimation du planning (FIN-PAYROLL-003) ── */
+
+/** Recoupement entre une charge « payroll » et la masse salariale estimée des mêmes jours. */
+export interface PayrollOverlap {
+  expenseId: string;
+  establishmentId: string;
+  label: string | null;
+  /** Premier et dernier jour estimés couverts par la charge, dans la fenêtre. */
+  from: string;
+  to: string;
+  /** Jours estimés couverts. */
+  days: number;
+  /** Part de la charge imputable à la fenêtre (prorata FIN-ALLOC-001), chaîne décimale. */
+  amountHt: string;
+  /** Part de cette charge qui entre quand même dans le résultat estimé (prorata de la fenêtre), chaîne décimale. */
+  keptHt: string;
+  decision: DoubleCountDecision | null;
+  status: DataStatus;
+  /** true : l'estimation est retirée sur ces jours, la charge fait foi. */
+  replaced: boolean;
+  /** true : la charge (ou une partie, voir `partial`) n'entre pas dans le résultat estimé (toujours enregistrée). */
+  excluded: boolean;
+  /** true : charge prévisionnelle exclue seulement sur les semaines estimées, comptée pour le reste de sa période. */
+  partial: boolean;
+  /** true : une masse salariale chargée estimée de cet établissement entre dans le résultat (coefficient renseigné). */
+  estimateInjected: boolean;
+  reason: string;
+}
+
+/** Charge (ou échéance) saisie de la catégorie « salaires et cotisations ». */
+export const isPayrollCharge = (e: ExpenseInput) => (e.source === undefined || e.source === "expense") && e.category === "payroll";
+
+/**
+ * L'estimation d'un établissement entre-t-elle dans le résultat, une fois retirés les jours remplacés par une charge saisie ?
+ * Fourni par le moteur de masse salariale (`payrollInjectable`) : coefficient de charges patronales connu pour chaque jour valorisé.
+ */
+export type PayrollInjectable = (establishmentId: string, replacedDays: ReadonlySet<string>) => boolean;
+
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const eur = (m: Money) => `${formatEUR(m)} HT`;
+const DAY_MS = 86_400_000;
+const isoDays = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); t <= end; t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+};
+/** Les 7 jours (lundi → dimanche) de la semaine d'un jour. */
+const weekOf = (iso: string) => {
+  const t = Date.parse(`${iso}T00:00:00Z`);
+  const monday = t - ((new Date(t).getUTCDay() + 6) % 7) * DAY_MS;
+  return Array.from({ length: 7 }, (_, i) => new Date(monday + i * DAY_MS).toISOString().slice(0, 10));
+};
+
+/**
+ * FIN-PAYROLL-003 : une charge « salaires et cotisations » du même établissement dont la période couvre des jours
+ * de masse salariale estimée.
+ * - sans décision (statut autre que prévisionnel) : la charge fait foi, l'estimation est retirée sur les jours couverts ;
+ * - « keep » (s'ajoute à l'estimation : prime, mutuelle, médecine du travail…) : les deux comptent ;
+ * - « exclude » : la charge est exclue du résultat (conservée), l'estimation est retenue — seulement si l'estimation
+ *   de l'établissement est réellement injectée ; sinon la charge reste comptée (rien ne la remplacerait) ;
+ * - charge prévisionnelle sans décision : l'estimation (heures réelles ou planifiées) prime sur les semaines (lundi →
+ *   dimanche) qui ont des heures estimées injectées, une charge réelle sur toute sa période ; la prévision reste
+ *   comptée au prorata des autres jours de sa période (semaines sans planning publié ni pointage, coefficient absent).
+ * Les factures d'achat « payroll » (intérim) ne sont jamais examinées ici : ce sont des personnes hors planning.
+ * Une charge qui ne couvre aucun jour estimé passe telle quelle. Rien n'est supprimé.
+ */
+export function detectPayrollOverlap(
+  charges: readonly ExpenseForDedup[],
+  estimateDays: readonly { establishmentId: string; date: string }[],
+  period: Period,
+  injectable: PayrollInjectable,
+): { kept: ExpenseInput[]; overlaps: PayrollOverlap[]; replacedDays: Map<string, Set<string>> } {
+  const kept: ExpenseInput[] = [];
+  const byEst = new Map<string, string[]>();
+  for (const d of estimateDays) {
+    if (d.date < period.from || d.date > period.to) continue;
+    byEst.set(d.establishmentId, [...(byEst.get(d.establishmentId) ?? []), d.date]);
+  }
+  const datesOf = (e: ExpenseForDedup) => [...new Set((byEst.get(e.establishmentId) ?? []).filter((d) => d >= e.periodStart && d <= e.periodEnd))].sort();
+  const replaces = (e: ExpenseForDedup) => e.decision === null && e.status !== "forecast";
+
+  // 1. Jours remplacés par une charge réelle (sans décision) : connus avant de savoir si l'estimation restante est injectée.
+  const replacedDays = new Map<string, Set<string>>();
+  /** Jours de la période complète de ces charges réelles : une prévision n'y compte pas non plus. */
+  const realPeriods = new Map<string, Set<string>>();
+  for (const e of charges) {
+    if (!isPayrollCharge(e) || !replaces(e)) continue;
+    const dates = datesOf(e);
+    if (!dates.length) continue;
+    const set = replacedDays.get(e.establishmentId) ?? new Set<string>();
+    for (const d of dates) set.add(d);
+    replacedDays.set(e.establishmentId, set);
+    const real = realPeriods.get(e.establishmentId) ?? new Set<string>();
+    for (const d of isoDays(e.periodStart, e.periodEnd)) real.add(d);
+    realPeriods.set(e.establishmentId, real);
+  }
+  // 2. Estimation injectée par établissement, et jours « couverts » pour une charge prévisionnelle.
+  const injected = new Map<string, boolean>();
+  const isInjected = (est: string) => {
+    if (!injected.has(est)) injected.set(est, injectable(est, replacedDays.get(est) ?? new Set()));
+    return injected.get(est)!;
+  };
+  const coverage = new Map<string, Set<string>>();
+  const coveredOf = (est: string) => {
+    let c = coverage.get(est);
+    if (c) return c;
+    const replaced = replacedDays.get(est) ?? new Set<string>();
+    c = new Set(realPeriods.get(est) ?? []);
+    if (isInjected(est)) for (const d of byEst.get(est) ?? []) if (!replaced.has(d)) for (const w of weekOf(d)) c.add(w);
+    coverage.set(est, c);
+    return c;
+  };
+
+  // 3. Traitement de chaque charge, dans l'ordre reçu.
+  const acc = new Map<string, Omit<PayrollOverlap, "amountHt" | "keptHt" | "reason" | "days"> & { amount: Money; keptAmount: Money; dates: Set<string> }>();
+  for (const e of charges) {
+    const { supplier: _s, decision: _d, label: _l, ...plain } = e;
+    if (!isPayrollCharge(e)) { kept.push(plain); continue; }
+    const dates = datesOf(e);
+    if (!dates.length) { kept.push(plain); continue; }
+    const estimateInjected = isInjected(e.establishmentId);
+    const share = Money.of(e.amountHt).mul(prorataFactor({ from: e.periodStart, to: e.periodEnd }, period));
+    let keptShare = share, excluded = false, partial = false;
+    const replaced = replaces(e);
+    if (e.decision === "exclude" && estimateInjected) {
+      excluded = true;
+      keptShare = Money.zero();
+    } else if (e.decision === null && e.status === "forecast") {
+      const all = isoDays(e.periodStart, e.periodEnd);
+      const covered = coveredOf(e.establishmentId);
+      const free = all.filter((d) => !covered.has(d));
+      if (free.length === 0) {
+        excluded = true;
+        keptShare = Money.zero();
+      } else if (free.length < all.length) {
+        // Suites de jours non couverts : une part de la charge par suite, au prorata des jours (même id : une seule charge).
+        excluded = true;
+        partial = true;
+        keptShare = Money.zero();
+        let run: string[] = [];
+        const flush = () => {
+          if (!run.length) return;
+          const piece: ExpenseInput = { ...plain, periodStart: run[0]!, periodEnd: run.at(-1)!, amountHt: new D(e.amountHt).times(run.length).div(all.length).toFixed() };
+          kept.push(piece);
+          keptShare = keptShare.add(Money.of(piece.amountHt).mul(prorataFactor({ from: piece.periodStart, to: piece.periodEnd }, period)));
+          run = [];
+        };
+        for (const d of all) { if (covered.has(d)) flush(); else run.push(d); }
+        flush();
+      }
+    }
+    if (!excluded) kept.push(plain);
+    const cur = acc.get(e.id);
+    if (cur) {
+      cur.amount = cur.amount.add(share);
+      cur.keptAmount = cur.keptAmount.add(keptShare);
+      cur.excluded ||= excluded;
+      cur.partial ||= partial;
+      for (const d of dates) cur.dates.add(d);
+    } else {
+      acc.set(e.id, { expenseId: e.id, establishmentId: e.establishmentId, label: e.label ?? null, from: dates[0]!, to: dates.at(-1)!, decision: e.decision, status: e.status, replaced, excluded, partial, estimateInjected, amount: share, keptAmount: keptShare, dates: new Set(dates) });
+    }
+  }
+  const overlaps: PayrollOverlap[] = [...acc.values()].map(({ amount, keptAmount, dates, ...o }) => {
+    const sorted = [...dates].sort();
+    const from = sorted[0]!, to = sorted.at(-1)!;
+    const name = `« ${o.label ?? "Salaires et cotisations"} » (${eur(amount)} sur la période)`;
+    const span = `du ${ddmm(from)} au ${ddmm(to)}`;
+    const noEstimate = "aucune masse salariale chargée estimée n'est injectée pour cet établissement (coefficient de charges patronales non renseigné)";
+    const reason = o.decision === "keep"
+      ? `Charge ${name} ajoutée à la masse salariale estimée ${span} (décision de l'utilisateur : prime, cotisation ou autre élément hors heures).`
+      : o.decision === "exclude"
+        ? o.excluded
+          ? `Charge ${name} exclue du résultat estimé (décision confirmée) : la masse salariale estimée est retenue ${span}. La charge reste enregistrée.`
+          : `Charge ${name} comptée malgré la décision « exclure » : ${noEstimate}, rien ne la remplacerait.`
+        : o.status === "forecast"
+          ? o.partial
+            ? `Charge prévisionnelle ${name} exclue sur les semaines couvertes par des heures validées, pointées ou planifiées (${span}) ou par une charge réelle ; ${eur(keptAmount)} restent comptés pour les autres jours de sa période. La charge reste enregistrée.`
+            : !o.excluded
+              ? `Charge prévisionnelle ${name} comptée : ${noEstimate}.`
+              : `Charge prévisionnelle ${name} exclue : les heures validées, pointées ou planifiées ${span} (ou une charge réelle) priment sur une prévision sur toute sa période. La charge reste enregistrée.`
+          : `Masse salariale estimée remplacée par la charge ${name} ${span} : la charge saisie fait foi. Choisissez « S'ajoute à l'estimation » s'il s'agit d'un autre élément (prime, mutuelle, médecine du travail).`;
+    return { ...o, from, to, days: sorted.length, amountHt: amount.toStorage(), keptHt: keptAmount.toStorage(), reason };
+  });
+  return { kept, overlaps, replacedDays };
 }

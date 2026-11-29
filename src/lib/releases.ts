@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.82.0",
+    date: "2026-11-29",
+    title: "Votre masse salariale estimée",
+    highlights: [
+      { text: "ALTAIR estime le coût de votre équipe à partir des heures réelles (pointages, shifts validés ou planning publié) et des contrats, charges patronales comprises.", href: "/finance/masse-salariale" },
+      { text: "Saisissez le taux de charges de chaque établissement (à faire confirmer par votre expert-comptable) : la masse salariale entre alors dans le résultat estimé, sans doublon avec une charge de salaires déjà saisie." },
+      { text: "Une alerte vous prévient quand la masse salariale dépasse le pourcentage du chiffre d'affaires que vous avez fixé.", href: "/alertes" },
+    ],
+  },
+  {
     version: "0.81.0",
     date: "2026-11-29",
     title: "Un résultat estimé plus juste",

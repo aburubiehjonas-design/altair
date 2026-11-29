@@ -3,7 +3,8 @@ import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay, prorataFactor } from "./period";
 import type { CogsByEstablishment, CogsMethod } from "./cost-of-goods";
-import type { DoubleCountFlag } from "./double-count";
+import type { DoubleCountFlag, PayrollOverlap } from "./double-count";
+import type { PayrollDetailRow, PayrollEstimate, PayrollEstablishmentEstimate } from "./payroll-cost";
 
 /** Catégories de charges (plan analytique simplifié, configurable plus tard). */
 export const EXPENSE_CATEGORIES = [
@@ -41,9 +42,10 @@ export interface ExpenseInput {
   id: string;
   /**
    * Origine : charge saisie (défaut), facture d'achat (montant HT signé, avoir négatif) ou consommation calculée
-   * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »).
+   * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »),
+   * ou masse salariale chargée estimée (FIN-PAYROLL-002, charge synthétique « masse:<établissement>:<du>:<au> »).
    */
-  source?: "expense" | "purchase" | "consumption";
+  source?: "expense" | "purchase" | "consumption" | "payroll_estimate";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -66,6 +68,11 @@ export interface OperatingResultInput {
   doubleCount?: readonly DoubleCountFlag[];
   /** Méthode de valorisation des inventaires (libellé), citée dans les sources. */
   valuationLabel?: string;
+  /**
+   * Masse salariale estimée (FIN-PAYROLL-001 à 003) : ses charges synthétiques et les charges « payroll » retenues
+   * figurent déjà dans `expenses` (les exclues en sont retirées). Sert à la méthode, aux plafonds de fiabilité et aux recoupements.
+   */
+  payroll?: PayrollEstimate;
 }
 
 export interface ExcludedExpense {
@@ -102,6 +109,15 @@ export interface OperatingResult {
   cogsMethod: { method: CogsMethod | "mixed"; label: string; detail: CogsByEstablishment[] };
   /** Charges exclues pour double comptage, toujours conservées en base (FIN-RESULT-002). */
   excludedExpenses: ExcludedExpense[];
+  /** Masse salariale brute estimée (FIN-PAYROLL-001), « Donnée manquante » sans heures valorisables. */
+  payrollGross: Figure;
+  /** Masse salariale chargée estimée (FIN-PAYROLL-002), « Donnée manquante » sans coefficient de charges patronales. */
+  payrollLoaded: Figure;
+  payrollMethod: { label: string; detail: PayrollEstablishmentEstimate[] };
+  /** Charges « salaires et cotisations » qui recoupent l'estimation (FIN-PAYROLL-003). */
+  payrollOverlaps: PayrollOverlap[];
+  /** Détail par salarié : seulement si l'appelant l'autorise (droit « team.view »). */
+  payrollDetail?: PayrollDetailRow[];
 }
 
 export const COGS_METHOD_LABEL: Record<CogsMethod | "mixed", string> = {
@@ -155,6 +171,18 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const chargesHt = Money.sum([...byCat.values()].map((v) => v.amount));
   const cat = (c: ExpenseCategory) => byCat.get(c)?.amount ?? Money.zero();
   const missingCategories = ESSENTIAL_CATEGORIES.filter((c) => !byCat.has(c));
+  // Masse salariale estimée (FIN-PAYROLL-001 à 004)
+  const pay = input.payroll;
+  const payrollUsed = usedExpenses.some((e) => e.source === "payroll_estimate");
+  const payrollRel: Reliability = payrollUsed && pay ? pay.reliability : "high";
+  const capPay = (r: Reliability) => (RANK[payrollRel] < RANK[r] ? payrollRel : r);
+  const tempStaff = usedExpenses.some((e) => e.source === "purchase" && e.category === "payroll");
+  const payrollWarnings = [
+    ...(pay && !payrollUsed && pay.hasGross ? [COEFFICIENT_MISSING_RESULT] : []),
+    ...(pay?.overlaps.filter((o) => o.replaced).length ? [`${pay.overlaps.filter((o) => o.replaced).length} charge(s) « salaires et cotisations » saisie(s) remplacent la masse salariale estimée sur les jours qu'elles couvrent (voir le détail).`] : []),
+    ...(pay?.overlaps.filter((o) => o.excluded).length ? [`${pay.overlaps.filter((o) => o.excluded).length} charge(s) « salaires et cotisations » exclue(s) au profit de la masse salariale estimée (conservées, voir le détail).`] : []),
+    ...(tempStaff ? ["Factures d'achat « salaires et cotisations » (intérim) comptées en plus de l'estimation : personnes hors planning, jamais traitées comme un doublon."] : []),
+  ];
   const expenseStatus = usedExpenses.length ? weakestStatus(usedExpenses.map((e) => e.status)) : "missing";
 
   const result = revenueHt.sub(chargesHt);
@@ -180,9 +208,11 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     "Charges saisies — module ALTAIR Finance",
     ...(usedExpenses.some((e) => e.source === "purchase") || usesStock ? ["Factures et avoirs d'achat — module ALTAIR Achats"] : []),
     ...(usesStock ? [`Inventaires validés — module ALTAIR Stocks${input.valuationLabel ? ` (valorisation : ${input.valuationLabel})` : ""}`] : []),
+    ...(payrollUsed ? [PAYROLL_SOURCE_LABEL] : []),
   ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
+    if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
     const [, a, b] = e.id.split(":");
     return [`inventaire:${a}`, `inventaire:${b}`];
@@ -198,16 +228,25 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     value: s.length && (code === "prime" || byCat.has(code)) ? pct(value, revenueHt) : null,
     unit: "percent",
     status: s.length && (code === "prime" || byCat.has(code)) ? ratioStatus : "missing",
-    reliability: code !== "prime" && !byCat.has(code) ? "none" : cogsDetail.length && (isCogs(code) || code === "prime") ? capRel(reliability) : reliability,
+    reliability: code !== "prime" && !byCat.has(code) ? "none"
+      : (code === "payroll" || code === "prime") && payrollUsed ? capPay(cogsDetail.length && code === "prime" ? capRel(reliability) : reliability)
+        : cogsDetail.length && (isCogs(code) || code === "prime") ? capRel(reliability) : reliability,
     formula: cogsDetail.length && isCogs(code)
       ? `${label} = ${catMethod(code as ExpenseCategory)} « ${code} », proratisée, ÷ CA HT × 100`
-      : `${label} = charges HT proratisées « ${code} » ÷ CA HT × 100`,
+      : code === "payroll" && pay
+        ? `${label} = (charges « payroll » retenues + masse salariale chargée estimée) ÷ CA HT × 100 ; ${payrollMethodLabel}`
+        : `${label} = charges HT proratisées « ${code} » ÷ CA HT × 100`,
     sources: [...salesSources, ...expenseSources],
     validation: "not_validated",
     evidence: [...evidenceSales, ...evidenceExp],
-    warnings: code !== "prime" && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période."]
-      : cogsDetail.length && isCogs(code) ? cogsWarnings.filter((w) => !COGS_OTHER[code as string]?.test(w)) : [],
+    warnings: code === "payroll" && pay && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période.", ...(pay.hasGross ? [COEFFICIENT_MISSING_RESULT] : [])]
+      : code !== "prime" && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période."]
+        : cogsDetail.length && isCogs(code) ? cogsWarnings.filter((w) => !COGS_OTHER[code as string]?.test(w))
+          : code === "payroll" && payrollUsed && pay ? [...pay.warnings, ...payrollWarnings, PAYROLL_ESTIMATE_DISCLAIMER_RESULT] : [],
   });
+  const payrollMethodLabel = !pay ? "" : payrollUsed
+    ? "masse salariale = heures validées, sinon pointées, sinon planning publié × taux horaire brut du contrat × (1 + coefficient de charges patronales à valider par l'expert-comptable)"
+    : "aucune masse salariale estimée injectée";
 
   const primeCost = cat("food").add(cat("beverage")).add(cat("payroll"));
 
@@ -235,7 +274,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const excludedWarning = excluded.length
     ? [`${excluded.length} charge(s) exclue(s) pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`]
     : [];
-  warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning);
+  warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning, ...payrollWarnings);
 
   // Marge brute (FIN-MARGIN-001)
   const hasFood = byCat.has("food"), hasBev = byCat.has("beverage");
@@ -249,7 +288,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const cogsFormula = method === "purchases" ? "achats nets à la date de facture (factures − avoirs)" : method === "mixed" ? "consommation ou achats selon l'établissement" : "consommation = stock initial + achats nets − stock final";
   // Le résultat contient le coût des marchandises : sa fiabilité ne peut pas dépasser celle de ce coût (consommation négative,
   // repli sur les achats…), et sa formule indique la méthode utilisée (FIN-RESULT-001).
-  const resultRel: Reliability = cogsDetail.length && anyCogs ? capRel(reliability) : reliability;
+  const resultRel: Reliability = capPay(cogsDetail.length && anyCogs ? capRel(reliability) : reliability);
   const cogsNote = cogsDetail.length && anyCogs ? ` (dont achats alimentaires et boissons : ${cogsFormula})` : "";
   const cogsEvidence = [...new Set(usedExpenses.filter((e) => e.category === "food" || e.category === "beverage").flatMap(evidenceOf))];
 
@@ -278,9 +317,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     },
     chargesHt: {
       ...base, key: "charges_ht", label: "Charges d'exploitation HT", value: usedExpenses.length ? chargesHt.toFixed() : null, unit: "EUR",
-      status: expenseStatus, reliability: missingCategories.length ? "low" : "medium",
+      status: expenseStatus, reliability: capPay(missingCategories.length ? "low" : "medium"),
       formula: `Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge)${cogsNote}`, sources: expenseSources, validation: "not_validated", evidence: evidenceExp,
-      warnings: [...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []), ...cogsWarnings, ...excludedWarning],
+      warnings: [...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []), ...cogsWarnings, ...excludedWarning, ...payrollWarnings],
     },
     operatingResult: {
       ...base, key: "operating_result", label: "Résultat opérationnel estimé", value: s.length ? result.toFixed() : null, unit: "EUR",
@@ -329,9 +368,22 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     },
     cogsMethod: { method, label: methodLabel, detail: cogsDetail.map((d) => ({ ...d })) },
     excludedExpenses: excluded.map((f) => ({ id: f.expenseId, category: f.category, amountHt: Money.of(f.amountHt).toFixed(), confidence: f.confidence, reason: f.reason, invoiceIds: f.invoiceIds })),
+    payrollGross: pay ? { ...pay.grossHt, lastSyncAt: input.lastSyncAt } : notComputed(base, "payroll_gross", "Masse salariale brute estimée"),
+    payrollLoaded: pay ? { ...pay.loadedHt, lastSyncAt: input.lastSyncAt } : notComputed(base, "payroll_loaded", "Masse salariale chargée estimée"),
+    payrollMethod: { label: pay ? (payrollUsed ? `Masse salariale chargée estimée injectée : ${payrollMethodLabel}` : pay.hasGross ? COEFFICIENT_MISSING_RESULT : "Aucune heure valorisable (ni shift validé, ni pointage, ni planning publié avec un taux).") : "Masse salariale non calculée.", detail: pay?.byEstablishment ?? [] },
+    payrollOverlaps: pay?.overlaps ?? [],
+    ...(pay?.detail ? { payrollDetail: pay.detail } : {}),
   };
 }
 
 const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
 /** Avertissements propres à l'autre catégorie, retirés du ratio d'une catégorie. */
 const COGS_OTHER: Record<string, RegExp> = { food: /^Boissons|\(Boissons,/, beverage: /^Achats alimentaires|\(Achats alimentaires,/ };
+
+const PAYROLL_SOURCE_LABEL = "Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)";
+const COEFFICIENT_MISSING_RESULT = "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « payroll » toujours manquante sans charge saisie).";
+const PAYROLL_ESTIMATE_DISCLAIMER_RESULT = "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
+
+function notComputed(base: { period: Period; lastSyncAt: string | null; computedAt: string; isDemo: boolean }, key: string, label: string): Figure {
+  return { ...base, key, label, value: null, unit: "EUR", status: "missing", reliability: "none", formula: "Non calculée", sources: [], validation: "not_validated", evidence: [], warnings: ["Masse salariale non calculée pour cette vue."] };
+}
