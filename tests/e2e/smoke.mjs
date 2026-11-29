@@ -782,7 +782,7 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   await p.click("label:has-text('Gluten')");
   await p.click("button:has-text('Enregistrer')");
   await p.getByText("Étiquette enregistrée avec sa photo.").waitFor();
-  await p.fill('input[name="q"]', "e2e-lot");
+  await p.fill('main input[name="q"]', "e2e-lot");
   await p.click("button:has-text('Rechercher')");
   await p.waitForURL(/q=e2e-lot/);
   await p.getByText("Lardons fumés (e2e)").waitFor();
@@ -1669,6 +1669,15 @@ await step("boîte à idées : idée envoyée depuis un écran, triée par la di
   await g2.page.getByRole("link", { name: /^Nouveautés/ }).first().waitFor();
   assert.equal(await g2.page.locator('[aria-label="Nouvelle mise à jour"]').count(), 0, "pastille Nouveautés déjà vue sur le compte");
   await g2.ctx.close();
+  // Recherche globale depuis l'en-tête (direction : tous les établissements).
+  const o2 = await loginAs("demo.direction@altair.local");
+  await o2.page.waitForURL(BASE + "/");
+  await o2.page.fill("#global-q", "Lefèvre");
+  await o2.page.press("#global-q", "Enter");
+  await o2.page.waitForURL(/\/recherche\?q=Lef/);
+  await o2.page.locator('[data-search-group="clients"]').getByRole("link", { name: /Claire Lefèvre \(démo\)/ }).waitFor();
+  await shot(o2.page, "63-recherche-globale");
+  await o2.ctx.close();
 });
 
 await step("boîte à idées : feuille de route, devenir testeur, micro-question après usage", async () => {

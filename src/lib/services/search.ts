@@ -1,0 +1,93 @@
+/**
+ * Recherche globale : un seul champ pour retrouver un client, un salarié, un fournisseur, un produit, une fiche technique,
+ * une réservation, un devis, une demande commerciale ou un document. Chaque famille n'est cherchée que si le rôle peut la
+ * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille.
+ */
+import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { listCustomers } from "./customers";
+import { listEmployees } from "./team";
+import { resolveEstablishmentScope } from "./scope";
+
+export const SEARCH_LIMIT = 6;
+export type SearchGroup = { key: string; label: string; items: { id: string; title: string; detail: string; href: string }[] };
+
+const frDate = (iso: string) => iso.split("-").reverse().join("/");
+/** Motif ILIKE sûr : %, _ et \ sont échappés. */
+export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
+
+export async function globalSearch(ctx: AccessContext, rawQuery: string, today: string, dbx: DB = defaultDb): Promise<{ q: string; groups: SearchGroup[] }> {
+  const q = rawQuery.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (q.length < 2) return { q, groups: [] };
+  const like = likePattern(q);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const org = ctx.organizationId;
+  const ests = await resolveEstablishmentScope(ctx, "all", dbx);
+  const estIn = (col: Parameters<typeof eq>[0] & { name: string }) => (ests.length ? sql`${col} in (${sql.join(ests.map((id) => sql`${id}::uuid`), sql`, `)})` : sql`false`);
+  const tasks: Promise<SearchGroup | null>[] = [];
+
+  if (can("customers.view")) tasks.push(listCustomers(ctx, { q, today, page: 1 }, dbx).then((r) => ({
+    key: "clients", label: "Clients",
+    items: r.rows.slice(0, SEARCH_LIMIT).map((c) => ({ id: c.id, title: [c.firstName, c.lastName].filter(Boolean).join(" "), detail: [c.vip ? "VIP" : "", `${c.visits} visite(s)`, ...c.tags.slice(0, 3)].filter(Boolean).join(" · "), href: `/clients/${c.id}` })),
+  })));
+
+  if (can("team.view")) tasks.push(listEmployees(ctx, ests, { status: "tous", q }, dbx).then((r) => ({
+    key: "equipe", label: "Équipe",
+    items: r.slice(0, SEARCH_LIMIT).map((x) => ({ id: x.employee.id, title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(), detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""].filter(Boolean).join(" · "), href: `/equipe/${x.employee.id}` })),
+  })));
+
+  if (can("purchases.view")) {
+    const s = schema.suppliers;
+    tasks.push(dbx.select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt }).from(s)
+      .where(and(eq(s.organizationId, org), or(ilike(s.name, like), ilike(s.contactName, like)))).orderBy(sql`${s.archivedAt} is not null`, asc(s.name)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "fournisseurs", label: "Fournisseurs", items: rows.map((x) => ({ id: x.id, title: x.name, detail: [x.contact, x.archived ? "archivé" : ""].filter(Boolean).join(" · "), href: `/fournisseurs/${x.id}` })) })));
+  }
+
+  if (can("stock.view")) {
+    const p = schema.purchaseItems;
+    tasks.push(dbx.select({ id: p.id, name: p.name, unit: p.unit, family: p.family }).from(p)
+      .where(and(eq(p.organizationId, org), isNull(p.archivedAt), ilike(p.name, like))).orderBy(asc(p.name)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "produits", label: "Produits", items: rows.map((x) => ({ id: x.id, title: x.name, detail: [x.family, `à l'unité : ${x.unit}`].filter(Boolean).join(" · "), href: `/stocks/produits/${x.id}` })) })));
+  }
+
+  if (can("recipes.view")) {
+    const r = schema.recipes;
+    tasks.push(dbx.select({ id: r.id, name: r.name, course: r.course }).from(r)
+      .where(and(eq(r.organizationId, org), isNull(r.archivedAt), ilike(r.name, like))).orderBy(asc(r.name)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "fiches", label: "Fiches techniques", items: rows.map((x) => ({ id: x.id, title: x.name, detail: x.course, href: `/menus/${x.id}` })) })));
+  }
+
+  if (can("reservations.view")) {
+    const r = schema.reservations;
+    // Réservations à venir d'abord, puis les plus récentes.
+    tasks.push(dbx.select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status }).from(r)
+      .where(and(eq(r.organizationId, org), estIn(r.establishmentId), ilike(r.name, like)))
+      .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "reservations", label: "Réservations", items: rows.map((x) => ({ id: x.id, title: x.name, detail: `${frDate(x.day)} à ${x.time} · ${x.covers} couvert(s)`, href: `/reservations/${x.id}` })) })));
+  }
+
+  if (can("quotes.view")) {
+    const d = schema.quotes;
+    tasks.push(dbx.select({ id: d.id, number: d.number, title: d.title, client: d.clientName, company: d.clientCompany }).from(d)
+      .where(and(eq(d.organizationId, org), estIn(d.establishmentId), or(ilike(d.number, like), ilike(d.title, like), ilike(d.clientName, like), ilike(d.clientCompany, like))))
+      .orderBy(desc(d.issuedOn)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "devis", label: "Devis", items: rows.map((x) => ({ id: x.id, title: `${x.number} · ${x.title}`, detail: [x.client, x.company].filter(Boolean).join(" · "), href: `/devis/${x.id}` })) })));
+    const l = schema.leads;
+    tasks.push(dbx.select({ id: l.id, title: l.title, contact: l.contactName, company: l.company }).from(l)
+      .where(and(eq(l.organizationId, org), estIn(l.establishmentId), or(ilike(l.title, like), ilike(l.contactName, like), ilike(l.company, like))))
+      .orderBy(desc(l.createdAt)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "commercial", label: "Demandes commerciales", items: rows.map((x) => ({ id: x.id, title: x.title, detail: [x.contact, x.company].filter(Boolean).join(" · "), href: `/commercial/${x.id}` })) })));
+  }
+
+  if (can("documents.view")) {
+    const b = schema.businessDocuments;
+    tasks.push(dbx.select({ id: b.id, title: b.title, party: b.party, expiresOn: b.expiresOn }).from(b)
+      .where(and(eq(b.organizationId, org), estIn(b.establishmentId), isNull(b.archivedAt), or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like))))
+      .orderBy(asc(b.title)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "documents", label: "Documents", items: rows.map((x) => ({ id: x.id, title: x.title, detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "), href: `/documents/${x.id}` })) })));
+  }
+
+  const groups = (await Promise.all(tasks)).filter((g): g is SearchGroup => !!g && g.items.length > 0);
+  return { q, groups };
+}
