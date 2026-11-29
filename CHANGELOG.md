@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.66.0] — 29/11/2026 — Renvoi automatique des e-mails
+### Ajouté
+- **Nouvel essai espacé** après une erreur d'envoi : 5 min, 15 min, 1 h puis 4 h (5 essais en tout), par le planificateur interne ; un passage trop tôt ne retente plus l'e-mail. La page Équipe › E-mails affiche l'heure du prochain essai.
+- **Bouton « Renvoyer »** sur un e-mail en échec de moins de 7 jours, et « Renvoyer les N e-mails en échec » (droit `connect.manage`, boîte connectée ; journal d'audit `mail.retry`). Les codes de signature (expirés entre-temps) et les e-mails de test ne sont pas renvoyés. Utile après une coupure de la boîte : les e-mails mis en échec à la désactivation repartent.
+- Migration `0051_mail_retry` (`email_outbox.next_attempt_at`).
+### Documentation
+- K-053 résolu.
+### Tests
+- Intégration (attente entre essais, planificateur, échec après 5 essais, renvoi, droits, cloisonnement, types non renvoyables, boîte coupée) et e2e (renvoi d'un clic).
+
 ## [0.65.0] — 29/11/2026 — Préparation de la paie
 ### Ajouté
 - **Pointeuse › Paie du mois** (droit `clock.manage`) : pour chaque salarié de l'établissement, heures travaillées du mois, heures complémentaires (temps partiel, jusqu'à 35 h) et supplémentaires par tranche de la convention HCR (36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 %), repas pris sur place, absences par motif (journées et demi-journées), absences injustifiées.

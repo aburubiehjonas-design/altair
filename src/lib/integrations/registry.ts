@@ -36,7 +36,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     provider: "cashpad", name: "Cashpad", category: "Caisse", priority: 1, phase: 2,
     officialApi: "Aucune API publique documentée trouvée. Intégrations tierces existantes (Pennylane, agrégateurs type Chift) : modalités et coûts non vérifiés.",
     verification: "unknown",
-    verificationNote: "À demander à Cashpad : accès API partenaire, format d'export des clôtures et tickets. Aucune hypothèse retenue dans le code.",
+    verificationNote: "Revérifié le 29/11/2026 (docs Chift et Zenchef) : pas de documentation d'API publique ; identifiants délivrés par le support Cashpad ou le revendeur ; d'après Chift, commandes clôturées et clôtures de journée seulement, par périodes de 3 jours. Aucune hypothèse retenue dans le code.",
     auth: "Inconnue",
     dataScope: "Souhaité : tickets, lignes, TVA, paiements, remises, annulations, couverts, clôtures.",
     fallback: "Import CSV au format ALTAIR (opérationnel)", fallbackHref: "/ventes",

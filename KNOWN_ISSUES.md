@@ -53,7 +53,7 @@
 | K-050 | Info | Le RCS est imprimé avec le SIREN (9 premiers chiffres du SIRET), et les heures mensuelles de l'avenant sont recalculées à partir des heures hebdomadaires plutôt que reprises du modèle | Faire valider par l'expert-comptable |
 | ~~K-051~~ | Résolu (v0.20.0) | Envoi Gmail confirmé depuis la production le 28/11/2026 (e-mail de test reçu). Rappel : Google révoque le mot de passe d'application si le mot de passe du compte change, à recoller alors dans Équipe › E-mails et signature | — |
 | K-052 | Info | Signature électronique simple (eIDAS art. 3, Code civil 1366-1367), sans certificat qualifié ni horodatage par un tiers : suffisante pour un contrat de travail, à compléter par un prestataire qualifié en cas de besoin de preuve renforcée | Prestataire qualifié si besoin |
-| K-053 | Info | Les e-mails partent juste après l'action ; en cas d'échec, ils sont retentés au prochain envoi ou au clic sur « Envoyer un e-mail de test » (pas de tâche planifiée) | Tâche planifiée si besoin |
+| K-053 | Résolu | Renvoi automatique espacé des e-mails en échec (5 essais sur environ 5 h) et bouton « Renvoyer », livrés en v0.66.0 | — |
 | K-042 | Info | Le CA par jour provient des ventes importées (date de service) ; un service après minuit est compté sur la date du ticket | Ventes Cashpad par service quand l'export réel sera disponible |
 | K-060 | Info | HACCP : les relevés sont horodatés à l'enregistrement ; un relevé oublié ne peut pas être saisi après coup avec une autre heure (choix d'intégrité). Pas encore de sonde connectée ni de rappel automatique par e-mail | Commentaire sur le relevé suivant ; sondes et rappels plus tard |
 | K-061 | Résolu | HACCP : traçabilité, températures produit et dossier PDF livrés en v0.22.0 | — |

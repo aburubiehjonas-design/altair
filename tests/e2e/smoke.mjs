@@ -588,6 +588,14 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await p.click("button:has-text('Enregistrer et tester')");
     await p.getByText(/Connexion réussie/).waitFor();
     await shot(p, "30-emails-gmail");
+    // Un e-mail en échec se renvoie d'un clic.
+    const [{ organization_id: mailOrg }] = (await sql.query("SELECT organization_id FROM integration_connections WHERE provider = 'gmail' AND public_config->>'address' = 'restaurant.demo@gmail.com'")).rows;
+    await sql.query("INSERT INTO email_outbox (organization_id, kind, to_email, subject, text, status, attempts, last_error) VALUES ($1, 'planning', 'renvoi.e2e@test.local', 'Planning e2e', 't', 'echec', 5, 'Gmail limite temporairement les envois')", [mailOrg]);
+    await p.reload();
+    await p.locator("[data-mail-retry] button").first().click();
+    // Une fois envoyé, l'e-mail n'a plus de bouton « Renvoyer » : sa ligne passe à « Envoyé ».
+    await p.locator("li", { hasText: "renvoi.e2e@test.local" }).getByText("Envoyé", { exact: true }).waitFor();
+    if ((await sql.query("SELECT status FROM email_outbox WHERE to_email = 'renvoi.e2e@test.local'")).rows[0].status !== "envoye") throw new Error("e-mail renvoyé non envoyé");
     await p.goto(BASE + "/equipe?q=" + first);
     await p.getByRole("link", { name: `${first} Testeur` }).click();
     await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
