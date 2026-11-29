@@ -65,6 +65,8 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
   const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
   assert.match(v, /€/);
+  // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
+  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
   await owner.page.locator('[data-figure="operating_result"] summary').click();
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.61.0] — 29/11/2026 — Centre de commande : comparaison N-1
+### Ajouté
+- Sur le centre de commande, chaque indicateur (CA TTC et HT, couverts, ticket moyen, résultat d'exploitation estimé, marge, charges, ratios de coût) affiche la **même période un an avant** et l'évolution (en % ; en points pour les ratios). Vert quand c'est favorable : hausse du CA ou du résultat, baisse d'une charge ou d'un ratio de coût.
+- Sans données l'an dernier, la ligne indique « N-1 : Donnée manquante » (jamais 0) ; pas d'évolution calculée sur une base nulle.
+- Calcul en décimal exact (`figureChange`, `src/lib/finance/compare.ts`).
+### Tests
+- Unitaires (évolution, résultat négatif, points, donnée manquante) et e2e (démo sans historique : « Donnée manquante »).
+
 ## [0.60.0] — 29/11/2026 — Demandes de groupe en ligne
 ### Ajouté
 - **Formulaire public de demande de groupe, privatisation, séminaire, fête ou traiteur** (`/reserver/<jeton>/groupe`), proposé depuis la page de réservation en ligne quand la case « Accepter aussi les demandes de groupe et de privatisation » est cochée (Réservations › Horaires). Type d'événement, date souhaitée, nombre de personnes, contact (téléphone ou e-mail), société et message.
