@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.62.0] — 29/11/2026 — Budget mensuel
+### Ajouté
+- **Budget** (`/finance/budget`, menu Finance) : objectifs par établissement et par mois (CA HT, couverts, charges HT, food cost, beverage cost, labor cost), avec recopie possible jusqu'en décembre. Saisie réservée au propriétaire, à l'administrateur, au directeur et au comptable (nouveau droit `budget.manage`) ; lecture pour les rôles qui voient la finance.
+- **Budget contre réalisé** du mois choisi : réalisé estimé d'ALTAIR, pourcentage de l'objectif atteint (montants et couverts) ou écart en points (ratios), en vert quand l'objectif est tenu. Mois en cours : objectif ramené au prorata des jours écoulés. Plusieurs établissements : cumul et ratios pondérés par le CA visé, et aucun objectif affiché si un établissement n'en a pas (cumul non comparable).
+- Tuile « Budget du mois (CA HT) » sur le centre de commande.
+- Budget fictif dans l'organisation de démonstration uniquement.
+- Migration `0048_monthly_budgets` ; journal d'audit `budget.save`, `budget.delete`.
+### Tests
+- Intégration (droits, validation, recopie, mois terminé et en cours, cumul partiel, pondération, suppression, cloisonnement) et e2e (saisie, tuile, lecture seule).
+
 ## [0.61.0] — 29/11/2026 — Centre de commande : comparaison N-1
 ### Ajouté
 - Sur le centre de commande, chaque indicateur (CA TTC et HT, couverts, ticket moyen, résultat d'exploitation estimé, marge, charges, ratios de coût) affiche la **même période un an avant** et l'évolution (en % ; en points pour les ratios). Vert quand c'est favorable : hausse du CA ou du résultat, baisse d'une charge ou d'un ratio de coût.

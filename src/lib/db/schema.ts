@@ -2219,3 +2219,30 @@ export const reservationSettings = pgTable("reservation_settings", {
 }, (t) => [check("reservation_settings_hour_ck", sql`${t.reminderHour} BETWEEN 7 AND 21`),
   uniqueIndex("reservation_settings_online_token_uq").on(t.onlineToken),
   check("reservation_settings_online_ck", sql`${t.onlineMaxCovers} BETWEEN 1 AND 50 AND ${t.onlineLeadMinutes} BETWEEN 0 AND 2880 AND ${t.onlineDays} BETWEEN 1 AND 365`)]);
+
+/**
+ * Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé).
+ * Montants HT ; ratios en % du CA HT. Une colonne vide = pas d'objectif sur cet indicateur.
+ */
+export const monthlyBudgets = pgTable("monthly_budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Premier jour du mois. */
+  month: date("month", { mode: "string" }).notNull(),
+  revenueHt: money("revenue_ht"),
+  covers: integer("covers"),
+  chargesHt: money("charges_ht"),
+  foodCostPct: numeric("food_cost_pct", { precision: 5, scale: 2 }),
+  beverageCostPct: numeric("beverage_cost_pct", { precision: 5, scale: 2 }),
+  laborCostPct: numeric("labor_cost_pct", { precision: 5, scale: 2 }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("monthly_budgets_est_month_uq").on(t.establishmentId, t.month),
+  index("monthly_budgets_org_idx").on(t.organizationId, t.month),
+  check("monthly_budgets_month_ck", sql`extract(day from ${t.month}) = 1`),
+  check("monthly_budgets_values_ck", sql`(${t.revenueHt} IS NULL OR ${t.revenueHt} >= 0) AND (${t.chargesHt} IS NULL OR ${t.chargesHt} >= 0) AND (${t.covers} IS NULL OR ${t.covers} >= 0)
+    AND (${t.foodCostPct} IS NULL OR ${t.foodCostPct} BETWEEN 0 AND 100) AND (${t.beverageCostPct} IS NULL OR ${t.beverageCostPct} BETWEEN 0 AND 100) AND (${t.laborCostPct} IS NULL OR ${t.laborCostPct} BETWEEN 0 AND 100)`),
+]);

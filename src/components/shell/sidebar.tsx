@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarDays, Circle, Lightbulb, MessageSquare, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { Bell, CalendarDays, Circle, Lightbulb, MessageSquare, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -7,7 +7,7 @@ import { WhatsNewLink } from "./whats-new";
 
 const GROUPS: ModuleDef["group"][] = ["Pilotage", "Finance", "Opérations", "Équipe", "Clients", "Croissance", "Système"];
 
-const ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench };
+const ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench };
 
 function Icon({ name }: { name: string }) {
   const C = ICONS[name] ?? Circle;

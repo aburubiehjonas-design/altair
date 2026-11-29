@@ -138,6 +138,30 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.getByText("Non commencé").waitFor();
 });
 
+await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
+  await owner.page.goto(BASE + "/");
+  await owner.page.locator('[data-tile="budget"]').getByText("Budget du mois (CA HT)").waitFor();
+  await owner.page.goto(BASE + "/finance/budget");
+  const vs = owner.page.locator("[data-budget-vs-actual]");
+  await vs.getByText(/Budget et réalisé/).waitFor();
+  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+  await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
+  await owner.page.getByRole("button", { name: "Afficher" }).click();
+  const month = new Date().toISOString().slice(0, 7);
+  const box = owner.page.locator(`[data-budget-month="${month}"]`);
+  await box.locator("input[name=foodCostPct]").fill("27,5");
+  await box.getByRole("button", { name: "Enregistrer" }).click();
+  await box.getByText(/Objectif de .* enregistré\./).waitFor();
+  await owner.page.reload();
+  assert.equal(await owner.page.locator(`[data-budget-month="${month}"] input[name=foodCostPct]`).inputValue(), "27,5");
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/finance/budget");
+  await ro.page.locator("[data-budget-vs-actual]").waitFor();
+  assert.equal(await ro.page.getByRole("button", { name: "Enregistrer" }).count(), 0, "lecture seule : pas de saisie");
+  await ro.ctx.close();
+});
+
 await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
   const p = owner.page;
   const violations = [];

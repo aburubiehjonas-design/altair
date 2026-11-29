@@ -34,6 +34,7 @@ import { addReview, saveReply, saveSettings } from "@/lib/services/reputation";
 import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
+import { saveBudget } from "@/lib/services/budget";
 
 const SLUG = "altair-demo";
 
@@ -96,6 +97,9 @@ async function main() {
     const r = await importSalesFile(ctx, { establishmentId: est.id, fileName: `demo-ventes-${est.name}.csv`, content: lines.join("\n"), today });
     if (!r.ok) throw new Error("Import démo refusé : " + JSON.stringify(r.errors.slice(0, 3)));
     console.log(`Ventes fictives importées pour ${est.name} : ${r.rows} lignes, TTC ${r.totals.ttc} €`);
+    // Budget fictif de l'année : mêmes objectifs de janvier à décembre (ordres de grandeur des ventes fictives).
+    await saveBudget(ctx, { establishmentId: est.id, month: `${today.slice(0, 4)}-01`, revenueHt: est === cafe ? "48000" : "115000", covers: est === cafe ? "1900" : "4300",
+      foodCostPct: "28", beverageCostPct: "22", laborCostPct: "35" }, { untilDecember: true });
 
     for (let back = 0; back <= 3; back++) {
       const { start, end } = monthBounds(today, back);
