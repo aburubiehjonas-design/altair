@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.75.0",
+    date: "2026-11-29",
+    title: "Plus de saisie perdue",
+    highlights: [
+      { text: "Si un formulaire refuse l'enregistrement (une date ou un montant à corriger, par exemple), ce que vous avez tapé reste affiché : vous corrigez seulement le champ en erreur." },
+    ],
+  },
+  {
     version: "0.74.0",
     date: "2026-11-29",
     title: "Codes-barres",

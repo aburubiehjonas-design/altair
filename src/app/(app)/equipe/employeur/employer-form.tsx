@@ -2,11 +2,13 @@
 import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
 
 export function EmployerForm({ establishmentId, values }: { establishmentId: string; values: V }) {
   const [s, a, p] = useActionState<ActionState, FormData>(updateEmployerAction, { status: "idle", message: null, fieldErrors: {} });
+  const aSubmit = useKeptSubmit(s, a);
   const f = (k: keyof V, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
       <Label htmlFor={`em-${k}`} required={required}>{label}</Label>
@@ -15,7 +17,7 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
     </div>
   );
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Signataire des documents</legend>

@@ -5,6 +5,7 @@ import { commentAction, mergeAction, similarAction, statusAction, submitFeedback
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 const Msg = ({ s }: { s: FormState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -16,6 +17,8 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
   kinds: readonly Opt[]; modules: { slug: string; label: string }[]; pagePath: string | null; defaultModule: string | null; defaultKind: string; statusLabels: Record<string, string>;
 }) {
   const [s, dispatch, pending] = useActionState(submitFeedbackAction, idle);
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define
+  const keptSubmit = useKeptSubmit(s, (fd) => submit(fd));
   const [kind, setKind] = useState(defaultKind);
   const [title, setTitle] = useState("");
   const [similar, setSimilar] = useState<Similar[]>([]);
@@ -35,7 +38,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
   const submit = (fd: FormData) => { fd.delete("screenshotInput"); if (shot) fd.set("screenshot", shot, "capture.jpg"); dispatch(fd); };
 
   return (
-    <form action={submit} className="space-y-4">
+    <form action={submit} onSubmit={keptSubmit} className="space-y-4">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="pagePath" value={pagePath ?? ""} />
       <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">C&apos;est…</legend>
@@ -86,10 +89,11 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
 
 export function CommentForm({ id, official }: { id: string; official: boolean }) {
   const [s, action, pending] = useActionState(commentAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (s.status === "success") ref.current?.reset(); }, [s]);
   return (
-    <form ref={ref} action={action} className="space-y-2">
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="fb-c">{official ? "Répondre au nom de la direction" : "Ajouter un commentaire"}</Label>
       <textarea id="fb-c" name="body" required minLength={2} maxLength={2000} rows={3} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
@@ -102,12 +106,13 @@ export function CommentForm({ id, official }: { id: string; official: boolean })
 
 export function StatusForm({ id, status, statuses, version }: { id: string; status: string; statuses: readonly Opt[]; version: string }) {
   const [s, action, pending] = useActionState(statusAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [st, setSt] = useState(status);
   // Après l'envoi, React remet le formulaire à zéro : on recale le statut affiché sur celui enregistré.
   const [round, setRound] = useState(0);
   useEffect(() => { if (s.status === "idle") return; if (s.status === "success") setSt(status); setRound((r) => r + 1); }, [s, status]);
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <div><Label htmlFor="fb-st">Statut</Label>
         <Select key={round} id="fb-st" name="status" value={st} onChange={(e) => setSt(e.target.value)}>{statuses.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
@@ -123,8 +128,9 @@ export function StatusForm({ id, status, statuses, version }: { id: string; stat
 
 export function MergeForm({ id }: { id: string }) {
   const [s, action, pending] = useActionState(mergeAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-2" onSubmit={(e) => { if (!window.confirm("Regrouper cette idée dans l'autre ? Ses voix y seront transférées.")) e.preventDefault(); }}>
+    <form action={action} className="space-y-2" onSubmit={(e) => { if (!window.confirm("Regrouper cette idée dans l'autre ? Ses voix y seront transférées.")) { e.preventDefault(); return; } actionSubmit(e); }}>
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="fb-m">Doublon : regrouper avec l&apos;idée n°</Label>
       <div className="flex gap-2"><Input id="fb-m" name="keepNumber" inputMode="numeric" required className="w-24" placeholder="12" /><Button type="submit" variant="secondary" disabled={pending}>Regrouper</Button></div>
@@ -136,8 +142,9 @@ export function MergeForm({ id }: { id: string }) {
 /** Bouton du programme Testeurs ALTAIR : rejoindre ou quitter. */
 export function TesterForm({ on }: { on: boolean }) {
   const [s, dispatch, pending] = useActionState(testerAction, idle);
+  const dispatchSubmit = useKeptSubmit(s, dispatch);
   return (
-    <form action={dispatch} className="space-y-2">
+    <form action={dispatch} onSubmit={dispatchSubmit} className="space-y-2">
       <input type="hidden" name="on" value={on ? "0" : "1"} />
       <Button type="submit" variant={on ? "secondary" : "primary"} disabled={pending}>{on ? "Quitter les testeurs" : "Devenir testeur"}</Button>
       <Msg s={s} />

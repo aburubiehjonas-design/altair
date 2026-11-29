@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { bookAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Info = { restaurant: string; maxCovers: number; firstDay: string; lastDay: string; autoConfirm: boolean };
 const frDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -13,6 +14,7 @@ export function PublicBooking({ token, info }: { token: string; info: Info }) {
   const [time, setTime] = useState("");
   const [loading, start] = useTransition();
   const [state, action, pending] = useActionState<BookState, FormData>(bookAction, { status: "idle", message: null });
+  const actionSubmit = useKeptSubmit(state, action);
   useEffect(() => {
     setTime("");
     start(async () => setTimes(await timesAction(token, day, covers)));
@@ -26,7 +28,7 @@ export function PublicBooking({ token, info }: { token: string; info: Info }) {
   );
   const services = [...new Set((times ?? []).map((t) => t.service))];
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="day" value={day} /><input type="hidden" name="covers" value={covers} /><input type="hidden" name="time" value={time} />
       <div aria-hidden className="absolute -left-[9999px]"><label>Site web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>

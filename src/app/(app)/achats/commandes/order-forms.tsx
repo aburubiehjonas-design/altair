@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/prim
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: OrderState = { status: "idle", message: null };
 const Result = ({ s }: { s: OrderState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -17,10 +18,11 @@ const GRID = "lg:grid-cols-[minmax(0,2fr)_6rem_6rem_7rem_13rem_8rem_7rem]";
 
 export function NewOrderForm({ establishments, suppliers, defaults }: { establishments: { id: string; name: string }[]; suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[]; defaults: { establishmentId: string; supplierId: string; expectedDate: string } }) {
   const [s, a, p] = useActionState(createOrderAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div><Label htmlFor="o-sup" required>Fournisseur</Label><Select id="o-sup" name="supplierId" value={sup} onChange={(e) => setSup(e.target.value)}>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
           {cur && (cur.cutoff || cur.lead !== null) && <p className="mt-1 text-[11px] text-muted">{cur.cutoff ? `Commande avant ${cur.cutoff}` : ""}{cur.cutoff && cur.lead !== null ? " · " : ""}{cur.lead !== null ? `livraison en ${cur.lead} j` : ""}</p>}</div>
@@ -45,6 +47,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
   supplier: { minOrderHt: string | null; cutoff: string | null; fee: DeliveryFeeRule };
 }) {
   const [s, a, p] = useActionState(saveOrderAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({ expectedDate: initial.expectedDate, comment: initial.comment });
   const startRows = useMemo(() => {
     const extra = others.filter((o) => initial.lines.some((l) => l.itemId === o.itemId));
@@ -90,7 +93,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
   const suggestions = rows.filter((r) => r.suggested).length;
 
   return (
-    <form action={a} className="space-y-5">
+    <form action={a} onSubmit={aSubmit} className="space-y-5">
       <input type="hidden" name="id" value={orderId} />
       <input type="hidden" name="payload" value={payload} />
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
@@ -172,13 +175,14 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
 
 export function ReceptionForm({ orderId, lines, today }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null }[] }) {
   const [s, a, p] = useActionState(receiveOrderAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => [l.id, { q: fmtQ(l.quantity), p: fmtQ(l.unitPriceHt) }])));
   const total = Money.sum(lines.map((l) => { const v = vals[l.id]!; return okNum(v.q) && okNum(v.p) ? Money.of(new D(norm(v.q)).times(norm(v.p))).round() : Money.zero(); }));
   const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
   const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const quarter = (() => { const [h, m] = now.split(":").map(Number); const mm = Math.floor((m ?? 0) / 15) * 15; return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; })();
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="id" value={orderId} />
       <div className="grid gap-4 sm:grid-cols-4">
         <div><Label htmlFor="r-date" required>Date de réception</Label><Input id="r-date" type="date" name="receivedDate" defaultValue={today} max={today} required /></div>
@@ -222,10 +226,11 @@ export function ReceptionForm({ orderId, lines, today }: { orderId: string; toda
 
 export function CancelOrderForm({ id }: { id: string }) {
   const [s, a, p] = useActionState(cancelOrderAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open) return <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>Annuler la commande</Button>;
   return (
-    <form action={a} className="flex flex-wrap items-center gap-2">
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
       <Input name="reason" aria-label="Motif d'annulation" placeholder="Motif de l'annulation" className="h-9 w-56 text-sm" required minLength={3} />
       <Button type="submit" variant="secondary" size="sm" disabled={p}>Confirmer l&apos;annulation</Button>
@@ -241,8 +246,9 @@ export function PrintButton() {
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
   const [s, action, pending] = useActionState(reorderAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-2" data-reorder-form>
+    <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
       <input type="hidden" name="id" value={id} />
       <div><Label htmlFor="ro-date" required>Livraison souhaitée</Label><Input id="ro-date" name="expectedDate" type="date" required min={today} defaultValue={defaultDate} /></div>
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>{pending ? "Préparation…" : "Commander à nouveau"}</Button>

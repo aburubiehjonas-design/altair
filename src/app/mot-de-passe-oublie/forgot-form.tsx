@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { forgotAction, type ForgotState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ForgotForm() {
   const [state, action, pending] = useActionState<ForgotState, FormData>(forgotAction, { done: false, error: null });
+  const actionSubmit = useKeptSubmit(state, action);
   if (state.done) return (
     <div role="status" className="space-y-3 text-sm" data-forgot-done>
       <p>Si cette adresse correspond à un compte ALTAIR, un e-mail avec un lien pour choisir un nouveau mot de passe vient de partir (valable 1 heure).</p>
@@ -14,7 +16,7 @@ export function ForgotForm() {
     </div>
   );
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={actionSubmit} className="space-y-4">
       <p className="text-sm text-muted">Indiquez l&apos;adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
       <div><Label htmlFor="email" required>Adresse e-mail</Label><Input id="email" name="email" type="email" autoComplete="username" required /></div>
       {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}

@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { createReceptionAction } from "../actions";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 type Cat = { code: string; label: string; max: string | null };
@@ -15,6 +16,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   establishmentId: string; suppliers: { id: string; name: string }[]; items: { id: string; name: string }[]; categories: readonly Cat[]; today: string;
 }) {
   const [s, action, pending] = useActionState(createReceptionAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [n, setN] = useState(1);
   const blank = (key: number): Line => ({ key, label: "", itemId: null, category: "frais", neg: false, temp: "", dlc: "", lot: "", packagingOk: true, labelOk: true });
   const [lines, setLines] = useState<Line[]>([blank(0)]);
@@ -48,7 +50,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   });
   const big = "h-12 text-base";
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} onSubmit={actionSubmit} className="space-y-5">
       <input type="hidden" name="payload" value={payload} />
       <datalist id="rc-items">{items.map((i) => <option key={i.id} value={i.name} />)}</datalist>
       <section className="space-y-3 rounded-xl border border-border bg-surface p-4">

@@ -1,8 +1,9 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createSupplierAction, updateSupplierAction, type ActionState } from "../achats/actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null };
@@ -12,6 +13,16 @@ const pct = (v: string | null | undefined) => (v ? String(Number(v) * 100).repla
 
 function OrderConditions({ supplier }: { supplier?: Values }) {
   const [mode, setMode] = useState(supplier?.deliveryFeeMode ?? "none");
+  // Après un enregistrement réussi, le formulaire est remis à zéro : la liste déroulante (contrôlée) doit garder le mode choisi.
+  const modeRef = useRef(mode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+  useEffect(() => {
+    const form = (document.getElementById("s-feemode") as HTMLSelectElement | null)?.form;
+    if (!form) return;
+    const onReset = () => setTimeout(() => { const el = document.getElementById("s-feemode") as HTMLSelectElement | null; if (el) el.value = modeRef.current; }, 0);
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
   const [tiers, setTiers] = useState<{ from: string; fee: string }[]>(() => (supplier?.deliveryFeeTiers?.length ? supplier.deliveryFeeTiers.map((t) => ({ from: money(t.from), fee: money(t.fee) })) : [{ from: "0", fee: "" }]));
   return (
     <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
@@ -51,6 +62,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
 
 export function SupplierForm({ supplier }: { supplier?: Values & { id: string } }) {
   const [s, a, p] = useActionState<ActionState, FormData>(supplier ? updateSupplierAction : createSupplierAction, { status: "idle", message: null, fieldErrors: {} });
+  const aSubmit = useKeptSubmit(s, a);
   const v = (k: keyof Values) => (supplier?.[k] ?? "") as string;
   const fe = s.fieldErrors;
   const field = (k: keyof Values, label: string, props: Record<string, unknown> = {}, required = false) => (
@@ -61,7 +73,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
     </div>
   );
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}

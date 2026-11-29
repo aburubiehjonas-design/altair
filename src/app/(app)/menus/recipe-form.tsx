@@ -11,6 +11,7 @@ import { compatibleUnits, computeRecipeCost } from "@/lib/finance/stock";
 import { PORTION_UNIT, costShares, suggestedPrice } from "@/lib/finance/recipe-graph";
 import { formatEUR } from "@/lib/finance/money";
 import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergens";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type RecipeItemOption = { id: string; name: string; unit: string; price: string | null; allergens: string[]; allergenTraces: string[] };
 export type SubRecipeOption = {
@@ -34,6 +35,7 @@ let seq = 1;
 /** Fiche technique complète : ingrédients et préparations, rendement, étapes, allergènes, marge visée. */
 export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: RecipeItemOption[]; subs: SubRecipeOption[]; initial: RecipeInitial; defaultMarginPct: string }) {
   const [state, action, pending] = useActionState<StockState, FormData>(saveRecipeAction, { status: "idle", message: null });
+  const actionSubmit = useKeptSubmit(state, action);
   const [head, setHead] = useState({
     name: initial.name, course: initial.course, portions: initial.portions, sellingPriceTtc: initial.sellingPriceTtc, vatRate: initial.vatRate,
     method: initial.method, yieldQuantity: initial.yieldQuantity, yieldUnit: initial.yieldUnit, targetMarginPct: initial.targetMarginPct,
@@ -93,7 +95,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
   const moveStep = (i: number, d: -1 | 1) => setSteps((st) => { const n = [...st]; const j = i + d; if (j < 0 || j >= n.length) return st; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
 
   return (
-    <form action={action} className="space-y-8">
+    <form action={action} onSubmit={actionSubmit} className="space-y-8">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="payload" value={payload} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

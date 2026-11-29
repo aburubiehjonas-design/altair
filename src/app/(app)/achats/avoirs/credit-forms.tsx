@@ -7,6 +7,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { Stepper } from "@/components/ui/stepper";
 import { D } from "@/lib/finance/decimal";
 import { Money, formatEUR } from "@/lib/finance/money";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: CreditState = { status: "idle", message: null };
 const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
@@ -35,6 +36,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
   initialLines: CreditLineInit[]; receivedLines: CreditLineInit[]; reference: string | null; canAdjustStock: boolean;
 }) {
   const [s, a, p] = useActionState(createCreditRequestAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const locked = !!(defaults.purchaseOrderId || defaults.invoiceId);
   const [head, setHead] = useState({ establishmentId: defaults.establishmentId, supplierId: defaults.supplierId, requestDate: defaults.requestDate, comment: "" });
   const [removeFromStock, setRemoveFromStock] = useState(false);
@@ -52,7 +54,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
     lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })) });
 
   return (
-    <form action={a} className="space-y-5">
+    <form action={a} onSubmit={aSubmit} className="space-y-5">
       <input type="hidden" name="payload" value={payload} />
       <datalist id="cr-items">{items.map((i) => <option key={i.id} value={i.name}>{i.unit}</option>)}</datalist>
       {reference && <Alert tone="info" title={reference}>Lignes proposées d&apos;après les écarts constatés : gardez celles à réclamer et ajustez quantités et prix.</Alert>}
@@ -110,6 +112,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
 
 export function CloseCreditForm({ id }: { id: string }) {
   const [s, a, p] = useActionState(closeCreditRequestAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   const [mode, setMode] = useState<"refused" | "cancelled" | null>(null);
   if (!mode) return (
     <div className="flex flex-wrap gap-2">
@@ -118,7 +121,7 @@ export function CloseCreditForm({ id }: { id: string }) {
     </div>
   );
   return (
-    <form action={a} className="flex flex-wrap items-center gap-2">
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="outcome" value={mode} />
       <Input name="reason" aria-label={mode === "refused" ? "Réponse du fournisseur" : "Motif d'annulation"} placeholder={mode === "refused" ? "Réponse du fournisseur" : "Motif de l'annulation"} className="h-9 w-56 text-sm" required minLength={3} />

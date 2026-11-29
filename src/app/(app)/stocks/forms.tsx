@@ -3,14 +3,16 @@ import { useActionState } from "react";
 import { createInventoryAction, setValuationAction, type StockState } from "./actions";
 import { VALUATION_METHODS, type ValuationMethod } from "@/lib/finance/valuation";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: StockState = { status: "idle", message: null };
 const Result = ({ s }: { s: StockState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
 
 export function NewInventoryForm({ establishments, defaults }: { establishments: { id: string; name: string }[]; defaults: { establishmentId: string; countDate: string } }) {
   const [s, a, p] = useActionState(createInventoryAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-3">
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <div><Label htmlFor="n-est" required>Établissement</Label><Select id="n-est" name="establishmentId" defaultValue={defaults.establishmentId}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="n-date" required>Date du comptage</Label><Input id="n-date" type="date" name="countDate" defaultValue={defaults.countDate} required /></div>
@@ -25,8 +27,9 @@ export function NewInventoryForm({ establishments, defaults }: { establishments:
 /** Choix de la méthode de valorisation du stock (dirigeant). */
 export function ValuationForm({ current }: { current: ValuationMethod }) {
   const [s, a, p] = useActionState(setValuationAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} className="space-y-3">
+    <form action={a} onSubmit={aSubmit} className="space-y-3">
       <fieldset className="space-y-2">
         <legend className="sr-only">Méthode de valorisation</legend>
         {VALUATION_METHODS.map((m) => (

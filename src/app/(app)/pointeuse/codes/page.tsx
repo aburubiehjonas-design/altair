@@ -41,7 +41,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
                   <p className="text-xs text-muted">{p.team} · {p.hasPin ? <Badge tone={p.locked ? "danger" : "success"}>{p.locked ? "Bloqué (trop d'erreurs)" : "Code actif"}</Badge> : <Badge tone="neutral">Pas de code</Badge>}</p>
                 </div>
                 <ActionForm action={setPinAction} hidden={{ employeeId: p.id }} submit={p.hasPin ? "Remplacer" : "Créer le code"} reset className="flex items-center gap-2 space-y-0">
-                  <input name="pin" inputMode="numeric" pattern="\d{4,6}" required minLength={4} maxLength={6} autoComplete="off" placeholder="4 à 6 chiffres" aria-label={`Nouveau code de ${p.name}`}
+                  <input name="pin" data-secret inputMode="numeric" pattern="\d{4,6}" required minLength={4} maxLength={6} autoComplete="off" placeholder="4 à 6 chiffres" aria-label={`Nouveau code de ${p.name}`}
                     className="h-9 w-32 rounded-lg border border-border bg-surface-2 px-2 font-mono text-sm tracking-widest" />
                 </ActionForm>
                 {p.hasPin && <ActionForm action={removePinAction} hidden={{ employeeId: p.id }} submit="Supprimer" confirm={`Supprimer le code de ${p.name} ? Il ne pourra plus pointer.`}

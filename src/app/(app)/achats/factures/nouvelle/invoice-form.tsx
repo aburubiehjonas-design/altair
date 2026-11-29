@@ -8,6 +8,7 @@ import { FR_VAT_RATES } from "@/lib/finance/vat";
 import { computePurchaseTotals } from "@/lib/finance/purchase";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { formatVatRate } from "@/lib/finance/format";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Supplier = { id: string; name: string; defaultCategory: string; paymentTermsDays: number | null };
 type Item = { name: string; unit: string; category: string };
@@ -29,6 +30,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   prefill?: InvoicePrefill;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createInvoiceAction, { status: "idle", message: null, fieldErrors: {} });
+  const actionSubmit = useKeptSubmit(state, action);
   const [supplierId, setSupplierId] = useState(defaults.supplierId);
   const supplier = suppliers.find((s) => s.id === supplierId);
   const [lines, setLines] = useState<Line[]>(() => prefill?.lines.length
@@ -60,7 +62,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
   const fe = state.fieldErrors;
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} onSubmit={actionSubmit} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
       <datalist id="known-items">{items.map((i) => <option key={`${i.name}|${i.unit}`} value={i.name}>{i.unit}</option>)}</datalist>
 

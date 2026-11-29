@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -15,10 +16,11 @@ const OPTIONS: { v: A; label: string; on: string }[] = [
 /** Remplissage d'une check-list au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
 export function ChecklistFillForm({ templateId, items }: { templateId: string; items: string[] }) {
   const [s, action, pending] = useActionState(submitChecklistAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
   const done = answers.filter(Boolean).length;
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="templateId" value={templateId} />
       <input type="hidden" name="count" value={items.length} />
       <button type="button" onClick={() => setAnswers((a) => a.map((x) => x ?? "oui"))} className="h-11 w-full rounded-xl border border-border text-sm text-muted hover:text-fg">Tout le reste en « Oui »</button>

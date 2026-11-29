@@ -3,6 +3,7 @@ import { useActionState, useState, type ReactNode } from "react";
 import { createEmployeeAction, updateEmployeeAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields } from "./contract-fields";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "nationality" | "familySituation"
   | "workPermitType" | "workPermitNumber" | "workPermitExpiry" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "emergencyContact" | "emergencyPhone"
@@ -28,6 +29,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
   masked?: { socialSecurity: string | null; iban: string | null };
 }) {
   const [s, a, p] = useActionState<ActionState, FormData>(employee ? updateEmployeeAction : createEmployeeAction, { status: "idle", message: null, fieldErrors: {} });
+  const aSubmit = useKeptSubmit(s, a);
   const [withContract, setWithContract] = useState(true);
   const fe = s.fieldErrors;
   const v = (k: keyof EmployeeValues) => (employee?.[k] ?? "") as string;
@@ -39,7 +41,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
     </div>
   );
   return (
-    <form action={a} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
       {employee && <input type="hidden" name="id" value={employee.id} />}
       <Section title="Affectation">
         <div>

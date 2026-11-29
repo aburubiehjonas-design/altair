@@ -3,15 +3,17 @@ import { useActionState, useEffect, useRef } from "react";
 import { SendHorizontal } from "lucide-react";
 import { sendMessageAction } from "./actions";
 import { IDLE } from "@/components/ui/action-form";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 /** Zone de saisie : Entrée envoie, Maj+Entrée va à la ligne ; vidée après envoi. */
 export function Composer({ conversationId }: { conversationId: string }) {
   const [s, a, p] = useActionState(sendMessageAction, IDLE);
+  const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (s.status === "success") { ref.current?.reset(); ref.current?.querySelector("textarea")?.focus(); } }, [s]);
   useEffect(() => { window.scrollTo({ top: document.body.scrollHeight }); }, []);
   return (
-    <form ref={ref} action={a} className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] mt-4 lg:bottom-4">
+    <form ref={ref} action={a} onSubmit={aSubmit} className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] mt-4 lg:bottom-4">
       <input type="hidden" name="conversationId" value={conversationId} />
       <div className="flex items-end gap-2 rounded-xl border border-border bg-surface p-2 shadow-lg">
         <label htmlFor="body" className="sr-only">Votre message</label>
