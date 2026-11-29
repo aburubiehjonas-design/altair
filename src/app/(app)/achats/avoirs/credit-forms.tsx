@@ -1,7 +1,8 @@
 "use client";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { closeCreditRequestAction, createCreditRequestAction, type CreditState } from "./actions";
+import { addCreditPhotoAction, closeCreditRequestAction, createCreditRequestAction, type CreditState } from "./actions";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D } from "@/lib/finance/decimal";
@@ -124,6 +125,27 @@ export function CloseCreditForm({ id }: { id: string }) {
       <Button type="submit" variant="secondary" size="sm" disabled={p}>{mode === "refused" ? "Enregistrer le refus" : "Confirmer l'annulation"}</Button>
       <Button type="button" variant="ghost" size="sm" onClick={() => setMode(null)}>Retour</Button>
       {s.message && <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>}
+    </form>
+  );
+}
+
+/** Ajouter une photo à la demande (au téléphone : appareil photo directement), réduite avant l'envoi. */
+export function CreditPhotoForm({ id }: { id: string }) {
+  const [s, dispatch, pending] = useActionState(addCreditPhotoAction, idle);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => { if (s.status === "success") { setPhoto(null); setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; }); } }, [s]);
+  const onFile = async (f?: File) => { if (!f) return; const b = await shrinkPhoto(f); setPhoto(b); setPreview((p) => { if (p) URL.revokeObjectURL(p); return URL.createObjectURL(b); }); };
+  const submit = (fd: FormData) => { fd.delete("photoInput"); if (photo) fd.set("photo", photo, "avoir.jpg"); dispatch(fd); };
+  return (
+    <form action={submit} className="space-y-2" data-credit-photo-form>
+      <input type="hidden" name="id" value={id} />
+      <input id="cr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-lg border border-border object-cover" /><label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
+        : <label htmlFor="cr-photo" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border text-sm font-medium text-muted touch-manipulation">Prendre ou choisir une photo</label>}
+      {photo && <Button type="submit" size="sm" disabled={pending}>{pending ? "Envoi…" : "Joindre la photo"}</Button>}
+      <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>
   );
 }

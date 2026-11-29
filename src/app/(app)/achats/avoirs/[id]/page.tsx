@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CREDIT_STATUS_LABELS, creditReasonLabel, creditRequestEmailText, getCreditRequest, type CreditStatus } from "@/lib/services/credit-requests";
+import { CREDIT_STATUS_LABELS, creditReasonLabel, creditRequestEmailText, getCreditRequest, listCreditPhotos, MAX_CREDIT_PHOTOS, type CreditStatus } from "@/lib/services/credit-requests";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
-import { CloseCreditForm } from "../credit-forms";
-import { markCreditSentAction } from "../actions";
+import { CloseCreditForm, CreditPhotoForm } from "../credit-forms";
+import { markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
@@ -24,6 +24,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
   const status = r.status as CreditStatus;
   const canManage = hasPermission(s.ctx.role, "purchases.manage");
   const open = status === "open" || status === "sent";
+  const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);
   const mailto = supplier.email ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
   return (
@@ -83,6 +84,25 @@ export default async function CreditRequestPage({ params, searchParams }: { para
             )}
             {!canManage && open && <p className="text-muted">Lecture seule.</p>}
           </div>
+        </Card>
+        <Card className="xl:col-start-2">
+          <CardTitle hint={`${photos.length}/${MAX_CREDIT_PHOTOS}`}>Photos</CardTitle>
+          {photos.length === 0 && <p className="mb-3 text-sm text-muted">Aucune photo. Une photo du produit abîmé, du colis ou de l&apos;étiquette appuie la demande auprès du fournisseur.</p>}
+          {photos.length > 0 && (
+            <ul className="mb-3 grid grid-cols-2 gap-2" data-credit-photos>
+              {photos.map((p, i) => (
+                <li key={p.id} className="space-y-1">
+                  <a href={`/achats/avoirs/photo/${p.id}`} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1} de la demande ${r.number}`} className="aspect-square w-full rounded-lg border border-border object-cover" />
+                  </a>
+                  {open && canManage && <form action={removeCreditPhotoAction}><input type="hidden" name="photoId" value={p.id} /><button type="submit" className="text-xs text-muted hover:text-danger">Retirer</button></form>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {open && canManage && photos.length < MAX_CREDIT_PHOTOS && <CreditPhotoForm id={id} />}
+          {open && photos.length > 0 && <p className="mt-2 text-[11px] text-muted">L&apos;e-mail prérempli ne peut pas joindre de fichier : ouvrez la photo puis joignez-la à votre e-mail, ou imprimez le document.</p>}
         </Card>
       </div>
     </>

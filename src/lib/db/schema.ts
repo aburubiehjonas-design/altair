@@ -1732,6 +1732,22 @@ export const quotes = pgTable("quotes", {
   check("quotes_guests_ck", sql`${t.guests} IS NULL OR ${t.guests} > 0`),
 ]);
 
+/** Photos jointes à une demande d'avoir (produit abîmé, colis ouvert, étiquette) : 4 au maximum, 5 Mo chacune. */
+export const creditRequestPhotos = pgTable("credit_request_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull().references(() => creditRequests.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("credit_request_photos_req_idx").on(t.organizationId, t.requestId),
+  check("credit_request_photos_size_ck", sql`${t.size} <= 5242880`),
+  check("credit_request_photos_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
+]);
+
 /** Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. */
 export const businessDocuments = pgTable("business_documents", {
   id: uuid("id").primaryKey().defaultRandom(),

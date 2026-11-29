@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.72.0",
+    date: "2026-11-29",
+    title: "Photos sur les demandes d'avoir",
+    highlights: [
+      { text: "Joignez jusqu'à 4 photos à une demande d'avoir (produit abîmé, colis, étiquette) : au téléphone, l'appareil photo s'ouvre directement. Les photos apparaissent aussi sur le document imprimable pour le fournisseur.", href: "/achats/avoirs" },
+    ],
+  },
+  {
     version: "0.71.0",
     date: "2026-11-29",
     title: "Recherche partout",

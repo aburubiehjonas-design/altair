@@ -1,8 +1,17 @@
 # Journal des modifications
 
+## [0.72.0] — 29/11/2026 — Photos sur les demandes d'avoir
+### Ajouté
+- **Photos jointes à une demande d'avoir** (produit abîmé, colis, étiquette) : 4 au maximum par demande, prises directement à l'appareil photo sur téléphone et réduites avant l'envoi ; affichées sur la fiche et sur le document imprimable. Table `credit_request_photos` (migration `0054_credit_photos`), images JPEG/PNG/WebP vérifiées sur leurs premiers octets, 5 Mo au maximum.
+- Ajout et retrait seulement tant que la demande est à envoyer ou envoyée (droit `purchases.manage`), journalisés (`credit_request.photo_add`, `credit_request.photo_remove`) ; consultation réservée aux personnes qui ont accès à l'établissement (`/achats/avoirs/photo/[id]`).
+### Documentation
+- K-029 résolu.
+### Tests
+- Intégration (ajout, lecture, retrait, format refusé, limite de 4, lecture seule, cloisonnement, demande soldée) et e2e (photo jointe depuis la fiche).
+
 ## [0.71.0] — 29/11/2026 — Recherche globale
 ### Ajouté
-- **Recherche globale** (`/recherche`, champ dans l'en-tête sur ordinateur, loupe sur téléphone) : clients, équipe, fournisseurs, produits, fiches techniques, réservations (à venir d'abord), devis, demandes commerciales et documents, 6 résultats par famille.
+- **Recherche globale** (`/recherche`, champ dans l'en-tête sur ordinateur, lien « Rechercher » dans le menu sur téléphone) : clients, équipe, fournisseurs, produits, fiches techniques, réservations (à venir d'abord), devis, demandes commerciales et documents, 6 résultats par famille.
 - Chaque famille n'est cherchée que si le rôle peut la consulter ; filtrage par organisation et par établissements accessibles (mêmes règles que les listes) ; lecture seule ; jokers SQL échappés.
 ### Tests
 - Intégration (familles, casse, longueur minimale, jokers, rôle chef, périmètre d'établissement, cloisonnement) et e2e (recherche depuis l'en-tête).
