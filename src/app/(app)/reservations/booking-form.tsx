@@ -6,7 +6,7 @@ import { RESERVATION_SOURCES, addDays, formatPhone } from "@/lib/reservations/ru
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { availabilityAction, customersAction, saveReservationAction, tablesAction } from "./actions";
 
-type Slot = { time: string; used: number; capacity: number | null; left: number | null; full: boolean };
+type Slot = { time: string; used: number; capacity: number | null; left: number | null; full: boolean; tables: "table" | "assembler" | "aucune" | null };
 type Svc = { id: string; name: string; closed: boolean; closedNote: string | null; serviceLeft: number | null; durationMinutes: number; slots: Slot[] };
 type Table = { id: string; label: string; seats: number; room: string; free: boolean };
 type Customer = Awaited<ReturnType<typeof customersAction>>[number];
@@ -143,6 +143,8 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
                 className={`flex min-h-14 flex-col items-center justify-center rounded-xl border touch-manipulation ${v.time === sl.time ? "border-accent bg-accent-soft" : sl.full ? "border-border bg-surface-2 text-muted" : "border-border hover:border-accent"}`}>
                 <span className="font-semibold num">{sl.time}</span>
                 <span className={`text-[11px] ${sl.full ? "text-danger" : "text-success"}`}>{sl.left === null ? `${sl.used} réservé${sl.used > 1 ? "s" : ""}` : sl.full ? "Complet" : `${sl.left} pl.`}</span>
+                {!sl.full && sl.tables === "aucune" && <span className="text-[10px] text-danger" data-slot-tables="aucune">Aucune table libre</span>}
+                {!sl.full && sl.tables === "assembler" && <span className="text-[10px] text-warning" data-slot-tables="assembler">Tables à rapprocher</span>}
               </button>
             ))}</div>}
           </>

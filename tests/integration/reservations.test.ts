@@ -72,7 +72,11 @@ describe("réservations", () => {
     const av = await availability(A.ctx, est, SAT, 2);
     const soir = av.find((a) => a.service.name === "Soir")!;
     expect(soir.slots.find((s) => s.time === "20:00")).toMatchObject({ used: 10, left: 0, full: true });
-    expect(soir.slots.find((s) => s.time === "19:00")).toMatchObject({ left: 10, full: false });
+    expect(soir.slots.find((s) => s.time === "19:00")).toMatchObject({ left: 10, full: false, tables: "table" });
+    // Tables du plan : à 19 h la table 1 (2 pl.) est prise par Martin (20 h – 22 h) ; restent 2 (4 pl.) et 3 (6 pl.).
+    const big = (await availability(A.ctx, est, SAT, 10)).find((a) => a.service.name === "Soir")!;
+    expect(big.slots.find((s) => s.time === "19:00")!.tables).toBe("assembler");
+    expect((await availability(A.ctx, est, SAT, 13)).find((a) => a.service.name === "Soir")!.slots.find((s) => s.time === "19:00")!.tables).toBe("aucune");
     await createReservation(A.ctx, { ...base(), name: "Petit", phone: null, time: "20:15", covers: 1, force: true });
   });
 

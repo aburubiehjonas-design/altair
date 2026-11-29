@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransition, formatPhone, mondayOf, normalizePhone, parisInstant, serviceSlots, slotOf, suggestTables, timeInService } from "@/lib/reservations/rules";
+import { canTransition, formatPhone, mondayOf, normalizePhone, parisInstant, serviceSlots, slotOf, suggestTables, tableFit, timeInService } from "@/lib/reservations/rules";
 
 describe("réservations : règles", () => {
   it("créneaux d'un service, y compris après minuit", () => {
@@ -35,5 +35,18 @@ describe("réservations : règles", () => {
   it("lundi de la semaine", () => {
     expect(mondayOf("2026-12-06")).toBe("2026-11-30");
     expect(mondayOf("2026-11-30")).toBe("2026-11-30");
+  });
+});
+
+describe("tables du plan pour un créneau", () => {
+  const d = (h: string) => new Date(`2026-12-05T${h}:00Z`);
+  const tables = [{ id: "a", seats: 2 }, { id: "b", seats: 4 }, { id: "c", seats: 6 }];
+  const busy = [{ tableId: "c", startsAt: d("19:00"), endsAt: d("21:00") }];
+  it("une table suffit, tables à rapprocher, ou aucune", () => {
+    expect(tableFit(tables, busy, d("19:30"), d("21:30"), 4)).toBe("table");
+    expect(tableFit(tables, busy, d("19:30"), d("21:30"), 6)).toBe("assembler");
+    expect(tableFit(tables, busy, d("21:00"), d("23:00"), 6)).toBe("table"); // la table c se libère à 21 h
+    expect(tableFit(tables, busy, d("19:30"), d("21:30"), 7)).toBe("aucune");
+    expect(tableFit([], busy, d("19:30"), d("21:30"), 2)).toBeNull();
   });
 });
