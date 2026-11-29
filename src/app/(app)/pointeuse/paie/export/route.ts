@@ -1,0 +1,27 @@
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { payrollMonth } from "@/lib/services/payroll";
+import { contractKindLabel } from "@/lib/team/hr";
+import { decimalHours } from "@/lib/team/payroll";
+import { csvCell as cell } from "@/lib/web/csv";
+
+/** Export CSV des éléments variables de paie du mois (une ligne par salarié). */
+export async function GET(req: Request) {
+  const s = await currentSession();
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  if (!hasPermission(s.ctx.role, "clock.manage")) return new Response("Accès refusé", { status: 403 });
+  const sp = new URL(req.url).searchParams;
+  const est = sp.get("e") ?? "", month = sp.get("m") ?? "";
+  let p: Awaited<ReturnType<typeof payrollMonth>>;
+  try { p = await payrollMonth(s.ctx, est, month); } catch { return new Response("Accès refusé ou mois invalide", { status: 403 }); }
+  const kinds = p.absenceKinds;
+  const head = ["Salarié", "Équipe", "Contrat", "Heures hebdo contrat", "Heures travaillées", "Heures prévues au planning", "Heures complémentaires", "Heures sup +10 %", "Heures sup +20 %", "Heures sup +50 %",
+    "Repas pris sur place", ...kinds.map((k) => `${k.label} (jours)`), "Absences injustifiées", "Jours validés", "Jours pointés", "Jours d'après le planning", "Pointages à valider"];
+  const rows = p.rows.map((r) => [
+    cell(r.employee.name), cell(r.employee.team), cell(r.contract ? contractKindLabel(r.contract.kind) : ""), r.contract?.weeklyHours?.replace(".", ",") ?? "",
+    decimalHours(r.workedMin), decimalHours(r.plannedMin), decimalHours(r.split.complementary), decimalHours(r.split.ot10), decimalHours(r.split.ot20), decimalHours(r.split.ot50),
+    String(r.meals), ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")), String(r.noShows), String(r.days.validated), String(r.days.clock), String(r.days.planned), String(r.pendingClock),
+  ].join(";"));
+  const body = "﻿" + [head.join(";"), ...rows].join("\r\n");
+  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-paie-${month}.csv"`, "Cache-Control": "no-store" } });
+}

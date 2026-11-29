@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.65.0] — 29/11/2026 — Préparation de la paie
+### Ajouté
+- **Pointeuse › Paie du mois** (droit `clock.manage`) : pour chaque salarié de l'établissement, heures travaillées du mois, heures complémentaires (temps partiel, jusqu'à 35 h) et supplémentaires par tranche de la convention HCR (36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 %), repas pris sur place, absences par motif (journées et demi-journées), absences injustifiées.
+- Source des heures, jour par jour : shift validé, sinon pointage, sinon planning (signalé « prévu » en orange) ; les pointages hors ligne à valider sont signalés et non comptés. Semaines rattachées au mois par leur lundi (règle affichée).
+- **Export CSV pour le cabinet de paie** (une ligne par salarié, heures en décimal). Aide à la saisie : aucun montant calculé, le bulletin reste établi par le cabinet.
+### Documentation
+- K-080 et K-010 mis à jour.
+### Tests
+- Unitaires (tranches HCR, temps partiel, extra, semaines du mois) et intégration (droits, cloisonnement, sources des heures, repas, absences, pointages à valider) ; e2e (page et export).
+
 ## [0.64.0] — 29/11/2026 — Double authentification obligatoire pour la direction
 ### Ajouté
 - **Administration › Double authentification obligatoire** : le propriétaire ou l'administrateur peut l'imposer aux comptes de direction (propriétaire, administrateur, directeur, comptable). Un compte concerné qui ne l'a pas encore activée est redirigé vers « Mon profil » (message explicatif) et ne voit rien d'autre tant qu'il ne l'a pas activée.

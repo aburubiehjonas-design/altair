@@ -872,6 +872,13 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
   await p.goto(BASE + "/pointeuse/codes");
   await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
+  // Préparation de la paie du mois et export pour le cabinet.
+  await p.goto(BASE + `/pointeuse/paie?m=${new Date().toISOString().slice(0, 7)}`);
+  await p.locator("[data-payroll]").waitFor();
+  const href = await p.locator("[data-payroll-export]").getAttribute("href");
+  const csv = await p.request.get(BASE + href);
+  assert.equal(csv.status(), 200);
+  assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
   await p.goto(BASE + "/alertes");
   await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
   await p.goto(issueUrl);
