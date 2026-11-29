@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.54.0] — 29/11/2026 — Rapports : comparaison avec l'année précédente (N-1)
+### Ajouté
+- **Colonne « N-1 »** dans la section « Ventes et résultat estimé » du rapport de gestion (`/rapports`, PDF, e-mail des envois automatiques) : même période un an plus tôt (mois entier → même mois de l'année d'avant ; un 29 février devient le 28). « — » quand il n'y a pas de données l'année d'avant.
+- `sameLastYear(period)` dans `src/lib/reports/period.ts`.
+### Documentation
+- K-010 : la comparaison N-1 est faite dans les rapports ; budget et granularité horaire restent à faire.
+### Tests
+- Unitaires (`sameLastYear`) et intégration (valeur N-1 du rapport).
+
 ## [0.53.0] — 29/11/2026 — Coût de maintenance par équipement
 ### Ajouté
 - **Coût sur 12 mois par équipement** : colonne « Coût 12 mois HT » dans le registre `/maintenance` et carte « Coût sur 12 mois » sur la fiche (coût HT, nombre d'interventions, réparations de pannes, interventions sans coût). Somme Decimal des interventions non annulées.

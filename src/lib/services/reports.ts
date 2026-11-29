@@ -14,7 +14,7 @@ import { bankCategoryLabel } from "@/lib/bank/rules";
 import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
 import { xlsxDoc } from "@/lib/reports/xlsx";
-import { csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod } from "@/lib/reports/period";
+import { csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
 import { treasury } from "./bank";
 import { dueDocuments } from "./business-docs";
@@ -25,7 +25,7 @@ import { writeAudit } from "./audit";
 
 export class ReportError extends Error {}
 
-export interface ReportLine { label: string; value: string; previous?: string | null; note?: string | null }
+export interface ReportLine { label: string; value: string; previous?: string | null; lastYear?: string | null; note?: string | null }
 export interface ReportSection { title: string; lines: ReportLine[]; table?: { columns: string[]; rows: string[][] } }
 
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
@@ -43,13 +43,12 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   const sections: ReportSection[] = [];
 
   if (can("finance.view") && can("sales.view")) {
-    const [r, prev] = await Promise.all([getOperatingResult(ctx, ids, period, dbx), getOperatingResult(ctx, ids, previousPeriod(period), dbx)]);
-    const line = (f: Figure, p: Figure): ReportLine => ({ label: f.label, value: show(f), previous: p.value === null ? null : show(p), note: statusNote(f) });
+    const [r, prev, ly] = await Promise.all([getOperatingResult(ctx, ids, period, dbx), getOperatingResult(ctx, ids, previousPeriod(period), dbx), getOperatingResult(ctx, ids, sameLastYear(period), dbx)]);
+    type K = "revenueHt" | "revenueTtc" | "covers" | "averageTicketTtc" | "chargesHt" | "operatingResult" | "operatingMargin" | "foodCostRatio" | "laborCostRatio" | "primeCostRatio";
+    const line = (k: K): ReportLine => ({ label: r[k].label, value: show(r[k]), previous: prev[k].value === null ? null : show(prev[k]), lastYear: ly[k].value === null ? null : show(ly[k]), note: statusNote(r[k]) });
     sections.push({
       title: "Ventes et résultat estimé",
-      lines: [line(r.revenueHt, prev.revenueHt), line(r.revenueTtc, prev.revenueTtc), line(r.covers, prev.covers), line(r.averageTicketTtc, prev.averageTicketTtc),
-        line(r.chargesHt, prev.chargesHt), line(r.operatingResult, prev.operatingResult), line(r.operatingMargin, prev.operatingMargin),
-        line(r.foodCostRatio, prev.foodCostRatio), line(r.laborCostRatio, prev.laborCostRatio), line(r.primeCostRatio, prev.primeCostRatio)],
+      lines: (["revenueHt", "revenueTtc", "covers", "averageTicketTtc", "chargesHt", "operatingResult", "operatingMargin", "foodCostRatio", "laborCostRatio", "primeCostRatio"] as const).map(line),
       table: r.chargesByCategory.length ? { columns: ["Charges par catégorie", "Montant HT"], rows: r.chargesByCategory.map((c) => [c.label, eur(c.amountHt)]) } : undefined,
     });
   }
@@ -88,7 +87,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   }
 
   if (!sections.length) throw new ReportError("Votre rôle ne donne accès à aucune donnée de rapport.");
-  return { period, previous: previousPeriod(period), label: periodLabel(period), establishments: names, sections, generatedAt: new Date() };
+  return { period, previous: previousPeriod(period), lastYear: sameLastYear(period), label: periodLabel(period), establishments: names, sections, generatedAt: new Date() };
 }
 
 export type ManagementReport = Awaited<ReturnType<typeof managementReport>>;
@@ -103,9 +102,9 @@ export async function reportPdf(r: ManagementReport, organization: string) {
     b.push({ kind: "space", size: 6 }, { kind: "heading", text: s.title });
     if (s.lines.length) {
       const hasPrev = s.lines.some((l) => l.previous !== undefined);
-      b.push({ kind: "table", size: 9, columns: hasPrev ? [{ label: "Indicateur", width: 34 }, { label: "Période", width: 20, align: "right" }, { label: "Période précédente", width: 20, align: "right" }, { label: "Statut", width: 26 }]
+      b.push({ kind: "table", size: 9, columns: hasPrev ? [{ label: "Indicateur", width: 28 }, { label: "Période", width: 17, align: "right" }, { label: "Période précédente", width: 17, align: "right" }, { label: "Un an avant (N-1)", width: 17, align: "right" }, { label: "Statut", width: 21 }]
         : [{ label: "Indicateur", width: 40 }, { label: "Valeur", width: 25, align: "right" }, { label: "Statut", width: 35 }],
-        rows: s.lines.map((l) => (hasPrev ? [l.label, l.value, l.previous ?? "—", l.note ?? ""] : [l.label, l.value, l.note ?? ""])) });
+        rows: s.lines.map((l) => (hasPrev ? [l.label, l.value, l.previous ?? "—", l.lastYear ?? "—", l.note ?? ""] : [l.label, l.value, l.note ?? ""])) });
     }
     if (s.table) b.push({ kind: "space", size: 4 }, { kind: "table", size: 9, columns: s.table.columns.map((c, i) => ({ label: c, width: i === 0 ? 65 : 35, align: i === 0 ? "left" as const : "right" as const })), rows: s.table.rows });
   }
@@ -208,7 +207,7 @@ export async function removeSchedule(ctx: AccessContext, id: string, dbx: DB = d
 export function duePeriod(frequency: string, today: string): Period { return frequency === "weekly" ? lastWeek(today) : lastMonth(today); }
 
 function reportMail(r: ManagementReport, link: string | null, sender: string) {
-  const lines = r.sections.flatMap((s) => [`\n${s.title}`, ...s.lines.slice(0, 6).map((l) => `- ${l.label} : ${l.value}${l.previous ? ` (avant : ${l.previous})` : ""}`), ...(s.table && !s.lines.length ? s.table.rows.slice(0, 5).map((row) => `- ${row.join(" : ")}`) : [])]);
+  const lines = r.sections.flatMap((s) => [`\n${s.title}`, ...s.lines.slice(0, 6).map((l) => `- ${l.label} : ${l.value}${l.previous ? ` (avant : ${l.previous})` : ""}${l.lastYear ? ` (N-1 : ${l.lastYear})` : ""}`), ...(s.table && !s.lines.length ? s.table.rows.slice(0, 5).map((row) => `- ${row.join(" : ")}`) : [])]);
   return {
     subject: `Rapport de gestion : ${r.label}`,
     text: `Bonjour,\n\nVoici l'essentiel de ${r.label} (${r.establishments.join(", ")}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle.\n${lines.join("\n")}\n\nLe rapport complet (PDF) et les exports pour Excel : ${link ?? "ALTAIR › Rapports"}\n\n${sender}\n— Envoyé avec ALTAIR.`,

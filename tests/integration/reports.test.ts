@@ -23,7 +23,7 @@ beforeAll(async () => {
   B = await makeTenant("Autre");
   const co = await createCompany(A.ctx, { legalName: "Bistrot SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
-  const r = await importSalesFile(A.ctx, { establishmentId: est, fileName: "ventes.csv", content: ["date;reference;categorie;montant_ttc;taux_tva;couverts", "2026-11-02;T1;Cuisine;110,00;10;2", "2026-11-03;T2;Boissons;24,00;20;", "2026-10-05;T0;Cuisine;55,00;10;1"].join("\n"), today: "2026-11-30" });
+  const r = await importSalesFile(A.ctx, { establishmentId: est, fileName: "ventes.csv", content: ["date;reference;categorie;montant_ttc;taux_tva;couverts", "2026-11-02;T1;Cuisine;110,00;10;2", "2026-11-03;T2;Boissons;24,00;20;", "2026-10-05;T0;Cuisine;55,00;10;1", "2025-11-14;T9;Cuisine;88,00;10;2"].join("\n"), today: "2026-11-30" });
   expect(r.ok).toBe(true);
   const q = await createQuote(A.ctx, { establishmentId: est, title: "Anniversaire", eventKind: "groupe", clientName: "Client Test", validUntil: "2026-12-31", lines: [{ label: "Menu", quantity: "10", unitPriceTtc: "40", vatRate: "10" }] }, "2026-11-20");
   await sendQuote(A.ctx, q.id, "http://localhost:3000", { email: false });
@@ -41,6 +41,8 @@ describe("rapport de gestion", () => {
     const ttc = ventes.lines.find((l) => /TTC/.test(l.label) && !/moyen/i.test(l.label))!;
     expect(ttc.value).toMatch(/134,00/);
     expect(ttc.previous).toMatch(/55,00/);
+    expect(r.lastYear).toEqual({ from: "2025-11-01", to: "2025-11-30" });
+    expect(ttc.lastYear).toMatch(/88,00/);
     expect(r.sections.map((s) => s.title).join("|")).toMatch(/Devis/);
     expect(r.sections.map((s) => s.title).join("|")).toMatch(/[ÉE]ch[ée]ances/);
     const pdf = await reportPdf(r, "Rapports");

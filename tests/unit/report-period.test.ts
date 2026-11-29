@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvAmount, csvCell, csvDoc, lastMonth, lastWeek, monthOf, periodLabel, previousPeriod, resolvePeriod, weekOf } from "@/lib/reports/period";
+import { csvAmount, csvCell, csvDoc, lastMonth, lastWeek, monthOf, periodLabel, previousPeriod, resolvePeriod, sameLastYear, weekOf } from "@/lib/reports/period";
 import { parisHour, publicAppUrl } from "@/lib/scheduler";
 
 describe("périodes des rapports", () => {
@@ -48,5 +48,14 @@ describe("planificateur", () => {
     expect(publicAppUrl({} as unknown as NodeJS.ProcessEnv)).toBeNull();
     expect(parisHour(new Date("2026-11-30T06:30:00Z"))).toBe(7);
     expect(parisHour(new Date("2026-07-01T04:30:00Z"))).toBe(6);
+  });
+});
+
+describe("même période un an avant (N-1)", () => {
+  it("mois entier, période libre, 29 février", () => {
+    expect(sameLastYear({ from: "2026-11-01", to: "2026-11-30" })).toEqual({ from: "2025-11-01", to: "2025-11-30" });
+    expect(sameLastYear({ from: "2029-02-01", to: "2029-02-28" })).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+    expect(sameLastYear({ from: "2028-02-23", to: "2028-02-29" })).toEqual({ from: "2027-02-23", to: "2027-02-28" });
+    expect(sameLastYear({ from: "2026-11-23", to: "2026-11-29" })).toEqual({ from: "2025-11-23", to: "2025-11-29" });
   });
 });
