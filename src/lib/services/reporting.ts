@@ -2,7 +2,7 @@ import { and, eq, gte, inArray, isNull, lte, max } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, computeOperatingResult, type DataStatus, type ExpenseCategory, type ExpenseInput, type Period } from "@/lib/finance";
-import { listExpenses } from "./expenses";
+import { expenseInputs } from "./expenses";
 import { listSales } from "./sales";
 import { getOrganization } from "./structure";
 
@@ -39,7 +39,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   const [org, sales, expenses, purchases] = await Promise.all([
     getOrganization(ctx, dbx),
     listSales(ctx, establishmentIds, period, dbx),
-    listExpenses(ctx, establishmentIds, period, dbx),
+    expenseInputs(ctx, establishmentIds, period, dbx),
     purchaseExpenseInputs(ctx, establishmentIds, period, dbx),
   ]);
   const [last] = establishmentIds.length
@@ -49,7 +49,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   return computeOperatingResult({
     period,
     sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId })),
-    expenses: expenses.map((e) => ({ id: e.id, category: e.category as ExpenseCategory, periodStart: e.periodStart, periodEnd: e.periodEnd, amountHt: e.amountHt, status: e.dataStatus as DataStatus })).concat(purchases),
+    expenses: expenses.concat(purchases),
     lastSyncAt: last?.at ? new Date(last.at).toISOString() : null,
     isDemo: org?.isDemo ?? false,
   });

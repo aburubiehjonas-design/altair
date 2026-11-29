@@ -4,6 +4,7 @@ import { runAllAutomations } from "@/lib/services/automations";
 import { runReservationReminders } from "@/lib/services/reservations";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
+import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -37,6 +38,9 @@ export async function tick(now = new Date()) {
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
     const pu = await purgeUnverifiedSignups(now);
     if (pu) console.info(`[planificateur] inscriptions non confirmées supprimées : ${pu}`);
+    // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
+    const ex = await runEmployeeExits(todayParis(now));
+    if (ex) console.info(`[planificateur] salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`);
     if (parisHour(now) >= 7) {
       const r = await runDueSchedules(todayParis(now), publicAppUrl());
       if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);

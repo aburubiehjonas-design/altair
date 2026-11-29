@@ -30,6 +30,13 @@ Méthode du plus fort reste au centime : la somme des parts égale exactement le
 ## 6. Prorata temporel (FIN-ALLOC-001)
 Part imputée = montant HT × jours de chevauchement ÷ jours de la période de la charge (jours calendaires inclusifs, années bissextiles gérées).
 
+## 6 bis. Charges fixes récurrentes (FIN-ALLOC-003, `src/lib/finance/recurrence.ts`)
+- Une charge récurrente est saisie une fois : montant HT **par échéance**, première échéance, fréquence (mensuelle, trimestrielle, annuelle), fin facultative (dernier jour couvert, incluse).
+- Échéance k = [ancre + k × pas, ancre + (k + 1) × pas − 1 jour], toujours calculée depuis l'ancre (31/01 → 28/02 → 31/03, sans dérive). `period_end` stocké = fin de la première échéance.
+- Chaque échéance passe ensuite par le prorata FIN-ALLOC-001 (jours calendaires, K-007) : un loyer mensuel de 3 000 € (échéance du 1er au 30 juin) compte 1 500 € sur 15 jours de juin.
+- Échéance coupée par la date de fin : montant × jours couverts ÷ jours de l'échéance, transmis au moteur à pleine précision de calcul (40 chiffres significatifs, aucun arrondi intermédiaire à 4 décimales) ; seul l'arrondi final au centime reste.
+- Double comptage (K-020) : une charge « achats alimentaires » ou « boissons » recoupe les factures d'Achats ; la saisie affiche un avertissement, renforcé quand des factures de la même catégorie existent sur la période.
+
 ## 7. Résultat opérationnel estimé
 - CA HT = Σ HT des ventes de la période (lots importés).
 - Charges = Σ charges actives proratisées (les charges supprimées sont exclues mais conservées).

@@ -144,6 +144,24 @@
 - [ ] Faire valider CGU et politique de confidentialité par un professionnel, compléter les passages « à compléter »
 - [ ] Écran de la console de la plateforme pour ouvrir/fermer l'inscription et choisir la boîte d'envoi
 
+## Parcours de mise en route complet (29/11/2026, livré en v0.80)
+- [x] /connect : filtre par catégorie (caisse, comptabilité, banque, e-mail, réservation et livraison, réseaux sociaux) et état honnête par carte (vérifié, à vérifier, accès requis, non disponible)
+- [x] SIRET (clé de Luhn), code APE (NN.NNL) et convention collective (IDCC, « à confirmer avec votre expert-comptable ») à la création et sur la nouvelle fiche /administration/etablissements/[id]
+- [x] Charges fixes récurrentes (mensuelle, trimestrielle, annuelle) proratisées par le moteur ; avertissement de double comptage avec les factures d'achat (K-020)
+- [x] « Bien démarrer » : étapes établissement, logiciels, charges récurrentes, budget, rapport programmé, invitation, calculées sur les vraies données (migration 0061)
+- [ ] Modifier une charge récurrente (K-094)
+- [ ] Reprendre l'IDCC dans les documents RH après validation professionnelle (K-093)
+
+## Garde-fous P0 (29/11/2026, livré en v0.80)
+- [x] Test unitaire des registres (`tests/unit/registries.test.ts`) : chaque module mène à une vraie page (ou à `/modules/[slug]` s'il n'est pas développé) avec l'un des 7 statuts ; chaque intégration a une source et une date de vérification (`source`, `checkedOn`)
+- [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
+- [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
+- [x] Sortie d'un salarié : accès ALTAIR de l'organisation et code PIN retirés, avec audit ; planificateur pour les fins saisies à l'avance (`employee-exit.ts`, `employee-exit.test.ts`)
+- [x] Vue P0 à P5 dans ROADMAP.md
+- [x] e2e en CI (job `e2e` non bloquant pour le déploiement, ADR-080)
+- [ ] E-mail lors d'une connexion depuis un nouvel appareil
+- [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

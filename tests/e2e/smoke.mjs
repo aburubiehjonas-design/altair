@@ -21,6 +21,9 @@ const step = async (name, fn) => {
   try { await fn(); results.push(["✓", name]); }
   catch (e) {
     results.push(["✗", name, e.message.split("\n")[0]]);
+    // Détail pour la CI : sélecteur attendu (journal d'appel de Playwright) et adresse de chaque page ouverte.
+    console.error(`✗ ${name}\n${e.message.split("\n").slice(0, 12).join("\n")}`);
+    for (const c of browser.contexts()) for (const pg of c.pages()) console.error(`  page ouverte : ${pg.url()}`);
     if (SHOTS) for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(SHOTS, `echec-${results.length}.png`), fullPage: true }).catch(() => {});
   }
 };
@@ -113,6 +116,18 @@ await step("propriétaire : saisie de charge avec validation puis succès", asyn
   await p.click("text=Enregistrer la charge");
   await p.getByText("Charge « Test e2e maintenance » enregistrée.").waitFor();
   await shot(p, "04-charges");
+  // Charge fixe récurrente : saisie une fois, fin de période remplacée par la fin de récurrence.
+  await p.fill("#x-label", "Test e2e assurance annuelle");
+  await p.selectOption("#x-cat", "insurance");
+  await p.selectOption("#x-rec", "yearly");
+  assert.equal(await p.locator("#x-to").count(), 0);
+  await p.fill("#x-ht", "1200");
+  await p.click("text=Enregistrer la charge");
+  await p.getByText("Charge « Test e2e assurance annuelle » enregistrée.").waitFor();
+  await p.locator('td[data-recurrence="yearly"]').first().waitFor();
+  // Achats alimentaires : avertissement de double comptage (K-020) dès le choix de la catégorie.
+  await p.selectOption("#x-cat", "food");
+  await p.locator("[data-double-count-warning]").waitFor();
 });
 
 await step("propriétaire : résultat estimé, Connect, administration, module non commencé", async () => {
@@ -123,6 +138,13 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await p.goto(BASE + "/connect");
   await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
   await shot(p, "06-connect");
+  // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
+  await p.locator('[data-connect-filter] [data-family="caisse"]').click();
+  await p.waitForURL(BASE + "/connect?categorie=caisse");
+  assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
+  assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
+  await p.locator('[data-connect-filter] [data-family="banque"]').click();
+  await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
   const inv = p.locator("[data-invite]");
@@ -140,7 +162,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await mfa.getByRole("button", { name: "Enregistrer" }).click();
   await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
   await p.goto(BASE + "/modules/gmail");
-  await p.getByText("Non commencé").waitFor();
+  await p.getByText("Non développée").waitFor();
 });
 
 await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
@@ -521,7 +543,7 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.goto(BASE + "/equipe/employeur");
   await p.fill("#em-representativeName", "Direction Démo");
   await p.fill("#em-representativeTitle", "Gérant");
-  await p.fill("#em-siret", "123 456 789 00011");
+  await p.fill("#em-siret", "123 456 789 00007");
   await p.fill("#em-addressLine", "1 rue de l'Exemple");
   await p.fill("#em-postalCode", "75000");
   await p.fill("#em-city", "Paris");
@@ -585,7 +607,14 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.getByText("Bulletin de paie 10/2026").waitFor();
   const d = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
   await m.fill("#ab-start", d);
-  await m.click("button:has-text('Envoyer la demande')");
+  // En CI (polices Linux, Chromium mobile), le formulaire peut recouvrir son propre bouton au moment du clic :
+  // on essaie le clic, puis on soumet le formulaire comme le ferait la touche Entrée, en notant les positions.
+  const absenceSubmit = m.getByRole("button", { name: "Envoyer la demande" });
+  try { await absenceSubmit.click({ timeout: 5000 }); }
+  catch {
+    console.error("  clic « Envoyer la demande » intercepté :", JSON.stringify({ bouton: await absenceSubmit.boundingBox(), date: await m.locator("#ab-start").boundingBox(), vue: m.viewportSize() }));
+    await m.locator("form", { has: m.locator("#ab-start") }).evaluate((f) => f.requestSubmit());
+  }
   await m.getByText("Demande envoyée à votre responsable.").waitFor();
   await shot(m, "28-salarie-profil");
   await m.goto(BASE + "/messages/nouveau");

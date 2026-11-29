@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { TeamError, addContract, createEmployee, endContract, setEmployeeArchived, updateEmployee } from "@/lib/services/team";
+import type { ExitOutcome } from "@/lib/services/employee-exit";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
 const idle: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -73,20 +74,32 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
   redirect(`/equipe/${employeeId}?onglet=contrats`);
 }
 
+/** Ce que la sortie a retiré (accès ALTAIR, code PIN), en français simple. */
+function exitMessage(o: ExitOutcome): string {
+  const access = o.membership === "revoked" ? "Accès à ALTAIR retiré."
+    : o.membership === "kept_owner" ? "Accès conservé : le propriétaire ne se retire pas ici."
+    : o.membership === "kept_self" ? "Votre propre accès est conservé."
+    : o.membership === "kept_admin" ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
+    : o.membership === "kept_role" ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Administration › Membres)."
+    : o.membership === "kept_scope" ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Administration › Membres)."
+    : "";
+  return [access, o.pinRemoved ? "Code PIN de pointeuse supprimé." : ""].filter(Boolean).join(" ");
+}
+
 export async function endContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await endContract(s.ctx, str(f, "contractId"), { endDate: str(f, "endDate"), endReason: str(f, "endReason") });
+    const r = await endContract(s.ctx, str(f, "contractId"), { endDate: str(f, "endDate"), endReason: str(f, "endReason") });
+    revalidatePath("/equipe", "layout");
+    return { ...idle, status: "success", message: r.exited ? `Fin de contrat enregistrée. ${exitMessage(r.exited)}` : "Fin de contrat enregistrée." };
   } catch (e) { return toError(e); }
-  revalidatePath("/equipe", "layout");
-  return { ...idle, status: "success", message: "Fin de contrat enregistrée." };
 }
 
 export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await setEmployeeArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
+    const r = await setEmployeeArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
+    revalidatePath("/equipe", "layout");
+    return { ...idle, status: "success", message: r.exited ? `Salarié sorti des effectifs. ${exitMessage(r.exited)}` : "Salarié réintégré. Son accès à ALTAIR et son code PIN ne sont pas rendus d'office." };
   } catch (e) { return toError(e); }
-  revalidatePath("/equipe", "layout");
-  return { ...idle, status: "success", message: f.get("archived") === "1" ? "Salarié sorti des effectifs." : "Salarié réintégré." };
 }

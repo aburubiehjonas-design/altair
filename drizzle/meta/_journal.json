@@ -428,6 +428,13 @@
       "when": 1795975731322,
       "tag": "0060_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795979073146,
+      "tag": "0061_onboarding_journey",
+      "breakpoints": true
     }
   ]
 }

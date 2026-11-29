@@ -12,6 +12,7 @@ import { D } from "@/lib/finance";
 import { WARNING_KINDS, advanceRequestDoc, cdiDoc, extraDoc, hoursAmendmentDoc, titleAmendmentDoc, trialEndDoc, trialRenewalDoc, warningDoc, workAttestationDoc } from "@/lib/team/templates";
 import { categoryLabel, contractChains } from "@/lib/team/hr";
 import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
+import { apeField, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -45,8 +46,8 @@ const opt = (max: number) => z.string().trim().max(max).optional().nullable().tr
 export const employerSchema = z.object({
   representativeName: opt(120), representativeTitle: opt(80), urssaf: opt(80),
   representativeCivility: z.enum(["Monsieur", "Madame", ""]).optional().nullable().transform((v) => v || null), rcsCity: opt(60), urssafNumber: opt(40), mobilityArea: opt(200), pensionFund: opt(120), healthInsurer: opt(120), welfareFund: opt(120), occupationalHealth: opt(160),
-  siret: z.string().optional().nullable().transform((v) => (v ? v.replace(/\s/g, "") : null)).refine((v) => v === null || /^\d{14}$/.test(v), "SIRET : 14 chiffres"),
-  apeCode: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s.]/g, "").toUpperCase() : null)).refine((v) => v === null || /^\d{4}[A-Z]$/.test(v), "Code APE : 4 chiffres et une lettre (ex. 5610A)"),
+  siret: siretField,
+  apeCode: apeField,
   addressLine: opt(160), postalCode: opt(10), city: opt(80),
 });
 

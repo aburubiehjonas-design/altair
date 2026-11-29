@@ -58,6 +58,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <li key={e.id} className="rounded-lg border border-border px-3 py-2">
                   <p className="font-medium">{e.name} <span className="text-xs font-normal capitalize text-muted">· {e.kind}</span></p>
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
+                  <p className="text-xs text-muted">SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} · {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}</p>
+                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-3 mt-1 inline-block text-xs text-accent underline-offset-2 hover:underline" data-edit-establishment={e.name}>Modifier la fiche</Link>}
                   {canDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
               ))}

@@ -36,10 +36,10 @@ describe("Documents RH", () => {
 
   it("mentions employeur validées et enregistrées", async () => {
     await expect(updateEmployer(A.ctx, est, { siret: "123" })).rejects.toThrow(/SIRET/);
-    await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Président", siret: "123 456 789 00011", apeCode: "56.10a", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris", pensionFund: "Caisse fictive" });
+    await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Président", siret: "123 456 789 00007", apeCode: "56.10a", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris", pensionFund: "Caisse fictive" });
     const { employer } = await getEmployer(A.ctx, est);
-    expect(employer.siret).toBe("12345678900011");
-    expect(employer.apeCode).toBe("5610A");
+    expect(employer.siret).toBe("12345678900007");
+    expect(employer.apeCode).toBe("56.10A");
     expect(employer.address).toBe("1 rue Exemple, 75000 Paris");
     expect(employer.pensionFund).toBe("Caisse fictive");
   });

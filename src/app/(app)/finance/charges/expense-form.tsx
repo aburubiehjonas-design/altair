@@ -1,8 +1,9 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createExpenseAction, type ExpenseFormState } from "./actions";
 import { Alert, Button, FieldError, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
+import { RECURRENCES, isPurchaseLikeCategory } from "@/lib/finance/recurrence";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
@@ -12,6 +13,9 @@ export function ExpenseForm({ establishments, defaults }: { establishments: { id
   const v = (k: string, d = "") => state.values[k] ?? d;
   const err = (k: string) => state.fieldErrors[k];
   const key = state.status === "success" ? state.message : "form";
+  const [category, setCategory] = useState(v("category", "rent"));
+  const [recurrence, setRecurrence] = useState(v("recurrence", "none"));
+  const recurring = recurrence !== "none";
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4" key={key}>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -22,9 +26,14 @@ export function ExpenseForm({ establishments, defaults }: { establishments: { id
         </div>
         <div>
           <Label htmlFor="x-cat" required>Catégorie</Label>
-          <Select id="x-cat" name="category" defaultValue={v("category", "food")}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
+          <Select id="x-cat" name="category" value={category} onChange={(e) => setCategory(e.target.value)}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
           <FieldError id="x-cat-err" message={err("category")} />
         </div>
+        {isPurchaseLikeCategory(category) && (
+          <div className="sm:col-span-2" data-double-count-warning>
+            <Alert tone="warning" title="Risque de double comptage">Les factures d&apos;achat alimentaires et boissons saisies dans Achats sont déjà comptées dans le résultat estimé. N&apos;utilisez cette catégorie que pour des achats absents d&apos;Achats.</Alert>
+          </div>
+        )}
         <div>
           <Label htmlFor="x-label" required>Libellé</Label>
           <Input id="x-label" name="label" defaultValue={v("label")} placeholder="Ex. Loyer novembre" aria-invalid={!!err("label")} aria-describedby="x-label-err" />
@@ -34,18 +43,32 @@ export function ExpenseForm({ establishments, defaults }: { establishments: { id
           <Label htmlFor="x-sup">Fournisseur</Label>
           <Input id="x-sup" name="supplier" defaultValue={v("supplier")} />
         </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="x-rec" required>Récurrence</Label>
+          <Select id="x-rec" name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>{RECURRENCES.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
+          {recurring && <p className="mt-1 text-[11px] text-muted">Saisie une fois : le montant est celui de chaque échéance, réparti ensuite au prorata des jours sur la période analysée.</p>}
+          <FieldError id="x-rec-err" message={err("recurrence")} />
+        </div>
         <div>
-          <Label htmlFor="x-from" required>Début de période</Label>
+          <Label htmlFor="x-from" required>{recurring ? "Première échéance" : "Début de période"}</Label>
           <Input id="x-from" type="date" name="periodStart" defaultValue={v("periodStart", defaults.periodStart)} aria-invalid={!!err("periodStart")} />
           <FieldError id="x-from-err" message={err("periodStart")} />
         </div>
+        {recurring ? (
+          <div>
+            <Label htmlFor="x-until">Fin de récurrence (facultatif)</Label>
+            <Input id="x-until" type="date" name="recurrenceUntil" defaultValue={v("recurrenceUntil")} aria-invalid={!!err("recurrenceUntil")} />
+            <FieldError id="x-until-err" message={err("recurrenceUntil")} />
+          </div>
+        ) : (
+          <div>
+            <Label htmlFor="x-to" required>Fin de période</Label>
+            <Input id="x-to" type="date" name="periodEnd" defaultValue={v("periodEnd", defaults.periodEnd)} aria-invalid={!!err("periodEnd")} />
+            <FieldError id="x-to-err" message={err("periodEnd")} />
+          </div>
+        )}
         <div>
-          <Label htmlFor="x-to" required>Fin de période</Label>
-          <Input id="x-to" type="date" name="periodEnd" defaultValue={v("periodEnd", defaults.periodEnd)} aria-invalid={!!err("periodEnd")} />
-          <FieldError id="x-to-err" message={err("periodEnd")} />
-        </div>
-        <div>
-          <Label htmlFor="x-ht" required>Montant HT (€)</Label>
+          <Label htmlFor="x-ht" required>{recurring ? "Montant HT par échéance (€)" : "Montant HT (€)"}</Label>
           <Input id="x-ht" name="amountHt" inputMode="decimal" defaultValue={v("amountHt")} placeholder="1250,00" aria-invalid={!!err("amountHt")} />
           <FieldError id="x-ht-err" message={err("amountHt")} />
         </div>
@@ -67,6 +90,7 @@ export function ExpenseForm({ establishments, defaults }: { establishments: { id
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la charge"}</Button>
       <div aria-live="polite">
         {state.status === "success" && state.message && <Alert tone="success" title={state.message} />}
+        {state.status === "success" && state.warning && <div className="mt-2"><Alert tone="warning" title={state.warning} /></div>}
         {state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}
       </div>
     </form>

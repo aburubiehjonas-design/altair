@@ -33,7 +33,7 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
       <fieldset className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Établissement</legend>
         {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
-        {f("apeCode", "Code APE", { placeholder: "Ex. 5610A" })}
+        {f("apeCode", "Code APE", { placeholder: "Ex. 56.10A" })}
         {f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
         <div className="sm:col-span-2">{f("addressLine", "Adresse", {}, true)}</div>
         {f("postalCode", "Code postal", { inputMode: "numeric" })}

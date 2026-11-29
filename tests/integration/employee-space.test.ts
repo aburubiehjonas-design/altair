@@ -175,7 +175,7 @@ describe("Profil, fichiers, attestation", () => {
   });
 
   it("le salarié télécharge son attestation employeur", async () => {
-    await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Président", siret: "12345678900011", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" });
+    await updateEmployer(A.ctx, est, { representativeName: "Alex Exemple", representativeTitle: "Président", siret: "12345678900007", addressLine: "1 rue Exemple", postalCode: "75000", city: "Paris" });
     const r = await generateOwnDocument(cookCtx, "attestation");
     expect(Buffer.from(r.bytes.slice(0, 5)).toString()).toBe("%PDF-");
     expect(r.fileName).toMatch(/^attestation-employeur-ines-/);

@@ -46,6 +46,62 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # Parcours de bout en bout (tests/e2e/smoke.mjs) sur l'application construite, base neuve et organisation de démonstration.
+  # Job indépendant : il ne conditionne ni les images ni le déploiement (conditions inchangées, voir DECISIONS.md ADR-080).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: altair
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: altair_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U altair" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ALTAIR_ENV: test
+      DATABASE_URL: postgres://altair:ci_only_password@localhost:5432/altair_e2e
+      # Valeurs propres à la CI, sans aucun secret réel : aucun e-mail, aucun appel Pennylane ni IA, pas de planificateur.
+      ALTAIR_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      ALTAIR_MAIL_TRANSPORT: log
+      ALTAIR_PENNYLANE_TRANSPORT: mock
+      ALTAIR_AI_TRANSPORT: mock
+      ALTAIR_SCHEDULER: "off"
+      DEMO_PASSWORD: Demo-ci-e2e-2026
+      BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm db:migrate
+      - run: pnpm db:seed-demo
+      - run: pnpm build
+      - name: Démarrer l'application
+        run: |
+          nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null "$BASE_URL/login" && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+      - name: Parcours e2e
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-captures"
+          SCREENSHOTS="$RUNNER_TEMP/e2e-captures" pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-echec
+          path: |
+            ${{ runner.temp }}/e2e-captures
+            ${{ runner.temp }}/server.log
+          retention-days: 7
+
   images:
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

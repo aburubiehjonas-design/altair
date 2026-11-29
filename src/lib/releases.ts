@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.80.0",
+    date: "2026-11-29",
+    title: "Mise en route guidée de bout en bout",
+    highlights: [
+      { text: "La fiche de chaque établissement accepte le SIRET (vérifié), le code APE et la convention collective.", href: "/administration" },
+      { text: "Vos charges fixes (loyer, assurance, abonnements) se saisissent une fois en mensuel, trimestriel ou annuel et sont réparties automatiquement dans le résultat estimé.", href: "/finance/charges" },
+      { text: "« Bien démarrer » vous guide jusqu'au bout : logiciels à relier, charges, budget, rapport automatique, invitation d'un collaborateur. La page Connect se filtre par catégorie.", href: "/connect" },
+      { text: "Quand un salarié quitte l'équipe, son accès ALTAIR et son code PIN sont retirés automatiquement." },
+    ],
+  },
+  {
     version: "0.79.0",
     date: "2026-11-29",
     title: "Studio : vos visuels Instagram et Facebook",

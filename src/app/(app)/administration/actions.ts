@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
+import { createCompany, createEstablishment, createHolding, updateEstablishment } from "@/lib/services/structure";
+import { parseIdccChoice } from "@/lib/structure/identifiers";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -24,12 +25,25 @@ export async function createCompanyAction(_p: AdminState, f: FormData): Promise<
   const s = await requirePage("structure.manage");
   return run(() => createCompany(s.ctx, { legalName: String(f.get("legalName") ?? ""), legalForm: String(f.get("legalForm") ?? ""), siren: String(f.get("siren") ?? ""), isHolding: f.get("isHolding") === "on" }), "Société créée.");
 }
+/** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
+function establishmentFields(f: FormData) {
+  const idcc = parseIdccChoice(String(f.get("idccChoice") ?? ""), String(f.get("idccOther") ?? ""));
+  if ("error" in idcc) throw new Error(idcc.error);
+  return {
+    name: String(f.get("name") ?? ""), kind: String(f.get("kind") ?? "restaurant") as "restaurant",
+    addressLine: String(f.get("addressLine") ?? ""), postalCode: String(f.get("postalCode") ?? ""), city: String(f.get("city") ?? ""),
+    siret: String(f.get("siret") ?? ""), apeCode: String(f.get("apeCode") ?? ""), idcc: idcc.idcc,
+  };
+}
+
 export async function createEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(() => createEstablishment(s.ctx, {
-    companyId: String(f.get("companyId") ?? ""), name: String(f.get("name") ?? ""), kind: String(f.get("kind") ?? "restaurant") as "restaurant",
-    addressLine: String(f.get("addressLine") ?? ""), postalCode: String(f.get("postalCode") ?? ""), city: String(f.get("city") ?? ""),
-  }), "Établissement créé.");
+  return run(() => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }), "Établissement créé.");
+}
+
+export async function updateEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  const s = await requirePage("structure.manage");
+  return run(() => updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)), "Fiche de l'établissement enregistrée.");
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
