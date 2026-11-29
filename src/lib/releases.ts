@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.68.0",
+    date: "2026-11-29",
+    title: "Alerte SMIC sur les contrats",
+    highlights: [
+      { text: "Si le taux horaire d'un contrat en cours est sous le SMIC (12,31 € brut de l'heure), ALTAIR le signale dans les alertes et sur la fiche du salarié. À vérifier avec votre expert-comptable.", href: "/alertes" },
+    ],
+  },
+  {
     version: "0.67.0",
     date: "2026-11-29",
     title: "Étiquettes sur les fiches clients",

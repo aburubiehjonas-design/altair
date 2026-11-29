@@ -19,6 +19,7 @@ import { CDD_REASONS, DEFAULT_TEAMS, contractChains, MEAL_BENEFITS, categoryLabe
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { EmployeeForm } from "../employee-form";
+import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
 import { AddContractForm, ArchiveEmployeeForm, EndContractForm } from "../contract-forms";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
@@ -65,6 +66,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   try { data = await getEmployee(s.ctx, id, { reveal: sp.voir === "1" }); } catch { notFound(); }
   if (!data) notFound();
   const { employee: e, contracts, current } = data;
+  const smic = current && !e.archivedAt ? belowSmic(current, e.birthDate, new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })) : null;
   const canManage = hasPermission(s.ctx.role, "team.manage");
   const [ests, teams] = canManage && tab === "informations" && sp.modifier === "1" ? await Promise.all([listEstablishments(s.ctx), teamNames(s.ctx)]) : [[], []];
   const latest = contracts[0];
@@ -286,6 +288,11 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </Card>
       )}
 
+      {tab === "contrats" && smic && (
+        <div className="mb-4" data-smic-warning><Alert tone="warning" title={`Taux horaire brut du contrat en cours : ${smic.rate.replace(".", ",")} €, sous le SMIC horaire brut (${smic.smic.replace(".", ",")} €).`}>
+          Vérifiez la rémunération avec votre expert-comptable. Montant du SMIC vérifié le {SMIC_REFERENCE.verifiedOn.split("-").reverse().join("/")} sur {SMIC_REFERENCE.source} ; les minima de la grille HCR ne sont pas contrôlés.
+        </Alert></div>
+      )}
       {tab === "contrats" && (
         <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           <Card>

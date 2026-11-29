@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.68.0] — 29/11/2026 — Contrôle du SMIC
+### Ajouté
+- **Alerte « taux horaire sous le SMIC »** (centre d'alertes, section Équipe, droit `team.manage`) et avertissement sur l'onglet Contrats de la fiche salarié, pour le contrat en cours : taux horaire saisi, ou salaire mensuel ramené à l'heure (h × 52 / 12), comparé au SMIC horaire brut.
+- Montant de référence daté et sourcé dans `src/lib/team/minimum-wage.ts` : 12,31 € (métropole, salarié majeur), vérifié le 29/11/2026 sur service-public.gouv.fr (fiche F2300). Pas de contrôle pour un mineur, l'apprentissage, la professionnalisation, un stage ou un dirigeant. Aide non bloquante : les minima de la grille HCR ne sont pas contrôlés.
+### Modifié
+- Démonstration : taux horaires des contrats fictifs à 12,40 € (au-dessus du SMIC).
+### Documentation
+- K-037 mis à jour.
+### Tests
+- Unitaires (taux saisi, salaire mensuel, arrondi, exclusions) et intégration (contrat en cours seulement, mineur, apprenti, CDD terminé, droits, cloisonnement).
+
 ## [0.67.0] — 29/11/2026 — Étiquettes clients
 ### Ajouté
 - **Étiquettes libres sur les fiches clients** (« amateur de vin », « entreprise », « famille »…) : 10 par fiche, 30 caractères chacune, en minuscules et sans doublon ; suggestions des étiquettes déjà utilisées.
