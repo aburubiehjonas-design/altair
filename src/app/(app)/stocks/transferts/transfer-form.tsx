@@ -1,0 +1,59 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { cancelTransferAction, createTransferAction, type TransferState } from "./actions";
+
+const idle: TransferState = { status: "idle", message: null };
+type Item = { id: string; name: string; unit: string; units: string[] };
+
+export function TransferForm({ establishments, items, today }: { establishments: { id: string; name: string }[]; items: Item[]; today: string }) {
+  const [s, a, p] = useActionState(createTransferAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
+  const [rows, setRows] = useState<{ key: number; itemId: string }[]>([{ key: 0, itemId: "" }]);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><Label htmlFor="tr-from" required>Depuis</Label><Select id="tr-from" name="fromEstablishmentId" required defaultValue={establishments[0]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <div><Label htmlFor="tr-to" required>Vers</Label><Select id="tr-to" name="toEstablishmentId" required defaultValue={establishments[1]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <div><Label htmlFor="tr-date" required>Date</Label><Input id="tr-date" name="transferDate" type="date" max={today} defaultValue={today} required /></div>
+      </div>
+      <div className="space-y-2">
+        {rows.map((r, i) => {
+          const it = byId.get(r.itemId);
+          return (
+            <div key={r.key} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+              <Select aria-label={`Produit ${i + 1}`} name="itemId" value={r.itemId} onChange={(e) => setRows((xs) => xs.map((x) => (x.key === r.key ? { ...x, itemId: e.target.value } : x)))}>
+                <option value="">Choisir un produit…</option>{items.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}
+              </Select>
+              <Input aria-label={`Quantité ${i + 1}`} name="quantity" inputMode="decimal" placeholder="Quantité" />
+              <Select aria-label={`Unité ${i + 1}`} name="unit" key={r.itemId} defaultValue={it?.unit}>{(it?.units ?? [""]).map((u) => <option key={u} value={u}>{u || "—"}</option>)}</Select>
+              <button type="button" className="text-xs text-muted underline" onClick={() => setRows((xs) => (xs.length > 1 ? xs.filter((x) => x.key !== r.key) : xs))}>Retirer</button>
+            </div>
+          );
+        })}
+        <button type="button" className="text-sm text-accent underline" onClick={() => setRows((xs) => [...xs, { key: Math.max(...xs.map((x) => x.key)) + 1, itemId: "" }])}>Ajouter un produit</button>
+      </div>
+      <div><Label htmlFor="tr-comment">Commentaire</Label><Input id="tr-comment" name="comment" maxLength={500} /></div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="allowBeyondStock" className="h-4 w-4 accent-[var(--accent)]" /> Dépasser le stock connu (stock inconnu ou insuffisant dans l&apos;établissement de départ)</label>
+      <Button type="submit" disabled={p}>{p ? "Enregistrement…" : "Enregistrer le transfert"}</Button>
+      {s.status === "error" && <Alert tone="danger" title={s.message!} />}
+    </form>
+  );
+}
+
+export function CancelTransferForm({ id }: { id: string }) {
+  const [s, a, p] = useActionState(cancelTransferAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
+  if (s.status === "success") return <Alert tone="success" title={s.message!} />;
+  return (
+    <form action={a} onSubmit={aSubmit} className="space-y-2">
+      <input type="hidden" name="id" value={id} />
+      <Label htmlFor="tr-reason" required>Motif de l&apos;annulation</Label>
+      <Input id="tr-reason" name="reason" required minLength={3} maxLength={300} />
+      <Button type="submit" variant="secondary" size="sm" disabled={p}>Annuler le transfert</Button>
+      {s.status === "error" && <Alert tone="danger" title={s.message!} />}
+    </form>
+  );
+}

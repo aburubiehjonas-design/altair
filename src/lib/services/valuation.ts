@@ -6,6 +6,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DEFAULT_VALUATION_METHOD, isValuationMethod, type StockLot, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "./audit";
+import { transferMovementsUnchecked } from "./stock-transfer-moves";
 
 export class ValuationError extends Error {}
 
@@ -28,7 +29,8 @@ export async function setValuationMethod(ctx: AccessContext, method: string, dbx
 
 /**
  * Entrées en stock d'un établissement dans ]since ; asOf] : réceptions de commandes (prix livré)
- * et factures saisies hors commande (une facture issue d'une réception ne compte pas deux fois). Les avoirs ne sont pas des entrées.
+ * et factures saisies hors commande (une facture issue d'une réception ne compte pas deux fois), entrées par transfert.
+ * Les avoirs ne sont pas des entrées.
  */
 export async function stockLots(ctx: AccessContext, establishmentId: string, since: string | null, asOf: string, itemIds: string[] | undefined, dbx: DB = defaultDb) {
   const out = new Map<string, StockLot[]>();
@@ -52,5 +54,8 @@ export async function stockLots(ctx: AccessContext, establishmentId: string, sin
       itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
     ));
   for (const r of rec) if (r.quantity && r.date) push(r.itemId, { date: r.date, quantity: r.quantity, unitPrice: r.price });
+  // Entrées par transfert depuis un autre établissement (FIN-STOCK-008) : couche au coût du transfert. Les sorties n'en créent pas.
+  const tr = await transferMovementsUnchecked(ctx, establishmentId, since, asOf, itemIds, dbx);
+  for (const [id, ls] of tr.lots) for (const lot of ls) push(id, lot);
   return out;
 }

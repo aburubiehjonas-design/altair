@@ -4,12 +4,13 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MAX_PRICE_LIST_BYTES, PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
-import { PriceImportError, applyPriceList, previewPriceList, type PreviewStatus } from "@/lib/services/price-import";
+import { PriceImportError, applyPriceList, previewPriceList, priceListThreshold, type PreviewStatus } from "@/lib/services/price-import";
+import { fmtThreshold } from "@/lib/finance";
 
 export type PreviewRow = {
   line: number; ref: string | null; name: string | null; rawPrice: string;
   itemId: string | null; itemName: string | null; unit: string | null; matchedBy: "ref" | "name" | null;
-  newPrice: string | null; oldPrice: string | null; variation: string | null; status: PreviewStatus;
+  newPrice: string | null; filePrice: string | null; oldPrice: string | null; variation: string | null; status: PreviewStatus;
 };
 export type PriceImportState =
   | { status: "idle" }
@@ -40,7 +41,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
       status: "preview", fileName: file.name, effectiveDate, basis, columns: list.columns, headerLine: list.headerLine,
       rows: lines.map((l) => ({
         line: l.line, ref: l.ref, name: l.name, rawPrice: l.rawPrice, itemId: l.item?.id ?? null, itemName: l.item?.name ?? null, unit: l.item?.unit ?? null,
-        matchedBy: l.matchedBy, newPrice: l.newPrice, oldPrice: l.oldPrice, variation: l.variation?.toString() ?? null, status: l.status,
+        matchedBy: l.matchedBy, newPrice: l.newPrice, filePrice: l.filePrice, oldPrice: l.oldPrice, variation: l.variation?.toString() ?? null, status: l.status,
       })),
     };
   } catch (e) { return { status: "error", message: fail(e, "tarifs") }; }
@@ -50,9 +51,11 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
   const s = await requirePage("stock.manage");
   const supplierId = String(f.get("supplierId") ?? "");
   try {
-    const lines = JSON.parse(String(f.get("lines") ?? "[]")) as { itemId: string; priceHt: string; ref: string | null }[];
-    const r = await applyPriceList(s.ctx, supplierId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), lines });
+    const lines = JSON.parse(String(f.get("lines") ?? "[]")) as { itemId: string; priceHt: string; ref: string | null; offerPriceHt?: string | null }[];
+    const basis = f.get("basis") === "pack" ? "pack" : "unit";
+    const r = await applyPriceList(s.ctx, supplierId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines });
+    const threshold = fmtThreshold(await priceListThreshold(s.ctx));
     revalidatePath("/", "layout");
-    return { status: "success", message: `${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${r.strongIncreases} hausse(s) de plus de 20 %` : ""}. Les fiches techniques sont recalculées au nouveau prix.` };
+    return { status: "success", message: `${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${r.strongIncreases} hausse(s) de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.` };
   } catch (e) { return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") }; }
 }

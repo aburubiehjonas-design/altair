@@ -136,3 +136,60 @@ describe("Marge brute (FIN-MARGIN-001)", () => {
     expect(noCogs.grossMarginRate.value).toBeNull();
   });
 });
+
+describe("Transferts entre établissements dans le coût des marchandises (FIN-STOCK-008)", () => {
+  const tr = (est: string, amount: string): CogsPurchaseInput => ({ invoiceId: "transfert:T1", establishmentId: est, category: "food", date: "2026-11-10", amountHt: amount, supplier: null, status: "estimated", source: "transfer" });
+  const invs = [
+    inv("A0", "2026-10-31", { food: "1000.00", beverage: "0" }, "A"), inv("A1", "2026-11-30", { food: "500.00", beverage: "0" }, "A"),
+    inv("B0", "2026-10-31", { food: "200.00", beverage: "0" }, "B"), inv("B1", "2026-11-30", { food: "400.00", beverage: "0" }, "B"),
+  ];
+  const purchases = [buy("FA", "2026-11-05", "300.00", "food", "A"), buy("FB", "2026-11-06", "100.00", "food", "B")];
+  const food = (c: ReturnType<typeof run>, est: string) => Money.sum(c.expenses.filter((e) => e.establishmentId === est && e.category === "food").map((e) => Money.of(e.amountHt)));
+  const total = (c: ReturnType<typeof run>) => Money.sum(c.expenses.filter((e) => e.category === "food").map((e) => Money.of(e.amountHt)));
+  const cases: [string, InventorySnapshot[]][] = [
+    ["chaque établissement a sa chaîne", invs],
+    ["les deux en repli sur les achats", []],
+    ["A en chaîne, B en repli", invs.filter((i) => i.establishmentId === "A")],
+  ];
+  for (const [name, inventories] of cases) {
+    it(`${name} : A −V, B +V, somme de l'organisation inchangée`, () => {
+      const without = run(inventories, purchases, ["A", "B"]);
+      const withT = run(inventories, [...purchases, tr("A", "-80.00"), tr("B", "80.00")], ["A", "B"]);
+      expect(food(withT, "A").sub(food(without, "A")).toFixed()).toBe("-80.00");
+      expect(food(withT, "B").sub(food(without, "B")).toFixed()).toBe("80.00");
+      expect(total(withT).equals(total(without))).toBe(true);
+    });
+  }
+  it("repli : charge « stock_transfer » estimée, citée dans les sources et les pièces", () => {
+    const c = run([], [...purchases, tr("A", "-80.00"), tr("B", "80.00")], ["A", "B"]);
+    const t = c.expenses.filter((e) => e.source === "stock_transfer");
+    expect(t.map((e) => [e.establishmentId, e.amountHt, e.status])).toEqual([["A", "-80.00", "estimated"], ["B", "80.00", "estimated"]]);
+    const r = result(c);
+    expect(r.chargesHt.sources.join(" ")).toMatch(/Transferts de stock entre établissements/);
+    expect(r.costOfGoods.evidence).toContain("transfert:T1");
+  });
+  it("A proratisé (inventaires du 15/10, 15/11, 15/12), B en repli : le transfert du 05/11 s'annule sur novembre", () => {
+    const prorated = [
+      inv("P0", "2026-10-15", { food: "4000.00", beverage: "0" }, "A"), inv("P1", "2026-11-15", { food: "1000.00", beverage: "0" }, "A"),
+      inv("P2", "2026-12-15", { food: "1000.00", beverage: "0" }, "A"),
+    ];
+    const buys = [buy("FA", "2026-10-20", "500.00", "food", "A"), buy("FB", "2026-11-06", "100.00", "food", "B")];
+    const t = (est: string, amount: string): CogsPurchaseInput => ({ ...tr(est, amount), date: "2026-11-05" });
+    const without = run(prorated, buys, ["A", "B"]);
+    const withT = run(prorated, [...buys, t("A", "-3200.00"), t("B", "3200.00")], ["A", "B"]);
+    expect(withT.detail.find((d) => d.establishmentId === "A")!.method).toBe("stock_variation_prorata");
+    // Consommation du segment inchangée sur sa durée (transfert compris), mais le transfert est compté au jour du transfert.
+    const seg = withT.detail.find((d) => d.establishmentId === "A")!.segments.find((x) => x.category === "food" && x.to === "2026-11-15")!;
+    expect([seg.transfers, seg.consumption]).toEqual(["-3200.0000", "300.0000"]);
+    expect(result(withT).costOfGoods.value).toBe(result(without).costOfGoods.value);
+    const onlyA = (c: ReturnType<typeof run>) => result({ expenses: c.expenses.filter((e) => e.establishmentId === "A"), detail: c.detail.filter((d) => d.establishmentId === "A") }).costOfGoods.value!;
+    expect(Money.of(onlyA(withT)).sub(Money.of(onlyA(without))).toFixed()).toBe("-3200.00");
+  });
+  it("chaîne : le transfert entre dans le segment (part « transfers ») et dans les pièces", () => {
+    const c = run(invs, [...purchases, tr("A", "-80.00"), tr("B", "80.00")], ["A", "B"]);
+    const segA = c.detail.find((d) => d.establishmentId === "A")!.segments.find((s) => s.category === "food")!;
+    expect([segA.purchases, segA.transfers, segA.consumption]).toEqual(["220.0000", "-80.0000", "720.0000"]);
+    expect(c.detail.find((d) => d.establishmentId === "B")!.transferIds).toEqual(["transfert:T1"]);
+    expect(result(c).costOfGoods.sources.join(" ")).toMatch(/Transferts de stock/);
+  });
+});

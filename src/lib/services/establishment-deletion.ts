@@ -33,7 +33,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
   { key: "team", label: "Équipe et paie", tables: { employees: "salariés", employee_contracts: "contrats", employee_files: "documents des salariés", shifts: "créneaux de planning", planning_weeks: "semaines de planning", planning_absences: "absences au planning", absence_requests: "demandes d'absence", clock_events: "pointages", clock_pins: "codes de pointage", signature_requests: "demandes de signature", payroll_parameters: "paramètres de masse salariale" } },
   { key: "haccp", label: "Hygiène (HACCP)", tables: { equipment: "équipements", temperature_readings: "relevés de température", reception_controls: "contrôles à réception", reception_control_lines: "lignes de contrôle à réception", cleaning_zones: "zones de nettoyage", cleaning_tasks: "tâches de nettoyage", cleaning_records: "nettoyages enregistrés", checklist_templates: "modèles de checklist", checklist_runs: "checklists remplies", oil_checks: "contrôles des huiles", trace_labels: "étiquettes de traçabilité", product_temperatures: "refroidissements et remises en température" } },
   { key: "documents", label: "Documents commerciaux", tables: { business_documents: "documents (factures clients, bons…)", quotes: "devis" } },
-  { key: "stock", label: "Stock", tables: { inventories: "inventaires", inventory_lines: "lignes d'inventaire", item_stock_settings: "réglages de stock", stock_losses: "pertes" } },
+  { key: "stock", label: "Stock", tables: { inventories: "inventaires", inventory_lines: "lignes d'inventaire", item_stock_settings: "réglages de stock", stock_losses: "pertes", stock_rotation_settings: "réglages de rotation", stock_transfers: "transferts de stock", stock_transfer_lines: "lignes de transfert", purchase_control_settings: "seuils d'achat" } },
   { key: "bank", label: "Banque et comptabilité", tables: { bank_accounts: "comptes bancaires", bank_imports: "imports bancaires", bank_transactions: "opérations bancaires", cash_plan_items: "lignes de prévision de trésorerie", pennylane_records: "pièces lues dans Pennylane", integration_connections: "connexions (Pennylane…)" } },
   { key: "customers", label: "Salle, réservations et clients", tables: { floor_rooms: "salles", floor_items: "tables et éléments du plan", reservations: "réservations", reservation_tables: "tables réservées", reservation_services: "services de réservation", reservation_exceptions: "fermetures et exceptions", reservation_settings: "réglages de réservation", reviews: "avis clients", reputation_settings: "réglages des avis", leads: "contacts commerciaux", lead_activities: "suivis commerciaux", marketing_campaigns: "campagnes", campaign_recipients: "destinataires de campagnes" } },
   { key: "studio", label: "Studio", tables: { studio_brands: "charte graphique", studio_visuals: "visuels" } },
@@ -97,6 +97,12 @@ async function walk(dbx: Conn, establishmentId: string, mode: "count" | "delete"
       const r = await dbx.execute(sql.raw(`DELETE FROM ${q(table)} WHERE ${where}`));
       counts.set(table, (counts.get(table) ?? 0) + (r.rowCount ?? 0));
     }
+  }
+  // Transferts de stock (FIN-STOCK-008) : l'autre établissement reste en place et son stock en dépend → toujours bloquant.
+  const transfers = await count("stock_transfers", `from_establishment_id = ${target} OR to_establishment_id = ${target}`);
+  if (transfers > 0) {
+    blockers.push(`transferts de stock avec un autre établissement (${transfers})`);
+    if (mode === "delete") return { counts, blockers };
   }
   await visit("establishments", `id = ${target}`, ["establishments"]);
   for (const [table, wheres] of seen) counts.set(table, await count(table, wheres.map((w) => `(${w})`).join(" OR ")));

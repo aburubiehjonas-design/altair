@@ -1,0 +1,167 @@
+/**
+ * Transferts de stock entre établissements de la même organisation (FIN-STOCK-008, ADR-091).
+ * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
+ * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
+ */
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { D, Money, compatibleUnits, convertQuantity, exitUnitCost, type Period } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { stockLevels } from "./products";
+import { getValuationMethod } from "./valuation";
+import { transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
+
+export class StockTransferError extends Error {}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const fmtQ = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
+const inScope = (ctx: AccessContext, id: string) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id);
+
+export const transferSchema = z.object({
+  fromEstablishmentId: z.string().uuid("Établissement de départ obligatoire"),
+  toEstablishmentId: z.string().uuid("Établissement d'arrivée obligatoire"),
+  transferDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  comment: z.string().trim().max(500).optional().nullable().transform((v) => v || null),
+  /** Confirmer un transfert supérieur au stock connu (ou sans stock connu). */
+  allowBeyondStock: z.boolean().default(false),
+  lines: z.array(z.object({
+    itemId: z.string().uuid("Produit invalide"),
+    quantity: z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", ".")).refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)"),
+    unit: z.string().trim().min(1, "Unité obligatoire"),
+  })).min(1, "Ajoutez au moins un produit").max(200, "200 lignes au maximum"),
+});
+export type TransferInput = z.input<typeof transferSchema>;
+
+export async function createTransfer(ctx: AccessContext, input: TransferInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const data = transferSchema.parse(input);
+  if (data.fromEstablishmentId === data.toEstablishmentId) throw new StockTransferError("Choisissez deux établissements différents.");
+  // Double contrôle : les deux établissements appartiennent à l'organisation ET au périmètre de la personne.
+  const from = await requireEstablishment(ctx, data.fromEstablishmentId, dbx);
+  const to = await requireEstablishment(ctx, data.toEstablishmentId, dbx);
+  if (data.transferDate > today()) throw new StockTransferError("La date du transfert ne peut pas être dans le futur.");
+  const ids = [...new Set(data.lines.map((l) => l.itemId))];
+  if (ids.length !== data.lines.length) throw new StockTransferError("Un produit apparaît deux fois.");
+  const items = new Map((await dbx.select().from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids), isNull(schema.purchaseItems.archivedAt)))).map((i) => [i.id, i]));
+  if (items.size !== ids.length) throw new StockTransferError("Produit introuvable ou archivé.");
+  const levels = new Map((await stockLevels(ctx, from.id, { asOf: data.transferDate }, dbx)).map((r) => [r.item.id, r]));
+  const method = await getValuationMethod(ctx, dbx);
+  const lines = data.lines.map((l, i) => {
+    const it = items.get(l.itemId)!;
+    if (!compatibleUnits(it.unit).includes(l.unit)) throw new StockTransferError(`Ligne ${i + 1} : « ${it.name} » est suivi en ${it.unit}, unité ${l.unit} impossible.`);
+    const quantity = convertQuantity(l.quantity, l.unit, it.unit).toDecimalPlaces(4, D.ROUND_HALF_UP);
+    if (quantity.lte(0)) throw new StockTransferError(`Ligne ${i + 1} : quantité trop petite.`);
+    const row = levels.get(it.id);
+    const known = row?.quantity ?? null;
+    if (!data.allowBeyondStock && (known === null || known.lt(quantity))) {
+      throw new StockTransferError(known === null
+        ? `« ${it.name} » : stock inconnu à ${from.name} (aucun inventaire validé). Cochez « dépasser le stock connu » pour confirmer.`
+        : `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés pour ${fmtQ(known)} ${it.unit} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`);
+    }
+    const cost = row ? exitUnitCost(method, known, quantity, row.valuationInput) : null;
+    if (cost === null) throw new StockTransferError(`« ${it.name} » : coût inconnu à ${from.name}. Saisissez un achat ou un prix catalogue avant de transférer.`);
+    const unitCost = cost.toDecimalPlaces(6, D.ROUND_HALF_UP);
+    return { item: it, quantity, unitCost, value: Money.of(quantity.times(unitCost)).round() };
+  });
+  const total = Money.sum(lines.map((l) => l.value));
+  const year = data.transferDate.slice(0, 4);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [{ max }] = await dbx.select({ max: sql<number>`coalesce(max(substring(${schema.stockTransfers.number} from 9)::int), 0)` }).from(schema.stockTransfers)
+      .where(and(eq(schema.stockTransfers.organizationId, ctx.organizationId), sql`${schema.stockTransfers.number} like ${`TR-${year}-%`}`)) as [{ max: number }];
+    const number = `TR-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
+    try {
+      return await dbx.transaction(async (tx) => {
+        const [row] = await tx.insert(schema.stockTransfers).values({
+          organizationId: ctx.organizationId, fromEstablishmentId: from.id, toEstablishmentId: to.id, number, transferDate: data.transferDate,
+          comment: data.comment, totalValue: total.toFixed(), createdBy: ctx.userId,
+        }).returning();
+        await tx.insert(schema.stockTransferLines).values(lines.map((l) => ({
+          organizationId: ctx.organizationId, transferId: row!.id, itemId: l.item.id, quantity: l.quantity.toFixed(4), unitCost: l.unitCost.toFixed(6), value: l.value.toFixed(),
+        })));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId, userId: ctx.userId, action: "stock_transfer.create", entityType: "stock_transfer", entityId: row!.id,
+          after: {
+            number, transferDate: data.transferDate, from: { id: from.id, name: from.name }, to: { id: to.id, name: to.name }, method, totalValue: total.toFixed(),
+            lines: lines.map((l) => ({ itemId: l.item.id, quantity: l.quantity.toFixed(4), unitCost: l.unitCost.toFixed(6), value: l.value.toFixed() })),
+          },
+        });
+        return row!;
+      });
+    } catch (e) {
+      if (!/stock_transfers_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw e;
+    }
+  }
+  throw new StockTransferError("Numérotation impossible, réessayez.");
+}
+
+async function loadTransfer(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) return null;
+  const [t] = await dbx.select().from(schema.stockTransfers).where(and(eq(schema.stockTransfers.id, id), eq(schema.stockTransfers.organizationId, ctx.organizationId)));
+  return t ?? null;
+}
+
+/** Annulation avec motif : les deux établissements doivent être dans le périmètre. */
+export async function cancelTransfer(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const t = await loadTransfer(ctx, id, dbx);
+  if (!t) throw new StockTransferError("Transfert introuvable.");
+  await requireEstablishment(ctx, t.fromEstablishmentId, dbx);
+  await requireEstablishment(ctx, t.toEstablishmentId, dbx);
+  const why = reason.trim();
+  if (why.length < 3) throw new StockTransferError("Indiquez le motif de l'annulation.");
+  if (t.cancelledAt) throw new StockTransferError("Transfert déjà annulé.");
+  await dbx.transaction(async (tx) => {
+    const done = await tx.update(schema.stockTransfers).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
+      .where(and(eq(schema.stockTransfers.id, id), eq(schema.stockTransfers.organizationId, ctx.organizationId), isNull(schema.stockTransfers.cancelledAt)))
+      .returning({ id: schema.stockTransfers.id });
+    if (!done.length) throw new StockTransferError("Transfert déjà annulé.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock_transfer.cancel", entityType: "stock_transfer", entityId: id, before: { number: t.number, totalValue: t.totalValue }, after: { reason: why } });
+  });
+}
+
+/** Transferts dont l'établissement de départ OU d'arrivée est dans la liste (et dans le périmètre). */
+export async function listTransfers(ctx: AccessContext, establishmentIds: string[], period?: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  const scope = establishmentIds.filter((id) => inScope(ctx, id));
+  if (!scope.length) return [];
+  const src = alias(schema.establishments, "tr_from"), dst = alias(schema.establishments, "tr_to");
+  return dbx.select({ transfer: schema.stockTransfers, fromName: src.name, toName: dst.name, lines: sql<number>`(select count(*)::int from stock_transfer_lines l where l.transfer_id = ${schema.stockTransfers.id})` })
+    .from(schema.stockTransfers)
+    .innerJoin(src, eq(src.id, schema.stockTransfers.fromEstablishmentId)).innerJoin(dst, eq(dst.id, schema.stockTransfers.toEstablishmentId))
+    .where(and(
+      eq(schema.stockTransfers.organizationId, ctx.organizationId),
+      or(inArray(schema.stockTransfers.fromEstablishmentId, scope), inArray(schema.stockTransfers.toEstablishmentId, scope)),
+      period ? gte(schema.stockTransfers.transferDate, period.from) : undefined, period ? lte(schema.stockTransfers.transferDate, period.to) : undefined,
+    ))
+    .orderBy(desc(schema.stockTransfers.transferDate), desc(schema.stockTransfers.createdAt));
+}
+
+/** Détail lisible si l'un des deux établissements est dans le périmètre ; annulable seulement si les deux le sont. */
+export async function getTransfer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  const t = await loadTransfer(ctx, id, dbx);
+  if (!t) return null;
+  if (!inScope(ctx, t.fromEstablishmentId) && !inScope(ctx, t.toEstablishmentId)) throw new PermissionDeniedError("establishment");
+  const [from] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, t.fromEstablishmentId));
+  const [to] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, t.toEstablishmentId));
+  const [author] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, t.createdBy));
+  const lines = await dbx.select({ line: schema.stockTransferLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
+    .from(schema.stockTransferLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.stockTransferLines.itemId))
+    .where(and(eq(schema.stockTransferLines.transferId, id), eq(schema.stockTransferLines.organizationId, ctx.organizationId)))
+    .orderBy(asc(schema.purchaseItems.name));
+  const canCancel = !t.cancelledAt && hasPermission(ctx.role, "stock.manage") && inScope(ctx, t.fromEstablishmentId) && inScope(ctx, t.toEstablishmentId);
+  return { transfer: t, fromName: from?.name ?? "", toName: to?.name ?? "", authorName: author?.name ?? null, lines, canCancel };
+}
+
+/** Valeurs signées des transferts par établissement et catégorie (coût des marchandises). Droit « finance.view » ou « stock.view ». */
+export async function transferValuesByCategory(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx.role, "finance.view") && !hasPermission(ctx.role, "stock.view")) throw new PermissionDeniedError("finance.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  return transferValuesByCategoryUnchecked(ctx, establishmentIds, period, dbx);
+}

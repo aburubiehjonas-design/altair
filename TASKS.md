@@ -158,6 +158,20 @@
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
 
+## Achats rentables (v0.85)
+- [x] Migration 0066 (`achats_rentables`) : tables `purchase_control_settings` (seuil de hausse, fenêtre, tolérance de réception ; organisation et établissement), `supplier_offers` (offres actives uniques par produit, fournisseur et référence ; reprise des fournisseurs par défaut et prix catalogue, source `migration`), `stock_transfers` et `stock_transfer_lines` (mouvement figé par déclencheurs, annulation unique avec motif)
+- [x] Finance pure : `price-rise.ts` (résolution du réglage, hausse sur fenêtre, impact annuel, FIN-PURCH-004 et 005), `supplier-offers.ts` (prix normalisé, meilleure offre, économie potentielle, FIN-PURCH-006), `reception-control.ts` (commandé / reçu / facturé, tolérance, propositions d'avoir, FIN-PURCH-007), `exitUnitCost` (FIN-STOCK-008), transferts dans le coût des marchandises et le résultat (source `stock_transfer`)
+- [x] Seuil unifié (ADR-090) : alertes par établissement au seuil de l'établissement, page des prix et fiche produit au seuil de l'organisation, aperçu et application de mercuriale ; anciens seuils fixes supprimés ; `/achats/reglages` avec l'origine de chaque valeur
+- [x] Offres fournisseurs : fiche produit (ajout, archivage), fiche fournisseur, `/achats/comparatif` (produits à deux offres ou plus, économie potentielle) ; mercuriale = offre créée ou mise à jour (au colis : prix et contenu du colis)
+- [x] Contrôle de réception sur la commande reçue, propositions « erreur de quantité » et « manquant » sans double compte, alerte `reception` (et déclencheur d'automatisation) jusqu'à la demande d'avoir
+- [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
+- [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
+- [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
+- [ ] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120)
+- [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
+- [ ] Bons de commande préremplis au prix de l'offre (K-122)
+- [ ] Refuser ou confirmer un transfert daté avant un inventaire validé (K-123)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

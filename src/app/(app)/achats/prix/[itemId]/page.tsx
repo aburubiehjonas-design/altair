@@ -2,10 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { priceHistory } from "@/lib/services/purchases";
-import { D, formatUnitPrice } from "@/lib/finance";
-import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { hasPermission } from "@/lib/auth/permissions";
+import { listSuppliers, priceHistory, PURCHASE_UNITS } from "@/lib/services/purchases";
+import { organizationPriceRises } from "@/lib/services/price-rises";
+import { offerComparison } from "@/lib/services/supplier-offers";
+import { D, fmtThreshold, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { ChangeBadge } from "@/components/purchases/change-badge";
+import { FigureCard } from "@/components/finance/figure";
+import { ActionForm } from "@/components/ui/action-form";
+import { archiveOfferAction, saveOfferAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Prix d'un article" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -32,10 +39,73 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   const h = await priceHistory(s.ctx, itemId);
   if (!h) notFound();
   const pts = h.points;
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const [rises, cmp, suppliers] = await Promise.all([organizationPriceRises(s.ctx, todayParis(), { itemIds: [itemId] }), offerComparison(s.ctx, itemId), canManage ? listSuppliers(s.ctx) : Promise.resolve([])]);
+  const threshold = rises.control.riseThresholdPct;
+  const rise = rises.byItem.get(itemId) ?? null;
+  const src = (x: string) => (x === "catalogue" ? "mercuriale ou prix catalogue" : x === "reception" ? "réception" : x);
   return (
     <>
       <PageHeader eyebrow="Historique des prix" title={`${h.item.name} (${h.item.unit})`} description="Chaque point est une ligne de facture d'achat non annulée (avoirs exclus)."
         actions={<Link href="/achats/prix" className="text-sm text-muted hover:text-fg">← Tous les articles</Link>} />
+      <div className="mb-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardTitle hint={`Fenêtre ${rises.control.riseWindowDays} jours, seuil ${fmtThreshold(threshold)} % (réglage de l'organisation)`}>Hausse et impact annuel</CardTitle>
+          {!rise ? <p className="text-sm text-muted">Hausse : Donnée manquante (aucun prix connu).</p> : (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm" data-rise>
+              <dt className="text-muted">P0 (référence)</dt><dd>{rise.measure.reference ? <><span className="num">{formatUnitPrice(rise.measure.reference.price)} / {h.item.unit}</span> <span className="text-xs text-muted">{day(rise.measure.reference.date || "")} · {src(rise.measure.reference.source)}{rise.measure.referenceInsideWindow ? " · premier prix de la fenêtre" : ""}</span></> : "Donnée manquante"}</dd>
+              <dt className="text-muted">P1 (dernier prix)</dt><dd>{rise.measure.current ? <><span className="num">{formatUnitPrice(rise.measure.current.price)} / {h.item.unit}</span> <span className="text-xs text-muted">{day(rise.measure.current.date || "")} · {src(rise.measure.current.source)}</span></> : "Donnée manquante"}</dd>
+              <dt className="text-muted">Hausse</dt><dd><ChangeBadge pct={rise.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} /> {rise.alert && <Badge tone="danger">alerte</Badge>}</dd>
+              <dt className="text-muted">Q12</dt><dd><span className="num">{formatQuantity(rise.quantity12m)} {h.item.unit}</span> <span className="text-xs text-muted">achetés sur 12 mois (factures hors commande − avoirs + réceptions ; transferts exclus)</span></dd>
+              <dt className="text-muted">Méthode</dt><dd className="text-xs text-muted">{rise.measure.method}</dd>
+            </dl>
+          )}
+        </Card>
+        {rise && <FigureCard figure={rise.impact} />}
+      </div>
+      <Card className="mb-6" >
+        <CardTitle hint={cmp ? `Comparaison ${cmp.base.label} · estimation de gestion` : undefined}>Offres fournisseurs</CardTitle>
+        {!cmp || !cmp.rows.length ? <p className="mb-3 text-sm text-muted">Aucune offre enregistrée. Une mercuriale importée crée l&apos;offre du fournisseur ; vous pouvez aussi en saisir une.</p> : (
+          <div className="mb-4 overflow-x-auto">
+            <table className={tableClass} data-offers>
+              <thead><tr><th>Fournisseur</th><th>Référence</th><th className="text-right">Prix HT</th><th className="text-right">Contenu</th><th className="text-right">Prix {cmp.base.label}</th><th className="text-right">Écart</th><th>Date</th>{canManage && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <tbody>
+                {cmp.rows.map((r) => (
+                  <tr key={r.offer.offer.id}>
+                    <td>{r.offer.supplierName}{r.offer.offer.label && <p className="text-xs text-muted">{r.offer.offer.label}</p>}</td>
+                    <td className="text-xs">{r.offer.offer.supplierRef ?? "—"}</td>
+                    <td className="num text-right">{formatUnitPrice(r.offer.offer.priceHt)}</td>
+                    <td className="num text-right">{formatQuantity(r.offer.offer.contentQuantity)} {r.offer.offer.contentUnit}</td>
+                    <td className="num text-right">{r.normalized ? <>{formatUnitPrice(r.normalized)} {r.best && <Badge tone="success">meilleure offre</Badge>}</> : <span className="text-xs text-warning" title={r.reason ?? undefined}>Donnée manquante ({r.reason})</span>}</td>
+                    <td className="num text-right">{r.gapPct === null ? "—" : r.gapPct.isZero() ? "0 %" : `+${r.gapPct.toString().replace(".", ",")} %`}</td>
+                    <td className="num text-xs">{r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}</td>
+                    {canManage && <td><ActionForm action={archiveOfferAction} submit="Archiver" hidden={{ id: r.offer.offer.id }} buttonClass="text-xs text-muted underline hover:text-fg" confirm="Archiver cette offre ?" className="space-y-0" /></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 text-xs text-muted">
+              Dernier prix payé : {cmp.lastPaid ? <>{formatUnitPrice(cmp.lastPaid.price)} / {h.item.unit} ({cmp.lastPaid.supplier}, {day(cmp.lastPaid.date)}) = {cmp.lastPaid.normalized ? `${formatUnitPrice(cmp.lastPaid.normalized)} ${cmp.base.label}` : "Donnée manquante (unité incompatible)"}</> : "Donnée manquante"}
+            </p>
+            <div className="mt-3 max-w-sm"><FigureCard figure={cmp.saving} /></div>
+          </div>
+        )}
+        {canManage && (
+          <details className="rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Ajouter une offre</summary>
+            <ActionForm action={saveOfferAction} submit="Enregistrer l'offre" reset hidden={{ itemId }} className="mt-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div><Label htmlFor="of-sup" required>Fournisseur</Label><Select id="of-sup" name="supplierId" required defaultValue=""><option value="" disabled>Choisir…</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+                <div><Label htmlFor="of-ref">Référence fournisseur</Label><Input id="of-ref" name="supplierRef" /></div>
+                <div><Label htmlFor="of-label">Libellé</Label><Input id="of-label" name="label" placeholder="ex. colis de 5 kg" /></div>
+                <div><Label htmlFor="of-price" required>Prix HT de l&apos;offre (€)</Label><Input id="of-price" name="priceHt" inputMode="decimal" required /></div>
+                <div><Label htmlFor="of-qty" required>Contenu</Label><Input id="of-qty" name="contentQuantity" inputMode="decimal" defaultValue="1" required /></div>
+                <div><Label htmlFor="of-unit" required>Unité du contenu</Label><Select id="of-unit" name="contentUnit" defaultValue={h.item.unit}>{PURCHASE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</Select></div>
+              </div>
+            </ActionForm>
+          </details>
+        )}
+      </Card>
       <Card className="mb-6">
         <CardTitle hint={pts.length ? `${pts.length} achat(s) du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}` : undefined}>Évolution du prix unitaire HT</CardTitle>
         {pts.length < 2 ? <p className="text-sm text-muted">Au moins deux achats sont nécessaires pour tracer une évolution.</p> : <Sparkline points={pts} />}
@@ -53,7 +123,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                     <td>{p.supplier}<p className="text-xs text-muted">{p.establishment}</p></td>
                     <td><Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link></td>
                     <td className="num text-right">{formatUnitPrice(p.unitPriceHt)}</td>
-                    <td className="text-right"><ChangeBadge pct={p.changePct} /></td>
+                    <td className="text-right"><ChangeBadge pct={p.changePct} thresholdPct={threshold} /></td>
                   </tr>
                 ))}
               </tbody>

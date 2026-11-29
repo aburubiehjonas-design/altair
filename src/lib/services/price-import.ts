@@ -2,15 +2,16 @@
  * Import d'une mercuriale fournisseur : aperçu (rapprochement des produits, variations) puis application
  * des prix catalogue, historisée dans catalog_price_changes et auditée. Aucun envoi vers le fournisseur.
  */
-import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
-import { PRICE_ALERT_PCT, normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
+import { D, isPriceRise, priceRiseStatus } from "@/lib/finance";
+import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
 import { writeAudit } from "./audit";
 import { lastPrices } from "./stock";
 import { listEstablishments } from "./structure";
+import { purchaseControlFor } from "./purchase-settings";
 
 export class PriceImportError extends Error {}
 
@@ -22,7 +23,9 @@ export interface PreviewLine {
   matchedBy: "ref" | "name" | null;
   /** Prix HT par unité de stock issu du fichier. */
   newPrice: string | null;
-  /** Dernier prix connu (facture, réception ou catalogue). */
+  /** Prix lu dans le fichier (par unité ou par colis selon la base), avant division par le colis. */
+  filePrice: string | null;
+  /** Dernier prix connu (facture, réception ou catalogue ; transferts exclus). */
   oldPrice: string | null;
   variation: D | null;
   status: PreviewStatus;
@@ -35,10 +38,12 @@ async function loadSupplier(ctx: AccessContext, id: string, dbx: DB) {
   return s;
 }
 
-const statusOf = (oldPrice: string | null, newPrice: string, v: D | null): PreviewStatus =>
-  oldPrice === null ? "nouveau" : v === null ? (new D(newPrice).isZero() ? "identique" : "hausse") : v.gt(PRICE_ALERT_PCT) ? "hausse_forte" : v.gt(0) ? "hausse" : v.lt(0) ? "baisse" : "identique";
+/** Seuil de hausse de l'organisation (FIN-PURCH-004) : la mercuriale est une donnée de niveau organisation. */
+export async function priceListThreshold(ctx: AccessContext, dbx: DB = defaultDb) {
+  return (await purchaseControlFor(ctx, [], dbx)).org.riseThresholdPct;
+}
 
-/** Rapproche chaque ligne d'un produit (référence fournisseur, puis désignation) et calcule la variation. */
+/** Rapproche chaque ligne d'un produit (référence fournisseur, puis désignation) et calcule la variation (seuil de l'organisation). */
 export async function previewPriceList(ctx: AccessContext, supplierId: string, rows: PriceListRow[], basis: PriceBasis, dbx: DB = defaultDb): Promise<PreviewLine[]> {
   assertPermission(ctx, "stock.manage");
   await loadSupplier(ctx, supplierId, dbx);
@@ -49,7 +54,8 @@ export async function previewPriceList(ctx: AccessContext, supplierId: string, r
     const n = normalizeLabel(it.name); byName.set(n, [...(byName.get(n) ?? []), it]);
   }
   const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const prices = await lastPrices(ctx, est, null, items.map((i) => i.id), dbx, { preferNewerCatalog: true });
+  const prices = await lastPrices(ctx, est, null, items.map((i) => i.id), dbx, { preferNewerCatalog: true, excludeTransfers: true });
+  const threshold = await priceListThreshold(ctx, dbx);
   const used = new Set<string>();
   return rows.map((r) => {
     const refHit = r.ref ? byRef.get(r.ref.trim().toLowerCase()) : undefined;
@@ -59,25 +65,35 @@ export async function previewPriceList(ctx: AccessContext, supplierId: string, r
     const byR = pick(refHit), it = byR ?? pick(nameHit);
     const matchedBy = byR ? "ref" : it ? "name" : null;
     if (it) used.add(it.id);
-    const base = { line: r.line, ref: r.ref, name: r.name, rawPrice: r.rawPrice, matchedBy, item: it ? { id: it.id, name: it.name, unit: it.unit, packSize: it.packSize } : null } as const;
+    const base = { line: r.line, ref: r.ref, name: r.name, rawPrice: r.rawPrice, filePrice: r.price, matchedBy, item: it ? { id: it.id, name: it.name, unit: it.unit, packSize: it.packSize } : null } as const;
     const oldPrice = it ? prices.get(it.id)?.price ?? null : null;
     if (r.price === null) return { ...base, newPrice: null, oldPrice, variation: null, status: "prix_illisible" };
     if (!it) return { ...base, newPrice: r.price, oldPrice: null, variation: null, status: "non_reconnu" };
     if (basis === "pack" && !it.packSize) return { ...base, newPrice: null, oldPrice, variation: null, status: "sans_colis" };
     const newPrice = (basis === "pack" ? new D(r.price).div(it.packSize!) : new D(r.price)).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed();
     const variation = variationPct(oldPrice, newPrice);
-    return { ...base, newPrice, oldPrice, variation, status: statusOf(oldPrice, newPrice, variation) };
+    return { ...base, newPrice, oldPrice, variation, status: priceRiseStatus(oldPrice, newPrice, variation, threshold) };
   });
 }
 
 const applySchema = z.object({
   fileName: z.string().trim().max(200),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application invalide"),
-  lines: z.array(z.object({ itemId: z.string().uuid(), priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"), ref: z.string().trim().max(80).nullable().optional() })).min(1, "Aucune ligne cochée.").max(5000),
+  /** Base des prix du fichier : par unité de stock (défaut) ou par colis (l'offre garde le prix du colis et son contenu). */
+  basis: z.enum(["unit", "pack"]).default("unit"),
+  lines: z.array(z.object({
+    itemId: z.string().uuid(), priceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide"), ref: z.string().trim().max(80).nullable().optional(),
+    /** Prix du colis lu dans le fichier (base colis). */
+    offerPriceHt: z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide").nullable().optional(),
+  })).min(1, "Aucune ligne cochée.").max(5000),
 });
 export type ApplyPriceListInput = z.input<typeof applySchema>;
 
-/** Applique les prix cochés comme prix catalogue du produit, et rattache le fournisseur et sa référence s'ils manquent. */
+/**
+ * Applique les prix cochés comme prix catalogue du produit, rattache le fournisseur et sa référence s'ils manquent, et crée ou
+ * met à jour l'offre du fournisseur (produit, fournisseur, référence) : base unité = 1 × unité du produit, base colis = prix du colis
+ * et contenu du colis (FIN-PURCH-006).
+ */
 export async function applyPriceList(ctx: AccessContext, supplierId: string, input: ApplyPriceListInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   const supplier = await loadSupplier(ctx, supplierId, dbx);
@@ -87,15 +103,31 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
   const items = new Map((await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)))).map((i) => [i.id, i]));
   if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.");
   const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const prices = await lastPrices(ctx, est, null, ids, dbx, { preferNewerCatalog: true });
+  const prices = await lastPrices(ctx, est, null, ids, dbx, { preferNewerCatalog: true, excludeTransfers: true });
+  const threshold = await priceListThreshold(ctx, dbx);
   let up = 0, strong = 0;
+  const offers: { itemId: string; offerId: string; created: boolean }[] = [];
   await dbx.transaction(async (tx) => {
     for (const l of data.lines) {
       const it = items.get(l.itemId)!;
       const oldPrice = prices.get(it.id)?.price ?? null;
       const v = variationPct(oldPrice, l.priceHt);
-      if (v?.gt(PRICE_ALERT_PCT)) strong++;
+      if (isPriceRise(v, threshold)) strong++;
       if (v?.gt(0)) up++;
+      // Offre du fournisseur : prix du colis et contenu si la mercuriale est au colis, sinon 1 × unité du produit.
+      const pack = data.basis === "pack" && it.packSize && l.offerPriceHt;
+      const offer = { priceHt: pack ? new D(l.offerPriceHt!).toFixed(6) : new D(l.priceHt).toFixed(6), contentQuantity: pack ? new D(it.packSize!).toFixed(4) : "1.0000", contentUnit: it.unit, priceDate: data.effectiveDate };
+      const ref = l.ref?.trim() || null;
+      const [existing] = await tx.select({ id: schema.supplierOffers.id }).from(schema.supplierOffers).where(and(
+        eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.itemId, it.id), eq(schema.supplierOffers.supplierId, supplier.id),
+        isNull(schema.supplierOffers.archivedAt), sql`lower(coalesce(${schema.supplierOffers.supplierRef}, '')) = ${(ref ?? "").toLowerCase()}`));
+      if (existing) {
+        await tx.update(schema.supplierOffers).set({ ...offer, source: "import", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, existing.id));
+        offers.push({ itemId: it.id, offerId: existing.id, created: false });
+      } else {
+        const [o] = await tx.insert(schema.supplierOffers).values({ ...offer, organizationId: ctx.organizationId, itemId: it.id, supplierId: supplier.id, supplierRef: ref, source: "import", createdBy: ctx.userId }).returning({ id: schema.supplierOffers.id });
+        offers.push({ itemId: it.id, offerId: o!.id, created: true });
+      }
       await tx.update(schema.purchaseItems).set({
         catalogPriceHt: l.priceHt, catalogPriceDate: data.effectiveDate, updatedAt: new Date(),
         defaultSupplierId: it.defaultSupplierId ?? supplier.id,
@@ -107,7 +139,7 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
       });
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "price_list.apply", entityType: "supplier", entityId: supplier.id,
-      after: { fileName: data.fileName, effectiveDate: data.effectiveDate, lines: data.lines.length, increases: up, strongIncreases: strong } });
+      after: { fileName: data.fileName, effectiveDate: data.effectiveDate, lines: data.lines.length, increases: up, strongIncreases: strong, thresholdPct: threshold, basis: data.basis, offers } });
   });
   return { applied: data.lines.length, increases: up, strongIncreases: strong };
 }

@@ -6,6 +6,7 @@
  */
 import "./env";
 import { randomBytes } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/auth";
 import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
@@ -35,6 +36,10 @@ import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
 import { saveBudget } from "@/lib/services/budget";
 import { DEMO_SLUG, assertDemoSeedAllowed } from "@/lib/demo/seed-guard";
+import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
+import { saveOffer } from "@/lib/services/supplier-offers";
+import { createTransfer } from "@/lib/services/stock-transfers";
 
 const SLUG = DEMO_SLUG;
 
@@ -288,6 +293,19 @@ async function main() {
   await saveTask(ctx, null, { establishmentId: brasserie.id, title: "Inventaire du mois (démo)", frequency: "monthly", monthDay: 31, category: "commandes" });
   await recordTrace(ctx, { establishmentId: brasserie.id, productLabel: "Crème fraîche 35 % (démo)", usage: "ouverture", lotNumber: "DEMO-L001", dlc: "2030-01-15", allergens: ["lait"] }, null);
   await startProductTemperature(ctx, { establishmentId: brasserie.id, kind: "coeur_chaud", productLabel: "Poulet rôti (démo)", temperature: "74" });
+
+  // Achats rentables (v0.85, démo) : deux offres comparées au kg (sac de 5 kg et vrac au kg), puis un transfert Brasserie → Café.
+  const minoterie = await createSupplier(ctx, { name: "Minoterie fictive (démo)" });
+  const grossiste = await createSupplier(ctx, { name: "Grossiste fictif (démo)" });
+  await createInvoice(ctx, { establishmentId: brasserie.id, supplierId: grossiste.id, invoiceNumber: "DEMO-F-001", invoiceDate: addDays(today, -20),
+    lines: [{ label: "Farine T55 (démo)", category: "food", quantity: "20", unit: "kg", unitPriceHt: "1.10", vatRate: "5,5", trackPrice: true }] });
+  const [farine] = await db.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, org!.id), eq(schema.purchaseItems.name, "Farine T55 (démo)")));
+  await saveOffer(ctx, { itemId: farine!.id, supplierId: minoterie.id, supplierRef: "DEMO-SAC5", label: "Sac de 5 kg (démo)", priceHt: "4,60", contentQuantity: "5", contentUnit: "kg", priceDate: addDays(today, -10) });
+  await saveOffer(ctx, { itemId: farine!.id, supplierId: grossiste.id, label: "Vrac au kg (démo)", priceHt: "1,10", contentQuantity: "1", contentUnit: "kg", priceDate: addDays(today, -20) });
+  const stockCount = await createInventory(ctx, { establishmentId: brasserie.id, countDate: addDays(today, -15), label: "Inventaire (démo)" });
+  await saveInventoryCounts(ctx, stockCount.id, [{ itemId: farine!.id, quantity: "15" }]);
+  await validateInventory(ctx, stockCount.id);
+  await createTransfer(ctx, { fromEstablishmentId: brasserie.id, toEstablishmentId: cafe.id, transferDate: addDays(today, -3), comment: "Dépannage du Café (démo)", lines: [{ itemId: farine!.id, quantity: "3", unit: "kg" }] });
 
   console.log("\nOrganisation de démonstration créée (données fictives isolées).");
   console.log("Pointeuse (démo) : codes 4827 (Camille), 5931 (Alex), 6042 (Lou)");

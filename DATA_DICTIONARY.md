@@ -38,6 +38,16 @@
 | Jours de couverture | Stock ÷ consommation théorique moyenne par jour sur la fenêtre `lookback_days` (FIN-STOCK-007) | jours, 1 décimale |
 | Rotation du stock | Consommation réelle ÷ stock moyen ((initial + final) ÷ 2) entre deux inventaires ; jours de stock = jours ÷ rotation | ratio, 2 décimales |
 | Seuil de surstock (`overstock_days`) | Jours de couverture au-delà desquels une alerte « surstock » est émise ; par produit, sinon par établissement ; vide = aucune alerte | entier, 1 à 365 |
+| Seuils d'achat (`purchase_control_settings`, v0.85) | Seuil de hausse, fenêtre de mesure et tolérance de réception, réglés pour l'organisation et surchargés par établissement ; champ vide = hériter (défaut du cahier des charges : plus de 5 % sur 90 jours, tolérance 0) ; l'origine de chaque valeur est affichée (ADR-090) | %, 2 décimales ; jours, 7 à 365 |
+| Hausse de prix sur la fenêtre | (P1 − P0) ÷ P0 × 100 ; P1 = dernier prix connu, P0 = dernier prix connu au début de la fenêtre (à défaut, premier prix de la fenêtre) ; factures, réceptions et mercuriales, transferts exclus ; alerte si strictement supérieure au seuil (FIN-PURCH-004) | %, 1 décimale |
+| Impact annuel d'une hausse | (P1 − P0) × quantité nette achetée sur 12 mois, à volume constant ; estimation de gestion, jamais un résultat comptable (FIN-PURCH-005) | EUR (Figure estimée) |
+| Offre fournisseur (`supplier_offers`, v0.85) | Prix HT d'une unité d'offre et son contenu (ex. sac de 25 kg) chez un fournisseur, avec sa référence ; archivée, jamais supprimée | prix 6 décimales ; contenu 4 décimales |
+| Prix normalisé | Prix de l'offre ÷ contenu converti au kg, au litre ou dans l'unité du produit ; unité incompatible = « Donnée manquante » (FIN-PURCH-006) | EUR par kg / L / unité |
+| Économie potentielle | (dernier prix payé normalisé − meilleure offre) × quantité achetée sur 12 mois (FIN-PURCH-006) | EUR (Figure estimée) |
+| Tolérance de réception | Écart admis entre commandé et reçu, puis entre reçu et facturé, en % de la quantité de référence ; non réglée = 0 % (FIN-PURCH-007) | %, 0 à 50 |
+| Contrôle commandé / reçu / facturé | Par ligne de commande reçue : écart de réception (reçu − commandé), écart de facturation (facturé − reçu, factures liées non annulées), statut conforme / écart / Donnée manquante ; propositions « erreur de quantité » et « manquant » | unité de stock |
+| Transfert de stock (`stock_transfers`, v0.85) | Sortie d'un établissement et entrée dans un autre de la même organisation, même date, numéro `TR-AAAA-NNNN`, figé, annulable avec motif (FIN-STOCK-008, ADR-091) | — |
+| Coût de sortie (`stock_transfer_lines.unit_cost`) | (valeur exacte du stock Q − valeur exacte de Q − q) ÷ q selon la méthode de valorisation de l'organisation ; figé à la création | EUR, 6 décimales |
 | Menu engineering | Matrice popularité (règle des 70 %) × marge unitaire sur coût matière (moyenne pondérée), par type de plat : Étoile, Cheval de labour, Énigme, Poids mort (FIN-MENU-001) | — |
 | Organisation | Client SaaS (tenant) | — |
 | Société | Personne morale (SIREN) | — |

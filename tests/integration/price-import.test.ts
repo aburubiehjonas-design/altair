@@ -59,6 +59,20 @@ describe("Import de mercuriale", () => {
     expect(audit.length).toBe(1);
   });
 
+  it("crée puis met à jour l'offre du fournisseur (prix du colis et contenu si mercuriale au colis)", async () => {
+    const offers = async () => (await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.organizationId, A.ctx.organizationId)))
+      .map((o) => [o.itemId === beurre ? "beurre" : "creme", o.supplierRef, o.priceHt, o.contentQuantity, o.contentUnit, o.source, o.priceDate]).sort();
+    expect(await offers()).toEqual([
+      ["beurre", "B01", "10.000000", "1.0000", "kg", "import", "2026-11-20"],
+      ["creme", "C35", "0.900000", "1.0000", "L", "import", "2026-11-20"],
+    ]);
+    const res = await applyPriceList(A.ctx, sup, { fileName: "cartons.csv", effectiveDate: "2026-11-22", basis: "pack", lines: [{ itemId: creme, priceHt: "0.95", offerPriceHt: "5.70", ref: "c35" }] });
+    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1 }); // +5,6 % > 5 % (seuil par défaut)
+    expect((await offers())[1]).toEqual(["creme", "C35", "5.700000", "6.0000", "L", "import", "2026-11-22"]);
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "price_list.apply")).orderBy(schema.auditLog.createdAt).offset(1);
+    expect(audit!.after).toMatchObject({ thresholdPct: "5", basis: "pack", offers: [{ itemId: creme, created: false }] });
+  });
+
   it("isole les organisations et contrôle les droits", async () => {
     await expect(previewPriceList(B.ctx, sup, [], "unit")).rejects.toThrow(/Fournisseur introuvable/);
     const bSup = (await createSupplier(B.ctx, { name: "Pirate" })).id;

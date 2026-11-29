@@ -8,10 +8,11 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, MAX_RECIPE_DEPTH, Money, PORTION_UNIT, compatibleUnits, consumption, costRecipeGraph, costShares, createsCycle, inventoryLineValue,
+  D, MAX_RECIPE_DEPTH, Money, addDays, PORTION_UNIT, compatibleUnits, consumption, costRecipeGraph, costShares, createsCycle, inventoryLineValue,
   parseVatRate, recipeDepth, subRecipeUnits, toDecimal, valueStock, type GraphRecipe,
 } from "@/lib/finance";
 import { getValuationMethod, stockLots } from "./valuation";
+import { lastTransferPricesUnchecked, transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -24,14 +25,18 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-
 const qtyStr = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
-export type PriceSource = "facture" | "reception" | "catalogue";
+export type PriceSource = "facture" | "reception" | "catalogue" | "transfert";
 /**
  * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
  * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
- * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue plus récent que le dernier achat
+ * Avec `preferNewerCatalog` (coût des fiches techniques), un prix catalogue daté du jour du dernier achat ou plus récent
  * (mercuriale importée) l'emporte : on chiffre au prix du jour. La valorisation du stock reste aux prix payés.
+ * Une entrée par transfert entre établissements (FIN-STOCK-008), plus récente que la dernière facture ou réception, donne le
+ * dernier prix de l'établissement d'arrivée (source « transfert »), sauf avec `excludeTransfers` (détection des hausses,
+ * mercuriale, comparatif d'offres, coût des fiches techniques à l'échelle de l'organisation : un transfert n'est pas un prix
+ * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
  */
-export async function lastPrices(ctx: AccessContext, establishmentIds: string[], asOf: string | null, itemIds?: string[], dbx: DB = defaultDb, opts: { preferNewerCatalog?: boolean } = {}) {
+export async function lastPrices(ctx: AccessContext, establishmentIds: string[], asOf: string | null, itemIds?: string[], dbx: DB = defaultDb, opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {}) {
   const out = new Map<string, { price: string; date: string; supplier: string; source: PriceSource }>();
   if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
   const rows = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name })
@@ -64,6 +69,12 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     const cur = out.get(r.itemId);
     if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "reception" });
   }
+  if (!opts.excludeTransfers) {
+    for (const [id, tr] of await lastTransferPricesUnchecked(ctx, establishmentIds, asOf, itemIds, dbx)) {
+      const cur = out.get(id);
+      if (!cur || cur.date < tr.date) out.set(id, { ...tr, source: "transfert" });
+    }
+  }
   const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name, createdAt: schema.purchaseItems.createdAt })
     .from(schema.purchaseItems).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
     .where(and(
@@ -82,7 +93,8 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     }
     if (!cand) continue;
     const cur = out.get(c.id);
-    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date > cur.date)) out.set(c.id, { price: cand.price, date: cand.date, supplier: cand.supplier ?? "Prix catalogue", source: "catalogue" });
+    // À date égale, le prix catalogue l'emporte : une mercuriale appliquée le jour d'une réception est le prix du jour.
+    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date)) out.set(c.id, { price: cand.price, date: cand.date, supplier: cand.supplier ?? "Prix catalogue", source: "catalogue" });
   }
   return out;
 }
@@ -266,7 +278,7 @@ export async function deleteDraftInventory(ctx: AccessContext, id: string, dbx: 
 
 /**
  * Consommation réelle entre deux inventaires validés du même établissement, par catégorie :
- * stock initial + achats (factures − avoirs, date dans ]début ; fin]) − stock final.
+ * stock initial + achats (factures − avoirs, date dans ]début ; fin]) + transferts reçus − transferts envoyés (valeur figée) − stock final.
  */
 export async function consumptionBetween(ctx: AccessContext, openingId: string, closingId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
@@ -282,14 +294,21 @@ export async function consumptionBetween(ctx: AccessContext, openingId: string, 
       eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, a.inv.establishmentId),
       gt(schema.purchaseInvoices.invoiceDate, a.inv.countDate), lte(schema.purchaseInvoices.invoiceDate, b.inv.countDate), isNull(schema.purchaseInvoices.cancelledAt),
     ));
-  const cats = new Map<string, { opening: Money; purchases: Money; closing: Money }>();
-  const get = (c: string) => { const v = cats.get(c) ?? { opening: Money.zero(), purchases: Money.zero(), closing: Money.zero() }; cats.set(c, v); return v; };
+  const cats = new Map<string, { opening: Money; purchases: Money; transfers: Money; closing: Money }>();
+  const get = (c: string) => { const v = cats.get(c) ?? { opening: Money.zero(), purchases: Money.zero(), transfers: Money.zero(), closing: Money.zero() }; cats.set(c, v); return v; };
   for (const l of a.lines) get(l.category).opening = get(l.category).opening.add(Money.of(l.line.value ?? "0"));
   for (const l of b.lines) get(l.category).closing = get(l.category).closing.add(Money.of(l.line.value ?? "0"));
   for (const p of purchases) get(p.category).purchases = get(p.category).purchases.add(p.kind === "credit_note" ? Money.of(p.lineHt).negate() : Money.of(p.lineHt));
+  // Transferts entre établissements (FIN-STOCK-008) datés dans ]début ; fin] : entrée +valeur, sortie −valeur, par catégorie du produit.
+  const transfers = await transferValuesByCategoryUnchecked(ctx, [a.inv.establishmentId], { from: addDays(a.inv.countDate, 1), to: b.inv.countDate }, dbx);
+  for (const tr of transfers) {
+    const c = get(tr.category);
+    c.purchases = c.purchases.add(Money.of(tr.amountHt));
+    c.transfers = c.transfers.add(Money.of(tr.amountHt));
+  }
   const byCategory = [...cats.entries()].map(([category, v]) => ({ category, ...v, consumption: consumption(v.opening, v.purchases, v.closing) }));
-  const sum = (k: "opening" | "purchases" | "closing" | "consumption") => Money.sum(byCategory.map((c) => c[k]));
-  return { opening: a, closing: b, byCategory, total: { opening: sum("opening"), purchases: sum("purchases"), closing: sum("closing"), consumption: sum("consumption") } };
+  const sum = (k: "opening" | "purchases" | "transfers" | "closing" | "consumption") => Money.sum(byCategory.map((c) => c[k]));
+  return { opening: a, closing: b, byCategory, total: { opening: sum("opening"), purchases: sum("purchases"), transfers: sum("transfers"), closing: sum("closing"), consumption: sum("consumption") } };
 }
 
 /* ───────────── Fiches techniques ───────────── */
@@ -469,7 +488,7 @@ async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {
   const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
   const items = itemIds.length ? await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds))) : [];
   const itemsById = new Map(items.map((i) => [i.id, i]));
-  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx, { preferNewerCatalog: true });
+  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, itemIds, dbx, { preferNewerCatalog: true, excludeTransfers: true });
   const costs = costRecipeGraph(graph.map((g) => ({ ...g.recipe, lines: g.lines })),
     new Map(items.map((i) => [i.id, { unit: i.unit, price: prices.get(i.id)?.price ?? null }])));
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g]));
@@ -531,7 +550,7 @@ export const FOOD_COST_ALERT_PCT = new D(32);
 export async function recipeItemOptions(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.view");
   const items = await listItems(ctx, dbx);
-  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx, { preferNewerCatalog: true });
+  const prices = await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx, { preferNewerCatalog: true, excludeTransfers: true });
   return items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, price: prices.get(i.id)?.price ?? null, allergens: i.allergens, allergenTraces: i.allergenTraces }));
 }
 

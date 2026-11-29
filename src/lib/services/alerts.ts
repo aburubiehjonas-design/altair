@@ -2,16 +2,14 @@
  * Centre d'alertes : calculé à la demande à partir des services existants (aucune donnée copiée).
  * Chaque section n'apparaît que si le rôle peut consulter les données correspondantes.
  */
-import { D, Money, formatEUR } from "@/lib/finance";
+import { D, Money, fmtThreshold, formatEUR } from "@/lib/finance";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { PRICE_ALERT_PCT } from "@/lib/imports/price-list";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { listCreditRequests } from "./credit-requests";
-import { lateOrders } from "./orders";
-import { recentPriceChanges } from "./price-import";
+import { lateOrders, receptionGaps, RECEPTION_ALERT_DAYS } from "./orders";
 import { stockLevels } from "./products";
 import { hasOverstockThreshold, stockRotation } from "./theoretical-stock";
-import { listTrackedItems } from "./purchases";
+import { priceRises } from "./price-rises";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
 import { listEstablishments } from "./structure";
 import { haccpDashboard } from "./haccp";
@@ -22,7 +20,6 @@ import { maintenanceStats } from "./maintenance";
 import { dueDocuments } from "./business-docs";
 import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 
-export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
 import { lateFeedbackCount } from "./feedback";
@@ -34,7 +31,7 @@ import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale" | "surstock";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale" | "surstock";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -90,25 +87,33 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")}`, href: `/reputation/${r.id}`, date: r.reviewedOn });
     }
   }
-  const since = minusDays(today, PRICE_ALERT_DAYS);
-
-  // Hausses de prix > 20 % sur 30 jours : factures (prix payé vs achat précédent) et mercuriales importées.
-  const priceByItem = new Map<string, AlertItem>();
-  if (can("purchases.view")) {
-    for (const t of await listTrackedItems(ctx, dbx)) {
-      if (!t.changePct || !t.previous || t.last.date < since || !new D(t.changePct).gt(PRICE_ALERT_PCT)) continue;
-      priceByItem.set(t.itemId, { kind: "prix", severity: "danger", title: `${t.name} : ${pct(new D(t.changePct))}`, detail: `Facture ${t.last.supplier} du ${t.last.date.split("-").reverse().join("/")} : ${t.previous.price.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",")} → ${t.last.price.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",")} € HT / ${t.unit}`, href: `/achats/prix/${t.itemId}`, date: t.last.date });
+  // Hausses de prix (FIN-PURCH-004) : par établissement, au seuil et sur la fenêtre réglés (défaut du cahier des charges :
+  // plus de 5 % sur 90 jours). Factures, réceptions et mercuriales ; transferts exclus. Les alertes identiques (même produit,
+  // mêmes P0 et P1, typiquement un prix catalogue commun) sont regroupées en une seule qui nomme les établissements.
+  if (can("purchases.view") && establishmentIds.length) {
+    const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));
+    const { rows } = await priceRises(ctx, establishmentIds, today, dbx);
+    const grouped = new Map<string, { row: (typeof rows)[number]; ests: string[] }>();
+    for (const r of rows) {
+      if (!r.alert || !r.measure.reference || !r.measure.current) continue;
+      const m = r.measure;
+      const key = [r.item.id, m.reference!.price, m.reference!.date, m.current!.price, m.current!.date, m.current!.source, r.thresholdPct, r.windowDays].join("|");
+      const g = grouped.get(key) ?? { row: r, ests: [] };
+      g.ests.push(names.get(r.establishmentId) ?? "Établissement");
+      grouped.set(key, g);
+    }
+    const num = (v: string) => v.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
+    const day = (d: string) => (d ? d.split("-").reverse().join("/") : "date inconnue");
+    for (const { row: r, ests } of grouped.values()) {
+      const m = r.measure;
+      const impact = r.impact.value !== null ? `À volume constant : +${formatEUR(Money.of(r.impact.value))} HT par an (estimation)` : "impact : Donnée manquante";
+      out.push({
+        kind: "prix", severity: "danger", title: `${r.item.name} : ${pct(m.pct!)}`,
+        detail: `${ests.join(", ")} · ${num(m.reference!.price)} → ${num(m.current!.price)} € HT / ${r.item.unit}, du ${day(m.reference!.date)} au ${day(m.current!.date)} (${m.current!.source === "catalogue" ? "mercuriale ou prix catalogue" : m.current!.source}, fenêtre ${r.windowDays} jours, seuil ${fmtThreshold(r.thresholdPct)} %) · ${impact}`,
+        href: `/achats/prix/${r.item.id}`, date: m.current!.date,
+      });
     }
   }
-  if (can("stock.view")) {
-    for (const c of await recentPriceChanges(ctx, { since }, dbx)) {
-      if (!c.variation?.gt(PRICE_ALERT_PCT)) continue;
-      const cur = priceByItem.get(c.item.id);
-      if (cur && cur.date && cur.date >= c.c.effectiveDate) continue;
-      priceByItem.set(c.item.id, { kind: "prix", severity: "danger", title: `${c.item.name} : ${pct(c.variation)}`, detail: `${c.c.source === "import" ? "Mercuriale" : "Prix catalogue"}${c.supplier ? ` ${c.supplier}` : ""} au ${c.c.effectiveDate.split("-").reverse().join("/")}`, href: `/stocks/produits/${c.item.id}`, date: c.c.effectiveDate });
-    }
-  }
-  out.push(...priceByItem.values());
 
   // Ruptures et produits sous le minimum, par établissement.
   if (can("stock.view")) {
@@ -149,6 +154,12 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
     for (const o of await lateOrders(ctx, establishmentIds, dbx)) {
       out.push({ kind: "commande", severity: o.daysLate > 2 ? "danger" : "warning", title: `Commande ${o.order.number ?? ""} ${o.supplierName ?? ""} en retard`.replace(/\s+/g, " ").trim(),
         detail: `Livraison prévue le ${o.order.expectedDate.split("-").reverse().join("/")} · ${o.daysLate} jour(s) de retard`, href: `/achats/commandes/${o.order.id}`, date: o.order.expectedDate });
+    }
+    // Écarts de réception (FIN-PURCH-007) : commandes reçues depuis RECEPTION_ALERT_DAYS jours au plus, hors tolérance, sans demande d'avoir active.
+    for (const g of await receptionGaps(ctx, establishmentIds, minusDays(today, RECEPTION_ALERT_DAYS), dbx)) {
+      out.push({ kind: "reception", severity: "warning", title: `Écart de réception : commande ${g.order.number ?? ""} ${g.supplierName}`.replace(/\s+/g, " ").trim(),
+        detail: `${g.establishmentName} · reçue le ${g.order.receivedDate!.split("-").reverse().join("/")} · ${g.lines.map((l) => l.label).join(", ")}${g.tolerancePct === null ? " · tolérance 0 %" : ` · tolérance ${fmtThreshold(g.tolerancePct)} %`}`,
+        href: `/achats/commandes/${g.order.id}`, date: g.order.receivedDate });
     }
     for (const c of await listCreditRequests(ctx, establishmentIds, { status: "sent" }, dbx)) {
       if (c.waitingDays === null || c.waitingDays < CREDIT_WAIT_ALERT_DAYS) continue;

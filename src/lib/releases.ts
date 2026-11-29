@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.85.0",
+    date: "2026-11-29",
+    title: "Des achats plus rentables",
+    highlights: [
+      { text: "Un seul seuil de hausse de prix, que vous réglez (par défaut : plus de 5 % sur 3 mois), avec l'impact estimé de chaque hausse sur une année.", href: "/achats/reglages" },
+      { text: "Comparez les offres de vos fournisseurs au kilo, au litre ou à l'unité et voyez l'économie possible.", href: "/achats/comparatif" },
+      { text: "À la réception, ALTAIR compare commandé, reçu et facturé et vous propose la demande d'avoir. Transférez du stock d'un établissement à l'autre.", href: "/stocks/transferts" },
+    ],
+  },
+  {
     version: "0.84.0",
     date: "2026-11-29",
     title: "Stock théorique et menu engineering",

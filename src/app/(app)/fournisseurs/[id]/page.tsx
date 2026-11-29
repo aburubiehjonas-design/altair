@@ -6,7 +6,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getSupplier, listInvoices } from "@/lib/services/purchases";
 import { listEstablishments } from "@/lib/services/structure";
-import { Money, formatEUR } from "@/lib/finance";
+import { listOffers } from "@/lib/services/supplier-offers";
+import { Money, comparisonBase, formatEUR, formatQuantity, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { SupplierForm } from "../supplier-form";
 import { archiveSupplierAction } from "../../achats/actions";
@@ -24,6 +25,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx.role, "purchases.manage");
   const canPrices = hasPermission(s.ctx.role, "stock.manage");
+  const offers = await listOffers(s.ctx, { supplierId: id });
   const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
   return (
     <>
@@ -73,6 +75,32 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
               <Button type="submit" variant="ghost" size="sm">{sup.archivedAt ? "Réactiver ce fournisseur" : "Archiver ce fournisseur"}</Button>
             </form>
+          )}
+        </Card>
+        <Card className="xl:col-span-2" data-supplier-offers>
+          <CardTitle hint="Prix normalisé au kg, au litre ou à l'unité de stock (FIN-PURCH-006)">{`Offres (${offers.length})`}</CardTitle>
+          {!offers.length ? <EmptyState title="Aucune offre active">L&apos;import d&apos;une mercuriale crée les offres de ce fournisseur ; une offre peut aussi être saisie sur la fiche prix d&apos;un produit.</EmptyState> : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Produit</th><th>Référence</th><th className="text-right">Prix HT</th><th className="text-right">Contenu</th><th className="text-right">Prix normalisé</th><th>Date</th></tr></thead>
+                <tbody>
+                  {offers.map(({ offer, itemName, itemUnit }) => {
+                    const base = comparisonBase(itemUnit);
+                    const n = normalizedOfferPrice(offer, base);
+                    return (
+                      <tr key={offer.id}>
+                        <td><Link href={`/achats/prix/${offer.itemId}`} className="hover:text-accent">{itemName}</Link></td>
+                        <td className="text-xs">{offer.supplierRef ?? "—"}</td>
+                        <td className="num text-right">{formatUnitPrice(offer.priceHt)}</td>
+                        <td className="num text-right">{formatQuantity(offer.contentQuantity)} {offer.contentUnit}</td>
+                        <td className="num text-right">{n.value ? `${formatUnitPrice(n.value)} ${base.label}` : <span className="text-xs text-warning">Donnée manquante ({n.reason})</span>}</td>
+                        <td className="num text-xs">{offer.priceDate ? day(offer.priceDate) : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       </div>

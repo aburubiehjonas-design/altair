@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { compatibleUnits } from "@/lib/finance";
+import { listItems } from "@/lib/services/stock";
+import { listEstablishments } from "@/lib/services/structure";
+import { todayParis } from "@/lib/web/scope";
+import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { TransferForm } from "../transfer-form";
+
+export const metadata: Metadata = { title: "Nouveau transfert" };
+
+export default async function NewTransferPage() {
+  const s = await requirePage("stock.manage");
+  const [ests, items] = await Promise.all([listEstablishments(s.ctx), listItems(s.ctx)]);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Stocks" title="Nouveau transfert"
+        description="La quantité sort du stock de l'établissement de départ et entre dans celui d'arrivée, au coût de sortie (méthode de valorisation de l'organisation). Vous devez avoir accès aux deux établissements."
+        actions={<Link href="/stocks/transferts" className="text-sm text-muted hover:text-fg">← Transferts</Link>} />
+      <Card>
+        <CardTitle>Transfert</CardTitle>
+        {ests.length < 2 ? <EmptyState title="Deux établissements accessibles sont nécessaires" /> : (
+          <TransferForm establishments={ests.map((r) => ({ id: r.e.id, name: r.e.name }))} items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, units: compatibleUnits(i.unit) }))} today={todayParis()} />
+        )}
+      </Card>
+    </>
+  );
+}

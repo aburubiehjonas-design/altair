@@ -15,8 +15,10 @@ const eur = (v: string | null) => {
   return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${f.replace(/0+$/, "").padEnd(2, "0")} €`;
 };
 
-const STATUS: Record<PreviewRow["status"], { label: string; tone: "danger" | "warning" | "success" | "neutral" | "info" }> = {
-  hausse_forte: { label: "Hausse > 20 %", tone: "danger" },
+/** Seuil à la française : « 20 », « 5,5 » (pas de décimale inutile). */
+const pctLabel = (v: string) => v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "").replace(".", ",");
+const statusOf = (thresholdPct: string): Record<PreviewRow["status"], { label: string; tone: "danger" | "warning" | "success" | "neutral" | "info" }> => ({
+  hausse_forte: { label: `Hausse > ${pctLabel(thresholdPct)} %`, tone: "danger" },
   hausse: { label: "Hausse", tone: "warning" },
   baisse: { label: "Baisse", tone: "success" },
   identique: { label: "Inchangé", tone: "neutral" },
@@ -24,10 +26,10 @@ const STATUS: Record<PreviewRow["status"], { label: string; tone: "danger" | "wa
   non_reconnu: { label: "Produit non reconnu", tone: "neutral" },
   prix_illisible: { label: "Prix illisible", tone: "neutral" },
   sans_colis: { label: "Colis non renseigné", tone: "neutral" },
-};
+});
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
-export function PriceImportForm({ supplierId, today }: { supplierId: string; today: string }) {
+export function PriceImportForm({ supplierId, today, thresholdPct }: { supplierId: string; today: string; thresholdPct: string }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
@@ -46,12 +48,14 @@ export function PriceImportForm({ supplierId, today }: { supplierId: string; tod
         <Button type="submit" size="sm" disabled={p}>{p ? "Lecture…" : "Lire le fichier"}</Button>
         {s.status === "error" && <Alert tone="danger" title={s.message} />}
       </form>
-      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} />}
+      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} state={s} thresholdPct={thresholdPct} />}
     </div>
   );
 }
 
-function Preview({ supplierId, state }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }> }) {
+function Preview({ supplierId, state, thresholdPct }: { supplierId: string; state: Extract<PriceImportState, { status: "preview" }>; thresholdPct: string }) {
+  const STATUS = statusOf(thresholdPct);
+  const t = pctLabel(thresholdPct);
   const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
   const aSubmit = useKeptSubmit(r, a);
   const [checked, setChecked] = useState<Set<number>>(() => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)));
@@ -61,7 +65,7 @@ function Preview({ supplierId, state }: { supplierId: string; state: Extract<Pri
     return c;
   }, [state.rows]);
   const selected = state.rows.filter((x) => checked.has(x.line) && applicable(x));
-  const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref })));
+  const payload = JSON.stringify(selected.map((x) => ({ itemId: x.itemId, priceHt: x.newPrice, ref: x.ref, offerPriceHt: state.basis === "pack" ? x.filePrice : null })));
   const toggle = (line: number) => setChecked((v) => { const n = new Set(v); if (n.has(line)) n.delete(line); else n.add(line); return n; });
 
   if (r.status === "success") return <Alert tone="success" title={r.message!}><a href="/alertes" className="mt-2 inline-block text-sm underline">Voir les alertes</a></Alert>;
@@ -71,16 +75,17 @@ function Preview({ supplierId, state }: { supplierId: string; state: Extract<Pri
       <input type="hidden" name="fileName" value={state.fileName} />
       <input type="hidden" name="effectiveDate" value={state.effectiveDate} />
       <input type="hidden" name="lines" value={payload} />
+      <input type="hidden" name="basis" value={state.basis} />
       <p className="text-xs text-muted">
         {state.fileName} · en-tête ligne {state.headerLine} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
       </p>
       <div className="flex flex-wrap gap-2 text-xs">
-        {counts.strong > 0 && <Badge tone="danger">{counts.strong} hausse(s) &gt; 20 %</Badge>}
+        {counts.strong > 0 && <Badge tone="danger">{counts.strong} hausse(s) &gt; {t} %</Badge>}
         <Badge tone="warning">{counts.up} hausse(s)</Badge>
         <Badge tone="success">{counts.down} baisse(s)</Badge>
         {counts.unknown > 0 && <Badge>{counts.unknown} ligne(s) non applicable(s)</Badge>}
       </div>
-      {counts.strong > 0 && <Alert tone="danger" title={`${counts.strong} produit(s) augmentent de plus de 20 %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
+      {counts.strong > 0 && <Alert tone="danger" title={`${counts.strong} produit(s) augmentent de plus de ${t} %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-muted">
           <thead><tr><th className="w-8"><span className="sr-only">Appliquer</span></th><th>Ligne du fichier</th><th>Produit ALTAIR</th><th className="text-right">Ancien prix</th><th className="text-right">Nouveau prix</th><th className="text-right">Variation</th><th>État</th></tr></thead>

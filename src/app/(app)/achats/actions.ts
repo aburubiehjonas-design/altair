@@ -8,6 +8,8 @@ import { FinancialInputError } from "@/lib/finance";
 import {
   PurchaseError, cancelInvoice, createInvoice, createSupplier, setSupplierArchived, updateSupplier, type InvoiceInput,
 } from "@/lib/services/purchases";
+import { PurchaseSettingsError, savePurchaseControl } from "@/lib/services/purchase-settings";
+import { SupplierOfferError, archiveOffer, saveOffer } from "@/lib/services/supplier-offers";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
 const idle: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -77,4 +79,47 @@ export async function cancelInvoiceAction(_p: ActionState, f: FormData): Promise
   } catch (e) { return toError(e, "achats"); }
   revalidatePath("/", "layout");
   return { ...idle, status: "success", message: "Facture annulée. Elle reste consultable avec son motif." };
+}
+
+/* ───────────── Achats rentables (v0.85) : seuils d'achat et offres fournisseurs ───────────── */
+
+type FormState = { status: "idle" | "success" | "error"; message: string | null };
+const formError = (e: unknown, scope: string): FormState => {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof PurchaseSettingsError || e instanceof SupplierOfferError || e instanceof FinancialInputError) return { status: "error", message: e.message };
+  if (e instanceof PermissionDeniedError) return { status: "error", message: "Vous n'avez pas le droit de modifier ce réglage." };
+  console.error(`[${scope}]`, e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+};
+
+/** Seuils d'achat de l'organisation (establishmentId vide) ou d'un établissement. Champs vides = hériter. */
+export async function savePurchaseControlAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    await savePurchaseControl(s.ctx, {
+      establishmentId: String(f.get("establishmentId") ?? ""), riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
+      riseWindowDays: String(f.get("riseWindowDays") ?? ""), receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
+    });
+  } catch (e) { return formError(e, "seuils d'achat"); }
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Seuils d'achat enregistrés." };
+}
+
+export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  const keys = ["id", "itemId", "supplierId", "supplierRef", "label", "priceHt", "contentQuantity", "contentUnit", "priceDate"] as const;
+  try {
+    await saveOffer(s.ctx, Object.fromEntries(keys.map((k) => [k, String(f.get(k) ?? "")])) as never);
+  } catch (e) { return formError(e, "offres fournisseurs"); }
+  revalidatePath("/achats", "layout");
+  revalidatePath("/fournisseurs", "layout");
+  return { status: "success", message: "Offre enregistrée." };
+}
+
+export async function archiveOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  try { await archiveOffer(s.ctx, String(f.get("id") ?? "")); } catch (e) { return formError(e, "offres fournisseurs"); }
+  revalidatePath("/achats", "layout");
+  revalidatePath("/fournisseurs", "layout");
+  return { status: "success", message: "Offre archivée." };
 }

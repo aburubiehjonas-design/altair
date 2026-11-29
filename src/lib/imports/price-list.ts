@@ -10,8 +10,6 @@ import { D } from "@/lib/finance";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE_LIST_ROWS = 5000;
-/** Hausse au-delà de laquelle une ligne est signalée (en %). */
-export const PRICE_ALERT_PCT = "20";
 
 export class PriceListError extends Error {}
 

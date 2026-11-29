@@ -98,3 +98,10 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
     </article>
   );
 }
+
+/** Valeur d'une Figure en ligne (tableaux) : « Donnée manquante » si absente, formule et avertissements au survol. */
+export function FigureInline({ figure, prefix = "" }: { figure: Figure; prefix?: string }) {
+  const title = [figure.formula, ...figure.warnings].join(" · ");
+  if (figure.value === null) return <span className="text-xs text-muted" title={title} data-figure={figure.key}>Donnée manquante</span>;
+  return <span className="num" title={title} data-figure={figure.key}>{prefix}{formatFigure(figure)}<span className="ml-1 text-[10px] text-muted">estim.</span></span>;
+}

@@ -2537,3 +2537,90 @@ export const payrollParameters = pgTable("payroll_parameters", {
   index("payroll_parameters_org_idx").on(t.organizationId),
   check("payroll_parameters_pct_ck", sql`(${t.employerChargePct} IS NULL OR ${t.employerChargePct} BETWEEN 0 AND 100) AND (${t.laborAlertPct} IS NULL OR ${t.laborAlertPct} BETWEEN 0 AND 100)`),
 ]);
+
+/* ───────────── Achats rentables (v0.85, FIN-PURCH-004 à 007, FIN-STOCK-008, ADR-090 et 091) ───────────── */
+
+/**
+ * Seuils d'achat : seuil de hausse, fenêtre de mesure et tolérance de réception. establishment_id NULL = réglage de l'organisation.
+ * Chaque champ NULL = hériter (établissement → organisation → défaut du cahier des charges : 5 % sur 90 jours, tolérance 0).
+ */
+export const purchaseControlSettings = pgTable("purchase_control_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  riseThresholdPct: numeric("rise_threshold_pct", { precision: 5, scale: 2 }),
+  riseWindowDays: integer("rise_window_days"),
+  receptionTolerancePct: numeric("reception_tolerance_pct", { precision: 5, scale: 2 }),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("purchase_control_settings_org_uq").on(t.organizationId).where(sql`${t.establishmentId} IS NULL`),
+  uniqueIndex("purchase_control_settings_est_uq").on(t.establishmentId).where(sql`${t.establishmentId} IS NOT NULL`),
+  check("purchase_control_settings_ck", sql`(${t.riseThresholdPct} IS NULL OR (${t.riseThresholdPct} > 0 AND ${t.riseThresholdPct} <= 100)) AND (${t.riseWindowDays} IS NULL OR ${t.riseWindowDays} BETWEEN 7 AND 365) AND (${t.receptionTolerancePct} IS NULL OR (${t.receptionTolerancePct} >= 0 AND ${t.receptionTolerancePct} <= 50))`),
+]);
+
+/** Offre d'un fournisseur pour un produit : prix HT par unité d'offre et contenu (ex. colis de 5 kg). Archivée, jamais supprimée. */
+export const supplierOffers = pgTable("supplier_offers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  supplierRef: text("supplier_ref"),
+  label: text("label"),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
+  contentUnit: text("content_unit").notNull(),
+  priceDate: date("price_date"),
+  source: text("source").notNull().default("manual"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("supplier_offers_item_idx").on(t.organizationId, t.itemId),
+  index("supplier_offers_supplier_idx").on(t.organizationId, t.supplierId),
+  uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
+  check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+  check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')`),
+  check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+]);
+
+/** Transfert de stock entre deux établissements de la même organisation : figé, annulable avec motif (FIN-STOCK-008). */
+export const stockTransfers = pgTable("stock_transfers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  fromEstablishmentId: uuid("from_establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  toEstablishmentId: uuid("to_establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** TR-AAAA-NNNN attribué à la création. */
+  number: text("number").notNull(),
+  transferDate: date("transfer_date").notNull(),
+  comment: text("comment"),
+  totalValue: money("total_value").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("stock_transfers_number_uq").on(t.organizationId, t.number),
+  index("stock_transfers_from_idx").on(t.organizationId, t.fromEstablishmentId, t.transferDate),
+  index("stock_transfers_to_idx").on(t.organizationId, t.toEstablishmentId, t.transferDate),
+  check("stock_transfers_distinct_ck", sql`${t.fromEstablishmentId} <> ${t.toEstablishmentId}`),
+]);
+
+/** Ligne de transfert : quantité en unité de stock, coût unitaire de sortie (méthode de l'organisation) et valeur figés. */
+export const stockTransferLines = pgTable("stock_transfer_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  transferId: uuid("transfer_id").notNull().references(() => stockTransfers.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unitCost: numeric("unit_cost", { precision: 19, scale: 6 }).notNull(),
+  value: money("value").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("stock_transfer_lines_item_uq").on(t.transferId, t.itemId),
+  index("stock_transfer_lines_item_idx").on(t.organizationId, t.itemId),
+  check("stock_transfer_lines_ck", sql`${t.quantity} > 0 AND ${t.unitCost} >= 0`),
+]);

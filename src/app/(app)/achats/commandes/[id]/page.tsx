@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, type OrderStatus } from "@/lib/services/orders";
+import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, receptionControl, type OrderStatus } from "@/lib/services/orders";
+import { CONTROL_ORIGIN_LABEL, fmtThreshold, type D as Dec } from "@/lib/finance";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -36,6 +37,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const mail = supplier.email && o.number ? orderEmailText(data, s.org.name) : null;
   const mailto = mail ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
   const requests = status === "received" ? await creditRequestsFor(s.ctx, { orderId: id }) : [];
+  // Contrôle des quantités et des poids (FIN-PURCH-007) : commandé, reçu, facturé, écarts et tolérance.
+  const control = status === "received" ? await receptionControl(s.ctx, id) : null;
+  const gapPct = (d: Dec | null) => (d === null ? "Donnée manquante" : `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`);
   const receivedRows = lines.map((l) => ({ ...l, gap: l.line.receivedQuantity !== null && !new D(l.line.receivedQuantity).eq(l.line.quantity) }));
   return (
     <>
@@ -92,6 +96,31 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {o.comment && <p className="mt-3 text-sm text-muted">Commentaire : {o.comment}</p>}
             {o.receptionComment && <p className="mt-1 text-sm text-muted">Réception : {o.receptionComment}</p>}
             {o.cancelReason && <p className="mt-3 text-sm text-danger">Annulée : {o.cancelReason}</p>}
+          {control && (
+            <section className="mt-6 border-t border-border pt-4" data-reception-control>
+              <CardTitle hint={`Tolérance ${control.tolerancePct === null ? "0" : fmtThreshold(control.tolerancePct)} % (${CONTROL_ORIGIN_LABEL[control.toleranceOrigin]}) · quantités en unité de stock (poids pour un produit au kg)`}
+                action={<Badge tone={control.status === "ok" ? "success" : control.status === "ecart" ? "warning" : "neutral"}>{control.status === "ok" ? "Conforme" : control.status === "ecart" ? "Écart" : "Facture attendue"}</Badge>}>Contrôle de réception</CardTitle>
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Produit</th><th className="text-right">Commandé</th><th className="text-right">Reçu</th><th className="text-right">Écart reçu</th><th className="text-right">Facturé</th><th className="text-right">Écart facturé</th><th>État</th></tr></thead>
+                  <tbody>
+                    {control.lines.map((l) => (
+                      <tr key={l.lineId}>
+                        <td>{l.label}</td>
+                        <td className="num text-right">{formatQuantity(l.ordered)} {l.unit}</td>
+                        <td className="num text-right">{formatQuantity(l.received)} {l.unit}</td>
+                        <td className={`num text-right ${l.control.receivedOutside ? "text-warning" : ""}`}>{gapPct(l.control.receivedGapPct)}</td>
+                        <td className="num text-right">{l.invoiced === null ? <span className="text-xs text-muted" title={l.invoicedReason ?? undefined}>Donnée manquante</span> : `${formatQuantity(l.invoiced)} ${l.unit}`}</td>
+                        <td className={`num text-right ${l.control.invoicedOutside ? "text-warning" : ""}`}>{l.invoiced === null ? "—" : l.control.invoicedNotDelivered ? "facturé non livré" : gapPct(l.control.invoicedGapPct)}</td>
+                        <td><Badge tone={l.control.status === "ok" ? "success" : l.control.status === "ecart" ? "warning" : "neutral"}>{l.control.status === "ok" ? "OK" : l.control.status === "ecart" ? "Hors tolérance" : "Donnée manquante"}</Badge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {control.status === "ecart" && <p className="mt-3 text-xs text-muted">Écart hors tolérance : une demande d&apos;avoir propose les quantités manquantes et la quantité facturée en trop.</p>}
+            </section>
+          )}
           </Card>
           <Card>
             {(status === "sent" || status === "confirmed") && canManage && (

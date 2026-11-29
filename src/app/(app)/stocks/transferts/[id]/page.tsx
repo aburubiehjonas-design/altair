@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { getTransfer } from "@/lib/services/stock-transfers";
+import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { CancelTransferForm } from "../transfer-form";
+
+export const metadata: Metadata = { title: "Transfert de stock" };
+const day = (d: string) => d.split("-").reverse().join("/");
+
+export default async function TransferPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cree?: string }> }) {
+  const s = await requirePage("stock.view");
+  const { id } = await params;
+  const { cree } = await searchParams;
+  const t = await getTransfer(s.ctx, id).catch(() => null);
+  if (!t) notFound();
+  const tr = t.transfer;
+  return (
+    <>
+      <PageHeader eyebrow="Transfert de stock" title={`${tr.number} · ${t.fromName} → ${t.toName}`}
+        description={`Le ${day(tr.transferDate)}${t.authorName ? `, par ${t.authorName}` : ""}. Valeur au coût de sortie de ${t.fromName} (estimation de gestion).`}
+        actions={<Link href="/stocks/transferts" className="text-sm text-muted hover:text-fg">← Transferts</Link>} />
+      {cree && <div className="mb-4"><Alert tone="success" title={`Transfert ${tr.number} enregistré : ${formatEUR(Money.of(tr.totalValue))} HT.`} /></div>}
+      {tr.cancelledAt && <div className="mb-4"><Alert tone="info" title="Transfert annulé">{tr.cancelReason}</Alert></div>}
+      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+        <Card>
+          <CardTitle action={tr.cancelledAt ? <Badge>annulé</Badge> : <Badge tone="success">actif</Badge>}>Produits</CardTitle>
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>Produit</th><th className="text-right">Quantité</th><th className="text-right">Coût unitaire HT</th><th className="text-right">Valeur HT</th></tr></thead>
+              <tbody>
+                {t.lines.map((l) => (
+                  <tr key={l.line.id}>
+                    <td><Link href={`/stocks/produits/${l.line.itemId}`} className="hover:text-accent">{l.name}</Link></td>
+                    <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}</td>
+                    <td className="num text-right">{formatUnitPrice(l.line.unitCost)}</td>
+                    <td className="num text-right">{formatEUR(Money.of(l.line.value))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm">Total : <span className="num font-semibold">{formatEUR(Money.of(tr.totalValue))}</span> HT</p>
+          {tr.comment && <p className="mt-2 text-sm text-muted">Commentaire : {tr.comment}</p>}
+        </Card>
+        <Card>
+          <CardTitle>Annulation</CardTitle>
+          {tr.cancelledAt ? <p className="text-sm text-muted">Déjà annulé.</p> : t.canCancel ? <CancelTransferForm id={tr.id} /> : <p className="text-sm text-muted">Seule une personne ayant accès aux deux établissements peut annuler ce transfert.</p>}
+        </Card>
+      </div>
+    </>
+  );
+}
