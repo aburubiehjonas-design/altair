@@ -82,3 +82,29 @@ export async function listImportBatches(ctx: AccessContext, establishmentIds: st
     .where(and(eq(schema.salesImportBatches.organizationId, ctx.organizationId), inArray(schema.salesImportBatches.establishmentId, establishmentIds)))
     .orderBy(desc(schema.salesImportBatches.createdAt)).limit(50);
 }
+
+export class SalesError extends Error {}
+
+/**
+ * Annule un import de ventes (erreur de fichier, mauvais établissement) : les lignes de ce lot sont retirées d'ALTAIR,
+ * le lot reste dans l'historique avec la date, l'auteur et le motif, et l'annulation est inscrite au journal d'audit
+ * (nombre de lignes et totaux d'avant). Rien ne change dans Cashpad. Le même fichier peut ensuite être réimporté.
+ */
+export async function revertImport(ctx: AccessContext, batchId: string, reason: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "sales.import");
+  const why = reason.trim();
+  if (why.length < 3) throw new SalesError("Indiquez le motif de l'annulation (3 caractères au moins).");
+  const B = schema.salesImportBatches;
+  const [b] = await dbx.select().from(B).where(and(eq(B.id, batchId), eq(B.organizationId, ctx.organizationId)));
+  if (!b) throw new SalesError("Import introuvable.");
+  await requireEstablishment(ctx, b.establishmentId, dbx);
+  if (b.status !== "completed") throw new SalesError("Cet import est déjà annulé.");
+  return dbx.transaction(async (tx) => {
+    const removed = await tx.delete(schema.salesEntries).where(and(eq(schema.salesEntries.batchId, b.id), eq(schema.salesEntries.organizationId, ctx.organizationId))).returning({ id: schema.salesEntries.id });
+    // L'empreinte du fichier est libérée (suffixée) pour permettre de réimporter une version corrigée ou le même fichier.
+    await tx.update(B).set({ status: "reverted", revertedAt: now, revertedBy: ctx.userId, fileSha256: `${b.fileSha256}:annule:${now.getTime()}` }).where(eq(B.id, b.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "sales.revert", entityType: "sales_import_batch", entityId: b.id,
+      before: { fileName: b.fileName, rows: b.rowCount, totalHt: b.totalHt, totalTtc: b.totalTtc, sha256: b.fileSha256, period: [b.periodFrom, b.periodTo] }, after: { removed: removed.length, reason: why.slice(0, 300) } });
+    return { removed: removed.length };
+  });
+}

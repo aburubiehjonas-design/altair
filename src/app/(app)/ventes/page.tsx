@@ -7,6 +7,8 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass
 import { SALES_TEMPLATE_HEADERS } from "@/lib/imports/sales-csv";
 import { loadScope } from "../scope-data";
 import { ImportForm } from "./import-form";
+import { ActionForm } from "@/components/ui/action-form";
+import { revertImportAction } from "./actions";
 
 export const metadata: Metadata = { title: "Ventes" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -48,7 +50,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         {batches.length === 0 ? <EmptyState title="Aucun import pour le moment" /> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Date</th><th>Établissement</th><th>Fichier</th><th>Période</th><th className="text-right">Lignes</th><th className="text-right">Total TTC</th><th>Par</th></tr></thead>
+              <thead><tr><th>Date</th><th>Établissement</th><th>Fichier</th><th>Période</th><th className="text-right">Lignes</th><th className="text-right">Total TTC</th><th>Par</th><th>État</th></tr></thead>
               <tbody>
                 {batches.map(({ b, by }) => (
                   <tr key={b.id}>
@@ -59,6 +61,21 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                     <td className="num text-right">{b.rowCount.toLocaleString("fr-FR")}</td>
                     <td className="num text-right">{formatEUR(Money.of(b.totalTtc))}</td>
                     <td>{by}</td>
+                    <td className="min-w-48" data-batch={b.fileName}>
+                      {b.status === "reverted" ? (
+                        <span className="text-xs text-muted">Annulé le {b.revertedAt?.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</span>
+                      ) : canImport ? (
+                        <details>
+                          <summary className="cursor-pointer text-xs text-accent">Annuler l&apos;import</summary>
+                          <ActionForm action={revertImportAction} hidden={{ id: b.id }} submit="Retirer ces ventes" pending="Annulation…" className="mt-2"
+                            confirm={`Retirer les ${b.rowCount} ligne(s) de « ${b.fileName} » d'ALTAIR ? Cashpad n'est pas modifié ; le fichier pourra être réimporté.`}
+                            buttonClass="inline-flex h-9 items-center rounded-lg border border-danger px-3 text-xs font-semibold text-danger">
+                            <label htmlFor={`rv-${b.id}`} className="block text-xs text-muted">Motif (gardé au journal)</label>
+                            <input id={`rv-${b.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. mauvais établissement" className="h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm" />
+                          </ActionForm>
+                        </details>
+                      ) : <span className="text-xs text-success">Importé</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

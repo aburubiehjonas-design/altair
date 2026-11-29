@@ -24,8 +24,8 @@ Créée une seule fois dans `/opt/altair/.env` par `deploy.sh`. Ne jamais la mod
 (la page Profil afficherait une erreur ; recours : `db:disable-2fa` pour chaque compte). La conserver avec la copie hors serveur des sauvegardes (T-012).
 
 ## Import erroné
-Les lignes de ventes sont immuables. Tant que T-008 (annulation tracée) n'est pas livré : documenter l'incident, puis intervention manuelle
-par un administrateur base de données en désactivant temporairement le trigger, avec trace écrite dans le journal d'incidents.
+Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un import erroné s'annule dans `/ventes` › Historique des imports ›
+« Annuler l'import » (motif obligatoire, trace `sales.revert` au journal d'audit), puis le bon fichier se réimporte. Aucune intervention en base.
 
 ## Production (VPS)
 - État : `cd /opt/altair && docker compose -f docker-compose.prod.yml --env-file .env ps`

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.51.0] — 29/11/2026 — Annuler un import de ventes
+### Ajouté
+- **« Annuler l'import »** dans l'historique de `/ventes` (droit `sales.import`) : après confirmation et avec un motif obligatoire, les lignes du lot sont retirées d'ALTAIR (chiffre d'affaires, rapports, résultat estimé), le lot reste dans l'historique avec la date d'annulation, et le journal d'audit garde le nombre de lignes, les totaux d'avant et le motif (`sales.revert`). Cashpad n'est jamais modifié.
+- Le même fichier (ou une version corrigée) peut ensuite être réimporté.
+### Documentation
+- K-005 résolu ; T-008 fait.
+### Tests
+- Intégration (motif obligatoire, droits, autre organisation, lignes retirées, lot conservé, journal, double annulation refusée, réimport).
+
 ## [0.50.0] — 29/11/2026 — Créneaux : tables réellement libres
 ### Ajouté
 - **Formulaire de réservation** : chaque créneau indique, d'après le plan de salle et les tables déjà attribuées, s'il n'y a « Aucune table libre » pour ce nombre de couverts sur toute la durée du repas, ou s'il faut « Tables à rapprocher » (assez de places libres, mais pas sur une seule table).

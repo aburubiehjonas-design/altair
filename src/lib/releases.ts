@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.51.0",
+    date: "2026-11-29",
+    title: "Annuler un import de ventes",
+    highlights: [
+      { text: "Un fichier de ventes importé par erreur (mauvais jour, mauvais établissement) s'annule maintenant depuis l'historique, avec un motif. Vous pouvez ensuite réimporter le bon fichier.", href: "/ventes" },
+    ],
+  },
+  {
     version: "0.50.0",
     date: "2026-11-29",
     title: "Créneaux et tables libres",

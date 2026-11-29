@@ -6,7 +6,7 @@
 | ~~K-002~~ | Résolu 28/11 | Content-Security-Policy avec nonce (v0.4.0) | — |
 | K-003 | Élevée | Isolation tenant applicative uniquement (pas de RLS) | Tests d'intégration en place ; T-006 |
 | ~~K-004~~ | Résolu 28/11 | Limitation de débit par IP sur la connexion et la 2FA (v0.4.0) | — |
-| K-005 | Moyenne | Un lot d'import ne peut pas encore être annulé | T-008 ; en attendant, corriger via la base avec trace manuelle (RUNBOOK) |
+| K-005 | Résolu | Un lot d'import de ventes s'annule depuis `/ventes` depuis v0.51.0 (motif, trace d'audit, réimport possible) | — |
 | K-006 | Moyenne | Invitations, réinitialisation de mot de passe et gestion des rôles absentes de l'interface | Script `pnpm db:create-admin` ; T-004/T-005 |
 | K-007 | Moyenne | Charges proratisées en jours calendaires uniquement ; pas de TVA non récupérable | FINANCIAL_RULES §8 |
 | K-008 | Info | Format d'export Cashpad non analysé ; seul le format ALTAIR v1 est accepté | T-009 |

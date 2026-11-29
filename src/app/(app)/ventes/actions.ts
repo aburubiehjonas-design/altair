@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { importSalesFile } from "@/lib/services/sales";
+import { SalesError, importSalesFile, revertImport } from "@/lib/services/sales";
+import type { FormState } from "@/components/ui/action-form";
 import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
@@ -34,5 +35,18 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message, errors: [], warnings: [] };
     console.error("[ventes] import", e);
     return { status: "error", message: "Erreur technique pendant l'import. Aucune ligne n'a été enregistrée.", errors: [], warnings: [] };
+  }
+}
+
+export async function revertImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("sales.import");
+  try {
+    const r = await revertImport(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));
+    revalidatePath("/", "layout");
+    return { status: "success", message: `Import annulé : ${r.removed.toLocaleString("fr-FR")} ligne(s) retirée(s) d'ALTAIR.` };
+  } catch (e) {
+    if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[ventes] annulation", e);
+    return { status: "error", message: "Erreur technique : rien n'a été annulé." };
   }
 }
