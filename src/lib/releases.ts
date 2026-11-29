@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.77.0",
+    date: "2026-11-29",
+    title: "L'assistant en sait plus",
+    highlights: [
+      { text: "L'assistant répond aussi sur vos stocks (produits à recommander), le planning de la semaine (heures, coût estimé) et vos achats (dépenses par fournisseur, commandes en retard), selon vos droits.", href: "/intelligence" },
+    ],
+  },
+  {
     version: "0.76.0",
     date: "2026-11-29",
     title: "Plus solide et plus sûr",
