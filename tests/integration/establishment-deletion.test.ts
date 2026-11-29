@@ -4,6 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchases";
 import { importSalesFile } from "@/lib/services/sales";
+import { saveServicePeriod } from "@/lib/services/sales-settings";
 import { addContract, createEmployee } from "@/lib/services/team";
 import { createShift } from "@/lib/services/planning";
 import { createReceptionControl, recordTemperatures, saveEquipment } from "@/lib/services/haccp";
@@ -25,6 +26,10 @@ const line = (label: string, price: string) => ({ label, category: "food" as con
 /** Remplit un établissement : ventes, facture, salarié (contrat + avenant), planning, HACCP, inventaire validé. */
 async function fill(ctx: typeof A.ctx, est: string, tag: string) {
   await importSalesFile(ctx, { establishmentId: est, fileName: `${tag}.csv`, content: ["date;reference;categorie;montant_ttc;taux_tva;couverts", `2026-11-03;${tag}1;Cuisine;110,00;10;2`, `2026-11-04;${tag}2;Cuisine;220,00;10;4`].join("\n"), today: "2026-11-29" });
+  // Format v2 : un article payé avec deux moyens (lignes de paiement) et un horaire de service.
+  const v2 = await importSalesFile(ctx, { establishmentId: est, fileName: `${tag}-v2.csv`, content: ["type_ligne;date;heure;reference;produit;montant_ttc;taux_tva;mode_paiement", `article;2026-11-05;12:30;${tag}3;Plat;30,00;10;`, `paiement;2026-11-05;;${tag}3;;20,00;;CB`, `paiement;2026-11-05;;${tag}3;;10,00;;Espèces`].join("\n"), today: "2026-11-29" });
+  if (!v2.ok) throw new Error(JSON.stringify(v2.errors));
+  await saveServicePeriod(ctx, est, { name: "Midi", start: "11:00", end: "15:00" });
   await createInvoice(ctx, { establishmentId: est, supplierId: sup, invoiceNumber: `F-${tag}`, invoiceDate: "2026-11-02", lines: [line("Beurre", "8.00")] });
   const emp = (await createEmployee(ctx, { establishmentId: est, team: "Cuisine", firstName: "Lina", birthName: `Exemple${tag}`,
     contract: { kind: "cdi", startDate: "2026-01-05", position: "Commis", weeklyHours: "39", hourlyRateGross: "13" } })).id;
@@ -42,7 +47,7 @@ async function fill(ctx: typeof A.ctx, est: string, tag: string) {
 }
 
 const countFor = async (est: string) => {
-  const tables = ["sales_import_batches", "sales_entries", "purchase_invoices", "employees", "shifts", "equipment", "temperature_readings", "reception_controls", "inventories"];
+  const tables = ["sales_import_batches", "sales_entries", "sales_payments", "sales_service_periods", "purchase_invoices", "employees", "shifts", "equipment", "temperature_readings", "reception_controls", "inventories"];
   const out: Record<string, number> = {};
   for (const t of tables) out[t] = Number(((await db.execute(sql.raw(`SELECT count(*)::int AS n FROM ${t} WHERE establishment_id = '${est}'`))).rows[0] as { n: number }).n);
   return out;
@@ -107,14 +112,14 @@ describe("Suppression d'un établissement", () => {
     const p = await previewEstablishmentDeletion(A.ctx, paris);
     expect(p.isLast).toBe(false);
     const g = Object.fromEntries(p.groups.map((x) => [x.key, Object.fromEntries(x.items.map((i) => [i.table, i.count]))]));
-    expect(g.sales).toMatchObject({ sales_import_batches: 1, sales_entries: 2 });
+    expect(g.sales).toMatchObject({ sales_import_batches: 2, sales_entries: 3, sales_payments: 2, sales_service_periods: 1 });
     expect(g.purchases).toMatchObject({ purchase_invoices: 1, purchase_invoice_lines: 1 });
     expect(g.team).toMatchObject({ employees: 1, employee_contracts: 2, shifts: 1, payroll_parameters: 1 });
     expect(g.haccp).toMatchObject({ equipment: 1, temperature_readings: 1, reception_controls: 1 });
     expect(g.stock).toMatchObject({ inventories: 1, inventory_lines: 1 });
     expect(p.accessesRemoved).toBe(1);
     // L'aperçu ne modifie rien.
-    expect((await countFor(paris)).sales_entries).toBe(2);
+    expect((await countFor(paris)).sales_entries).toBe(3);
   });
 
   it("propriétaire seulement, et jamais une autre organisation", async () => {
@@ -147,7 +152,7 @@ describe("Suppression d'un établissement", () => {
     // Audit avec les nombres ; l'organisation voisine est intacte.
     const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "establishment.delete"), eq(schema.auditLog.entityId, paris)));
     expect(a!.organizationId).toBe(A.ctx.organizationId);
-    expect(a!.after).toMatchObject({ counts: { sales_entries: 2, employees: 1, temperature_readings: 1 } });
+    expect(a!.after).toMatchObject({ counts: { sales_entries: 3, sales_payments: 2, employees: 1, temperature_readings: 1 } });
     expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, estB))).toHaveLength(1);
   });
 

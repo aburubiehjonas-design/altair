@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.83.0] — 29/11/2026 — Format de ventes enrichi
+### Ajouté
+- **Format de ventes ALTAIR v2** (`csv_altair_v2`, FIN-SALES-002) : heure, service, produit, quantité, serveur, table, canal, remises, offerts, numéro de ticket et lignes de paiement (un ticket payé avec plusieurs moyens). Modèle v2 téléchargeable et colonnes documentées sur `/ventes`, choix du format (détection automatique, v1, v2), erreurs numérotées par ligne, doublon par ticket. Le format v1 et les ventes déjà importées sont inchangés.
+- **Réglages des ventes** (`/ventes/reglages`) : familles de reporting (catégorie ou produit → famille) et horaires de service par établissement, appliqués à la lecture et inscrits au journal.
+- **Finance › Résultat** : ventes par famille, catégorie, service, heure, canal, serveur (droit Équipe) et 20 premiers produits ; remises, offerts et taux de remise ; ticket moyen sur numéros de ticket réels (FIN-SALES-003 à 005). Les données v1 restent « Donnée manquante » pour ces champs.
+- Export « Ventes (lignes) » : colonnes v2 en fin de ligne ; nouvel export « Paiements de tickets ».
+### Technique
+- Migration 0064 (`ventes_enrichies`) : colonnes ajoutées à `sales_entries` sans réécriture, tables `sales_payments` (immuable), `sales_families`, `sales_family_rules`, `sales_service_periods`. ADR-086, ADR-087, K-110 à K-114 ; K-103 et K-104 résolus pour le v2, K-010 partiellement.
+### Tests
+- `sales-csv-v2.test.ts` (fixture v2), `sales-metrics.test.ts` (non-régression v1), `service-periods.test.ts`, `sales-v2.test.ts` (import, doublons, annulation, droits, isolation, indicateurs de bout en bout).
+
 ## [0.82.0] — 29/11/2026 — Masse salariale estimée
 ### Ajouté
 - **Masse salariale chargée estimée** (`/finance/masse-salariale`, règles FIN-PAYROLL-001 à 004) : heures du jour (shifts validés, sinon pointages, sinon planning publié) × taux du contrat en vigueur × (1 + coefficient de charges patronales saisi par établissement, versionné, « à valider par l'expert-comptable »). Aucun taux par défaut : sans coefficient, le brut est affiché et rien n'est ajouté au résultat.

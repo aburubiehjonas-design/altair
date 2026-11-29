@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSalesCsv, SALES_TEMPLATE_EXAMPLE } from "@/lib/imports/sales-csv";
+import { canonicalHeaders } from "@/lib/imports/sales-csv-v2";
+import { detectSalesFormat } from "@/lib/imports/sales-format";
 
 describe("Import CSV des ventes", () => {
   it("accepte le gabarit officiel ALTAIR", () => {
@@ -46,5 +48,9 @@ describe("Import CSV des ventes", () => {
   });
   it("produit une empreinte stable pour la détection des doubles imports", () => {
     expect(parseSalesCsv(SALES_TEMPLATE_EXAMPLE).fileSha256).toBe(parseSalesCsv(SALES_TEMPLATE_EXAMPLE).fileSha256);
+  });
+  it("détection automatique : le gabarit v1 et les alias historiques restent au format v1", () => {
+    expect(detectSalesFormat(canonicalHeaders(SALES_TEMPLATE_EXAMPLE))).toBe("v1");
+    expect(detectSalesFormat(canonicalHeaders("Date,Ticket,Famille,TTC,TVA,Couverts\n"))).toBe("v1");
   });
 });

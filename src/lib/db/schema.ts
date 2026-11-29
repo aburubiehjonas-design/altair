@@ -5,7 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  pgTable, uuid, text, timestamp, boolean, integer, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
+  pgTable, uuid, text, timestamp, boolean, integer, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer"]);
@@ -163,6 +163,8 @@ export const salesImportBatches = pgTable("sales_import_batches", {
   importedBy: uuid("imported_by").notNull().references(() => users.id),
   revertedAt: timestamp("reverted_at", { withTimezone: true }),
   revertedBy: uuid("reverted_by").references(() => users.id),
+  /** Nombre de lignes de paiement du lot (format csv_altair_v2 ; 0 pour un lot v1). */
+  paymentCount: integer("payment_count").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("sales_batches_file_uq").on(t.establishmentId, t.fileSha256)]);
 
@@ -183,10 +185,91 @@ export const salesEntries = pgTable("sales_entries", {
   dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
   rowHash: text("row_hash").notNull(),
   createdAt: createdAt(),
+  // Format de ventes enrichi (csv_altair_v2, v0.83, FIN-SALES-002). NULL = non fourni (« Donnée manquante »), jamais 0.
+  /** 1 = csv_altair_v1 (lignes existantes), 2 = csv_altair_v2 (reference = numéro de ticket au sens strict). */
+  formatVersion: smallint("format_version").notNull().default(1),
+  lineRef: text("line_ref"),
+  soldTime: time("sold_time"),
+  service: text("service"),
+  product: text("product"),
+  quantity: numeric("quantity", { precision: 12, scale: 3 }),
+  serverName: text("server_name"),
+  tableLabel: text("table_label"),
+  channel: text("channel"),
+  /** Remise accordée sur la ligne (TTC, information de gestion : montant_ttc est déjà net). */
+  discountTtc: money("discount_ttc"),
+  /** Valeur offerte au prix de la carte (TTC, information de gestion). */
+  compTtc: money("comp_ttc"),
 }, (t) => [
   uniqueIndex("sales_entries_row_uq").on(t.establishmentId, t.rowHash),
   index("sales_entries_period_idx").on(t.organizationId, t.establishmentId, t.businessDate),
+  index("sales_entries_ticket_idx").on(t.establishmentId, t.businessDate, t.ticketRef),
   check("sales_ttc_consistency_ck", sql`${t.amountTtc} = ${t.amountHt} + ${t.vatAmount}`),
+  check("sales_format_version_ck", sql`${t.formatVersion} IN (1, 2)`),
+  check("sales_channel_ck", sql`${t.channel} IS NULL OR ${t.channel} IN ('sur_place', 'emporter', 'livraison', 'click_collect', 'autre')`),
+  check("sales_discount_ck", sql`${t.discountTtc} IS NULL OR ${t.discountTtc} >= 0`),
+  check("sales_comp_ck", sql`${t.compTtc} IS NULL OR ${t.compTtc} >= 0`),
+  check("sales_quantity_ck", sql`${t.quantity} IS NULL OR ${t.quantity} <> 0`),
+]);
+
+/** Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime. Immuables (trigger). */
+export const salesPayments = pgTable("sales_payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  batchId: uuid("batch_id").notNull().references(() => salesImportBatches.id, { onDelete: "restrict" }),
+  businessDate: date("business_date").notNull(),
+  ticketRef: text("ticket_ref").notNull(),
+  method: text("method").notNull(),
+  amountTtc: money("amount_ttc").notNull(),
+  rowHash: text("row_hash").notNull(),
+  dataStatus: dataStatusEnum("data_status").notNull().default("real_unvalidated"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("sales_payments_row_uq").on(t.establishmentId, t.rowHash),
+  index("sales_payments_period_idx").on(t.organizationId, t.establishmentId, t.businessDate),
+]);
+
+/** Familles de reporting (niveau organisation) : regroupent catégories et produits à la lecture (FIN-SALES-003). */
+export const salesFamilies = pgTable("sales_families", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("sales_families_name_uq").on(t.organizationId, sql`lower(${t.name})`)]);
+
+/** Correspondance catégorie ou produit → famille ; clé normalisée (sans accents, casse et espaces repliés). */
+export const salesFamilyRules = pgTable("sales_family_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  familyId: uuid("family_id").notNull().references(() => salesFamilies.id, { onDelete: "cascade" }),
+  matchKind: text("match_kind").notNull(),
+  matchKey: text("match_key").notNull(),
+  matchLabel: text("match_label").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("sales_family_rules_uq").on(t.organizationId, t.matchKind, t.matchKey),
+  check("sales_family_rules_kind_ck", sql`${t.matchKind} IN ('category', 'product')`),
+]);
+
+/** Horaires de service par établissement (ex. Midi 11:00–15:00) : servent à déduire le service d'une vente horodatée, à la lecture. */
+export const salesServicePeriods = pgTable("sales_service_periods", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("sales_service_periods_name_uq").on(t.establishmentId, sql`lower(${t.name})`),
+  check("sales_service_periods_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
 ]);
 
 export const expenseEntries = pgTable("expense_entries", {

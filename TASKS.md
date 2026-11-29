@@ -109,8 +109,8 @@
 - [x] TVA collectée par taux, nombre de tickets, ticket moyen HT/TTC, répartition par mode de paiement (FIN-SALES-001, `sales-metrics.ts`, `getSalesMetrics`)
 - [x] Comparaison N-2 (`sameYearsBack`, ligne « N-2 » des cartes KPI du tableau de bord, FIN-COMPARE-002)
 - [x] `getOperatingResult` vérifie `requireEstablishment` pour chaque établissement demandé
-- [x] Heure, service, canal, serveur, remises, offerts : « Donnée manquante » avec le motif « format de ventes enrichi (v0.84) »
-- [ ] Format de ventes enrichi (v0.84) : heure, service, canal, serveur, remises, offerts, n° de ticket garanti (K-010, K-103, K-104)
+- [x] Heure, service, canal, serveur, remises, offerts : « Donnée manquante » avec le motif « format de ventes enrichi » (calculés depuis v0.83 pour les imports v2)
+- [x] Format de ventes enrichi : heure, service, canal, serveur, remises, offerts, n° de ticket garanti (K-010, K-103, K-104) — livré en v0.83, voir « Format de ventes enrichi (v0.83) »
 - [ ] Rapprocher la détection de double comptage ligne à ligne (article, quantité) plutôt qu'au total de catégorie
 
 ## Masse salariale estimée (v0.82)
@@ -128,6 +128,23 @@
 - [ ] Import de la paie réelle depuis le logiciel de paie ou le cabinet (K-108), après choix de l'outil par le porteur
 - [ ] Décider du masquage d'un total à un seul salarié (K-109)
 - [ ] Alimenter la prévision de trésorerie (K-073)
+
+## Format de ventes enrichi (v0.83)
+- [x] Migration 0064 (`ventes_enrichies`) : colonnes ajoutées à `sales_entries` sans réécrire les lignes (`format_version` = 1 par défaut, `line_ref`, `sold_time`, `service`, `product`, `quantity`, `server_name`, `table_label`, `channel`, `discount_ttc`, `comp_ttc`, contrôles et index ticket), `sales_import_batches.payment_count`, tables `sales_payments` (immuable, trigger), `sales_families`, `sales_family_rules`, `sales_service_periods`
+- [x] Format pivot `csv_altair_v2` (`src/lib/imports/sales-csv-v2.ts`) : une ligne par article, lignes de paiement, couverts par ticket, remises et offerts, heure, canal (alias), quantité à 3 décimales, erreurs numérotées par ligne et colonne, empreinte compatible v1 (FIN-SALES-002, ADR-086)
+- [x] Détection du format par les en-têtes et choix forcé (`src/lib/imports/sales-format.ts`) ; `parseSalesCsv` (v1) inchangé, helpers exportés (`v1RowHash`)
+- [x] Service d'import : `format` (auto / v1 / v2), source `csv_altair_v2`, paiements insérés et contrôlés en doublon, doublon par ticket dès qu'un lot v2 est en jeu, audit étendu (`format`, `payments`, `enrichedColumns`) ; annulation des paiements avec le lot ; `listSalePayments`
+- [x] Réglages (`src/lib/services/sales-settings.ts`, page `/ventes/reglages`) : familles (création, renommage, archivage, familles proposées au clic), correspondances catégorie / produit, non classés des 90 derniers jours, horaires de service par établissement (passage de minuit, chevauchement refusé), audit de chaque écriture (ADR-087)
+- [x] Calculs (`sales-metrics.ts`, `service-periods.ts`, FIN-SALES-003 à 005) : par catégorie, famille, heure, service, canal, serveur (« team.view »), 20 premiers produits, remises et offerts TTC/HT, taux de remise, tickets réels en v2, modes de paiement depuis les lignes de paiement, liste « non disponible » dynamique ; `getSalesMetrics` charge paiements, familles et horaires
+- [x] Pages : `/ventes` (formats v1 et v2 documentés, modèle v2 `/ventes/modele?format=v2`, choix du format, colonne « Format » de l'historique, lien Réglages), Finance › Résultat (cartes remises / offerts / taux, tableaux par famille, catégorie, service, heure, canal, serveur, produits ; mention « plusieurs moyens » conditionnelle)
+- [x] Export « Ventes (lignes) » : colonnes v2 ajoutées en fin de ligne (serveur « Non communiqué » sans « team.view ») ; nouvel export « Paiements de tickets (format v2) »
+- [x] Suppression d'un établissement : paiements et horaires de service comptés et effacés ; démonstration : le Café importe en v2 à la place du v1 (la brasserie reste en v1)
+- [x] Tests : `tests/unit/sales-csv-v2.test.ts` (fixture `tests/fixtures/ventes-v2.csv`), `sales-metrics.test.ts` (non-régression v1 et cas v2), `service-periods.test.ts`, `sales-csv.test.ts` (détection), `tests/integration/sales-v2.test.ts`, `establishment-deletion.test.ts`, `resultat-fiable.test.ts`
+- [ ] Bouton « Pré-remplir depuis les services de réservation » (`reservation_services`) sur `/ventes/reglages`
+- [ ] Carte « Remises et offerts » avec N-1 et N-2 sur le tableau de bord
+- [ ] Étape e2e : import v2 et réglages (non lancé dans ce lot)
+- [ ] Mappage de l'export natif Cashpad vers le v2 dès qu'un export réel est disponible (K-008, K-113)
+- [ ] Décisions du porteur : pourboires (K-112), masquage des ventes par serveur avec un seul serveur (K-114), droit dédié aux réglages (ADR-087)
 
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)

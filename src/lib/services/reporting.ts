@@ -6,7 +6,8 @@ import {
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, queryPurchaseLines } from "./expenses";
-import { listSales } from "./sales";
+import { listSalePayments, listSales } from "./sales";
+import { familyRulesForMetrics, servicePeriodsForMetrics } from "./sales-settings";
 import { getOrganization } from "./structure";
 import { requireEstablishment } from "./scope";
 import { getValuationMethod } from "./valuation";
@@ -116,17 +117,30 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   });
 }
 
-/** Indicateurs de ventes (FIN-SALES-001) : TVA par taux, tickets, ticket moyen, modes de paiement ; champs du format enrichi « Donnée manquante ». */
+/**
+ * Indicateurs de ventes (FIN-SALES-001 à 005) : TVA par taux, tickets, ticket moyen, modes de paiement (lignes de paiement
+ * v2 comprises), répartitions par catégorie, famille, heure, service, canal, serveur, produits, remises et offerts.
+ * Les champs absents des ventes importées restent « Donnée manquante ». Le détail par serveur exige « team.view ».
+ */
 export async function getSalesMetrics(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<SalesMetrics> {
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const [org, sales, lastSyncAt] = await Promise.all([getOrganization(ctx, dbx), listSales(ctx, establishmentIds, period, dbx), lastSalesImport(ctx, establishmentIds, dbx)]);
+  const [org, sales, lastSyncAt, payments, families, servicePeriods] = await Promise.all([
+    getOrganization(ctx, dbx), listSales(ctx, establishmentIds, period, dbx), lastSalesImport(ctx, establishmentIds, dbx),
+    listSalePayments(ctx, establishmentIds, period, dbx), familyRulesForMetrics(ctx, dbx), servicePeriodsForMetrics(ctx, establishmentIds, dbx),
+  ]);
   return computeSalesMetrics({
     period,
     sales: sales.map((s) => ({
       id: s.id, establishmentId: s.establishmentId, businessDate: s.businessDate, ticketRef: s.ticketRef, amountHt: s.amountHt, amountTtc: s.amountTtc,
       vatRate: s.vatRate, vatAmount: s.vatAmount, covers: s.covers, paymentMethod: s.paymentMethod, status: s.dataStatus as DataStatus, batchId: s.batchId,
+      formatVersion: s.formatVersion, category: s.category, product: s.product, quantity: s.quantity, soldTime: s.soldTime, service: s.service,
+      channel: s.channel, serverName: s.serverName, discountTtc: s.discountTtc, compTtc: s.compTtc,
     })),
+    payments: payments.map((p) => ({ establishmentId: p.establishmentId, businessDate: p.businessDate, ticketRef: p.ticketRef, method: p.method, amountTtc: p.amountTtc, status: p.dataStatus as DataStatus, batchId: p.batchId })),
+    families,
+    servicePeriods,
+    withServerDetail: hasPermission(ctx.role, "team.view"),
     lastSyncAt,
     isDemo: org?.isDemo ?? false,
   });

@@ -79,7 +79,10 @@ async function main() {
   const today = todayParis();
   const rnd = prng(20261127);
   for (const [est, scale] of [[brasserie, 1], [cafe, 0.45]] as const) {
-    const lines = ["date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement"];
+    // Le café importe au format ALTAIR v2 enrichi (heures, produits, remise, offert, ticket payé avec deux moyens) À LA PLACE
+    // du v1 (jamais en plus : le CA serait compté deux fois) ; la brasserie reste en v1 pour montrer les deux formats.
+    const v2 = est === cafe;
+    const lines = [v2 ? "type_ligne;date;heure;reference;service;canal;serveur;categorie;produit;quantite;montant_ttc;taux_tva;remise_ttc;offert_ttc;couverts;mode_paiement" : "date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement"];
     for (let i = 95; i >= 1; i--) {
       const date = addDays(today, -i);
       const dow = new Date(date + "T00:00:00Z").getUTCDay();
@@ -89,11 +92,26 @@ async function main() {
       const food = covers * (2200 + rnd() * 700);
       const soft = covers * (350 + rnd() * 200);
       const alcohol = covers * (600 + rnd() * 400);
+      if (v2) {
+        // Montants en centimes entiers ; midi payé CB + espèces (lignes de paiement), soir payé CB sur les articles.
+        const ref = `DEMO-CAF-${date}`;
+        const midiFood = Math.round(food * 0.6), soirFood = Math.round(food) - midiFood, softC = Math.round(soft), alcC = Math.round(alcohol);
+        const midiCovers = Math.round(covers * 0.6), soirCovers = covers - midiCovers;
+        lines.push(`article;${date};12:30;${ref}-M;Midi;sur place;Lou;Cuisine;Formule midi;${midiCovers || 1};${cents(midiFood)};10;;;${midiCovers};`);
+        lines.push(`article;${date};12:45;${ref}-M;Midi;sur place;Lou;Boissons sans alcool;Café;${midiCovers || 1};${cents(softC)};10;;;;`);
+        const midiTotal = midiFood + softC, cb = Math.round(midiTotal * 0.7);
+        lines.push(`paiement;${date};;${ref}-M;;;;;;;${cents(cb)};;;;;CB`);
+        lines.push(`paiement;${date};;${ref}-M;;;;;;;${cents(midiTotal - cb)};;;;;Espèces`);
+        lines.push(`article;${date};19:45;${ref}-S;Soir;sur place;Lou;Cuisine;Plat du soir;${soirCovers || 1};${cents(soirFood)};10;;;${soirCovers};CB`);
+        lines.push(`article;${date};20:05;${ref}-S;Soir;sur place;Lou;Boissons alcoolisées;Verre de vin;${soirCovers || 1};${cents(alcC)};20;2.00;;;CB`);
+        lines.push(`article;${date};21:10;${ref}-S;Soir;sur place;Lou;Desserts;Café gourmand offert;1;0.00;10;;6.50;;CB`);
+        continue;
+      }
       lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-C;Cuisine;${cents(food)};10;${covers};Mixte`);
       lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-S;Boissons sans alcool;${cents(soft)};10;0;Mixte`);
       lines.push(`${date};DEMO-${est.name.slice(0, 3).toUpperCase()}-${date}-A;Boissons alcoolisées;${cents(alcohol)};20;0;Mixte`);
     }
-    const r = await importSalesFile(ctx, { establishmentId: est.id, fileName: `demo-ventes-${est.name}.csv`, content: lines.join("\n"), today });
+    const r = await importSalesFile(ctx, { establishmentId: est.id, fileName: `demo-ventes-${est.name}.csv`, content: lines.join("\n"), today, format: v2 ? "v2" : "v1" });
     if (!r.ok) throw new Error("Import démo refusé : " + JSON.stringify(r.errors.slice(0, 3)));
     console.log(`Ventes fictives importées pour ${est.name} : ${r.rows} lignes, TTC ${r.totals.ttc} €`);
     // Budget fictif de l'année : mêmes objectifs de janvier à décembre (ordres de grandeur des ventes fictives).

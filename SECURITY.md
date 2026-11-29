@@ -18,6 +18,7 @@
 - Autorisation côté serveur sur chaque page et action (`requirePage`, `assertPermission`, `requireEstablishment`).
 - Isolation tenant : filtre `organization_id` dans tous les services ; tests d'intégration dédiés.
 - Traçabilité : journal d'audit en ajout seul (trigger), ventes immuables, charges non modifiables, suppression logique avec motif.
+- Ventes enrichies (v0.83) : lignes de paiement immuables (trigger `sales_payments_immutable`), comme les lignes de vente. La colonne « serveur » du format v2 est une **donnée personnelle de salarié** : ventes par serveur détaillées seulement avec « team.view » (page Résultat, export « Ventes (lignes) », où le nom devient « Non communiqué ») ; reste déductible avec un seul serveur (K-114). Familles de reporting modifiables seulement par un membre sans restriction d'établissement (ADR-087) ; chaque réglage de ventes est inscrit au journal d'audit.
 - Secrets : `.env.local` hors Git ; `.env.example` sans valeur ; aucun secret en base dans `integration_connections`.
 
 ## 2. RBAC

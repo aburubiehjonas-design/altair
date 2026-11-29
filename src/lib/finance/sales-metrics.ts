@@ -1,14 +1,16 @@
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
-import { vatByRate } from "./vat";
+import { fromTTC, vatByRate } from "./vat";
 import { allocate } from "./allocation";
+import { serviceAt, type ServicePeriod } from "./service-periods";
 import type { SaleInput } from "./operating-result";
 
 /**
- * Indicateurs de ventes (règle FIN-SALES-001, FINANCIAL_RULES.md §7 bis), calculés uniquement à partir des champs
- * présents dans le format de ventes actuel (`csv_altair_v1`) : date, référence, montants HT/TVA/TTC, taux, couverts,
- * mode de paiement. Les champs du format enrichi (lot v0.84) sont renvoyés « Donnée manquante », jamais inventés.
+ * Indicateurs de ventes (règles FIN-SALES-001 à 005, FINANCIAL_RULES.md §7 bis et §7 ter). Calculés uniquement à partir
+ * des champs présents dans les ventes importées : format `csv_altair_v1` (date, référence, montants, taux, couverts,
+ * mode de paiement) et format enrichi `csv_altair_v2` (heure, service, produit, quantité, serveur, canal, remises,
+ * offerts, lignes de paiement). Un champ absent des ventes de la période reste « Donnée manquante », jamais 0.
  */
 export interface SaleLineInput extends SaleInput {
   establishmentId: string;
@@ -16,6 +18,42 @@ export interface SaleLineInput extends SaleInput {
   vatRate: string;
   vatAmount: string;
   paymentMethod: string | null;
+  /** 1 = csv_altair_v1 (défaut), 2 = csv_altair_v2 (reference = numéro de ticket au sens strict). */
+  formatVersion?: number;
+  category?: string | null;
+  product?: string | null;
+  quantity?: string | null;
+  /** « HH:MM:SS » */
+  soldTime?: string | null;
+  service?: string | null;
+  channel?: string | null;
+  serverName?: string | null;
+  discountTtc?: string | null;
+  compTtc?: string | null;
+}
+
+/** Ligne de paiement d'un ticket (format v2) : hors chiffre d'affaires. */
+export interface SalePaymentInput {
+  establishmentId: string;
+  businessDate: string;
+  ticketRef: string;
+  method: string;
+  amountTtc: string;
+  status: DataStatus;
+  batchId: string;
+}
+
+export interface FamilyRulesInput {
+  /** Au moins une famille active existe (même sans correspondance) : sert seulement au motif affiché. */
+  configured?: boolean;
+  rules: readonly { kind: "category" | "product"; key: string; familyName: string }[];
+}
+
+export interface BreakdownRow { key: string; label: string; ht: Figure; ttc: Figure; sharePct: Figure; quantity?: Figure }
+export interface Breakdown {
+  rows: BreakdownRow[];
+  /** Part du CA HT dont la clé est renseignée (« Donnée manquante » si aucune ligne ne la porte). */
+  coverage: Figure;
 }
 
 export interface SalesMetrics {
@@ -27,25 +65,67 @@ export interface SalesMetrics {
   paymentSplit: { method: string; ttc: Figure; sharePct: Figure }[];
   /** Part des lignes qui portent un mode de paiement (« Donnée manquante » si aucune). */
   paymentCoverage: Figure;
+  /** Vrai s'il reste des lignes au format v1 : un ticket payé avec plusieurs moyens n'y est pas représentable. */
+  paymentSingleMethodLimit: boolean;
+  byCategory: Breakdown;
+  byFamily: Breakdown;
+  byHour: Breakdown;
+  byService: Breakdown;
+  byChannel: Breakdown;
+  byServer: Breakdown;
+  /** Vrai si les ventes par serveur existent mais sont masquées faute du droit Équipe. */
+  serverHidden: boolean;
+  topProducts: Breakdown;
+  discountsTtc: Figure;
+  discountsHt: Figure;
+  compsTtc: Figure;
+  compsHt: Figure;
+  discountRatePct: Figure;
   unavailable: { key: string; label: string; reason: string }[];
 }
 
 export const NO_PAYMENT_METHOD = "Non renseigné";
-const ENRICHED = "Absent du format de ventes actuel : arrive avec le format de ventes enrichi (lot v0.84).";
+export const NOT_PROVIDED = "Non renseigné";
+export const UNCLASSIFIED = "Non classé";
+
+const v2Reason = (col: string) => `Absent des ventes importées sur la période : importez au format ALTAIR v2 avec la colonne ${col} (Ventes › Formats acceptés).`;
 export const SALES_UNAVAILABLE: readonly { key: string; label: string; reason: string }[] = [
-  { key: "hour", label: "Ventes par heure", reason: ENRICHED },
-  { key: "service", label: "Ventes par service (midi / soir)", reason: ENRICHED },
-  { key: "channel", label: "Ventes par canal (sur place, emporter, livraison)", reason: ENRICHED },
-  { key: "server", label: "Ventes par serveur", reason: ENRICHED },
-  { key: "discounts", label: "Remises", reason: ENRICHED },
-  { key: "comps", label: "Offerts", reason: ENRICHED },
+  { key: "hour", label: "Ventes par heure", reason: v2Reason("« heure »") },
+  { key: "service", label: "Ventes par service (midi / soir)", reason: v2Reason("« service » ou « heure » avec des horaires de service réglés") },
+  { key: "channel", label: "Ventes par canal (sur place, emporter, livraison)", reason: v2Reason("« canal »") },
+  { key: "server", label: "Ventes par serveur", reason: v2Reason("« serveur »") },
+  { key: "discounts", label: "Remises", reason: v2Reason("« remise_ttc »") },
+  { key: "comps", label: "Offerts", reason: v2Reason("« offert_ttc »") },
 ];
+const FAMILY_UNAVAILABLE = { key: "family", label: "Ventes par famille", reason: "Aucune famille de reporting configurée : configurez les familles dans Ventes › Réglages." };
+const FAMILY_NO_RULES = { key: "family", label: "Ventes par famille", reason: "Familles créées mais aucune correspondance catégorie ou produit : ajoutez les correspondances dans Ventes › Réglages." };
+
+const CHANNEL_LABEL: Record<string, string> = { sur_place: "Sur place", emporter: "À emporter", livraison: "Livraison", click_collect: "Click and collect", autre: "Autre" };
+
+/** Clé normalisée d'un libellé (familles, catégories) : sans accents, minuscules, espaces repliés. */
+export function normalizeLabelKey(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[\s_-]+/g, " ").trim();
+}
 
 const pctLabel = (rate: D) => `${rate.times(100).toDecimalPlaces(2).toString().replace(".", ",")} %`;
+const reliabilityOf = (coverage: D): Reliability => (coverage.gte(1) ? "high" : coverage.gte("0.8") ? "medium" : "low");
+const pct2 = (d: D) => d.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
-export function computeSalesMetrics(input: { period: Period; sales: readonly SaleLineInput[]; lastSyncAt: string | null; isDemo: boolean; now?: string }): SalesMetrics {
+export function computeSalesMetrics(input: {
+  period: Period;
+  sales: readonly SaleLineInput[];
+  lastSyncAt: string | null;
+  isDemo: boolean;
+  now?: string;
+  payments?: readonly SalePaymentInput[];
+  families?: FamilyRulesInput;
+  servicePeriods?: ReadonlyMap<string, readonly ServicePeriod[]>;
+  /** Détail par serveur (donnée personnelle de salarié) : seulement avec le droit « team.view ». */
+  withServerDetail?: boolean;
+}): SalesMetrics {
   const { period } = input;
   const s = input.sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to);
+  const pays = (input.payments ?? []).filter((x) => x.businessDate >= period.from && x.businessDate <= period.to);
   const base = { period, lastSyncAt: input.lastSyncAt, computedAt: input.now ?? new Date().toISOString(), isDemo: input.isDemo, validation: "not_validated" as const };
   const sources = ["Ventes importées (CSV) — module ALTAIR Ventes ; Cashpad reste la caisse officielle"];
   const evidence = [...new Set(s.map((x) => `import:${x.batchId}`))];
@@ -71,51 +151,242 @@ export function computeSalesMetrics(input: { period: Period; sales: readonly Sal
   });
   const vatTotal = Money.sum([...byRate.values()].map((v) => v.vat));
 
-  // Tickets : (établissement, date, référence) distincts
-  const tickets = new Set(s.map((x) => `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`)).size;
+  // Tickets : (établissement, date, référence) distincts (FIN-SALES-005 : numéros réels en v2)
+  const ticketKey = (x: { establishmentId: string; businessDate: string; ticketRef: string }) => `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`;
+  const tickets = new Set(s.map(ticketKey)).size;
   const ttc = Money.sum(s.map((x) => Money.of(x.amountTtc)));
   const ht = Money.sum(s.map((x) => Money.of(x.amountHt)));
+  const v1Lines = s.filter((x) => (x.formatVersion ?? 1) !== 2).length;
   const refWarning = "Suppose que la colonne « reference » du fichier est un numéro de ticket : si elle identifie chaque ligne, le nombre de tickets est surestimé.";
+  const allV2 = !none && v1Lines === 0;
+  const mixed = v1Lines > 0 && v1Lines < s.length;
+  const ticketReliability: Reliability = allV2 ? "high" : "medium";
+  const ticketWarnings = allV2 ? [] : mixed ? [`${v1Lines} ligne(s) au format v1 sur ${s.length} : pour elles, ${refWarning.charAt(0).toLowerCase()}${refWarning.slice(1)}`] : [refWarning];
+  const ticketSuffix = allV2 ? " — numéros de ticket réels (format v2)" : mixed ? " — numéros de ticket réels pour les lignes au format v2" : "";
 
-  // Modes de paiement
+  // Modes de paiement (FIN-SALES-005 : les lignes de paiement font foi pour les tickets qui en ont)
+  const paidTickets = new Set(pays.map(ticketKey));
   const buckets = new Map<string, { label: string; ttc: Money; lines: number }>();
   let withMethod = 0;
-  for (const x of s) {
-    const raw = (x.paymentMethod ?? "").trim();
-    if (raw) withMethod++;
+  const addBucket = (raw: string, amount: string) => {
     const key = raw ? raw.toLowerCase() : "";
     const cur = buckets.get(key) ?? { label: raw || NO_PAYMENT_METHOD, ttc: Money.zero(), lines: 0 };
-    cur.ttc = cur.ttc.add(Money.of(x.amountTtc));
+    cur.ttc = cur.ttc.add(Money.of(amount));
     cur.lines++;
     buckets.set(key, cur);
+  };
+  for (const x of s) {
+    if (paidTickets.has(ticketKey(x))) { withMethod++; continue; }
+    const raw = (x.paymentMethod ?? "").trim();
+    if (raw) withMethod++;
+    addBucket(raw, x.amountTtc);
   }
+  const ticketsWithSales = new Set(s.map(ticketKey));
+  for (const p of pays) if (ticketsWithSales.has(ticketKey(p))) addBucket(p.method.trim(), p.amountTtc);
+  const usedPaymentLines = pays.some((p) => ticketsWithSales.has(ticketKey(p)));
   const coverage = s.length ? new D(withMethod).div(s.length) : new D(0);
-  const splitReliability: Reliability = coverage.eq(1) ? "high" : coverage.gte("0.8") ? "medium" : "low";
+  const splitReliability: Reliability = reliabilityOf(coverage);
   const entries = [...buckets.entries()].sort((a, b) => (a[0] === "" ? 1 : b[0] === "" ? -1 : b[1].ttc.compare(a[1].ttc) || a[1].label.localeCompare(b[1].label)));
   const shareable = entries.length > 0 && entries.every(([, v]) => !v.ttc.isNegative()) && !ttc.isZero() && !ttc.isNegative();
   const shares = shareable ? allocate(Money.of("100"), entries.map(([, v]) => v.ttc.amount)) : null;
+  const paymentSingleMethodLimit = v1Lines > 0;
   const splitWarnings = [
     ...(withMethod < s.length ? [`${s.length - withMethod} ligne(s) sans mode de paiement (« ${NO_PAYMENT_METHOD} »).`] : []),
-    "Un ticket payé avec plusieurs moyens de paiement n'est pas représentable dans le format actuel (un mode par ligne).",
+    ...(paymentSingleMethodLimit ? ["Un ticket payé avec plusieurs moyens de paiement n'est pas représentable dans le format actuel (un mode par ligne)."] : []),
   ];
+  const payFormulaSuffix = usedPaymentLines ? " ; lignes de paiement du format v2 pour les tickets qui en ont" : "";
   const paymentSplit = withMethod === 0 ? [] : entries.map(([key, v], i) => ({
     method: v.label,
-    ttc: fig(`payment_${key || "none"}`, `Encaissé TTC — ${v.label}`, v.ttc.toFixed(), "EUR", splitReliability, `Σ montant TTC des lignes « ${v.label} »`, splitWarnings),
+    ttc: fig(`payment_${key || "none"}`, `Encaissé TTC — ${v.label}`, v.ttc.toFixed(), "EUR", splitReliability, `Σ montant TTC des lignes « ${v.label} »${payFormulaSuffix}`, splitWarnings),
     sharePct: fig(`payment_share_${key || "none"}`, `Part — ${v.label}`, shares ? shares[i]!.toFixed() : null, "percent", splitReliability,
       "TTC du mode ÷ TTC total × 100, réparti au centième par la méthode du plus fort reste (somme = 100,00 %)",
       shares ? splitWarnings : ["Part non calculable : total ou mode de paiement négatif (remboursements)."]),
   }));
 
+  // Répartitions (FIN-SALES-003)
+  type Key = { key: string; label: string } | null;
+  const breakdown = (prefix: string, title: string, keyFn: (x: SaleLineInput) => Key, opts: {
+    formula: string; missing: string; unknownLabel?: string; order?: (a: string, b: string) => number; limit?: number; withQuantity?: boolean; extraWarnings?: string[];
+  }): Breakdown => {
+    const unknownLabel = opts.unknownLabel ?? NOT_PROVIDED;
+    const map = new Map<string, { label: string; ht: Money; ttc: Money; qty: D; qtyLines: number; lines: number }>();
+    let knownAbs = new D(0), allAbs = new D(0), knownLines = 0;
+    for (const x of s) {
+      const k = keyFn(x);
+      const id = k?.key ?? "";
+      const cur = map.get(id) ?? { label: k?.label ?? unknownLabel, ht: Money.zero(), ttc: Money.zero(), qty: new D(0), qtyLines: 0, lines: 0 };
+      cur.ht = cur.ht.add(Money.of(x.amountHt));
+      cur.ttc = cur.ttc.add(Money.of(x.amountTtc));
+      cur.lines++;
+      if (x.quantity) { cur.qty = cur.qty.plus(toDecimal(x.quantity, "quantité")); cur.qtyLines++; }
+      map.set(id, cur);
+      const a = toDecimal(x.amountHt, "montant HT").abs();
+      allAbs = allAbs.plus(a);
+      if (k) { knownAbs = knownAbs.plus(a); knownLines++; }
+    }
+    if (knownLines === 0) {
+      return { rows: [], coverage: fig(`${prefix}_coverage`, `${title} — couverture`, null, "percent", "none", opts.formula, none ? noSales : [opts.missing]) };
+    }
+    const cov = allAbs.isZero() ? new D(knownLines).div(s.length) : knownAbs.div(allAbs);
+    const rel = reliabilityOf(cov);
+    const warnings = [...(cov.lt(1) ? [`${pct2(new D(1).minus(cov)).replace(".", ",")} % du CA HT sans cette information (« ${unknownLabel} »).`] : []), ...(opts.extraWarnings ?? [])];
+    let list = [...map.entries()].sort((a, b) => {
+      if (a[0] === "") return 1;
+      if (b[0] === "") return -1;
+      return opts.order ? opts.order(a[0], b[0]) : b[1].ht.compare(a[1].ht) || a[1].label.localeCompare(b[1].label, "fr");
+    });
+    if (opts.limit) list = list.filter(([k]) => k !== "").slice(0, opts.limit);
+    const totalHt = Money.sum([...map.values()].map((v) => v.ht));
+    const shareable = !opts.limit && list.length > 0 && list.every(([, v]) => !v.ht.isNegative()) && !totalHt.isZero() && !totalHt.isNegative();
+    const shares = shareable ? allocate(Money.of("100"), list.map(([, v]) => v.ht.amount)) : null;
+    const shareOf = (v: { ht: Money }) => (!totalHt.isZero() && !totalHt.isNegative() && !v.ht.isNegative() ? v.ht.div(totalHt.amount).mul(100).round().toFixed() : null);
+    const rows = list.map(([k, v], i) => {
+      const id = k || "none";
+      const share = shares ? shares[i]!.toFixed() : opts.limit ? shareOf(v) : null;
+      return {
+        key: k, label: v.label,
+        ht: fig(`${prefix}_ht_${id}`, `CA HT — ${v.label}`, v.ht.toFixed(), "EUR", rel, `Σ montant HT des lignes « ${v.label} » (${opts.formula})`, warnings),
+        ttc: fig(`${prefix}_ttc_${id}`, `CA TTC — ${v.label}`, v.ttc.toFixed(), "EUR", rel, `Σ montant TTC des lignes « ${v.label} » (${opts.formula})`, warnings),
+        sharePct: fig(`${prefix}_share_${id}`, `Part du CA HT — ${v.label}`, share, "percent", rel,
+          opts.limit ? "CA HT du produit ÷ CA HT total × 100, arrondi au centième" : "CA HT de la case ÷ CA HT total × 100, réparti au centième par la méthode du plus fort reste (somme = 100,00 %)",
+          share === null ? ["Part non calculable : total ou case négatif (remboursements)."] : warnings),
+        ...(opts.withQuantity ? {
+          quantity: fig(`${prefix}_qty_${id}`, `Quantité — ${v.label}`, v.qtyLines ? v.qty.toFixed(3) : null, "count", v.qtyLines === v.lines ? rel : "low", "Σ quantité des lignes",
+            v.qtyLines === 0 ? ["Quantité absente des ventes importées : Donnée manquante."] : v.qtyLines < v.lines ? [`${v.lines - v.qtyLines} ligne(s) sans quantité : total sous-estimé.`] : []),
+        } : {}),
+      };
+    });
+    return {
+      rows,
+      coverage: fig(`${prefix}_coverage`, `${title} — couverture`, pct2(cov), "percent", rel, `CA HT (en valeur absolue) des lignes renseignées ÷ CA HT total × 100 (${opts.formula})`, warnings),
+    };
+  };
+  const textKey = (v: string | null | undefined): Key => (v && v.trim() ? { key: normalizeLabelKey(v), label: v.trim() } : null);
+  // Libellé d'affichage stable : premier libellé rencontré pour une clé normalisée.
+  const firstLabel = new Map<string, string>();
+  const stable = (prefix: string, k: Key): Key => {
+    if (!k) return null;
+    const id = `${prefix}|${k.key}`;
+    if (!firstLabel.has(id)) firstLabel.set(id, k.label);
+    return { key: k.key, label: firstLabel.get(id)! };
+  };
+
+  const byCategory = breakdown("category", "Ventes par catégorie", (x) => stable("c", textKey(x.category)), {
+    formula: "catégorie de la caisse, sans accents ni casse", missing: "Aucune ligne de vente ne porte de catégorie (colonne « categorie ») : Donnée manquante.",
+  });
+
+  const familiesConfigured = !!input.families && input.families.rules.length > 0;
+  const productRule = new Map<string, string>(), categoryRule = new Map<string, string>();
+  for (const r of input.families?.rules ?? []) (r.kind === "product" ? productRule : categoryRule).set(r.key, r.familyName);
+  const byFamily = familiesConfigured
+    ? breakdown("family", "Ventes par famille", (x) => {
+      const p = x.product ? productRule.get(normalizeLabelKey(x.product)) : undefined;
+      const c = x.category ? categoryRule.get(normalizeLabelKey(x.category)) : undefined;
+      const f = p ?? c;
+      return f ? { key: normalizeLabelKey(f), label: f } : null;
+    }, { formula: "règle produit, sinon règle catégorie (Ventes › Réglages), appliquée à la lecture", missing: "Aucune vente ne correspond à une famille configurée : Donnée manquante.", unknownLabel: UNCLASSIFIED })
+    : { rows: [], coverage: fig("family_coverage", "Ventes par famille — couverture", null, "percent", "none", "règle produit, sinon règle catégorie", [FAMILY_UNAVAILABLE.reason]) };
+
+  const hourOrder = (a: string, b: string) => ((Number(a) + 19) % 24) - ((Number(b) + 19) % 24); // tri à partir de 05 h
+  const byHour = breakdown("hour", "Ventes par heure", (x) => (x.soldTime ? { key: x.soldTime.slice(0, 2), label: `${x.soldTime.slice(0, 2)} h` } : null), {
+    formula: "heure d'horloge de la vente (colonne « heure »), tri à partir de 05 h", missing: SALES_UNAVAILABLE[0]!.reason, order: hourOrder,
+  });
+
+  let deduced = 0;
+  const serviceOf = (x: SaleLineInput): Key => {
+    const own = stable("s", textKey(x.service));
+    if (own) return own;
+    const periods = x.soldTime ? input.servicePeriods?.get(x.establishmentId) : undefined;
+    const name = periods?.length ? serviceAt(periods, x.soldTime!) : null;
+    if (!name) return null;
+    deduced++;
+    return stable("s", textKey(name));
+  };
+  const byService = breakdown("service", "Ventes par service", serviceOf, {
+    formula: "service du fichier, sinon service déduit de l'heure selon les horaires configurés", missing: SALES_UNAVAILABLE[1]!.reason,
+  });
+  if (deduced > 0) byService.coverage.warnings = [...byService.coverage.warnings, `${deduced} ligne(s) : service déduit de l'heure selon les horaires configurés (appliqués à la lecture).`];
+
+  const byChannel = breakdown("channel", "Ventes par canal", (x) => (x.channel ? { key: x.channel, label: CHANNEL_LABEL[x.channel] ?? x.channel } : null), {
+    formula: "canal de vente (colonne « canal »)", missing: SALES_UNAVAILABLE[2]!.reason,
+  });
+
+  const hasServer = s.some((x) => x.serverName && x.serverName.trim());
+  const serverHidden = hasServer && !input.withServerDetail;
+  const byServer = serverHidden
+    ? { rows: [], coverage: fig("server_coverage", "Ventes par serveur — couverture", null, "percent", "none", "serveur (colonne « serveur »)", ["Non communiqué : le détail par serveur est une donnée personnelle de salarié, visible avec le droit Équipe."]) }
+    : breakdown("server", "Ventes par serveur", (x) => stable("v", textKey(x.serverName)), { formula: "serveur (colonne « serveur »)", missing: SALES_UNAVAILABLE[3]!.reason });
+
+  const topProducts = breakdown("product", "Produits", (x) => stable("p", textKey(x.product)), {
+    formula: "produit (colonne « produit »)", missing: "Aucune ligne de vente ne porte de produit (colonne « produit ») : Donnée manquante.", limit: 20, withQuantity: true,
+  });
+
+  // Remises et offerts (FIN-SALES-004)
+  const extra = (pick: (x: SaleLineInput) => string | null | undefined, key: string, label: string, col: string, idx: number) => {
+    const withV = s.filter((x) => pick(x) !== null && pick(x) !== undefined);
+    if (!withV.length) {
+      const reason = none ? noSales : [SALES_UNAVAILABLE[idx]!.reason];
+      return { lines: 0, ttc: fig(`${key}_ttc`, `${label} TTC`, null, "EUR", "none", `Σ ${col} des lignes`, reason), ht: fig(`${key}_ht`, `${label} HT`, null, "EUR", "none", `Σ HT de ${col}, recalculé au taux de chaque ligne`, reason), sum: null as Money | null };
+    }
+    const sumTtc = Money.sum(withV.map((x) => Money.of(pick(x)!)));
+    const sumHt = Money.sum(withV.map((x) => fromTTC(Money.of(pick(x)!), toDecimal(x.vatRate, "taux de TVA")).ht));
+    const partial = withV.length < s.length;
+    const rel: Reliability = partial ? "low" : "high";
+    const w = [
+      `Information de gestion déclarée par la caisse : ${label.toLowerCase()} déjà déduit(e)s du montant encaissé, jamais retiré(e)s une seconde fois du chiffre d'affaires.`,
+      ...(partial ? [`${s.length - withV.length} ligne(s) (format v1 ou colonne absente) sans ${col} renseigné(e) : total sous-estimé.`] : []),
+    ];
+    return {
+      lines: withV.length,
+      ttc: fig(`${key}_ttc`, `${label} TTC`, sumTtc.toFixed(), "EUR", rel, `Σ ${col} des lignes qui le renseignent`, w),
+      ht: fig(`${key}_ht`, `${label} HT`, sumHt.toFixed(), "EUR", rel, `Σ HT de ${col}, recalculé ligne à ligne au taux de la ligne (TTC → HT)`, w),
+      sum: sumTtc,
+    };
+  };
+  const disc = extra((x) => x.discountTtc, "discounts", "Remises", "remise_ttc", 4);
+  const comps = extra((x) => x.compTtc, "comps", "Offerts", "offert_ttc", 5);
+  let discountRatePct: Figure;
+  {
+    const both = s.filter((x) => x.discountTtc != null && x.compTtc != null);
+    const formula = "(remises + offerts) ÷ (CA TTC + remises + offerts) × 100, sur les lignes qui portent les deux informations, arrondi au centième";
+    if (!both.length || disc.sum === null || comps.sum === null) {
+      discountRatePct = fig("discount_rate", "Taux de remise et d'offert", null, "percent", "none", formula, none ? noSales : ["Remises ou offerts absents des ventes importées : Donnée manquante."]);
+    } else {
+      const given = Money.sum(both.map((x) => Money.of(x.discountTtc!).add(Money.of(x.compTtc!))));
+      const gross = Money.sum(both.map((x) => Money.of(x.amountTtc))).add(given);
+      const partial = both.length < s.length;
+      discountRatePct = gross.isZero() || gross.isNegative()
+        ? fig("discount_rate", "Taux de remise et d'offert", null, "percent", "none", formula, ["Taux non calculable : CA avant remises nul ou négatif."])
+        : fig("discount_rate", "Taux de remise et d'offert", given.amount.div(gross.amount).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2), "percent", partial ? "low" : "high", formula,
+          partial ? [`${s.length - both.length} ligne(s) sans remise ou offert renseigné : exclues du taux.`] : []);
+    }
+  }
+
+  const missingKeys = new Set<string>();
+  if (!byHour.rows.length) missingKeys.add("hour");
+  if (!byService.rows.length) missingKeys.add("service");
+  if (!byChannel.rows.length) missingKeys.add("channel");
+  if (!hasServer) missingKeys.add("server");
+  if (disc.sum === null) missingKeys.add("discounts");
+  if (comps.sum === null) missingKeys.add("comps");
+  const unavailable = [
+    ...SALES_UNAVAILABLE.filter((u) => missingKeys.has(u.key)).map((u) => ({ ...u })),
+    ...(input.families && !familiesConfigured ? [{ ...(input.families.configured ? FAMILY_NO_RULES : FAMILY_UNAVAILABLE) }] : []),
+  ];
+
   return {
     vatByRate: vatRows,
     vatCollected: fig("vat_collected", "TVA collectée (estimation de gestion)", none ? null : vatTotal.toFixed(), "EUR", "high", "Σ TVA des lignes de vente, tous taux", [vatWarning]),
-    tickets: fig("tickets", "Nombre de tickets", none ? null : String(tickets), "count", "medium", "Nombre de couples (établissement, date, référence) distincts", [refWarning]),
-    averageTicketTtc: fig("average_ticket_per_ticket_ttc", "Ticket moyen TTC", none || tickets === 0 ? null : ttc.div(tickets).round().toFixed(), "EUR", "medium", "CA TTC ÷ nombre de tickets, arrondi au centime", [refWarning]),
-    averageTicketHt: fig("average_ticket_per_ticket_ht", "Ticket moyen HT", none || tickets === 0 ? null : ht.div(tickets).round().toFixed(), "EUR", "medium", "CA HT ÷ nombre de tickets, arrondi au centime", [refWarning]),
+    tickets: fig("tickets", "Nombre de tickets", none ? null : String(tickets), "count", ticketReliability, `Nombre de couples (établissement, date, référence) distincts${ticketSuffix}`, ticketWarnings),
+    averageTicketTtc: fig("average_ticket_per_ticket_ttc", "Ticket moyen TTC", none || tickets === 0 ? null : ttc.div(tickets).round().toFixed(), "EUR", ticketReliability, `CA TTC ÷ nombre de tickets, arrondi au centime${ticketSuffix}`, ticketWarnings),
+    averageTicketHt: fig("average_ticket_per_ticket_ht", "Ticket moyen HT", none || tickets === 0 ? null : ht.div(tickets).round().toFixed(), "EUR", ticketReliability, `CA HT ÷ nombre de tickets, arrondi au centime${ticketSuffix}`, ticketWarnings),
     paymentSplit,
     paymentCoverage: fig("payment_coverage", "Lignes avec mode de paiement", withMethod === 0 ? null : coverage.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2), "percent", splitReliability,
-      "Lignes portant un mode de paiement ÷ lignes de vente × 100",
+      `Lignes portant un mode de paiement ÷ lignes de vente × 100${usedPaymentLines ? " (une ligne d'un ticket qui a des lignes de paiement compte comme renseignée)" : ""}`,
       none ? noSales : withMethod === 0 ? ["Aucune ligne de vente ne porte de mode de paiement : la répartition est une Donnée manquante."] : splitWarnings),
-    unavailable: SALES_UNAVAILABLE.map((u) => ({ ...u })),
+    paymentSingleMethodLimit,
+    byCategory, byFamily, byHour, byService, byChannel, byServer, serverHidden, topProducts,
+    discountsTtc: disc.ttc, discountsHt: disc.ht, compsTtc: comps.ttc, compsHt: comps.ht, discountRatePct,
+    unavailable,
   };
 }
