@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.63.0] — 29/11/2026 — Pointage par QR code
+### Ajouté
+- **Pointage avec son téléphone** : quand la direction l'active (Pointeuse › Codes PIN, carte « Pointage par QR code », droit `clock.manage`), la borne affiche un QR code qui change toutes les 30 secondes. Le salarié le scanne, connecté à son espace ALTAIR, et choisit Arrivée, Pause ou Départ, sans code PIN (page `/moi/pointer`).
+- Le code est signé par établissement (clé propre, jamais affichée) et accepté 2 minutes au plus : une photo du code ne sert pas plus tard ni dans un autre établissement. Heure du serveur, même enchaînement imposé qu'à la borne, source « QR code (téléphone) » dans les présences, journal d'audit `clock.punch_qr` et `clock.qr_settings`.
+- Le compte doit être relié à la fiche salarié de l'établissement (espace salarié) ; sinon le pointage est refusé avec un message clair.
+- Migration `0049_clock_qr` (réglages par établissement, source `qr` acceptée).
+### Documentation
+- K-080 mis à jour.
+### Tests
+- Intégration (désactivé par défaut, droits, rotation et durée de validité, autre établissement, compte sans fiche, enchaînement, désactivation) et e2e (activation, QR sur la borne, pointage depuis le téléphone du salarié).
+
 ## [0.62.0] — 29/11/2026 — Budget mensuel
 ### Ajouté
 - **Budget** (`/finance/budget`, menu Finance) : objectifs par établissement et par mois (CA HT, couverts, charges HT, food cost, beverage cost, labor cost), avec recopie possible jusqu'en décembre. Saisie réservée au propriétaire, à l'administrateur, au directeur et au comptable (nouveau droit `budget.manage`) ; lecture pour les rôles qui voient la finance.

@@ -5,6 +5,7 @@ import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { Kiosk } from "./kiosk";
+import { KioskQr } from "./qr";
 
 export const metadata: Metadata = { title: "Borne de pointage" };
 
@@ -18,6 +19,7 @@ export default async function KioskPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="ALTAIR Pointeuse" title="Borne de pointage" description="Touchez votre nom, choisissez Arrivée, Pause ou Départ, puis tapez votre code. Laissez cette page ouverte sur la tablette de l'établissement (sur iPad : Partager, puis « Sur l'écran d'accueil » pour l'ouvrir en plein écran)."
         actions={<EstablishmentPicker action="/pointeuse/borne" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !r ? <EmptyState title="Aucun établissement accessible" /> : <Kiosk key={est.id} establishmentId={est.id} establishmentName={r.establishment.name} initial={r.people} />}
+      {est && r && <KioskQr key={`qr-${est.id}`} establishmentId={est.id} />}
     </>
   );
 }
