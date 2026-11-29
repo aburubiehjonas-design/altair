@@ -15,6 +15,19 @@
 | Statut de donnée | real_validated, real_unvalidated, provisional, estimated, forecast, missing | énuméré |
 | Fiabilité | high, medium, low, none (voir FINANCIAL_RULES §7) | énuméré |
 | Lot d'import | Ensemble de lignes issues d'un fichier, identifié par son SHA-256 | — |
+| Format de ventes | `csv_altair_v1` (simple) ou `csv_altair_v2` (enrichi, v0.83) ; formats pivots ALTAIR, l'export natif Cashpad n'est pas mappé | énuméré |
+| Ticket (v2) | Couple (date de service, `reference`) : en v2, `reference` est le numéro de ticket au sens strict | — |
+| Montant encaissé net (`montant_ttc`, v2) | TTC réellement encaissé sur la ligne, après remise et offert ; seul montant compté dans le CA | EUR |
+| Remise (`discount_ttc`) | Remise accordée sur la ligne, déjà déduite du montant encaissé ; information de gestion ; NULL = non fournie | EUR TTC, ≥ 0 |
+| Offert (`comp_ttc`) | Valeur au prix de la carte de ce qui a été offert ; information de gestion ; NULL = non fourni | EUR TTC, ≥ 0 |
+| Taux de remise et d'offert | (remises + offerts) ÷ (CA TTC + remises + offerts) × 100 (FIN-SALES-004) | %, 2 décimales |
+| Ligne de paiement (v2) | Moyen de paiement d'un ticket et montant réglé ; hors CA ; somme = TTC du ticket | EUR TTC |
+| Famille de reporting | Regroupement de catégories et de produits défini par l'organisation (Ventes › Réglages), appliqué à la lecture | — |
+| Service | Midi, soir… : valeur du fichier, sinon déduit de l'heure selon les horaires de service de l'établissement | texte |
+| Canal | sur_place, emporter, livraison, click_collect, autre | énuméré |
+| Heure de vente (`sold_time`) | Heure d'horloge de la vente, la date restant la date de service | HH:MM:SS |
+| Quantité (`quantity`) | Quantité vendue de l'article (négative pour un retour) | décimal, 3 décimales, ≠ 0 |
+| Serveur (`server_name`) | Prénom ou code du serveur ; donnée personnelle de salarié (détail sous « team.view ») | texte |
 | Date d'activité (`business_date`) | Jour d'exploitation de la vente | AAAA-MM-JJ, Europe/Paris |
 | Organisation | Client SaaS (tenant) | — |
 | Société | Personne morale (SIREN) | — |

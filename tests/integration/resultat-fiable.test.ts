@@ -184,7 +184,9 @@ describe("Indicateurs de ventes (FIN-SALES-001)", () => {
     expect(m.averageTicketTtc.value).toBe("94.50"); // 189 ÷ 2
     expect(m.vatByRate.map((r) => [r.label, r.ht.value, r.vat.value, r.ttc.value])).toEqual([["20 %", "20.00", "4.00", "24.00"], ["10 %", "150.00", "15.00", "165.00"]]);
     expect(m.paymentSplit.map((p) => [p.method, p.ttc.value])).toEqual([["CB", "134.00"], ["Non renseigné", "55.00"]]);
-    expect(m.unavailable.every((u) => /v0\.84/.test(u.reason))).toBe(true);
+    // Données v1 : les six champs du format enrichi restent « Donnée manquante » ; aucune famille configurée.
+    expect(m.unavailable.map((u) => u.key)).toEqual(["hour", "service", "channel", "server", "discounts", "comps", "family"]);
+    expect(m.unavailable.filter((u) => u.key !== "family").every((u) => /format ALTAIR v2/.test(u.reason))).toBe(true);
     const empty = await getSalesMetrics(A.ctx, [est], { from: "2024-11-01", to: "2024-11-30" });
     expect(empty.tickets).toMatchObject({ value: null, status: "missing" });
   });

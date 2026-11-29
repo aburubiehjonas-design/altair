@@ -58,10 +58,10 @@ export interface ParseResult {
   totals: { ht: string; ttc: string; vat: string; rows: number };
 }
 
-const normalizeHeader = (h: string) =>
+export const normalizeHeader = (h: string) =>
   h.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 
-const HEADER_ALIASES: Record<string, (typeof SALES_TEMPLATE_HEADERS)[number]> = {
+export const HEADER_ALIASES: Record<string, (typeof SALES_TEMPLATE_HEADERS)[number]> = {
   date: "date", date_vente: "date", jour: "date",
   reference: "reference", ref: "reference", ticket: "reference", numero_ticket: "reference", reference_ticket: "reference",
   categorie: "categorie", category: "categorie", famille: "categorie",
@@ -72,15 +72,25 @@ const HEADER_ALIASES: Record<string, (typeof SALES_TEMPLATE_HEADERS)[number]> = 
   mode_paiement: "mode_paiement", paiement: "mode_paiement", moyen_paiement: "mode_paiement",
 };
 
-function parseFrenchDecimal(raw: string): string {
+export function parseFrenchDecimal(raw: string): string {
   let s = raw.trim().replace(/[\s  €]/g, "");
-  if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", ".");
-  else s = s.replace(",", ".");
+  if (s.includes(",") && s.includes(".")) {
+    // Virgule ET point : le DERNIER est le séparateur décimal, l'autre sépare les milliers par groupes de 3
+    // (« 1.234,50 » et « 1,234.50 » valent 1234.50 ; avant la revue v0.83, « 1,234.50 » était lu 1,2345 sans erreur).
+    const decimalSep = s.lastIndexOf(",") > s.lastIndexOf(".") ? "," : ".";
+    const groupSep = decimalSep === "," ? "." : ",";
+    const cut = s.lastIndexOf(decimalSep);
+    const intPart = s.slice(0, cut);
+    const fracPart = s.slice(cut + 1);
+    const grouped = groupSep === "." ? /^[+-]?\d{1,3}(\.\d{3})+$/ : /^[+-]?\d{1,3}(,\d{3})+$/;
+    if (!grouped.test(intPart)) throw new FinancialInputError(`montant invalide « ${raw} » (séparateur de milliers mal placé)`);
+    s = `${intPart.split(groupSep).join("")}.${fracPart}`;
+  } else s = s.replace(",", ".");
   if (!/^[+-]?\d+(\.\d+)?$/.test(s)) throw new FinancialInputError(`montant invalide « ${raw} »`);
   return s;
 }
 
-function parseDate(raw: string): string {
+export function parseDate(raw: string): string {
   const s = raw.trim();
   let y: number, m: number, d: number;
   let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -94,6 +104,14 @@ function parseDate(raw: string): string {
 
 export function sha256(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
+}
+
+/**
+ * Empreinte d'une ligne de vente v1 (contrôle de doublon). Formule inchangée depuis la v0.1 : elle est partagée avec le
+ * format v2 pour qu'une même vente sans champ enrichi ait la même empreinte dans les deux formats (FIN-SALES-002).
+ */
+export function v1RowHash(r: { businessDate: string; ticketRef: string; category: string | null; ttc: string; rate: string; paymentMethod: string | null }): string {
+  return sha256([r.businessDate, r.ticketRef, r.category ?? "", r.ttc, r.rate, r.paymentMethod ?? ""].join("|"));
 }
 
 export function parseSalesCsv(content: string, opts: { today?: string } = {}): ParseResult {
@@ -175,7 +193,7 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
 
     const category = get("categorie").slice(0, 80) || null;
     const paymentMethod = get("mode_paiement").slice(0, 40) || null;
-    const rowHash = sha256([businessDate, ticketRef, category ?? "", breakdown.ttc.toFixed(), breakdown.rate.toString(), paymentMethod ?? ""].join("|"));
+    const rowHash = v1RowHash({ businessDate, ticketRef, category, ttc: breakdown.ttc.toFixed(), rate: breakdown.rate.toString(), paymentMethod });
     const prev = seen.get(rowHash);
     if (prev) { errors.push({ line, message: `ligne en double (identique à la ligne ${prev})` }); return; }
     seen.set(rowHash, line);

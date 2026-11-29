@@ -7,6 +7,7 @@ import { doubleCountFlags, listExpenses } from "@/lib/services/expenses";
 import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, fmtPayrollHours, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { FigureCard, StatusBadge, formatFigure } from "@/components/finance/figure";
+import { SalesBreakdownCard } from "@/components/finance/sales-breakdown";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { resultDoubleCountAction } from "./actions";
@@ -258,23 +259,39 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
                     <thead><tr><th>Mode</th><th className="text-right">Encaissé TTC</th><th className="text-right">Part</th></tr></thead>
                     <tbody>{sales.paymentSplit.map((p) => <tr key={p.method}><td>{p.method}</td><td className="num text-right">{formatFigure(p.ttc)}</td><td className="num text-right">{p.sharePct.value === null ? "Donnée manquante" : formatFigure(p.sharePct)}</td></tr>)}</tbody>
                   </table>
-                  <p className="mt-2 text-[11px] text-muted">Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format actuel (un mode par ligne).</p>
+                  {sales.paymentSingleMethodLimit && <p className="mt-2 text-[11px] text-muted">Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format v1 (un mode par ligne) : importez au format ALTAIR v2 avec des lignes de paiement.</p>}
                 </div>
               )}
             </Card>
           </div>
-          <Card>
-            <CardTitle hint="Ces champs ne figurent pas dans le format de ventes actuel : rien n'est calculé ni inventé.">Non disponible avec le format de ventes actuel</CardTitle>
-            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {sales.unavailable.map((u) => (
-                <li key={u.key} className="rounded-lg border border-dashed border-border p-3 text-sm" data-unavailable={u.key}>
-                  <p className="font-medium">{u.label}</p>
-                  <p className="mt-1"><StatusBadge status="missing" /></p>
-                  <p className="mt-1 text-[11px] text-muted">{u.reason}</p>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <FigureCard figure={sales.discountsTtc} />
+            <FigureCard figure={sales.compsTtc} />
+            <FigureCard figure={sales.discountRatePct} />
+          </div>
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            <SalesBreakdownCard title="Ventes par famille" firstColumn="Famille" breakdown={sales.byFamily} testId="family" />
+            <SalesBreakdownCard title="Ventes par catégorie" firstColumn="Catégorie" breakdown={sales.byCategory} testId="category" />
+            <SalesBreakdownCard title="Ventes par service" firstColumn="Service" breakdown={sales.byService} testId="service" />
+            <SalesBreakdownCard title="Ventes par heure" firstColumn="Heure" breakdown={sales.byHour} bars testId="hour" />
+            <SalesBreakdownCard title="Ventes par canal" firstColumn="Canal" breakdown={sales.byChannel} testId="channel" />
+            {canTeam && <SalesBreakdownCard title="Ventes par serveur" firstColumn="Serveur" breakdown={sales.byServer} testId="server" />}
+          </div>
+          <SalesBreakdownCard title="20 premiers produits (CA HT)" firstColumn="Produit" breakdown={sales.topProducts} testId="products" />
+          {sales.unavailable.length > 0 && (
+            <Card>
+              <CardTitle hint="Ces informations ne figurent pas dans les ventes importées sur la période : rien n'est calculé ni inventé.">Non disponible dans les ventes importées</CardTitle>
+              <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {sales.unavailable.map((u) => (
+                  <li key={u.key} className="rounded-lg border border-dashed border-border p-3 text-sm" data-unavailable={u.key}>
+                    <p className="font-medium">{u.label}</p>
+                    <p className="mt-1"><StatusBadge status="missing" /></p>
+                    <p className="mt-1 text-[11px] text-muted">{u.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
         </section>
       )}
     </>

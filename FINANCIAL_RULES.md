@@ -76,7 +76,38 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Ticket moyen TTC (et HT) = CA ÷ tickets, sans arrondi intermédiaire, arrondi au centime à la fin. Le panier moyen par couvert (§7) est inchangé.
 - Modes de paiement : Σ TTC par mode normalisé (espaces, casse), libellé d'origine conservé, case « Non renseigné » pour les lignes sans mode ; parts au centième par le plus fort reste (FIN-ALLOC-002) sur 100,00 ; parts « Donnée manquante » si un mode ou le total est négatif. Fiabilité élevée si 100 % des lignes ont un mode, moyenne dès 80 %, faible sinon. Aucune ligne avec un mode : répartition « Donnée manquante ». Un ticket à plusieurs paiements n'est pas représentable (K-104).
 - Statut = le plus faible des lignes ; aucune vente : toutes les valeurs « Donnée manquante » (jamais 0).
-- Heure, service, canal, serveur, remises, offerts : absents du format actuel, « Donnée manquante » avec le motif « format de ventes enrichi (v0.84) » ; rien n'est calculé.
+- Heure, service, canal, serveur, remises, offerts, familles : calculés seulement à partir des ventes importées au format ALTAIR v2 (FIN-SALES-002 à 005, §7 ter). Absents des ventes de la période (données v1) : « Donnée manquante » avec le motif « importez au format ALTAIR v2 avec la colonne … » ; rien n'est calculé ni inventé.
+
+## 7 ter. Format de ventes enrichi (v0.83, `src/lib/imports/sales-csv-v2.ts`, `src/lib/finance/{sales-metrics,service-periods}.ts`)
+Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'export natif Cashpad, K-113). Cashpad reste la caisse officielle : ALTAIR n'importe que des copies et ne modifie jamais ses données fiscales. Le format `csv_altair_v1` et les ventes déjà stockées gardent leur sens (lignes existantes : `format_version = 1`, champs enrichis NULL).
+
+### FIN-SALES-002 — conversion du format v2
+- Une ligne par article (`type_ligne` vide, `article` ou `vente`) ; des lignes de paiement facultatives (`type_ligne = paiement`). `reference` = numéro de ticket au sens strict ; `ligne` distingue deux articles identiques d'un même ticket.
+- `montant_ttc` = encaissé **net** (après remise et offert) : c'est lui, et lui seul, qui fait le chiffre d'affaires. HT et TVA recalculés par `fromTTC` au taux de la ligne (contrôle `montant_ht` à 0,01 € près, comme en v1).
+- `remise_ttc` et `offert_ttc` (≥ 0) sont des informations de gestion : jamais retirées une seconde fois du CA.
+- `couverts` est une donnée par ticket : deux valeurs non vides différentes sur un même ticket sont refusées ; la valeur est stockée sur la première ligne article du ticket et 0 sur les suivantes ; un ticket sans valeur garde NULL sur toutes ses lignes. Le panier moyen (§7) reste donc juste sans modification.
+- Lignes de paiement : hors CA ; `date`, `reference`, `mode_paiement`, `montant_ttc` obligatoires ; `taux_tva`, `montant_ht`, `produit`, `quantite`, `remise_ttc`, `offert_ttc`, `couverts` interdits ; un paiement sans article du même ticket dans le fichier est refusé ; Σ paiements = Σ TTC des articles du ticket **au centime** (sinon erreur sur la première ligne de paiement du ticket, avec la plage de lignes). Pourboires et rendu de monnaie non représentables (K-112). Le mode de paiement des articles d'un ticket qui a des lignes de paiement est ignoré (avertissement).
+- Colonne absente du fichier → NULL (« non fourni », affiché « Donnée manquante ») ; colonne présente mais cellule vide → NULL, sauf `remise_ttc` et `offert_ttc` qui valent 0,00 (aucune remise).
+- Quantité : décimale à 3 décimales au plus, ≠ 0, |q| ≤ 100 000 ; avertissement si son signe est opposé à celui du montant. Heure : `H:MM`, `HH:MM`, `HH:MM:SS`, `12h30`, 0–23 h ; une date « AAAA-MM-JJ HH:MM » remplit l'heure, une heure contradictoire est refusée. La date reste la date de service (une vente à 00:30 reste sur la journée de la caisse).
+- Doublons : empreinte de ligne = empreinte v1 (`v1RowHash`) quand aucun champ enrichi n'est renseigné (même vente reconnue d'un format à l'autre), sinon `sha256("v2|…")` sur les champs v1 et enrichis ; paiement : `sha256("pay|date|ref|mode|ttc|occurrence")`. **Doublon par ticket** : un import v2 est refusé si un ticket (date, référence) de l'établissement existe déjà dans un autre lot, quel que soit son format ; un import v1, seulement si ce ticket existe déjà dans un lot v2. Tant qu'aucun lot v2 n'existe, le v1 se comporte exactement comme avant. Import tout ou rien, erreurs numérotées par ligne et par colonne.
+
+### FIN-SALES-003 — répartitions
+- Catégorie (clé sans accents, casse et espaces repliés ; calculée aussi pour le v1), famille, heure, service, canal, serveur, produits.
+- Famille : règle produit, sinon règle catégorie, sinon « Non classé » ; appliquée **à la lecture** (changer une règle requalifie aussi le passé ; chaque changement est tracé au journal d'audit, K-111). Aucune famille configurée : « Donnée manquante » (« configurez les familles dans Ventes › Réglages »).
+- Heure : heure d'horloge `HH` de la vente, tri à partir de 05 h (00 h–04 h après 23 h).
+- Service : celui du fichier, sinon déduit de l'heure selon les horaires de service de l'établissement de la ligne (plage [début, fin[, qui peut passer minuit ; plages sans chevauchement), sinon « Non renseigné ». Les horaires sont eux aussi appliqués à la lecture ; la formule le dit.
+- Serveur : donnée personnelle de salarié, détail visible seulement avec le droit « team.view » (sinon « Non communiqué », K-114).
+- Par case : Σ HT, Σ TTC ; part du CA HT au centième par le plus fort reste (FIN-ALLOC-002) sur 100,00 ; part « Donnée manquante » si une case ou le total est négatif. Produits : 20 premiers par CA HT, Σ quantité (3 décimales), part arrondie au centième.
+- Couverture = CA HT (valeur absolue) des lignes renseignées ÷ CA HT total × 100 ; fiabilité élevée à 100 %, moyenne dès 80 %, faible sinon. Aucune ligne renseignée : liste vide et couverture « Donnée manquante ».
+
+### FIN-SALES-004 — remises et offerts
+- Remises TTC = Σ `remise_ttc` des lignes qui le renseignent ; HT recalculé ligne à ligne au taux de la ligne (`fromTTC`). Même règle pour les offerts.
+- Aucune ligne de la période ne renseigne la valeur : « Donnée manquante ». Seules certaines lignes la renseignent (v1 ou colonne absente) : valeur calculée sur ces lignes, fiabilité faible, avertissement « total sous-estimé ».
+- Taux de remise et d'offert = (remises + offerts) ÷ (CA TTC + remises + offerts) × 100, sur les lignes qui portent les deux informations, arrondi au centième ; « Donnée manquante » si l'une manque ou si le dénominateur est nul ou négatif.
+
+### FIN-SALES-005 — tickets et paiements
+- Tickets : même formule (couples distincts). Toutes les lignes de la période au format v2 : numéros de ticket réels, fiabilité élevée, sans avertissement (K-103 résolu pour le v2). Mélange v1/v2 : fiabilité moyenne, l'avertissement donne le nombre de lignes v1. Ticket moyen : même règle de fiabilité.
+- Modes de paiement : pour un ticket qui a des lignes de paiement, ce sont elles qui alimentent les cases (ses articles comptent comme renseignés) ; les autres tickets restent sur le mode de leur ligne. La somme est inchangée (paiements = TTC du ticket, FIN-SALES-002). L'avertissement « plusieurs moyens non représentable » n'est émis que s'il reste des lignes v1 (K-104 résolu pour le v2).
 
 ### FIN-COMPARE-002 — N-2
 - Même période deux ans avant (`sameYearsBack(p, 2)`), même règle que N-1 : un mois entier reste un mois entier, un 29 février devient le 28. « Donnée manquante » si les ventes N-2 ne sont pas importées.
@@ -167,4 +198,4 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
 
 ## 8. Ce que le moteur ne fait pas (encore)
-Remises, avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin.
+Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin.

@@ -20,8 +20,12 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 | companies | Personne morale, SIREN, holding | SIREN 9 chiffres |
 | company_holdings | Participations | 0 < % ≤ 100, pas d'autodétention, paire unique |
 | establishments | Restaurant/brasserie/café/bar | société du même tenant (contrôle applicatif) |
-| sales_import_batches | Lot d'import, empreinte, totaux, auteur | (établissement, SHA-256) unique |
-| sales_entries | Ventes importées | (établissement, hash ligne) unique ; TTC = HT + TVA ; **UPDATE interdit** (trigger) |
+| sales_import_batches | Lot d'import, empreinte, totaux, auteur ; `source` `csv_altair_v1` ou `csv_altair_v2`, `payment_count` (v0.83, défaut 0) | (établissement, SHA-256) unique |
+| sales_entries | Ventes importées. Depuis v0.83 (migration 0064, colonnes ajoutées sans réécrire les lignes) : `format_version` (1 par défaut, 2 pour le v2), `line_ref`, `sold_time` (time), `service`, `product`, `quantity` numeric(12,3), `server_name`, `table_label`, `channel`, `discount_ttc`, `comp_ttc` ; NULL = non fourni | (établissement, hash ligne) unique ; TTC = HT + TVA ; `format_version` ∈ {1,2} ; canal ∈ {sur_place, emporter, livraison, click_collect, autre} ; remise et offert ≥ 0 ; quantité ≠ 0 ; index (établissement, date, ticket) ; **UPDATE interdit** (trigger) |
+| sales_payments | Lignes de paiement d'un ticket (format v2, v0.83) : date, ticket, mode, montant TTC, lot, empreinte ; hors chiffre d'affaires | (établissement, hash) unique ; **UPDATE interdit** (trigger `sales_payments_immutable`) ; supprimées avec l'annulation du lot ou l'établissement |
+| sales_families | Familles de reporting de l'organisation (v0.83) : nom, ordre, archivage | (organisation, lower(nom)) unique |
+| sales_family_rules | Correspondance catégorie ou produit → famille ; clé normalisée (sans accents, casse et espaces repliés) et libellé d'origine | (organisation, type, clé) unique ; type ∈ {category, product} ; supprimées avec la famille |
+| sales_service_periods | Horaires de service par établissement (v0.83) : nom, début, fin « HH:MM » (peut passer minuit) | (établissement, lower(nom)) unique ; format HH:MM, début ≠ fin ; chevauchement refusé par le service ; effacées avec l'établissement |
 | expense_entries | Charges de gestion, suppression logique avec motif | début ≤ fin ; TTC = HT + TVA ; montants/période/catégorie **non modifiables** (trigger) |
 | integration_connections | État des connecteurs (aucun secret) | (org, fournisseur, établissement) unique |
 | audit_log | Journal | **UPDATE/DELETE interdits** (trigger) |

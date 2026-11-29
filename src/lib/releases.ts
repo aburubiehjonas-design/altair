@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.83.0",
+    date: "2026-11-29",
+    title: "Des ventes détaillées : heures, services, produits",
+    highlights: [
+      { text: "Nouveau modèle d'import des ventes (ALTAIR v2) : heure, service, produit, quantité, serveur, table, canal, remises, offerts, numéro de ticket et paiements. L'ancien format reste accepté.", href: "/ventes" },
+      { text: "Le résultat montre le chiffre d'affaires par famille, catégorie, service, heure, canal et serveur, les 20 meilleurs produits, les remises et les offerts.", href: "/finance/resultat" },
+      { text: "Réglez vos familles (cuisine, boissons…) et vos horaires de service dans Ventes › Réglages.", href: "/ventes/reglages" },
+    ],
+  },
+  {
     version: "0.82.0",
     date: "2026-11-29",
     title: "Votre masse salariale estimée",

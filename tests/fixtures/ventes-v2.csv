@@ -1,0 +1,9 @@
+type_ligne;date;heure;reference;ligne;service;canal;serveur;table;categorie;produit;quantite;montant_ttc;taux_tva;montant_ht;remise_ttc;offert_ttc;couverts;mode_paiement
+article;2026-11-02;12:31;T-100;1;Midi;sur place;Julie;12;Cuisine;Plat du jour;2;29,00;10;26,36;0;0;2;
+article;2026-11-02;12:31;T-100;2;Midi;sur place;Julie;12;Boissons;Verre de vin;2;10,00;20;8,33;2,00;0;2;
+article;2026-11-02;12:31;T-100;3;Midi;sur place;Julie;12;Desserts;Café gourmand;1;0,00;10;;0;6,50;;
+paiement;2026-11-02;;T-100;;;;;;;;;30,00;;;;;;CB
+paiement;2026-11-02;;T-100;;;;;;;;;9,00;;;;;;Espèces
+article;2026-11-02;19:05;T-101;1;;à emporter;Marc;;Cuisine;Burger;1;14,50;10;13,18;;;1;CB
+article;2026-11-02;23:40;T-102;1;;livraison;Marc;;Boissons;Bière;3;18,00;20;15,00;;;;CB
+article;2026-11-03;00:20;T-103;1;;sur place;Marc;4;Boissons;Bière;1;6,00;20;5,00;;;1;Espèces

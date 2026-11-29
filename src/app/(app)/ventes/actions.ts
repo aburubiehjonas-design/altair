@@ -9,13 +9,15 @@ import { todayParis } from "@/lib/web/scope";
 
 export type ImportState =
   | { status: "idle" }
-  | { status: "success"; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[]; fileName: string }
+  | { status: "success"; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[]; fileName: string; format: "v1" | "v2"; payments: number }
   | { status: "error"; message: string; errors: ImportIssue[]; warnings: ImportIssue[] };
 
 export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
   const s = await requirePage("sales.import");
   const file = form.get("file");
   const establishmentId = String(form.get("establishmentId") ?? "");
+  const rawFormat = String(form.get("format") ?? "auto");
+  const format = rawFormat === "v1" || rawFormat === "v2" ? rawFormat : "auto";
   if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Sélectionnez un fichier CSV.", errors: [], warnings: [] };
   if (file.size > MAX_IMPORT_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum).", errors: [], warnings: [] };
   if (!/\.(csv|txt)$/i.test(file.name)) return { status: "error", message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).", errors: [], warnings: [] };
@@ -27,10 +29,10 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
     content = new TextDecoder("windows-1252").decode(bytes); // exports Excel français historiques
   }
   try {
-    const r = await importSalesFile(s.ctx, { establishmentId, fileName: file.name, content, today: todayParis() });
+    const r = await importSalesFile(s.ctx, { establishmentId, fileName: file.name, content, today: todayParis(), format });
     if (!r.ok) return { status: "error", message: `Import refusé : ${r.errors.length} erreur(s). Aucune ligne n'a été enregistrée.`, errors: r.errors, warnings: r.warnings };
     revalidatePath("/", "layout");
-    return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name };
+    return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name, format: r.format, payments: r.payments };
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message, errors: [], warnings: [] };
     console.error("[ventes] import", e);

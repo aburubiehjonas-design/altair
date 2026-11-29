@@ -1,27 +1,30 @@
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { parseSalesCsv, type ImportIssue } from "@/lib/imports/sales-csv";
+import type { ImportIssue } from "@/lib/imports/sales-csv";
+import { SALES_SOURCE, parseSalesImport, type SalesFormat, type SalesFormatChoice } from "@/lib/imports/sales-format";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
 export type ImportOutcome =
-  | { ok: true; batchId: string; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[] }
+  | { ok: true; batchId: string; rows: number; totals: { ht: string; ttc: string; vat: string }; warnings: ImportIssue[]; format: SalesFormat; payments: number }
   | { ok: false; errors: ImportIssue[]; warnings: ImportIssue[] };
 
 /**
- * Importe un fichier de ventes. Tout ou rien : une seule erreur bloque l'import
- * complet (transaction). Doublons détectés au niveau fichier (SHA-256) et ligne.
+ * Importe un fichier de ventes (ALTAIR v1 ou v2, détection par les en-têtes ou choix forcé). Tout ou rien : une seule
+ * erreur bloque l'import complet (transaction). Doublons détectés au niveau fichier (SHA-256), ligne (empreinte commune
+ * v1/v2 sans champ enrichi) et ticket (FIN-SALES-002 : dès qu'un lot v2 est en jeu, un même ticket du même jour ne peut
+ * venir que d'un seul lot). Cashpad n'est jamais modifié : ALTAIR n'enregistre qu'une copie.
  */
 export async function importSalesFile(
   ctx: AccessContext,
-  input: { establishmentId: string; fileName: string; content: string; today: string },
+  input: { establishmentId: string; fileName: string; content: string; today: string; format?: SalesFormatChoice },
   dbx: DB = defaultDb,
 ): Promise<ImportOutcome> {
   assertPermission(ctx, "sales.import");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  const parsed = parseSalesCsv(input.content, { today: input.today });
+  const parsed = parseSalesImport(input.content, { today: input.today, format: input.format ?? "auto" });
   if (parsed.errors.length) return { ok: false, errors: parsed.errors.slice(0, 200), warnings: parsed.warnings };
 
   const [dupFile] = await dbx.select({ id: schema.salesImportBatches.id, at: schema.salesImportBatches.createdAt }).from(schema.salesImportBatches)
@@ -39,14 +42,29 @@ export async function importSalesFile(
     const dupLines = parsed.rows.filter((r) => set.has(r.rowHash)).slice(0, 50);
     return { ok: false, errors: dupLines.map((r) => ({ line: r.line, message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate})` })), warnings: parsed.warnings };
   }
+  if (parsed.payments.length) {
+    const P = schema.salesPayments;
+    const ph = parsed.payments.map((p) => p.rowHash);
+    const dupPay: { h: string }[] = [];
+    for (let i = 0; i < ph.length; i += 1000) {
+      dupPay.push(...(await dbx.select({ h: P.rowHash }).from(P).where(and(eq(P.establishmentId, input.establishmentId), inArray(P.rowHash, ph.slice(i, i + 1000))))));
+    }
+    if (dupPay.length) {
+      const set = new Set(dupPay.map((e) => e.h));
+      return { ok: false, errors: parsed.payments.filter((p) => set.has(p.rowHash)).slice(0, 50).map((p) => ({ line: p.line, message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate})` })), warnings: parsed.warnings };
+    }
+  }
+  const ticketDup = await ticketConflicts(ctx.organizationId, input.establishmentId, parsed.format, parsed.rows, dbx);
+  if (ticketDup.length) return { ok: false, errors: ticketDup, warnings: parsed.warnings };
 
   const dates = parsed.rows.map((r) => r.businessDate).sort();
+  const v2 = parsed.format === "v2";
   const batchId = await dbx.transaction(async (tx) => {
     const [batch] = await tx.insert(schema.salesImportBatches).values({
-      organizationId: ctx.organizationId, establishmentId: input.establishmentId, source: "csv_altair_v1",
+      organizationId: ctx.organizationId, establishmentId: input.establishmentId, source: SALES_SOURCE[parsed.format],
       fileName: input.fileName.slice(0, 200), fileSha256: parsed.fileSha256, rowCount: parsed.rows.length,
       totalHt: parsed.totals.ht, totalTtc: parsed.totals.ttc, periodFrom: dates[0]!, periodTo: dates[dates.length - 1]!,
-      status: "completed", importedBy: ctx.userId,
+      status: "completed", importedBy: ctx.userId, paymentCount: parsed.payments.length,
     }).returning({ id: schema.salesImportBatches.id });
     for (let i = 0; i < parsed.rows.length; i += 1000) {
       await tx.insert(schema.salesEntries).values(parsed.rows.slice(i, i + 1000).map((r) => ({
@@ -54,13 +72,57 @@ export async function importSalesFile(
         businessDate: r.businessDate, ticketRef: r.ticketRef, category: r.category, amountHt: r.amountHt, vatRate: r.vatRate,
         vatAmount: r.vatAmount, amountTtc: r.amountTtc, covers: r.covers, paymentMethod: r.paymentMethod,
         dataStatus: "real_unvalidated" as const, rowHash: r.rowHash,
+        formatVersion: v2 ? 2 : 1,
+        ...(v2 ? {
+          lineRef: r.lineRef ?? null, soldTime: r.soldTime ?? null, service: r.service ?? null, product: r.product ?? null, quantity: r.quantity ?? null,
+          serverName: r.serverName ?? null, tableLabel: r.tableLabel ?? null, channel: r.channel ?? null, discountTtc: r.discountTtc ?? null, compTtc: r.compTtc ?? null,
+        } : {}),
+      })));
+    }
+    for (let i = 0; i < parsed.payments.length; i += 1000) {
+      await tx.insert(schema.salesPayments).values(parsed.payments.slice(i, i + 1000).map((p) => ({
+        organizationId: ctx.organizationId, establishmentId: input.establishmentId, batchId: batch!.id,
+        businessDate: p.businessDate, ticketRef: p.ticketRef, method: p.method, amountTtc: p.amountTtc, rowHash: p.rowHash, dataStatus: "real_unvalidated" as const,
       })));
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "sales.import", entityType: "sales_import_batch", entityId: batch!.id,
-      after: { fileName: input.fileName, rows: parsed.rows.length, totals: parsed.totals, sha256: parsed.fileSha256 } });
+      after: { fileName: input.fileName, rows: parsed.rows.length, totals: parsed.totals, sha256: parsed.fileSha256, format: SALES_SOURCE[parsed.format], payments: parsed.payments.length, enrichedColumns: parsed.enrichedColumns } });
     return batch!.id;
   });
-  return { ok: true, batchId, rows: parsed.rows.length, totals: parsed.totals, warnings: parsed.warnings };
+  return { ok: true, batchId, rows: parsed.rows.length, totals: parsed.totals, warnings: parsed.warnings, format: parsed.format, payments: parsed.payments.length };
+}
+
+/**
+ * Doublon par ticket (FIN-SALES-002) : un import v2 est refusé si un ticket (date, référence) existe déjà, quel que soit
+ * le format du lot existant ; un import v1 seulement si ce ticket existe déjà dans un lot v2. Tant qu'aucun lot v2 n'existe,
+ * le comportement du v1 est donc inchangé. Évite de compter deux fois une journée importée en v1 puis en v2 enrichi.
+ */
+async function ticketConflicts(organizationId: string, establishmentId: string, format: SalesFormat, rows: readonly { line: number; businessDate: string; ticketRef: string }[], dbx: DB): Promise<ImportIssue[]> {
+  if (!rows.length) return [];
+  const S = schema.salesEntries, B = schema.salesImportBatches;
+  if (format === "v1") {
+    const [anyV2] = await dbx.select({ id: S.id }).from(S).where(and(eq(S.organizationId, organizationId), eq(S.establishmentId, establishmentId), eq(S.formatVersion, 2))).limit(1);
+    if (!anyV2) return [];
+  }
+  const dates = rows.map((r) => r.businessDate).sort();
+  const existing = await dbx.select({ d: S.businessDate, ref: S.ticketRef, file: B.fileName, at: B.createdAt }).from(S)
+    .innerJoin(B, eq(B.id, S.batchId))
+    .where(and(eq(S.organizationId, organizationId), eq(S.establishmentId, establishmentId), gte(S.businessDate, dates[0]!), lte(S.businessDate, dates[dates.length - 1]!),
+      ...(format === "v1" ? [eq(S.formatVersion, 2)] : [])))
+    .groupBy(S.businessDate, S.ticketRef, B.fileName, B.createdAt);
+  if (!existing.length) return [];
+  const known = new Map(existing.map((e) => [`${e.d}|${e.ref.trim()}`, e]));
+  const out: ImportIssue[] = [];
+  const reported = new Set<string>();
+  for (const r of rows) {
+    const k = `${r.businessDate}|${r.ticketRef.trim()}`;
+    const e = known.get(k);
+    if (!e || reported.has(k)) continue;
+    reported.add(k);
+    out.push({ line: r.line, column: "reference", message: `ticket ${r.ticketRef} du ${r.businessDate.split("-").reverse().join("/")} déjà importé (import « ${e.file} » du ${e.at.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })})` });
+    if (out.length >= 50) break;
+  }
+  return out;
 }
 
 export async function listSales(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
@@ -83,6 +145,19 @@ export async function listImportBatches(ctx: AccessContext, establishmentIds: st
     .orderBy(desc(schema.salesImportBatches.createdAt)).limit(50);
 }
 
+/** Lignes de paiement (format v2) de la période : hors chiffre d'affaires, servent à la répartition par mode de paiement (FIN-SALES-005). */
+export async function listSalePayments(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  const P = schema.salesPayments;
+  return dbx.select().from(P).where(and(
+    eq(P.organizationId, ctx.organizationId),
+    inArray(P.establishmentId, establishmentIds),
+    gte(P.businessDate, period.from),
+    lte(P.businessDate, period.to),
+  ));
+}
+
 export class SalesError extends Error {}
 
 /**
@@ -101,10 +176,11 @@ export async function revertImport(ctx: AccessContext, batchId: string, reason: 
   if (b.status !== "completed") throw new SalesError("Cet import est déjà annulé.");
   return dbx.transaction(async (tx) => {
     const removed = await tx.delete(schema.salesEntries).where(and(eq(schema.salesEntries.batchId, b.id), eq(schema.salesEntries.organizationId, ctx.organizationId))).returning({ id: schema.salesEntries.id });
+    const removedPayments = await tx.delete(schema.salesPayments).where(and(eq(schema.salesPayments.batchId, b.id), eq(schema.salesPayments.organizationId, ctx.organizationId))).returning({ id: schema.salesPayments.id });
     // L'empreinte du fichier est libérée (suffixée) pour permettre de réimporter une version corrigée ou le même fichier.
     await tx.update(B).set({ status: "reverted", revertedAt: now, revertedBy: ctx.userId, fileSha256: `${b.fileSha256}:annule:${now.getTime()}` }).where(eq(B.id, b.id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "sales.revert", entityType: "sales_import_batch", entityId: b.id,
-      before: { fileName: b.fileName, rows: b.rowCount, totalHt: b.totalHt, totalTtc: b.totalTtc, sha256: b.fileSha256, period: [b.periodFrom, b.periodTo] }, after: { removed: removed.length, reason: why.slice(0, 300) } });
+      before: { fileName: b.fileName, rows: b.rowCount, totalHt: b.totalHt, totalTtc: b.totalTtc, sha256: b.fileSha256, period: [b.periodFrom, b.periodTo], source: b.source, payments: b.paymentCount }, after: { removed: removed.length, removedPayments: removedPayments.length, reason: why.slice(0, 300) } });
     return { removed: removed.length };
   });
 }

@@ -8,12 +8,13 @@ import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { Money, formatEUR, DATA_STATUS_LABEL, type Figure, type Period } from "@/lib/finance";
+import { D, Money, formatEUR, DATA_STATUS_LABEL, type Figure, type Period } from "@/lib/finance";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { bankCategoryLabel } from "@/lib/bank/rules";
 import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
 import { xlsxDoc } from "@/lib/reports/xlsx";
+import { SALES_CHANNEL_LABEL, type SalesChannel } from "@/lib/imports/sales-csv-v2";
 import { csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
 import { treasury } from "./bank";
@@ -118,6 +119,7 @@ export async function reportPdf(r: ManagementReport, organization: string) {
 
 export const EXPORTS = [
   { code: "ventes", label: "Ventes (lignes)", permission: "sales.view" },
+  { code: "ventes_paiements", label: "Paiements de tickets (format v2)", permission: "sales.view" },
   { code: "achats", label: "Factures d'achat", permission: "purchases.view" },
   { code: "banque", label: "Opérations bancaires", permission: "bank.view" },
   { code: "devis", label: "Devis", permission: "quotes.view" },
@@ -130,7 +132,7 @@ export async function exportCsv(ctx: AccessContext, code: string, selection: str
 }
 
 /** Colonnes affichées en euros dans le fichier Excel. */
-const MONEY_COLUMNS = ["HT", "TVA", "TTC", "Montant", "Acompte"] as const;
+const MONEY_COLUMNS = ["HT", "TVA", "TTC", "Montant", "Acompte", "Remise TTC", "Offert TTC"] as const;
 
 /** Même export au format Excel (.xlsx) : montants en euros, dates en vraies dates, en-tête figé avec filtres. */
 export async function exportXlsx(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: Uint8Array }> {
@@ -149,10 +151,20 @@ async function exportTable(ctx: AccessContext, code: string, selection: string |
   let head: string[];
   let rows: (string | number | null)[][];
   if (code === "ventes") {
+    const canTeam = hasPermission(ctx.role, "team.view");
     const s = schema.salesEntries;
     const data = await dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, ids), gte(s.businessDate, period.from), lte(s.businessDate, period.to))).orderBy(asc(s.businessDate), asc(s.ticketRef));
-    head = ["Date", "Établissement", "Ticket", "Catégorie", "HT", "Taux TVA", "TVA", "TTC", "Couverts", "Paiement", "Statut"];
-      rows = data.map((r) => [frDate(r.businessDate), est.get(r.establishmentId) ?? "", r.ticketRef, r.category, csvAmount(r.amountHt), `${Money.of(r.vatRate).mul(100).toFixed().replace(".", ",")} %`, csvAmount(r.vatAmount), csvAmount(r.amountTtc), r.covers, r.paymentMethod, DATA_STATUS_LABEL[r.dataStatus]]);
+    // Colonnes du format v2 ajoutées EN FIN de ligne : l'ordre des colonnes historiques ne change pas.
+    head = ["Date", "Établissement", "Ticket", "Catégorie", "HT", "Taux TVA", "TVA", "TTC", "Couverts", "Paiement", "Statut",
+      "Format", "Ligne", "Heure", "Service", "Produit", "Quantité", "Serveur", "Table", "Canal", "Remise TTC", "Offert TTC"];
+      rows = data.map((r) => [frDate(r.businessDate), est.get(r.establishmentId) ?? "", r.ticketRef, r.category, csvAmount(r.amountHt), `${Money.of(r.vatRate).mul(100).toFixed().replace(".", ",")} %`, csvAmount(r.vatAmount), csvAmount(r.amountTtc), r.covers, r.paymentMethod, DATA_STATUS_LABEL[r.dataStatus],
+        `v${r.formatVersion}`, r.lineRef, r.soldTime ? r.soldTime.slice(0, 5) : null, r.service, r.product, r.quantity === null ? null : new D(r.quantity).toFixed().replace(".", ","),
+        canTeam ? r.serverName : r.serverName ? "Non communiqué" : null, r.tableLabel, r.channel ? (SALES_CHANNEL_LABEL[r.channel as SalesChannel] ?? r.channel) : null, r.discountTtc === null ? null : csvAmount(r.discountTtc), r.compTtc === null ? null : csvAmount(r.compTtc)]);
+  } else if (code === "ventes_paiements") {
+    const p = schema.salesPayments;
+    const data = await dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, ids), gte(p.businessDate, period.from), lte(p.businessDate, period.to))).orderBy(asc(p.businessDate), asc(p.ticketRef));
+    head = ["Date", "Établissement", "Ticket", "Mode de paiement", "Montant", "Statut"];
+      rows = data.map((r) => [frDate(r.businessDate), est.get(r.establishmentId) ?? "", r.ticketRef, r.method, csvAmount(r.amountTtc), DATA_STATUS_LABEL[r.dataStatus]]);
   } else if (code === "achats") {
     const p = schema.purchaseInvoices;
     const data = await dbx.select({ p, supplier: schema.suppliers.name }).from(p).innerJoin(schema.suppliers, eq(schema.suppliers.id, p.supplierId))
