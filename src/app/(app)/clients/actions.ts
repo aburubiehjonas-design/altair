@@ -1,4 +1,5 @@
 "use server";
+import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -10,13 +11,13 @@ import type { FormState } from "@/components/ui/action-form";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof CustomerError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof CustomerError || e instanceof TagError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[clients]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
 const input = (f: FormData): CustomerInput => ({
   firstName: str(f, "firstName"), lastName: str(f, "lastName"), phone: str(f, "phone"), email: str(f, "email"), birthday: str(f, "birthday"),
-  vip: str(f, "vip") === "1", allergies: str(f, "allergies"), preferences: str(f, "preferences"), notes: str(f, "notes"),
+  vip: str(f, "vip") === "1", tags: f.has("tags") ? str(f, "tags") : undefined, allergies: str(f, "allergies"), preferences: str(f, "preferences"), notes: str(f, "notes"),
 });
 
 export async function createCustomerAction(_p: FormState, f: FormData): Promise<FormState> {

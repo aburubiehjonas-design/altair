@@ -1129,8 +1129,10 @@ await step("service en direct sur téléphone : client sans réservation, change
   await p.getByText("Allergies : Fruits à coque").waitFor();
   await p.getByText("Table habituelle : 1").waitFor();
   await p.fill("#c-pref", "Table près de la fenêtre, eau plate");
+  await p.fill("#c-tags", "Amateur de vin, Famille");
   await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
   await p.getByText("Fiche enregistrée.").waitFor();
+  await p.locator('[data-tag="amateur de vin"]').waitFor();
   await p.getByRole("checkbox", { name: /Accepte les e-mails/ }).check();
   await p.getByRole("button", { name: "Enregistrer les consentements" }).click();
   await p.getByText(/Ajoutez d'abord l'e-mail du client/).waitFor();
@@ -1149,6 +1151,12 @@ await step("service en direct sur téléphone : client sans réservation, change
   const csv = await p.evaluate(async () => { const r = await fetch("/clients/export"); return { ok: r.ok, type: r.headers.get("content-type"), text: await r.text() }; });
   assert.ok(csv.ok && csv.type?.startsWith("text/csv"), "export CSV");
   assert.match(csv.text, /Lefèvre \(démo\);Claire;06 00 00 00 91/);
+  assert.match(csv.text, /amateur de vin, famille/);
+  // Filtre par étiquette dans la liste.
+  await p.goto(BASE + "/clients");
+  await p.locator("[data-tag-filters]").getByRole("link", { name: /^amateur de vin/ }).click();
+  await p.waitForURL(/tag=amateur/);
+  await p.getByRole("link", { name: /Claire Lefèvre \(démo\)/ }).waitFor();
   await ctx.close();
   const ro = await loginAs("demo.lecture@altair.local");
   await ro.page.waitForURL(BASE + "/");

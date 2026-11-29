@@ -1,4 +1,5 @@
-import { SEGMENTS } from "@/lib/marketing/rules";
+import { SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
+import { segmentTag } from "@/lib/customers/tags";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 type C = { establishmentId: string; title: string; segment: string; subject: string; body: string };
@@ -8,6 +9,10 @@ const EXAMPLE = "Bonjour {prénom},\n\nNotre nouvelle carte d'hiver arrive ce ve
 /** Champs d'une campagne (création et modification). Les nombres de destinataires sont ceux de l'établissement affiché. */
 export function CampaignFields({ c, establishments, counts }: { c?: C; establishments: { id: string; name: string }[]; counts: Record<string, number> | null }) {
   const seg = c?.segment ?? "accord";
+  // Segments « étiquette » : ceux des clients d'accord de l'établissement, plus celui de la campagne (même s'il n'a plus personne).
+  const tagSegs = [...new Set([...Object.keys(counts ?? {}).filter((k) => segmentTag(k) !== null), ...(segmentTag(seg) !== null ? [seg] : [])])];
+  const options = [...SEGMENTS.map((s) => ({ code: s.code as string, label: s.label as string, hint: s.hint as string })),
+    ...tagSegs.map((code) => ({ code, label: segmentLabel(code), hint: "Étiquette posée sur la fiche client." }))];
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -18,7 +23,7 @@ export function CampaignFields({ c, establishments, counts }: { c?: C; establish
       </div>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Destinataires <span className="text-xs font-normal text-muted">(uniquement les clients qui ont donné leur accord e-mail)</span></legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{SEGMENTS.map((s) => (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{options.map((s) => (
           <label key={s.code} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
             <input type="radio" name="segment" value={s.code} defaultChecked={s.code === seg} className="mt-1 h-5 w-5" required />
             <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{s.label}{counts ? <span className="num ml-1 text-muted" data-segment-count={s.code}>· {counts[s.code] ?? 0}</span> : null}</span><span className="block text-xs text-muted">{s.hint}</span></span>

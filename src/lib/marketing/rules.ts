@@ -1,4 +1,5 @@
 /** Règles des campagnes e-mail : segments, personnalisation, limites d'envoi (Gmail). */
+import { segmentTag } from "@/lib/customers/tags";
 
 export const SEGMENTS = [
   { code: "accord", label: "Tous les clients d'accord", hint: "Toutes les fiches avec un accord e-mail." },
@@ -9,7 +10,12 @@ export const SEGMENTS = [
   { code: "anniversaire", label: "Anniversaires à venir", hint: "Anniversaire dans les 30 prochains jours." },
 ] as const;
 export type Segment = (typeof SEGMENTS)[number]["code"];
-export const segmentLabel = (c: string) => SEGMENTS.find((s) => s.code === c)?.label ?? c;
+export const segmentLabel = (c: string) => {
+  const tag = segmentTag(c);
+  return tag !== null ? `Clients avec l'étiquette « ${tag} »` : SEGMENTS.find((s) => s.code === c)?.label ?? c;
+};
+/** Segment connu : un des segments fixes, ou une étiquette de fiche (`tag:…`). */
+export const isSegment = (c: string) => SEGMENTS.some((s) => s.code === c) || /^tag:\S.{0,29}$/u.test(c);
 
 /** Gmail limite un compte ordinaire à environ 500 destinataires par jour : marge gardée pour les autres e-mails d'ALTAIR. */
 export const MAX_PER_CAMPAIGN = 400;
@@ -35,9 +41,11 @@ export function daysToBirthday(birthday: string, today: string): number {
   return d >= 0 ? d : daysBetween(today, at(y + 1));
 }
 
-export interface AudienceStats { vip: boolean; birthday: string | null; visits: number; firstVisit: string | null; lastVisit: string | null }
+export interface AudienceStats { tags?: readonly string[]; vip: boolean; birthday: string | null; visits: number; firstVisit: string | null; lastVisit: string | null }
 
 export function inSegment(segment: string, c: AudienceStats, today: string): boolean {
+  const tag = segmentTag(segment);
+  if (tag !== null) return !!c.tags?.includes(tag);
   switch (segment) {
     case "accord": return true;
     case "vip": return c.vip;

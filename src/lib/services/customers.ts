@@ -10,6 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "./audit";
+import { MAX_TAGS, TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
 
 export class CustomerError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -40,6 +41,12 @@ export const customerSchema = z.object({
   email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
   birthday: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'anniversaire invalide"),
   vip: z.boolean().default(false),
+  /** Étiquettes : texte séparé par des virgules ou liste. */
+  /** Absent : étiquettes inchangées. */
+  tags: z.union([z.string(), z.array(z.string())]).optional().nullable().transform((v, ctx) => {
+    if (v === undefined) return undefined;
+    try { return normalizeTags(v); } catch (e) { ctx.addIssue({ code: "custom", message: (e as TagError).message }); return z.NEVER; }
+  }),
   allergies: optText(500),
   preferences: optText(500),
   notes: optText(1000),
@@ -70,7 +77,7 @@ function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
 }
 
 /** Liste des clients avec leur historique (visites, non-venues, dernière visite). 50 par page. */
-export async function listCustomers(ctx: AccessContext, opts: { q?: string; filter?: CustomerFilter; page?: number; today: string; includeAnonymized?: boolean }, dbx: DB = defaultDb) {
+export async function listCustomers(ctx: AccessContext, opts: { q?: string; filter?: CustomerFilter; tag?: string | null; page?: number; today: string; includeAnonymized?: boolean }, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.view");
   const c = schema.customers;
   const st = statsQuery(ctx, dbx, opts.today);
@@ -81,6 +88,8 @@ export async function listCustomers(ctx: AccessContext, opts: { q?: string; filt
   if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
   if (ctx.establishmentIds !== null) conds.push(sql`${st.bookings} is not null`);
   if (term.length >= 2) conds.push(or(ilike(c.lastName, like), ilike(c.firstName, like), ilike(c.email, like), digits.length >= 2 ? ilike(c.phone, `%${digits}%`) : undefined));
+  const tag = opts.tag ? opts.tag.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR").slice(0, 30) : "";
+  if (tag) conds.push(sql`${tag} = any(${c.tags})`);
   switch (opts.filter) {
     case "vip": conds.push(eq(c.vip, true)); break;
     case "habitues": conds.push(sql`coalesce(${st.visits}, 0) >= 3`); break;
@@ -175,7 +184,7 @@ export async function updateCustomer(ctx: AccessContext, id: string, input: Cust
   if (dup) throw new CustomerError(`Ce téléphone ou cet e-mail est déjà sur la fiche de ${[dup.firstName, dup.lastName].filter(Boolean).join(" ")}.`);
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.customers).set({ ...d, phone, updatedAt: new Date() }).where(eq(schema.customers.id, id)).returning();
-    const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) => (k === "phone" ? phone : d[k]) !== before[k]);
+    const changed = (Object.keys(d) as (keyof typeof d)[]).filter((k) => (k === "tags" ? d.tags !== undefined && d.tags.join("|") !== before.tags.join("|") : (k === "phone" ? phone : d[k]) !== before[k]));
     // Le journal garde quels champs ont changé, pas les données personnelles elles-mêmes.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.update", entityType: "customer", entityId: id, after: { fields: changed } });
     return row!;
@@ -210,7 +219,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   if (before.anonymizedAt) throw new CustomerError("Fiche déjà anonymisée.");
   return dbx.transaction(async (tx) => {
     const label = "Client anonymisé";
-    await tx.update(schema.customers).set({ firstName: null, lastName: label, phone: null, email: null, notes: null, allergies: null, preferences: null, birthday: null, vip: false,
+    await tx.update(schema.customers).set({ firstName: null, lastName: label, phone: null, email: null, notes: null, allergies: null, preferences: null, birthday: null, vip: false, tags: [],
       consentEmail: false, consentSms: false, consentAt: now, consentSource: "effacement", anonymizedAt: now, updatedAt: now }).where(eq(schema.customers.id, id));
     const res = await tx.update(schema.reservations).set({ name: label, phone: null, email: null, request: null, internalNote: null, updatedAt: now })
       .where(and(eq(schema.reservations.customerId, id), eq(schema.reservations.organizationId, ctx.organizationId))).returning({ id: schema.reservations.id });
@@ -279,7 +288,7 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
     await tx.update(schema.customers).set({
       firstName: keep.firstName ?? drop.firstName, phone: keep.phone ?? drop.phone, email: keep.email ?? drop.email, birthday: keep.birthday ?? drop.birthday,
       notes: joinText(keep.notes, drop.notes), allergies: joinText(keep.allergies, drop.allergies), preferences: joinText(keep.preferences, drop.preferences),
-      vip: keep.vip || drop.vip,
+      vip: keep.vip || drop.vip, tags: mergeTags(keep.tags, drop.tags),
       consentEmail: consent.consentEmail && !!(keep.email ?? drop.email), consentSms: consent.consentSms && !!(keep.phone ?? drop.phone),
       consentAt: consent.consentAt, consentSource: consent.consentSource, updatedAt: now,
     }).where(eq(schema.customers.id, keepId));
@@ -288,3 +297,17 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
     return moved;
   });
 }
+
+/** Étiquettes utilisées dans l'organisation, avec le nombre de fiches (les plus fréquentes d'abord), pour les filtres et les suggestions. */
+export async function customerTags(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ tag: string; count: number }[]> {
+  assertPermission(ctx, "customers.view");
+  const c = schema.customers;
+  const scope = ctx.establishmentIds === null ? undefined
+    : ctx.establishmentIds.length ? sql`exists (select 1 from ${schema.reservations} r where r.customer_id = ${c.id} and r.establishment_id in (${sql.join(ctx.establishmentIds.map((id) => sql`${id}::uuid`), sql`, `)}))` : sql`false`;
+  const rows = await dbx.select({ tag: sql<string>`t.tag`, count: sql<number>`count(*)::int` })
+    .from(sql`${c} cross join lateral unnest(${c.tags}) as t(tag)`)
+    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), scope))
+    .groupBy(sql`t.tag`).orderBy(sql`count(*) desc`, sql`t.tag`).limit(60);
+  return rows;
+}
+export { MAX_TAGS };

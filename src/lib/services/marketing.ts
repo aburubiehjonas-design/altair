@@ -8,11 +8,12 @@ import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { MAX_MARKETING_PER_DAY, MAX_PER_CAMPAIGN, RESULT_DAYS, SEGMENTS, campaignText, inSegment, personalize } from "@/lib/marketing/rules";
+import { MAX_MARKETING_PER_DAY, MAX_PER_CAMPAIGN, RESULT_DAYS, SEGMENTS, campaignText, inSegment, isSegment, personalize } from "@/lib/marketing/rules";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { hashToken } from "./auth";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+import { tagSegment } from "@/lib/customers/tags";
 
 export class CampaignError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -20,7 +21,7 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 export const campaignSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(2, "Nom de la campagne obligatoire").max(120),
-  segment: z.enum(SEGMENTS.map((s) => s.code) as [string, ...string[]], { message: "Choisissez les destinataires" }),
+  segment: z.string().trim().refine(isSegment, "Choisissez les destinataires"),
   subject: z.string().trim().min(3, "Objet obligatoire").max(150),
   body: z.string().trim().min(10, "Message trop court").max(5000, "Message trop long (5 000 caractères au plus)"),
 });
@@ -37,7 +38,7 @@ async function audience(ctx: AccessContext, establishmentId: string, segment: st
   }).from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), sql`${r.customerId} is not null`)).groupBy(r.customerId).as("st");
   // Une fiche sans aucune réservation (saisie à la main) n'est visible que d'une personne qui a accès à tous les établissements.
   const anywhere = sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id})`;
-  const rows = await dbx.select({ id: c.id, email: c.email, firstName: c.firstName, vip: c.vip, birthday: c.birthday, visits: st.visits, firstVisit: st.firstVisit, lastVisit: st.lastVisit })
+  const rows = await dbx.select({ id: c.id, email: c.email, firstName: c.firstName, vip: c.vip, tags: c.tags, birthday: c.birthday, visits: st.visits, firstVisit: st.firstVisit, lastVisit: st.lastVisit })
     .from(c).leftJoin(st, eq(st.customerId, c.id))
     .where(and(eq(c.organizationId, ctx.organizationId), eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`, isNull(c.anonymizedAt),
       ctx.establishmentIds === null ? sql`(${st.customerId} is not null or not ${anywhere})` : sql`${st.customerId} is not null`));
@@ -51,7 +52,12 @@ export async function segmentCounts(ctx: AccessContext, establishmentId: string,
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const all = await audience(ctx, establishmentId, "accord", today, dbx);
-  return Object.fromEntries(SEGMENTS.map((s) => [s.code, all.filter((x) => inSegment(s.code, x, today)).length])) as Record<string, number>;
+  const counts: Record<string, number> = Object.fromEntries(SEGMENTS.map((s) => [s.code, all.filter((x) => inSegment(s.code, x, today)).length]));
+  // Étiquettes portées par au moins un client d'accord : un segment chacune (les plus fréquentes d'abord, 20 au plus).
+  const tags = new Map<string, number>();
+  for (const x of all) for (const t of x.tags) tags.set(t, (tags.get(t) ?? 0) + 1);
+  for (const [t, n] of [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20)) counts[tagSegment(t)] = n;
+  return counts;
 }
 
 async function load(ctx: AccessContext, id: string, dbx: DB) {

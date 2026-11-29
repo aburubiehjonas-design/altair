@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, Star } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CONSENT_SOURCES, CustomerError, consentSourceLabel, getCustomer, possibleDuplicates } from "@/lib/services/customers";
+import { CONSENT_SOURCES, CustomerError, consentSourceLabel, customerTags, getCustomer, possibleDuplicates } from "@/lib/services/customers";
 import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -28,7 +28,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const c = g.customer, st = g.stats;
   const canManage = hasPermission(s.ctx.role, "customers.manage") && !c.anonymizedAt;
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
-  const dups = canManage ? await possibleDuplicates(s.ctx, c.id) : [];
+  const [dups, known] = canManage ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx)]) : [[], []];
   const tiles: [string, string][] = [
     ["Visites", String(st.visits)], ["Couverts servis", String(st.covers)], ["Non venues", String(st.noShows)], ["Annulations", String(st.cancelled)],
     ["Première visite", st.firstVisit ? fmt(st.firstVisit) : "—"], ["Dernière visite", st.lastVisit ? fmt(st.lastVisit) : "—"],
@@ -38,6 +38,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       <PageHeader eyebrow="ALTAIR Clientèle" title={name}
         description={<span className="flex flex-wrap items-center gap-2">
           {c.vip && <Badge tone="accent"><Star className="mr-0.5 inline h-3 w-3" aria-hidden />VIP</Badge>}
+          {c.tags.map((t) => <Link key={t} href={`/clients?tag=${encodeURIComponent(t)}`} data-tag={t}><Badge tone="neutral">{t}</Badge></Link>)}
           {c.anonymizedAt && <Badge tone="neutral">Anonymisée le {fmtDateTime(c.anonymizedAt)}</Badge>}
           {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
         </span>}
@@ -59,7 +60,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             <CardTitle hint={st.favouriteTable ? `Table habituelle : ${st.favouriteTable}` : undefined}>Fiche</CardTitle>
             {canManage ? (
               <ActionForm action={updateCustomerAction} hidden={{ id: c.id }} submit="Enregistrer la fiche" buttonClass={`${btn} w-full bg-accent text-white sm:w-auto`}>
-                <CustomerFields c={c} />
+                <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
               </ActionForm>
             ) : (
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
