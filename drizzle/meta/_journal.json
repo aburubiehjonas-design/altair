@@ -302,6 +302,13 @@
       "when": 1795946538186,
       "tag": "0042_cleaning_due",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795947062555,
+      "tag": "0043_equipment_price",
+      "breakpoints": true
     }
   ]
 }

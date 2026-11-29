@@ -52,7 +52,7 @@ export async function cancelInterventionAction(_p: FormState, f: FormData): Prom
 export async function saveDetailsAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.manage", async (ctx) => {
     await saveEquipmentDetails(ctx, str(f, "id"), { brand: str(f, "brand"), model: str(f, "model"), serialNumber: str(f, "serialNumber"), installedOn: str(f, "installedOn"), warrantyUntil: str(f, "warrantyUntil"),
-      servicePartner: str(f, "servicePartner"), servicePhone: str(f, "servicePhone"), serviceEveryMonths: str(f, "serviceEveryMonths") });
+      servicePartner: str(f, "servicePartner"), servicePhone: str(f, "servicePhone"), serviceEveryMonths: str(f, "serviceEveryMonths"), purchasePriceHt: str(f, "purchasePriceHt") });
     return "Fiche enregistrée.";
   });
 }

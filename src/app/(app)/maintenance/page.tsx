@@ -50,7 +50,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             {!reg.length ? <EmptyState title="Aucun équipement" action={canManage ? <Link href={`/haccp/equipements${q}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>Les équipements se créent dans HACCP › Équipements (frigos, four, lave-vaisselle, hotte…).</EmptyState> : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Équipement</th><th>Type</th><th>Pannes</th><th>Dernier entretien</th><th>Prochain entretien</th><th>Garantie</th></tr></thead>
+                  <thead><tr><th>Équipement</th><th>Type</th><th>Pannes</th><th>Dernier entretien</th><th>Prochain entretien</th><th>Garantie</th><th className="text-right">Coût 12 mois HT</th></tr></thead>
                   <tbody>{reg.map((r) => (
                     <tr key={r.equipment.id}>
                       <td><Link href={`/maintenance/equipements/${r.equipment.id}`} className="font-medium hover:text-accent">{r.equipment.name}</Link>{r.equipment.location && <p className="text-[11px] text-muted">{r.equipment.location}</p>}</td>
@@ -59,6 +59,8 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                       <td className="num">{fr(r.lastServiceOn)}</td>
                       <td>{r.nextDue ? <><span className="num">{fr(r.nextDue)}</span> {r.due === "overdue" ? <Badge tone="danger">en retard</Badge> : r.due === "soon" ? <Badge tone="warning">bientôt</Badge> : null}</> : <span className="text-xs text-muted">Non planifié</span>}</td>
                       <td className="text-xs">{r.equipment.warrantyUntil ? (r.underWarranty ? `jusqu'au ${fr(r.equipment.warrantyUntil)}` : "terminée") : "—"}</td>
+                      <td className="num text-right whitespace-nowrap" data-cost={r.equipment.name}>{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : <span className="text-xs text-muted">—</span>}
+                        {r.verdict?.replace && <><br /><Badge tone="warning">à remplacer ?</Badge></>}</td>
                     </tr>
                   ))}</tbody>
                 </table>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, describeTaskRule, isLate, isoWeekday, serviceDue, taskOccursOn } from "@/lib/ops/rules";
+import { addMonths, describeTaskRule, isLate, isoWeekday, repairVerdict, serviceDue, taskOccursOn } from "@/lib/ops/rules";
 
 const rule = (o: Partial<Parameters<typeof taskOccursOn>[0]>) => ({ frequency: "daily", weekdays: null, monthDay: null, onceDate: null, startsOn: "2026-11-01", ...o });
 
@@ -34,5 +34,16 @@ describe("maintenance", () => {
     expect(serviceDue("2026-11-30", "2026-12-01")).toBe("overdue");
     expect(serviceDue("2026-12-31", "2026-12-01")).toBe("soon");
     expect(serviceDue("2027-03-01", "2026-12-01")).toBe("ok");
+  });
+});
+
+describe("réparer ou remplacer", () => {
+  it("part du prix d'achat en Decimal, seuil à 50 %, donnée manquante sinon", () => {
+    expect(repairVerdict(null, "1000")).toBeNull();
+    expect(repairVerdict("300", null)).toBeNull();
+    expect(repairVerdict("300", "0")).toBeNull();
+    expect(repairVerdict("499.99", "1000.00")).toEqual({ ratioPct: 50, replace: false });
+    expect(repairVerdict("500", "1000")).toEqual({ ratioPct: 50, replace: true });
+    expect(repairVerdict("0.10", "0.30")).toEqual({ ratioPct: 33, replace: false });
   });
 });

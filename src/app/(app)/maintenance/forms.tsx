@@ -99,7 +99,7 @@ export function InterventionForm({ equipment, kinds, issueId, today, defaultKind
   );
 }
 
-export type DetailsInitial = { id: string; brand: string; model: string; serialNumber: string; installedOn: string; warrantyUntil: string; servicePartner: string; servicePhone: string; serviceEveryMonths: string };
+export type DetailsInitial = { id: string; brand: string; model: string; serialNumber: string; installedOn: string; warrantyUntil: string; servicePartner: string; servicePhone: string; serviceEveryMonths: string; purchasePriceHt: string };
 export function DetailsForm({ initial }: { initial: DetailsInitial }) {
   const [s, action, pending] = useActionState(saveDetailsAction, idle);
   const f = (name: keyof DetailsInitial, label: string, extra: Record<string, unknown> = {}) => (
@@ -112,6 +112,7 @@ export function DetailsForm({ initial }: { initial: DetailsInitial }) {
         {f("brand", "Marque")}{f("model", "Modèle")}{f("serialNumber", "N° de série")}{f("installedOn", "Mise en service", { type: "date" })}
         {f("warrantyUntil", "Garantie jusqu'au", { type: "date" })}{f("serviceEveryMonths", "Entretien tous les (mois)", { type: "number", min: 1, max: 60 })}
         {f("servicePartner", "Société d'entretien")}{f("servicePhone", "Téléphone", { type: "tel" })}
+        {f("purchasePriceHt", "Prix d'achat HT (€)", { inputMode: "decimal", placeholder: "ex. 2 400" })}
       </div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la fiche"}</Button>
       <Msg s={s} />

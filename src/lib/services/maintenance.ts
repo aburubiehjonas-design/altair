@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError as MaintenanceError } from "@/lib/haccp/errors";
-import { INTERVENTION_KINDS, ISSUE_SEVERITIES, ISSUE_STATUSES, addMonths, serviceDue, type InterventionKind, type IssueSeverity, type IssueStatus } from "@/lib/ops/rules";
+import { INTERVENTION_KINDS, ISSUE_SEVERITIES, ISSUE_STATUSES, addMonths, repairVerdict, serviceDue, type InterventionKind, type IssueSeverity, type IssueStatus } from "@/lib/ops/rules";
 import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "./employee-space";
 import { writeAudit } from "./audit";
@@ -19,6 +19,7 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
 const optDate = z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const MAX_PHOTO = 5 * 1024 * 1024;
 
 async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
@@ -28,6 +29,14 @@ async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
   await requireEstablishment(ctx, e.establishmentId, dbx);
   return e;
 }
+
+/** Montant HT facultatif saisi à la française (« 180,50 ») : chaîne Decimal à 2 décimales, jamais de flottant. */
+const cost = z.string().optional().nullable().transform((v, c) => {
+  const s = (v ?? "").replace(/[\s €]/g, "").replace(",", ".");
+  if (!s) return null;
+  try { const d = toDecimal(s, "Coût"); if (d.isNegative()) throw new Error(); return d.toDecimalPlaces(2).toFixed(2); }
+  catch { c.addIssue({ code: "custom", message: "Coût invalide (ex. 180,50)" }); return z.NEVER; }
+});
 
 /* ──────────────── Fiche équipement ──────────────── */
 
@@ -40,6 +49,7 @@ export const detailsSchema = z.object({
     if (!Number.isInteger(n) || n < 1 || n > 60) { c.addIssue({ code: "custom", message: "Entretien : tous les 1 à 60 mois" }); return z.NEVER; }
     return n;
   }),
+  purchasePriceHt: cost,
 });
 
 export async function saveEquipmentDetails(ctx: AccessContext, id: string, input: z.input<typeof detailsSchema>, dbx: DB = defaultDb) {
@@ -64,22 +74,32 @@ export async function equipmentRegister(ctx: AccessContext, establishmentId: str
   if (!eqs.length) return [];
   const ids = eqs.map((e) => e.id);
   const i = schema.maintenanceInterventions, p = schema.maintenanceIssues;
-  const [last, open] = await Promise.all([
+  const from = minusDays(today, 364);
+  const [last, open, spent] = await Promise.all([
     dbx.select({ equipmentId: i.equipmentId, lastOn: sql<string | null>`max(${i.performedOn})::text`,
       nextDue: sql<string | null>`(array_agg(${i.nextDueOn}::text ORDER BY ${i.performedOn} DESC, ${i.createdAt} DESC) FILTER (WHERE ${i.nextDueOn} IS NOT NULL))[1]` })
       .from(i).where(and(inArray(i.equipmentId, ids), isNull(i.cancelledAt))).groupBy(i.equipmentId),
     dbx.select({ equipmentId: p.equipmentId, n: sql<number>`count(*)::int`, blocking: sql<number>`count(*) filter (where ${p.severity} = 'bloquant')::int` })
       .from(p).where(and(inArray(p.equipmentId, ids), sql`${p.status} <> 'resolu'`)).groupBy(p.equipmentId),
+    dbx.select({ equipmentId: i.equipmentId, total: sql<string | null>`sum(${i.costHt})::text`, priced: sql<number>`count(${i.costHt})::int`, count: sql<number>`count(*)::int`,
+      repairs: sql<number>`count(*) filter (where ${i.kind} = 'curative')::int` })
+      .from(i).where(and(inArray(i.equipmentId, ids), isNull(i.cancelledAt), sql`${i.performedOn} BETWEEN ${from}::date AND ${today}::date`)).groupBy(i.equipmentId),
   ]);
-  const L = new Map(last.map((x) => [x.equipmentId, x])), O = new Map(open.map((x) => [x.equipmentId, x]));
+  const L = new Map(last.map((x) => [x.equipmentId, x])), O = new Map(open.map((x) => [x.equipmentId, x])), S = new Map(spent.map((x) => [x.equipmentId, x]));
   return eqs.map((e) => {
     const l = L.get(e.id);
     // Échéance : celle de la dernière intervention, sinon dernière intervention (ou mise en service) + périodicité.
     const base = l?.lastOn ?? e.installedOn;
     const nextDue = l?.nextDue ?? (e.serviceEveryMonths && base ? addMonths(base, e.serviceEveryMonths) : null);
     return { equipment: e, lastServiceOn: l?.lastOn ?? null, nextDue, due: serviceDue(nextDue, today), openIssues: Number(O.get(e.id)?.n ?? 0), blockingIssues: Number(O.get(e.id)?.blocking ?? 0),
-      underWarranty: !!e.warrantyUntil && e.warrantyUntil >= today };
+      underWarranty: !!e.warrantyUntil && e.warrantyUntil >= today, ...costSummary(S.get(e.id), e.purchasePriceHt) };
   });
+}
+
+/** Coût des 12 derniers mois d'un équipement et avis « à remplacer ? » (règle pure repairVerdict). */
+function costSummary(sp: { total: string | null; priced: number; count: number; repairs: number } | undefined, purchasePriceHt: string | null) {
+  const cost12Ht = sp?.total ?? null;
+  return { cost12Ht, interventions12: Number(sp?.count ?? 0), priced12: Number(sp?.priced ?? 0), repairs12: Number(sp?.repairs ?? 0), verdict: repairVerdict(cost12Ht, purchasePriceHt) };
 }
 
 /** Fiche d'un équipement avec son état de maintenance. */
@@ -177,12 +197,6 @@ export async function setIssueStatus(ctx: AccessContext, input: { id: string; st
 
 /* ──────────────── Interventions ──────────────── */
 
-const cost = z.string().optional().nullable().transform((v, c) => {
-  const s = (v ?? "").replace(/[\s €]/g, "").replace(",", ".");
-  if (!s) return null;
-  try { const d = toDecimal(s, "Coût"); if (d.isNegative()) throw new Error(); return d.toDecimalPlaces(2).toFixed(2); }
-  catch { c.addIssue({ code: "custom", message: "Coût invalide (ex. 180,50)" }); return z.NEVER; }
-});
 
 export const interventionSchema = z.object({
   equipmentId: z.string().uuid("Choisissez l'équipement"),

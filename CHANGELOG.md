@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.53.0] — 29/11/2026 — Coût de maintenance par équipement
+### Ajouté
+- **Coût sur 12 mois par équipement** : colonne « Coût 12 mois HT » dans le registre `/maintenance` et carte « Coût sur 12 mois » sur la fiche (coût HT, nombre d'interventions, réparations de pannes, interventions sans coût). Somme Decimal des interventions non annulées.
+- **Prix d'achat HT** (facultatif) dans la fiche équipement ; quand les réparations de l'année atteignent 50 % du prix d'achat, ALTAIR suggère de comparer avec un appareil neuf (« à remplacer ? », indicatif). Sans prix d'achat : « Donnée manquante ».
+- Migration `0043_equipment_price` : colonne `equipment.purchase_price_ht`.
+### Tests
+- Unitaires (`repairVerdict`) et intégration (coût 12 mois, prix invalide refusé, avis de remplacement).
+
 ## [0.52.0] — 29/11/2026 — Heure limite du plan de nettoyage
 ### Ajouté
 - **« À faire avant »** (facultatif) sur chaque poste du plan de nettoyage (`/haccp/nettoyage/plan`, à la création ou directement sur un poste existant) : passé l'heure (Paris), le jour où le poste est à faire, il est marqué « En retard » sur l'écran du cuisinier et une alerte importante remplace l'alerte « à faire » ; reprise par les automatisations HACCP.

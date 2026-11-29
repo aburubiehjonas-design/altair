@@ -1,0 +1,2 @@
+ALTER TABLE "equipment" ADD COLUMN "purchase_price_ht" numeric(12, 2);--> statement-breakpoint
+ALTER TABLE "equipment" ADD CONSTRAINT "equipment_price_ck" CHECK ("equipment"."purchase_price_ht" IS NULL OR "equipment"."purchase_price_ht" >= 0);
