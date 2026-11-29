@@ -114,3 +114,9 @@ export function feedbackStatusMail(o: { firstName: string; number: number; title
     text: `Bonjour ${o.firstName},\n\n${o.delivered ? `Bonne nouvelle : l'idée « ${o.title} », que vous avez proposée ou soutenue, est disponible dans ALTAIR.` : `L'idée « ${o.title} », que vous avez proposée ou soutenue, passe au statut : ${o.status}.`}${o.note ? `\n\nLe mot de la direction : « ${o.note} »` : ""}\n\nVoir l'idée : ${o.link}\n\nMerci de faire avancer ALTAIR.${sign(o.sender)}`,
   };
 }
+
+/** En-têtes de désabonnement d'une campagne : lien en un clic (POST, RFC 8058) et, à défaut, réponse par e-mail à la boîte d'envoi. */
+export const listHeaders = (url: string, address: string) => ({
+  "List-Unsubscribe": `<${url}>, <mailto:${address}?subject=${encodeURIComponent("Désabonnement")}>`,
+  "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+});

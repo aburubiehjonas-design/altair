@@ -1,0 +1,1 @@
+ALTER TABLE "email_outbox" ADD COLUMN "list_unsubscribe" text;

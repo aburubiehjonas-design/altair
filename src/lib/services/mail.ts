@@ -13,6 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "./audit";
+import { listHeaders } from "@/lib/mail/messages";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class MailError extends Error {}
@@ -108,7 +109,7 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
   });
 }
 
-export interface OutgoingMail { kind: string; to: string; subject: string; text: string; signatureRequestId?: string | null }
+export interface OutgoingMail { kind: string; to: string; subject: string; text: string; signatureRequestId?: string | null; /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null }
 
 /**
  * Met un e-mail en file, dans la transaction de l'action qui le provoque. Sans boîte active : rien (renvoie false).
@@ -119,7 +120,7 @@ export async function enqueueMail(dbx: DB | Tx, organizationId: string, mail: Ou
   if (!active) return false;
   const to = mail.to.trim().toLowerCase();
   if (!z.string().email().safeParse(to).success) return false;
-  await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null });
+  await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null });
   return true;
 }
 
@@ -159,6 +160,7 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb)
       try {
         await t.sendMail({
           from: { name: cfg.senderName, address: cfg.address }, replyTo: cfg.address, to: m.toEmail, subject: m.subject, text: m.text,
+          headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, cfg.address) : undefined,
           attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }] : undefined,
         });
         // Un code de signature ne reste pas lisible en base une fois envoyé.

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.48.0] — 29/11/2026 — Désabonnement en un clic dans les campagnes
+### Ajouté
+- **En-têtes `List-Unsubscribe` et `List-Unsubscribe-Post`** (RFC 8058) sur chaque e-mail de campagne : Gmail, Apple Mail ou Outlook affichent leur bouton « Se désabonner », qui retire l'accord e-mail de la fiche client comme le lien du message. Repli par réponse à la boîte d'envoi. Meilleure délivrabilité (exigence de Gmail pour les envois en nombre).
+- Route publique `/api/desabonnement` : POST = désabonnement en un clic (réponse identique que le jeton soit valide ou non) ; GET = renvoi vers la page de désabonnement habituelle.
+- Migration `0041_list_unsubscribe` : colonne `email_outbox.list_unsubscribe` (seulement pour les campagnes, adresse https).
+### Tests
+- Unitaire (en-têtes) ; intégration (adresse enregistrée pour l'envoi réel et pas pour l'essai, POST et GET, jeton inconnu).
+
 ## [0.47.0] — 29/11/2026 — Automatisations sur événements
 ### Ajouté
 - **Trois déclencheurs « événement »** dans `/automatisations` : réservation du jour ou du lendemain annulée (urgente si c'est pour aujourd'hui : la table se libère), nouvelle réservation de groupe (8 couverts ou plus), devis accepté par un client (en ligne ou à la main).

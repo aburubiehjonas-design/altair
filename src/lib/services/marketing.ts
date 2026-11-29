@@ -170,7 +170,8 @@ export async function sendCampaign(ctx: AccessContext, id: string, today: string
       const token = randomBytes(24).toString("base64url");
       await tx.insert(cr).values({ organizationId: ctx.organizationId, campaignId: id, customerId: p.id, email: p.email, unsubscribeTokenHash: hashToken(token) });
       await enqueueMail(tx, ctx.organizationId, { kind: "campagne", to: p.email, subject: personalize(c.subject, p.firstName),
-        text: campaignText(c.body, p.firstName, { establishment: est?.name ?? "", unsubscribe: `${cfg.appUrl}/desabonnement#jeton=${token}` }) }, cfg);
+        text: campaignText(c.body, p.firstName, { establishment: est?.name ?? "", unsubscribe: `${cfg.appUrl}/desabonnement#jeton=${token}` }),
+        listUnsubscribe: `${cfg.appUrl}/api/desabonnement?jeton=${encodeURIComponent(token)}` }, cfg);
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.send", entityType: "campaign", entityId: id, after: { recipients: list.length, segment: c.segment } });
   });
