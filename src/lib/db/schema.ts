@@ -2022,3 +2022,52 @@ export const investmentScenarios = pgTable("investment_scenarios", {
   check("investment_scenarios_rate_ck", sql`${t.loanRatePct} >= 0 AND ${t.loanRatePct} <= 20`),
   check("investment_scenarios_amounts_ck", sql`${t.price} >= 0 AND ${t.fees} >= 0 AND ${t.works} >= 0 AND ${t.workingCapital} >= 0 AND ${t.equity} >= 0 AND ${t.ownerPay} >= 0 AND ${t.maintenanceCapex} >= 0`),
 ]);
+
+/* ───────── Automatisations (SI une situation ALORS prévenir) ───────── */
+
+export const automationRules = pgTable("automation_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** null = tous les établissements accessibles à chaque destinataire. */
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  trigger: text("trigger").notNull(),
+  minSeverity: text("min_severity").notNull().default("warning"),
+  /** Destinataires (membres de l'organisation) ; chacun ne reçoit que ce qu'il a le droit de voir. */
+  recipientIds: jsonb("recipient_ids").$type<string[]>().notNull().default([]),
+  byEmail: boolean("by_email").notNull().default(false),
+  enabled: boolean("enabled").notNull().default(true),
+  lastTriggeredAt: timestamp("last_triggered_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("automation_rules_org_idx").on(t.organizationId, t.enabled),
+  check("automation_rules_severity_ck", sql`${t.minSeverity} IN ('warning', 'danger')`),
+]);
+
+/** Journal des déclenchements : une situation n'est signalée qu'une fois par jour, par règle et par personne. */
+export const automationRuns = pgTable("automation_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleId: uuid("rule_id").notNull().references(() => automationRules.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  itemKey: text("item_key").notNull(),
+  title: text("title").notNull(),
+  href: text("href"),
+  emailed: boolean("emailed").notNull().default(false),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("automation_runs_once_uq").on(t.ruleId, t.userId, t.day, t.itemKey),
+  index("automation_runs_org_idx").on(t.organizationId, t.createdAt),
+]);
+
+/** Arrêt d'urgence : tant qu'il est actif, aucune règle ne tourne. */
+export const automationSettings = pgTable("automation_settings", {
+  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
+  paused: boolean("paused").notNull().default(false),
+  pausedReason: text("paused_reason"),
+  pausedBy: uuid("paused_by").references(() => users.id),
+  pausedAt: timestamp("paused_at", { withTimezone: true }),
+});

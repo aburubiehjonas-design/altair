@@ -695,7 +695,13 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
   await p.goto(BASE + "/haccp/tracabilite"); await pick();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
+  // Le champ photo n'a d'effet qu'une fois la page hydratée : on attend qu'elle soit au repos, et on réessaie une fois.
+  await p.waitForLoadState("networkidle");
   await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
+  if (!(await p.getByText(/Photo prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+    await p.setInputFiles("#tr-photo", []);
+    await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
+  }
   await p.getByText(/Photo prête/).waitFor();
   await p.click("button:has-text('Utilisé en production')");
   await p.fill("#tr-p", "Lardons fumés (e2e)");
@@ -1227,6 +1233,39 @@ await step("investissements sur téléphone : simulation de rachat calculée en 
   await g.page.goto(BASE + "/investissements");
   assert.equal(await g.page.getByText(/Rachat d'un bistrot voisin/).count(), 0, "gérant : pas d'accès aux simulations");
   await g.ctx.close();
+});
+
+await step("automatisations sur téléphone : règle créée, aperçu, arrêt d'urgence puis reprise ; lecture seule refusée", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/automatisations");
+  await p.getByText(/Ruptures et produits sous le minimum \(démo\)/).first().waitFor();
+  await p.fill("#new-name", "Relances E2E");
+  await p.selectOption("#new-trigger", "relance");
+  await p.getByRole("button", { name: "Créer la règle" }).click();
+  await p.getByText(/Règle créée/).waitFor();
+  const card = p.locator("[data-rule='Relances E2E']");
+  await card.waitFor();
+  await card.getByRole("button", { name: "Voir ce qu'elle signalerait" }).click();
+  await card.getByText(/Anniversaire 40 ans \(démo\)/).waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "56-automatisations");
+  p.once("dialog", (d) => d.accept());
+  await p.fill("#stop-reason", "Test de l'arrêt d'urgence");
+  await p.getByRole("button", { name: "Tout arrêter maintenant" }).click();
+  await p.getByText(/Arrêt d'urgence actif : aucune automatisation ne tourne/).waitFor();
+  await p.getByRole("button", { name: "Relancer les automatisations" }).click();
+  await p.getByRole("button", { name: "Tout arrêter maintenant" }).waitFor();
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/automatisations");
+  assert.equal(await ro.page.getByText(/Ruptures et produits sous le minimum/).count(), 0, "lecture seule : pas d'accès aux automatisations");
+  await ro.ctx.close();
 });
 
 await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {

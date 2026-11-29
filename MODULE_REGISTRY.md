@@ -24,7 +24,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | HACCP | 20 | 5 | Partiel | Équipements, relevés de température, contrôles à réception, tableau de bord (v0.20.0), nettoyage, check-lists, huiles (v0.21.0), traçabilité, températures produit, dossier PDF (v0.22.0) |
 | Tâches | 21 | 5 | Partiel | Tâches récurrentes, heure limite, cochées sur téléphone, retards en alerte (v0.23.0) |
 | Maintenance | 22 | 5 | Partiel | Registre des équipements, pannes avec photo, interventions et coûts, échéances (v0.23.0) |
-| Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | Partiel (v0.36.0) | Envoi Gmail (v0.19.0), devis avec accord en ligne (v0.29.0), documents et échéances (v0.30.0), demandes commerciales avec relances et devis liés (v0.36.0) ; automatisations à venir |
+| Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | Partiel (v0.38.0) | Envoi Gmail (v0.19.0), devis avec accord en ligne (v0.29.0), documents et échéances (v0.30.0), demandes commerciales avec relances et devis liés (v0.36.0), automatisations SI/ALORS avec arrêt d'urgence (v0.38.0) |
 | Plan de salle | 27 | 7 | Partiel (v0.26.0) | Éditeur de salles et de tables, état en direct |
 | Réservations | 27 | 7 | Partiel (v0.26.0) | Agenda, créneaux, tables, e-mails, service en direct |
 | Clientèle (+ Voice) | 28–29 | 7 | Partiel (v0.26.0) | Fiches clients, consentements, export, RGPD ; téléphonie non commencée |
