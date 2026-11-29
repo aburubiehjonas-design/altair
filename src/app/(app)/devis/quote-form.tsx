@@ -23,7 +23,7 @@ const PRESETS: Line[] = [
   { label: "Privatisation de la salle", description: "", quantity: "1", unitPriceTtc: "", vatRate: "20" },
 ];
 
-export function QuoteForm({ id, initial, establishments }: { id: string | null; initial: QuoteFormValue; establishments: { id: string; name: string }[] }) {
+export function QuoteForm({ id, initial, establishments, leadId }: { id: string | null; initial: QuoteFormValue; establishments: { id: string; name: string }[]; leadId?: string | null }) {
   const [v, setV] = useState(initial);
   const [state, action, pending] = useActionState(saveQuoteAction, IDLE);
   const set = <K extends keyof QuoteFormValue>(k: K, x: QuoteFormValue[K]) => setV((o) => ({ ...o, [k]: x }));
@@ -41,6 +41,7 @@ export function QuoteForm({ id, initial, establishments }: { id: string | null; 
     <form action={action} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
       {id && <input type="hidden" name="id" value={id} />}
+      {!id && leadId && <input type="hidden" name="leadId" value={leadId} />}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <h2 className="mb-3 font-semibold">Événement</h2>

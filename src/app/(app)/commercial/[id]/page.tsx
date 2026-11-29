@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FilePlus2 } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Money, formatEUR } from "@/lib/finance";
+import { eventKindLabel, quoteStatusLabel } from "@/lib/quotes/rules";
+import { ACTIVITY_KINDS, LEAD_STAGES, LOST_REASONS, activityLabel, lostReasonLabel, sourceLabel, stageLabel } from "@/lib/commercial/rules";
+import { LeadError, getLead } from "@/lib/services/commercial";
+import { listEstablishments } from "@/lib/services/structure";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { STATUS_TONE, frDay } from "../../devis/ui";
+import { activityAction, attachQuoteAction, stageAction, updateLeadAction } from "../actions";
+import { LeadFields, STAGE_TONE, area } from "../ui";
+
+export const metadata: Metadata = { title: "Demande commerciale" };
+const eur = (v: string) => formatEUR(Money.of(v));
+const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+
+export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("quotes.view");
+  const { id } = await params;
+  const today = todayParis();
+  const g = await getLead(s.ctx, id, today).catch((e) => { if (e instanceof LeadError) notFound(); throw e; });
+  const l = g.lead;
+  const manage = hasPermission(s.ctx.role, "quotes.manage");
+  const closed = l.stage === "gagne" || l.stage === "perdu";
+  const ests = manage ? (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name })) : [];
+  const hid = { id: l.id };
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Commercial" title={l.title}
+        description={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
+        actions={manage && !closed ? <Link href={`/devis/nouveau?lead=${l.id}&e=${l.establishmentId}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
+        <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · clôturée le ${stamp(l.closedAt)}` : ""}</span>
+      </div>
+      {l.stage === "perdu" && <div className="mb-4"><Alert tone="info" title={`Perdue : ${lostReasonLabel(l.lostReason)}.`} /></div>}
+      {!closed && l.nextActionOn && (
+        <div className="mb-4"><Alert tone={g.overdue ? "danger" : l.nextActionOn === today ? "warning" : "info"} title={`${g.overdue ? "Relance en retard" : "Prochaine relance"} : ${frDay(l.nextActionOn)}${l.nextAction ? ` · ${l.nextAction}` : ""}`} /></div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardTitle hint="Le devis accepté fait passer la demande en « Gagné » automatiquement.">Devis</CardTitle>
+            {g.quotes.length === 0 ? <p className="text-sm text-muted">Aucun devis pour cette demande.</p> : (
+              <ul className="divide-y divide-border">{g.quotes.map((q) => (
+                <li key={q.id}><Link href={`/devis/${q.id}`} className="flex flex-wrap items-center gap-3 py-2 hover:underline">
+                  <span className="min-w-0 flex-1 truncate text-sm">{q.number} · {q.title}</span>
+                  <span className="num text-sm font-semibold">{eur(q.totalTtc)}</span>
+                  <Badge tone={STATUS_TONE[q.status] ?? "neutral"}>{quoteStatusLabel(q.status, false)}</Badge>
+                </Link></li>
+              ))}</ul>
+            )}
+            {manage && !closed && g.attachable.length > 0 && (
+              <ActionForm action={attachQuoteAction} hidden={hid} submit="Rattacher" buttonClass={small} className="mt-4 flex flex-wrap items-end gap-2 space-y-0">
+                <div className="min-w-0 flex-1"><Label htmlFor="att-q">Rattacher un devis existant</Label>
+                  <Select id="att-q" name="quoteId" required defaultValue=""><option value="" disabled>Choisir un devis…</option>{g.attachable.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.clientName} · {q.title}</option>)}</Select></div>
+              </ActionForm>
+            )}
+          </Card>
+
+          <Card>
+            <CardTitle>Historique</CardTitle>
+            {manage && (
+              <ActionForm action={activityAction} hidden={hid} reset submit="Ajouter" buttonClass={small} className="mb-5 rounded-xl border border-border p-3">
+                <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+                  <div><Label htmlFor="act-kind">Type</Label>
+                    <Select id="act-kind" name="kind" defaultValue="appel">{ACTIVITY_KINDS.filter((k) => k.code !== "etape" && k.code !== "devis").map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
+                  <div><Label htmlFor="act-text" required>Compte rendu</Label><textarea id="act-text" name="text" required className={area} placeholder="Ex. Appelée : elle compare avec un autre lieu, réponse vendredi." /></div>
+                  {!closed && <>
+                    <div><Label htmlFor="act-next">Prochaine relance</Label><Input id="act-next" name="nextActionOn" type="date" /></div>
+                    <div><Label htmlFor="act-next-what">À faire</Label><Input id="act-next-what" name="nextAction" placeholder="Ex. Rappeler pour la réponse" /></div>
+                  </>}
+                </div>
+              </ActionForm>
+            )}
+            <ol className="space-y-3">{g.activities.map((a) => (
+              <li key={a.id} className="text-sm">
+                <p className="text-xs text-muted">{stamp(a.createdAt)} · {activityLabel(a.kind)}{a.by ? ` · ${a.by}` : ""}</p>
+                <p className="whitespace-pre-line">{a.text}</p>
+              </li>
+            ))}</ol>
+          </Card>
+        </div>
+
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardTitle>Contact</CardTitle>
+            <dl className="space-y-1 text-sm">
+              <div><dt className="inline text-muted">Nom : </dt><dd className="inline">{l.contactName}</dd></div>
+              {l.company && <div><dt className="inline text-muted">Société : </dt><dd className="inline">{l.company}</dd></div>}
+              <div><dt className="inline text-muted">E-mail : </dt><dd className="inline">{l.email ? <a href={`mailto:${l.email}`} className="text-accent hover:underline">{l.email}</a> : "Non renseigné"}</dd></div>
+              <div><dt className="inline text-muted">Téléphone : </dt><dd className="inline">{l.phone ? <a href={`tel:${l.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">{l.phone}</a> : "Non renseigné"}</dd></div>
+              <div><dt className="inline text-muted">Budget annoncé : </dt><dd className="inline num">{l.budgetTtc ? `${eur(l.budgetTtc)} TTC (indication du client)` : "Non renseigné"}</dd></div>
+            </dl>
+            {l.notes && <p className="mt-3 whitespace-pre-line border-t border-border pt-3 text-sm">{l.notes}</p>}
+          </Card>
+
+          {manage && (
+            <Card>
+              <CardTitle hint="Chaque changement est noté dans l'historique.">Étape</CardTitle>
+              <div className="flex flex-wrap gap-2">
+                {LEAD_STAGES.filter((x) => x.code !== l.stage && x.code !== "perdu").map((x) => (
+                  <ActionForm key={x.code} action={stageAction} hidden={{ ...hid, stage: x.code }} submit={x.label} buttonClass={small} className="space-y-0" />
+                ))}
+              </div>
+              {l.stage !== "perdu" && (
+                <ActionForm action={stageAction} hidden={{ ...hid, stage: "perdu" }} submit="Marquer perdue" buttonClass={small} className="mt-4 border-t border-border pt-4">
+                  <div><Label htmlFor="lost-r" required>Raison</Label>
+                    <Select id="lost-r" name="lostReason" required defaultValue=""><option value="" disabled>Choisir…</option>{LOST_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>
+                  <div><Label htmlFor="lost-n">Précision</Label><Input id="lost-n" name="note" placeholder="Facultatif" /></div>
+                </ActionForm>
+              )}
+            </Card>
+          )}
+
+          {manage && (
+            <Card>
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">Modifier la demande</summary>
+                <ActionForm action={updateLeadAction} hidden={hid} submit="Enregistrer" buttonClass={small} className="mt-4">
+                  <LeadFields establishments={ests} v={l} narrow />
+                </ActionForm>
+              </details>
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

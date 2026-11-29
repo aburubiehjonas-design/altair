@@ -16,6 +16,7 @@ import { DEFAULT_TERMS, EVENT_KINDS, canMove, computeQuote, isExpired, nextQuote
 import { quoteAnsweredMail, quoteMail } from "@/lib/mail/messages";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { hashToken } from "./auth";
+import { onQuoteEvent } from "./commercial";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 
@@ -221,6 +222,7 @@ export async function sendQuote(ctx: AccessContext, id: string, appUrl: string, 
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "quote.send", entityType: "quote", entityId: id, after: { emailed } });
   });
+  if (q.status === "brouillon") await onQuoteEvent(dbx, ctx.organizationId, id, "sent", ctx.userId);
   return { link, emailed };
 }
 
@@ -240,6 +242,7 @@ export async function setQuoteStatus(ctx: AccessContext, id: string, to: QuoteSt
     await tx.update(schema.quotes).set(patch).where(eq(schema.quotes.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "quote.status", entityType: "quote", entityId: id, before: { status: q.status }, after: { status: to, name, reason: patch.refusedReason ?? null } });
   });
+  if (to === "accepte" || to === "refuse") await onQuoteEvent(dbx, ctx.organizationId, id, to === "accepte" ? "accepted" : "refused", ctx.userId);
 }
 
 export async function setDepositReceived(ctx: AccessContext, id: string, on: string | null, dbx: DB = defaultDb) {
@@ -315,5 +318,6 @@ export async function answerQuote(token: string, input: z.input<typeof answerSch
       ...quoteAnsweredMail({ number: q.number, title: q.title, client: v.accept ? v.name : q.clientName, accepted: v.accept, note: v.note || null, link: `${appUrl}/devis/${q.id}`, sender: cfg.senderName }) }, cfg);
     await writeAudit(tx, { organizationId: q.organizationId, userId: null, action: v.accept ? "quote.accept_online" : "quote.refuse_online", entityType: "quote", entityId: q.id, ip: meta.ip, after: { name: v.accept ? v.name : null } });
   });
+  await onQuoteEvent(dbx, q.organizationId, q.id, v.accept ? "accepted" : "refused", null);
   return { organizationId: q.organizationId, accepted: v.accept };
 }

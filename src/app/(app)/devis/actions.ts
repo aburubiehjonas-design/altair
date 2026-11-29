@@ -9,6 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { QuoteError, createQuote, duplicateQuote, linkReservation, sendQuote, setDepositReceived, setQuoteStatus, updateQuote, type QuoteInput } from "@/lib/services/quotes";
 import type { QuoteStatus } from "@/lib/quotes/rules";
+import { attachQuote } from "@/lib/services/commercial";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -32,9 +33,15 @@ export async function saveQuoteAction(_p: FormState, f: FormData): Promise<FormS
   try {
     const input = JSON.parse(str(f, "payload")) as QuoteInput;
     if (id) { await updateQuote(s.ctx, id, input); target = id; }
-    else target = (await createQuote(s.ctx, input, todayParis())).id;
+    else {
+      target = (await createQuote(s.ctx, input, todayParis())).id;
+      // Devis créé depuis une demande commerciale : rattaché à la demande.
+      const leadId = str(f, "leadId");
+      if (leadId) await attachQuote(s.ctx, leadId, target).catch((e) => console.error("[devis] rattachement à la demande", e));
+    }
   } catch (e) { return fail(e); }
   refresh();
+  revalidatePath("/commercial", "layout");
   redirect(`/devis/${target}`);
 }
 

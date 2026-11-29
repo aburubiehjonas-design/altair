@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.36.0] — 29/11/2026 — Commercial
+### Ajouté
+- **Demandes commerciales** (`/commercial`, droits des devis : `quotes.view` en lecture, `quotes.manage` pour agir) : groupes, privatisations, séminaires, mariages, traiteur ; objet, date, convives, budget annoncé, contact, origine, notes.
+- **Étapes** : Nouvelle demande, Contacté, Devis envoyé, En discussion, Gagné, Perdu (raison obligatoire : prix, date, capacité, sans réponse, autre lieu, annulé, autre) ; chaque changement est noté dans l'historique.
+- **Historique et relances** : appel, e-mail, rendez-vous ou note ; prochaine relance datée avec ce qu'il faut faire ; relances en retard en rouge, filtre « À relancer » ; un premier appel fait passer la demande en « Contacté ».
+- **Devis depuis la demande** : « Créer le devis » préremplit objet, type, date, convives et contact ; ou rattachement d'un devis existant du même établissement. Un devis lié envoyé fait passer la demande en « Devis envoyé », accepté en « Gagné », refusé en « En discussion » (jamais de retour en arrière ni de « Perdu » automatique). Lien vers la demande depuis le devis.
+- **Indicateurs** : demandes en cours, devis en attente (TTC), budgets annoncés à part et marqués comme estimation, signé sur 12 mois (devis acceptés), taux de transformation (« Donnée manquante » sans demande clôturée).
+- Migration `0033_commercial` : tables `leads` et `lead_activities`, colonne `quotes.lead_id`. Démo : deux demandes fictives, dont une liée au devis de démonstration et une relance en retard.
+### Tests
+- Règles (relances, avancement par le devis, indicateurs sans flottant) ; intégration (création, droits, cloisonnement, relance, devis envoyé puis accepté, perte avec raison, journal) ; e2e sur téléphone (demande, appel, devis créé depuis la demande, lecture seule).
+
 ## [0.35.0] — 29/11/2026 — Boîte à idées
 ### Ajouté
 - **« Une idée ? Un souci ? »** dans l'en-tête de chaque écran (`/idees/nouvelle?depuis=<page>`) : idée, problème ou question, titre, détails, partie d'ALTAIR (déduite de la page), capture facultative (image réduite dans le navigateur, 5 Mo au plus) ; page, rôle, version et navigateur joints automatiquement ; doublons probables proposés pendant la saisie (mots communs sans accents ni mots vides).
