@@ -15,6 +15,7 @@ import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken } from "./auth";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { INVITE_DAYS } from "./employee-space";
+import { RESET_ADMIN_HOURS, createResetToken } from "./password-reset";
 
 export class MemberError extends Error {}
 
@@ -146,6 +147,18 @@ export async function resendInvite(ctx: AccessContext, membershipId: string, dbx
   return dbx.transaction(async (tx) => {
     const r = await newInvite(tx as unknown as DB, ctx, { id: m.m.userId, email: m.email, displayName: m.displayName });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.reinvite", entityType: "membership", entityId: membershipId, after: { emailed: r.emailed } });
+    return r;
+  });
+}
+
+/** Lien de nouveau mot de passe (24 h, une utilisation) pour un membre qui a oublié le sien : à lui transmettre directement. */
+export async function memberResetLink(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "members.manage");
+  const m = await loadMember(ctx, membershipId, dbx);
+  if (!m.lastLoginAt) throw new MemberError("Cette personne ne s'est jamais connectée : envoyez-lui plutôt un nouveau lien d'invitation.");
+  return dbx.transaction(async (tx) => {
+    const r = await createResetToken(tx as unknown as DB, ctx.organizationId, m.m.userId, ctx.userId, RESET_ADMIN_HOURS * 3_600_000);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.reset_link", entityType: "membership", entityId: membershipId });
     return r;
   });
 }

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, inviteMember, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, updateMember } from "@/lib/services/members";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -56,4 +56,12 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   try { await removeMember(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/administration");
   return { status: "success", message: "Accès retiré." };
+}
+
+export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try {
+    const r = await memberResetLink(s.ctx, str(f, "id"));
+    return { status: "success", message: "Lien créé. Transmettez-le directement à la personne (SMS, de vive voix) :", link: `${await origin()}/reinitialiser#jeton=${r.token}`, linkLabel: "Lien de nouveau mot de passe (valable 24 heures, une seule utilisation) :" };
+  } catch (e) { return fail(e); }
 }

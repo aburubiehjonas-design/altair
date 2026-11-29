@@ -2,7 +2,7 @@ import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
-import { inviteMemberAction, removeMemberAction, resendInviteAction, updateMemberAction } from "./member-actions";
+import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
 
 type Est = { id: string; name: string };
 type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean };
@@ -44,7 +44,8 @@ export function MembersCard({ members, ests, isOwner }: { members: Member[]; est
                   <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} />
                 </ActionForm>
                 <div className="flex flex-wrap gap-3 border-t border-border pt-3">
-                  {!m.lastLoginAt && <ActionForm action={resendInviteAction} hidden={{ id: m.id }} submit="Nouveau lien d'invitation" buttonClass={small} />}
+                  {!m.lastLoginAt ? <ActionForm action={resendInviteAction} hidden={{ id: m.id }} submit="Nouveau lien d'invitation" buttonClass={small} />
+                    : <ActionForm action={resetLinkAction} hidden={{ id: m.id }} submit="Lien de nouveau mot de passe" buttonClass={small} />}
                   <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Retirer l'accès" buttonClass={`${small} text-danger`} confirm={`Retirer l'accès de ${m.name} ? Son historique est conservé.`} />
                 </div>
               </div>

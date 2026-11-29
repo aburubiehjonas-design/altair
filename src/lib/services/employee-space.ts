@@ -436,7 +436,7 @@ export async function acceptInvite(token: string, password: string, meta: { ip: 
   const policy = validatePasswordPolicy(password);
   if (policy) throw new SpaceError(policy);
   const [inv] = await dbx.select().from(schema.accountInvites).where(eq(schema.accountInvites.tokenHash, hashToken(token))).limit(1);
-  if (!inv || inv.usedAt || inv.expiresAt < new Date()) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
+  if (!inv || inv.purpose !== "invite" || inv.usedAt || inv.expiresAt < new Date()) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, inv.userId));
   if (!u || u.disabledAt || u.lastLoginAt) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   const passwordHash = await hashPassword(password);
@@ -454,6 +454,6 @@ export async function inviteInfo(token: string, dbx: DB = defaultDb) {
     .from(schema.accountInvites).innerJoin(schema.users, eq(schema.users.id, schema.accountInvites.userId))
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.accountInvites.organizationId))
     .where(eq(schema.accountInvites.tokenHash, hashToken(token))).limit(1);
-  if (!inv || inv.inv.usedAt || inv.inv.expiresAt < new Date() || inv.lastLoginAt) return null;
+  if (!inv || inv.inv.purpose !== "invite" || inv.inv.usedAt || inv.inv.expiresAt < new Date() || inv.lastLoginAt) return null;
   return { name: inv.name, email: inv.email, organization: inv.org };
 }

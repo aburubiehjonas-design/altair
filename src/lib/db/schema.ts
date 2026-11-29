@@ -807,8 +807,11 @@ export const accountInvites = pgTable("account_invites", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
+  /** invite : premier mot de passe (compte jamais utilisé) ; reset : nouveau mot de passe (oublié, ou lien donné par l'administrateur). */
+  purpose: text("purpose").notNull().default("invite"),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("account_invites_token_uq").on(t.tokenHash), index("account_invites_user_idx").on(t.userId)]);
+}, (t) => [uniqueIndex("account_invites_token_uq").on(t.tokenHash), index("account_invites_user_idx").on(t.userId),
+  check("account_invites_purpose_ck", sql`${t.purpose} IN ('invite', 'reset')`)]);
 
 /** Demande d'absence faite par un salarié depuis son espace ; acceptée, elle pose l'absence au planning. */
 export const absenceRequests = pgTable("absence_requests", {
