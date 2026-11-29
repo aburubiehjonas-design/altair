@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.34.0",
+    date: "2026-11-29",
+    title: "Pointeuse",
+    highlights: [
+      { text: "Posez une tablette dans le restaurant : chacun touche son nom, choisit Arrivée, Pause ou Départ, et tape son code personnel.", href: "/pointeuse/borne" },
+      { text: "Vous voyez en direct qui est là, les retards, les départs oubliés et l'écart avec le planning, puis les heures de la semaine.", href: "/pointeuse" },
+      { text: "Sans réseau, la tablette garde les pointages et les envoie au retour ; vous les validez d'un clic. Un oubli se corrige avec un motif, tout reste tracé." },
+      { text: "Un bouton reporte les heures pointées dans le planning, pour le calcul des heures réelles et du coût de l'équipe." },
+      { text: "Les codes se créent dans « Codes PIN » : personne ne peut les relire, on peut seulement les remplacer.", href: "/pointeuse/codes" },
+    ],
+  },
+  {
     version: "0.33.0",
     date: "2026-11-28",
     title: "Assistant",

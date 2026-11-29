@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.34.0] — 29/11/2026 — Pointeuse
+### Ajouté
+- **Borne de pointage** (`/pointeuse/borne`, permission `clock.kiosk` : direction, gérant, chef, compte Cuisine) : écran tactile partagé, nom du salarié puis Arrivée, Début de pause, Fin de pause ou Départ, code PIN personnel ; heure posée par le serveur ; enchaînement imposé ; double appui refusé ; plein écran.
+- **Hors ligne** : sans réseau, la borne garde le pointage sur la tablette (sans code, rien de secret n'est stocké) et l'envoie au retour du réseau ; il arrive « à valider » et ne compte qu'après validation du responsable ; plus de 24 h ou dans le futur : refusé.
+- **Codes PIN** (`/pointeuse/codes`, `clock.manage`) : 4 à 6 chiffres, codes trop simples refusés, haché argon2id, jamais relisible ni journalisé ; blocage 5 minutes après 5 erreurs.
+- **Présences du jour** (`/pointeuse`, `clock.view` : direction, gérant, comptable, chef) : état de chacun, pointages, heures pointées (pauses déduites), écart avec le planning, retards et départs anticipés (tolérance 5 min), départ non pointé, présence hors planning ; journée de service jusqu'à 5 h du matin.
+- **Corrections** : pointage oublié saisi avec motif, annulation avec motif (le pointage reste visible), validation des pointages hors ligne ; tout est journalisé.
+- **Report dans le planning** : valide les shifts de la journée avec les heures pointées quand la journée est complète ; les autres sont listés pour être faits à la main.
+- **Semaine** (`/pointeuse/semaine`) : heures pointées et prévues par salarié et par jour, totaux.
+- Migration `0031_clock` : tables `clock_pins` et `clock_events`. Démo : trois codes fictifs et des pointages de la veille.
+### Tests
+- Règles (journée de service, codes, périodes, pauses, coupure, service de nuit, écarts) ; intégration (code, borne, blocage, hors ligne sans doublon, corrections, report dans le planning, cloisonnement) ; e2e sur téléphone avec le compte Cuisine.
+
 ## [0.33.0] — 28/11/2026 — IA, étape 1 : assistant
 ### Ajouté
 - **Assistant** (`/intelligence`) : conversations en français ; réponses appuyées sur quatre outils en lecture seule qui reprennent les moteurs d'ALTAIR avec les droits de la personne (rapport de gestion d'une période, alertes, réservations du jour, devis) ; sources affichées sous chaque réponse ; historique par personne, suppression.

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, Boxes, CalendarDays, ClipboardList, LayoutDashboard, ListChecks, Menu, MessageSquare, Thermometer, Truck, UserRound, Users, Wrench } from "lucide-react";
+import { ShieldCheck, Boxes, CalendarDays, ClipboardList, LayoutDashboard, ListChecks, Menu, MessageSquare, Thermometer, Timer, Truck, UserRound, Users, Wrench } from "lucide-react";
 
 /** Barre d'onglets en bas de l'écran sur téléphone : les écrans du quotidien à portée de pouce. */
 const TABS = [
@@ -21,13 +21,13 @@ const STAFF_TABS = [
   { href: "/moi/profil", label: "Profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") || p.startsWith("/profil") },
 ];
 
-/** Compte « Cuisine » : uniquement l'HACCP, les tâches et les pannes. */
+/** Compte « Cuisine » : l'HACCP, les tâches, les pannes et la borne de pointage (le compte reste dans l'en-tête). */
 const KITCHEN_TABS = [
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") && !p.startsWith("/haccp/releves") },
   { href: "/haccp/releves", label: "Relevés", icon: Thermometer, match: (p: string) => p.startsWith("/haccp/releves") },
   { href: "/taches", label: "Tâches", icon: ListChecks, match: (p: string) => p.startsWith("/taches") },
   { href: "/maintenance/panne", label: "Panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
-  { href: "/profil", label: "Compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") },
+  { href: "/pointeuse/borne", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/pointeuse") },
 ];
 
 export function TabBar({ limited = false, haccpOnly = false, unread = 0 }: { limited?: boolean; haccpOnly?: boolean; unread?: number }) {

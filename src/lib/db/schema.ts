@@ -1824,3 +1824,43 @@ export const aiMessages = pgTable("ai_messages", {
   index("ai_messages_org_idx").on(t.organizationId, t.createdAt),
   check("ai_messages_role_ck", sql`${t.role} IN ('user', 'assistant')`),
 ]);
+
+/** Pointeuse : code PIN personnel du salarié (haché argon2id), verrouillage après plusieurs erreurs. */
+export const clockPins = pgTable("clock_pins", {
+  employeeId: uuid("employee_id").primaryKey().references(() => employees.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  pinHash: text("pin_hash").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Pointages : heure posée par le serveur (borne en ligne), par la tablette (hors ligne, à valider) ou saisie par un responsable avec motif.
+ * Un pointage ne se supprime pas : il s'annule avec un motif et reste visible.
+ */
+export const clockEvents = pgTable("clock_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+  /** Journée de service (avant 5 h : la veille). */
+  day: date("day").notNull(),
+  source: text("source").notNull(),
+  status: text("status").notNull().default("ok"),
+  reason: text("reason"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  reviewedBy: uuid("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("clock_events_est_day_idx").on(t.establishmentId, t.day),
+  index("clock_events_emp_day_idx").on(t.employeeId, t.day, t.at),
+  check("clock_events_kind_ck", sql`${t.kind} IN ('in', 'break_start', 'break_end', 'out')`),
+  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne')`),
+  check("clock_events_status_ck", sql`${t.status} IN ('ok', 'a_valider', 'annule')`),
+]);

@@ -1,0 +1,82 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PlanningError } from "@/lib/services/planning";
+import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskRoster, punch, punchOffline, removePin, setPin } from "@/lib/services/clock";
+import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+type Perm = "clock.kiosk" | "clock.manage";
+
+function errorMessage(e: unknown, tag: string): string {
+  if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
+  if (e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError) return e.message;
+  console.error(`[pointeuse:${tag}]`, e);
+  return "Erreur technique : rien n'a été enregistré.";
+}
+
+async function run(perm: Perm, tag: string, fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
+  const s = await requirePage(perm);
+  let message: string;
+  try { message = await fn(s.ctx); } catch (e) { return { status: "error", message: errorMessage(e, tag) }; }
+  revalidatePath("/pointeuse", "layout");
+  revalidatePath("/planning");
+  return { status: "success", message };
+}
+
+export async function setPinAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "pin", async (ctx) => { await setPin(ctx, str(f, "employeeId"), str(f, "pin")); return "Code enregistré. Communiquez-le au salarié de vive voix : il n'est plus visible."; });
+}
+export async function removePinAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "pin", async (ctx) => { await removePin(ctx, str(f, "employeeId")); return "Code supprimé : ce salarié ne peut plus pointer."; });
+}
+export async function manualEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "manual", async (ctx) => {
+    const r = await addManualEvent(ctx, { employeeId: str(f, "employeeId"), kind: str(f, "kind") as ClockKind, day: str(f, "day"), time: str(f, "time"), reason: str(f, "reason") });
+    return `${CLOCK_KIND_LABEL[r.kind as ClockKind]} ajoutée.`;
+  });
+}
+export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "cancel", async (ctx) => { await cancelEvent(ctx, str(f, "id"), str(f, "reason")); return "Pointage annulé (reste visible avec le motif)."; });
+}
+export async function approveEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "approve", async (ctx) => { await approveEvent(ctx, str(f, "id")); return "Pointage validé."; });
+}
+export async function applyPlanningAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "apply", async (ctx) => {
+    const r = await applyToPlanning(ctx, str(f, "establishmentId"), str(f, "day"));
+    const head = r.applied ? `${r.applied} shift(s) validé(s) avec les heures pointées.` : "Aucun shift reporté.";
+    return r.skipped.length ? `${head} À valider à la main : ${r.skipped.slice(0, 5).join(" ; ")}${r.skipped.length > 5 ? "…" : ""}` : head;
+  });
+}
+
+/* Borne : réponses structurées pour l'écran tactile. */
+export type KioskResult = { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
+
+export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; pin: string }): Promise<KioskResult> {
+  const s = await requirePage("clock.kiosk");
+  try {
+    const r = await punch(s.ctx, input);
+    revalidatePath("/pointeuse");
+    return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };
+  } catch (e) { return { ok: false, message: errorMessage(e, "borne") }; }
+}
+
+export async function kioskOfflineAction(items: { establishmentId: string; employeeId: string; kind: ClockKind; at: string }[]): Promise<{ sent: number; rejected: string[] }> {
+  const s = await requirePage("clock.kiosk");
+  let sent = 0;
+  const rejected: string[] = [];
+  for (const it of items.slice(0, 200)) {
+    try { await punchOffline(s.ctx, it); sent++; } catch (e) { rejected.push(errorMessage(e, "hors_ligne")); }
+  }
+  if (sent) revalidatePath("/pointeuse");
+  return { sent, rejected };
+}
+
+export async function kioskRosterAction(establishmentId: string) {
+  const s = await requirePage("clock.kiosk");
+  return kioskRoster(s.ctx, establishmentId);
+}

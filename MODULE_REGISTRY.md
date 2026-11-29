@@ -20,7 +20,7 @@ Statuts : **Partiel** = fondation utilisable ; **Non commencé** = page d'inform
 | Fournisseurs | 14 | 3 | Partiel | Fiches, délais de paiement, archivage, historique des pièces. À venir : catalogues, contrats |
 | Stocks | 15 | 3 | Partiel | Produits, stock en continu, seuils et alertes, pertes, export, inventaires figés, consommation réelle. Réceptions intégrées au stock. À venir : DLC, stock théorique par les ventes |
 | Menus | 16 | 3 | Partiel | Fiches techniques, coût par portion, food cost, coefficient, marge. À venir : sous-recettes, allergènes structurés, menu engineering |
-| RH, Planning, Pointeuse | 17–19 | 4 | Non commencé | |
+| RH, Planning, Pointeuse | 17–19 | 4 | Partiel (v0.34.0) | Salariés, contrats, documents, planning, heures réelles ; pointeuse sur borne avec code PIN, hors ligne, présences, écarts, report dans le planning (v0.34.0) ; badge/QR plus tard |
 | HACCP | 20 | 5 | Partiel | Équipements, relevés de température, contrôles à réception, tableau de bord (v0.20.0), nettoyage, check-lists, huiles (v0.21.0), traçabilité, températures produit, dossier PDF (v0.22.0) |
 | Tâches | 21 | 5 | Partiel | Tâches récurrentes, heure limite, cochées sur téléphone, retards en alerte (v0.23.0) |
 | Maintenance | 22 | 5 | Partiel | Registre des équipements, pannes avec photo, interventions et coûts, échéances (v0.23.0) |

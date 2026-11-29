@@ -23,7 +23,7 @@ const PERSONAL = [
   { href: "/maintenance/panne", label: "Signaler une panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
   { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
 ];
-/** Compte « Cuisine » : uniquement l'HACCP, les tâches et les pannes. */
+/** Compte « Cuisine » : l'HACCP, les tâches, les pannes et la borne de pointage. */
 const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne"];
 const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
@@ -37,7 +37,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
         <div className="mt-4">
           <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">Mon espace</p>
           <ul>
-            {(haccpOnly ? [...PERSONAL.filter((x) => HACCP_ONLY.includes(x.href)), { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") }]
+            {(haccpOnly ? [...PERSONAL.filter((x) => HACCP_ONLY.includes(x.href)), { href: "/pointeuse/borne", label: "Pointeuse", icon: Timer, match: (p: string) => p.startsWith("/pointeuse") }, { href: "/profil", label: "Mon compte", icon: UserRound, match: (p: string) => p.startsWith("/profil") }]
               : PERSONAL.filter((x) => limited || !LIMITED_ONLY.includes(x.href))).map((x) => {
               const active = x.match(activePath);
               return (
