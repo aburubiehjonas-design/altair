@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  ReservationError, addException, assignTables, availability, seatWalkIn, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveService, sendConfirmation,
+  ReservationError, addException, assignTables, availability, seatWalkIn, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveReminderSettings, saveService, sendConfirmation,
   setReservationStatus, updateReservation, type ReservationInput,
 } from "@/lib/services/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -135,4 +135,11 @@ export async function liveStatusAction(id: string, status: ReservationStatus): P
   revalidatePath("/reservations", "layout");
   const verb: Record<string, string> = { arrivee: "installé(e)", terminee: "parti(e) : table libérée", no_show: "non venu(e) : table libérée" };
   return { ok: true, message: `${r.reservation.name} ${verb[status] ?? "mis à jour"}.` };
+}
+
+export async function reminderSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try { await saveReminderSettings(s.ctx, { establishmentId: str(f, "establishmentId"), reminderEmail: str(f, "reminderEmail") === "1", reminderHour: str(f, "reminderHour") }); } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: str(f, "reminderEmail") === "1" ? "Rappel de la veille activé." : "Rappel de la veille désactivé." };
 }

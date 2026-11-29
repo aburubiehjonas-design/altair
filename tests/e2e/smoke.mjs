@@ -944,6 +944,12 @@ await step("réservations : horaires, fermeture exceptionnelle et lecture seule"
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByText("Exception ajoutée.").waitFor();
   await page.getByText(/Privatisation E2E/).waitFor();
+  // Rappel la veille (en démonstration, aucun e-mail ne part réellement).
+  const rem = page.locator("[data-reminder]");
+  await rem.getByRole("checkbox", { name: /Envoyer le rappel par e-mail la veille/ }).check();
+  await page.selectOption("#rm-hour", "11");
+  await rem.getByRole("button", { name: "Enregistrer le rappel" }).click();
+  await rem.getByText("Rappel de la veille activé.").waitFor();
   await ctx.close();
   const ro = await loginAs("demo.lecture@altair.local");
   await ro.page.waitForURL(BASE + "/");
@@ -951,6 +957,8 @@ await step("réservations : horaires, fermeture exceptionnelle et lecture seule"
   await ro.page.getByText("Lefèvre (démo)").waitFor();
   assert.equal(await ro.page.getByRole("link", { name: "Nouvelle réservation" }).count(), 0);
   assert.equal(await ro.page.getByRole("button", { name: /^Arrivée/ }).count(), 0);
+  await ro.page.goto(BASE + "/reservations/horaires");
+  await ro.page.locator("[data-reminder]").getByText("Activé, à partir de 11 h.").waitFor();
   await ro.ctx.close();
 });
 
