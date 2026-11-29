@@ -351,6 +351,13 @@
       "when": 1795952410607,
       "tag": "0049_clock_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795953041559,
+      "tag": "0050_require_mfa",
+      "breakpoints": true
     }
   ]
 }

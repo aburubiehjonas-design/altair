@@ -8,7 +8,8 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { ROLE_LABEL, assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { MFA_REQUIRED_ROLES, ROLE_LABEL, assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -50,7 +51,7 @@ async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, d
 export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "members.manage");
   const m = schema.memberships, u = schema.users;
-  const rows = await dbx.select({ id: m.id, userId: u.id, name: u.displayName, email: u.email, role: m.role, all: m.allEstablishments, lastLoginAt: u.lastLoginAt, disabledAt: u.disabledAt })
+  const rows = await dbx.select({ id: m.id, userId: u.id, name: u.displayName, email: u.email, role: m.role, all: m.allEstablishments, lastLoginAt: u.lastLoginAt, disabledAt: u.disabledAt, mfaAt: u.totpEnabledAt })
     .from(m).innerJoin(u, eq(u.id, m.userId)).where(eq(m.organizationId, ctx.organizationId)).orderBy(asc(u.displayName));
   const ids = rows.map((r) => r.id);
   const scopes = ids.length ? await dbx.select({ membershipId: schema.membershipEstablishments.membershipId, id: schema.establishments.id, name: schema.establishments.name })
@@ -62,7 +63,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
     .groupBy(schema.accountInvites.userId) : [];
   return rows.map((r) => ({
     ...r, role: r.role as Role, establishments: scopes.filter((s) => s.membershipId === r.id).map((s) => ({ id: s.id, name: s.name })),
-    pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId,
+    pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !!r.mfaAt,
     editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner"),
   }));
 }
@@ -176,3 +177,28 @@ export async function removeMember(ctx: AccessContext, membershipId: string, dbx
 }
 
 
+
+/* ───────────── Double authentification imposée à la direction ───────────── */
+
+export async function getMfaPolicy(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "members.manage");
+  const [o] = await dbx.select({ requireMfa: schema.organizations.requireMfa, isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return { requireMfa: o?.requireMfa ?? false, isDemo: o?.isDemo ?? false, roles: MFA_REQUIRED_ROLES };
+}
+
+/**
+ * Impose (ou non) la double authentification aux rôles de direction. Pour l'imposer, il faut l'avoir soi-même activée
+ * et que le serveur puisse chiffrer les secrets ; les comptes concernés sans double authentification ne voient plus que leur profil.
+ */
+export async function setRequireMfa(ctx: AccessContext, requireMfa: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "members.manage");
+  if (requireMfa) {
+    if (!encryptionAvailable()) throw new MemberError("La double authentification n'est pas disponible sur ce serveur (clé de chiffrement absente).");
+    const [me] = await dbx.select({ at: schema.users.totpEnabledAt }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+    if (!me?.at) throw new MemberError("Activez d'abord la double authentification sur votre propre compte (Mon profil).");
+  }
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.organizations).set({ requireMfa }).where(eq(schema.organizations.id, ctx.organizationId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "org.require_mfa", entityType: "organization", entityId: ctx.organizationId, after: { requireMfa } });
+  });
+}

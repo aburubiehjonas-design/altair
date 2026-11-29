@@ -5,7 +5,7 @@ import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
 
 type Est = { id: string; name: string };
-type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean };
+type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; mfa: boolean };
 const small = "inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
@@ -33,6 +33,7 @@ export function MembersCard({ members, ests, isOwner }: { members: Member[]; est
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
             {m.self && <span className="text-xs text-muted">(vous)</span>}
+            {m.mfa ? <Badge tone="success">double authentification</Badge> : m.lastLoginAt ? <Badge tone="neutral">sans double authentification</Badge> : null}
             {!m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
           </div>
           <p className="text-xs text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>

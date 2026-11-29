@@ -23,6 +23,8 @@ export const organizations = pgTable("organizations", {
   isDemo: boolean("is_demo").notNull().default(false),
   /** Méthode de valorisation du stock (src/lib/finance/valuation.ts) : dernier_prix, cump ou fifo. */
   stockValuation: text("stock_valuation").notNull().default("dernier_prix"),
+  /** Double authentification imposée aux rôles de direction (MFA_REQUIRED_ROLES) : sans elle, seul le profil reste accessible. */
+  requireMfa: boolean("require_mfa").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [
   check("organizations_stock_valuation_ck", sql`${t.stockValuation} IN ('dernier_prix', 'cump', 'fifo')`),

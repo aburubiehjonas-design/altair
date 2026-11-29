@@ -5,7 +5,8 @@ import { cache } from "react";
 import { getSession } from "@/lib/services/auth";
 import { loadAccessContext, listUserOrganizations } from "@/lib/services/access";
 import { getOrganization } from "@/lib/services/structure";
-import { hasPermission, type Permission } from "./permissions";
+import { hasPermission, mfaSetupRequired, type Permission } from "./permissions";
+import { encryptionAvailable } from "./secret-box";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -52,6 +53,11 @@ export async function requirePage(permission?: Permission) {
   const s = await currentSession();
   if (!s) redirect("/login");
   if (!s.ctx || !s.org) redirect("/sans-organisation");
+  // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.
+  if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled) && encryptionAvailable()) {
+    const path = (await headers()).get("x-altair-path") ?? "";
+    if (path !== "/profil") redirect("/profil?2fa=obligatoire");
+  }
   if (permission && !hasPermission(s.ctx.role, permission)) redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
   return { ...s, ctx: s.ctx, org: s.org };
 }
