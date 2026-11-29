@@ -18,8 +18,8 @@ const hm = (d: Date | string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "E
 const TONE: Record<TableState, string> = { libre: "bg-surface-2 border-border-strong", reservee: "bg-accent/15 border-accent", attendue: "bg-warning/25 border-warning", retard: "bg-danger/20 border-danger", occupee: "bg-success/30 border-success" };
 const btn = "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border px-4 text-sm font-semibold touch-manipulation disabled:opacity-50 lg:h-10";
 
-export function LiveFloor({ establishmentId, room, items, tables, unassigned, customers, now, canManage, canCustomers }: {
-  establishmentId: string; room: { id: string; name: string; widthCm: number; heightCm: number }; items: CanvasItem[]; tables: Table[]; unassigned: Booking[];
+export function LiveFloor({ establishmentId, room, items, tables, unassigned, customers, now, canManage, canCustomers, clashes = [] }: {
+  establishmentId: string; room: { id: string; name: string; widthCm: number; heightCm: number }; items: CanvasItem[]; tables: Table[]; unassigned: Booking[]; clashes?: Live["clashes"];
   customers: Live["customers"]; now: string; canManage: boolean; canCustomers: boolean;
 }) {
   const router = useRouter();
@@ -77,6 +77,24 @@ export function LiveFloor({ establishmentId, room, items, tables, unassigned, cu
             <RefreshCw className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""}`} aria-hidden />{hm(now)}
           </button>
         </div>
+        {clashes.length > 0 && (
+          <section className="space-y-2" aria-label="Tables encore occupées">
+            {clashes.map((c) => (
+              <div key={c.booking.id} data-clash={c.table.label} className="flex flex-wrap items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 px-3 py-2 text-sm">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-danger" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  Table <b>{c.table.label}</b> encore occupée ({c.seated.name}) : <b>{c.booking.name}</b> ({c.booking.covers} couv.) est attendu à {hm(c.booking.startsAt)}.{" "}
+                  {c.options.length ? <>Libres jusqu&apos;à la fin : {c.options.map((o) => `${o.label} (${o.seats} pl.)`).join(", ")}.</> : "Aucune table assez grande n'est libre jusqu'à la fin de la réservation."}
+                </span>
+                {canManage && c.table.roomId === room.id && (
+                  <button type="button" onClick={() => { setMoving(c.booking); setMsg(null); }} className="inline-flex h-10 items-center gap-1 rounded-lg border border-danger px-3 text-xs font-semibold text-danger touch-manipulation">
+                    <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />Changer de table
+                  </button>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
         {moving && (
           <div role="status" className="flex items-center gap-2 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm">
             <ArrowRightLeft className="h-4 w-4 shrink-0 text-accent" aria-hidden />

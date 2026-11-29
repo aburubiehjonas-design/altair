@@ -48,6 +48,7 @@ export default async function LiveServicePage({ searchParams }: { searchParams: 
             items={toCanvas(live.items.filter((i) => i.roomId === room.id))}
             tables={live.tables.filter((t) => t.roomId === room.id)}
             unassigned={live.unassigned}
+            clashes={live.clashes}
             customers={live.customers}
             now={live.now.toISOString()}
             canManage={canManage}

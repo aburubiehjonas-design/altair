@@ -16,7 +16,7 @@ import {
   RESERVATION_SOURCES, addDays, canTransition, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
   type ReservationSource, type ReservationStatus,
 } from "@/lib/reservations/rules";
-import { tableState, walkInEnd } from "@/lib/reservations/live";
+import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -536,14 +536,21 @@ export async function liveFloor(ctx: AccessContext, establishmentId: string, now
     const bookings = links.filter((l) => l.tableId === x.floor_items.id).map((l) => byId.get(l.reservationId)).filter((b): b is typeof rows[number] => !!b && isActive(b.status));
     const st = tableState(bookings, now);
     return { id: x.floor_items.id, roomId: x.floor_items.roomId, label: x.floor_items.label ?? "", seats: x.floor_items.seats ?? 0, state: st.state, freeUntil: st.freeUntil,
-      current: st.current ? view(st.current) : null, next: st.next ? view(st.next) : null, later: bookings.filter((b) => b.status !== "arrivee" && b.endsAt > now).map(view) };
+      current: st.current ? view(st.current) : null, next: st.next ? view(st.next) : null, clash: st.clash ? view(st.clash) : null, later: bookings.filter((b) => b.status !== "arrivee" && b.endsAt > now).map(view) };
   });
   const customerIds = [...new Set(rows.map((x) => x.customerId).filter((x): x is string => !!x))];
   const customers = customerIds.length ? await dbx.select({ id: schema.customers.id, vip: schema.customers.vip, allergies: schema.customers.allergies, preferences: schema.customers.preferences })
     .from(schema.customers).where(and(eq(schema.customers.organizationId, ctx.organizationId), inArray(schema.customers.id, customerIds))) : [];
   const active = rows.filter((x) => isActive(x.status));
+  const roomName = new Map(rooms.map((x) => [x.id, x.name]));
+  // Une même réservation sur plusieurs tables occupées ne compte qu'une fois.
+  const clashes = [...new Map(tables.filter((t) => t.clash).map((t) => [t.clash!.id, t])).values()].map((t) => ({
+    table: { id: t.id, label: t.label, roomId: t.roomId },
+    seated: t.current!, booking: t.clash!,
+    options: relocationTables(tables.filter((o) => o.id !== t.id), t.clash!.covers, t.clash!.endsAt).map((o) => ({ id: o.id, label: o.label, seats: o.seats, room: roomName.get(o.roomId) ?? "" })),
+  }));
   return {
-    day, now, rooms, items: items.map((x) => x.floor_items), tables,
+    day, now, rooms, items: items.map((x) => x.floor_items), tables, clashes,
     unassigned: active.filter((x) => !links.some((l) => l.reservationId === x.id)).map(view),
     customers: Object.fromEntries(customers.map((c) => [c.id, c])),
     totals: {
