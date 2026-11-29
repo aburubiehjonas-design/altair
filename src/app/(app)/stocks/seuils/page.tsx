@@ -19,7 +19,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const shown = rows.filter((r) => !fam || r.item.family === fam);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Stocks" title="Seuils de stock" description="Mise à jour en masse du stock minimum (alerte) et du stock cible (quantité à commander) de chaque produit, par établissement." />
+      <PageHeader eyebrow="ALTAIR Stocks" title="Seuils de stock" description="Mise à jour en masse du stock minimum (alerte) et du stock cible (quantité à commander) de chaque produit, par établissement. Le seuil de surstock (jours de couverture) est facultatif : vide, le réglage de l'établissement s'applique." />
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <div><label htmlFor="t-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="t-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
@@ -28,7 +28,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </form>
         <CardTitle hint="Laissez vide pour ne pas suivre de seuil.">{shown.length} produit{shown.length > 1 ? "s" : ""}</CardTitle>
         {!est || !shown.length ? <EmptyState title="Aucun produit" /> : (
-          <SettingsForm establishmentId={est} rows={shown.map((r) => ({ itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, minStock: r.minStock ? formatQuantity(r.minStock) : "", targetStock: r.targetStock ? formatQuantity(r.targetStock) : "" }))} />
+          <SettingsForm establishmentId={est} rows={shown.map((r) => ({ itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, minStock: r.minStock ? formatQuantity(r.minStock) : "", targetStock: r.targetStock ? formatQuantity(r.targetStock) : "", overstockDays: r.overstockDays === null ? "" : String(r.overstockDays) }))} />
         )}
       </Card>
     </>

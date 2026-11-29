@@ -241,26 +241,20 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
     for (const x of versions.filter((x) => x.effectiveFrom !== "2026-01-01")) await deletePayrollParameterVersion(A.ctx, { id: x.id, reason: "fin du scénario de test" });
   });
 
-  it("lecture seule (sans « team.view ») : un établissement d'un seul salarié valorisé est « Non communiqué », alerte comprise", async () => {
+  it("lecture seule (sans « team.view ») : un établissement d'un seul salarié valorisé affiche son total (choix du porteur, 29/11/2026), sans détail par salarié", async () => {
     const csv = ["date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement", "2026-11-02;B1;Salle;110,00;10;;5;CB"].join("\n");
     expect((await importSalesFile(A.ctx, { establishmentId: estB, fileName: "bistrot.csv", content: csv, today })).ok).toBe(true);
     const owner = await getOperatingResult(A.ctx, [estB], nov);
     expect(owner.payrollGross.value).toBe("120.00");
     const viewer = await getOperatingResult(as("viewer"), [estB], nov);
-    expect(viewer.payrollGross).toMatchObject({ value: null, status: "estimated" });
-    expect(viewer.payrollLoaded.value).toBeNull();
-    expect(viewer.payrollLoaded.warnings[0]).toMatch(/^Non communiqué/);
-    expect(viewer.payrollMethod.detail[0]).toMatchObject({ confidential: true, hours: { validated: 0, clock: 0, planning: 0 } });
+    expect(viewer.payrollGross.value).toBe("120.00");
+    expect(viewer.payrollLoaded.value).toBe(owner.payrollLoaded.value);
+    expect(viewer.payrollMethod.detail[0]).toMatchObject({ confidential: false });
     expect(viewer.payrollDetail).toBeUndefined();
-    // Le résultat garde la masse salariale injectée (même labor cost que le propriétaire).
     expect(viewer.laborCostRatio.value).toBe(owner.laborCostRatio.value);
-    // Deux salariés valorisés (Brasserie) : visibles en lecture seule.
-    expect((await getOperatingResult(as("viewer"), [estA], nov)).payrollGross.value).not.toBeNull();
     const alerts = (await listAlerts(as("viewer"), [estB], today)).filter((x) => x.kind === "masse_salariale");
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]!.detail).toMatch(/montant non communiqué/);
-    expect(alerts[0]!.detail).not.toMatch(/heures :|€/);
-    expect((await listAlerts(A.ctx, [estB], today)).find((x) => x.kind === "masse_salariale")!.detail).toMatch(/168,00\s€\sHT/);
+    expect(alerts[0]!.detail).toMatch(/168,00\s€\sHT/);
   });
 
   it("planifié dans un établissement, pointé dans un autre le même jour (mutation) : seules les heures pointées comptent", async () => {

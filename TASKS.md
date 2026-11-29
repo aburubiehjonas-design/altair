@@ -146,6 +146,18 @@
 - [ ] Mappage de l'export natif Cashpad vers le v2 dès qu'un export réel est disponible (K-008, K-113)
 - [ ] Décisions du porteur : pourboires (K-112), masquage des ventes par serveur avec un seul serveur (K-114), droit dédié aux réglages (ADR-087)
 
+## Stock théorique et menu engineering (v0.84)
+- [x] Migration 0065 (`stock_theorique`) : tables `sales_product_recipes` (correspondance produit vendu → fiche, niveau organisation) et `stock_rotation_settings` (seuil de surstock et fenêtre par établissement), colonne `item_stock_settings.overstock_days` ; aucune valeur théorique stockée (calcul à la lecture)
+- [x] Finance pure (`src/lib/finance/theoretical-stock.ts`, `menu-engineering.ts`) : éclatement récursif des fiches (portions, rendement, 5 niveaux, boucle / unité / introuvable = non calculable), consommation théorique et couverture des ventes, écart valorisé, jours de couverture, rotation, matrice Kasavana et Smith (FIN-STOCK-004 à 007, FIN-MENU-001) ; `coverageReliability` partagé avec les ventes
+- [x] Services : `sales-recipes.ts` (correspondances, produits vendus sans fiche, montants seulement avec « sales.view », écriture réservée aux membres sans restriction d'établissement, audit `sales.product_recipe.*`, ADR-088), `theoretical-stock.ts` (théorique, écart entre deux inventaires, rotation, réglages audités `stock.rotation_settings_saved`), `menu-engineering.ts` (« recipes.view » + « sales.view ») ; `stockLevels(…, { theoretical: true })` en opt-in, `quantity` / état / à commander inchangés (ADR-089) ; requêtes d'entrées et de pertes partagées (`stockMovementsUnchecked`) ; `loadRecipeGraphUnchecked` et `recipeGraphMaps` exportés
+- [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
+- [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
+- [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
+- [ ] Colonne « Attendu théorique » sur la page d'un inventaire (`/stocks/inventaires/[id]`)
+- [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
+- [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
+- [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

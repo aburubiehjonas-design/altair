@@ -1,0 +1,212 @@
+/**
+ * Correspondance produit vendu → fiche technique (v0.84, FIN-STOCK-004, ADR-088).
+ * Clé = libellé produit normalisé des ventes au format v2 (pas de code article dans le v2, K-117). Niveau organisation,
+ * appliquée À LA LECTURE : changer une correspondance requalifie aussi le passé, ce qui est tracé au journal d'audit.
+ * Aucune vente n'est modifiée ; Cashpad n'est jamais appelé.
+ *
+ * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
+ * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
+ */
+import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  D, EXPLODE_FAILURE_LABEL, Money, coveragePct, normalizeLabelKey, theoreticalConsumption,
+  type ExplodeFailure, type Figure, type Period, type ProductMappingInput, type TheoreticalResult,
+} from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { recipeGraphMaps } from "./stock";
+
+export class SalesRecipeError extends Error {}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const isoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+function assertOrgWide(ctx: AccessContext) {
+  assertPermission(ctx, "recipes.manage");
+  if (ctx.establishmentIds !== null) throw new PermissionDeniedError("establishment");
+}
+
+async function orgIsDemo(ctx: AccessContext, dbx: DB) {
+  const [o] = await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return !!o?.d;
+}
+
+/**
+ * Ventes de la fenêtre [from ; to] : lignes v2 avec produit et quantité regroupées par libellé (montants en chaînes décimales),
+ * total HT et nombre de toutes les lignes (v1 compris, base de la couverture). Ne vérifie aucun droit : l'appelant le fait.
+ */
+export async function soldQuantitiesUnchecked(ctx: AccessContext, establishmentIds: readonly string[], from: string, to: string, dbx: DB = defaultDb) {
+  if (!establishmentIds.length || from > to) return { sold: [] as { label: string; quantity: string; amountHt: string; lines: number; lastSale: string }[], totalHt: "0", lineCount: 0, lastSyncAt: null as string | null };
+  const S = schema.salesEntries;
+  const where = and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, [...establishmentIds]), gte(S.businessDate, from), lte(S.businessDate, to));
+  const [rows, [tot], [sync]] = await Promise.all([
+    dbx.select({
+      label: S.product, quantity: sql<string>`sum(${S.quantity})::text`, amountHt: sql<string>`sum(${S.amountHt})::text`,
+      lines: sql<number>`count(*)::int`, lastSale: sql<string>`max(${S.businessDate})::text`,
+    }).from(S).where(and(where, eq(S.formatVersion, 2), isNotNull(S.product), sql`btrim(${S.product}) <> ''`, isNotNull(S.quantity))).groupBy(S.product),
+    dbx.select({ ht: sql<string>`coalesce(sum(${S.amountHt}), 0)::text`, n: sql<number>`count(*)::int` }).from(S).where(where),
+    dbx.select({ at: max(schema.salesImportBatches.createdAt) }).from(schema.salesImportBatches)
+      .where(and(eq(schema.salesImportBatches.organizationId, ctx.organizationId), inArray(schema.salesImportBatches.establishmentId, [...establishmentIds]), eq(schema.salesImportBatches.status, "completed"))),
+  ]);
+  return {
+    sold: rows.map((r) => ({ label: r.label!, quantity: r.quantity, amountHt: r.amountHt, lines: r.lines, lastSale: r.lastSale })),
+    totalHt: tot?.ht ?? "0", lineCount: tot?.n ?? 0, lastSyncAt: sync?.at ? new Date(sync.at).toISOString() : null,
+  };
+}
+
+async function mappingsUnchecked(ctx: AccessContext, dbx: DB) {
+  const M = schema.salesProductRecipes;
+  return dbx.select().from(M).where(eq(M.organizationId, ctx.organizationId)).orderBy(asc(M.matchLabel));
+}
+
+/**
+ * Consommation théorique (FIN-STOCK-004) des établissements sur [from ; to], à partir des ventes, des correspondances
+ * et de la composition actuelle des fiches (K-115). Ne vérifie aucun droit : l'appelant vérifie stock.view ou recipes.view
+ * et chaque établissement.
+ */
+export async function computeTheoreticalUnchecked(ctx: AccessContext, establishmentIds: readonly string[], from: string, to: string, dbx: DB = defaultDb) {
+  const [sales, mappings, maps] = await Promise.all([soldQuantitiesUnchecked(ctx, establishmentIds, from, to, dbx), mappingsUnchecked(ctx, dbx), recipeGraphMaps(ctx, dbx)]);
+  const mapByKey = new Map<string, ProductMappingInput>(mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]));
+  const theoretical = theoreticalConsumption({ sold: sales.sold, totalHt: sales.totalHt, lineCount: sales.lineCount, mappings: mapByKey, graph: maps.graph, items: maps.items });
+  return { theoretical, sales, mappings, recipes: maps.recipes, period: { from, to } as Period };
+}
+
+export const COVERAGE_FORMULA = "HT des lignes vendues associées à une fiche calculable ou déclarées hors stock ÷ HT de toutes les lignes de vente de la période (v1 compris)";
+export const THEORETICAL_MENTION = "Estimation de gestion, pas une écriture de stock : ventes × fiches techniques actuelles.";
+
+/** Figure « Couverture des ventes par les fiches » (percent). Sans vente : « Donnée manquante », jamais 0. */
+export async function coverageFigure(ctx: AccessContext, r: Awaited<ReturnType<typeof computeTheoreticalUnchecked>> | null, period: Period, extra: { warnings?: string[] } = {}, dbx: DB = defaultDb): Promise<Figure> {
+  const c = r?.theoretical.coverage;
+  const value = c ? coveragePct(c) : null;
+  const warnings = [...(extra.warnings ?? [])];
+  if (c && c.lineCount === 0) warnings.push("Aucune vente importée sur la période : consommation théorique « Donnée manquante ».");
+  if (c && value !== null && c.reliability === "low") warnings.push("Moins de 80 % des ventes sont associées à une fiche : la consommation théorique est sous-estimée.");
+  if (r?.theoretical.failed.length) warnings.push(`${r.theoretical.failed.length} produit(s) associé(s) à une fiche non calculable (boucle, unité ou profondeur).`);
+  return {
+    key: "theoretical.coverage", label: "Couverture des ventes par les fiches", value, unit: "percent",
+    status: value === null ? "missing" : "estimated", reliability: value === null ? "none" : c!.reliability,
+    formula: COVERAGE_FORMULA, sources: ["Ventes importées (format ALTAIR v2 : produit et quantité)", "Correspondances Ventes ↔ fiches", "Fiches techniques (composition actuelle)"],
+    period, lastSyncAt: r?.sales.lastSyncAt ?? null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings,
+    isDemo: await orgIsDemo(ctx, dbx),
+  };
+}
+
+/** Correspondances de l'organisation, avec la fiche (et son archivage). */
+export async function listProductMappings(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  const M = schema.salesProductRecipes, R = schema.recipes;
+  const rows = await dbx.select({ m: M, recipeName: R.name, recipeArchivedAt: R.archivedAt, recipeCourse: R.course })
+    .from(M).leftJoin(R, and(eq(R.id, M.recipeId), eq(R.organizationId, ctx.organizationId)))
+    .where(eq(M.organizationId, ctx.organizationId)).orderBy(asc(M.matchLabel));
+  return rows.map((r) => ({ ...r.m, recipeName: r.recipeName, archived: !!r.recipeArchivedAt, course: r.recipeCourse, ignored: r.m.recipeId === null }));
+}
+
+export type SoldProductState = "mapped" | "ignored" | "unmapped" | "failed";
+export interface SoldProductRow {
+  key: string; label: string; quantity: D; lines: number; lastSale: string;
+  /** null sans « sales.view » (ADR-088) : le montant n'est pas communiqué. */
+  amountHt: Money | null;
+  state: SoldProductState; failure: string | null;
+  mappingId: string | null; recipeId: string | null; portionsPerSale: string | null;
+}
+
+/**
+ * Produits vendus (v2) des établissements sur la période, avec leur état de correspondance, la couverture et les fiches
+ * non calculables. Montants seulement avec « sales.view ».
+ */
+export async function listSoldProducts(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  if (!isoDate(period.from) || !isoDate(period.to)) throw new SalesRecipeError("Période invalide.");
+  const showAmounts = hasPermission(ctx.role, "sales.view");
+  const r = await computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx);
+  const mapByKey = new Map(r.mappings.map((m) => [m.matchKey, m]));
+  const failed = new Map<string, ExplodeFailure>(r.theoretical.failed.map((f) => [f.key, f.reason]));
+  const agg = new Map<string, SoldProductRow>();
+  for (const s of r.sales.sold) {
+    const key = normalizeLabelKey(s.label);
+    const m = mapByKey.get(key);
+    const cur = agg.get(key);
+    if (cur) {
+      cur.quantity = cur.quantity.plus(s.quantity); cur.lines += s.lines;
+      if (s.lastSale > cur.lastSale) cur.lastSale = s.lastSale;
+      if (cur.amountHt) cur.amountHt = cur.amountHt.add(Money.of(s.amountHt));
+      continue;
+    }
+    const f = failed.get(key);
+    agg.set(key, {
+      key, label: s.label.trim(), quantity: new D(s.quantity), lines: s.lines, lastSale: s.lastSale, amountHt: showAmounts ? Money.of(s.amountHt) : null,
+      state: !m ? "unmapped" : m.recipeId === null ? "ignored" : f ? "failed" : "mapped", failure: f ? EXPLODE_FAILURE_LABEL[f] : null,
+      mappingId: m?.id ?? null, recipeId: m?.recipeId ?? null, portionsPerSale: m?.portionsPerSale ?? null,
+    });
+  }
+  const rows = [...agg.values()].sort((a, b) => b.quantity.comparedTo(a.quantity) || a.label.localeCompare(b.label, "fr"));
+  return {
+    rows, showAmounts, hasSales: r.sales.lineCount > 0, hasV2: r.sales.sold.length > 0,
+    coverage: await coverageFigure(ctx, r, period, {}, dbx),
+  };
+}
+
+const cleanLabel = (raw: string) => {
+  const v = raw.trim().replace(/\s+/g, " ");
+  if (!v) throw new SalesRecipeError("Indiquez le libellé du produit vendu.");
+  if (v.length > 200) throw new SalesRecipeError("Libellé trop long (200 caractères max.).");
+  return v;
+};
+
+/** Portions de la fiche par unité vendue : décimal positif, 4 décimales au plus (virgule acceptée). */
+export function parsePortionsPerSale(raw: string | null | undefined): string {
+  const v = (raw ?? "").trim().replace(/\s/g, "").replace(",", ".") || "1";
+  if (!/^\d{1,6}(\.\d{1,4})?$/.test(v) || !new D(v).gt(0)) throw new SalesRecipeError("Portions par vente invalides (ex. 1 ou 0,5).");
+  return new D(v).toFixed(4);
+}
+
+async function upsertMapping(ctx: AccessContext, label: string, recipeId: string | null, portionsPerSale: string | null, action: string, dbx: DB) {
+  const key = normalizeLabelKey(label);
+  const M = schema.salesProductRecipes;
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, key)));
+    const [row] = await tx.insert(M).values({ organizationId: ctx.organizationId, matchKey: key, matchLabel: label, recipeId, portionsPerSale, createdBy: ctx.userId })
+      .onConflictDoUpdate({ target: [M.organizationId, M.matchKey], set: { matchLabel: label, recipeId, portionsPerSale, updatedBy: ctx.userId, updatedAt: new Date() } })
+      .returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action, entityType: "sales_product_recipe", entityId: row!.id,
+      before: before ? { label: before.matchLabel, recipeId: before.recipeId, portionsPerSale: before.portionsPerSale } : undefined,
+      after: { label, key, recipeId, portionsPerSale } });
+    return row!;
+  });
+}
+
+/** Associe un produit vendu à une fiche (non archivée) de l'organisation. Remplace la correspondance existante. */
+export async function setProductMapping(ctx: AccessContext, input: { label: string; recipeId: string; portionsPerSale?: string | null }, dbx: DB = defaultDb) {
+  assertOrgWide(ctx);
+  const label = cleanLabel(input.label);
+  if (!isUuid(input.recipeId)) throw new SalesRecipeError("Choisissez une fiche technique.");
+  const [r] = await dbx.select({ id: schema.recipes.id, archivedAt: schema.recipes.archivedAt, course: schema.recipes.course }).from(schema.recipes)
+    .where(and(eq(schema.recipes.id, input.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
+  if (!r) throw new SalesRecipeError("Fiche technique introuvable.");
+  if (r.archivedAt) throw new SalesRecipeError("Cette fiche est archivée : restaurez-la avant de l'associer.");
+  return upsertMapping(ctx, label, r.id, parsePortionsPerSale(input.portionsPerSale), "sales.product_recipe.set", dbx);
+}
+
+/** Déclare un produit vendu « hors stock » (supplément, service, carte cadeau…) : il compte comme couvert, sans consommation. */
+export async function ignoreProduct(ctx: AccessContext, rawLabel: string, dbx: DB = defaultDb) {
+  assertOrgWide(ctx);
+  return upsertMapping(ctx, cleanLabel(rawLabel), null, null, "sales.product_recipe.ignore", dbx);
+}
+
+export async function deleteProductMapping(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertOrgWide(ctx);
+  if (!isUuid(id)) throw new SalesRecipeError("Correspondance introuvable.");
+  const M = schema.salesProductRecipes;
+  const [m] = await dbx.select().from(M).where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+  if (!m) throw new SalesRecipeError("Correspondance introuvable.");
+  await dbx.transaction(async (tx) => {
+    await tx.delete(M).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "sales.product_recipe.delete", entityType: "sales_product_recipe", entityId: m.id,
+      before: { label: m.matchLabel, key: m.matchKey, recipeId: m.recipeId, portionsPerSale: m.portionsPerSale } });
+  });
+}
+
+export type { TheoreticalResult };

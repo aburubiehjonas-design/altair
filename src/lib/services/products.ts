@@ -8,12 +8,13 @@ import { normalizeAllergens } from "@/lib/recipes/allergens";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, EXPENSE_CATEGORIES, Money, compatibleUnits, convertQuantity, valueStock, type ValuationMethod } from "@/lib/finance";
+import { D, EXPENSE_CATEGORIES, Money, addDays, compatibleUnits, convertQuantity, valueStock, type DataStatus, type Figure, type Reliability, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { PURCHASE_UNITS } from "./purchases";
 import { lastPrices, type PriceSource } from "./stock";
 import { getValuationMethod, stockLots } from "./valuation";
+import { computeTheoreticalUnchecked, coverageFigure } from "./sales-recipes";
 
 export class ProductError extends Error {}
 
@@ -161,14 +162,27 @@ export async function productVocabulary(ctx: AccessContext, dbx: DB = defaultDb)
 /* ───────────── Seuils de stock ───────────── */
 
 const qty = (label: string) => decimalStr(label, 4);
-export async function saveStockSettings(ctx: AccessContext, establishmentId: string, rows: { itemId: string; minStock?: string | null; targetStock?: string | null }[], dbx: DB = defaultDb) {
+/** Jours de surstock : entier de 1 à 365, vide = aucun seuil propre au produit (réglage de l'établissement). */
+export function parseOverstockDays(raw: string | null | undefined): number | null {
+  const v = (raw ?? "").trim();
+  if (!v) return null;
+  if (!/^\d{1,3}$/.test(v) || Number.parseInt(v, 10) < 1 || Number.parseInt(v, 10) > 365) throw new ProductError("Seuil de surstock invalide : nombre de jours entre 1 et 365.");
+  return Number.parseInt(v, 10);
+}
+
+/**
+ * Seuils par produit. `overstockDays` absent (undefined) = inchangé : le formulaire des seuils et les appels existants gardent leur sens.
+ */
+export async function saveStockSettings(ctx: AccessContext, establishmentId: string, rows: { itemId: string; minStock?: string | null; targetStock?: string | null; overstockDays?: string | null }[], dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const parsed = rows.map((r, i) => {
     const min = qty("Stock minimum").safeParse(r.minStock), target = qty("Stock cible").safeParse(r.targetStock);
     if (!isUuid(r.itemId) || !min.success || !target.success) throw new ProductError(`Ligne ${i + 1} : ${!min.success ? "stock minimum" : "stock cible"} invalide (ex. 2,5).`);
     if (min.data && target.data && new D(target.data).lt(min.data)) throw new ProductError(`Ligne ${i + 1} : le stock cible doit être au moins égal au stock minimum.`);
-    return { itemId: r.itemId, minStock: min.data, targetStock: target.data };
+    let overstockDays: number | null | undefined;
+    try { overstockDays = r.overstockDays === undefined ? undefined : parseOverstockDays(r.overstockDays); } catch (e) { throw new ProductError(`Ligne ${i + 1} : ${(e as Error).message.charAt(0).toLowerCase()}${(e as Error).message.slice(1)}`); }
+    return { itemId: r.itemId, minStock: min.data, targetStock: target.data, ...(overstockDays !== undefined ? { overstockDays } : {}) };
   });
   if (!parsed.length) return 0;
   const owned = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
@@ -177,7 +191,7 @@ export async function saveStockSettings(ctx: AccessContext, establishmentId: str
   await dbx.transaction(async (tx) => {
     for (const p of parsed) {
       await tx.insert(schema.itemStockSettings).values({ organizationId: ctx.organizationId, establishmentId, ...p })
-        .onConflictDoUpdate({ target: [schema.itemStockSettings.establishmentId, schema.itemStockSettings.itemId], set: { minStock: p.minStock, targetStock: p.targetStock, updatedAt: new Date() } });
+        .onConflictDoUpdate({ target: [schema.itemStockSettings.establishmentId, schema.itemStockSettings.itemId], set: { minStock: p.minStock, targetStock: p.targetStock, ...("overstockDays" in p ? { overstockDays: p.overstockDays } : {}), updatedAt: new Date() } });
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.settings_saved", entityType: "establishment", entityId: establishmentId, after: { rows: parsed } });
   });
@@ -185,6 +199,46 @@ export async function saveStockSettings(ctx: AccessContext, establishmentId: str
 }
 
 /* ───────────── Stock en continu ───────────── */
+
+/**
+ * Mouvements de stock d'un établissement (partagés par le stock en continu et l'écart théorique / réel, FIN-STOCK-002 et 006) :
+ * entrées nettes (factures hors commande − avoirs, réceptions) et pertes non annulées datées dans ]sinceExcl ; toIncl],
+ * dernière date de mouvement (toutes dates ≤ toIncl). Ne vérifie aucun droit : l'appelant vérifie stock.view et l'établissement.
+ */
+export async function stockMovementsUnchecked(ctx: AccessContext, establishmentId: string, sinceExcl: string | null, toIncl: string, dbx: DB = defaultDb) {
+  const since = sinceExcl ?? "0001-01-01";
+  const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
+    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId),
+      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, toIncl), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
+      // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
+      isNull(schema.purchaseInvoices.purchaseOrderId)));
+  const receptions = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, kind: sql<string>`'invoice'`, quantity: sql<string>`${schema.purchaseOrderLines.receivedQuantity}`, date: sql<string>`${schema.purchaseOrders.receivedDate}` })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, establishmentId),
+      eq(schema.purchaseOrders.status, "received"), lte(schema.purchaseOrders.receivedDate, toIncl)));
+  const losses = await dbx.select({ itemId: schema.stockLosses.itemId, quantity: schema.stockLosses.quantity, date: schema.stockLosses.lossDate, reason: schema.stockLosses.reason })
+    .from(schema.stockLosses)
+    .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, toIncl)));
+  const purchased = new Map<string, D>(), lost = new Map<string, D>(), last = new Map<string, string>(), lossReasons = new Map<string, Set<string>>();
+  const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
+  for (const p of [...purchases, ...receptions]) {
+    bump(last, p.itemId!, p.date);
+    if (p.date <= since) continue;
+    const q = new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1);
+    purchased.set(p.itemId!, (purchased.get(p.itemId!) ?? new D(0)).plus(q));
+  }
+  for (const l of losses) {
+    bump(last, l.itemId, l.date);
+    if (l.date <= since) continue;
+    lost.set(l.itemId, (lost.get(l.itemId) ?? new D(0)).plus(l.quantity));
+    lossReasons.set(l.itemId, (lossReasons.get(l.itemId) ?? new Set()).add(l.reason));
+  }
+  return { purchased, lost, last, lossReasons };
+}
+
+/** Motifs de perte qui peuvent doubler un offert déjà présent en caisse (K-119). */
+export const COMP_LOSS_REASONS = ["offert", "repas_personnel"] as const;
 
 export type StockStatus = "inconnu" | "rupture" | "sous_minimum" | "ok";
 export interface StockRow {
@@ -206,6 +260,25 @@ export interface StockRow {
   /** Quantité à commander pour atteindre le stock cible (null si cible ou stock inconnu). */
   toOrder: D | null;
   lastMovement: string | null;
+  /** Seuil de surstock propre au produit, en jours (FIN-STOCK-007) ; null = réglage de l'établissement. */
+  overstockDays: number | null;
+  /** Stock théorique (FIN-STOCK-005), chiffre séparé : null si non demandé. Ne modifie ni quantity, ni status, ni toOrder. */
+  theoretical: TheoreticalStock | null;
+}
+
+export interface TheoreticalStock {
+  /** Consommation théorique depuis le dernier inventaire ; null = « Donnée manquante » (aucun inventaire ou aucune vente). */
+  consumed: D | null;
+  /** quantity − consumed ; null si l'un des deux est inconnu. Peut être négatif (signalé). */
+  quantity: D | null;
+  /** false = produit présent dans aucune fiche ayant une correspondance : consommation calculée 0, « non couvert ». */
+  covered: boolean;
+  status: DataStatus;
+  reliability: Reliability;
+  warnings: string[];
+  /** Couverture des ventes de la fenêtre (même objet pour toutes les lignes). */
+  coverage: Figure;
+  since: string | null;
 }
 
 /**
@@ -213,7 +286,7 @@ export interface StockRow {
  * quantité du dernier inventaire validé (0 pour un produit non compté) + achats nets (factures − avoirs liés au produit,
  * datés après l'inventaire) − pertes non annulées datées après l'inventaire.
  */
-export async function stockLevels(ctx: AccessContext, establishmentId: string, opts: { asOf?: string; includeArchived?: boolean } = {}, dbx: DB = defaultDb): Promise<StockRow[]> {
+export async function stockLevels(ctx: AccessContext, establishmentId: string, opts: { asOf?: string; includeArchived?: boolean; theoretical?: boolean } = {}, dbx: DB = defaultDb): Promise<StockRow[]> {
   assertPermission(ctx, "stock.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const asOf = opts.asOf ?? today();
@@ -226,40 +299,14 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
     .orderBy(desc(schema.inventories.countDate)).limit(1);
   const counted = new Map<string, D>(), countedCost = new Map<string, string | null>();
   if (inv) for (const l of await dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, inv.id))) { counted.set(l.itemId, new D(l.quantity)); countedCost.set(l.itemId, l.unitCost); }
-  const since = inv?.countDate ?? "0001-01-01";
-
-  const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
-    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
-    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId),
-      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, asOf), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
-      // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
-      isNull(schema.purchaseInvoices.purchaseOrderId)));
-  const receptions = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, kind: sql<string>`'invoice'`, quantity: sql<string>`${schema.purchaseOrderLines.receivedQuantity}`, date: sql<string>`${schema.purchaseOrders.receivedDate}` })
-    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
-    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, establishmentId),
-      eq(schema.purchaseOrders.status, "received"), lte(schema.purchaseOrders.receivedDate, asOf)));
-  const losses = await dbx.select({ itemId: schema.stockLosses.itemId, quantity: schema.stockLosses.quantity, date: schema.stockLosses.lossDate })
-    .from(schema.stockLosses)
-    .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, asOf)));
-  const settings = new Map((await dbx.select().from(schema.itemStockSettings).where(eq(schema.itemStockSettings.establishmentId, establishmentId))).map((s) => [s.itemId, s]));
+  const settings = new Map((await dbx.select().from(schema.itemStockSettings).where(and(eq(schema.itemStockSettings.organizationId, ctx.organizationId), eq(schema.itemStockSettings.establishmentId, establishmentId)))).map((s) => [s.itemId, s]));
   const prices = await lastPrices(ctx, [establishmentId], asOf, items.map((i) => i.id), dbx);
   const method = await getValuationMethod(ctx, dbx);
   const lots = method === "dernier_prix" ? new Map() : await stockLots(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
-
-  const purchased = new Map<string, D>(), lost = new Map<string, D>(), last = new Map<string, string>();
+  const { purchased, lost, last, lossReasons } = await stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx);
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
-  for (const p of [...purchases, ...receptions]) {
-    bump(last, p.itemId!, p.date);
-    if (p.date <= since) continue;
-    const q = new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1);
-    purchased.set(p.itemId!, (purchased.get(p.itemId!) ?? new D(0)).plus(q));
-  }
-  for (const l of losses) {
-    bump(last, l.itemId, l.date);
-    if (l.date <= since) continue;
-    lost.set(l.itemId, (lost.get(l.itemId) ?? new D(0)).plus(l.quantity));
-  }
   if (inv) for (const id of counted.keys()) bump(last, id, inv.countDate);
+  const theo = opts.theoretical ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx) : null;
 
   return items.map((item) => {
     const p = purchased.get(item.id) ?? new D(0), l = lost.get(item.id) ?? new D(0);
@@ -279,8 +326,41 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
       minStock, targetStock, status,
       toOrder: quantity !== null && targetStock ? D.max(targetStock.minus(quantity), 0) : null,
       lastMovement: last.get(item.id) ?? null,
+      overstockDays: s?.overstockDays ?? null,
+      theoretical: theo ? theoreticalRow(theo, item.id, quantity, lossReasons.get(item.id)) : null,
     };
   });
+}
+
+
+type TheoWindow = { since: string | null; result: Awaited<ReturnType<typeof computeTheoreticalUnchecked>> | null; coverage: Figure };
+
+/** Consommation théorique sur ]dernier inventaire ; asOf] (FIN-STOCK-005). Sans inventaire : aucune fenêtre (« Donnée manquante »). */
+async function theoreticalSinceInventory(ctx: AccessContext, establishmentId: string, invDate: string | null, asOf: string, dbx: DB): Promise<TheoWindow> {
+  if (!invDate) {
+    return { since: null, result: null, coverage: await coverageFigure(ctx, null, { from: asOf, to: asOf }, { warnings: ["Aucun inventaire validé : le stock théorique part d'un premier comptage."] }, dbx) };
+  }
+  const from = addDays(invDate, 1);
+  const result = await computeTheoreticalUnchecked(ctx, [establishmentId], from, asOf, dbx);
+  return { since: invDate, result, coverage: await coverageFigure(ctx, result, { from, to: asOf }, {}, dbx) };
+}
+
+function theoreticalRow(w: TheoWindow, itemId: string, quantity: D | null, reasons: Set<string> | undefined): TheoreticalStock {
+  const r = w.result?.theoretical;
+  const covered = !!r?.coveredItems.has(itemId);
+  const consumed = !r || r.byItem === null ? null : covered ? r.byItem.get(itemId) ?? new D(0) : new D(0);
+  const tq = quantity !== null && consumed !== null ? quantity.minus(consumed) : null;
+  const warnings: string[] = [];
+  if (tq?.lt(0)) warnings.push("Consommation théorique supérieure au stock : vérifier les fiches, les portions ou les entrées non saisies.");
+  if (covered && reasons && COMP_LOSS_REASONS.some((c) => reasons.has(c))) warnings.push("Des pertes « offert » ou « repas du personnel » existent sur ce produit : si ces offerts sont aussi en caisse, ils sont déduits deux fois (K-119).");
+  // Sans inventaire validé ou sans vente v2 : « Donnée manquante » (et non « non couvert », qui suppose des ventes mesurées).
+  if (!w.result) warnings.push("Aucun inventaire validé : le stock théorique part d'un premier comptage.");
+  else if (r!.byItem === null) warnings.push("Aucune vente importée depuis le dernier inventaire.");
+  else if (!covered) warnings.push("Non couvert par les fiches : aucune fiche associée à un produit vendu n'utilise ce produit.");
+  return {
+    consumed, quantity: tq, covered, status: consumed === null ? "missing" : "estimated",
+    reliability: consumed === null ? "none" : w.coverage.reliability, warnings, coverage: w.coverage, since: w.since,
+  };
 }
 
 /* ───────────── Pertes ───────────── */

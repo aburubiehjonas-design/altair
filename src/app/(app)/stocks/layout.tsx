@@ -9,6 +9,8 @@ export default function StocksLayout({ children }: { children: ReactNode }) {
         { href: "/stocks/inventaires", label: "Inventaires" },
         { href: "/stocks/pertes", label: "Pertes" },
         { href: "/stocks/seuils", label: "Seuils de stock" },
+        { href: "/stocks/ecarts", label: "Théorique / réel" },
+        { href: "/stocks/rotation", label: "Rotation" },
       ]} />
       {children}
     </>

@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.84.0] — 29/11/2026 — Stock théorique et menu engineering
+### Ajouté
+- **Correspondances produits vendus → fiches techniques** (`/menus/correspondances`, FIN-STOCK-004) : liste des produits vendus sans fiche, portions par vente, état « hors stock » ; couverture des ventes affichée avec sa fiabilité.
+- **Stock théorique** (FIN-STOCK-005) : ventes × fiches (sous-recettes comprises), chiffre séparé qui ne modifie jamais le stock compté ; colonne « Théorique » sur la page Stocks.
+- **Écarts théorique / réel** (`/stocks/ecarts`, FIN-STOCK-006) entre deux inventaires, valorisés selon la méthode de l'organisation.
+- **Rotation et surstock** (`/stocks/rotation`, FIN-STOCK-007) : jours de couverture, rotation, alerte de surstock quand un seuil est réglé et que la couverture des ventes atteint 80 %.
+- **Menu engineering** (`/menus/engineering`, FIN-MENU-001) : popularité × marge (étoiles, chevaux de labour, énigmes, poids morts), méthode et seuils affichés.
+### Modifié
+- Masse salariale : le total reste affiché aux rôles finance même pour un établissement d'un seul salarié (choix du porteur, K-109) ; le détail par salarié reste réservé au droit Équipe.
+### Technique
+- Migration 0065. ADR-088, ADR-089, K-115 à K-119.
+### Tests
+- Tests unitaires (`theoretical-stock`, `menu-engineering`) et d'intégration (`theoretical-stock.test.ts` : écart CUMP au centime, surstock, isolation, droits, audit).
+
 ## [0.83.0] — 29/11/2026 — Format de ventes enrichi
 ### Ajouté
 - **Format de ventes ALTAIR v2** (`csv_altair_v2`, FIN-SALES-002) : heure, service, produit, quantité, serveur, table, canal, remises, offerts, numéro de ticket et lignes de paiement (un ticket payé avec plusieurs moyens). Modèle v2 téléchargeable et colonnes documentées sur `/ventes`, choix du format (détection automatique, v1, v2), erreurs numérotées par ligne, doublon par ticket. Le format v1 et les ventes déjà importées sont inchangés.

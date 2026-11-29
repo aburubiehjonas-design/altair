@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { addDays, formatEUR, formatQuantity, type Period } from "@/lib/finance";
+import { listProductMappings, listSoldProducts, type SoldProductRow } from "@/lib/services/sales-recipes";
+import { COURSES, listRecipes } from "@/lib/services/stock";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { FigureCard } from "@/components/finance/figure";
+import { loadScope } from "../../scope-data";
+import { deleteMappingAction, ignoreProductAction, setMappingAction } from "./actions";
+
+export const metadata: Metadata = { title: "Ventes ↔ fiches" };
+
+const day = (d: string) => d.split("-").reverse().join("/");
+const input = "h-8 rounded-lg border border-border bg-surface-2 px-2 text-xs";
+const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium hover:border-accent";
+const courseLabel = (c: string | null) => COURSES.find((x) => x.code === c)?.label ?? "";
+const STATE_LABEL: Record<SoldProductRow["state"], string> = { mapped: "Associé", ignored: "Hors stock", unmapped: "Sans fiche", failed: "Non calculable" };
+
+export default async function MappingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("recipes.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const today = todayParis();
+  const period: Period = sp.from || sp.to ? scope.period : { from: addDays(today, -90), to: today };
+  const canEdit = hasPermission(s.ctx.role, "recipes.manage");
+  const orgWide = s.ctx.establishmentIds === null;
+  const canMap = canEdit && orgWide;
+  const [sold, mappings, recipes] = await Promise.all([
+    listSoldProducts(s.ctx, scope.establishmentIds, period),
+    listProductMappings(s.ctx),
+    listRecipes(s.ctx),
+  ]);
+  const unmapped = sold.rows.filter((r) => r.state === "unmapped");
+  const failed = sold.rows.filter((r) => r.state === "failed");
+  const recipeOptions = recipes.filter((r) => r.recipe.course !== "preparation").concat(recipes.filter((r) => r.recipe.course === "preparation"))
+    .map((r) => <option key={r.recipe.id} value={r.recipe.id}>{r.recipe.name}{r.recipe.course === "preparation" ? " (préparation)" : ""}</option>);
+  const mappingForm = (label: string, uid: string, current?: { recipeId: string | null; portionsPerSale: string | null }) => (
+    <div className="flex flex-wrap items-end gap-2">
+      <ActionForm action={setMappingAction} hidden={{ label }} submit="Associer" pending="…" className="flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}>
+        <label className="sr-only" htmlFor={`r-${uid}`}>Fiche pour {label}</label>
+        <select id={`r-${uid}`} name="recipeId" defaultValue={current?.recipeId ?? ""} required aria-label={`Fiche pour ${label}`} className={input + " max-w-56"}>
+          <option value="" disabled>Choisir une fiche…</option>{recipeOptions}
+        </select>
+        <label className="sr-only" htmlFor={`p-${uid}`}>Portions par vente pour {label}</label>
+        <input id={`p-${uid}`} name="portionsPerSale" defaultValue={current?.portionsPerSale ? formatQuantity(current.portionsPerSale) : "1"} inputMode="decimal" aria-label={`Portions par vente pour ${label}`} title="Portions de la fiche consommées par unité vendue (ex. 0,5 pour une demi-portion)" className={input + " w-16 text-right"} />
+      </ActionForm>
+      {(!current || current.recipeId) && <ActionForm action={ignoreProductAction} hidden={{ label }} submit="Hors stock" pending="…" className="space-y-0" buttonClass={small} />}
+    </div>
+  );
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Menus" title="Ventes ↔ fiches"
+        description="Associez chaque produit vendu (libellé de caisse des ventes au format ALTAIR v2) à sa fiche technique. Ventes × fiches donnent la consommation théorique du stock et la matrice de menu engineering. La correspondance s'applique aussi aux ventes passées ; aucune vente n'est modifiée." />
+      {!canEdit && <Alert tone="info" title="Votre rôle permet la consultation des correspondances, pas leur modification." />}
+      {canEdit && !orgWide && <Alert tone="info" title="Les correspondances valent pour toute l'organisation : seuls les membres sans restriction d'établissement peuvent les modifier." />}
+      {!sold.showAmounts && <p className="mb-4 text-xs text-muted">Montants de vente non affichés : votre rôle ne donne pas accès au chiffre d&apos;affaires. Les quantités vendues restent visibles.</p>}
+
+      <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtrer les ventes">
+        <div><label htmlFor="c-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]">
+            {scope.establishments.length > 1 && <option value="all">Tous</option>}{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select></div>
+        <div><label htmlFor="c-from" className="mb-1 block text-[11px] text-muted">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]" /></div>
+        <div><label htmlFor="c-to" className="mb-1 block text-[11px] text-muted">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-[13px]" /></div>
+        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+      </form>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <FigureCard figure={sold.coverage} />
+        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-4"><h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3><p className="num mt-2 text-2xl font-semibold">{sold.hasV2 ? unmapped.length : "Donnée manquante"}</p><p className="mt-2 text-[11px] text-muted">Sur la période, ventes au format v2</p></article>
+        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-4"><h3 className="text-xs font-medium text-muted">Correspondances</h3><p className="num mt-2 text-2xl font-semibold">{mappings.length}</p><p className="mt-2 text-[11px] text-muted">Pour toute l&apos;organisation, dont {mappings.filter((m) => m.ignored).length} hors stock</p></article>
+      </div>
+
+      {!sold.hasV2 ? (
+        <Card><EmptyState title="Aucune vente avec produit et quantité" action={<Link href="/ventes" className={buttonClass("secondary", "sm")}>Importer des ventes</Link>}>
+          La correspondance utilise les colonnes « produit » et « quantite » du format ALTAIR v2 (modèle téléchargeable dans Ventes). Les ventes au format v1 n&apos;ont pas de produit : elles restent « non couvertes ».
+        </EmptyState></Card>
+      ) : (
+        <Card>
+          <CardTitle hint="Triés par quantité vendue. « Hors stock » : supplément, service, carte cadeau… (compté comme couvert, sans consommation).">Produits vendus sans fiche ({unmapped.length})</CardTitle>
+          {!unmapped.length ? <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p> : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th>Produit vendu</th><th className="text-right">Quantité</th><th className="text-right">Lignes</th><th>Dernière vente</th>{sold.showAmounts && <th className="text-right">CA HT</th>}{canMap && <th>Associer</th>}</tr></thead>
+                <tbody>
+                  {unmapped.map((r, i) => (
+                    <tr key={r.key} data-unmapped={r.label}>
+                      <td className="font-medium">{r.label}</td>
+                      <td className="num text-right">{formatQuantity(r.quantity)}</td>
+                      <td className="num text-right text-muted">{r.lines}</td>
+                      <td className="text-muted">{day(r.lastSale)}</td>
+                      {sold.showAmounts && <td className="num text-right">{r.amountHt ? formatEUR(r.amountHt) : "Donnée manquante"}</td>}
+                      {canMap && <td>{recipes.length ? mappingForm(r.label, `u${i}`) : <Link href="/menus/nouvelle" className="text-xs text-accent hover:underline">Créer une fiche</Link>}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {failed.length > 0 && (
+        <Card className="mt-6">
+          <CardTitle hint="Ces produits comptent comme non couverts tant que la fiche n'est pas corrigée.">Non calculables ({failed.length})</CardTitle>
+          <ul className="space-y-1 text-sm">{failed.map((r) => <li key={r.key}><span className="font-medium">{r.label}</span> <span className="text-muted">: {r.failure}</span>{r.recipeId && <> · <Link href={`/menus/${r.recipeId}`} className="text-accent hover:underline">ouvrir la fiche</Link></>}</li>)}</ul>
+        </Card>
+      )}
+
+      <Card className="mt-6">
+        <CardTitle hint="Une fiche par produit vendu ; la clé ignore accents, majuscules et espaces (comme les familles de reporting).">Correspondances ({mappings.length})</CardTitle>
+        {!mappings.length ? <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p> : (
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>Produit vendu</th><th>Fiche</th><th className="text-right">Portions / vente</th>{canMap && <th>Modifier</th>}{canMap && <th />}</tr></thead>
+              <tbody>
+                {mappings.map((m, i) => (
+                  <tr key={m.id} data-mapping={m.matchLabel}>
+                    <td className="font-medium">{m.matchLabel}</td>
+                    <td>{m.ignored ? <Badge>Hors stock</Badge> : <><Link href={`/menus/${m.recipeId}`} className="hover:underline">{m.recipeName ?? "Fiche introuvable"}</Link>{m.course && <span className="ml-2 text-[11px] text-muted">{courseLabel(m.course)}</span>}{m.archived && <Badge tone="warning" className="ml-2">fiche archivée</Badge>}</>}</td>
+                    <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>
+                    {canMap && <td>{mappingForm(m.matchLabel, `m${i}`, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale })}</td>}
+                    {canMap && <td><ActionForm action={deleteMappingAction} hidden={{ id: m.id }} submit="Supprimer" pending="…" confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche ».`} className="space-y-0" buttonClass={small} /></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {sold.rows.length > 0 && <p className="mt-3 text-[11px] text-muted">Période du {day(period.from)} au {day(period.to)} · {sold.rows.length} produit(s) vendu(s) dont {sold.rows.filter((r) => r.state === "mapped").length} associé(s), {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} : {failed.length}.</p>}
+      </Card>
+    </>
+  );
+}

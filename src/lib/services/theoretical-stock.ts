@@ -1,0 +1,272 @@
+/**
+ * Stock théorique, écart théorique / réel et rotation (v0.84, FIN-STOCK-005 à 007, ADR-089).
+ * Calculé à la lecture, chiffre séparé : ne remplace jamais le stock compté, son état ni les quantités à commander (K-118).
+ * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
+ */
+import { and, eq, inArray, lte, max, min, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  D, Money, addDays, consumptionGap, daysOfCover, turnover, valueStock, valuationLabel,
+  type DataStatus, type Figure, type Period, type Reliability,
+} from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { COMP_LOSS_REASONS, stockLevels, stockMovementsUnchecked, type StockRow } from "./products";
+import { computeTheoreticalUnchecked, coverageFigure, THEORETICAL_MENTION } from "./sales-recipes";
+import { consumptionBetween, lastPrices } from "./stock";
+import { getValuationMethod, stockLots } from "./valuation";
+
+export class TheoreticalStockError extends Error {}
+
+/** Fenêtre par défaut de la consommation moyenne journalière (paramètre de méthode, FIN-STOCK-007). */
+export const DEFAULT_LOOKBACK_DAYS = 28;
+/** Au-delà de ce nombre de jours sans vente v2 importée avant la date de calcul, aucune alerte de surstock (stock théorique surestimé). */
+export const SALES_STALE_DAYS = 7;
+const RELIABILITY_ORDER: Reliability[] = ["high", "medium", "low", "none"];
+const weakest = (xs: Reliability[]): Reliability => xs.reduce<Reliability>((w, r) => (RELIABILITY_ORDER.indexOf(r) > RELIABILITY_ORDER.indexOf(w) ? r : w), "high");
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const day = (d: string) => d.split("-").reverse().join("/");
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+async function orgIsDemo(ctx: AccessContext, dbx: DB) {
+  const [o] = await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return !!o?.d;
+}
+
+const eurFigure = (key: string, label: string, value: Money | null, period: Period, formula: string, sources: string[], reliability: Reliability, isDemo: boolean, warnings: string[] = [], status: DataStatus = "estimated"): Figure => ({
+  key, label, value: value ? value.toFixed() : null, unit: "EUR", status: value === null ? "missing" : status, reliability: value === null ? "none" : reliability,
+  formula, sources, period, lastSyncAt: null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings, isDemo,
+});
+
+/** Consommation théorique d'un établissement sur [from ; to] (FIN-STOCK-004), avec sa Figure de couverture. */
+export async function theoreticalFor(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const r = await computeTheoreticalUnchecked(ctx, [establishmentId], from, to, dbx);
+  return { ...r, coverage: await coverageFigure(ctx, r, { from, to }, {}, dbx) };
+}
+
+/* ───────────── Écart théorique / réel (FIN-STOCK-006) ───────────── */
+
+export interface GapRow {
+  item: { id: string; name: string; unit: string; category: string };
+  opening: D; purchased: D; closing: D; lost: D;
+  actual: D; theoretical: D | null; unexplained: D | null;
+  covered: boolean; unitCost: D | null;
+  values: { actual: Money | null; lost: Money | null; theoretical: Money | null; unexplained: Money | null };
+  rotation: D | null; daysOfStock: D | null;
+  reliability: Reliability; warnings: string[];
+}
+
+/**
+ * Écart théorique / réel entre deux inventaires validés du même établissement, par produit, valorisé au coût unitaire figé
+ * de l'inventaire final (méthode de l'organisation). Totaux en Figures EUR « estimées ».
+ */
+export async function theoreticalGap(ctx: AccessContext, openingId: string, closingId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  // Mêmes préconditions et contrôles que la consommation réelle (inventaires validés, même établissement, A < B, périmètre).
+  const cons = await consumptionBetween(ctx, openingId, closingId, dbx);
+  const a = cons.opening, b = cons.closing;
+  const est = a.inv.establishmentId;
+  await requireEstablishment(ctx, est, dbx);
+  const from = addDays(a.inv.countDate, 1), to = b.inv.countDate;
+  const period: Period = { from, to };
+  const periodDays = daysBetween(a.inv.countDate, b.inv.countDate);
+  const [moves, theo, method] = await Promise.all([
+    stockMovementsUnchecked(ctx, est, a.inv.countDate, b.inv.countDate, dbx),
+    computeTheoreticalUnchecked(ctx, [est], from, to, dbx),
+    getValuationMethod(ctx, dbx),
+  ]);
+  const t = theo.theoretical;
+  const aLines = new Map(a.lines.map((l) => [l.line.itemId, l])), bLines = new Map(b.lines.map((l) => [l.line.itemId, l]));
+  const ids = new Set<string>([...aLines.keys(), ...bLines.keys(), ...moves.purchased.keys(), ...moves.lost.keys(), ...(t.byItem?.keys() ?? [])]);
+  const items = ids.size ? await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
+    .from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, [...ids]))) : [];
+  const missingCost = items.filter((i) => !bLines.get(i.id)?.line.unitCost).map((i) => i.id);
+  const [lots, prices] = missingCost.length
+    ? await Promise.all([method === "dernier_prix" ? new Map() : stockLots(ctx, est, a.inv.countDate, b.inv.countDate, missingCost, dbx), lastPrices(ctx, [est], b.inv.countDate, missingCost, dbx)])
+    : [new Map(), new Map()];
+
+  const coverage = await coverageFigure(ctx, theo, period, {}, dbx);
+  const rows: GapRow[] = items.map((item) => {
+    const al = aLines.get(item.id), bl = bLines.get(item.id);
+    const opening = al ? new D(al.line.quantity) : new D(0), closing = bl ? new D(bl.line.quantity) : new D(0);
+    const purchased = moves.purchased.get(item.id) ?? new D(0), lost = moves.lost.get(item.id) ?? new D(0);
+    const covered = t.coveredItems.has(item.id);
+    const theoretical = t.byItem === null ? null : covered ? t.byItem.get(item.id) ?? new D(0) : new D(0);
+    const warnings: string[] = [];
+    if (!al) warnings.push(`Non compté le ${day(a.inv.countDate)}, compté comme 0.`);
+    if (!bl) warnings.push(`Non compté le ${day(b.inv.countDate)}, compté comme 0.`);
+    if (!covered) warnings.push("Non couvert par les fiches : théorique 0, tout l'écart reste inexpliqué.");
+    if (covered && [...(moves.lossReasons.get(item.id) ?? [])].some((r) => (COMP_LOSS_REASONS as readonly string[]).includes(r))) warnings.push("Pertes « offert » ou « repas du personnel » sur ce produit : déduites deux fois si aussi en caisse (K-119).");
+    let unitCost: D | null = bl?.line.unitCost ? new D(bl.line.unitCost) : null;
+    if (!unitCost) {
+      const draft = consumptionGap({ opening, purchased, closing, lost, theoretical, unitCost: null });
+      const q = (draft.unexplained ?? draft.actual).abs();
+      unitCost = valueStock(method, q.isZero() ? "1" : q, {
+        baseline: al ? { quantity: al.line.quantity, unitCost: al.line.unitCost } : null,
+        lots: lots.get(item.id) ?? [], lastPrice: prices.get(item.id)?.price ?? null,
+      }).unitCost;
+    }
+    const g = consumptionGap({ opening, purchased, closing, lost, theoretical, unitCost });
+    if (unitCost === null) warnings.push("Coût unitaire inconnu : écart non valorisé.");
+    const turn = turnover(g.actual, opening, closing, periodDays);
+    const reliability: Reliability = !al || !bl ? "low" : theoretical === null ? "none" : coverage.reliability;
+    return { item, opening, purchased, closing, lost, actual: g.actual, theoretical: g.theoretical, unexplained: g.unexplained, covered, unitCost, values: g.values, rotation: turn.rotation, daysOfStock: turn.daysOfStock, reliability, warnings };
+  }).sort((x, y) => (y.values.unexplained?.amount.abs() ?? new D(-1)).comparedTo(x.values.unexplained?.amount.abs() ?? new D(-1)) || x.item.name.localeCompare(y.item.name, "fr"));
+
+  const sum = (pick: (r: GapRow) => Money | null, filter: (r: GapRow) => boolean = () => true) => {
+    const xs = rows.filter(filter).map(pick);
+    const valued = xs.filter((x): x is Money => x !== null);
+    // Aucune ligne, ou aucune ligne valorisée : « Donnée manquante », jamais 0 (CLAUDE.md).
+    return { total: valued.length ? Money.sum(valued).round() : null, unvalued: xs.length - valued.length, n: xs.length };
+  };
+  const isDemo = await orgIsDemo(ctx, dbx);
+  const rel = weakest([coverage.reliability, ...rows.map((r) => r.reliability)]);
+  const label = valuationLabel(method);
+  const sources = ["Inventaires validés (quantités et coûts figés)", "Factures d'achat et réceptions", "Pertes déclarées", "Ventes × fiches techniques"];
+  const unvaluedWarn = (u: number) => (u ? [`${u} ligne(s) non valorisée(s) (coût inconnu) exclue(s) du total.`] : []);
+  const actualT = sum((r) => r.values.actual), lostT = sum((r) => r.values.lost);
+  const theoT = sum((r) => r.values.theoretical, (r) => r.covered), unexT = sum((r) => r.values.unexplained, (r) => r.covered);
+  const noSales = t.byItem === null;
+  // Ventes présentes mais aucune associée à une fiche (ni déclarée hors stock) : rien n'est mesuré, l'écart n'est pas 0.
+  const noCoverage = !noSales && t.coverage.coveredHt.isZero();
+  const theoMissing = noSales || noCoverage || theoT.total === null, unexMissing = noSales || noCoverage || unexT.total === null;
+  const noCovWarn = noCoverage || !theoT.n ? ["Aucune vente de la période associée à une fiche : associer les produits vendus à leurs fiches (Menus > Ventes ↔ fiches)."] : [];
+  const figures = {
+    actual: eurFigure("gap.actual", "Consommation réelle valorisée", actualT.total, period, `Σ (stock initial + entrées − stock final) × coût unitaire (${label}, figé à l'inventaire final)`, sources, rel, isDemo, unvaluedWarn(actualT.unvalued)),
+    theoretical: eurFigure("gap.theoretical", "Consommation théorique valorisée", theoMissing ? null : theoT.total, period, "Σ ventes × fiches (produits couverts) × coût unitaire", sources, rel, isDemo, [THEORETICAL_MENTION, ...(noSales ? [] : noCovWarn), ...unvaluedWarn(theoT.unvalued)]),
+    lost: eurFigure("gap.lost", "Pertes déclarées valorisées", lostT.total, period, "Σ pertes non annulées × coût unitaire", sources, rel, isDemo, unvaluedWarn(lostT.unvalued)),
+    unexplained: eurFigure("gap.unexplained", "Écart inexpliqué", unexMissing ? null : unexT.total, period, "Σ (réel − pertes − théorique) × coût unitaire, produits couverts par les fiches", sources, rel, isDemo,
+      [...(noSales ? ["Aucune vente importée sur la période."] : noCovWarn), "Positif = plus consommé qu'attendu (portions, gaspillage non déclaré, vol, ventes non importées).", ...unvaluedWarn(unexT.unvalued)]),
+    coverage,
+  };
+  const valueTurn = turnover(cons.total.consumption.amount, a.inv.totalValue ?? "0", b.inv.totalValue ?? "0", periodDays);
+  const rotationFigure: Figure = {
+    key: "gap.rotation", label: "Rotation du stock (en valeur)", value: valueTurn.rotation?.toFixed(2) ?? null, unit: "count",
+    status: valueTurn.rotation === null ? "missing" : "estimated", reliability: valueTurn.rotation === null ? "none" : "medium",
+    formula: "Consommation réelle valorisée (par catégorie) ÷ ((valeur inventaire initial + valeur inventaire final) ÷ 2)",
+    sources: ["Inventaires validés", "Factures d'achat"], period, lastSyncAt: null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [],
+    warnings: valueTurn.daysOfStock ? [`Soit ${valueTurn.daysOfStock.toString().replace(".", ",")} jours de stock sur ${periodDays} jours.`] : ["Stock moyen nul ou consommation négative : rotation non calculable."], isDemo,
+  };
+  return { opening: a.inv, closing: b.inv, establishmentName: a.establishmentName, method, period, periodDays, rows, figures, rotation: { ...valueTurn, figure: rotationFigure }, theoretical: t };
+}
+
+/* ───────────── Rotation et surstock (FIN-STOCK-007) ───────────── */
+
+export async function getRotationSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return rotationSettingsUnchecked(ctx, establishmentId, dbx);
+}
+
+async function rotationSettingsUnchecked(ctx: AccessContext, establishmentId: string, dbx: DB) {
+  const R = schema.stockRotationSettings;
+  const [r] = await dbx.select().from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, establishmentId)));
+  return { overstockDays: r?.overstockDays ?? null, lookbackDays: r?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS, updatedAt: r?.updatedAt ?? null };
+}
+
+const intIn = (raw: string | null | undefined, lo: number, hi: number, what: string): number | null => {
+  const v = (raw ?? "").trim();
+  if (!v) return null;
+  if (!/^\d{1,3}$/.test(v)) throw new TheoreticalStockError(`${what} : nombre entier de jours attendu.`);
+  const n = Number.parseInt(v, 10);
+  if (n < lo || n > hi) throw new TheoreticalStockError(`${what} : entre ${lo} et ${hi} jours.`);
+  return n;
+};
+
+/** Réglages de rotation d'un établissement : seuil de surstock (vide = aucune alerte) et fenêtre de consommation (7 à 365 jours). */
+export async function saveRotationSettings(ctx: AccessContext, establishmentId: string, input: { overstockDays?: string | null; lookbackDays?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const overstockDays = intIn(input.overstockDays, 1, 365, "Seuil de surstock");
+  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Fenêtre de consommation") ?? DEFAULT_LOOKBACK_DAYS;
+  const R = schema.stockRotationSettings;
+  const before = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.insert(R).values({ organizationId: ctx.organizationId, establishmentId, overstockDays, lookbackDays, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [R.establishmentId], set: { overstockDays, lookbackDays, updatedBy: ctx.userId, updatedAt: new Date() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.rotation_settings_saved", entityType: "establishment", entityId: establishmentId,
+      before: { overstockDays: before.overstockDays, lookbackDays: before.lookbackDays }, after: { overstockDays, lookbackDays } });
+  });
+  return { overstockDays, lookbackDays };
+}
+
+/** Vrai si un seuil de surstock existe pour l'établissement ou l'un de ses produits (sinon, pas de calcul de rotation pour les alertes). */
+export async function hasOverstockThreshold(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const r = await dbx.execute<{ n: number }>(sql`select
+    (select count(*) from stock_rotation_settings where organization_id = ${ctx.organizationId} and establishment_id = ${establishmentId} and overstock_days is not null) +
+    (select count(*) from item_stock_settings where organization_id = ${ctx.organizationId} and establishment_id = ${establishmentId} and overstock_days is not null) as n`);
+  return Number(r.rows[0]?.n ?? 0) > 0;
+}
+
+export type RotationState = "ok" | "surstock" | "dormant" | "non_couvert" | "missing";
+export interface RotationRow {
+  row: StockRow;
+  /** Stock retenu : théorique s'il est connu, sinon compté. */
+  stock: D | null; stockSource: "theorique" | "compte" | null;
+  consumed: D | null; daily: D | null; days: D | null;
+  threshold: number | null; state: RotationState;
+}
+
+/**
+ * Jours de couverture au rythme des ventes × fiches sur les L derniers jours (FIN-STOCK-007), par produit, et état
+ * (surstock au-delà du seuil réglé, stock dormant, non couvert). `alertable` = couverture des ventes d'au moins 80 %.
+ */
+export async function stockRotation(ctx: AccessContext, establishmentId: string, asOf: string = today(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const settings = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
+  const S = schema.salesEntries;
+  const [span] = await dbx.select({ first: min(S.businessDate), last: max(S.businessDate) }).from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, establishmentId), eq(S.formatVersion, 2), lte(S.businessDate, asOf)));
+  const firstV2 = span?.first ?? null, lastV2 = span?.last ?? null;
+  // La fenêtre se termine au dernier jour de ventes v2 importé : des jours non importés ne valent pas « zéro vente » (CLAUDE.md).
+  const to = lastV2 && lastV2 < asOf ? lastV2 : asOf;
+  let from = addDays(to, -(settings.lookbackDays - 1));
+  const warnings: string[] = [];
+  const staleDays = lastV2 ? daysBetween(lastV2, asOf) : null;
+  if (!firstV2) warnings.push("Aucune vente au format v2 (produit et quantité) importée : consommation théorique « Donnée manquante ».");
+  else {
+    if (firstV2 > from) from = firstV2;
+    if (staleDays) warnings.push(`Dernières ventes v2 importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
+    if (daysBetween(from, to) + 1 < settings.lookbackDays) warnings.push(`Fenêtre raccourcie aux ventes importées : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`);
+  }
+  const stale = staleDays !== null && staleDays > SALES_STALE_DAYS;
+  if (stale) warnings.push(`Aucune vente importée depuis ${staleDays} jours : stock théorique surestimé, aucune alerte de surstock n'est émise.`);
+  const days = daysBetween(from, to) + 1;
+  const [levels, theo] = await Promise.all([
+    stockLevels(ctx, establishmentId, { asOf, theoretical: true }, dbx),
+    computeTheoreticalUnchecked(ctx, [establishmentId], from, to, dbx),
+  ]);
+  const period: Period = { from, to };
+  const coverage = await coverageFigure(ctx, theo, period, { warnings }, dbx);
+  const alertable = !stale && (coverage.reliability === "high" || coverage.reliability === "medium");
+  const t = theo.theoretical;
+  const rows: RotationRow[] = levels.map((row) => {
+    const covered = t.coveredItems.has(row.item.id);
+    const stock = row.theoretical?.quantity ?? row.quantity;
+    const stockSource = row.theoretical?.quantity ? "theorique" as const : row.quantity ? "compte" as const : null;
+    const consumed = !firstV2 || t.byItem === null || !covered ? null : t.byItem.get(row.item.id) ?? new D(0);
+    const cover = daysOfCover(stock, consumed, days);
+    const threshold = row.overstockDays ?? settings.overstockDays;
+    const state: RotationState = !covered ? "non_couvert" : cover.state === "missing" ? "missing" : cover.state === "dormant" ? "dormant"
+      : threshold !== null && cover.days !== null && cover.days.gt(threshold) ? "surstock" : "ok";
+    return { row, stock, stockSource, consumed, daily: cover.daily, days: cover.days, threshold, state };
+  });
+  return { settings, period, days, rows, coverage, alertable, stale, lastSale: lastV2, warnings, mention: THEORETICAL_MENTION };
+}
+
+/** Inventaires validés d'un établissement (sélecteurs de la page des écarts), du plus récent au plus ancien. */
+export async function validatedInventories(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const I = schema.inventories;
+  return dbx.select({ id: I.id, countDate: I.countDate, label: I.label, totalValue: I.totalValue }).from(I)
+    .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, establishmentId), eq(I.status, "validated")))
+    .orderBy(sql`${I.countDate} desc`);
+}
+

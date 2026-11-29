@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Onglets d'un module. `match` : préfixes supplémentaires qui activent l'onglet. */
-export function SubNav({ items, label }: { items: { href: string; label: string; match?: string[]; exact?: boolean }[]; label: string }) {
+/** Onglets d'un module. `match` : préfixes supplémentaires qui activent l'onglet ; `exclude` : préfixes qui ne l'activent jamais. */
+export function SubNav({ items, label }: { items: { href: string; label: string; match?: string[]; exclude?: string[]; exact?: boolean }[]; label: string }) {
   const path = usePathname();
-  const active = (i: (typeof items)[number]) => (i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/")) || (i.match ?? []).some((m) => path.startsWith(m));
+  const active = (i: (typeof items)[number]) => !(i.exclude ?? []).some((x) => path.startsWith(x))
+    && ((i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/")) || (i.match ?? []).some((m) => path.startsWith(m)));
   return (
     <nav aria-label={label} className="print:hidden mb-6 flex gap-1 overflow-x-auto border-b border-border">
       {items.map((i) => (

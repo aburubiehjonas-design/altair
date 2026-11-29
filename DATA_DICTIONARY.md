@@ -29,6 +29,16 @@
 | Quantité (`quantity`) | Quantité vendue de l'article (négative pour un retour) | décimal, 3 décimales, ≠ 0 |
 | Serveur (`server_name`) | Prénom ou code du serveur ; donnée personnelle de salarié (détail sous « team.view ») | texte |
 | Date d'activité (`business_date`) | Jour d'exploitation de la vente | AAAA-MM-JJ, Europe/Paris |
+| Correspondance produit vendu → fiche (`sales_product_recipes`, v0.84) | Lien entre le libellé normalisé d'un produit vendu (format v2) et une fiche technique, ou l'état « hors stock » ; niveau organisation, appliqué à la lecture (FIN-STOCK-004) | — |
+| Portions par vente (`portions_per_sale`) | Portions de la fiche consommées par unité vendue (ex. 0,5 pour une demi-portion) | décimal > 0, 4 décimales |
+| Couverture des ventes par les fiches | HT des lignes vendues associées à une fiche calculable ou hors stock ÷ HT de toutes les lignes de la période ; fiabilité high (100 %), medium (≥ 80 %), low | %, 1 décimale |
+| Consommation théorique | Quantités vendues × composition actuelle des fiches (sous-recettes comprises), en unité de stock (FIN-STOCK-004) ; estimation de gestion | décimal exact |
+| Stock théorique | Stock en continu − consommation théorique depuis le dernier inventaire validé ; chiffre séparé qui ne remplace jamais le stock compté (FIN-STOCK-005) | unité de stock |
+| Écart inexpliqué | Consommation réelle − pertes − consommation théorique entre deux inventaires, valorisé au coût unitaire figé de l'inventaire final (FIN-STOCK-006) | unité de stock, EUR |
+| Jours de couverture | Stock ÷ consommation théorique moyenne par jour sur la fenêtre `lookback_days` (FIN-STOCK-007) | jours, 1 décimale |
+| Rotation du stock | Consommation réelle ÷ stock moyen ((initial + final) ÷ 2) entre deux inventaires ; jours de stock = jours ÷ rotation | ratio, 2 décimales |
+| Seuil de surstock (`overstock_days`) | Jours de couverture au-delà desquels une alerte « surstock » est émise ; par produit, sinon par établissement ; vide = aucune alerte | entier, 1 à 365 |
+| Menu engineering | Matrice popularité (règle des 70 %) × marge unitaire sur coût matière (moyenne pondérée), par type de plat : Étoile, Cheval de labour, Énigme, Poids mort (FIN-MENU-001) | — |
 | Organisation | Client SaaS (tenant) | — |
 | Société | Personne morale (SIREN) | — |
 | Établissement | Point d'exploitation | — |

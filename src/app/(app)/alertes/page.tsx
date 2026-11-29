@@ -20,6 +20,7 @@ const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
   { kind: "document", title: "Documents et échéances", hint: "Assurances, contrôles, bail, licences : échéance dépassée ou proche" },
   { kind: "prix", title: "Hausses de prix", hint: `Plus de ${PRICE_ALERT_PCT} % sur ${PRICE_ALERT_DAYS} jours (factures et mercuriales)` },
   { kind: "stock", title: "Ruptures et stocks bas", hint: "Selon les seuils de chaque produit" },
+  { kind: "surstock", title: "Surstock", hint: "Jours de couverture au rythme des ventes × fiches au-delà du seuil réglé (Stocks › Rotation)" },
   { kind: "commande", title: "Commandes en retard", hint: "Envoyées ou confirmées, date de livraison dépassée" },
   { kind: "avoir", title: "Demandes d'avoir sans réponse", hint: `Envoyées depuis ${CREDIT_WAIT_ALERT_DAYS} jours ou plus` },
   { kind: "marge", title: "Marges sous l'objectif", hint: "Marge brute de la fiche technique inférieure à son objectif" },

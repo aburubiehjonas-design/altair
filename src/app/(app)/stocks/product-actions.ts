@@ -45,7 +45,8 @@ export async function saveSettingsAction(_p: ProductState, f: FormData): Promise
   const s = await requirePage("stock.manage");
   const ids = [...new Set([...f.keys()].filter((k) => k.startsWith("min:") || k.startsWith("target:")).map((k) => k.split(":")[1]!))];
   try {
-    const n = await saveStockSettings(s.ctx, str(f, "establishmentId"), ids.map((itemId) => ({ itemId, minStock: str(f, `min:${itemId}`), targetStock: str(f, `target:${itemId}`) })));
+    // Surstock : champ facultatif, absent du formulaire compact de la fiche produit (undefined = inchangé).
+    const n = await saveStockSettings(s.ctx, str(f, "establishmentId"), ids.map((itemId) => ({ itemId, minStock: str(f, `min:${itemId}`), targetStock: str(f, `target:${itemId}`), ...(f.has(`overstock:${itemId}`) ? { overstockDays: str(f, `overstock:${itemId}`) } : {}) })));
     revalidatePath("/stocks", "layout");
     return { status: "success", message: `Seuils enregistrés (${n} produit${n > 1 ? "s" : ""}).` };
   } catch (e) { return toError(e, "seuils"); }
