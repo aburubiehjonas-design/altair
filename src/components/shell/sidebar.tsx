@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarDays, Circle, MessageSquare, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { Bell, CalendarDays, Circle, Lightbulb, MessageSquare, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -21,10 +21,11 @@ const PERSONAL = [
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
   { href: "/taches", label: "Tâches du jour", icon: ListChecks, match: (p: string) => p.startsWith("/taches") },
   { href: "/maintenance/panne", label: "Signaler une panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
+  { href: "/idees", label: "Idées et suggestions", icon: Lightbulb, match: (p: string) => p.startsWith("/idees") },
   { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
 ];
 /** Compte « Cuisine » : l'HACCP, les tâches, les pannes et la borne de pointage. */
-const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne"];
+const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne", "/idees"];
 const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
 /** `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus. */

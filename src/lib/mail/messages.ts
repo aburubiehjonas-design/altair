@@ -99,3 +99,11 @@ export function quoteAnsweredMail(o: { number: string; title: string; client: st
     text: `Bonjour,\n\n${o.client} a ${o.accepted ? "accepté" : "refusé"} en ligne le devis ${o.number} (« ${o.title} »).${o.note ? `\nMessage : « ${o.note} »` : ""}\n\nLe devis dans ALTAIR : ${o.link}${sign(o.sender)}`,
   };
 }
+
+/** Boîte à idées : le statut d'une idée suivie (proposée ou votée) a changé. */
+export function feedbackStatusMail(o: { firstName: string; number: number; title: string; status: string; note: string | null; delivered: boolean; link: string; sender: string }) {
+  return {
+    subject: o.delivered ? `C'est livré : ${o.title}` : `Votre idée n°${o.number} : ${o.status}`,
+    text: `Bonjour ${o.firstName},\n\n${o.delivered ? `Bonne nouvelle : l'idée « ${o.title} », que vous avez proposée ou soutenue, est disponible dans ALTAIR.` : `L'idée « ${o.title} », que vous avez proposée ou soutenue, passe au statut : ${o.status}.`}${o.note ? `\n\nLe mot de la direction : « ${o.note} »` : ""}\n\nVoir l'idée : ${o.link}\n\nMerci de faire avancer ALTAIR.${sign(o.sender)}`,
+  };
+}

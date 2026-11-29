@@ -1,0 +1,341 @@
+/**
+ * Boîte à idées (v0.34.0) : idées, problèmes et questions envoyés depuis n'importe quel écran, votes, commentaires,
+ * statuts visibles, notifications (cloche et e-mail) aux auteurs et votants, fusion des doublons, crédit aux contributeurs.
+ * Visibilité : idées et questions visibles par toute l'organisation ; un problème seulement par son auteur et la direction.
+ */
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { CURRENT_RELEASE } from "@/lib/releases";
+import { KIND_CODES, RESPONSE_DAYS, STATUS_CODES, moduleForPath, moduleOptions, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
+import { feedbackStatusMail } from "@/lib/mail/messages";
+import { sniffMime } from "./employee-space";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { writeAudit } from "./audit";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export class FeedbackError extends Error {}
+
+const MAX_SCREENSHOT = 5 * 1024 * 1024;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const F = schema.feedbackItems;
+
+const canManage = (ctx: AccessContext) => hasPermission(ctx.role, "feedback.manage");
+/** Ce que la personne peut voir : tout pour la direction, sinon tout sauf les problèmes des autres. */
+const visibleTo = (ctx: AccessContext) => canManage(ctx) ? sql`true` : sql`(${F.kind} <> 'probleme' OR ${F.authorId} = ${ctx.userId})`;
+
+/* ──────────────── Envoi ──────────────── */
+
+export const submitSchema = z.object({
+  kind: z.enum(KIND_CODES, { message: "Choisissez : idée, problème ou question" }),
+  title: z.string().trim().min(5, "Le titre doit faire au moins 5 caractères").max(140, "Titre : 140 caractères au plus"),
+  body: optText(4000),
+  module: z.string().trim().max(40).optional().nullable().transform((v) => v || null)
+    .refine((v) => v === null || moduleOptions().some((m) => m.slug === v), "Module inconnu"),
+  pagePath: z.string().optional().nullable().transform((v) => safePagePath(v)),
+});
+
+/** Enregistre un retour avec son contexte ; la direction est prévenue dans la cloche. */
+export async function submitFeedback(ctx: AccessContext, input: z.input<typeof submitSchema>, screenshot: Uint8Array | null, meta: { userAgent?: string | null } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const d = submitSchema.parse(input);
+  let mime: string | null = null;
+  if (screenshot && screenshot.length) {
+    if (screenshot.length > MAX_SCREENSHOT) throw new FeedbackError("Capture trop lourde : 5 Mo au maximum.");
+    mime = sniffMime(screenshot);
+    if (!mime || !mime.startsWith("image/")) throw new FeedbackError("La capture doit être une image JPEG, PNG ou WebP.");
+  }
+  const module = d.module ?? moduleForPath(d.pagePath);
+  return dbx.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"feedback:" + ctx.organizationId}))`);
+    const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${F.number}), 0)::int + 1` }).from(F).where(eq(F.organizationId, ctx.organizationId)) as [{ next: number }];
+    const [row] = await tx.insert(F).values({
+      organizationId: ctx.organizationId, number: next, kind: d.kind, title: d.title, body: d.body, module, pagePath: d.pagePath,
+      appVersion: CURRENT_RELEASE.version, authorRole: ctx.role, userAgent: meta.userAgent?.slice(0, 300) ?? null,
+      screenshot: mime ? Buffer.from(screenshot!) : null, screenshotMime: mime, authorId: ctx.userId,
+    }).returning({ id: F.id, number: F.number });
+    // L'auteur soutient d'office son idée.
+    if (d.kind === "idee") await tx.insert(schema.feedbackVotes).values({ feedbackId: row!.id, userId: ctx.userId });
+    const [me] = await tx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+    const managers = await managerIds(tx, ctx.organizationId);
+    await notify(tx, ctx.organizationId, managers.filter((u) => u !== ctx.userId), {
+      kind: "feedback_nouveau", title: `${d.kind === "probleme" ? "Problème signalé" : d.kind === "question" ? "Question" : "Nouvelle idée"} n°${row!.number} : ${d.title}`,
+      body: `Envoyé par ${me?.name ?? "un membre de l'équipe"}.`, href: `/idees/${row!.id}`,
+    });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.submit", entityType: "feedback", entityId: row!.id, after: { ...d, module, screenshot: !!mime } });
+    return row!;
+  });
+}
+
+/* ──────────────── Lecture ──────────────── */
+
+export const listSchema = z.object({
+  kind: z.enum(KIND_CODES).optional().catch(undefined),
+  status: z.union([z.enum(STATUS_CODES), z.literal("ouvertes"), z.literal("toutes")]).optional().catch(undefined),
+  module: z.string().max(40).optional().catch(undefined),
+  sort: z.enum(["votes", "recentes"]).optional().catch(undefined),
+  q: z.string().trim().max(100).optional().catch(undefined),
+  mine: z.boolean().optional(),
+});
+
+const voteCount = sql<number>`(select count(*)::int from ${schema.feedbackVotes} v where v.feedback_id = ${F.id})`;
+const commentCount = sql<number>`(select count(*)::int from ${schema.feedbackComments} c where c.feedback_id = ${F.id} and c.kind in ('commentaire', 'reponse'))`;
+
+/** Tableau des idées : filtres, tri par votes ou par date, ma voix. Les idées fusionnées n'apparaissent plus. */
+export async function listFeedback(ctx: AccessContext, input: z.input<typeof listSchema> = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const f = listSchema.parse(input);
+  const conds = [eq(F.organizationId, ctx.organizationId), isNull(F.mergedIntoId), visibleTo(ctx)];
+  if (f.kind) conds.push(eq(F.kind, f.kind));
+  if (f.status === "ouvertes" || !f.status) conds.push(sql`${F.status} NOT IN ('livree', 'pas_maintenant')`);
+  else if (f.status !== "toutes") conds.push(eq(F.status, f.status));
+  if (f.module) conds.push(eq(F.module, f.module));
+  if (f.mine) conds.push(sql`(${F.authorId} = ${ctx.userId} OR exists (select 1 from ${schema.feedbackVotes} v where v.feedback_id = ${F.id} and v.user_id = ${ctx.userId}))`);
+  if (f.q) conds.push(sql`(${F.title} ILIKE ${"%" + f.q.replace(/[%_\\]/g, "\\$&") + "%"} OR ${F.body} ILIKE ${"%" + f.q.replace(/[%_\\]/g, "\\$&") + "%"} OR ${F.number}::text = ${f.q.replace(/^n°?\s*/i, "")})`);
+  const rows = await dbx.select({
+    id: F.id, number: F.number, kind: F.kind, title: F.title, module: F.module, status: F.status, statusNote: F.statusNote, createdAt: F.createdAt,
+    authorName: schema.users.displayName, authorId: F.authorId, votes: voteCount, comments: commentCount,
+    myVote: sql<boolean>`exists (select 1 from ${schema.feedbackVotes} v where v.feedback_id = ${F.id} and v.user_id = ${ctx.userId})`,
+  }).from(F).innerJoin(schema.users, eq(schema.users.id, F.authorId)).where(and(...conds))
+    .orderBy(...(f.sort === "recentes" ? [desc(F.createdAt)] : [desc(voteCount), desc(F.createdAt)])).limit(200);
+  return rows.map((r) => ({ ...r, votes: Number(r.votes), comments: Number(r.comments) }));
+}
+
+/** Compteurs par statut pour les onglets du tableau (mêmes règles de visibilité). */
+export async function feedbackCounts(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const rows = await dbx.select({ status: F.status, n: sql<number>`count(*)::int` }).from(F)
+    .where(and(eq(F.organizationId, ctx.organizationId), isNull(F.mergedIntoId), visibleTo(ctx))).groupBy(F.status);
+  return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)])) as Partial<Record<FeedbackStatus, number>>;
+}
+
+/** Idées existantes qui ressemblent au texte saisi : proposées avant l'envoi pour voter plutôt que créer un doublon. */
+export async function findSimilar(ctx: AccessContext, text: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const t = text.trim().slice(0, 400);
+  if (t.length < 4) return [];
+  const rows = await dbx.select({ id: F.id, number: F.number, kind: F.kind, title: F.title, body: F.body, status: F.status, votes: voteCount }).from(F)
+    .where(and(eq(F.organizationId, ctx.organizationId), isNull(F.mergedIntoId), visibleTo(ctx)))
+    .orderBy(desc(F.createdAt)).limit(500);
+  return rankSimilar(t, rows).map(({ body: _b, ...r }) => ({ ...r, votes: Number(r.votes) }));
+}
+
+async function loadItem(ctx: AccessContext, id: string, dbx: DB | Tx) {
+  if (!isUuid(id)) throw new FeedbackError("Idée introuvable.");
+  const [it] = await dbx.select().from(F).where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), visibleTo(ctx)));
+  if (!it) throw new FeedbackError("Idée introuvable.");
+  return it;
+}
+
+/** Fiche d'une idée : contexte, votes, fil (commentaires, réponses, statuts), idée qui l'a absorbée le cas échéant. */
+export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const it = await loadItem(ctx, id, dbx);
+  const C = schema.feedbackComments;
+  const [author, votes, myVote, thread, mergedInto, merged] = await Promise.all([
+    dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, it.authorId)).then((r) => r[0]?.name ?? "—"),
+    dbx.select({ n: sql<number>`count(*)::int` }).from(schema.feedbackVotes).where(eq(schema.feedbackVotes.feedbackId, id)).then((r) => Number(r[0]?.n ?? 0)),
+    dbx.select({ u: schema.feedbackVotes.userId }).from(schema.feedbackVotes).where(and(eq(schema.feedbackVotes.feedbackId, id), eq(schema.feedbackVotes.userId, ctx.userId))).then((r) => r.length > 0),
+    dbx.select({ id: C.id, kind: C.kind, body: C.body, fromStatus: C.fromStatus, toStatus: C.toStatus, createdAt: C.createdAt, userName: schema.users.displayName, userId: C.userId })
+      .from(C).innerJoin(schema.users, eq(schema.users.id, C.userId)).where(eq(C.feedbackId, id)).orderBy(asc(C.createdAt)),
+    it.mergedIntoId ? dbx.select({ id: F.id, number: F.number, title: F.title }).from(F).where(eq(F.id, it.mergedIntoId)).then((r) => r[0] ?? null) : Promise.resolve(null),
+    dbx.select({ id: F.id, number: F.number, title: F.title }).from(F).where(and(eq(F.mergedIntoId, id), visibleTo(ctx))).orderBy(asc(F.number)),
+  ]);
+  const { screenshot, ...rest } = it;
+  const manage = canManage(ctx);
+  return {
+    item: { ...rest, hasScreenshot: !!screenshot, userAgent: manage ? rest.userAgent : null },
+    authorName: author, votes, myVote, thread, mergedInto, merged, canManage: manage,
+  };
+}
+
+export async function readScreenshot(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const it = await loadItem(ctx, id, dbx);
+  if (!it.screenshot || !it.screenshotMime) throw new FeedbackError("Pas de capture.");
+  return { data: it.screenshot, mime: it.screenshotMime };
+}
+
+/* ──────────────── Votes et commentaires ──────────────── */
+
+/** Ajoute ou retire ma voix. Renvoie le nouvel état. */
+export async function toggleVote(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const it = await loadItem(ctx, id, dbx);
+  if (it.mergedIntoId) throw new FeedbackError("Cette idée a été regroupée avec une autre : votez sur celle-ci.");
+  if (it.kind === "probleme") throw new FeedbackError("On ne vote pas sur un problème : il est traité directement.");
+  const V = schema.feedbackVotes;
+  const del = await dbx.delete(V).where(and(eq(V.feedbackId, id), eq(V.userId, ctx.userId))).returning();
+  if (del.length) return { voted: false };
+  await dbx.insert(V).values({ feedbackId: id, userId: ctx.userId }).onConflictDoNothing();
+  return { voted: true };
+}
+
+export const commentSchema = z.object({ body: z.string().trim().min(2, "Commentaire trop court").max(2000, "2 000 caractères au plus") });
+
+/** Commentaire ; celui de la direction compte comme réponse officielle (et comme première réponse). L'auteur est prévenu. */
+export async function addComment(ctx: AccessContext, id: string, input: z.input<typeof commentSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const d = commentSchema.parse(input);
+  const it = await loadItem(ctx, id, dbx);
+  const official = canManage(ctx);
+  return dbx.transaction(async (tx) => {
+    const [c] = await tx.insert(schema.feedbackComments).values({ organizationId: ctx.organizationId, feedbackId: id, userId: ctx.userId, kind: official ? "reponse" : "commentaire", body: d.body }).returning();
+    if (official && !it.firstResponseAt) await tx.update(F).set({ firstResponseAt: new Date() }).where(eq(F.id, id));
+    const [me] = await tx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+    const to = official ? [it.authorId] : [it.authorId, ...(await managerIds(tx, ctx.organizationId))];
+    await notify(tx, ctx.organizationId, [...new Set(to)].filter((u) => u !== ctx.userId), {
+      kind: official ? "feedback_reponse" : "feedback_commentaire",
+      title: `${official ? "Réponse de la direction" : `Commentaire de ${me?.name ?? "l'équipe"}`} sur n°${it.number} : ${it.title}`,
+      body: d.body.slice(0, 200), href: `/idees/${id}`,
+    });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.comment", entityType: "feedback", entityId: id, after: { official } });
+    return c!;
+  });
+}
+
+/* ──────────────── Gestion (direction) ──────────────── */
+
+export const statusSchema = z.object({
+  status: z.enum(STATUS_CODES, { message: "Statut inconnu" }),
+  note: optText(1000),
+  releaseVersion: z.string().trim().max(20).optional().nullable().transform((v) => v || null)
+    .refine((v) => v === null || /^\d+\.\d+\.\d+$/.test(v), "Version au format 0.34.0"),
+});
+
+/** Change le statut avec un mot d'explication ; auteur et votants sont prévenus (cloche + e-mail si la boîte est configurée). */
+export async function setFeedbackStatus(ctx: AccessContext, id: string, input: z.input<typeof statusSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.manage");
+  const d = statusSchema.parse(input);
+  const before = await loadItem(ctx, id, dbx);
+  if (before.mergedIntoId) throw new FeedbackError("Cette idée est regroupée avec une autre : changez le statut de l'idée gardée.");
+  if (d.status === "pas_maintenant" && !d.note) throw new FeedbackError("Expliquez en une phrase pourquoi ce n'est pas pour l'instant.");
+  if (d.status === before.status && !d.note && d.releaseVersion === before.releaseVersion) throw new FeedbackError("Rien n'a changé.");
+  const delivered = d.status === "livree";
+  const now = new Date();
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(F).set({
+      status: d.status, statusNote: d.note, statusChangedAt: d.status !== before.status ? now : before.statusChangedAt,
+      releaseVersion: delivered ? d.releaseVersion ?? before.releaseVersion ?? CURRENT_RELEASE.version : before.releaseVersion,
+      deliveredAt: delivered ? before.deliveredAt ?? now : null, firstResponseAt: before.firstResponseAt ?? now,
+    }).where(eq(F.id, id)).returning();
+    await tx.insert(schema.feedbackComments).values({ organizationId: ctx.organizationId, feedbackId: id, userId: ctx.userId, kind: "statut", body: d.note, fromStatus: before.status, toStatus: d.status });
+    if (d.status !== before.status) await notifyFollowers(tx, ctx, row!, d.note);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.status", entityType: "feedback", entityId: id, before: { status: before.status }, after: { status: d.status, note: d.note } });
+    return row!;
+  });
+}
+
+/** Regroupe un doublon dans l'idée gardée : voix transférées (sans double compte), doublon masqué du tableau, son auteur prévenu. */
+export async function mergeFeedback(ctx: AccessContext, duplicateId: string, keepNumber: number, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.manage");
+  const dup = await loadItem(ctx, duplicateId, dbx);
+  if (!Number.isInteger(keepNumber) || keepNumber < 1) throw new FeedbackError("Indiquez le numéro de l'idée à garder.");
+  const [keep] = await dbx.select().from(F).where(and(eq(F.organizationId, ctx.organizationId), eq(F.number, keepNumber)));
+  if (!keep) throw new FeedbackError(`Aucune idée n°${keepNumber}.`);
+  if (keep.id === dup.id) throw new FeedbackError("Une idée ne peut pas être regroupée avec elle-même.");
+  if (keep.mergedIntoId) throw new FeedbackError(`L'idée n°${keepNumber} est elle-même regroupée : choisissez l'idée gardée.`);
+  if (dup.mergedIntoId) throw new FeedbackError("Cette idée est déjà regroupée.");
+  return dbx.transaction(async (tx) => {
+    const V = schema.feedbackVotes;
+    const voters = await tx.select({ u: V.userId }).from(V).where(eq(V.feedbackId, dup.id));
+    const ids = [...new Set([...voters.map((v) => v.u), ...(dup.kind === "idee" ? [dup.authorId] : [])])];
+    if (ids.length && keep.kind !== "probleme") await tx.insert(V).values(ids.map((u) => ({ feedbackId: keep.id, userId: u }))).onConflictDoNothing();
+    await tx.delete(V).where(eq(V.feedbackId, dup.id));
+    // Les doublons déjà regroupés dans celui-ci suivent.
+    await tx.update(F).set({ mergedIntoId: keep.id }).where(eq(F.mergedIntoId, dup.id));
+    await tx.update(F).set({ mergedIntoId: keep.id, firstResponseAt: dup.firstResponseAt ?? new Date() }).where(eq(F.id, dup.id));
+    await tx.insert(schema.feedbackComments).values([
+      { organizationId: ctx.organizationId, feedbackId: dup.id, userId: ctx.userId, kind: "fusion", body: `Regroupée avec l'idée n°${keep.number} : ${keep.title}` },
+      { organizationId: ctx.organizationId, feedbackId: keep.id, userId: ctx.userId, kind: "fusion", body: `L'idée n°${dup.number} (${dup.title}) a été regroupée ici.` },
+    ]);
+    await notify(tx, ctx.organizationId, [dup.authorId].filter((u) => u !== ctx.userId), {
+      kind: "feedback_fusion", title: `Votre idée n°${dup.number} rejoint l'idée n°${keep.number}`,
+      body: `Elle disait la même chose que « ${keep.title} ». Votre voix y est comptée.`, href: `/idees/${keep.id}`,
+    });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.merge", entityType: "feedback", entityId: dup.id, after: { into: keep.id } });
+    return { keepId: keep.id, movedVotes: ids.length };
+  });
+}
+
+/** File de tri de la direction : retours sans réponse (les plus anciens d'abord) et ceux qui dépassent le délai promis. */
+export async function triageQueue(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.manage");
+  const rows = await dbx.select({ id: F.id, number: F.number, kind: F.kind, title: F.title, module: F.module, status: F.status, createdAt: F.createdAt, authorName: schema.users.displayName, votes: voteCount, hasScreenshot: sql<boolean>`${F.screenshot} IS NOT NULL` })
+    .from(F).innerJoin(schema.users, eq(schema.users.id, F.authorId))
+    .where(and(eq(F.organizationId, ctx.organizationId), isNull(F.mergedIntoId), isNull(F.firstResponseAt))).orderBy(asc(F.createdAt));
+  const limit = now.getTime() - RESPONSE_DAYS * 864e5;
+  return rows.map((r) => ({ ...r, votes: Number(r.votes), late: r.createdAt.getTime() < limit }));
+}
+
+/** Nombre de retours sans réponse depuis plus de RESPONSE_DAYS jours (pour les alertes). */
+export async function lateFeedbackCount(organizationId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(F)
+    .where(and(eq(F.organizationId, organizationId), isNull(F.mergedIntoId), isNull(F.firstResponseAt), sql`${F.createdAt} < ${new Date(now.getTime() - RESPONSE_DAYS * 864e5)}`));
+  return Number(r?.n ?? 0);
+}
+
+/** Idées livrées (page Nouveautés) : les plus récentes d'abord, avec l'auteur et le nombre de soutiens. */
+export async function deliveredIdeas(ctx: AccessContext, limit = 30, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const rows = await dbx.select({ id: F.id, number: F.number, title: F.title, releaseVersion: F.releaseVersion, deliveredAt: F.deliveredAt, statusNote: F.statusNote, authorName: schema.users.displayName, votes: voteCount })
+    .from(F).innerJoin(schema.users, eq(schema.users.id, F.authorId))
+    .where(and(eq(F.organizationId, ctx.organizationId), eq(F.status, "livree"), isNull(F.mergedIntoId), visibleTo(ctx)))
+    .orderBy(desc(F.deliveredAt)).limit(limit);
+  return rows.map((r) => ({ ...r, votes: Number(r.votes) }));
+}
+
+/* ──────────────── Notifications ──────────────── */
+
+async function managerIds(dbx: DB | Tx, organizationId: string) {
+  const rows = await dbx.select({ u: schema.memberships.userId, role: schema.memberships.role }).from(schema.memberships).where(eq(schema.memberships.organizationId, organizationId));
+  return rows.filter((r) => hasPermission(r.role, "feedback.manage")).map((r) => r.u);
+}
+
+async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null }) {
+  if (!userIds.length) return;
+  await dbx.insert(schema.notifications).values(userIds.map((userId) => ({ organizationId, userId, kind: n.kind, title: n.title.slice(0, 200), body: n.body ?? null, href: n.href ?? null })));
+}
+
+/** Auteur et votants (sauf la personne qui agit) : cloche, et e-mail si la boîte d'envoi est configurée. */
+async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSelect, note: string | null) {
+  const V = schema.feedbackVotes;
+  const voters = await tx.select({ u: V.userId }).from(V).where(eq(V.feedbackId, it.id));
+  const ids = [...new Set([it.authorId, ...voters.map((v) => v.u)])].filter((u) => u !== ctx.userId);
+  if (!ids.length) return 0;
+  const st = statusDef(it.status);
+  const delivered = it.status === "livree";
+  await notify(tx, ctx.organizationId, ids, {
+    kind: delivered ? "feedback_livree" : "feedback_statut",
+    title: delivered ? `C'est livré : ${it.title}` : `Idée n°${it.number} : ${st.label}`,
+    body: note ?? st.promise, href: `/idees/${it.id}`,
+  });
+  const cfg = await activeMailConfig(ctx.organizationId, tx);
+  if (cfg) {
+    const people = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(inArray(schema.users.id, ids));
+    for (const p of people) {
+      await enqueueMail(tx, ctx.organizationId, { kind: "idee_statut", to: p.email, ...feedbackStatusMail({ firstName: p.name.split(" ")[0] ?? p.name, number: it.number, title: it.title, status: st.label, note, delivered, link: `${cfg.appUrl}/idees/${it.id}`, sender: cfg.senderName }) }, cfg);
+    }
+  }
+  return ids.length;
+}
+
+export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defaultDb) {
+  const N = schema.notifications;
+  const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(N).where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+  return Number(r?.n ?? 0);
+}
+
+export async function listNotifications(ctx: AccessContext, limit = 50, dbx: DB = defaultDb) {
+  const N = schema.notifications;
+  return dbx.select().from(N).where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId))).orderBy(desc(N.createdAt)).limit(limit);
+}
+
+export async function markNotificationsRead(ctx: AccessContext, dbx: DB = defaultDb) {
+  const N = schema.notifications;
+  await dbx.update(N).set({ readAt: new Date() }).where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+}
+
+

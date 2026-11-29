@@ -4,15 +4,34 @@ import { requirePage } from "@/lib/auth/session";
 import { CURRENT_RELEASE, RELEASES, formatReleaseDate, type ReleaseNote } from "@/lib/releases";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { MarkReleasesSeen } from "@/components/shell/whats-new";
+import { hasPermission } from "@/lib/auth/permissions";
+import { deliveredIdeas } from "@/lib/services/feedback";
 
 export const metadata: Metadata = { title: "Nouveautés" };
 
 export default async function NouveautesPage() {
-  await requirePage();
+  const s = await requirePage();
+  const ideas = hasPermission(s.ctx.role, "feedback.use") ? await deliveredIdeas(s.ctx, 12) : [];
   return (
     <>
       <PageHeader eyebrow="Mises à jour" title="Nouveautés" description="Ce qui a changé dans ALTAIR, version par version. Chaque mise à jour du site s'ajoute ici automatiquement." />
       <MarkReleasesSeen version={CURRENT_RELEASE.version} />
+      {ideas.length > 0 && (
+        <Card className="mb-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-fg">Vos idées devenues réalité</h2>
+            <Link href="/idees?statut=livree" className="ml-auto text-xs text-accent hover:underline">Toutes les idées livrées</Link>
+          </div>
+          <ul className="space-y-2 text-sm">
+            {ideas.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-baseline gap-x-2">
+                <Link href={`/idees/${i.id}`} className="font-medium text-fg hover:text-accent">{i.title}</Link>
+                <span className="text-xs text-muted">proposée par {i.authorName}{i.votes > 1 ? ` et soutenue par ${i.votes - 1} autre(s)` : ""}{i.releaseVersion ? ` · v${i.releaseVersion}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <ol className="space-y-4">
         {(RELEASES as readonly ReleaseNote[]).map((r, i) => (
           <li key={r.version}>

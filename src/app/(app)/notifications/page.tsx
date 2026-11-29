@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { listNotifications, markNotificationsRead } from "@/lib/services/feedback";
+import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { frDateTime } from "../idees/ui";
+
+export const metadata: Metadata = { title: "Notifications" };
+
+export default async function NotificationsPage() {
+  const s = await requirePage();
+  const list = await listNotifications(s.ctx);
+  // Ouvrir la page vaut lecture : les non lues restent mises en avant pour cet affichage.
+  if (list.some((n) => !n.readAt)) await markNotificationsRead(s.ctx);
+  return (
+    <>
+      <PageHeader eyebrow="Mon espace" title="Notifications" description="Réponses à vos idées, changements de statut, idées livrées." />
+      {!list.length ? <EmptyState title="Aucune notification" action={<Link href="/idees" className="text-sm text-accent hover:underline">Voir les idées de l&apos;équipe</Link>}>Vous serez prévenu ici quand une idée que vous suivez avance.</EmptyState> : (
+        <ul className="space-y-2">{list.map((n) => {
+          const inner = (
+            <Card className={`p-3 ${n.readAt ? "" : "border-accent/50 bg-accent-soft"}`}>
+              <p className="text-sm font-medium text-fg">{n.title}</p>
+              {n.body && <p className="mt-0.5 text-sm text-fg/80">{n.body}</p>}
+              <p className="mt-1 text-[11px] text-muted">{frDateTime(n.createdAt)}{!n.readAt && " · nouveau"}</p>
+            </Card>
+          );
+          return <li key={n.id}>{n.href ? <Link href={n.href} className="block hover:opacity-90">{inner}</Link> : inner}</li>;
+        })}</ul>
+      )}
+    </>
+  );
+}

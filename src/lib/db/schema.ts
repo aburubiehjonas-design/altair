@@ -1864,3 +1864,76 @@ export const clockEvents = pgTable("clock_events", {
   check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne')`),
   check("clock_events_status_ck", sql`${t.status} IN ('ok', 'a_valider', 'annule')`),
 ]);
+/* ──────────────── Boîte à idées (v0.34.0) ──────────────── */
+
+/**
+ * Idées, problèmes et questions envoyés depuis n'importe quel écran. Le contexte (page, module, rôle, version, navigateur)
+ * est joint automatiquement. Statuts : recue → etude → prevue → en_cours → livree, ou pas_maintenant (avec raison).
+ * Une idée fusionnée dans une autre (`merged_into_id`) disparaît du tableau ; ses votes passent sur l'idée gardée.
+ * Les problèmes ne sont visibles que par leur auteur et la direction (les captures montrent souvent des chiffres).
+ */
+export const feedbackItems = pgTable("feedback_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  body: text("body"),
+  module: text("module"),
+  pagePath: text("page_path"),
+  appVersion: text("app_version").notNull(),
+  authorRole: text("author_role").notNull(),
+  userAgent: text("user_agent"),
+  screenshot: bytea("screenshot"),
+  screenshotMime: text("screenshot_mime"),
+  status: text("status").notNull().default("recue"),
+  statusNote: text("status_note"),
+  releaseVersion: text("release_version"),
+  mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => feedbackItems.id, { onDelete: "set null" }),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  firstResponseAt: timestamp("first_response_at", { withTimezone: true }),
+  statusChangedAt: timestamp("status_changed_at", { withTimezone: true }).notNull().defaultNow(),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("feedback_items_number_uq").on(t.organizationId, t.number),
+  index("feedback_items_org_idx").on(t.organizationId, t.status, t.createdAt),
+  check("feedback_items_kind_ck", sql`${t.kind} IN ('idee', 'probleme', 'question')`),
+  check("feedback_items_status_ck", sql`${t.status} IN ('recue', 'etude', 'prevue', 'en_cours', 'livree', 'pas_maintenant')`),
+]);
+
+/** Une voix par personne et par idée. */
+export const feedbackVotes = pgTable("feedback_votes", {
+  feedbackId: uuid("feedback_id").notNull().references(() => feedbackItems.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.feedbackId, t.userId] })]);
+
+/** Fil d'une idée : commentaires, réponses officielles de la direction et changements de statut (historique). */
+export const feedbackComments = pgTable("feedback_comments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  feedbackId: uuid("feedback_id").notNull().references(() => feedbackItems.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  kind: text("kind").notNull().default("commentaire"),
+  body: text("body"),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("feedback_comments_item_idx").on(t.feedbackId, t.createdAt),
+  check("feedback_comments_kind_ck", sql`${t.kind} IN ('commentaire', 'reponse', 'statut', 'fusion')`),
+]);
+
+/** Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. */
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  body: text("body"),
+  href: text("href"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)]);

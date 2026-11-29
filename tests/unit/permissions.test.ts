@@ -24,9 +24,9 @@ describe("RBAC", () => {
     expect(hasPermission("staff", "finance.view")).toBe(false);
     expect(hasPermission("staff", "dashboard.view")).toBe(false);
   });
-  it("le compte Cuisine ne voit que l'HACCP, les tâches, les pannes et la borne de pointage", () => {
+  it("le compte Cuisine ne voit que l'HACCP, les tâches, les pannes, la borne de pointage et la boîte à idées", () => {
     const allowed = PERMISSIONS.filter((p) => hasPermission("cuisine", p));
-    expect(allowed.sort()).toEqual(["clock.kiosk", "haccp.record", "haccp.view", "maintenance.report", "maintenance.view", "tasks.do", "tasks.view"]);
+    expect(allowed.sort()).toEqual(["clock.kiosk", "feedback.use", "haccp.record", "haccp.view", "maintenance.report", "maintenance.view", "tasks.do", "tasks.view"]);
   });
   it("pointeuse : seuls direction et gérants corrigent ; un employé n'ouvre pas la borne", () => {
     expect(hasPermission("manager", "clock.manage")).toBe(true);
