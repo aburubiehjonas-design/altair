@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.36.0",
+    date: "2026-11-29",
+    title: "Commercial",
+    highlights: [
+      { text: "Notez chaque demande de groupe, de privatisation ou de séminaire dès le premier appel : date, nombre de personnes, budget, contact.", href: "/commercial/nouveau" },
+      { text: "Fixez la prochaine relance : ALTAIR vous montre ce qu'il faut rappeler aujourd'hui et ce qui est en retard.", href: "/commercial?f=a_relancer" },
+      { text: "Le devis se crée depuis la demande, déjà rempli. Quand le client l'accepte, la demande passe en « Gagné » toute seule." },
+      { text: "Vous voyez les devis en attente, ce que vous avez signé sur l'année et votre taux de transformation.", href: "/commercial" },
+    ],
+  },
+  {
     version: "0.35.0",
     date: "2026-11-29",
     title: "Boîte à idées",

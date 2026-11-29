@@ -1692,6 +1692,8 @@ export const quotes = pgTable("quotes", {
   acceptedMeta: jsonb("accepted_meta"),
   refusedReason: text("refused_reason"),
   reservationId: uuid("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+  /** Demande commerciale d'origine (module Commercial). */
+  leadId: uuid("lead_id").references((): AnyPgColumn => leads.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1937,3 +1939,49 @@ export const notifications = pgTable("notifications", {
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)]);
+
+/** Commercial : demande d'un groupe, d'une privatisation, d'un séminaire ou d'un traiteur, suivie jusqu'au devis accepté. */
+export const leads = pgTable("leads", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  title: text("title").notNull(),
+  eventKind: text("event_kind"),
+  eventDate: date("event_date", { mode: "string" }),
+  guests: integer("guests"),
+  /** Budget annoncé par le client (TTC) : une indication, jamais un chiffre d'affaires. */
+  budgetTtc: money("budget_ttc"),
+  contactName: text("contact_name").notNull(),
+  company: text("company"),
+  email: text("email"),
+  phone: text("phone"),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  source: text("source"),
+  stage: text("stage").notNull().default("nouveau"),
+  lostReason: text("lost_reason"),
+  nextActionOn: date("next_action_on", { mode: "string" }),
+  nextAction: text("next_action"),
+  ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("leads_org_stage_idx").on(t.organizationId, t.stage, t.nextActionOn),
+  index("leads_est_idx").on(t.establishmentId, t.createdAt),
+  check("leads_stage_ck", sql`${t.stage} IN ('nouveau', 'contacte', 'devis', 'negociation', 'gagne', 'perdu')`),
+  check("leads_guests_ck", sql`${t.guests} IS NULL OR (${t.guests} > 0 AND ${t.guests} <= 5000)`),
+  check("leads_budget_ck", sql`${t.budgetTtc} IS NULL OR ${t.budgetTtc} >= 0`),
+]);
+
+/** Historique d'une demande : notes, appels, e-mails, visites, changements d'étape, devis. */
+export const leadActivities = pgTable("lead_activities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  leadId: uuid("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  text: text("text").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [index("lead_activities_lead_idx").on(t.leadId, t.createdAt)]);

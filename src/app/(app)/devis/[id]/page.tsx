@@ -41,6 +41,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STATUS_TONE[status] ?? "neutral"}>{quoteStatusLabel(q.status, q.expired)}</Badge>
         <span className="text-xs text-muted">Émis le {frDay(q.issuedOn)} · valable jusqu&apos;au {frDay(q.validUntil)}{q.sentAt ? ` · envoyé le ${stamp(q.sentAt)}` : ""}{q.viewedAt ? ` · ouvert par le client le ${stamp(q.viewedAt)}` : ""}</span>
+        {q.leadId && <Link href={`/commercial/${q.leadId}`} className="text-xs text-accent hover:underline">Voir la demande commerciale</Link>}
       </div>
       {q.status === "accepte" && q.acceptedAt && <div className="mb-4"><Alert tone="success" title={`Accepté ${q.acceptedVia === "lien" ? "en ligne " : ""}par ${q.acceptedName} le ${stamp(q.acceptedAt)}.`} /></div>}
       {q.status === "refuse" && <div className="mb-4"><Alert tone="danger" title={`Refusé${q.refusedReason ? ` : « ${q.refusedReason} »` : "."}`} /></div>}

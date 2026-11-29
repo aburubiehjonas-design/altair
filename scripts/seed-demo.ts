@@ -27,6 +27,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/bank";
 import { createQuote, sendQuote } from "@/lib/services/quotes";
+import { addActivity, attachQuote, createLead } from "@/lib/services/commercial";
 import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
@@ -222,6 +223,13 @@ async function main() {
     clientName: "Paul Martin (démo)", clientCompany: "Société Exemple (démo)", clientEmail: "devis.demo@example.com", validUntil: addDays(today, 14), depositPercent: "30",
     lines: [{ label: "Menu de fête (démo)", description: "Entrée, plat, dessert", quantity: "30", unitPriceTtc: "48", vatRate: "10" }, { label: "Forfait vins (démo)", quantity: "30", unitPriceTtc: "15", vatRate: "20" }] }, today);
   await sendQuote(ctx, demoQuote.id, "http://localhost", { email: false });
+  // Demandes commerciales fictives : l'une liée au devis envoyé, l'autre à relancer (en retard).
+  const demoLead = await createLead(ctx, { establishmentId: brasserie.id, title: "Repas de fin d'année (démo)", eventKind: "seminaire", eventDate: addDays(today, 20), guests: 30, budgetTtc: "2000",
+    contactName: "Paul Martin (démo)", company: "Société Exemple (démo)", email: "devis.demo@example.com", source: "telephone", nextActionOn: addDays(today, 3), nextAction: "Appeler pour la réponse au devis" });
+  await attachQuote(ctx, demoLead.id, demoQuote.id);
+  const demoLead2 = await createLead(ctx, { establishmentId: brasserie.id, title: "Anniversaire 40 ans (démo)", eventKind: "privatisation", eventDate: addDays(today, 45), guests: 60, budgetTtc: "4500",
+    contactName: "Sarah Durand (démo)", source: "site" });
+  await addActivity(ctx, demoLead2.id, { kind: "appel", text: "Souhaite privatiser la salle du haut, compare avec un autre lieu (démo).", nextActionOn: addDays(today, -1), nextAction: "Envoyer la proposition de menu" });
   // Campagne e-mail fictive en brouillon (jamais envoyée : organisation de démonstration).
   await createCampaign(ctx, { establishmentId: brasserie.id, title: "Carte d'hiver (démo)", segment: "accord", subject: "{prénom}, notre carte d'hiver arrive",
     body: "Bonjour {prénom},\n\nNotre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison.\n\nRéservez votre table en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe (démo)" });

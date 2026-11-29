@@ -1134,6 +1134,57 @@ await step("devis sur téléphone : création en TTC, envoi, accord en ligne du 
   await ro.ctx.close();
 });
 
+await step("commercial sur téléphone : demande notée, appel, relance, devis créé depuis la demande", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/commercial");
+  await p.getByText(/Anniversaire 40 ans \(démo\)/).first().waitFor();
+  await p.getByText(/Relance en retard/).first().waitFor();
+  await p.getByRole("link", { name: /À relancer/ }).click();
+  await p.getByText(/Anniversaire 40 ans \(démo\)/).first().waitFor();
+  let overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "52-commercial-liste");
+  await p.goto(BASE + "/commercial/nouveau");
+  await p.fill("#l-title", "Séminaire E2E");
+  await p.selectOption("#l-kind", "seminaire");
+  await p.fill("#l-guests", "25");
+  await p.fill("#l-budget", "1 800");
+  await p.fill("#l-contact", "Contact Commercial E2E");
+  await p.fill("#l-email", "commercial.e2e@example.com");
+  await p.getByRole("button", { name: "Enregistrer la demande" }).click();
+  await p.waitForURL(/\/commercial\/[0-9a-f-]{36}$/);
+  await p.getByText("Nouvelle demande", { exact: true }).first().waitFor();
+  await p.fill("#act-text", "Appel : veut un devis avec forfait boissons.");
+  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await p.getByText("Ajouté à l'historique.").waitFor();
+  await p.reload();
+  await p.getByText("Contacté", { exact: true }).first().waitFor();
+  overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "53-commercial-demande");
+  await p.getByRole("link", { name: "Créer le devis" }).click();
+  await p.waitForURL(/\/devis\/nouveau/);
+  assert.equal(await p.inputValue("#q-title"), "Séminaire E2E");
+  assert.equal(await p.inputValue("#q-cname"), "Contact Commercial E2E");
+  await p.fill("#l-0-price", "40,00");
+  await p.getByRole("button", { name: "Créer le devis" }).click();
+  await p.waitForURL(/\/devis\/[0-9a-f-]{36}$/);
+  await p.getByRole("link", { name: "Voir la demande commerciale" }).click();
+  await p.waitForURL(/\/commercial\/[0-9a-f-]{36}$/);
+  await p.getByText(/1.000,00.€/).first().waitFor();
+  await ctx.close();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/commercial?f=tous");
+  await ro.page.getByText("Séminaire E2E").first().waitFor();
+  assert.equal(await ro.page.getByRole("link", { name: /Nouvelle demande/ }).count(), 0, "lecture seule : pas de création");
+  await ro.ctx.close();
+});
+
 await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();
