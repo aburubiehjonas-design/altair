@@ -21,6 +21,9 @@ const step = async (name, fn) => {
   try { await fn(); results.push(["✓", name]); }
   catch (e) {
     results.push(["✗", name, e.message.split("\n")[0]]);
+    // Détail pour la CI : sélecteur attendu (journal d'appel de Playwright) et adresse de chaque page ouverte.
+    console.error(`✗ ${name}\n${e.message.split("\n").slice(0, 12).join("\n")}`);
+    for (const c of browser.contexts()) for (const pg of c.pages()) console.error(`  page ouverte : ${pg.url()}`);
     if (SHOTS) for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: path.join(SHOTS, `echec-${results.length}.png`), fullPage: true }).catch(() => {});
   }
 };
