@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.69.0] — 29/11/2026 — Exports Excel mis en forme
+### Modifié
+- **Exports Excel (.xlsx)** des rapports : colonnes HT, TVA, TTC, Montant et Acompte au format euros (« 1 234,56 € »), dates en vraies dates Excel (format JJ/MM/AAAA, triables), filtres automatiques sur la ligne d'en-tête. Les valeurs restent écrites sans passer par un nombre JavaScript.
+### Documentation
+- K-077 mis à jour.
+### Tests
+- Unitaires (numéros de série des dates, dates impossibles, format euros, filtres).
+
 ## [0.68.0] — 29/11/2026 — Contrôle du SMIC
 ### Ajouté
 - **Alerte « taux horaire sous le SMIC »** (centre d'alertes, section Équipe, droit `team.manage`) et avertissement sur l'onglet Contrats de la fiche salarié, pour le contrat en cours : taux horaire saisi, ou salaire mensuel ramené à l'heure (h × 52 / 12), comparé au SMIC horaire brut.

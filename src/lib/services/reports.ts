@@ -126,10 +126,13 @@ export async function exportCsv(ctx: AccessContext, code: string, selection: str
   return { fileName: `${t.base}.csv`, body: csvDoc(t.head, t.rows) };
 }
 
-/** Même export au format Excel (.xlsx) : montants en nombres, en-tête figé. */
+/** Colonnes affichées en euros dans le fichier Excel. */
+const MONEY_COLUMNS = ["HT", "TVA", "TTC", "Montant", "Acompte"] as const;
+
+/** Même export au format Excel (.xlsx) : montants en euros, dates en vraies dates, en-tête figé avec filtres. */
 export async function exportXlsx(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: Uint8Array }> {
   const t = await exportTable(ctx, code, selection, period, dbx);
-  return { fileName: `${t.base}.xlsx`, body: xlsxDoc(t.label, t.head, t.rows) };
+  return { fileName: `${t.base}.xlsx`, body: xlsxDoc(t.label, t.head, t.rows, { moneyColumns: MONEY_COLUMNS }) };
 }
 
 async function exportTable(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB) {

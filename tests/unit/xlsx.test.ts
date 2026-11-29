@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { numericCell, xlsxDoc } from "@/lib/reports/xlsx";
+import { dateSerial, numericCell, xlsxDoc } from "@/lib/reports/xlsx";
 
 describe("export Excel natif", () => {
   it("numericCell : montants français en nombres, le reste en texte", () => {
@@ -23,9 +23,30 @@ describe("export Excel natif", () => {
     expect(sheet).toContain('<c r="A1" t="inlineStr" s="1"><is><t xml:space="preserve">Date</t></is></c>');
     expect(sheet).toContain('<c r="C2"><v>100.00</v></c>');
     expect(sheet).toContain('<c r="C3"><v>-5.5</v></c>');
+    expect(sheet).toContain('<c r="A2" s="3"><v>46328</v></c>');
+    expect(sheet).toContain('<autoFilter ref="A1:C3"/>');
     expect(sheet).toContain("Café &amp; &lt;thé&gt;");
     expect(sheet).toContain('state="frozen"');
     expect(sheet).not.toContain('r="B3"');
     expect(strFromU8(z["xl/workbook.xml"]!)).toContain('name="Ventes caisse"');
+  });
+
+  it("dates en numéros de série Excel, dates impossibles laissées en texte", () => {
+    expect(dateSerial("01/03/1900")).toBe(61);
+    expect(dateSerial("01/01/1900")).toBeNull();
+    expect(dateSerial("29/11/2026")).toBe(46355);
+    expect(dateSerial("31/02/2026")).toBeNull();
+    expect(dateSerial("2026-11-29")).toBeNull();
+    expect(dateSerial(12)).toBeNull();
+  });
+
+  it("colonnes de montants au format euros ; styles déclarés", () => {
+    const z = unzipSync(xlsxDoc("Achats", ["Fournisseur", "TTC", "Quantité"], [["Exemple", "1234,56", "3"]], { moneyColumns: ["TTC"] }));
+    const sheet = strFromU8(z["xl/worksheets/sheet1.xml"]!);
+    expect(sheet).toContain('<c r="B2" s="2"><v>1234.56</v></c>');
+    expect(sheet).toContain('<c r="C2"><v>3</v></c>');
+    const styles = strFromU8(z["xl/styles.xml"]!);
+    expect(styles).toContain('formatCode="#,##0.00\\ &quot;€&quot;"');
+    expect(styles).toContain('<cellXfs count="4">');
   });
 });
