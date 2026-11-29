@@ -28,6 +28,7 @@ import { todayParis } from "@/lib/web/scope";
 import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/bank";
 import { createQuote, sendQuote } from "@/lib/services/quotes";
 import { createCampaign } from "@/lib/services/marketing";
+import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
 
 const SLUG = "altair-demo";
@@ -116,17 +117,28 @@ async function main() {
     { est: cafe, team: "Salle", firstName: "Lou", birthName: "Essai", position: "Barista", kind: "cdi", level: "II", hours: "24", rate: "12,60" },
   ] as const;
   const monday = mondayOf(today);
+  const demoPins: Record<string, string> = { Camille: "4827", Alex: "5931", Lou: "6042" };
   for (const p of staff) {
     const start = addDays(today, -200);
     const emp = await createEmployee(ctx, { establishmentId: p.est.id, team: p.team, firstName: p.firstName, birthName: p.birthName, email: `${p.firstName.toLowerCase()}.demo@exemple.invalid`,
       contract: { kind: p.kind, startDate: p.kind === "extra" ? addDays(today, -3) : start, endDate: p.kind === "cdd" ? addDays(today, 60) : p.kind === "extra" ? addDays(today, -3) : null,
         cddReason: p.kind === "cdd" ? "accroissement" : p.kind === "extra" ? "usage" : null, position: p.position, level: p.level, step: "1", weeklyHours: p.hours, hourlyRateGross: p.rate } });
     if (p.kind !== "cdi") continue;
+    // Code de pointage fictif (démonstration uniquement).
+    const demoPin = demoPins[p.firstName];
+    if (demoPin) await setPin(ctx, emp.id, demoPin);
     // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi.
     for (let i = 1; i <= 5; i++) {
       const evening = p.team === "Salle" ? { startTime: "11:00", endTime: "15:00" } : { startTime: "09:30", endTime: "14:30" };
       await createShift(ctx, { establishmentId: p.est.id, employeeId: emp.id, date: addDays(monday, i), ...evening, tag: "Matin" });
       await createShift(ctx, { establishmentId: p.est.id, employeeId: emp.id, date: addDays(monday, i), startTime: "18:30", endTime: "23:00", tag: "Fermeture" });
+    }
+    // Pointages fictifs de la veille (saisis comme corrections, motif « démo »).
+    const yesterday = addDays(today, -1);
+    if (p.firstName === "Camille") {
+      for (const [kind, time] of [["in", "09:34"], ["break_start", "12:00"], ["break_end", "12:30"], ["out", "14:41"]] as const) {
+        await addManualEvent(ctx, { employeeId: emp.id, kind, day: yesterday, time, reason: "Pointage de démonstration" });
+      }
     }
     await setAbsence(ctx, { employeeId: emp.id, date: monday, kind: "repos_hebdo" });
     await setAbsence(ctx, { employeeId: emp.id, date: addDays(monday, 6), kind: "repos_hebdo" });
@@ -225,6 +237,7 @@ async function main() {
   await startProductTemperature(ctx, { establishmentId: brasserie.id, kind: "coeur_chaud", productLabel: "Poulet rôti (démo)", temperature: "74" });
 
   console.log("\nOrganisation de démonstration créée (données fictives isolées).");
+  console.log("Pointeuse (démo) : codes 4827 (Camille), 5931 (Alex), 6042 (Lou)");
   console.log("Comptes : demo.direction@altair.local (propriétaire), demo.gerant@altair.local (gérant, Café uniquement), demo.lecture@altair.local (lecture seule)");
   if (!process.env.DEMO_PASSWORD) console.log(`Mot de passe généré (affiché une seule fois, local uniquement) : ${password}`);
 }

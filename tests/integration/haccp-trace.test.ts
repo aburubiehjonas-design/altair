@@ -100,7 +100,7 @@ describe("températures produit", () => {
 describe("dossier HACCP", () => {
   it("PDF de la période, cloisonné, période limitée à un an", async () => {
     const { haccpDossier } = await import("@/lib/services/haccp-dossier");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()); // jour de Paris (le dossier compte en heure de Paris)
     const d = await haccpDossier(A.ctx, est, { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today });
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
     expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(6);

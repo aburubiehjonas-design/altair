@@ -55,6 +55,13 @@
 - [x] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
 - [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables, fusion de fiches clients en double, campagnes marketing (lot marketing)
 
+## Modules restants (nuit du 28 au 29/11)
+- [x] Pointeuse : borne avec code PIN, hors ligne, présences, écarts, corrections, report dans le planning (v0.34.0)
+- [ ] Commercial : suivi des groupes et privatisations jusqu'au devis
+- [ ] Investissements : simulations de rachat, EBE, DSCR
+- [ ] Automatisations : règles SI/ALORS avec arrêt d'urgence
+- [ ] Réputation : avis clients
+
 ## Lot « IA »
 - [x] Étape 1 : assistant en lecture seule sur les moteurs d'ALTAIR, clé Anthropic, plafond mensuel (v0.33.0)
 - [ ] Étape 2 : premier essai avec la clé réelle, outils stocks/équipe/achats, assistants spécialisés

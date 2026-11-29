@@ -758,8 +758,8 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.click("button:has-text('Créer mon accès')");
   await m.waitForURL(/\/haccp$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-  for (const t of ["HACCP", "Relevés", "Tâches", "Panne", "Compte"]) await tabs.getByRole("link", { name: t }).waitFor();
-  for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat"]) {
+  for (const t of ["HACCP", "Relevés", "Tâches", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
+  for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
     await m.goto(BASE + url);
     await m.waitForURL(/acces-refuse/);
   }
@@ -781,7 +781,27 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
   await shot(m, "48-cuisine-panne-mobile");
   const issueUrl = m.url().replace(/\?.*$/, "");
+  // Borne de pointage sur la tablette de cuisine : Camille pointe son arrivée avec son code.
+  await m.goto(BASE + "/pointeuse/borne");
+  const tile = m.locator("li", { hasText: "Camille E." });
+  await tile.getByRole("button", { name: "Arrivée" }).click();
+  for (const d of ["1", "2", "3", "4"]) await m.getByRole("button", { name: d, exact: true }).click();
+  await m.getByRole("button", { name: "Valider le code" }).click();
+  await m.getByRole("alert").filter({ hasText: "Code incorrect." }).waitFor();
+  await tile.getByRole("button", { name: "Arrivée" }).click();
+  for (const d of ["4", "8", "2", "7"]) await m.getByRole("button", { name: d, exact: true }).click();
+  await m.getByRole("button", { name: "Valider le code" }).click();
+  await m.getByRole("status").filter({ hasText: /Bonjour Camille : arrivée à/ }).waitFor();
+  await m.locator("li", { hasText: "Camille E." }).getByText(/Présent depuis/).waitFor();
+  await shot(m, "50-pointeuse-borne-mobile");
   await ctx.close();
+  await p.goto(BASE + "/pointeuse");
+  await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();
+  await shot(p, "51-pointeuse-jour");
+  await p.goto(BASE + "/pointeuse/semaine");
+  await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
+  await p.goto(BASE + "/pointeuse/codes");
+  await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
   await p.goto(BASE + "/alertes");
   await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
   await p.goto(issueUrl);
