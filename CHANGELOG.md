@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.67.0] — 29/11/2026 — Étiquettes clients
+### Ajouté
+- **Étiquettes libres sur les fiches clients** (« amateur de vin », « entreprise », « famille »…) : 10 par fiche, 30 caractères chacune, en minuscules et sans doublon ; suggestions des étiquettes déjà utilisées.
+- **Liste des clients filtrée par étiquette** (avec le nombre de fiches), étiquettes visibles sur la liste et sur la fiche, colonne « Étiquettes » dans l'export.
+- **Campagne ciblée sur une étiquette** : un segment par étiquette portée par des clients d'accord (20 au plus, les plus fréquentes d'abord), toujours limité aux clients qui ont donné leur accord e-mail.
+- Fusion de fiches : étiquettes réunies ; anonymisation : étiquettes effacées. Le journal d'audit note qu'elles ont changé, sans leur contenu.
+- Migration `0052_customer_tags` (`customers.tags`).
+### Documentation
+- K-071 mis à jour.
+### Tests
+- Unitaires (normalisation, limites, fusion, segment) et intégration (filtre, cloisonnement, périmètre d'établissement, droits, modification, campagne, fusion, anonymisation) ; e2e (saisie, export, filtre).
+
 ## [0.66.0] — 29/11/2026 — Renvoi automatique des e-mails
 ### Ajouté
 - **Nouvel essai espacé** après une erreur d'envoi : 5 min, 15 min, 1 h puis 4 h (5 essais en tout), par le planificateur interne ; un passage trop tôt ne retente plus l'e-mail. La page Équipe › E-mails affiche l'heure du prochain essai.

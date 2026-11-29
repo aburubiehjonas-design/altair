@@ -1459,6 +1459,8 @@ export const customers = pgTable("customers", {
   /** Anniversaire (l'année peut être inconnue : on garde la date saisie). */
   birthday: date("birthday", { mode: "string" }),
   vip: boolean("vip").notNull().default(false),
+  /** Étiquettes libres en minuscules (src/lib/customers/tags.ts). */
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
   /** Consentements marketing (RGPD) : accord explicite, date et origine. Sans accord, aucun envoi promotionnel. */
   consentEmail: boolean("consent_email").notNull().default(false),
   consentSms: boolean("consent_sms").notNull().default(false),

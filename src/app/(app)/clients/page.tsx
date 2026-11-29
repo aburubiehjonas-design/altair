@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, Download, Plus, Star } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CUSTOMER_FILTERS, listCustomers, type CustomerFilter } from "@/lib/services/customers";
+import { CUSTOMER_FILTERS, customerTags, listCustomers, type CustomerFilter } from "@/lib/services/customers";
 import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -18,13 +18,14 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const filter = (CUSTOMER_FILTERS.find((f) => f.code === sp.f)?.code ?? "tous") as CustomerFilter;
   const page = Math.max(1, Number(sp.p) || 1);
   const canManage = hasPermission(s.ctx.role, "customers.manage");
-  const list = await listCustomers(s.ctx, { q, filter, page, today: todayParis() });
-  const link = (o: Record<string, string>) => `/clients?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...o })}`;
+  const tag = typeof sp.tag === "string" ? sp.tag.trim().slice(0, 30) : "";
+  const [list, tags] = await Promise.all([listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }), customerTags(s.ctx)]);
+  const link = (o: Record<string, string>) => `/clients?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(tag ? { tag } : {}), ...o })}`;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Clientèle" title="Fiches clients"
-        description={`${list.total} client(s)${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
+        description={`${list.total} client(s)${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={canManage ? <div className="flex flex-wrap gap-2">
           <Link href="/clients/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau client</Link>
           <a href="/clients/export" className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-4 text-sm lg:h-10" download><Download className="h-4 w-4" aria-hidden />Exporter (Excel)</a>
@@ -32,14 +33,21 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche enregistrée." /></div>}
       <form method="get" action="/clients" className="mb-3 flex gap-2">
         <input type="hidden" name="f" value={filter} />
+        {tag && <input type="hidden" name="tag" value={tag} />}
         <input name="q" defaultValue={q} placeholder="Nom, téléphone ou e-mail…" aria-label="Rechercher un client" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base lg:h-10 lg:text-sm sm:max-w-sm" />
         <button type="submit" className="h-11 rounded-xl border border-border px-4 text-sm lg:h-10">Rechercher</button>
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {CUSTOMER_FILTERS.map((f) => <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}</Link>)}
       </nav>
+      {tags.length > 0 && (
+        <nav aria-label="Étiquettes" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0" data-tag-filters>
+          <span className="shrink-0 self-center text-xs text-muted">Étiquettes :</span>
+          {tags.map((t) => <Link key={t.tag} href={t.tag === tag ? link({ tag: "" }) : link({ tag: t.tag })} aria-current={t.tag === tag ? "page" : undefined} className={pill(t.tag === tag)}>{t.tag} <span className="num ml-1 text-muted">{t.count}</span></Link>)}
+        </nav>
+      )}
       {list.rows.length === 0 ? (
-        <EmptyState title={q || filter !== "tous" ? "Aucun client trouvé" : "Pas encore de fiche client"}>
+        <EmptyState title={q || tag || filter !== "tous" ? "Aucun client trouvé" : "Pas encore de fiche client"}>
           Chaque réservation prise avec un téléphone ou un e-mail crée ou complète la fiche du client.
         </EmptyState>
       ) : (
@@ -53,6 +61,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     {c.vip && <Badge tone="accent"><Star className="mr-0.5 inline h-3 w-3" aria-hidden />VIP</Badge>}
                     {c.allergies && <Badge tone="danger"><AlertTriangle className="mr-0.5 inline h-3 w-3" aria-hidden />Allergies</Badge>}
                     {c.noShows > 0 && <Badge tone="warning">{c.noShows} non venue(s)</Badge>}
+                    {c.tags.slice(0, 4).map((t) => <Badge key={t} tone="neutral">{t}</Badge>)}
                   </span>
                   <span className="block text-xs text-muted">{[formatPhone(c.phone), c.email].filter(Boolean).join(" · ") || "Sans coordonnées"}</span>
                 </span>

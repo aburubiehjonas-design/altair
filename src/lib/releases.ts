@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.67.0",
+    date: "2026-11-29",
+    title: "Étiquettes sur les fiches clients",
+    highlights: [
+      { text: "Ajoutez vos propres étiquettes sur une fiche client (amateur de vin, entreprise, famille…). La liste des clients se filtre par étiquette.", href: "/clients" },
+      { text: "Une campagne e-mail peut viser une étiquette : par exemple, inviter seulement les amateurs de vin à une soirée dégustation.", href: "/marketing/nouvelle" },
+    ],
+  },
+  {
     version: "0.66.0",
     date: "2026-11-29",
     title: "E-mails renvoyés automatiquement",
