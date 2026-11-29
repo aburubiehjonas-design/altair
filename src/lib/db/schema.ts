@@ -972,6 +972,8 @@ export const equipment = pgTable("equipment", {
   servicePhone: text("service_phone"),
   /** Entretien préventif tous les N mois (null : pas d'entretien planifié). */
   serviceEveryMonths: integer("service_every_months"),
+  /** Prix d'achat HT (facultatif) : sert à juger si un équipement coûte trop cher en réparations. */
+  purchasePriceHt: numeric("purchase_price_ht", { precision: 12, scale: 2 }),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -980,6 +982,7 @@ export const equipment = pgTable("equipment", {
   index("equipment_est_idx").on(t.organizationId, t.establishmentId),
   check("equipment_range_ck", sql`${t.tempMin} IS NULL OR ${t.tempMax} IS NULL OR ${t.tempMin} <= ${t.tempMax}`),
   check("equipment_rpd_ck", sql`${t.readingsPerDay} BETWEEN 1 AND 4`),
+  check("equipment_price_ck", sql`${t.purchasePriceHt} IS NULL OR ${t.purchasePriceHt} >= 0`),
 ]);
 
 /** Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule avec un motif (trace). Plage figée au moment du relevé. */

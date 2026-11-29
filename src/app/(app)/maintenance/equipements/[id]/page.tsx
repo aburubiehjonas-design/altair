@@ -27,7 +27,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   const [issues, interventions] = await Promise.all([listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }), listInterventions(s.ctx, e.establishmentId, { equipmentId: e.id })]);
   const info: [string, string | null][] = [["Type", equipmentKindLabel(e.kind)], ["Emplacement", e.location], ["Marque", e.brand], ["Modèle", e.model], ["N° de série", e.serialNumber], ["Mise en service", fr(e.installedOn)],
     ["Garantie jusqu'au", fr(e.warrantyUntil)], ["Société d'entretien", e.servicePartner], ["Téléphone", e.servicePhone], ["Entretien", e.serviceEveryMonths ? `tous les ${e.serviceEveryMonths} mois` : null],
-    ["Prochain entretien", fr(r.nextDue)], ["Température suivie", e.tempTracked ? formatRange(e.tempMin, e.tempMax) : null]];
+    ["Prochain entretien", fr(r.nextDue)], ["Température suivie", e.tempTracked ? formatRange(e.tempMin, e.tempMax) : null], ["Prix d'achat HT", e.purchasePriceHt ? formatEUR(Money.of(e.purchasePriceHt)) : null]];
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title={e.name} description="Fiche, pannes et interventions de l'équipement."
@@ -36,9 +36,22 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
         <Card className="min-w-0">
           <CardTitle>Fiche</CardTitle>
           {canManage ? <DetailsForm initial={{ id: e.id, brand: e.brand ?? "", model: e.model ?? "", serialNumber: e.serialNumber ?? "", installedOn: e.installedOn ?? "", warrantyUntil: e.warrantyUntil ?? "",
-            servicePartner: e.servicePartner ?? "", servicePhone: e.servicePhone ?? "", serviceEveryMonths: e.serviceEveryMonths ? String(e.serviceEveryMonths) : "" }} />
+            servicePartner: e.servicePartner ?? "", servicePhone: e.servicePhone ?? "", serviceEveryMonths: e.serviceEveryMonths ? String(e.serviceEveryMonths) : "",
+            purchasePriceHt: e.purchasePriceHt ? e.purchasePriceHt.replace(".", ",") : "" }} />
             : <dl className="grid grid-cols-2 gap-2 text-sm">{info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd>{v ?? "Donnée manquante"}</dd></div>)}</dl>}
           {canManage && <p className="mt-3 text-xs text-muted">Prochain entretien : {fr(r.nextDue) ?? "non planifié"}{r.due === "overdue" && " (en retard)"}.</p>}
+        </Card>
+        <Card className="min-w-0 xl:col-span-2" data-equipment-cost>
+          <CardTitle hint="Interventions non annulées des 12 derniers mois, saisies dans ALTAIR. Les factures restent dans Achats/Charges.">Coût sur 12 mois</CardTitle>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div><p className="text-xs text-muted">Coût HT</p><p className="num text-lg font-semibold" data-figure="maintenance.cost12">{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : "Donnée manquante"}</p>
+              {r.interventions12 > r.priced12 && <p className="text-[11px] text-muted">{r.interventions12 - r.priced12} intervention(s) sans coût</p>}</div>
+            <div><p className="text-xs text-muted">Interventions</p><p className="num text-lg font-semibold">{r.interventions12}</p></div>
+            <div><p className="text-xs text-muted">Réparations (pannes)</p><p className="num text-lg font-semibold">{r.repairs12}</p></div>
+            <div><p className="text-xs text-muted">Part du prix d&apos;achat</p><p className="num text-lg font-semibold">{r.verdict ? `${r.verdict.ratioPct} %` : "Donnée manquante"}</p>
+              {!e.purchasePriceHt && <p className="text-[11px] text-muted">Renseignez le prix d&apos;achat dans la fiche.</p>}</div>
+          </div>
+          {r.verdict?.replace && <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" data-replace-hint>Les réparations de l&apos;année atteignent {r.verdict.ratioPct} % du prix d&apos;achat : comparez avec le prix d&apos;un appareil neuf avant la prochaine réparation (indicatif).</p>}
         </Card>
         <Card className="min-w-0">
           <CardTitle>Nouvelle intervention</CardTitle>

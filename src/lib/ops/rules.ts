@@ -2,6 +2,7 @@
  * Tâches planifiées et maintenance (lot 5, étape 4) : règles pures, sans base de données.
  * Jours au format AAAA-MM-JJ (jour de Paris), heures « HH:MM ».
  */
+import { toDecimal } from "@/lib/finance";
 
 export type TaskFrequency = "once" | "daily" | "weekly" | "monthly";
 export const TASK_FREQUENCIES: readonly { code: TaskFrequency; label: string }[] = [
@@ -107,4 +108,19 @@ export function addMonths(iso: string, months: number): string {
   const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(d, last));
   return target.toISOString().slice(0, 10);
+}
+
+/** Seuil : réparations des 12 derniers mois ≥ 50 % du prix d'achat → envisager le remplacement. */
+export const REPLACE_RATIO_PCT = 50;
+
+/**
+ * Avis « réparer ou remplacer » : part du prix d'achat déjà dépensée en interventions sur 12 mois (Decimal, jamais de flottant).
+ * null si le coût ou le prix d'achat manque (« Donnée manquante »).
+ */
+export function repairVerdict(cost12Ht: string | null, purchasePriceHt: string | null): { ratioPct: number; replace: boolean } | null {
+  if (cost12Ht === null || purchasePriceHt === null) return null;
+  const price = toDecimal(purchasePriceHt, "Prix d'achat");
+  if (price.lte(0)) return null;
+  const ratio = toDecimal(cost12Ht, "Coût").times(100).div(price);
+  return { ratioPct: ratio.toDecimalPlaces(0).toNumber(), replace: ratio.gte(REPLACE_RATIO_PCT) };
 }

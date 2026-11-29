@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.53.0",
+    date: "2026-11-29",
+    title: "Maintenance : combien coûte chaque équipement",
+    highlights: [
+      { text: "Le registre de maintenance montre ce que chaque équipement vous a coûté en interventions sur 12 mois. Indiquez son prix d'achat : si les réparations dépassent la moitié de ce prix, ALTAIR vous suggère de comparer avec un appareil neuf.", href: "/maintenance" },
+    ],
+  },
+  {
     version: "0.52.0",
     date: "2026-11-29",
     title: "Nettoyage : heure limite",

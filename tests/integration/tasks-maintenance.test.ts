@@ -99,6 +99,12 @@ describe("maintenance", () => {
     const reg = await equipmentRegister(A.ctx, est, wed10);
     expect(reg[0]).toMatchObject({ lastServiceOn: "2026-12-02", nextDue: "2027-06-02", due: "ok", openIssues: 0 });
     expect(await maintenanceCost(A.ctx, est, "2026-12-01", "2026-12-31")).toEqual({ totalHt: "365.80", priced: 2, count: 2 });
+    expect(reg[0]).toMatchObject({ cost12Ht: "365.80", interventions12: 2, priced12: 2, repairs12: 1, verdict: null });
+    await expect(saveEquipmentDetails(A.ctx, dish, { serviceEveryMonths: "6", purchasePriceHt: "-5" })).rejects.toThrow(/Coût invalide/);
+    await saveEquipmentDetails(A.ctx, dish, { brand: "Marque", serviceEveryMonths: "6", purchasePriceHt: "600,00" });
+    const [withPrice] = await equipmentRegister(A.ctx, est, wed10);
+    expect(withPrice!.equipment.purchasePriceHt).toBe("600.00");
+    expect(withPrice!.verdict).toEqual({ ratioPct: 61, replace: true });
   });
   it("annulation d'une intervention, garde en base, cloisonnement", async () => {
     const list = await listInterventions(A.ctx, est, { equipmentId: dish });
