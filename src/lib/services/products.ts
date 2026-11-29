@@ -2,18 +2,20 @@
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
  */
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, EXPENSE_CATEGORIES, Money, addDays, compatibleUnits, convertQuantity, valueStock, type DataStatus, type Figure, type Reliability, type ValuationMethod } from "@/lib/finance";
+import { D, EXPENSE_CATEGORIES, Money, addDays, compatibleUnits, convertQuantity, valueStock, type DataStatus, type Figure, type Reliability, type ValuationInput, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { PURCHASE_UNITS } from "./purchases";
 import { lastPrices, type PriceSource } from "./stock";
 import { getValuationMethod, stockLots } from "./valuation";
+import { transferMovementsUnchecked } from "./stock-transfer-moves";
 import { computeTheoreticalUnchecked, coverageFigure } from "./sales-recipes";
 
 export class ProductError extends Error {}
@@ -91,7 +93,7 @@ export async function findProductByBarcode(ctx: AccessContext, raw: string, dbx:
 
 /**
  * Nombre d'utilisations d'un produit (factures, commandes et réceptions, inventaires, fiches, pertes, seuils de stock,
- * historique de prix catalogue) : au-delà de 0, son unité est figée, car ces quantités et prix sont exprimés dans l'unité de stock.
+ * historique de prix catalogue, transferts entre établissements, offres fournisseurs) : au-delà de 0, son unité est figée, car ces quantités et prix sont exprimés dans l'unité de stock.
  */
 async function usageCount(itemId: string, dbx: DB) {
   const r = await dbx.execute<{ n: number }>(sql`select
@@ -101,7 +103,9 @@ async function usageCount(itemId: string, dbx: DB) {
     (select count(*) from recipe_lines where item_id = ${itemId}) +
     (select count(*) from stock_losses where item_id = ${itemId}) +
     (select count(*) from item_stock_settings where item_id = ${itemId} and (min_stock is not null or target_stock is not null)) +
-    (select count(*) from catalog_price_changes where item_id = ${itemId}) as n`);
+    (select count(*) from catalog_price_changes where item_id = ${itemId}) +
+    (select count(*) from stock_transfer_lines where item_id = ${itemId}) +
+    (select count(*) from supplier_offers where item_id = ${itemId}) as n`);
   return Number(r.rows[0]?.n ?? 0);
 }
 
@@ -202,21 +206,12 @@ export async function saveStockSettings(ctx: AccessContext, establishmentId: str
 
 /**
  * Mouvements de stock d'un établissement (partagés par le stock en continu et l'écart théorique / réel, FIN-STOCK-002 et 006) :
- * entrées nettes (factures hors commande − avoirs, réceptions) et pertes non annulées datées dans ]sinceExcl ; toIncl],
- * dernière date de mouvement (toutes dates ≤ toIncl). Ne vérifie aucun droit : l'appelant vérifie stock.view et l'établissement.
+ * entrées nettes (factures hors commande − avoirs, réceptions), transferts reçus et envoyés, et pertes non annulées datées dans
+ * ]sinceExcl ; toIncl], dernière date de mouvement (toutes dates ≤ toIncl). Ne vérifie aucun droit : l'appelant vérifie stock.view et l'établissement.
  */
 export async function stockMovementsUnchecked(ctx: AccessContext, establishmentId: string, sinceExcl: string | null, toIncl: string, dbx: DB = defaultDb) {
   const since = sinceExcl ?? "0001-01-01";
-  const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
-    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
-    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, establishmentId),
-      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, toIncl), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
-      // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
-      isNull(schema.purchaseInvoices.purchaseOrderId)));
-  const receptions = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, kind: sql<string>`'invoice'`, quantity: sql<string>`${schema.purchaseOrderLines.receivedQuantity}`, date: sql<string>`${schema.purchaseOrders.receivedDate}` })
-    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
-    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, establishmentId),
-      eq(schema.purchaseOrders.status, "received"), lte(schema.purchaseOrders.receivedDate, toIncl)));
+  const { purchases, receptions } = await purchaseMovementRows(ctx, [establishmentId], toIncl, dbx);
   const losses = await dbx.select({ itemId: schema.stockLosses.itemId, quantity: schema.stockLosses.quantity, date: schema.stockLosses.lossDate, reason: schema.stockLosses.reason })
     .from(schema.stockLosses)
     .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, toIncl)));
@@ -234,7 +229,48 @@ export async function stockMovementsUnchecked(ctx: AccessContext, establishmentI
     lost.set(l.itemId, (lost.get(l.itemId) ?? new D(0)).plus(l.quantity));
     lossReasons.set(l.itemId, (lossReasons.get(l.itemId) ?? new Set()).add(l.reason));
   }
-  return { purchased, lost, last, lossReasons };
+  const tr = await transferMovementsUnchecked(ctx, establishmentId, sinceExcl, toIncl, undefined, dbx);
+  for (const [id, d] of tr.last) bump(last, id, d);
+  return { purchased, lost, last, lossReasons, transferIn: tr.transferIn, transferOut: tr.transferOut };
+}
+
+/**
+ * Lignes d'entrée achetées (factures hors commande et avoirs, réceptions) d'un ensemble d'établissements jusqu'à `toIncl`.
+ * Même règle anti double comptage que le stock en continu : une facture issue d'une réception ne compte pas (la réception porte
+ * les quantités). Les transferts ne sont jamais des achats. Ne vérifie aucun droit.
+ */
+async function purchaseMovementRows(ctx: AccessContext, establishmentIds: string[], toIncl: string, dbx: DB, sinceExcl?: string) {
+  if (!establishmentIds.length) return { purchases: [], receptions: [] };
+  const purchases = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, kind: schema.purchaseInvoices.kind, quantity: schema.purchaseInvoiceLines.quantity, date: schema.purchaseInvoices.invoiceDate })
+    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
+      isNull(schema.purchaseInvoices.cancelledAt), lte(schema.purchaseInvoices.invoiceDate, toIncl), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
+      sinceExcl ? sql`${schema.purchaseInvoices.invoiceDate} > ${sinceExcl}` : undefined,
+      // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
+      isNull(schema.purchaseInvoices.purchaseOrderId)));
+  const receptions = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, kind: sql<string>`'invoice'`, quantity: sql<string>`${schema.purchaseOrderLines.receivedQuantity}`, date: sql<string>`${schema.purchaseOrders.receivedDate}` })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
+    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.establishmentId, establishmentIds),
+      eq(schema.purchaseOrders.status, "received"), lte(schema.purchaseOrders.receivedDate, toIncl),
+      sinceExcl ? sql`${schema.purchaseOrders.receivedDate} > ${sinceExcl}` : undefined));
+  return { purchases, receptions };
+}
+
+/**
+ * Quantités nettes achetées par produit dans ]sinceExcl ; toIncl] sur plusieurs établissements (Q12 de l'impact annuel,
+ * FIN-PURCH-005) : factures hors commande − avoirs + réceptions, en unité de stock ; transferts exclus. `first` = date du
+ * premier achat connu (toutes dates ≤ toIncl). Ne vérifie aucun droit.
+ */
+export async function purchasedQuantities(ctx: AccessContext, establishmentIds: string[], sinceExcl: string, toIncl: string, dbx: DB = defaultDb) {
+  const { purchases, receptions } = await purchaseMovementRows(ctx, establishmentIds, toIncl, dbx);
+  const quantity = new Map<string, D>(), first = new Map<string, string>();
+  for (const p of [...purchases, ...receptions]) {
+    if (!p.itemId || p.quantity === null) continue;
+    if (p.kind !== "credit_note" && (!first.has(p.itemId) || first.get(p.itemId)! > p.date)) first.set(p.itemId, p.date);
+    if (p.date <= sinceExcl) continue;
+    quantity.set(p.itemId, (quantity.get(p.itemId) ?? new D(0)).plus(new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1)));
+  }
+  return { quantity, first };
 }
 
 /** Motifs de perte qui peuvent doubler un offert déjà présent en caisse (K-119). */
@@ -248,7 +284,12 @@ export interface StockRow {
   baseline: { date: string; quantity: D } | null;
   purchased: D;
   lost: D;
+  /** Transferts reçus d'un autre établissement et envoyés, depuis le dernier inventaire (FIN-STOCK-008). */
+  transferredIn: D;
+  transferredOut: D;
   price: { price: string; date: string; supplier: string; source: PriceSource } | null;
+  /** Données de valorisation (stock de départ, couches d'entrée, dernier prix) : coût de sortie d'un transfert. */
+  valuationInput: ValuationInput;
   /** Valeur selon la méthode de l'organisation (null = prix inconnu ou stock inconnu). */
   value: Money | null;
   /** Coût unitaire HT retenu par la méthode de valorisation. */
@@ -284,7 +325,7 @@ export interface TheoreticalStock {
 /**
  * Stock en continu d'un établissement à une date (incluse) :
  * quantité du dernier inventaire validé (0 pour un produit non compté) + achats nets (factures − avoirs liés au produit,
- * datés après l'inventaire) − pertes non annulées datées après l'inventaire.
+ * datés après l'inventaire) + transferts reçus − transferts envoyés − pertes non annulées datées après l'inventaire.
  */
 export async function stockLevels(ctx: AccessContext, establishmentId: string, opts: { asOf?: string; includeArchived?: boolean; theoretical?: boolean } = {}, dbx: DB = defaultDb): Promise<StockRow[]> {
   assertPermission(ctx, "stock.view");
@@ -303,25 +344,27 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
   const prices = await lastPrices(ctx, [establishmentId], asOf, items.map((i) => i.id), dbx);
   const method = await getValuationMethod(ctx, dbx);
   const lots = method === "dernier_prix" ? new Map() : await stockLots(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
-  const { purchased, lost, last, lossReasons } = await stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx);
+  const { purchased, lost, last, lossReasons, transferIn, transferOut } = await stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx);
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
   if (inv) for (const id of counted.keys()) bump(last, id, inv.countDate);
   const theo = opts.theoretical ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx) : null;
 
   return items.map((item) => {
     const p = purchased.get(item.id) ?? new D(0), l = lost.get(item.id) ?? new D(0);
+    const tin = transferIn.get(item.id) ?? new D(0), tout = transferOut.get(item.id) ?? new D(0);
     const base = inv ? counted.get(item.id) ?? new D(0) : null;
-    const quantity = base === null ? null : base.plus(p).minus(l);
+    const quantity = base === null ? null : base.plus(p).plus(tin).minus(tout).minus(l);
     const s = settings.get(item.id);
     const minStock = s?.minStock ? new D(s.minStock) : null, targetStock = s?.targetStock ? new D(s.targetStock) : null;
     const price = prices.get(item.id) ?? null;
-    const val = quantity === null ? null : valueStock(method, quantity, {
+    const valuationInput: ValuationInput = {
       baseline: base !== null ? { quantity: base, unitCost: countedCost.get(item.id) ?? null } : null,
       lots: lots.get(item.id) ?? [], lastPrice: price?.price ?? null,
-    });
+    };
+    const val = quantity === null ? null : valueStock(method, quantity, valuationInput);
     const status: StockStatus = quantity === null ? "inconnu" : quantity.lte(0) ? "rupture" : minStock && quantity.lt(minStock) ? "sous_minimum" : "ok";
     return {
-      item, quantity, baseline: inv && base ? { date: inv.countDate, quantity: base } : null, purchased: p, lost: l, price,
+      item, quantity, baseline: inv && base ? { date: inv.countDate, quantity: base } : null, purchased: p, lost: l, transferredIn: tin, transferredOut: tout, price, valuationInput,
       value: val?.value ?? null, unitCost: val?.unitCost ?? null, method,
       minStock, targetStock, status,
       toOrder: quantity !== null && targetStock ? D.max(targetStock.minus(quantity), 0) : null,
@@ -453,7 +496,20 @@ export async function productMovements(ctx: AccessContext, itemId: string, estab
     .from(schema.stockLosses).innerJoin(schema.establishments, eq(schema.establishments.id, schema.stockLosses.establishmentId))
     .where(and(eq(schema.stockLosses.itemId, itemId), eq(schema.stockLosses.organizationId, ctx.organizationId), inArray(schema.stockLosses.establishmentId, establishmentIds)));
   const reasonLabel = (c: string) => LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
+  // Transferts entre établissements (FIN-STOCK-008) : une sortie pour l'établissement de départ, une entrée pour celui d'arrivée.
+  const src = alias(schema.establishments, "tr_from"), dst = alias(schema.establishments, "tr_to");
+  const trRows = await dbx.select({ id: schema.stockTransfers.id, number: schema.stockTransfers.number, date: schema.stockTransfers.transferDate, quantity: schema.stockTransferLines.quantity,
+    fromId: schema.stockTransfers.fromEstablishmentId, toId: schema.stockTransfers.toEstablishmentId, fromName: src.name, toName: dst.name, cancelled: schema.stockTransfers.cancelledAt })
+    .from(schema.stockTransferLines).innerJoin(schema.stockTransfers, eq(schema.stockTransfers.id, schema.stockTransferLines.transferId))
+    .innerJoin(src, eq(src.id, schema.stockTransfers.fromEstablishmentId)).innerJoin(dst, eq(dst.id, schema.stockTransfers.toEstablishmentId))
+    .where(and(eq(schema.stockTransferLines.itemId, itemId), eq(schema.stockTransferLines.organizationId, ctx.organizationId),
+      or(inArray(schema.stockTransfers.fromEstablishmentId, establishmentIds), inArray(schema.stockTransfers.toEstablishmentId, establishmentIds))));
+  const transfers = trRows.flatMap((r) => [
+    ...(establishmentIds.includes(r.fromId) ? [{ date: r.date, kind: "transfert_sortie" as const, label: `Transfert ${r.number} vers ${r.toName}`, quantity: new D(r.quantity).negated(), establishment: r.fromName, href: `/stocks/transferts/${r.id}`, cancelled: !!r.cancelled }] : []),
+    ...(establishmentIds.includes(r.toId) ? [{ date: r.date, kind: "transfert_entree" as const, label: `Transfert ${r.number} depuis ${r.fromName}`, quantity: new D(r.quantity), establishment: r.toName, href: `/stocks/transferts/${r.id}`, cancelled: !!r.cancelled }] : []),
+  ]);
   return [
+    ...transfers,
     ...inv.map((r) => ({ date: r.date, kind: "inventaire" as const, label: "Inventaire (quantité comptée)", quantity: new D(r.quantity), establishment: r.est, href: `/stocks/inventaires/${r.id}`, cancelled: false })),
     ...rec.map((r) => ({ date: r.date!, kind: "reception" as const, label: `Réception ${r.number ?? ""} ${r.supplier}`, quantity: new D(r.quantity ?? "0"), establishment: r.est, href: `/achats/commandes/${r.id}`, cancelled: false })),
     ...buy.filter((r) => !r.fromOrder).map((r) => ({ date: r.date, kind: r.kind === "credit_note" ? ("avoir" as const) : ("achat" as const), label: `${r.kind === "credit_note" ? "Avoir" : "Facture"} ${r.supplier}`, quantity: new D(r.quantity).times(r.kind === "credit_note" ? -1 : 1), establishment: r.est, href: `/achats/factures/${r.id}`, cancelled: !!r.cancelled })),

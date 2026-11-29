@@ -32,6 +32,11 @@ export interface CogsPurchaseInput {
   amountHt: string;
   supplier: string | null;
   status: DataStatus;
+  /**
+   * « transfer » = transfert de stock entre établissements (FIN-STOCK-008) : montant signé (sortie négative, entrée positive),
+   * invoiceId = « transfert:<id> ». Jamais un achat : exclu des achats, de l'historique des prix et du double comptage.
+   */
+  source?: "purchase" | "transfer";
 }
 
 export interface CogsSegment {
@@ -45,7 +50,10 @@ export interface CogsSegment {
   from: string;
   to: string;
   opening: string;
+  /** Achats nets de la période, transferts entre établissements compris (montant signé). */
   purchases: string;
+  /** Part des transferts dans `purchases` (entrées − sorties), « 0.0000 » sans transfert. */
+  transfers: string;
   closing: string;
   consumption: string;
 }
@@ -61,6 +69,8 @@ export interface CogsByEstablishment {
   fallbackCategories: { category: ExpenseCategory; reason: string }[];
   reliability: Reliability;
   warnings: string[];
+  /** Transferts entre établissements pris en compte (segments ou repli), pièces « transfert:<id> ». */
+  transferIds: string[];
 }
 
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -87,14 +97,17 @@ export function inventoryChain(inventories: readonly InventorySnapshot[], period
 }
 
 const purchaseExpense = (p: CogsPurchaseInput): ExpenseInput => ({
-  id: p.invoiceId, source: "purchase", establishmentId: p.establishmentId, category: p.category,
-  periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, status: p.status,
+  id: p.invoiceId, source: p.source === "transfer" ? "stock_transfer" : "purchase", establishmentId: p.establishmentId, category: p.category,
+  periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, status: p.source === "transfer" ? "estimated" : p.status,
 });
+const isTransfer = (p: CogsPurchaseInput) => p.source === "transfer";
 
 /**
  * FIN-RESULT-001 : pour chaque (établissement, catégorie du coût des marchandises) encadrée par des inventaires validés,
  * remplace les achats par des charges synthétiques de consommation couvrant [Ik + 1 ; Ik+1], que le moteur proratise
- * ensuite sur la fenêtre (FIN-ALLOC-001). Les autres achats restent datés du jour de la facture.
+ * ensuite sur la fenêtre (FIN-ALLOC-001). Les autres achats restent datés du jour de la facture. Les transferts entre
+ * établissements d'un segment restent datés du jour du transfert (charge « stock_transfer »), hors part proratisée :
+ * la consommation du segment est inchangée sur sa durée, et un transfert s'annule toujours à l'échelle de l'organisation.
  * `purchases` doit couvrir la fenêtre élargie [min(début, I0 + 1) ; max(fin, In)].
  */
 export function costOfGoodsInputs(input: {
@@ -112,10 +125,12 @@ export function costOfGoodsInputs(input: {
     const purchases = input.purchases.filter((p) => p.establishmentId === est);
     const found = inventoryChain(input.inventories.filter((i) => i.establishmentId === est), period);
     if (!found.chain) {
-      for (const p of purchases) if (inWindow(p.date)) expenses.push(purchaseExpense(p));
-      detail.push({ establishmentId: est, method: "purchases", reason: `Achats à la date de facture : ${found.reason}.`, inventories: [], segments: [], fallbackCategories: [], reliability: "medium", warnings: [] });
+      const used = purchases.filter((p) => inWindow(p.date));
+      for (const p of used) expenses.push(purchaseExpense(p));
+      detail.push({ establishmentId: est, method: "purchases", reason: `Achats à la date de facture : ${found.reason}.`, inventories: [], segments: [], fallbackCategories: [], reliability: "medium", warnings: [], transferIds: [...new Set(used.filter(isTransfer).map((p) => p.invoiceId))] });
       continue;
     }
+    const transferIds = new Set<string>();
     const chain = found.chain;
     const segments: CogsSegment[] = [];
     const fallbackCategories: { category: ExpenseCategory; reason: string }[] = [];
@@ -134,22 +149,32 @@ export function costOfGoodsInputs(input: {
       }
       for (let k = 0; k + 1 < chain.length; k++) {
         const a = chain[k]!, b = chain[k + 1]!;
-        const bought = Money.sum(purchases.filter((p) => p.category === category && p.date > a.countDate && p.date <= b.countDate).map((p) => Money.of(p.amountHt)));
+        const inSeg = purchases.filter((p) => p.category === category && p.date > a.countDate && p.date <= b.countDate);
+        const bought = Money.sum(inSeg.map((p) => Money.of(p.amountHt)));
+        const moved = Money.sum(inSeg.filter(isTransfer).map((p) => Money.of(p.amountHt)));
+        for (const p of inSeg) if (isTransfer(p)) transferIds.add(p.invoiceId);
         const opening = Money.of(a.byCategory[category]!), closing = Money.of(b.byCategory[category]!);
         const consumption = opening.add(bought).sub(closing);
         const seg: CogsSegment = {
           establishmentId: est, category, openingId: a.id, closingId: b.id, openingDate: a.countDate, closingDate: b.countDate,
           from: addDays(a.countDate, 1), to: b.countDate,
-          opening: opening.toStorage(), purchases: bought.toStorage(), closing: closing.toStorage(), consumption: consumption.toStorage(),
+          opening: opening.toStorage(), purchases: bought.toStorage(), transfers: moved.toStorage(), closing: closing.toStorage(), consumption: consumption.toStorage(),
         };
         segments.push(seg);
         if (consumption.isNegative()) warnings.push(`Consommation négative (${COGS_CATEGORY_LABEL[category] ?? category}, du ${fr(seg.from)} au ${fr(seg.to)}) : vérifier les inventaires ou les avoirs.`);
-        expenses.push({ id: `conso:${a.id}:${b.id}:${category}`, source: "consumption", establishmentId: est, category, periodStart: seg.from, periodEnd: seg.to, amountHt: consumption.toStorage(), status: "estimated" });
+        // Les transferts sont des faits datés : sortis de la consommation proratisée et comptés au jour du transfert,
+        // pour que la sortie (A) et l'entrée (B) se compensent sur toute période, quelle que soit la méthode de chaque côté.
+        expenses.push({ id: `conso:${a.id}:${b.id}:${category}`, source: "consumption", establishmentId: est, category, periodStart: seg.from, periodEnd: seg.to, amountHt: consumption.sub(moved).toStorage(), status: "estimated" });
+        for (const p of inSeg) if (isTransfer(p) && inWindow(p.date)) expenses.push(purchaseExpense(p));
       }
     }
     // Achats hors coût des marchandises, et catégories non inventoriées : date de facture.
     const covered = new Set(segments.map((s) => s.category));
-    for (const p of purchases) if (!covered.has(p.category) && inWindow(p.date)) expenses.push(purchaseExpense(p));
+    for (const p of purchases) {
+      if (covered.has(p.category) || !inWindow(p.date)) continue;
+      expenses.push(purchaseExpense(p));
+      if (isTransfer(p)) transferIds.add(p.invoiceId);
+    }
 
     const exact = chain[0]!.countDate === addDays(period.from, -1) && chain[chain.length - 1]!.countDate === period.to;
     const method: CogsMethod = !segments.length ? "purchases" : exact ? "stock_variation" : "stock_variation_prorata";
@@ -157,7 +182,7 @@ export function costOfGoodsInputs(input: {
     const reason = !segments.length
       ? "Achats à la date de facture : ni les achats alimentaires ni les boissons ne figurent dans les inventaires."
       : `Variation de stock (stock initial + achats − stock final), ${found.reason}${exact ? "" : ", proratisée aux jours de la période"}.`;
-    detail.push({ establishmentId: est, method, reason, inventories: chain.map((i) => ({ id: i.id, countDate: i.countDate })), segments, fallbackCategories, reliability, warnings });
+    detail.push({ establishmentId: est, method, reason, inventories: chain.map((i) => ({ id: i.id, countDate: i.countDate })), segments, fallbackCategories, reliability, warnings, transferIds: [...transferIds] });
   }
   return { expenses, detail };
 }

@@ -1,0 +1,151 @@
+/**
+ * Offres fournisseurs par produit et comparatif au kg, au litre ou à l'unité (FIN-PURCH-006).
+ * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
+ * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
+ */
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, addDays, compareOffers, comparisonBase, convertQuantity, normalizeStockPrice, potentialSaving } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { PURCHASE_UNITS } from "./purchases";
+import { purchasedQuantities } from "./products";
+import { lastPrices } from "./stock";
+import { listEstablishments } from "./structure";
+
+export class SupplierOfferError extends Error {}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const dec = (label: string, scale: number) => z.string().trim().transform((v) => v.replace(/[\s € ]/g, "").replace(",", "."))
+  .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide (ex. 12,50)`);
+
+export const offerSchema = z.object({
+  id: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Offre invalide"),
+  itemId: z.string().uuid("Produit obligatoire"),
+  supplierId: z.string().uuid("Fournisseur obligatoire"),
+  supplierRef: z.string().trim().max(60).optional().nullable().transform((v) => v || null),
+  label: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
+  priceHt: dec("Prix HT", 6),
+  contentQuantity: dec("Contenu", 4).refine((v) => !/^\d{1,13}(\.\d{1,4})?$/.test(v) || new D(v).gt(0), "Le contenu doit être supérieur à 0"),
+  contentUnit: z.enum(PURCHASE_UNITS, { message: "Unité du contenu obligatoire" }),
+  priceDate: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
+});
+export type OfferInput = z.input<typeof offerSchema>;
+
+const dup = (e: unknown) => /supplier_offers_active_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+async function orgIsDemo(ctx: AccessContext, dbx: DB) {
+  const [o] = await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return !!o?.d;
+}
+
+/** Offres actives d'un produit ou d'un fournisseur (archivées comprises sur demande). */
+export async function listOffers(ctx: AccessContext, ref: { itemId?: string; supplierId?: string; includeArchived?: boolean }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const cond = ref.itemId && isUuid(ref.itemId) ? eq(schema.supplierOffers.itemId, ref.itemId) : ref.supplierId && isUuid(ref.supplierId) ? eq(schema.supplierOffers.supplierId, ref.supplierId) : null;
+  if (!cond) return [];
+  return dbx.select({ offer: schema.supplierOffers, supplierName: schema.suppliers.name, itemName: schema.purchaseItems.name, itemUnit: schema.purchaseItems.unit })
+    .from(schema.supplierOffers)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.supplierOffers.supplierId))
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.supplierOffers.itemId))
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), cond, ref.includeArchived ? undefined : isNull(schema.supplierOffers.archivedAt)))
+    .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name));
+}
+
+/** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */
+export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = offerSchema.parse(input);
+  const [item] = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!item) throw new SupplierOfferError("Produit introuvable.");
+  const [sup] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!sup) throw new SupplierOfferError("Fournisseur introuvable.");
+  const values = {
+    itemId: data.itemId, supplierId: data.supplierId, supplierRef: data.supplierRef, label: data.label, priceHt: new D(data.priceHt).toFixed(6),
+    contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, priceDate: data.priceDate ?? today(),
+  };
+  try {
+    return await dbx.transaction(async (tx) => {
+      if (data.id) {
+        const [before] = await tx.select().from(schema.supplierOffers).where(and(eq(schema.supplierOffers.id, data.id), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt)));
+        if (!before) throw new SupplierOfferError("Offre introuvable ou archivée.");
+        const [row] = await tx.update(schema.supplierOffers).set({ ...values, source: "manual", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, data.id)).returning();
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.update", entityType: "supplier_offer", entityId: data.id, before, after: row });
+        return row!;
+      }
+      const [row] = await tx.insert(schema.supplierOffers).values({ ...values, organizationId: ctx.organizationId, source: "manual", createdBy: ctx.userId }).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.create", entityType: "supplier_offer", entityId: row!.id, after: row });
+      return row!;
+    });
+  } catch (e) {
+    if (dup(e)) throw new SupplierOfferError("Ce fournisseur a déjà une offre active pour ce produit avec cette référence.");
+    throw e;
+  }
+}
+
+export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.");
+  await dbx.transaction(async (tx) => {
+    const r = await tx.update(schema.supplierOffers).set({ archivedAt: new Date(), updatedBy: ctx.userId, updatedAt: new Date() })
+      .where(and(eq(schema.supplierOffers.id, id), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))).returning({ id: schema.supplierOffers.id, itemId: schema.supplierOffers.itemId });
+    if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId } });
+  });
+}
+
+/**
+ * Comparatif d'un produit : prix normalisé de chaque offre active, meilleure offre, écart, dernier prix payé normalisé
+ * (factures et réceptions des établissements accessibles, transferts exclus) et économie potentielle sur 12 mois (Figure estimée).
+ */
+export async function offerComparison(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!isUuid(itemId)) return null;
+  const [item] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!item) return null;
+  return (await compareItems(ctx, [item], dbx))[0]!;
+}
+
+async function compareItems(ctx: AccessContext, items: (typeof schema.purchaseItems.$inferSelect)[], dbx: DB) {
+  const ids = items.map((i) => i.id);
+  const offers = ids.length ? await dbx.select({ offer: schema.supplierOffers, supplierName: schema.suppliers.name }).from(schema.supplierOffers)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.supplierOffers.supplierId))
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), inArray(schema.supplierOffers.itemId, ids), isNull(schema.supplierOffers.archivedAt)))
+    .orderBy(asc(schema.suppliers.name)) : [];
+  const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
+  const t = today();
+  const [paid, qty, isDemo] = await Promise.all([
+    // Dernier prix payé : factures et réceptions seulement (ni catalogue, ni transfert).
+    lastPrices(ctx, ests, t, ids, dbx, { excludeTransfers: true }),
+    purchasedQuantities(ctx, ests, addDays(t, -365), t, dbx),
+    orgIsDemo(ctx, dbx),
+  ]);
+  return items.map((item) => {
+    const base = comparisonBase(item.unit);
+    const mine = offers.filter((o) => o.offer.itemId === item.id).map((o) => ({ ...o, priceHt: o.offer.priceHt, contentQuantity: o.offer.contentQuantity, contentUnit: o.offer.contentUnit }));
+    const cmp = compareOffers(mine, base);
+    const p = paid.get(item.id);
+    const lastPaid = p && p.source !== "catalogue" ? { ...p, normalized: normalizeStockPrice(p.price, item.unit, base) } : null;
+    const q = qty.quantity.get(item.id) ?? new D(0);
+    let qBase: D | null;
+    try { qBase = convertQuantity(q, item.unit, base.unit); } catch { qBase = null; }
+    const saving = potentialSaving({ lastPaidNormalized: lastPaid?.normalized ?? null, best: cmp.best, quantity12mInBase: qBase, baseLabel: base.label, firstPurchaseDate: qty.first.get(item.id) ?? null, today: t, isDemo });
+    return { item, base, rows: cmp.rows, best: cmp.best, lastPaid, quantity12m: q, saving, offerCount: mine.length };
+  });
+}
+
+/** Produits ayant au moins deux offres actives, avec leur comparatif (page Comparatif). */
+export async function offersOverview(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const counts = await dbx.select({ itemId: schema.supplierOffers.itemId, n: sql<number>`count(*)::int` }).from(schema.supplierOffers)
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt)))
+    .groupBy(schema.supplierOffers.itemId);
+  const ids = counts.filter((c) => c.n >= 2).map((c) => c.itemId);
+  if (!ids.length) return [];
+  const items = await dbx.select().from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids), isNull(schema.purchaseItems.archivedAt)))
+    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+  return compareItems(ctx, items, dbx);
+}

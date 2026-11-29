@@ -12,6 +12,11 @@ import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
 import { doubleCountFlags } from "@/lib/services/expenses";
 import { deletePayrollParameterVersion, getPayrollParameters, payrollCostInputs, payrollOverlapFlags, savePayrollParameters } from "@/lib/services/payroll-cost";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createSupplier } from "@/lib/services/purchases";
+import { createProduct } from "@/lib/services/products";
+import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchase-settings";
+import { archiveOffer, listOffers, offerComparison, saveOffer } from "@/lib/services/supplier-offers";
+import { cancelTransfer, createTransfer, getTransfer, listTransfers } from "@/lib/services/stock-transfers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. A : organisation malveillante ; B : vrai restaurant.
@@ -136,5 +141,42 @@ describe("isolement de la masse salariale estimée (v0.82)", () => {
     // Les entrées internes filtrent l'organisation : même appelées avec l'id de B, elles ne renvoient rien à A.
     expect(await payrollCostInputs(A.ctx, [estB], nov)).toMatchObject({ days: [], versions: [] });
     expect((await getPayrollParameters(B.ctx, estB))[0]!.employerChargePct).toBe("40.00");
+  });
+});
+
+describe("achats rentables (v0.85) : seuils, offres et transferts d'une autre organisation", () => {
+  it("A ne lit ni ne modifie les réglages, offres et transferts de B", async () => {
+    const estB2 = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Restaurant Deux SAS" })).id, name: "Restaurant 2" })).id;
+    const supB = (await createSupplier(B.ctx, { name: "Fournisseur B" })).id;
+    const itemB = (await createProduct(B.ctx, { name: "Huile B", unit: "L", category: "food", catalogPriceHt: "4,00" })).id;
+    await db.update(schema.purchaseItems).set({ catalogPriceDate: "2026-10-01" }).where(eq(schema.purchaseItems.id, itemB));
+    await savePurchaseControl(B.ctx, { establishmentId: estB, riseThresholdPct: "12" });
+    const offerB = (await saveOffer(B.ctx, { itemId: itemB, supplierId: supB, priceHt: "20", contentQuantity: "5", contentUnit: "L" })).id;
+    const trB = (await createTransfer(B.ctx, { fromEstablishmentId: estB, toEstablishmentId: estB2, transferDate: "2026-11-15", allowBeyondStock: true, lines: [{ itemId: itemB, quantity: "2", unit: "L" }] })).id;
+
+    const supA = (await createSupplier(A.ctx, { name: "Fournisseur A" })).id;
+    const itemA = (await createProduct(A.ctx, { name: "Huile A", unit: "L", category: "food" })).id;
+    await expect(getPurchaseControl(A.ctx, estB)).rejects.toThrow();
+    await expect(savePurchaseControl(A.ctx, { establishmentId: estB, riseThresholdPct: "99" })).rejects.toThrow();
+    expect((await getPurchaseControl(A.ctx, null)).effective.origin.riseThresholdPct).toBe("cahier_des_charges");
+    expect(await listOffers(A.ctx, { itemId: itemB })).toEqual([]);
+    expect(await listOffers(A.ctx, { supplierId: supB })).toEqual([]);
+    expect(await offerComparison(A.ctx, itemB)).toBeNull();
+    await expect(saveOffer(A.ctx, { id: offerB, itemId: itemA, supplierId: supA, priceHt: "1", contentQuantity: "1", contentUnit: "L" })).rejects.toThrow(/introuvable/);
+    await expect(saveOffer(A.ctx, { itemId: itemB, supplierId: supA, priceHt: "1", contentQuantity: "1", contentUnit: "L" })).rejects.toThrow(/Produit introuvable/);
+    await expect(archiveOffer(A.ctx, offerB)).rejects.toThrow(/introuvable/);
+    expect(await getTransfer(A.ctx, trB)).toBeNull();
+    expect(await listTransfers(A.ctx, [estB, estB2])).toEqual([]);
+    await expect(cancelTransfer(A.ctx, trB, "sabotage")).rejects.toThrow(/introuvable/);
+    await expect(createTransfer(A.ctx, { fromEstablishmentId: estA, toEstablishmentId: estB, transferDate: "2026-11-15", allowBeyondStock: true, lines: [{ itemId: itemA, quantity: "1", unit: "L" }] })).rejects.toThrow();
+    await expect(createTransfer(A.ctx, { fromEstablishmentId: estB, toEstablishmentId: estB2, transferDate: "2026-11-15", allowBeyondStock: true, lines: [{ itemId: itemB, quantity: "1", unit: "L" }] })).rejects.toThrow();
+
+    // Rien n'a bougé chez B.
+    expect((await getPurchaseControl(B.ctx, estB)).effective.riseThresholdPct).toBe("12");
+    expect((await listOffers(B.ctx, { itemId: itemB })).map((o) => o.offer.archivedAt)).toEqual([null]);
+    expect((await getTransfer(B.ctx, trB))!.transfer.cancelledAt).toBeNull();
+    for (const t of [schema.purchaseControlSettings, schema.supplierOffers, schema.stockTransfers, schema.stockTransferLines]) {
+      expect(await db.select().from(t).where(eq(t.organizationId, A.org.id))).toHaveLength(0);
+    }
   });
 });

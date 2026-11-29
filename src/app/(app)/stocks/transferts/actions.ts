@@ -1,0 +1,40 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FinancialInputError } from "@/lib/finance";
+import { StockTransferError, cancelTransfer, createTransfer } from "@/lib/services/stock-transfers";
+
+export type TransferState = { status: "idle" | "success" | "error"; message: string | null };
+
+function toError(e: unknown): TransferState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof StockTransferError || e instanceof FinancialInputError) return { status: "error", message: e.message };
+  if (e instanceof PermissionDeniedError) return { status: "error", message: "Vous devez avoir accès aux deux établissements pour ce transfert." };
+  console.error("[transferts]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+
+export async function createTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {
+  const s = await requirePage("stock.manage");
+  let id: string;
+  try {
+    const items = f.getAll("itemId").map(String), qty = f.getAll("quantity").map(String), units = f.getAll("unit").map(String);
+    const lines = items.map((itemId, i) => ({ itemId, quantity: qty[i] ?? "", unit: units[i] ?? "" })).filter((l) => l.itemId && l.quantity.trim());
+    id = (await createTransfer(s.ctx, {
+      fromEstablishmentId: String(f.get("fromEstablishmentId") ?? ""), toEstablishmentId: String(f.get("toEstablishmentId") ?? ""),
+      transferDate: String(f.get("transferDate") ?? ""), comment: String(f.get("comment") ?? ""), allowBeyondStock: f.get("allowBeyondStock") === "on", lines,
+    })).id;
+  } catch (e) { return toError(e); }
+  revalidatePath("/stocks", "layout");
+  redirect(`/stocks/transferts/${id}?cree=1`);
+}
+
+export async function cancelTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {
+  const s = await requirePage("stock.manage");
+  try { await cancelTransfer(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? "")); } catch (e) { return toError(e); }
+  revalidatePath("/stocks", "layout");
+  return { status: "success", message: "Transfert annulé : les stocks des deux établissements sont rétablis." };
+}

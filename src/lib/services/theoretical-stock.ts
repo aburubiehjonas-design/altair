@@ -51,7 +51,10 @@ export async function theoreticalFor(ctx: AccessContext, establishmentId: string
 
 export interface GapRow {
   item: { id: string; name: string; unit: string; category: string };
+  /** Entrées nettes : achats + transferts reçus − transferts envoyés. */
   opening: D; purchased: D; closing: D; lost: D;
+  /** Dont transferts entre établissements (reçus − envoyés). */
+  transfers: D;
   actual: D; theoretical: D | null; unexplained: D | null;
   covered: boolean; unitCost: D | null;
   values: { actual: Money | null; lost: Money | null; theoretical: Money | null; unexplained: Money | null };
@@ -80,7 +83,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   ]);
   const t = theo.theoretical;
   const aLines = new Map(a.lines.map((l) => [l.line.itemId, l])), bLines = new Map(b.lines.map((l) => [l.line.itemId, l]));
-  const ids = new Set<string>([...aLines.keys(), ...bLines.keys(), ...moves.purchased.keys(), ...moves.lost.keys(), ...(t.byItem?.keys() ?? [])]);
+  const ids = new Set<string>([...aLines.keys(), ...bLines.keys(), ...moves.purchased.keys(), ...moves.lost.keys(), ...moves.transferIn.keys(), ...moves.transferOut.keys(), ...(t.byItem?.keys() ?? [])]);
   const items = ids.size ? await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
     .from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, [...ids]))) : [];
   const missingCost = items.filter((i) => !bLines.get(i.id)?.line.unitCost).map((i) => i.id);
@@ -92,7 +95,9 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const rows: GapRow[] = items.map((item) => {
     const al = aLines.get(item.id), bl = bLines.get(item.id);
     const opening = al ? new D(al.line.quantity) : new D(0), closing = bl ? new D(bl.line.quantity) : new D(0);
-    const purchased = moves.purchased.get(item.id) ?? new D(0), lost = moves.lost.get(item.id) ?? new D(0);
+    // Entrées nettes = achats + transferts reçus − transferts envoyés (FIN-STOCK-008) : un transfert n'est pas une consommation.
+    const transfers = (moves.transferIn.get(item.id) ?? new D(0)).minus(moves.transferOut.get(item.id) ?? new D(0));
+    const purchased = (moves.purchased.get(item.id) ?? new D(0)).plus(transfers), lost = moves.lost.get(item.id) ?? new D(0);
     const covered = t.coveredItems.has(item.id);
     const theoretical = t.byItem === null ? null : covered ? t.byItem.get(item.id) ?? new D(0) : new D(0);
     const warnings: string[] = [];
@@ -113,7 +118,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     if (unitCost === null) warnings.push("Coût unitaire inconnu : écart non valorisé.");
     const turn = turnover(g.actual, opening, closing, periodDays);
     const reliability: Reliability = !al || !bl ? "low" : theoretical === null ? "none" : coverage.reliability;
-    return { item, opening, purchased, closing, lost, actual: g.actual, theoretical: g.theoretical, unexplained: g.unexplained, covered, unitCost, values: g.values, rotation: turn.rotation, daysOfStock: turn.daysOfStock, reliability, warnings };
+    return { item, opening, purchased, closing, lost, transfers, actual: g.actual, theoretical: g.theoretical, unexplained: g.unexplained, covered, unitCost, values: g.values, rotation: turn.rotation, daysOfStock: turn.daysOfStock, reliability, warnings };
   }).sort((x, y) => (y.values.unexplained?.amount.abs() ?? new D(-1)).comparedTo(x.values.unexplained?.amount.abs() ?? new D(-1)) || x.item.name.localeCompare(y.item.name, "fr"));
 
   const sum = (pick: (r: GapRow) => Money | null, filter: (r: GapRow) => boolean = () => true) => {

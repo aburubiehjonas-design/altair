@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { createInventory, lastPrices, recipeItemOptions, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
+import { createProduct, productMovements, stockLevels } from "@/lib/services/products";
+import { setValuationMethod } from "@/lib/services/valuation";
+import { cancelTransfer, createTransfer, getTransfer, listTransfers, transferValuesByCategory } from "@/lib/services/stock-transfers";
+import { theoreticalGap } from "@/lib/services/theoretical-stock";
+import { getOperatingResult } from "@/lib/services/reporting";
+import { previewEstablishmentDeletion } from "@/lib/services/establishment-deletion";
+import { D } from "@/lib/finance";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let P: string, L: string, sup: string, beurre: string, sel: string, inv1: string;
+const line = (price: string, quantity: string) => ({ label: "Beurre doux", category: "food" as const, quantity, unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+const base = { transferDate: "2026-11-15" } as const;
+const tr = (quantity: string, extra: Record<string, unknown> = {}) => ({ ...base, fromEstablishmentId: P, toEstablishmentId: L, lines: [{ itemId: beurre, quantity, unit: "kg" }], ...extra });
+const level = async (est: string, asOf = "2026-11-15") => (await stockLevels(A.ctx, est, { asOf })).find((r) => r.item.id === beurre)!;
+const nov = { from: "2026-11-01", to: "2026-11-30" };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Transfert");
+  B = await makeTenant("Ailleurs");
+  const co = await createCompany(A.ctx, { legalName: "Transfert SAS" });
+  P = (await createEstablishment(A.ctx, { companyId: co.id, name: "Transfert Paris" })).id;
+  L = (await createEstablishment(A.ctx, { companyId: co.id, name: "Transfert Lyon" })).id;
+  sup = (await createSupplier(A.ctx, { name: "Crèmerie" })).id;
+  beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food" })).id;
+  sel = (await createProduct(A.ctx, { name: "Sel fin", unit: "kg", category: "food" })).id;
+  await createInvoice(A.ctx, { establishmentId: P, supplierId: sup, invoiceNumber: "B0", invoiceDate: "2026-10-01", lines: [line("2.00", "10")] });
+  inv1 = (await createInventory(A.ctx, { establishmentId: P, countDate: "2026-10-02" })).id;
+  await saveInventoryCounts(A.ctx, inv1, [{ itemId: beurre, quantity: "10" }]);
+  await validateInventory(A.ctx, inv1); // 10 kg à 2 €
+  await createInvoice(A.ctx, { establishmentId: P, supplierId: sup, invoiceNumber: "B1", invoiceDate: "2026-11-05", lines: [line("3.00", "10")] });
+  await createInvoice(A.ctx, { establishmentId: P, supplierId: sup, invoiceNumber: "B2", invoiceDate: "2026-11-10", lines: [line("4.00", "5")] });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Coût de sortie selon la méthode de valorisation", () => {
+  it("dernier prix 4 €, CUMP 2,80 €, FIFO 2 € (couches les plus anciennes sorties d'abord)", async () => {
+    expect((await level(P)).quantity!.toString()).toBe("25");
+    const costs: string[] = [];
+    for (const m of ["dernier_prix", "cump", "fifo"] as const) {
+      await setValuationMethod(A.ctx, m);
+      const t = await createTransfer(A.ctx, tr("5"));
+      const got = (await getTransfer(A.ctx, t.id))!;
+      costs.push(`${got.lines[0]!.line.unitCost}|${t.totalValue}`);
+      // Coût des fiches techniques (organisation) : dernier prix payé, jamais le coût d'un transfert plus récent (2 € en FIFO).
+      expect((await recipeItemOptions(A.ctx)).find((i) => i.id === beurre)!.price).toBe("4.000000");
+      await cancelTransfer(A.ctx, t.id, "essai de méthode");
+    }
+    expect(costs).toEqual(["4.000000|20.0000", "2.800000|14.0000", "2.000000|10.0000"]);
+    await setValuationMethod(A.ctx, "dernier_prix");
+  });
+});
+
+describe("Transfert de Paris vers Lyon", () => {
+  let id: string;
+  it("sort 5 kg de Paris, entre 5 kg à Lyon, numéroté, audité, visible dans les mouvements", async () => {
+    const t = await createTransfer(A.ctx, tr("5000", { lines: [{ itemId: beurre, quantity: "5000", unit: "g" }], comment: "Dépannage" }));
+    id = t.id;
+    expect(t.number).toMatch(/^TR-2026-\d{4}$/);
+    expect(t.totalValue).toBe("20.0000");
+    const p = await level(P), l = await level(L);
+    expect(p.quantity!.toString()).toBe("20");
+    expect(p.transferredOut.toString()).toBe("5");
+    expect(l.transferredIn.toString()).toBe("5");
+    expect(l.quantity).toBeNull(); // aucun inventaire validé à Lyon : « Donnée manquante », jamais 0
+    const moves = await productMovements(A.ctx, beurre, [P, L]);
+    expect(moves.map((m) => m.kind)).toEqual(expect.arrayContaining(["transfert_sortie", "transfert_entree"]));
+    const out = moves.find((m) => m.kind === "transfert_sortie" && m.href === `/stocks/transferts/${id}`)!;
+    expect([out.quantity.toString(), out.cancelled]).toEqual(["-5", false]);
+    expect(moves.filter((m) => m.kind === "transfert_sortie" && m.cancelled)).toHaveLength(3); // essais annulés, visibles et barrés
+    expect((await listTransfers(A.ctx, [L])).map((r) => r.transfer.id)).toContain(id);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    expect(audit.map((a) => a.action)).toEqual(["stock_transfer.create"]);
+    expect(JSON.stringify(audit[0]!.after)).toMatch(/"method":"dernier_prix"/);
+  });
+
+  it("prix de transfert : utilisable pour Lyon, exclu des prix fournisseurs", async () => {
+    const withT = await lastPrices(A.ctx, [L], "2026-11-29", [beurre]);
+    expect(withT.get(beurre)).toMatchObject({ source: "transfert", price: "4.000000" });
+    expect(withT.get(beurre)!.supplier).toMatch(/Transfert depuis Transfert Paris/);
+    expect((await lastPrices(A.ctx, [L], "2026-11-29", [beurre], db, { excludeTransfers: true })).has(beurre)).toBe(false);
+  });
+
+  it("valeurs signées : −20 € à Paris, +20 € à Lyon, total nul", async () => {
+    const v = await transferValuesByCategory(A.ctx, [P, L], nov);
+    const by = (e: string) => v.filter((x) => x.establishmentId === e).map((x) => new D(x.amountHt).toFixed(2));
+    expect(by(P)).toEqual(["-20.00"]);
+    expect(by(L)).toEqual(["20.00"]);
+  });
+
+  it("écart théorique / réel de Paris : entrées = achats − transferts envoyés", async () => {
+    const inv2 = (await createInventory(A.ctx, { establishmentId: P, countDate: "2026-11-20" })).id;
+    await saveInventoryCounts(A.ctx, inv2, [{ itemId: beurre, quantity: "18" }]);
+    await validateInventory(A.ctx, inv2);
+    const gap = await theoreticalGap(A.ctx, inv1, inv2);
+    const row = gap.rows.find((r) => r.item.id === beurre)!;
+    expect(row.transfers.toString()).toBe("-5");
+    expect(row.purchased.toString()).toBe("10"); // 15 achetés − 5 transférés
+    expect(row.actual!.toString()).toBe("2"); // 10 + 10 − 18
+  });
+
+  it("le coût des marchandises du groupe ne change pas ; celui de chaque établissement si", async () => {
+    const group = (await getOperatingResult(A.ctx, [P, L], nov)).costOfGoods.value;
+    const paris = (await getOperatingResult(A.ctx, [P], nov)).costOfGoods.value;
+    const lyon = (await getOperatingResult(A.ctx, [L], nov)).costOfGoods.value;
+    await cancelTransfer(A.ctx, id, "contrôle du groupe");
+    const groupAfter = (await getOperatingResult(A.ctx, [P, L], nov)).costOfGoods.value;
+    const parisAfter = (await getOperatingResult(A.ctx, [P], nov)).costOfGoods.value;
+    expect(group).toBe(groupAfter);
+    expect(paris).not.toBe(parisAfter);
+    expect(lyon).toBe("20.00");
+    // Annulation : l'état d'avant revient, audit de l'annulation, impossible deux fois.
+    expect((await level(P)).quantity!.toString()).toBe("25");
+    expect((await level(L)).transferredIn.toString()).toBe("0");
+    expect((await getTransfer(A.ctx, id))!.canCancel).toBe(false);
+    await expect(cancelTransfer(A.ctx, id, "encore")).rejects.toThrow(/déjà annulé/);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    expect(audit.map((a) => a.action).sort()).toEqual(["stock_transfer.cancel", "stock_transfer.create"]);
+  });
+
+  it("mouvement figé en base : ni modification, ni suppression, ni seconde annulation directe", async () => {
+    await expect(db.update(schema.stockTransferLines).set({ quantity: "1" }).where(eq(schema.stockTransferLines.transferId, id))).rejects.toThrow();
+    await expect(db.delete(schema.stockTransferLines).where(eq(schema.stockTransferLines.transferId, id))).rejects.toThrow();
+    await expect(db.delete(schema.stockTransfers).where(eq(schema.stockTransfers.id, id))).rejects.toThrow();
+    await expect(db.update(schema.stockTransfers).set({ totalValue: "1" }).where(eq(schema.stockTransfers.id, id))).rejects.toThrow();
+  });
+});
+
+describe("Refus", () => {
+  it("même établissement, date future, stock insuffisant ou inconnu, coût inconnu, doublon", async () => {
+    await expect(createTransfer(A.ctx, tr("1", { toEstablishmentId: P }))).rejects.toThrow(/deux établissements différents/);
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2099-01-01" }))).rejects.toThrow(/futur/);
+    await expect(createTransfer(A.ctx, tr("1000"))).rejects.toThrow(/demandés pour 25/);
+    await expect(createTransfer(A.ctx, tr("1", { fromEstablishmentId: L, toEstablishmentId: P }))).rejects.toThrow(/stock inconnu/);
+    await expect(createTransfer(A.ctx, tr("1", { allowBeyondStock: true, lines: [{ itemId: sel, quantity: "1", unit: "kg" }] }))).rejects.toThrow(/coût inconnu/);
+    await expect(createTransfer(A.ctx, tr("1", { lines: [{ itemId: beurre, quantity: "1", unit: "kg" }, { itemId: beurre, quantity: "2", unit: "kg" }] }))).rejects.toThrow(/deux fois/);
+    await expect(createTransfer(A.ctx, tr("1", { lines: [{ itemId: beurre, quantity: "1", unit: "L" }] }))).rejects.toThrow(/unité L impossible/);
+  });
+
+  it("autre organisation, responsable limité à un seul des deux établissements, lecture seule", async () => {
+    await expect(createTransfer(B.ctx, tr("1"))).rejects.toThrow();
+    const t = await createTransfer(A.ctx, tr("1"));
+    expect(await getTransfer(B.ctx, t.id)).toBeNull();
+    await expect(cancelTransfer(B.ctx, t.id, "intrusion")).rejects.toThrow(/introuvable/);
+    const restricted: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [P] };
+    await expect(createTransfer(restricted, tr("1"))).rejects.toThrow(PermissionDeniedError);
+    await expect(cancelTransfer(restricted, t.id, "pas le droit")).rejects.toThrow(PermissionDeniedError);
+    expect((await getTransfer(restricted, t.id))!.canCancel).toBe(false);
+    const elsewhere: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [] };
+    await expect(getTransfer(elsewhere, t.id)).rejects.toThrow(PermissionDeniedError);
+    const viewer: AccessContext = { ...A.ctx, role: "viewer" };
+    await expect(createTransfer(viewer, tr("1"))).rejects.toThrow(PermissionDeniedError);
+    expect((await getTransfer(viewer, t.id))!.canCancel).toBe(false);
+  });
+
+  it("un établissement ayant des transferts ne peut pas être supprimé", async () => {
+    const preview = await previewEstablishmentDeletion(A.ctx, L);
+    expect(preview.blockers.join(" ")).toMatch(/transferts de stock avec un autre établissement \(\d+\)/);
+  });
+});

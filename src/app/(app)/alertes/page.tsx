@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { CREDIT_WAIT_ALERT_DAYS, PRICE_ALERT_DAYS, listAlerts, type AlertKind } from "@/lib/services/alerts";
-import { PRICE_ALERT_PCT } from "@/lib/imports/price-list";
+import { CREDIT_WAIT_ALERT_DAYS, listAlerts, type AlertKind } from "@/lib/services/alerts";
+import { RECEPTION_ALERT_DAYS } from "@/lib/services/orders";
+import { purchaseControlFor } from "@/lib/services/purchase-settings";
+import { fmtThreshold } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -11,17 +13,18 @@ import { loadScope } from "../scope-data";
 
 export const metadata: Metadata = { title: "Alertes" };
 
-const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
+const sections = (priceHint: string): { kind: AlertKind; title: string; hint: string }[] => [
   { kind: "masse_salariale", title: "Masse salariale", hint: "Masse salariale estimée (planning, pointages, contrats, coefficient à valider par l'expert-comptable) au-dessus du seuil en % du CA HT du mois en cours" },
   { kind: "equipe", title: "Équipe", hint: "Contrat en cours payé sous le SMIC horaire brut (salariés majeurs ; apprentis et stagiaires non contrôlés)" },
   { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, check-lists et nettoyage du jour" },
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },
   { kind: "maintenance", title: "Maintenance", hint: "Pannes en cours et entretiens en retard" },
   { kind: "document", title: "Documents et échéances", hint: "Assurances, contrôles, bail, licences : échéance dépassée ou proche" },
-  { kind: "prix", title: "Hausses de prix", hint: `Plus de ${PRICE_ALERT_PCT} % sur ${PRICE_ALERT_DAYS} jours (factures et mercuriales)` },
+  { kind: "prix", title: "Hausses de prix", hint: priceHint },
   { kind: "stock", title: "Ruptures et stocks bas", hint: "Selon les seuils de chaque produit" },
   { kind: "surstock", title: "Surstock", hint: "Jours de couverture au rythme des ventes × fiches au-delà du seuil réglé (Stocks › Rotation)" },
   { kind: "commande", title: "Commandes en retard", hint: "Envoyées ou confirmées, date de livraison dépassée" },
+  { kind: "reception", title: "Écarts de réception", hint: `Commandes reçues depuis ${RECEPTION_ALERT_DAYS} jours au plus : commandé, reçu et facturé hors tolérance, sans demande d'avoir` },
   { kind: "avoir", title: "Demandes d'avoir sans réponse", hint: `Envoyées depuis ${CREDIT_WAIT_ALERT_DAYS} jours ou plus` },
   { kind: "marge", title: "Marges sous l'objectif", hint: "Marge brute de la fiche technique inférieure à son objectif" },
   { kind: "fiche", title: "Fiches au coût incomplet", hint: "Un ingrédient sans prix d'achat connu" },
@@ -33,6 +36,14 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const alerts = await listAlerts(s.ctx, scope.establishmentIds, todayParis());
+  // Seuil de hausse (FIN-PURCH-004) : affiché tel que réglé ; « réglé par établissement » s'ils diffèrent.
+  const controls = await purchaseControlFor(s.ctx, scope.establishmentIds);
+  const distinct = new Set([...controls.values()].map((c) => `${c.riseThresholdPct}|${c.riseWindowDays}`));
+  const c0 = [...controls.values()][0] ?? controls.org;
+  const priceHint = distinct.size > 1
+    ? "Hausse au-delà du seuil réglé par établissement (factures, réceptions et mercuriales)"
+    : `Plus de ${fmtThreshold(c0.riseThresholdPct)} % sur ${c0.riseWindowDays} jours (factures, réceptions et mercuriales)`;
+  const SECTIONS = sections(priceHint);
   const danger = alerts.filter((a) => a.severity === "danger").length;
   return (
     <>

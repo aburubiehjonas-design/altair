@@ -426,6 +426,11 @@ await step("menus : fiche technique avec coût par portion et food cost exacts",
 
 await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valorisation CUMP", async () => {
   const p = owner.page;
+  // Seuil de hausse réglable (ADR-090) : 20 % pour l'organisation pendant ce parcours.
+  await p.goto(BASE + "/achats/reglages");
+  await p.fill("#pc-riseThresholdPct", "20");
+  await p.click("button:has-text('Enregistrer les seuils')");
+  await p.getByText("Seuils d'achat enregistrés").first().waitFor();
   await p.goto(BASE + "/fournisseurs");
   await p.getByRole("link", { name: e2eSupplier }).first().click();
   await p.click("text=Importer des tarifs");
@@ -440,7 +445,15 @@ await step("tarifs et alertes : mercuriale CSV, hausse > 20 % signalée, valoris
   await p.getByText(/1 prix mis à jour, dont 1 hausse/).waitFor();
   await p.goto(BASE + "/alertes");
   await p.getByText("Tomates E2E : +28,8 %").waitFor();
+  await p.getByText(/Plus de 20 % sur 90 jours/).first().waitFor();
   await shot(p, "20-alertes");
+  // Retour au défaut du cahier des charges (champ vide = hériter).
+  await p.goto(BASE + "/achats/reglages");
+  await p.fill("#pc-riseThresholdPct", "");
+  await p.click("button:has-text('Enregistrer les seuils')");
+  await p.getByText("Seuils d'achat enregistrés").first().waitFor();
+  await p.reload();
+  await p.locator('[data-purchase-control="organisation"] [data-origin="riseThresholdPct"]').getByText("(cahier des charges)").waitFor();
   await p.goto(BASE + "/stocks/inventaires");
   await p.getByText("Coût moyen pondéré (CUMP)").click();
   await p.click("button:has-text('Enregistrer la méthode')");

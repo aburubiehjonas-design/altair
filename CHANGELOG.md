@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.85.0] — 29/11/2026 — Achats rentables
+### Ajouté
+- **Seuil de hausse de prix unique et réglable** (`/achats/reglages`, FIN-PURCH-004) : établissement, sinon organisation, sinon valeur du cahier des charges (plus de 5 % sur 90 jours). Il remplace les anciens seuils fixes (20 % sur 60 jours) des prix, des alertes et de l'import de mercuriale.
+- **Impact annuel d'une hausse** (FIN-PURCH-005) : hausse × quantité achetée sur 12 mois, en estimation.
+- **Comparatif fournisseurs** (`/achats/comparatif`, FIN-PURCH-006) : plusieurs offres par produit, prix au kg, au litre ou à l'unité, économie possible ; l'import d'une mercuriale met l'offre à jour.
+- **Contrôle à réception** (FIN-PURCH-007) : commandé, reçu et facturé comparés ligne à ligne avec une tolérance, alerte « Écarts de réception », suggestion d'avoir « erreur de quantité ».
+- **Transferts entre établissements** (`/stocks/transferts`, FIN-STOCK-008) : valorisés selon la méthode de l'organisation, annulables une fois avec motif, accès aux deux établissements exigé ; le coût des marchandises du groupe ne change pas.
+### Technique
+- Migration 0066. ADR-090, ADR-091, K-120 à K-124.
+### Tests
+- Tests unitaires (hausses, offres, contrôle à réception, valorisation, coût des marchandises) et d'intégration (réglages, offres, réception, transferts, alertes, isolation).
+
 ## [0.84.0] — 29/11/2026 — Stock théorique et menu engineering
 ### Ajouté
 - **Correspondances produits vendus → fiches techniques** (`/menus/correspondances`, FIN-STOCK-004) : liste des produits vendus sans fiche, portions par vente, état « hors stock » ; couverture des ventes affichée avec sa fiabilité.

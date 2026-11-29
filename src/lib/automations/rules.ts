@@ -10,6 +10,7 @@ export const TRIGGERS = [
   { code: "stock", label: "Produit sous le minimum ou en rupture", source: "alerte" },
   { code: "commande", label: "Commande fournisseur en retard", source: "alerte" },
   { code: "avoir", label: "Demande d'avoir sans réponse", source: "alerte" },
+  { code: "reception", label: "Écart de réception (quantité reçue ou facturée)", source: "alerte" },
   { code: "prix", label: "Hausse de prix fournisseur", source: "alerte" },
   { code: "marge", label: "Marge d'un plat sous l'objectif", source: "alerte" },
   { code: "fiche", label: "Fiche technique au coût incomplet", source: "alerte" },

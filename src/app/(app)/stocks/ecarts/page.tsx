@@ -62,7 +62,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
         {!gap.rows.length ? <p className="text-sm text-muted">Aucun produit compté ni mouvement sur la période.</p> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Produit</th><th className="text-right">Stock initial</th><th className="text-right">Entrées</th><th className="text-right">Stock final</th><th className="text-right">Réel</th><th className="text-right">Pertes</th><th className="text-right">Théorique</th><th className="text-right">Écart inexpliqué</th><th className="text-right">Coût unitaire</th><th className="text-right">Écart valorisé</th><th className="text-right">Rotation</th></tr></thead>
+              <thead><tr><th>Produit</th><th className="text-right">Stock initial</th><th className="text-right">Entrées</th><th className="text-right" title="Transferts reçus moins transferts envoyés (inclus dans les entrées)">dont transferts</th><th className="text-right">Stock final</th><th className="text-right">Réel</th><th className="text-right">Pertes</th><th className="text-right">Théorique</th><th className="text-right">Écart inexpliqué</th><th className="text-right">Coût unitaire</th><th className="text-right">Écart valorisé</th><th className="text-right">Rotation</th></tr></thead>
               <tbody>
                 {gap.rows.map((r) => (
                   <tr key={r.item.id} data-gap={r.item.name}>
@@ -70,6 +70,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                       {r.warnings.length > 0 && <ul className="mt-0.5 text-[11px] text-warning">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}</td>
                     <td className="num text-right">{q(r.opening, r.item.unit)}</td>
                     <td className="num text-right">{q(r.purchased, r.item.unit)}</td>
+                    <td className="num text-right text-muted">{r.transfers.isZero() ? "—" : q(r.transfers, r.item.unit)}</td>
                     <td className="num text-right">{q(r.closing, r.item.unit)}</td>
                     <td className="num text-right">{q(r.actual, r.item.unit)}</td>
                     <td className="num text-right">{q(r.lost, r.item.unit)}</td>

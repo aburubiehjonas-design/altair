@@ -19,3 +19,6 @@ export * from "./payroll-cost";
 export * from "./service-periods";
 export * from "./theoretical-stock";
 export * from "./menu-engineering";
+export * from "./price-rise";
+export * from "./supplier-offers";
+export * from "./reception-control";

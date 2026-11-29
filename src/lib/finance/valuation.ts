@@ -38,14 +38,23 @@ export function valueStock(method: ValuationMethod, quantity: DecimalInput, inpu
   const q = toDecimal(quantity, "quantité");
   const last = input.lastPrice === null ? null : toDecimal(input.lastPrice, "dernier prix");
   if (q.lte(0)) return { unitCost: last ?? cumpCost(input, last), value: Money.zero() };
-
   if (method === "dernier_prix") return last === null ? none : { unitCost: last, value: Money.of(q.times(last)).round() };
-
   if (method === "cump") {
     const c = cumpCost(input, last);
     return c === null ? none : { unitCost: c, value: Money.of(q.times(c)).round() };
   }
+  const total = exactValue(method, q, input, last);
+  return total === null ? none : { unitCost: total.div(q), value: Money.of(total).round() };
+}
 
+/** Valeur exacte (sans arrondi) d'une quantité > 0 selon la méthode ; null si un prix manque. */
+function exactValue(method: ValuationMethod, q: D, input: ValuationInput, last: D | null): D | null {
+  if (q.lte(0)) return new D(0);
+  if (method === "dernier_prix") return last === null ? null : q.times(last);
+  if (method === "cump") {
+    const c = cumpCost(input, last);
+    return c === null ? null : q.times(c);
+  }
   // FIFO : on remonte des entrées les plus récentes vers le stock de départ.
   let rest = q, total = new D(0);
   const lots = [...input.lots].filter((l) => toDecimal(l.quantity, "quantité").gt(0)).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -58,15 +67,31 @@ export function valueStock(method: ValuationMethod, quantity: DecimalInput, inpu
     const take = D.min(rest, toDecimal(s.qty, "quantité"));
     if (take.lte(0)) continue;
     const p = s.price === null ? last : toDecimal(s.price, "prix");
-    if (p === null) return none;
+    if (p === null) return null;
     total = total.plus(take.times(p));
     rest = rest.minus(take);
   }
   if (rest.gt(0)) {
-    if (last === null) return none;
+    if (last === null) return null;
     total = total.plus(rest.times(last));
   }
-  return { unitCost: total.div(q), value: Money.of(total).round() };
+  return total;
+}
+
+/**
+ * Coût unitaire de sortie d'une quantité q d'un stock de Q (transferts entre établissements, FIN-STOCK-008) :
+ * (valeur exacte de Q − valeur exacte de Q − q) ÷ q, sans arrondi intermédiaire. Linéaire pour le dernier prix et le CUMP ;
+ * en FIFO, ce sont les couches les plus anciennes qui sortent. Stock inconnu ou inférieur à q : coût unitaire de la méthode
+ * sur la quantité connue, sinon le dernier prix. null = coût inconnu.
+ */
+export function exitUnitCost(method: ValuationMethod, qtyBefore: DecimalInput | null, qtyOut: DecimalInput, input: ValuationInput): D | null {
+  const q = toDecimal(qtyOut, "quantité sortie");
+  const last = input.lastPrice === null ? null : toDecimal(input.lastPrice, "dernier prix");
+  const before = qtyBefore === null ? null : toDecimal(qtyBefore, "stock avant sortie");
+  if (q.lte(0)) return null;
+  if (before === null || before.lt(q)) return valueStock(method, before !== null && before.gt(0) ? before : new D(0), input).unitCost;
+  const a = exactValue(method, before, input, last), b = exactValue(method, before.minus(q), input, last);
+  return a === null || b === null ? null : a.minus(b).div(q);
 }
 
 /** Coût moyen pondéré : (Qd × Cd + Σ q × p) ÷ (Qd + Σ q). Sans entrée valorisable, le dernier prix. */

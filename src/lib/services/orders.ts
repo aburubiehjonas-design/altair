@@ -7,10 +7,11 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, deliveryFee, packsFor, type DeliveryFeeMode } from "@/lib/finance";
+import { D, Money, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
+import { purchaseControlFor } from "./purchase-settings";
 
 export class OrderError extends Error {}
 export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
@@ -331,3 +332,78 @@ export function orderEmailText(o: NonNullable<Awaited<ReturnType<typeof getOrder
   };
 }
 
+
+/* ───────────── Contrôle de réception (FIN-PURCH-007) ───────────── */
+
+/** Fenêtre des alertes « Écart de réception » : commandes reçues depuis au plus ce nombre de jours. */
+export const RECEPTION_ALERT_DAYS = 30;
+
+export interface ReceptionControlLine {
+  lineId: string; itemId: string; label: string; unit: string;
+  ordered: D; received: D; orderedUnitPrice: D; receivedUnitPrice: D | null;
+  /** Σ des lignes des factures non annulées liées à la commande (même produit), en unité de stock ; null = Donnée manquante. */
+  invoiced: D | null; invoicedReason: string | null; invoicedUnitPrice: D | null;
+  control: ReceptionLineControl;
+}
+
+type Order = typeof schema.purchaseOrders.$inferSelect;
+
+/** Contrôle commandé / reçu / facturé d'une commande reçue. Ne vérifie aucun droit : l'appelant a chargé la commande dans son périmètre. */
+export async function receptionControlUnchecked(ctx: AccessContext, o: Order, dbx: DB = defaultDb) {
+  const control = (await purchaseControlFor(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!;
+  const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(and(eq(schema.purchaseOrderLines.orderId, o.id), eq(schema.purchaseOrderLines.organizationId, ctx.organizationId))).orderBy(asc(schema.purchaseOrderLines.position));
+  const invLines = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, quantity: schema.purchaseInvoiceLines.quantity, unit: schema.purchaseInvoiceLines.unit, lineHt: schema.purchaseInvoiceLines.lineHt })
+    .from(schema.purchaseInvoiceLines).innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.purchaseOrderId, o.id), isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice")));
+  const hasInvoice = invLines.length > 0;
+  const out: ReceptionControlLine[] = lines.map(({ line: l, name, unit }) => {
+    let invoiced: D | null = null, reason: string | null = hasInvoice ? null : "aucune facture liée à la commande", amount = Money.zero();
+    if (hasInvoice) {
+      invoiced = new D(0);
+      for (const il of invLines.filter((x) => x.itemId === l.itemId)) {
+        try { invoiced = invoiced!.plus(convertQuantity(il.quantity, il.unit, unit)); amount = amount.add(Money.of(il.lineHt)); }
+        catch { invoiced = null; reason = `unité incompatible : ${il.unit} ↔ ${unit}`; break; }
+      }
+    }
+    const ordered = new D(l.quantity), received = new D(l.receivedQuantity ?? "0");
+    return {
+      lineId: l.id, itemId: l.itemId, label: name, unit, ordered, received, orderedUnitPrice: new D(l.unitPriceHt), receivedUnitPrice: l.receivedUnitPriceHt ? new D(l.receivedUnitPriceHt) : null,
+      invoiced, invoicedReason: reason, invoicedUnitPrice: invoiced && invoiced.gt(0) ? amount.amount.div(invoiced).toDecimalPlaces(6, D.ROUND_HALF_UP) : null,
+      control: receptionLineControl({ ordered, received, invoiced, tolerancePct: control.receptionTolerancePct }),
+    };
+  });
+  const status = out.some((l) => l.control.status === "ecart") ? "ecart" : out.some((l) => l.control.status === "donnee_manquante") ? "donnee_manquante" : "ok";
+  return { lines: out, hasInvoice, tolerancePct: control.receptionTolerancePct, toleranceOrigin: control.origin.receptionTolerancePct, status: status as "ok" | "ecart" | "donnee_manquante" };
+}
+
+/** Contrôle de réception d'une commande reçue (null si la commande n'est pas reçue). */
+export async function receptionControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o || o.status !== "received") return null;
+  return { order: o, ...(await receptionControlUnchecked(ctx, o, dbx)) };
+}
+
+/** Commandes reçues depuis `since` avec au moins une ligne hors tolérance et aucune demande d'avoir ouverte, envoyée ou acceptée. */
+export async function receptionGaps(ctx: AccessContext, establishmentIds: string[], since: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return [];
+  const orders = await dbx.select({ order: schema.purchaseOrders, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name })
+    .from(schema.purchaseOrders)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.purchaseOrders.establishmentId))
+    .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.establishmentId, scope), eq(schema.purchaseOrders.status, "received"),
+      sql`${schema.purchaseOrders.receivedDate} >= ${since}`,
+      sql`NOT EXISTS (SELECT 1 FROM credit_requests cr WHERE cr.purchase_order_id = ${schema.purchaseOrders.id} AND cr.status IN ('open', 'sent', 'accepted'))`))
+    .orderBy(desc(schema.purchaseOrders.receivedDate));
+  const out = [];
+  for (const r of orders) {
+    const c = await receptionControlUnchecked(ctx, r.order, dbx);
+    const gaps = c.lines.filter((l) => l.control.status === "ecart");
+    if (gaps.length) out.push({ ...r, tolerancePct: c.tolerancePct, lines: gaps });
+  }
+  return out;
+}

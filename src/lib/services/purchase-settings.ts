@@ -1,0 +1,86 @@
+/**
+ * Seuils d'achat (FIN-PURCH-004 et 007, ADR-090) : seuil de hausse, fenêtre de mesure et tolérance de réception,
+ * réglés pour l'organisation et, au besoin, surchargés par établissement. Champ vide = hériter (établissement → organisation
+ * → défaut du cahier des charges, 5 % sur 90 jours, tolérance 0).
+ */
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, resolvePurchaseControl, type PurchaseControl, type PurchaseControlRow } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class PurchaseSettingsError extends Error {}
+
+const rowOf = (r: typeof schema.purchaseControlSettings.$inferSelect | undefined): PurchaseControlRow | null =>
+  r ? { riseThresholdPct: r.riseThresholdPct, riseWindowDays: r.riseWindowDays, receptionTolerancePct: r.receptionTolerancePct } : null;
+
+async function loadRows(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+  const t = schema.purchaseControlSettings;
+  const org = await dbx.select().from(t).where(and(eq(t.organizationId, ctx.organizationId), isNull(t.establishmentId)));
+  const ests = establishmentIds.length ? await dbx.select().from(t).where(and(eq(t.organizationId, ctx.organizationId), inArray(t.establishmentId, establishmentIds))) : [];
+  return { org: rowOf(org[0]), byEst: new Map(ests.map((r) => [r.establishmentId!, rowOf(r)!])) };
+}
+
+/**
+ * Réglages effectifs par établissement (et « org » = niveau organisation), sans contrôle de droits : réservé aux services
+ * qui ont déjà vérifié la permission et le périmètre.
+ */
+export async function purchaseControlFor(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb): Promise<Map<string, PurchaseControl> & { org: PurchaseControl }> {
+  const { org, byEst } = await loadRows(ctx, establishmentIds, dbx);
+  const out = new Map(establishmentIds.map((id) => [id, resolvePurchaseControl(org, byEst.get(id) ?? null)])) as Map<string, PurchaseControl> & { org: PurchaseControl };
+  out.org = resolvePurchaseControl(org, null);
+  return out;
+}
+
+/** Valeurs effectives (et leur origine) pour l'organisation (establishmentId null) ou un établissement. */
+export async function getPurchaseControl(ctx: AccessContext, establishmentId: string | null, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx.role, "purchases.view") && !hasPermission(ctx.role, "stock.view")) throw new PermissionDeniedError("purchases.view");
+  if (establishmentId) await requireEstablishment(ctx, establishmentId, dbx);
+  const { org, byEst } = await loadRows(ctx, establishmentId ? [establishmentId] : [], dbx);
+  const own = establishmentId ? byEst.get(establishmentId) ?? null : org;
+  return { effective: resolvePurchaseControl(org, establishmentId ? own : null), own, organization: org };
+}
+
+const pctField = (label: string, max: number, min0: boolean) => z.union([z.string(), z.null()]).optional()
+  .transform((v) => (v === undefined || v === null ? null : v.replace(/[\s %]/g, "").replace(",", ".")))
+  .transform((v) => (v === "" ? null : v))
+  .refine((v) => v === null || /^\d{1,3}(\.\d{1,2})?$/.test(v), `${label} : nombre attendu (ex. 5 ou 2,5)`)
+  // Une valeur mal formée a déjà son message : ne pas la passer à Decimal (qui lèverait).
+  .refine((v) => v === null || !/^\d{1,3}(\.\d{1,2})?$/.test(v) || ((min0 ? new D(v).gte(0) : new D(v).gt(0)) && new D(v).lte(max)), `${label} : entre ${min0 ? "0" : "0 (exclu)"} et ${max} %`);
+
+export const purchaseControlSchema = z.object({
+  establishmentId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().uuid().safeParse(v).success, "Établissement invalide"),
+  riseThresholdPct: pctField("Seuil de hausse", 100, false),
+  riseWindowDays: z.union([z.string(), z.number(), z.null()]).optional()
+    .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim()))
+    .refine((v) => v === null || /^\d{1,3}$/.test(v), "Fenêtre : nombre de jours entier")
+    .transform((v) => (v === null ? null : Number.parseInt(v, 10)))
+    .refine((v) => v === null || (v >= 7 && v <= 365), "Fenêtre : entre 7 et 365 jours"),
+  receptionTolerancePct: pctField("Tolérance de réception", 50, true),
+});
+export type PurchaseControlInput = z.input<typeof purchaseControlSchema>;
+
+/** Enregistre (upsert) le réglage de l'organisation ou d'un établissement. Champs vides = hériter. */
+export async function savePurchaseControl(ctx: AccessContext, input: PurchaseControlInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const data = purchaseControlSchema.parse(input);
+  // Le réglage de l'organisation s'applique à tous les établissements : refusé à un responsable restreint.
+  if (data.establishmentId === null && ctx.establishmentIds !== null) throw new PermissionDeniedError("purchases.manage");
+  if (data.establishmentId) await requireEstablishment(ctx, data.establishmentId, dbx);
+  const t = schema.purchaseControlSettings;
+  const where = and(eq(t.organizationId, ctx.organizationId), data.establishmentId ? eq(t.establishmentId, data.establishmentId) : isNull(t.establishmentId));
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(t).where(where).for("update");
+    const values = { riseThresholdPct: data.riseThresholdPct, riseWindowDays: data.riseWindowDays, receptionTolerancePct: data.receptionTolerancePct, updatedBy: ctx.userId, updatedAt: new Date() };
+    const [row] = before
+      ? await tx.update(t).set(values).where(eq(t.id, before.id)).returning()
+      : await tx.insert(t).values({ ...values, organizationId: ctx.organizationId, establishmentId: data.establishmentId }).returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_settings.update", entityType: data.establishmentId ? "establishment" : "organization",
+      entityId: data.establishmentId ?? ctx.organizationId, before: rowOf(before) ?? null, after: rowOf(row),
+    });
+    return row!;
+  });
+}

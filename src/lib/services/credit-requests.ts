@@ -12,6 +12,7 @@ import { D, Money } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { lastPrices } from "./stock";
+import { receptionControlUnchecked } from "./orders";
 import { sniffMime } from "./employee-space";
 
 export class CreditRequestError extends Error {}
@@ -299,8 +300,9 @@ export async function readCreditPhoto(ctx: AccessContext, photoId: string, dbx: 
 export type CreditSuggestion = { itemId: string | null; label: string; unit: string; category: string; reason: CreditReason; quantity: string; unitPriceHt: string; note: string };
 
 /**
- * Lignes proposées depuis une réception : produits livrés en moins (manquant, au prix commandé)
- * et prix livré supérieur au prix commandé (erreur de prix, sur la quantité livrée).
+ * Lignes proposées depuis une réception (contrôle FIN-PURCH-007) : quantité facturée au-delà du reçu et de la tolérance
+ * (erreur de quantité, au prix facturé), produits ni livrés ni facturés (manquant = commandé − max(reçu, facturé), au prix
+ * commandé : jamais deux fois le même kilo) et prix livré supérieur au prix commandé (erreur de prix, sur la quantité livrée).
  */
 export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -311,13 +313,18 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
   const lines = await dbx.select({ line: schema.purchaseOrderLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
     .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(eq(schema.purchaseOrderLines.orderId, orderId)).orderBy(asc(schema.purchaseOrderLines.position));
+  const controls = new Map((await receptionControlUnchecked(ctx, o, dbx)).lines.map((c) => [c.lineId, c]));
+  const fmt = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
   const out: CreditSuggestion[] = [];
   const all: CreditSuggestion[] = [];
   for (const { line: l, name, unit, category } of lines) {
     const base = { itemId: l.itemId, label: name, unit, category, note: "" };
-    const ordered = new D(l.quantity), received = new D(l.receivedQuantity ?? "0");
+    const received = new D(l.receivedQuantity ?? "0");
     const price = new D(l.unitPriceHt), rprice = new D(l.receivedUnitPriceHt ?? l.unitPriceHt);
-    if (received.lt(ordered)) out.push({ ...base, reason: "manquant", quantity: ordered.minus(received).toString(), unitPriceHt: price.toString() });
+    const c = controls.get(l.id);
+    const sug = c?.control.creditSuggestions;
+    if (sug?.erreurQuantite.gt(0)) out.push({ ...base, reason: "erreur_quantite", quantity: sug.erreurQuantite.toString(), unitPriceHt: (c!.invoicedUnitPrice ?? rprice).toString(), note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received)} ${unit}` });
+    if (sug?.manquant.gt(0)) out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
     if (received.gt(0) && rprice.gt(price)) out.push({ ...base, reason: "erreur_prix", quantity: received.toString(), unitPriceHt: rprice.minus(price).toString(), note: `Prix commandé ${price.toString().replace(".", ",")} €` });
     if (received.gt(0)) all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
   }

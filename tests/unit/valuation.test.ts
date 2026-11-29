@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { valueStock } from "@/lib/finance";
+import { exitUnitCost, valueStock } from "@/lib/finance";
 
 const input = {
   baseline: { quantity: "10", unitCost: "2" },
@@ -47,5 +47,21 @@ describe("valorisation du stock", () => {
   it("stock nul ou négatif : valeur 0", () => {
     expect(valueStock("fifo", "0", input).value!.toFixed()).toBe("0.00");
     expect(valueStock("cump", "-2", input).value!.toFixed()).toBe("0.00");
+  });
+});
+
+describe("coût de sortie d'un transfert (FIN-STOCK-008)", () => {
+  it("FIFO : les couches les plus anciennes sortent ; CUMP et dernier prix linéaires", () => {
+    // Stock 25 : 10 × 2 (départ), 10 × 3, 5 × 4. Sortie de 12 en FIFO = 10 × 2 + 2 × 3 = 26 → 26 ÷ 12.
+    expect(exitUnitCost("fifo", "25", "12", input)!.toDecimalPlaces(6).toString()).toBe("2.166667");
+    expect(exitUnitCost("cump", "25", "12", input)!.toDecimalPlaces(6).toString()).toBe("2.8");
+    expect(exitUnitCost("dernier_prix", "25", "12", input)!.toString()).toBe("4");
+  });
+  it("stock inconnu ou insuffisant : coût de la méthode sur la quantité connue, sinon dernier prix ; coût inconnu = null", () => {
+    expect(exitUnitCost("fifo", null, "12", input)!.toString()).toBe("4");
+    expect(exitUnitCost("fifo", "5", "12", input)!.toString()).toBe("4"); // 5 restants = la couche la plus récente à 4
+    expect(exitUnitCost("cump", "5", "12", input)!.toString()).toBe("2.8");
+    expect(exitUnitCost("dernier_prix", "25", "1", { baseline: null, lots: [], lastPrice: null })).toBeNull();
+    expect(exitUnitCost("fifo", "25", "0", input)).toBeNull();
   });
 });

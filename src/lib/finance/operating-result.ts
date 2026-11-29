@@ -43,9 +43,10 @@ export interface ExpenseInput {
   /**
    * Origine : charge saisie (défaut), facture d'achat (montant HT signé, avoir négatif) ou consommation calculée
    * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »),
-   * ou masse salariale chargée estimée (FIN-PAYROLL-002, charge synthétique « masse:<établissement>:<du>:<au> »).
+   * ou masse salariale chargée estimée (FIN-PAYROLL-002, charge synthétique « masse:<établissement>:<du>:<au> »),
+   * ou transfert de stock entre établissements (FIN-STOCK-008, montant signé, id « transfert:<id> », statut estimé).
    */
-  source?: "expense" | "purchase" | "consumption" | "payroll_estimate";
+  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -204,20 +205,27 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const salesSources = ["Ventes importées (CSV) — module ALTAIR Ventes"];
   const cogsDetail = input.cogs ?? [];
   const usesStock = usedExpenses.some((e) => e.source === "consumption");
+  // Transferts entre établissements : charges de repli (« stock_transfer ») ou inclus dans les segments de consommation.
+  const transferEvidence = [...new Set([
+    ...usedExpenses.filter((e) => e.source === "stock_transfer").map((e) => e.id),
+    ...(usesStock ? cogsDetail.flatMap((d) => d.transferIds ?? []) : []),
+  ])];
   const expenseSources = [
     "Charges saisies — module ALTAIR Finance",
     ...(usedExpenses.some((e) => e.source === "purchase") || usesStock ? ["Factures et avoirs d'achat — module ALTAIR Achats"] : []),
     ...(usesStock ? [`Inventaires validés — module ALTAIR Stocks${input.valuationLabel ? ` (valorisation : ${input.valuationLabel})` : ""}`] : []),
     ...(payrollUsed ? [PAYROLL_SOURCE_LABEL] : []),
+    ...(transferEvidence.length ? [TRANSFER_SOURCE_LABEL] : []),
   ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
+    if (e.source === "stock_transfer") return [e.id];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
     const [, a, b] = e.id.split(":");
     return [`inventaire:${a}`, `inventaire:${b}`];
   };
-  const evidenceExp = [...new Set(usedExpenses.flatMap(evidenceOf))];
+  const evidenceExp = [...new Set([...usedExpenses.flatMap(evidenceOf), ...transferEvidence])];
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
   const isCogs = (code: ExpenseCategory | "prime") => code === "food" || code === "beverage";
@@ -290,7 +298,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   // repli sur les achats…), et sa formule indique la méthode utilisée (FIN-RESULT-001).
   const resultRel: Reliability = capPay(cogsDetail.length && anyCogs ? capRel(reliability) : reliability);
   const cogsNote = cogsDetail.length && anyCogs ? ` (dont achats alimentaires et boissons : ${cogsFormula})` : "";
-  const cogsEvidence = [...new Set(usedExpenses.filter((e) => e.category === "food" || e.category === "beverage").flatMap(evidenceOf))];
+  const cogsEvidence = [...new Set([...usedExpenses.filter((e) => e.category === "food" || e.category === "beverage").flatMap(evidenceOf), ...transferEvidence])];
 
   return {
     revenueHt: {
@@ -380,6 +388,7 @@ const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 
 /** Avertissements propres à l'autre catégorie, retirés du ratio d'une catégorie. */
 const COGS_OTHER: Record<string, RegExp> = { food: /^Boissons|\(Boissons,/, beverage: /^Achats alimentaires|\(Achats alimentaires,/ };
 
+const TRANSFER_SOURCE_LABEL = "Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)";
 const PAYROLL_SOURCE_LABEL = "Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)";
 const COEFFICIENT_MISSING_RESULT = "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « payroll » toujours manquante sans charge saisie).";
 const PAYROLL_ESTIMATE_DISCLAIMER_RESULT = "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";

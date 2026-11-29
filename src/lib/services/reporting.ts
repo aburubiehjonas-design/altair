@@ -11,6 +11,7 @@ import { familyRulesForMetrics, servicePeriodsForMetrics } from "./sales-setting
 import { getOrganization } from "./structure";
 import { requireEstablishment } from "./scope";
 import { getValuationMethod } from "./valuation";
+import { transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
 import { payrollCostInputs } from "./payroll-cost";
 
 async function purchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
@@ -87,15 +88,17 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   // Le coût des marchandises filtre lui-même les dates qui le concernent.
   const dedupWin = dedupPurchaseWindow(expenses, period);
   const fetch: Period = { from: dedupWin.from < wide.from ? dedupWin.from : wide.from, to: dedupWin.to > wide.to ? dedupWin.to : wide.to };
-  const [org, sales, purchases, method, lastSyncAt, payrollInputs] = await Promise.all([
+  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs] = await Promise.all([
     getOrganization(ctx, dbx),
     listSales(ctx, establishmentIds, period, dbx),
     purchaseLines(ctx, establishmentIds, fetch, dbx),
+    // Transferts entre établissements (FIN-STOCK-008) : montants signés, jamais des achats (exclus du double comptage).
+    transferValuesByCategoryUnchecked(ctx, establishmentIds, fetch, dbx),
     getValuationMethod(ctx, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
     payrollCostInputs(ctx, establishmentIds, period, dbx),
   ]);
-  const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases });
+  const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...purchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
   const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), purchases, period);
   const withDetail = hasPermission(ctx.role, "team.view");
