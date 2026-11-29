@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createRoom, saveLayout } from "@/lib/services/floor-plan";
 import { assignTables, createDefaultServices, createReservation, liveFloor, seatWalkIn, setReservationStatus } from "@/lib/services/reservations";
-import { anonymizeCustomer, createCustomer, exportCustomers, getCustomer, listCustomers, setConsent, updateCustomer } from "@/lib/services/customers";
+import { anonymizeCustomer, createCustomer, exportCustomers, mergeCustomers, possibleDuplicates, getCustomer, listCustomers, setConsent, updateCustomer } from "@/lib/services/customers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -122,4 +122,24 @@ describe("fiches clients", () => {
     const exp = await exportCustomers(A.ctx, DAY);
     expect(exp.some((x) => x.id === id)).toBe(false);
   });
+
+  it("doublons et fusion de deux fiches du même client", async () => {
+    const a = await createCustomer(A.ctx, { lastName: "Gérard", firstName: "Anne", phone: "0677777771", allergies: "Arachide" });
+    const b = await createCustomer(A.ctx, { lastName: "GERARD", email: "anne.gerard@example.com", allergies: "Lactose", vip: true });
+    await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "12:30", covers: 3, name: "Gerard", email: "anne.gerard@example.com" });
+    expect((await possibleDuplicates(A.ctx, a.id)).map((d) => d.id)).toContain(b.id);
+    await expect(mergeCustomers(A.ctx, a.id, a.id)).rejects.toThrow(/différentes/);
+    await expect(mergeCustomers(B.ctx, a.id, b.id)).rejects.toThrow(/introuvable/);
+    const moved = await mergeCustomers(A.ctx, a.id, b.id);
+    expect(moved.reservations).toBeGreaterThanOrEqual(1);
+    const g = await getCustomer(A.ctx, a.id, DAY);
+    expect(g.customer).toMatchObject({ firstName: "Anne", phone: "+33677777771", email: "anne.gerard@example.com", vip: true });
+    expect(g.customer.allergies).toContain("Arachide");
+    expect(g.customer.allergies).toContain("Lactose");
+    expect(g.stats.bookings).toBeGreaterThanOrEqual(1);
+    await expect(getCustomer(A.ctx, b.id, DAY)).rejects.toThrow(/introuvable/);
+    const [log] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "customer.merge"));
+    expect(log?.entityId).toBe(a.id);
+  });
 });
+

@@ -231,3 +231,60 @@ export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.export", entityType: "customer", entityId: null, after: { count: all.length } });
   return all;
 }
+
+const ACCENTS = "àâäáãéèêëíìîïóòôöõúùûüçñÀÂÄÁÃÉÈÊËÍÌÎÏÓÒÔÖÕÚÙÛÜÇÑ";
+const PLAIN = "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN";
+
+/** Fiches qui ressemblent à celle-ci (même nom de famille, sans tenir compte des majuscules ni des accents), pour repérer les doublons. */
+export async function possibleDuplicates(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  const me = await loadCustomer(ctx, id, dbx);
+  if (me.anonymizedAt) return [];
+  const c = schema.customers;
+  const rows = await dbx.select({ id: c.id, firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email }).from(c)
+    .where(and(eq(c.organizationId, ctx.organizationId), isNull(c.anonymizedAt), sql`${c.id} <> ${id}`,
+      sql`lower(translate(${c.lastName}, ${ACCENTS}, ${PLAIN})) = lower(translate(${me.lastName}, ${ACCENTS}, ${PLAIN}))`))
+    .orderBy(asc(c.firstName)).limit(10);
+  const visible = [];
+  for (const r of rows) { try { await loadCustomer(ctx, r.id, dbx); visible.push(r); } catch { /* hors périmètre */ } }
+  return visible;
+}
+
+const joinText = (a: string | null, b: string | null) => (a && b && a.trim() !== b.trim() ? `${a}\n${b}` : a || b || null);
+
+/**
+ * Fusion de deux fiches du même client : la fiche `dropId` disparaît, ses réservations, devis, demandes commerciales et envois
+ * passent sur `keepId`. Les champs vides de la fiche gardée sont complétés ; notes, allergies et préférences sont mises bout à bout
+ * (une allergie n'est jamais perdue). Le consentement le plus récent l'emporte. Irréversible, tracé dans le journal.
+ */
+export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.manage");
+  if (keepId === dropId) throw new CustomerError("Choisissez deux fiches différentes.");
+  const keep = await loadCustomer(ctx, keepId, dbx);
+  const drop = await loadCustomer(ctx, dropId, dbx);
+  if (keep.anonymizedAt || drop.anonymizedAt) throw new CustomerError("Une fiche anonymisée ne peut pas être fusionnée.");
+  const keepConsentNewer = (keep.consentAt?.getTime() ?? -1) >= (drop.consentAt?.getTime() ?? -1);
+  const consent = keepConsentNewer ? keep : drop;
+  const now = new Date();
+  return dbx.transaction(async (tx) => {
+    const org = ctx.organizationId;
+    const moved = { reservations: 0, quotes: 0, leads: 0, campaigns: 0 };
+    moved.reservations = (await tx.update(schema.reservations).set({ customerId: keepId }).where(and(eq(schema.reservations.organizationId, org), eq(schema.reservations.customerId, dropId))).returning({ id: schema.reservations.id })).length;
+    moved.quotes = (await tx.update(schema.quotes).set({ customerId: keepId }).where(and(eq(schema.quotes.organizationId, org), eq(schema.quotes.customerId, dropId))).returning({ id: schema.quotes.id })).length;
+    moved.leads = (await tx.update(schema.leads).set({ customerId: keepId }).where(and(eq(schema.leads.organizationId, org), eq(schema.leads.customerId, dropId))).returning({ id: schema.leads.id })).length;
+    // Un même envoi ne peut pas compter deux fois le client : on garde la ligne de la fiche conservée.
+    const cr = schema.campaignRecipients;
+    moved.campaigns = (await tx.update(cr).set({ customerId: keepId })
+      .where(and(eq(cr.organizationId, org), eq(cr.customerId, dropId), sql`not exists (select 1 from campaign_recipients x where x.campaign_id = ${cr.campaignId} and x.customer_id = ${keepId})`)).returning({ id: cr.id })).length;
+    await tx.update(schema.customers).set({
+      firstName: keep.firstName ?? drop.firstName, phone: keep.phone ?? drop.phone, email: keep.email ?? drop.email, birthday: keep.birthday ?? drop.birthday,
+      notes: joinText(keep.notes, drop.notes), allergies: joinText(keep.allergies, drop.allergies), preferences: joinText(keep.preferences, drop.preferences),
+      vip: keep.vip || drop.vip,
+      consentEmail: consent.consentEmail && !!(keep.email ?? drop.email), consentSms: consent.consentSms && !!(keep.phone ?? drop.phone),
+      consentAt: consent.consentAt, consentSource: consent.consentSource, updatedAt: now,
+    }).where(eq(schema.customers.id, keepId));
+    await tx.delete(schema.customers).where(and(eq(schema.customers.id, dropId), eq(schema.customers.organizationId, org)));
+    await writeAudit(tx, { organizationId: org, userId: ctx.userId, action: "customer.merge", entityType: "customer", entityId: keepId, after: { merged: dropId, ...moved } });
+    return moved;
+  });
+}

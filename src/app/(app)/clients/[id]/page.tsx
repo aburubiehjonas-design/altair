@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, Star } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { CONSENT_SOURCES, CustomerError, consentSourceLabel, getCustomer } from "@/lib/services/customers";
+import { CONSENT_SOURCES, CustomerError, consentSourceLabel, getCustomer, possibleDuplicates } from "@/lib/services/customers";
 import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "../../haccp/ui";
-import { anonymizeAction, consentAction, updateCustomerAction } from "../actions";
+import { anonymizeAction, consentAction, mergeCustomerAction, updateCustomerAction } from "../actions";
 import { CustomerFields } from "../customer-fields";
 
 export const metadata: Metadata = { title: "Fiche client" };
@@ -28,6 +28,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const c = g.customer, st = g.stats;
   const canManage = hasPermission(s.ctx.role, "customers.manage") && !c.anonymizedAt;
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
+  const dups = canManage ? await possibleDuplicates(s.ctx, c.id) : [];
   const tiles: [string, string][] = [
     ["Visites", String(st.visits)], ["Couverts servis", String(st.covers)], ["Non venues", String(st.noShows)], ["Annulations", String(st.cancelled)],
     ["Première visite", st.firstVisit ? fmt(st.firstVisit) : "—"], ["Dernière visite", st.lastVisit ? fmt(st.lastVisit) : "—"],
@@ -101,6 +102,20 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               </ActionForm>
             )}
           </Card>
+          {canManage && dups.length > 0 && (
+            <Card data-duplicates>
+              <h2 className="mb-1 font-semibold">Doublons possibles</h2>
+              <p className="mb-3 text-xs text-muted">Même nom de famille. Si c&apos;est le même client, fusionnez : réservations, devis et demandes passent sur cette fiche, les champs vides sont complétés et les allergies conservées. Irréversible.</p>
+              <ul className="space-y-3">{dups.map((d) => (
+                <li key={d.id} className="rounded-lg border border-border p-3">
+                  <Link href={`/clients/${d.id}`} className="block text-sm font-medium hover:text-accent">{[d.firstName, d.lastName].filter(Boolean).join(" ")}</Link>
+                  <p className="text-xs text-muted">{[d.phone, d.email].filter(Boolean).join(" · ") || "Sans coordonnées"}</p>
+                  <ActionForm action={mergeCustomerAction} hidden={{ id: c.id, other: d.id }} submit="Fusionner dans cette fiche" buttonClass={`${btn} mt-2 w-full border border-border`}
+                    confirm={`Fusionner la fiche « ${[d.firstName, d.lastName].filter(Boolean).join(" ")} » dans celle-ci ? Elle disparaîtra.`} />
+                </li>
+              ))}</ul>
+            </Card>
+          )}
           {canManage && (
             <Card>
               <h2 className="mb-1 font-semibold">Effacer les données (RGPD)</h2>
