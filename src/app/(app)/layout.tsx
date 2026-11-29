@@ -5,6 +5,7 @@ import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { FeedbackHeaderButtons } from "@/components/feedback/header-buttons";
+import { PulsePrompt } from "@/components/feedback/pulse";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
@@ -64,6 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8 lg:py-8"><InstallHint />{children}</main>
         <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+1.5rem)] text-[11px] text-muted lg:px-8">ALTAIR <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> · <Link href="/connect" className="hover:text-fg">État des intégrations</Link></footer>
       </div>
+      {hasPermission(s.ctx.role, "feedback.use") && <PulsePrompt version={CURRENT_RELEASE.version} />}
       <TabBar limited={limited} haccpOnly={haccpOnly} unread={unread} />
     </div>
   );

@@ -2,13 +2,14 @@
  * Boîte à idées (v0.34.0) : idées, problèmes et questions envoyés depuis n'importe quel écran, votes, commentaires,
  * statuts visibles, notifications (cloche et e-mail) aux auteurs et votants, fusion des doublons, crédit aux contributeurs.
  * Visibilité : idées et questions visibles par toute l'organisation ; un problème seulement par son auteur et la direction.
+ * Lot 2 (v0.38.0) : feuille de route dans ALTAIR, micro-questions après usage, programme « Testeurs ALTAIR ».
  */
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { KIND_CODES, RESPONSE_DAYS, STATUS_CODES, moduleForPath, moduleOptions, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
+import { KIND_CODES, PULSE_GAP_HOURS, RESPONSE_DAYS, ROADMAP_DELIVERED_DAYS, STATUS_CODES, moduleForPath, moduleLabel, moduleOptions, pulseModuleFor, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
 import { feedbackStatusMail } from "@/lib/mail/messages";
 import { sniffMime } from "./employee-space";
 import { activeMailConfig, enqueueMail } from "./mail";
@@ -304,7 +305,6 @@ async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSe
   const V = schema.feedbackVotes;
   const voters = await tx.select({ u: V.userId }).from(V).where(eq(V.feedbackId, it.id));
   const ids = [...new Set([it.authorId, ...voters.map((v) => v.u)])].filter((u) => u !== ctx.userId);
-  if (!ids.length) return 0;
   const st = statusDef(it.status);
   const delivered = it.status === "livree";
   await notify(tx, ctx.organizationId, ids, {
@@ -312,7 +312,17 @@ async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSe
     title: delivered ? `C'est livré : ${it.title}` : `Idée n°${it.number} : ${st.label}`,
     body: note ?? st.promise, href: `/idees/${it.id}`,
   });
-  const cfg = await activeMailConfig(ctx.organizationId, tx);
+  // Testeurs ALTAIR : invités à essayer dès qu'une idée passe en cours (s'ils ne la suivent pas déjà).
+  if (it.status === "en_cours" && it.kind !== "probleme") {
+    const T = schema.feedbackTesters;
+    const testers = (await tx.select({ u: T.userId }).from(T).where(eq(T.organizationId, ctx.organizationId))).map((t) => t.u)
+      .filter((u) => u !== ctx.userId && !ids.includes(u));
+    await notify(tx, ctx.organizationId, testers, {
+      kind: "feedback_testeurs", title: `Testeurs : « ${it.title} » est en cours`,
+      body: "Vous êtes parmi les premiers à pouvoir l'essayer. Dites ce que vous en pensez dans les commentaires de l'idée.", href: `/idees/${it.id}`,
+    });
+  }
+  const cfg = ids.length ? await activeMailConfig(ctx.organizationId, tx) : null;
   if (cfg) {
     const people = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(inArray(schema.users.id, ids));
     for (const p of people) {
@@ -339,3 +349,119 @@ export async function markNotificationsRead(ctx: AccessContext, dbx: DB = defaul
 }
 
 
+
+/* ──────────────── Feuille de route ──────────────── */
+
+/** Feuille de route interne : idées et questions prévues, en cours et livrées depuis ROADMAP_DELIVERED_DAYS jours (jamais les problèmes). */
+export async function roadmap(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const since = new Date(now.getTime() - ROADMAP_DELIVERED_DAYS * 864e5);
+  const rows = await dbx.select({
+    id: F.id, number: F.number, title: F.title, module: F.module, status: F.status, statusNote: F.statusNote, releaseVersion: F.releaseVersion,
+    statusChangedAt: F.statusChangedAt, deliveredAt: F.deliveredAt, createdAt: F.createdAt, authorName: schema.users.displayName, votes: voteCount,
+    myVote: sql<boolean>`exists (select 1 from ${schema.feedbackVotes} v where v.feedback_id = ${F.id} and v.user_id = ${ctx.userId})`,
+  }).from(F).innerJoin(schema.users, eq(schema.users.id, F.authorId))
+    .where(and(eq(F.organizationId, ctx.organizationId), isNull(F.mergedIntoId), sql`${F.kind} <> 'probleme'`,
+      sql`(${F.status} IN ('prevue', 'en_cours') OR (${F.status} = 'livree' AND ${F.deliveredAt} >= ${since}))`))
+    .orderBy(desc(voteCount), desc(F.createdAt)).limit(300);
+  const items = rows.map((r) => ({ ...r, votes: Number(r.votes) }));
+  return {
+    prevue: items.filter((r) => r.status === "prevue"),
+    en_cours: items.filter((r) => r.status === "en_cours"),
+    livree: items.filter((r) => r.status === "livree").sort((a, b) => (b.deliveredAt?.getTime() ?? 0) - (a.deliveredAt?.getTime() ?? 0)),
+  };
+}
+
+/* ──────────────── Micro-questions après usage ──────────────── */
+
+const P = schema.feedbackPulses;
+
+/** Faut-il poser la micro-question sur cette page ? Une fois par partie et par version, et au plus une fois toutes les PULSE_GAP_HOURS heures. */
+export async function pulseDue(ctx: AccessContext, pagePath: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  if (!hasPermission(ctx.role, "feedback.use")) return null;
+  const module = pulseModuleFor(pagePath);
+  if (!module) return null;
+  const [r] = await dbx.select({
+    same: sql<number>`count(*) filter (where ${P.module} = ${module} and ${P.appVersion} = ${CURRENT_RELEASE.version})::int`,
+    recent: sql<number>`count(*) filter (where ${P.createdAt} >= ${new Date(now.getTime() - PULSE_GAP_HOURS * 36e5)})::int`,
+  }).from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.userId, ctx.userId)));
+  if (Number(r?.same ?? 0) > 0 || Number(r?.recent ?? 0) > 0) return null;
+  return { module, label: moduleLabel(module) };
+}
+
+export const pulseSchema = z.object({
+  pagePath: z.string().max(300),
+  answer: z.enum(["oui", "non"], { message: "Répondez par oui ou par non" }),
+  comment: optText(500),
+});
+
+/** Enregistre la réponse à la micro-question (une seule fois par partie et par version). */
+export async function recordPulse(ctx: AccessContext, input: z.input<typeof pulseSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  const d = pulseSchema.parse(input);
+  const module = pulseModuleFor(d.pagePath);
+  if (!module) throw new FeedbackError("Pas de question sur cette page.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(P).values({ organizationId: ctx.organizationId, userId: ctx.userId, module, answer: d.answer, comment: d.comment, appVersion: CURRENT_RELEASE.version })
+      .onConflictDoNothing().returning({ id: P.id });
+    if (!row) throw new FeedbackError("Vous avez déjà répondu pour cette partie : merci !");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.pulse", entityType: "feedback_pulse", entityId: row.id, after: { module, answer: d.answer, comment: !!d.comment } });
+    return { id: row.id, module };
+  });
+}
+
+/** Résultats des micro-questions pour la direction : par partie, oui / non et derniers commentaires (anonymes), sur `days` jours. */
+export async function pulseStats(ctx: AccessContext, days = 90, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.manage");
+  const since = new Date(now.getTime() - days * 864e5);
+  const where = and(eq(P.organizationId, ctx.organizationId), sql`${P.createdAt} >= ${since}`);
+  const agg = await dbx.select({ module: P.module, yes: sql<number>`count(*) filter (where ${P.answer} = 'oui')::int`, total: sql<number>`count(*)::int` })
+    .from(P).where(where).groupBy(P.module);
+  const comments = await dbx.select({ module: P.module, answer: P.answer, comment: P.comment, appVersion: P.appVersion, createdAt: P.createdAt })
+    .from(P).where(and(where, sql`${P.comment} IS NOT NULL`)).orderBy(desc(P.createdAt)).limit(100);
+  return agg.map((a) => ({
+    module: a.module, label: moduleLabel(a.module), yes: Number(a.yes), no: Number(a.total) - Number(a.yes), total: Number(a.total),
+    comments: comments.filter((c) => c.module === a.module).slice(0, 5),
+  })).sort((a, b) => b.no - a.no || b.total - a.total);
+}
+
+/* ──────────────── Testeurs ALTAIR ──────────────── */
+
+const T = schema.feedbackTesters;
+
+export async function isTester(ctx: AccessContext, dbx: DB = defaultDb) {
+  const [r] = await dbx.select({ u: T.userId }).from(T).where(and(eq(T.organizationId, ctx.organizationId), eq(T.userId, ctx.userId)));
+  return !!r;
+}
+
+/** Rejoindre ou quitter le programme Testeurs ALTAIR (chacun pour soi, à tout moment). */
+export async function setTester(ctx: AccessContext, on: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  return dbx.transaction(async (tx) => {
+    const changed = on
+      ? (await tx.insert(T).values({ organizationId: ctx.organizationId, userId: ctx.userId }).onConflictDoNothing().returning({ u: T.userId })).length > 0
+      : (await tx.delete(T).where(and(eq(T.organizationId, ctx.organizationId), eq(T.userId, ctx.userId))).returning({ u: T.userId })).length > 0;
+    if (changed) {
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: on ? "feedback.tester_join" : "feedback.tester_leave", entityType: "feedback_tester", entityId: ctx.userId });
+      if (on) {
+        const [me] = await tx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+        const managers = await managerIds(tx, ctx.organizationId);
+        await notify(tx, ctx.organizationId, managers.filter((u) => u !== ctx.userId), { kind: "feedback_testeur", title: `${me?.name ?? "Un membre"} rejoint les Testeurs ALTAIR`, href: "/idees/gestion" });
+      }
+    }
+    return { on, changed };
+  });
+}
+
+/** Liste des testeurs (direction) : nom, rôle, date d'arrivée et nombre de contributions. */
+export async function listTesters(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.manage");
+  const rows = await dbx.select({
+    userId: T.userId, since: T.createdAt, name: schema.users.displayName, role: schema.memberships.role,
+    ideas: sql<number>`(select count(*)::int from ${F} f where f.organization_id = ${T.organizationId} and f.author_id = ${T.userId})`,
+    comments: sql<number>`(select count(*)::int from ${schema.feedbackComments} c where c.organization_id = ${T.organizationId} and c.user_id = ${T.userId} and c.kind in ('commentaire', 'reponse'))`,
+  }).from(T).innerJoin(schema.users, eq(schema.users.id, T.userId))
+    .innerJoin(schema.memberships, and(eq(schema.memberships.userId, T.userId), eq(schema.memberships.organizationId, T.organizationId)))
+    .where(eq(T.organizationId, ctx.organizationId)).orderBy(asc(T.createdAt));
+  return rows.map((r) => ({ ...r, ideas: Number(r.ideas), comments: Number(r.comments) }));
+}

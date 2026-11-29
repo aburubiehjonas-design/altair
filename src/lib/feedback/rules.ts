@@ -98,3 +98,39 @@ export function rankSimilar<T extends { title: string; body: string | null }>(te
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
+
+/* ──────────────── Lot 2 : micro-questions et feuille de route ──────────────── */
+
+/** Nombre de visites d'une partie (pour cette version) avant de poser la micro-question. */
+export const PULSE_MIN_VISITS = 3;
+/** Délai minimal entre deux micro-questions pour une même personne, toutes parties confondues. */
+export const PULSE_GAP_HOURS = 20;
+/** Parties où l'on ne pose pas la question (accueil, la boîte à idées elle-même, le général). */
+const PULSE_EXCLUDED = new Set(["accueil", "autre"]);
+/** Chemins exclus même s'ils se rattachent à une partie (profil, nouveautés, notifications, idées). */
+const PULSE_EXCLUDED_PATHS = ["/idees", "/notifications", "/nouveautes", "/profil", "/modules"];
+
+/** Partie concernée par la micro-question pour cette page, ou null si l'on ne doit rien demander ici. */
+export function pulseModuleFor(path: string | null | undefined): string | null {
+  const p = safePagePath(path);
+  if (!p) return null;
+  const clean = p.split(/[?#]/)[0]!;
+  if (PULSE_EXCLUDED_PATHS.some((x) => clean === x || clean.startsWith(x + "/"))) return null;
+  const m = moduleForPath(clean);
+  return m && !PULSE_EXCLUDED.has(m) ? m : null;
+}
+
+/** Colonnes de la feuille de route, dans l'ordre affiché. */
+export const ROADMAP_COLUMNS = [
+  { code: "prevue", title: "Prévu", hint: "Accepté, à faire dans les prochaines versions." },
+  { code: "en_cours", title: "En cours", hint: "En train d'être construit. Les testeurs l'essaient en premier." },
+  { code: "livree", title: "Livré récemment", hint: "Disponible maintenant, avec la version." },
+] as const;
+/** Une idée livrée reste sur la feuille de route pendant ce nombre de jours. */
+export const ROADMAP_DELIVERED_DAYS = 90;
+
+/** Part de « oui » en pourcentage entier (arrondi à l'unité), ou null sans réponse. Calcul entier, sans flottant. */
+export function yesShare(yes: number, total: number): number | null {
+  if (!Number.isInteger(yes) || !Number.isInteger(total) || total <= 0) return null;
+  return Math.floor((yes * 200 + total) / (total * 2));
+}

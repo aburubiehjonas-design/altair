@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { commentAction, mergeAction, similarAction, statusAction, submitFeedbackAction } from "./actions";
+import { commentAction, mergeAction, similarAction, statusAction, submitFeedbackAction, testerAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
@@ -128,6 +128,18 @@ export function MergeForm({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="fb-m">Doublon : regrouper avec l&apos;idée n°</Label>
       <div className="flex gap-2"><Input id="fb-m" name="keepNumber" inputMode="numeric" required className="w-24" placeholder="12" /><Button type="submit" variant="secondary" disabled={pending}>Regrouper</Button></div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** Bouton du programme Testeurs ALTAIR : rejoindre ou quitter. */
+export function TesterForm({ on }: { on: boolean }) {
+  const [s, dispatch, pending] = useActionState(testerAction, idle);
+  return (
+    <form action={dispatch} className="space-y-2">
+      <input type="hidden" name="on" value={on ? "0" : "1"} />
+      <Button type="submit" variant={on ? "secondary" : "primary"} disabled={pending}>{on ? "Quitter les testeurs" : "Devenir testeur"}</Button>
       <Msg s={s} />
     </form>
   );

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.39.0",
+    date: "2026-11-29",
+    title: "Feuille de route et Testeurs ALTAIR",
+    highlights: [
+      { text: "La feuille de route : ce qui est prévu, ce qui se construit et ce qui vient d'arriver dans ALTAIR, à partir de vos idées. Votez pour faire monter ce qui compte pour vous.", href: "/idees/feuille-de-route" },
+      { text: "Devenez Testeur ALTAIR : dès qu'une idée passe « En cours », vous êtes prévenu et pouvez l'essayer et donner votre avis avant tout le monde. Vous arrêtez quand vous voulez.", href: "/idees/feuille-de-route" },
+      { text: "De temps en temps, une petite question en bas d'écran : « Cela vous a fait gagner du temps ? ». Oui, non, et un mot si vous voulez. Une fois par partie et par version, jamais plus d'une fois par jour, et « Ne plus me poser de question » coupe tout." },
+      { text: "Direction : les réponses par partie (anonymes) et la liste des testeurs sont sur la page « À trier ».", href: "/idees/gestion" },
+    ],
+  },
+  {
     version: "0.38.0",
     date: "2026-11-29",
     title: "Automatisations",

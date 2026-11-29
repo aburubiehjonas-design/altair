@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.39.0] — 29/11/2026 — Feuille de route et Testeurs ALTAIR (boîte à idées, lot 2)
+### Ajouté
+- **Feuille de route** (`/idees/feuille-de-route`, droit `feedback.use`) : colonnes Prévu, En cours, Livré récemment (90 jours, avec la version), triées par soutien ; vote possible sur ce qui n'est pas livré ; jamais les problèmes signalés. Interne à l'organisation (pas de page publique : ALTAIR reste sans inscription publique).
+- **Micro-questions après usage** : encart discret « Cela vous a fait gagner du temps ? » (oui / non + commentaire facultatif) après 3 visites d'une même partie et 20 secondes sur la page ; une fois par partie et par version, au plus une fois toutes les 20 heures (contrôlé côté serveur), « Ne plus me poser de question » ; jamais sur l'accueil, les idées, les notifications, les nouveautés, le profil.
+- **Résultats pour la direction** (`/idees/gestion`) : par partie, oui / non / part de oui (calcul entier), derniers commentaires anonymes, 90 jours ; avertissement sous 5 réponses.
+- **Testeurs ALTAIR** : chacun rejoint ou quitte le programme depuis la feuille de route ; la direction est prévenue et voit la liste (rôle, date, idées et commentaires) ; quand une idée passe « En cours », les testeurs qui ne la suivent pas déjà reçoivent une invitation dans la cloche.
+- Migration `0036_feedback_lot2` : tables `feedback_pulses` (une réponse par personne, partie et version) et `feedback_testers`. Journal : `feedback.pulse`, `feedback.tester_join`, `feedback.tester_leave`.
+### Tests
+- Règles (partie concernée, part de oui arrondie) ; intégration (feuille de route et cloisonnement, fréquence des questions, résultats réservés à la direction, testeurs et invitations sans doublon) ; e2e (feuille de route, devenir testeur, micro-question).
+
 ## [0.38.0] — 29/11/2026 — Automatisations
 ### Ajouté
 - **Règles SI/ALORS** (`/automatisations`, permission `automations.manage` : propriétaire, administrateur, direction) : SI une situation apparaît (HACCP, tâches en retard, panne ou entretien, stock, commande en retard, avoir sans réponse, hausse de prix, marge, fiche incomplète, document à renouveler, relance commerciale), gravité au choix, un ou tous les établissements, ALORS prévenir des membres choisis.
