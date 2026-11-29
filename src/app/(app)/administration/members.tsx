@@ -1,0 +1,68 @@
+import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { GRANTABLE_ROLES } from "@/lib/services/members";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Input, Label, Select } from "@/components/ui/primitives";
+import { inviteMemberAction, removeMemberAction, resendInviteAction, updateMemberAction } from "./member-actions";
+
+type Est = { id: string; name: string };
+type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean };
+const small = "inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent disabled:opacity-50";
+const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
+function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], isOwner }: { prefix: string; ests: Est[]; role?: Role; all?: boolean; selected?: string[]; isOwner: boolean }) {
+  const roles = GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
+  return (
+    <>
+      <div><Label htmlFor={`${prefix}-role`} required>Rôle</Label>
+        <Select id={`${prefix}-role`} name="role" defaultValue={role}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></div>
+      <fieldset className="space-y-1 text-sm">
+        <legend className="mb-1 text-xs font-medium">Établissements</legend>
+        <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={all} className="accent-[var(--accent)]" /> Tous (y compris les futurs)</label>
+        <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!all} className="accent-[var(--accent)]" /> Seulement :</label>
+        <div className="flex flex-wrap gap-3 pl-6">{ests.map((e) => <label key={e.id} className="flex items-center gap-1.5"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="accent-[var(--accent)]" />{e.name}</label>)}</div>
+      </fieldset>
+    </>
+  );
+}
+
+export function MembersCard({ members, ests, isOwner }: { members: Member[]; ests: Est[]; isOwner: boolean }) {
+  return (
+    <div className="space-y-4">
+      <ul className="divide-y divide-border">{members.map((m) => (
+        <li key={m.id} className="py-3" data-member={m.email}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
+            {m.self && <span className="text-xs text-muted">(vous)</span>}
+            {!m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
+          </div>
+          <p className="text-xs text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
+          {m.editable && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-accent hover:underline">Modifier l&apos;accès</summary>
+              <div className="mt-2 space-y-3 rounded-lg border border-border p-3">
+                <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
+                  <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} />
+                </ActionForm>
+                <div className="flex flex-wrap gap-3 border-t border-border pt-3">
+                  {!m.lastLoginAt && <ActionForm action={resendInviteAction} hidden={{ id: m.id }} submit="Nouveau lien d'invitation" buttonClass={small} />}
+                  <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Retirer l'accès" buttonClass={`${small} text-danger`} confirm={`Retirer l'accès de ${m.name} ? Son historique est conservé.`} />
+                </div>
+              </div>
+            </details>
+          )}
+        </li>
+      ))}</ul>
+      <div className="rounded-lg border border-border p-3" data-invite>
+        <p className="mb-2 text-sm font-medium">Inviter un membre</p>
+        <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label htmlFor="inv-name" required>Nom</Label><Input id="inv-name" name="name" required autoComplete="off" /></div>
+            <div><Label htmlFor="inv-email" required>E-mail</Label><Input id="inv-email" name="email" type="email" required autoComplete="off" /></div>
+          </div>
+          <RoleScope prefix="inv" ests={ests} isOwner={isOwner} />
+          <p className="text-xs text-muted">Pour un salarié, ouvrez plutôt son accès depuis sa fiche dans Équipe (planning, bulletins, absences).</p>
+        </ActionForm>
+      </div>
+    </div>
+  );
+}

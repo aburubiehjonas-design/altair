@@ -116,6 +116,14 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await shot(p, "06-connect");
   await p.goto(BASE + "/administration");
   await p.getByText("Holding Démo SAS").first().waitFor();
+  const inv = p.locator("[data-invite]");
+  await inv.locator("#inv-name").fill("Claire Comptable");
+  await inv.locator("#inv-email").fill("claire.compta@demo.altair.local");
+  await inv.locator("#inv-role").selectOption("accountant");
+  await inv.getByRole("button", { name: "Inviter" }).click();
+  await inv.getByLabel("Lien à copier").waitFor();
+  assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
+  await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
   await shot(p, "07-administration");
   await p.goto(BASE + "/modules/studio");
   await p.getByText("Non commencé").waitFor();

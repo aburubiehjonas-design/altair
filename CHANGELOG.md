@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.56.0] — 29/11/2026 — Inviter les membres de la direction
+### Ajouté
+- **Membres** dans `/administration` (droit `members.manage`, propriétaire et administrateur) : inviter un gérant, directeur, comptable, chef, lecteur… avec son rôle et ses établissements (tous ou une sélection). Lien personnel de 7 jours à usage unique vers `/bienvenue` (envoyé par e-mail si la boîte Gmail est configurée, sinon à transmettre), nouveau lien si besoin, modification du rôle et du périmètre (sessions fermées pour appliquer les nouveaux droits), retrait de l'accès (historique conservé).
+- Garde-fous : jamais sur son propre compte ; le rôle Propriétaire ne se donne ni ne se retire ici ; seul le propriétaire gère un administrateur ; un compte existant déjà utilisé garde son mot de passe (aucun lien de prise en main).
+- Journal d'audit : `member.invite`, `member.update`, `member.reinvite`, `member.remove`.
+### Corrigé
+- La carte « Membres » renvoyait encore vers un script en ligne de commande (« invitation ajoutée en phase 6 »).
+### Tests
+- Intégration (invitation, lien unique, périmètre, changement de rôle, garde-fous, cloisonnement, retrait) et e2e (invitation depuis l'administration).
+
 ## [0.55.0] — 29/11/2026 — Centre de commande relié aux modules
 ### Corrigé
 - Le centre de commande affichait encore « Trésorerie : source non connectée », « Réservations prévu en phase 7 » et « Avis clients prévu en phase 8 », avec des liens vers des pages « à venir », alors que ces modules existent.

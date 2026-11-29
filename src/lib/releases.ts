@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.56.0",
+    date: "2026-11-29",
+    title: "Inviter votre gérant ou votre comptable",
+    highlights: [
+      { text: "Dans Administration, invitez un gérant, un comptable ou un chef en choisissant son rôle et ses établissements. Il reçoit un lien pour choisir son mot de passe. Vous pouvez changer ses droits ou retirer son accès à tout moment.", href: "/administration" },
+    ],
+  },
+  {
     version: "0.55.0",
     date: "2026-11-29",
     title: "Centre de commande : tout au même endroit",

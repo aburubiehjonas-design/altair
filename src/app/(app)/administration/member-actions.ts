@@ -1,0 +1,59 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { MemberError, inviteMember, removeMember, resendInvite, updateMember } from "@/lib/services/members";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+  if (e instanceof MemberError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[administration, membres]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+async function origin() {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+const scope = (f: FormData) => ({ role: str(f, "role") as "manager", allEstablishments: str(f, "scope") !== "restreint", establishmentIds: f.getAll("establishmentIds").map(String) });
+const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
+
+export async function inviteMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try {
+    const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
+    revalidatePath("/administration");
+    if (!r.token) return { status: "success", message: "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
+    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+    return { status: "success", message: r.emailed ? "Invitation envoyée par e-mail. Vous pouvez aussi transmettre le lien vous-même :" : "Membre ajouté. Transmettez-lui ce lien pour choisir son mot de passe :", link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: LINK_LABEL };
+  } catch (e) { return fail(e); }
+}
+
+export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try { await updateMember(s.ctx, str(f, "id"), scope(f)); } catch (e) { return fail(e); }
+  revalidatePath("/administration");
+  return { status: "success", message: "Accès mis à jour. La personne devra se reconnecter." };
+}
+
+export async function resendInviteAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try {
+    const r = await resendInvite(s.ctx, str(f, "id"));
+    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+    revalidatePath("/administration");
+    return { status: "success", message: r.emailed ? "Nouveau lien envoyé par e-mail (l'ancien ne fonctionne plus) :" : "Nouveau lien (l'ancien ne fonctionne plus) :", link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: LINK_LABEL };
+  } catch (e) { return fail(e); }
+}
+
+export async function removeMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try { await removeMember(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/administration");
+  return { status: "success", message: "Accès retiré." };
+}
