@@ -1,0 +1,1 @@
+ALTER TABLE "reservation_settings" ADD COLUMN "online_groups" boolean DEFAULT false NOT NULL;

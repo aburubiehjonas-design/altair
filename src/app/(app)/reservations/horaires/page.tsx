@@ -102,13 +102,15 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 {qr && <div className="h-28 w-28 shrink-0 rounded bg-white p-1" dangerouslySetInnerHTML={{ __html: qr }} />}
                 <div className="min-w-0 flex-1 text-sm"><p className="font-medium">Page ouverte</p>
                   <a href={publicUrl} target="_blank" rel="noreferrer" className="break-all text-accent underline" data-online-link>{publicUrl}</a>
-                  <p className="mt-1 text-xs text-muted">{online.autoConfirm ? "Les réservations sont confirmées tout de suite." : "Les réservations arrivent « à confirmer » dans l'agenda."} Vous êtes prévenu(e) dans la cloche.</p></div>
+                  <p className="mt-1 text-xs text-muted">{online.autoConfirm ? "Les réservations sont confirmées tout de suite." : "Les réservations arrivent « à confirmer » dans l'agenda."} Vous êtes prévenu(e) dans la cloche.</p>
+                  {online.groups && <p className="mt-1 text-xs">Groupes et privatisations : <a href={`${publicUrl}/groupe`} target="_blank" rel="noreferrer" className="break-all text-accent underline" data-online-groups-link>{publicUrl}/groupe</a></p>}</div>
               </div>
             )}
             {canEdit ? (
               <ActionForm action={onlineSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={online.enabled} className="h-5 w-5" />Ouvrir la réservation en ligne</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoConfirm" value="1" defaultChecked={online.autoConfirm} className="h-5 w-5" />Confirmer automatiquement (sinon : à confirmer par l&apos;équipe)</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="groups" value="1" defaultChecked={online.groups} className="h-5 w-5" />Accepter aussi les demandes de groupe et de privatisation (elles arrivent dans Commercial)</label>
                 <div className="grid grid-cols-3 gap-3">
                   <div><Label htmlFor="on-max">Personnes max.</Label><Input id="on-max" name="maxCovers" type="number" min={1} max={50} defaultValue={online.maxCovers} /></div>
                   <div><Label htmlFor="on-lead">Délai (heures)</Label><Input id="on-lead" name="leadHours" type="number" min={0} max={48} defaultValue={Math.round(online.leadMinutes / 60)} /></div>

@@ -2213,6 +2213,8 @@ export const reservationSettings = pgTable("reservation_settings", {
   /** Jusqu'à combien de jours à l'avance. */
   onlineDays: integer("online_days").notNull().default(60),
   onlineMessage: text("online_message"),
+  /** Formulaire public de demande de groupe ou de privatisation (vers le module Commercial). */
+  onlineGroups: boolean("online_groups").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("reservation_settings_hour_ck", sql`${t.reminderHour} BETWEEN 7 AND 21`),
   uniqueIndex("reservation_settings_online_token_uq").on(t.onlineToken),

@@ -979,12 +979,13 @@ await step("réservations : horaires, fermeture exceptionnelle et lecture seule"
   await ro.ctx.close();
 });
 
-await step("réservation en ligne : ouverture du lien, demande d'un client sur téléphone, arrivée à confirmer", async () => {
+await step("réservation en ligne : ouverture du lien, demande d'un client sur téléphone, demande de groupe vers Commercial", async () => {
   const { ctx, page } = await loginAs("demo.direction@altair.local");
   await page.waitForURL(BASE + "/");
   await page.goto(BASE + "/reservations/horaires");
   const card = page.locator("[data-online]");
   await card.getByRole("checkbox", { name: "Ouvrir la réservation en ligne" }).check();
+  await card.getByRole("checkbox", { name: /Accepter aussi les demandes de groupe/ }).check();
   await card.getByRole("button", { name: "Enregistrer" }).click();
   await card.getByText("Réservation en ligne ouverte.").waitFor();
   const link = await card.locator("[data-online-link]").getAttribute("href");
@@ -1004,7 +1005,21 @@ await step("réservation en ligne : ouverture du lien, demande d'un client sur t
   await shot(m, "33b-reservation-en-ligne-telephone");
   const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `débordement horizontal ${overflow}px`);
+  // Demande de groupe depuis la même page : elle arrive dans Commercial.
+  await m.goto(BASE + path);
+  await m.locator("[data-group-link]").click();
+  await m.getByText("Groupe, privatisation, séminaire ou fête").waitFor();
+  await m.selectOption("#gr-kind", "seminaire");
+  await m.fill("#gr-guests", "30");
+  await m.fill("#gr-name", "Groupe E2E");
+  await m.fill("#gr-company", "Société E2E");
+  await m.fill("#gr-email", "groupe.e2e@example.com");
+  await m.fill("#gr-msg", "Déjeuner assis, budget 40 € par personne.");
+  await m.getByRole("button", { name: "Envoyer ma demande" }).click();
+  await m.locator("[data-group-done]").waitFor();
   await mctx.close();
+  await page.goto(BASE + "/commercial");
+  await page.getByText(/Société E2E/).first().waitFor();
   await page.goto(BASE + `/reservations?d=${day}`);
   await page.getByText(/Enligne E2E/).first().waitFor();
   // Lien inconnu : page fermée proprement.
@@ -1217,7 +1232,7 @@ await step("commercial sur téléphone : demande notée, appel, relance, devis c
   await p.goto(BASE + "/commercial");
   await p.getByText(/Anniversaire 40 ans \(démo\)/).first().waitFor();
   await p.getByText(/Relance en retard/).first().waitFor();
-  await p.getByRole("link", { name: /À relancer/ }).click();
+  await p.getByRole("link", { name: /^À relancer/ }).click();
   await p.getByText(/Anniversaire 40 ans \(démo\)/).first().waitFor();
   let overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
@@ -1259,7 +1274,7 @@ await step("commercial sur téléphone : demande notée, appel, relance, devis c
   await ro.page.waitForURL(BASE + "/");
   await ro.page.goto(BASE + "/commercial?f=tous");
   await ro.page.getByText("Séminaire E2E").first().waitFor();
-  assert.equal(await ro.page.getByRole("link", { name: /Nouvelle demande/ }).count(), 0, "lecture seule : pas de création");
+  assert.equal(await ro.page.getByRole("link", { name: /^Nouvelle demande/ }).count(), 0, "lecture seule : pas de création");
   await ro.ctx.close();
 });
 

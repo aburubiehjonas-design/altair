@@ -101,6 +101,13 @@ export function reservationRequestedMail(o: { name: string; restaurant: string; 
   };
 }
 
+export function groupRequestedMail(o: { name: string; restaurant: string; kind: string; guests: number; day: string | null; sender: string }) {
+  return {
+    subject: `Demande reçue : ${o.kind.toLowerCase()} au ${o.restaurant}`,
+    text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande :\n\n- ${o.kind}\n- ${o.guests} personne${o.guests > 1 ? "s" : ""}${o.day ? `\n- ${frDate(o.day)}` : ""}\n\nRien n'est encore réservé : nous revenons vers vous très vite avec une proposition. Une précision ? Répondez simplement à cet e-mail.${sign(o.sender)}`,
+  };
+}
+
 export function reservationReminderMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; sender: string }) {
   return {
     subject: `Rappel : votre table demain à ${o.time.replace(":", " h ")} au ${o.restaurant}`,

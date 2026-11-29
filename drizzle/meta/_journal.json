@@ -330,6 +330,13 @@
       "when": 1795949760582,
       "tag": "0046_online_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795950471307,
+      "tag": "0047_online_groups",
+      "breakpoints": true
     }
   ]
 }
