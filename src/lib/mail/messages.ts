@@ -72,6 +72,13 @@ export function reservationConfirmedMail(o: { name: string; restaurant: string; 
   };
 }
 
+export function reservationReminderMail(o: { name: string; restaurant: string; address: string | null; day: string; time: string; covers: number; sender: string }) {
+  return {
+    subject: `Rappel : votre table demain à ${o.time.replace(":", " h ")} au ${o.restaurant}`,
+    text: `Bonjour ${o.name},\n\nNous vous attendons demain, ${frDate(o.day)}, à ${o.time.replace(":", " h ")} pour ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `, ${o.address}` : ""}.\n\nUn empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler : la table pourra profiter à d'autres clients.\n\nÀ demain,${sign(o.sender)}`,
+  };
+}
+
 export function reservationChangedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string }) {
   return {
     subject: `Réservation modifiée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,

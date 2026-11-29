@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.44.0",
+    date: "2026-11-29",
+    title: "Rappel des réservations la veille",
+    highlights: [
+      { text: "Activez le rappel par e-mail la veille : vos clients confirmés reçoivent un mot la veille et peuvent prévenir s'ils ne viennent pas. Moins de tables vides.", href: "/reservations/horaires" },
+    ],
+  },
+  {
     version: "0.43.0",
     date: "2026-11-29",
     title: "Fiches clients en double",

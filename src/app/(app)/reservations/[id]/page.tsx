@@ -40,6 +40,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     ["Note interne", r.internalNote ?? "—"],
     ["Prise par", `${g.createdBy}, le ${fmtDateTime(r.createdAt)}`],
     ["Confirmation e-mail", r.confirmationSentAt ? `Envoyée le ${fmtDateTime(r.confirmationSentAt)}` : "Non envoyée"],
+    ...(r.reminderSentAt ? [["Rappel de la veille", `Envoyé le ${fmtDateTime(r.reminderSentAt)}`] as [string, string]] : []),
   ];
   if (r.arrivedAt) info.push(["Arrivée", fmtDateTime(r.arrivedAt)]);
   if (r.cancelledAt) info.push(["Annulée", `${fmtDateTime(r.cancelledAt)} · ${r.cancelReason ?? ""}`]);

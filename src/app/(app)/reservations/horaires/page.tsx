@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listExceptions, listServices } from "@/lib/services/reservations";
+import { getReminderSettings, listExceptions, listServices } from "@/lib/services/reservations";
 import { establishmentTables } from "@/lib/services/floor-plan";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { addExceptionAction, defaultServicesAction, removeExceptionAction } from "../actions";
+import { addExceptionAction, defaultServicesAction, reminderSettingsAction, removeExceptionAction } from "../actions";
 import { ServiceForm } from "./service-form";
 
 export const metadata: Metadata = { title: "Horaires et capacité" };
@@ -23,9 +23,10 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const canEdit = hasPermission(s.ctx.role, "reservations.settings");
   const today = todayParis();
-  const [services, exceptions, tables] = await Promise.all([
+  const [services, exceptions, tables, reminder] = await Promise.all([
     listServices(s.ctx, est.id), listExceptions(s.ctx, est.id, today, addDays(today, 730)),
     hasPermission(s.ctx.role, "floor.view") ? establishmentTables(s.ctx, est.id) : Promise.resolve([]),
+    getReminderSettings(s.ctx, est.id),
   ]);
   const seats = tables.reduce((a, t) => a + (t.seats ?? 0), 0);
   return (
@@ -71,6 +72,18 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 {canEdit && <ActionForm action={removeExceptionAction} hidden={{ id: x.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-3 text-xs hover:border-danger" />}
               </li>
             ))}</ul> : <p className="text-sm text-muted">Aucune exception à venir.</p>}
+          </Card>
+          <h2 className="text-base font-semibold">Rappel la veille</h2>
+          <Card data-reminder>
+            <p className="mb-3 text-sm text-muted">Un e-mail part la veille à chaque client dont la réservation est confirmée et qui a laissé son e-mail. Il l&apos;invite à prévenir s&apos;il ne vient pas : moins de tables vides.</p>
+            {!reminder.mailReady && <div className="mb-3"><Alert tone="warning" title="Aucune boîte d'envoi configurée">Le rappel ne partira qu&apos;une fois la boîte Gmail réglée dans Équipe › E-mails et signature.</Alert></div>}
+            {canEdit ? (
+              <ActionForm action={reminderSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer le rappel">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderEmail" value="1" defaultChecked={reminder.reminderEmail} className="h-5 w-5" />Envoyer le rappel par e-mail la veille</label>
+                <div className="max-w-48"><Label htmlFor="rm-hour">À partir de</Label>
+                  <Select id="rm-hour" name="reminderHour" defaultValue={String(reminder.reminderHour)}>{Array.from({ length: 15 }, (_, i) => i + 7).map((h) => <option key={h} value={h}>{h} h</option>)}</Select></div>
+              </ActionForm>
+            ) : <p className="text-sm">{reminder.reminderEmail ? `Activé, à partir de ${reminder.reminderHour} h.` : "Désactivé."}</p>}
           </Card>
         </div>
       </div>

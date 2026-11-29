@@ -11,7 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { activeMailConfig, enqueueMail } from "./mail";
-import { reservationCancelledMail, reservationChangedMail, reservationConfirmedMail } from "@/lib/mail/messages";
+import { reservationCancelledMail, reservationChangedMail, reservationConfirmedMail, reservationReminderMail } from "@/lib/mail/messages";
 import {
   RESERVATION_SOURCES, addDays, canTransition, isActive, isCounted, normalizePhone, parisInstant, serviceOpensOn, serviceSlots, slotOf, statusLabel, timeInService, toMinutes,
   type ReservationSource, type ReservationStatus,
@@ -625,4 +625,63 @@ export async function assignTables(ctx: AccessContext, id: string, tableIds: str
     if (isExclusion(e)) throw new ReservationError("Cette table vient d'être prise : choisissez-en une autre.");
     throw e;
   }
+}
+
+/* ──────────────── Rappel la veille par e-mail ──────────────── */
+
+export const reminderSettingsSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  reminderEmail: z.boolean(),
+  reminderHour: z.coerce.number().int().min(7, "Heure entre 7 h et 21 h").max(21, "Heure entre 7 h et 21 h"),
+});
+
+export async function getReminderSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx.select().from(schema.reservationSettings).where(and(eq(schema.reservationSettings.establishmentId, establishmentId), eq(schema.reservationSettings.organizationId, ctx.organizationId)));
+  return { reminderEmail: row?.reminderEmail ?? false, reminderHour: row?.reminderHour ?? 10, mailReady: !!(await activeMailConfig(ctx.organizationId, dbx)) };
+}
+
+export async function saveReminderSettings(ctx: AccessContext, input: z.input<typeof reminderSettingsSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  const d = reminderSettingsSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const t = schema.reservationSettings;
+    const [row] = await tx.insert(t).values({ establishmentId: d.establishmentId, organizationId: ctx.organizationId, reminderEmail: d.reminderEmail, reminderHour: d.reminderHour })
+      .onConflictDoUpdate({ target: t.establishmentId, set: { reminderEmail: d.reminderEmail, reminderHour: d.reminderHour, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) }).returning();
+    if (!row) throw new ReservationError("Établissement introuvable.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.reminder_settings", entityType: "establishment", entityId: d.establishmentId, after: { reminderEmail: d.reminderEmail, reminderHour: d.reminderHour } });
+    return row;
+  });
+}
+
+/**
+ * Passe du planificateur : pour chaque établissement qui l'a activé et dont l'heure est atteinte, un e-mail de rappel
+ * pour chaque réservation confirmée du lendemain avec e-mail, une seule fois (`reminder_sent_at`). Sans boîte d'envoi, rien ne part ;
+ * une organisation de démonstration n'envoie jamais.
+ */
+export async function runReservationReminders(today: string, parisHourNow: number, dbx: DB = defaultDb) {
+  const t = schema.reservationSettings, r = schema.reservations;
+  // Jamais d'envoi aux « clients » d'une organisation de démonstration.
+  const settings = (await dbx.select({ s: t, isDemo: schema.organizations.isDemo }).from(t).innerJoin(schema.organizations, eq(schema.organizations.id, t.organizationId))
+    .where(and(eq(t.reminderEmail, true), lte(t.reminderHour, parisHourNow)))).filter((x) => !x.isDemo).map((x) => x.s);
+  const tomorrow = addDays(today, 1);
+  let sent = 0;
+  for (const s of settings) {
+    const due = await dbx.select().from(r).where(and(eq(r.organizationId, s.organizationId), eq(r.establishmentId, s.establishmentId), eq(r.day, tomorrow),
+      eq(r.status, "confirmee"), isNull(r.reminderSentAt), sql`${r.email} is not null`)).limit(200);
+    if (!due.length) continue;
+    await dbx.transaction(async (tx) => {
+      const m = await mailContext(tx, s.organizationId, s.establishmentId);
+      if (!m) return;
+      for (const x of due) {
+        const ok = await enqueueMail(tx, s.organizationId, { kind: "reservation_reminder", to: x.email!, ...reservationReminderMail({ name: x.name, restaurant: m.restaurant, address: m.address, day: x.day, time: x.time, covers: x.covers, sender: m.cfg.senderName }) }, m.cfg);
+        await tx.update(r).set({ reminderSentAt: new Date() }).where(eq(r.id, x.id));
+        if (ok) sent++;
+      }
+      await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "reservation.reminders", entityType: "establishment", entityId: s.establishmentId, after: { day: tomorrow, count: due.length } });
+    });
+  }
+  return { sent };
 }

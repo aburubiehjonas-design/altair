@@ -1485,6 +1485,8 @@ export const reservations = pgTable("reservations", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelReason: text("cancel_reason"),
   confirmationSentAt: timestamp("confirmation_sent_at", { withTimezone: true }),
+  /** Rappel envoyé la veille par e-mail (une seule fois). */
+  reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2175,3 +2177,13 @@ export const reputationSettings = pgTable("reputation_settings", {
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Réglages des réservations par établissement : rappel par e-mail la veille (désactivé par défaut). */
+export const reservationSettings = pgTable("reservation_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  reminderEmail: boolean("reminder_email").notNull().default(false),
+  /** Heure de Paris à partir de laquelle les rappels du lendemain partent. */
+  reminderHour: integer("reminder_hour").notNull().default(10),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("reservation_settings_hour_ck", sql`${t.reminderHour} BETWEEN 7 AND 21`)]);

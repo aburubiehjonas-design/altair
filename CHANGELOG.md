@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.44.0] — 29/11/2026 — Rappel des réservations la veille
+### Ajouté
+- **Rappel par e-mail la veille** (`/reservations/horaires`, droit `reservations.settings`) : désactivé par défaut, heure de départ au choix (7 h – 21 h, heure de Paris). Le planificateur envoie un rappel à chaque réservation confirmée du lendemain qui a un e-mail, une seule fois (`reservations.reminder_sent_at`) ; sans boîte Gmail configurée, rien ne part et l'écran le signale ; jamais d'envoi pour l'organisation de démonstration.
+- Fiche réservation : date d'envoi du rappel.
+- Migration `0040_reservation_reminders` : table `reservation_settings`, colonne `reservations.reminder_sent_at`.
+### Tests
+- Intégration (réglages et droits, cloisonnement, pas d'envoi sans boîte ni avant l'heure, un seul rappel, réservations à confirmer et sans e-mail exclues) ; parcours e2e (réglage, lecture seule).
+
 ## [0.43.0] — 29/11/2026 — Fusion des fiches clients en double
 ### Ajouté
 - **Doublons possibles** sur la fiche client (même nom de famille, sans tenir compte des accents ni des majuscules) et bouton « Fusionner dans cette fiche » (`customers.manage`).
