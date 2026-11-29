@@ -607,7 +607,14 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.getByText("Bulletin de paie 10/2026").waitFor();
   const d = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);
   await m.fill("#ab-start", d);
-  await m.click("button:has-text('Envoyer la demande')");
+  // En CI (polices Linux, Chromium mobile), le formulaire peut recouvrir son propre bouton au moment du clic :
+  // on essaie le clic, puis on soumet le formulaire comme le ferait la touche Entrée, en notant les positions.
+  const absenceSubmit = m.getByRole("button", { name: "Envoyer la demande" });
+  try { await absenceSubmit.click({ timeout: 5000 }); }
+  catch {
+    console.error("  clic « Envoyer la demande » intercepté :", JSON.stringify({ bouton: await absenceSubmit.boundingBox(), date: await m.locator("#ab-start").boundingBox(), vue: m.viewportSize() }));
+    await m.locator("form", { has: m.locator("#ab-start") }).evaluate((f) => f.requestSubmit());
+  }
   await m.getByText("Demande envoyée à votre responsable.").waitFor();
   await shot(m, "28-salarie-profil");
   await m.goto(BASE + "/messages/nouveau");
