@@ -70,6 +70,7 @@
 - [x] Désabonnement en un clic (List-Unsubscribe) dans les campagnes (v0.48.0)
 - [x] Service en direct : alerte table encore occupée et table proposée (v0.49.0)
 - [x] Créneaux : indication des tables réellement libres (v0.50.0)
+- [x] Annulation d'un import de ventes avec motif et trace (v0.51.0)
 ## Boîte à idées (contribution des utilisateurs)
 - [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
 - [x] Lot 2 : feuille de route (interne), micro-questions après usage, programme Testeurs ALTAIR (v0.39.0)
@@ -123,7 +124,7 @@
 - [ ] T-004 Invitations de membres, réinitialisation de mot de passe (nécessite un prestataire e-mail)
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
 - [ ] T-006 Row Level Security PostgreSQL
-- [ ] T-008 Annulation d'un lot d'import (avec trace)
+- [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 

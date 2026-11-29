@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, createHolding, listEstablishments } from "@/lib/services/structure";
-import { importSalesFile, listSales } from "@/lib/services/sales";
+import { importSalesFile, listSales, revertImport } from "@/lib/services/sales";
 import { createExpense, deleteExpense, listExpenses } from "@/lib/services/expenses";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { login, getSession, MAX_FAILED_LOGINS } from "@/lib/services/auth";
@@ -91,6 +91,29 @@ describe("Import des ventes", () => {
   });
   it("les ventes fiscales importées sont immuables en base", async () => {
     await expect(db.update(schema.salesEntries).set({ amountTtc: "0" }).where(eq(schema.salesEntries.establishmentId, estA))).rejects.toThrow();
+  });
+  it("annule un import avec motif : lignes retirées, lot gardé, trace, réimport possible", async () => {
+    const before = (await listSales(A.ctx, [estA], period)).length;
+    const content = "date;reference;categorie;montant_ttc;taux_tva;couverts\n2026-11-05;ERR1;Cuisine;55,00;10;1\n";
+    const r = await importSalesFile(A.ctx, { establishmentId: estA, fileName: "erreur.csv", content, today: "2026-11-27" });
+    if (!r.ok) throw new Error("import attendu");
+    expect((await listSales(A.ctx, [estA], period)).length).toBe(before + 1);
+    await expect(revertImport(A.ctx, r.batchId, "")).rejects.toThrow(/motif/);
+    await expect(revertImport({ ...A.ctx, role: "viewer" }, r.batchId, "erreur")).rejects.toThrow(PermissionDeniedError);
+    await expect(revertImport(B.ctx, r.batchId, "erreur")).rejects.toThrow(/introuvable/);
+    expect(await revertImport(A.ctx, r.batchId, "Mauvais établissement")).toEqual({ removed: 1 });
+    expect((await listSales(A.ctx, [estA], period)).length).toBe(before);
+    await expect(revertImport(A.ctx, r.batchId, "encore")).rejects.toThrow(/déjà annulé/);
+    const [b] = await db.select().from(schema.salesImportBatches).where(eq(schema.salesImportBatches.id, r.batchId));
+    expect(b).toMatchObject({ status: "reverted", revertedBy: A.ctx.userId });
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "sales.revert"));
+    expect(audit!.after).toMatchObject({ removed: 1, reason: "Mauvais établissement" });
+    // Le même fichier peut être réimporté.
+    expect((await importSalesFile(A.ctx, { establishmentId: estA, fileName: "erreur.csv", content, today: "2026-11-27" })).ok).toBe(true);
+    const again = await db.select().from(schema.salesImportBatches).where(eq(schema.salesImportBatches.fileName, "erreur.csv"));
+    const live = again.find((x) => x.status === "completed")!;
+    await revertImport(A.ctx, live.id, "Test terminé");
+    expect((await listSales(A.ctx, [estA], period)).length).toBe(before);
   });
 });
 
