@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.43.0] — 29/11/2026 — Fusion des fiches clients en double
+### Ajouté
+- **Doublons possibles** sur la fiche client (même nom de famille, sans tenir compte des accents ni des majuscules) et bouton « Fusionner dans cette fiche » (`customers.manage`).
+- La fusion rattache réservations, devis, demandes commerciales et envois marketing à la fiche gardée, complète ses champs vides, met bout à bout notes, préférences et allergies (aucune allergie perdue), garde le consentement le plus récent, supprime l'autre fiche et l'inscrit au journal (`customer.merge`).
+- Démo : un doublon « C. Lefèvre (démo) » à fusionner.
+### Tests
+- Intégration (doublons, refus entre organisations, fusion, allergies conservées, journal) ; parcours e2e de fusion sur téléphone.
+
 ## [0.42.0] — 29/11/2026 — Améliorations : check-lists, commercial, investissements
 ### Ajouté
 - **Heure limite des check-lists** (« À faire avant », facultative) : badge « En retard » sur `/haccp/checklists` et alerte importante passé l'heure (heure de Paris) ; reprise par les automatisations HACCP. Migration `0039_checklist_due` (colonne `checklist_templates.due_by`).

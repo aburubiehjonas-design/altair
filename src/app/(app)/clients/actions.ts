@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { CustomerError, anonymizeCustomer, createCustomer, setConsent, updateCustomer, type CustomerInput } from "@/lib/services/customers";
+import { CustomerError, anonymizeCustomer, createCustomer, mergeCustomers, setConsent, updateCustomer, type CustomerInput } from "@/lib/services/customers";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -50,4 +50,13 @@ export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormS
   revalidatePath("/clients", "layout");
   revalidatePath("/reservations", "layout");
   return { status: "success", message: `Fiche anonymisée (${r.reservations} réservation(s) effacée(s) des coordonnées).` };
+}
+
+export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("customers.manage");
+  let r;
+  try { r = await mergeCustomers(s.ctx, str(f, "id"), str(f, "other")); } catch (e) { return fail(e); }
+  revalidatePath("/clients", "layout");
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: `Fiches fusionnées : ${r.reservations} réservation(s), ${r.quotes} devis et ${r.leads} demande(s) rattachés à cette fiche.` };
 }

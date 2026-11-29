@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.43.0",
+    date: "2026-11-29",
+    title: "Fiches clients en double",
+    highlights: [
+      { text: "Un même client enregistré deux fois ? La fiche affiche les doublons possibles et les fusionne en un clic : réservations, devis et allergies sont regroupés.", href: "/clients" },
+    ],
+  },
+  {
     version: "0.42.0",
     date: "2026-11-29",
     title: "Check-lists à l'heure, commercial en colonnes",

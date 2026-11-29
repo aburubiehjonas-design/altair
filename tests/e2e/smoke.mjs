@@ -998,6 +998,15 @@ await step("service en direct sur téléphone : client sans réservation, change
   await p.getByRole("checkbox", { name: /Accepte les e-mails/ }).check();
   await p.getByRole("button", { name: "Enregistrer les consentements" }).click();
   await p.getByText(/Ajoutez d'abord l'e-mail du client/).waitFor();
+  // Doublon de démonstration : fusion dans la fiche de l'habituée, l'e-mail est repris.
+  const dup = p.locator("[data-duplicates]");
+  await dup.getByRole("link", { name: "C. Lefèvre (démo)" }).waitFor();
+  p.once("dialog", (d) => d.accept());
+  await dup.getByRole("button", { name: "Fusionner dans cette fiche" }).click();
+  // La carte des doublons disparaît une fois la fusion faite (la page est recalculée).
+  await dup.waitFor({ state: "detached" });
+  await p.reload();
+  assert.equal(await p.locator("#c-email").inputValue(), "lefevre.demo@example.com");
   const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow2 <= 1, `fiche client : pas de défilement horizontal (${overflow2} px)`);
   await shot(p, "33-fiche-client-telephone");
