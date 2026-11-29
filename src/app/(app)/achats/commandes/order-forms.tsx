@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useMemo, useState } from "react";
 import { Printer } from "lucide-react";
-import { cancelOrderAction, createOrderAction, receiveOrderAction, saveOrderAction, type OrderState } from "./actions";
+import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, type OrderState } from "./actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/finance";
@@ -236,4 +236,17 @@ export function CancelOrderForm({ id }: { id: string }) {
 
 export function PrintButton() {
   return <Button type="button" variant="secondary" size="sm" onClick={() => window.print()} className="print:hidden"><Printer className="h-4 w-4" /> Imprimer / PDF</Button>;
+}
+
+/** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
+export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
+  const [s, action, pending] = useActionState(reorderAction, idle);
+  return (
+    <form action={action} className="space-y-2" data-reorder-form>
+      <input type="hidden" name="id" value={id} />
+      <div><Label htmlFor="ro-date" required>Livraison souhaitée</Label><Input id="ro-date" name="expectedDate" type="date" required min={today} defaultValue={defaultDate} /></div>
+      <Button type="submit" variant="secondary" size="sm" disabled={pending}>{pending ? "Préparation…" : "Commander à nouveau"}</Button>
+      <Result s={s} />
+    </form>
+  );
 }

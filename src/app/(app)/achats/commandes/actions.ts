@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { OrderError, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
+import { OrderError, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -77,4 +77,13 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   try { await receiveOrder(s.ctx, id, input); } catch (e) { return toError(e); }
   revalidatePath("/", "layout");
   redirect(`/achats/commandes/${id}?ok=recue`);
+}
+
+/** Commander à nouveau : nouveau brouillon prérempli depuis une commande précédente. */
+export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.manage");
+  let id: string;
+  try { id = (await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate"))).id; } catch (e) { return toError(e); }
+  revalidatePath("/achats", "layout");
+  redirect(`/achats/commandes/${id}?ok=recommande`);
 }

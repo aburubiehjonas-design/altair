@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.73.0] — 29/11/2026 — Commander à nouveau
+### Ajouté
+- **Commander à nouveau** depuis une commande envoyée, confirmée, reçue ou annulée : nouveau brouillon chez le même fournisseur et pour le même établissement, avec les mêmes produits et quantités (en colis si le conditionnement n'a pas changé, sinon arrondi au colis supérieur), aux derniers prix connus (prix de la commande d'origine à défaut), commentaire repris. Les produits archivés sont ignorés. Le brouillon reste à vérifier et à valider ; rien n'est envoyé au fournisseur.
+- Journalisé (`purchase_order.reorder`, avec la commande d'origine) ; droit `purchases.manage` ; date de livraison passée refusée.
+### Documentation
+- K-032 : modèles de commande couverts par « Commander à nouveau ».
+### Tests
+- Intégration (lignes, colis, prix, produits archivés, refus) et e2e (depuis la commande reçue).
+
 ## [0.72.0] — 29/11/2026 — Photos sur les demandes d'avoir
 ### Ajouté
 - **Photos jointes à une demande d'avoir** (produit abîmé, colis, étiquette) : 4 au maximum par demande, prises directement à l'appareil photo sur téléphone et réduites avant l'envoi ; affichées sur la fiche et sur le document imprimable. Table `credit_request_photos` (migration `0054_credit_photos`), images JPEG/PNG/WebP vérifiées sur leurs premiers octets, 5 Mo au maximum.
