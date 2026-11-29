@@ -7,6 +7,8 @@ import { ROADMAP_COLUMNS, ROADMAP_DELIVERED_DAYS, moduleLabel } from "@/lib/feed
 import { Badge, Card, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { IdeaLink, VoteButton, frDay } from "../ui";
 import { TesterForm } from "../forms";
+import { IdeasNav } from "../nav";
+import { hasPermission } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Feuille de route" };
 
@@ -18,9 +20,9 @@ export default async function RoadmapPage() {
       <PageHeader eyebrow="Idées et suggestions" title="Feuille de route"
         description={`Ce qui est prévu, ce qui se construit et ce qui vient d'arriver dans ALTAIR, à partir de vos idées. Votez pour faire monter ce qui compte pour vous. Les livraisons restent affichées ${ROADMAP_DELIVERED_DAYS} jours.`}
         actions={<>
-          <Link href="/idees" className={buttonClass("secondary")}>Toutes les idées</Link>
           <Link href="/idees/nouvelle?depuis=/idees/feuille-de-route" className={buttonClass()}>Proposer une idée</Link>
         </>} />
+      <IdeasNav current="/idees/feuille-de-route" manage={hasPermission(s.ctx.role, "feedback.manage")} />
       <Card className="mb-5 flex flex-wrap items-start gap-4 p-4">
         <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
         <div className="min-w-56 flex-1">

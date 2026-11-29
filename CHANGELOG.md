@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.41.0] — 29/11/2026 — Entraide et ambassadeurs (boîte à idées, lot 3)
+### Ajouté
+- **Entraide** (`/idees/entraide`, droit `feedback.use`) : forum interne à l'organisation (pas de page publique) ; sujets numérotés en trois catégories (question, astuce, discussion), partie d'ALTAIR facultative, recherche, filtres « sans réponse », « résolus », « mes sujets » ; épinglés en tête puis par dernière activité.
+- **Réponses et solution** : l'auteur du sujet et les personnes qui ont déjà répondu sont prévenus ; sur une question, l'auteur (ou un ambassadeur) marque la réponse qui l'a aidé, son auteur est remercié dans la cloche.
+- **Sujet → idée** : l'auteur ou un ambassadeur transforme un sujet en idée de la boîte à idées (texte repris, lien retour, une seule fois).
+- **Modération** : direction et ambassadeurs épinglent, ferment aux réponses, masquent une réponse (retirée comme solution) ; la direction masque un sujet (l'auteur le voit encore). Nouveaux sujets notifiés à la direction et aux ambassadeurs.
+- **Contributeurs** (`/idees/contributeurs`) : points entiers (idée 2, idée livrée 10, voix reçue d'un collègue 1, sujet 1, réponse 1, solution 5), niveaux, badges Ambassadeur et Testeur ; la direction nomme ou retire les ambassadeurs (la personne est prévenue).
+- Navigation commune de la boîte à idées : Idées, Feuille de route, Entraide, Contributeurs, À trier.
+- Migration `0038_entraide` : tables `forum_topics`, `forum_replies`, `feedback_ambassadors`. Journal : `forum.topic`, `forum.reply`, `forum.solution`, `forum.moderate`, `forum.hide_reply`, `forum.to_idea`, `forum.ambassador_add`, `forum.ambassador_remove`.
+### Tests
+- Règles (barème et niveaux) ; intégration (numérotation, cloisonnement, notifications, solution réservée à l'auteur ou aux ambassadeurs, fermeture, masquage, sujet devenu idée, points sans se compter soi-même) ; e2e (question, réponse de la direction, ambassadeur nommé, solution, sujet devenu idée).
+
 ## [0.40.0] — 29/11/2026 — Réputation
 ### Ajouté
 - **Avis clients** (`/reputation`, permissions `reviews.view` : direction, gérant, comptable, lecture seule ; `reviews.manage` : direction, gérant) : Google, Tripadvisor, TheFork, Facebook, en direct, autre ; saisie en quelques secondes ou import CSV (date, note, auteur, texte, plateforme), doublons ignorés, erreurs ligne par ligne.

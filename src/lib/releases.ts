@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.41.0",
+    date: "2026-11-29",
+    title: "Entraide et ambassadeurs",
+    highlights: [
+      { text: "L'Entraide : posez une question, partagez une astuce, discutez de l'organisation. Toute l'équipe peut répondre, et la direction est prévenue pour que personne ne reste sans réponse.", href: "/idees/entraide" },
+      { text: "Quand une réponse vous a aidé, marquez-la « C'est la solution » : elle remonte en vert et son auteur est remercié." },
+      { text: "Une bonne idée née d'un échange devient une idée de la boîte à idées en un clic, avec le lien vers la discussion." },
+      { text: "La page Contributeurs dit merci à celles et ceux qui font avancer ALTAIR : points pour les idées, les voix reçues et les réponses utiles.", href: "/idees/contributeurs" },
+      { text: "Direction : nommez des ambassadeurs. Ils peuvent épingler les sujets utiles, fermer un échange, masquer une réponse et choisir la solution." },
+    ],
+  },
+  {
     version: "0.40.0",
     date: "2026-11-29",
     title: "Réputation",

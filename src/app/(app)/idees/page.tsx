@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { feedbackCounts, listFeedback } from "@/lib/services/feedback";
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, moduleLabel, moduleOptions } from "@/lib/feedback/rules";
 import { Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { IdeasNav } from "./nav";
 import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDay } from "./ui";
 
 export const metadata: Metadata = { title: "Idées et suggestions" };
@@ -30,10 +31,9 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="ALTAIR avance avec vous" title="Idées et suggestions"
         description="Proposez ce qui vous ferait gagner du temps, signalez ce qui ne va pas, votez pour les idées des autres. Chaque idée reçoit une réponse et vous êtes prévenu quand elle est livrée."
         actions={<>
-          <Link href="/idees/feuille-de-route" className={buttonClass("secondary")}>Feuille de route</Link>
-          {manage && <Link href="/idees/gestion" className={buttonClass("secondary")}>À trier</Link>}
           <Link href="/idees/nouvelle" className={buttonClass()}>Proposer une idée</Link>
         </>} />
+      <IdeasNav current="/idees" manage={manage} />
       <nav aria-label="Statuts" className="mb-4 flex flex-wrap gap-1.5">
         {tabs.map((t) => (
           <Link key={t.code} href={qs({ statut: t.code })} aria-current={status === t.code ? "page" : undefined}
