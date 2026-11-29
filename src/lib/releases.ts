@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.69.0",
+    date: "2026-11-29",
+    title: "Exports Excel plus lisibles",
+    highlights: [
+      { text: "Dans les exports Excel (Rapports), les montants s'affichent en euros, les dates sont de vraies dates (tri par date possible) et chaque colonne a son filtre.", href: "/rapports" },
+    ],
+  },
+  {
     version: "0.68.0",
     date: "2026-11-29",
     title: "Alerte SMIC sur les contrats",
