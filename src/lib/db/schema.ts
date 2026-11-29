@@ -1940,6 +1940,29 @@ export const notifications = pgTable("notifications", {
   createdAt: createdAt(),
 }, (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)]);
 
+/** Micro-question après usage (« Cela vous a fait gagner du temps ? ») : une réponse par personne, par partie et par version. */
+export const feedbackPulses = pgTable("feedback_pulses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  module: text("module").notNull(),
+  answer: text("answer").notNull(),
+  comment: text("comment"),
+  appVersion: text("app_version").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("feedback_pulses_once_uq").on(t.organizationId, t.userId, t.module, t.appVersion),
+  index("feedback_pulses_org_idx").on(t.organizationId, t.module, t.createdAt),
+  check("feedback_pulses_answer_ck", sql`${t.answer} IN ('oui', 'non')`),
+]);
+
+/** Programme « Testeurs ALTAIR » : personnes volontaires pour essayer les nouveautés avant tout le monde et donner leur avis. */
+export const feedbackTesters = pgTable("feedback_testers", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.organizationId, t.userId] })]);
+
 /** Commercial : demande d'un groupe, d'une privatisation, d'un séminaire ou d'un traiteur, suivie jusqu'au devis accepté. */
 export const leads = pgTable("leads", {
   id: uuid("id").primaryKey().defaultRandom(),

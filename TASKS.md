@@ -63,7 +63,8 @@
 - [ ] Réputation : avis clients
 ## Boîte à idées (contribution des utilisateurs)
 - [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
-- [ ] Lot 2 : feuille de route publique, micro-questions après usage, programme Testeurs ALTAIR, groupe des restaurants pilotes
+- [x] Lot 2 : feuille de route (interne), micro-questions après usage, programme Testeurs ALTAIR (v0.39.0)
+- [ ] Groupe des restaurants pilotes (WhatsApp, hors logiciel) ; feuille de route publique quand ALTAIR ouvrira à d'autres restaurants
 - [ ] Lot 3 : forum, ambassadeurs, décision sur l'open source (recommandation : après une v1 stable, licence AGPL-3.0)
 
 ## Lot « IA »

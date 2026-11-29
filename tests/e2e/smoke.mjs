@@ -1458,6 +1458,41 @@ await step("boîte à idées : idée envoyée depuis un écran, triée par la di
   await g.ctx.close();
 });
 
+await step("boîte à idées : feuille de route, devenir testeur, micro-question après usage", async () => {
+  const g = await loginAs("demo.gerant@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.clock.install();
+  for (let i = 0; i < 3; i++) await g.page.goto(BASE + "/stocks");
+  await g.page.clock.fastForward(21_000);
+  const q = g.page.getByRole("dialog", { name: "Une petite question" });
+  await q.getByText("« Stocks » vous a fait gagner du temps ?").waitFor();
+  await shot(g.page, "63-micro-question");
+  await q.getByRole("button", { name: "Non" }).click();
+  await q.locator("#pulse-comment").fill("Trop de clics pour un inventaire (e2e)");
+  await q.getByRole("button", { name: "Envoyer" }).click();
+  await q.getByText("Merci, c'est noté").waitFor();
+  // Déjà répondu pour cette partie : plus de question.
+  await g.page.goto(BASE + "/stocks");
+  await g.page.clock.fastForward(21_000);
+  assert.equal(await g.page.getByRole("dialog", { name: "Une petite question" }).count(), 0);
+  await g.page.goto(BASE + "/idees");
+  await g.page.getByRole("link", { name: "Feuille de route" }).click();
+  await g.page.waitForURL(BASE + "/idees/feuille-de-route");
+  await g.page.getByRole("heading", { name: /Livré récemment/ }).waitFor();
+  await g.page.getByRole("button", { name: "Devenir testeur" }).click();
+  await g.page.getByText(/Bienvenue parmi les Testeurs ALTAIR/).waitFor();
+  await g.page.getByText("vous en faites partie").waitFor();
+  await shot(g.page, "64-feuille-de-route");
+  await g.ctx.close();
+  const d = await loginAs("demo.direction@altair.local");
+  await d.page.waitForURL(BASE + "/");
+  await d.page.goto(BASE + "/idees/gestion");
+  await d.page.getByText("Trop de clics pour un inventaire (e2e)").waitFor();
+  await d.page.getByRole("cell", { name: "Gérant Café (démo)" }).waitFor();
+  await shot(d.page, "65-resultats-direction");
+  await d.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

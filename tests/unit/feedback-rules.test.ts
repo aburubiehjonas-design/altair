@@ -36,3 +36,23 @@ describe("Boîte à idées : règles", () => {
     expect(rankSimilar("le la les", items)).toEqual([]);
   });
 });
+
+describe("micro-questions et feuille de route", () => {
+  it("rattache la question à une vraie partie, jamais à l'accueil ou à la boîte à idées", async () => {
+    const { pulseModuleFor } = await import("@/lib/feedback/rules");
+    expect(pulseModuleFor("/haccp/releves")).toBe("haccp");
+    expect(pulseModuleFor("/")).toBeNull();
+    expect(pulseModuleFor("/idees/feuille-de-route")).toBeNull();
+    expect(pulseModuleFor("/notifications")).toBeNull();
+    expect(pulseModuleFor("//evil.example/haccp")).toBeNull();
+    expect(pulseModuleFor(null)).toBeNull();
+  });
+  it("calcule la part de oui en entier, arrondie", async () => {
+    const { yesShare } = await import("@/lib/feedback/rules");
+    expect(yesShare(2, 3)).toBe(67);
+    expect(yesShare(1, 3)).toBe(33);
+    expect(yesShare(1, 2)).toBe(50);
+    expect(yesShare(1, 8)).toBe(13);
+    expect(yesShare(0, 0)).toBeNull();
+  });
+});
