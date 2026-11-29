@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
+import { saveOnlineSettings } from "@/lib/services/online-booking";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
@@ -142,4 +143,15 @@ export async function reminderSettingsAction(_p: FormState, f: FormData): Promis
   try { await saveReminderSettings(s.ctx, { establishmentId: str(f, "establishmentId"), reminderEmail: str(f, "reminderEmail") === "1", reminderHour: str(f, "reminderHour") }); } catch (e) { return fail(e); }
   revalidatePath("/reservations", "layout");
   return { status: "success", message: str(f, "reminderEmail") === "1" ? "Rappel de la veille activé." : "Rappel de la veille désactivé." };
+}
+
+export async function onlineSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  const enabled = str(f, "enabled") === "1";
+  try {
+    await saveOnlineSettings(s.ctx, { establishmentId: str(f, "establishmentId"), enabled, maxCovers: str(f, "maxCovers"), autoConfirm: str(f, "autoConfirm") === "1",
+      leadMinutes: String(Number(str(f, "leadHours") || "0") * 60), days: str(f, "days"), message: str(f, "message") }, { newLink: str(f, "newLink") === "1" });
+  } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: enabled ? "Réservation en ligne ouverte." : "Réservation en ligne fermée." };
 }

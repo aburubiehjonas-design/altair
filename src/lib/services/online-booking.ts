@@ -1,0 +1,157 @@
+/**
+ * Réservation en ligne : page publique /reserver/<jeton> (désactivée par défaut, ouverte par la direction).
+ * Le client voit seulement les heures disponibles (jamais les capacités ni les autres réservations), choisit et laisse
+ * ses coordonnées. La réservation suit exactement les règles de l'agenda (services, exceptions, capacités, tables libres)
+ * et arrive « à confirmer » (ou confirmée si l'établissement l'a choisi). Aucune table n'est attribuée automatiquement.
+ * Garde-fous : limite de couverts, délai minimal, horizon, limitation par adresse IP, champ piège anti-robots.
+ */
+import { randomBytes } from "node:crypto";
+import { and, eq, gt, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
+import { reservationRequestedMail } from "@/lib/mail/messages";
+import { todayParis } from "@/lib/web/scope";
+import { ReservationError, availability, createReservation } from "./reservations";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { notify } from "./feedback";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export const ONLINE_IP_LIMIT = 5;
+const ONLINE_IP_WINDOW_MINUTES = 60;
+type Meta = { ip: string | null; userAgent: string | null };
+
+export const onlineSettingsSchema = z.object({
+  establishmentId: z.string().uuid(),
+  enabled: z.boolean(),
+  maxCovers: z.coerce.number().int().min(1, "Couverts en ligne : 1 à 50").max(50, "Couverts en ligne : 1 à 50"),
+  autoConfirm: z.boolean(),
+  leadMinutes: z.coerce.number().int().min(0, "Délai : 0 à 48 h").max(2880, "Délai : 0 à 48 h"),
+  days: z.coerce.number().int().min(1, "Horizon : 1 à 365 jours").max(365, "Horizon : 1 à 365 jours"),
+  message: z.string().trim().max(400).optional().nullable().transform((v) => v || null),
+});
+
+export async function getOnlineSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx.select().from(schema.reservationSettings).where(and(eq(schema.reservationSettings.establishmentId, establishmentId), eq(schema.reservationSettings.organizationId, ctx.organizationId)));
+  return { enabled: r?.onlineEnabled ?? false, token: r?.onlineToken ?? null, maxCovers: r?.onlineMaxCovers ?? 8, autoConfirm: r?.onlineAutoConfirm ?? false,
+    leadMinutes: r?.onlineLeadMinutes ?? 120, days: r?.onlineDays ?? 60, message: r?.onlineMessage ?? null };
+}
+
+/** Enregistre les réglages ; à la première ouverture, crée le jeton de la page publique. `newLink` coupe l'ancien lien. */
+export async function saveOnlineSettings(ctx: AccessContext, input: z.input<typeof onlineSettingsSchema>, opts: { newLink?: boolean } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  const d = onlineSettingsSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const t = schema.reservationSettings;
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx.select().from(t).where(and(eq(t.establishmentId, d.establishmentId), eq(t.organizationId, ctx.organizationId)));
+    const token = !cur?.onlineToken || opts.newLink ? randomBytes(18).toString("base64url") : cur.onlineToken;
+    const values = { onlineEnabled: d.enabled, onlineToken: token, onlineBy: d.enabled ? ctx.userId : cur?.onlineBy ?? ctx.userId, onlineMaxCovers: d.maxCovers, onlineAutoConfirm: d.autoConfirm,
+      onlineLeadMinutes: d.leadMinutes, onlineDays: d.days, onlineMessage: d.message, updatedAt: new Date() };
+    const [row] = await tx.insert(t).values({ establishmentId: d.establishmentId, organizationId: ctx.organizationId, ...values })
+      .onConflictDoUpdate({ target: t.establishmentId, set: values, where: eq(t.organizationId, ctx.organizationId) }).returning();
+    if (!row) throw new ReservationError("Établissement introuvable.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.online_settings", entityType: "establishment", entityId: d.establishmentId,
+      after: { enabled: d.enabled, maxCovers: d.maxCovers, autoConfirm: d.autoConfirm, leadMinutes: d.leadMinutes, days: d.days, newLink: !!opts.newLink || !cur?.onlineToken } });
+    return row;
+  });
+}
+
+/** Page publique : établissement et réglages, ou null si le lien n'existe pas ou que la réservation en ligne est fermée. */
+async function loadPublic(token: string, dbx: DB) {
+  if (!token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
+  const t = schema.reservationSettings;
+  const [r] = await dbx.select({ s: t, e: schema.establishments }).from(t).innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
+    .where(eq(t.onlineToken, token)).limit(1);
+  if (!r || !r.s.onlineEnabled || !r.s.onlineBy) return null;
+  // Le compte qui a ouvert la page doit toujours pouvoir prendre des réservations, sinon la page se ferme d'elle-même.
+  const [m] = await dbx.select({ role: schema.memberships.role }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(and(eq(schema.memberships.userId, r.s.onlineBy), eq(schema.memberships.organizationId, r.s.organizationId), sql`${schema.users.disabledAt} is null`));
+  if (!m || !hasPermission(m.role, "reservations.manage")) return null;
+  const ctx: AccessContext = { userId: r.s.onlineBy, organizationId: r.s.organizationId, role: m.role, establishmentIds: [r.s.establishmentId] };
+  return { s: r.s, e: r.e, ctx };
+}
+
+export async function publicBookingPage(token: string, now = new Date(), dbx: DB = defaultDb) {
+  const p = await loadPublic(token, dbx);
+  if (!p) return null;
+  const today = todayParis(now);
+  const address = [p.e.addressLine, [p.e.postalCode, p.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+  return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm };
+}
+
+/** Heures proposées au public : créneau ouvert, places suffisantes, une table (ou des tables à rapprocher) libre si un plan existe, délai respecté. */
+async function openTimes(p: NonNullable<Awaited<ReturnType<typeof loadPublic>>>, day: string, covers: number, now: Date, dbx: DB) {
+  const today = todayParis(now);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > addDays(today, p.s.onlineDays - 1)) return [];
+  if (!Number.isInteger(covers) || covers < 1 || covers > p.s.onlineMaxCovers) return [];
+  const earliest = now.getTime() + p.s.onlineLeadMinutes * 60_000;
+  const avail = await availability(p.ctx, p.e.id, day, covers, {}, dbx);
+  return avail.filter((a) => !a.closed).flatMap((a) => a.slots.filter((s) => {
+    if (s.full || s.tables === "aucune") return false;
+    const nextDay = toMinutes(a.service.lastTime) < toMinutes(a.service.firstTime) && toMinutes(s.time) < toMinutes(a.service.firstTime);
+    return parisInstant(day, s.time, nextDay).getTime() >= earliest;
+  }).map((s) => ({ time: s.time, service: a.service.name })));
+}
+
+export async function publicTimes(token: string, day: string, covers: number, now = new Date(), dbx: DB = defaultDb) {
+  const p = await loadPublic(token, dbx);
+  return p ? openTimes(p, day, covers, now, dbx) : [];
+}
+
+export const publicBookingSchema = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choisissez une heure"),
+  covers: z.coerce.number().int().min(1, "Nombre de personnes invalide"),
+  name: z.string().trim().min(2, "Votre nom").max(80),
+  firstName: z.string().trim().max(60).optional().nullable().transform((v) => v || null),
+  phone: z.string().trim().min(6, "Votre téléphone").max(30),
+  email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+  request: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
+  /** Champ piège invisible : rempli seulement par les robots. */
+  website: z.string().optional().nullable(),
+});
+
+export class PublicBookingError extends Error {}
+
+/** Enregistre la demande du client. Renvoie le statut retenu (« en_attente » ou « confirmee »). */
+export async function publicBook(token: string, input: z.input<typeof publicBookingSchema>, meta: Meta, now = new Date(), dbx: DB = defaultDb) {
+  const p = await loadPublic(token, dbx);
+  if (!p) throw new PublicBookingError("La réservation en ligne n'est pas disponible. Appelez le restaurant.");
+  const d = publicBookingSchema.parse(input);
+  if (d.website) throw new PublicBookingError("Demande refusée.");
+  if (meta.ip) {
+    const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.authThrottle)
+      .where(and(eq(schema.authThrottle.ip, meta.ip), eq(schema.authThrottle.kind, "booking"), gt(schema.authThrottle.createdAt, new Date(Date.now() - ONLINE_IP_WINDOW_MINUTES * 60_000))));
+    if ((r?.n ?? 0) >= ONLINE_IP_LIMIT) throw new PublicBookingError("Trop de demandes depuis cette connexion. Appelez le restaurant.");
+  }
+  if (d.covers > p.s.onlineMaxCovers) throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
+  const times = await openTimes(p, d.day, d.covers, now, dbx);
+  if (!times.some((t) => t.time === d.time)) throw new PublicBookingError("Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.");
+  const status = p.s.onlineAutoConfirm ? "confirmee" as const : "en_attente" as const;
+  const { reservation } = await createReservation(p.ctx, {
+    establishmentId: p.e.id, day: d.day, time: d.time, covers: d.covers, name: d.name, firstName: d.firstName, phone: d.phone, email: d.email,
+    source: "site", status, request: d.request, internalNote: "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
+  }, dbx);
+  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
+  // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
+  if (status === "en_attente" && d.email) {
+    const cfg = await activeMailConfig(p.s.organizationId, dbx);
+    if (cfg) await enqueueMail(dbx, p.s.organizationId, { kind: "reservation_demande", to: d.email, ...reservationRequestedMail({ name: reservation.name, restaurant: p.e.name, day: d.day, time: d.time, covers: d.covers, sender: cfg.senderName }) }, cfg);
+  }
+  // Prévenir dans la cloche les personnes qui gèrent les réservations de cet établissement.
+  const members = await dbx.select({ userId: schema.memberships.userId, role: schema.memberships.role, all: schema.memberships.allEstablishments, id: schema.memberships.id })
+    .from(schema.memberships).where(eq(schema.memberships.organizationId, p.s.organizationId));
+  const scoped = await dbx.select({ membershipId: schema.membershipEstablishments.membershipId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.establishmentId, p.e.id));
+  const ids = members.filter((m) => hasPermission(m.role, "reservations.manage") && (m.all || scoped.some((s) => s.membershipId === m.id))).map((m) => m.userId);
+  const frDay = d.day.split("-").reverse().join("/");
+  await notify(dbx, p.s.organizationId, ids, { kind: "reservation_en_ligne", title: `Réservation en ligne${status === "en_attente" ? " à confirmer" : ""} : ${reservation.name}, ${d.covers} pers.`,
+    body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`, href: `/reservations?e=${p.e.id}&d=${d.day}` });
+  return { status, organizationId: p.s.organizationId };
+}
+
+

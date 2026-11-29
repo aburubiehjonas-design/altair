@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { listConversations } from "@/lib/services/messaging";
+import { getMessageEmails, listConversations } from "@/lib/services/messaging";
+import { ActionForm } from "@/components/ui/action-form";
+import { messageEmailsAction } from "./actions";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { AutoRefresh } from "./auto-refresh";
@@ -15,7 +17,7 @@ const when = (d: Date) => {
 
 export default async function Messages() {
   const s = await requirePage("messages.use");
-  const list = await listConversations(s.ctx);
+  const [list, emails] = await Promise.all([listConversations(s.ctx), getMessageEmails(s.ctx)]);
   return (
     <>
       <AutoRefresh seconds={15} />
@@ -40,6 +42,12 @@ export default async function Messages() {
           </ul>
         </Card>
       )}
+      <div className="mt-4 max-w-3xl text-xs text-muted" data-message-emails={emails ? "on" : "off"}>
+        <ActionForm action={messageEmailsAction} hidden={{ on: emails ? "0" : "1" }} className="flex flex-wrap items-center gap-3 space-y-0"
+          submit={emails ? "Ne plus me prévenir par e-mail" : "Me prévenir par e-mail"} buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-xs hover:border-accent disabled:opacity-50">
+          <span>{emails ? "Un message non lu depuis 30 minutes vous est signalé par e-mail (de 7 h à 22 h, sans son contenu)." : "Vous n'êtes pas prévenu(e) par e-mail des messages non lus."}</span>
+        </ActionForm>
+      </div>
     </>
   );
 }

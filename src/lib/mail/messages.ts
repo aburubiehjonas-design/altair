@@ -25,6 +25,14 @@ export function passwordResetMail(o: { name: string; link: string; expiresAt: Da
   };
 }
 
+export function unreadMessagesMail(o: { firstName: string; count: number; conversations: number; from: string[]; link: string; sender: string }) {
+  const who = o.from.length ? ` de ${o.from.length > 1 ? `${o.from.slice(0, -1).join(", ")} et ${o.from.at(-1)}` : o.from[0]}` : "";
+  return {
+    subject: `${o.count} message${o.count > 1 ? "s" : ""} non lu${o.count > 1 ? "s" : ""} dans ALTAIR`,
+    text: `Bonjour ${o.firstName},\n\nVous avez ${o.count} message${o.count > 1 ? "s" : ""} non lu${o.count > 1 ? "s" : ""}${who}${o.conversations > 1 ? ` dans ${o.conversations} conversations` : ""}.\n\nLisez-les et répondez dans ALTAIR : ${o.link}\n\nPour ne plus recevoir ces rappels, décochez « Me prévenir par e-mail » dans Messages.${sign(o.sender)}`,
+  };
+}
+
 export interface PlanningLine { date: string; text: string }
 export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string }) {
   const days = o.lines.length ? o.lines.map((l) => `- ${frDate(l.date)} : ${l.text}`).join("\n") : "- Aucun shift cette semaine.";
@@ -83,6 +91,13 @@ export function reservationConfirmedMail(o: { name: string; restaurant: string; 
   return {
     subject: `Votre réservation au ${o.restaurant} : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
     text: `Bonjour ${o.name},\n\nNous avons le plaisir de confirmer votre réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `\n- ${o.restaurant}, ${o.address}` : ""}${o.request ? `\n\nVotre demande : « ${o.request} »` : ""}\n\nUn empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler.\n\nÀ très bientôt,${sign(o.sender)}`,
+  };
+}
+
+export function reservationRequestedMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; sender: string }) {
+  return {
+    subject: `Demande de réservation reçue : ${o.restaurant}, ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nNous avons bien reçu votre demande de réservation :\n\n- ${frDate(o.day)} à ${o.time.replace(":", " h ")}\n- ${o.covers} personne${o.covers > 1 ? "s" : ""}\n\nElle n'est pas encore confirmée : nous revenons vers vous très vite. Un empêchement ? Répondez simplement à cet e-mail.${sign(o.sender)}`,
   };
 }
 

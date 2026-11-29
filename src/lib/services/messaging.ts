@@ -7,6 +7,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { unreadMessagesMail } from "@/lib/mail/messages";
 
 export class MessagingError extends Error {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -151,3 +153,70 @@ export async function leaveConversation(ctx: AccessContext, conversationId: stri
   });
 }
 
+
+/* ──────────────── Rappel par e-mail des messages non lus ──────────────── */
+
+/** Délai avant le rappel : le message a pu être lu entre-temps dans l'application. */
+export const MESSAGE_REMINDER_DELAY_MINUTES = 30;
+
+export async function getMessageEmails(ctx: AccessContext, dbx: DB = defaultDb) {
+  const [u] = await dbx.select({ on: schema.users.messageEmails }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+  return u?.on ?? true;
+}
+
+export async function setMessageEmails(ctx: AccessContext, on: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "messages.use");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.users).set({ messageEmails: on }).where(eq(schema.users.id, ctx.userId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "message.email_pref", entityType: "user", entityId: ctx.userId, after: { messageEmails: on } });
+  });
+}
+
+/**
+ * Passage du planificateur (7 h – 22 h, heure de Paris) : un e-mail par personne et par organisation quand des messages
+ * qu'elle n'a pas lus attendent depuis plus de 30 minutes. Un seul rappel par lot de nouveaux messages (`notified_at`),
+ * jamais le contenu des messages, jamais pour une organisation de démonstration, sans boîte d'envoi rien ne part.
+ */
+export async function runMessageReminders(now: Date, parisHourNow: number, dbx: DB = defaultDb) {
+  if (parisHourNow < 7 || parisHourNow >= 22) return { sent: 0 };
+  const cm = schema.conversationMembers, m = schema.messages, c = schema.conversations, u = schema.users;
+  const cutoff = new Date(now.getTime() - MESSAGE_REMINDER_DELAY_MINUTES * 60_000);
+  const due = await dbx.select({ userId: cm.userId, organizationId: c.organizationId, conversationId: c.id, n: sql<number>`count(*)::int`, lastAt: sql<string>`max(${m.createdAt})::text`,
+      senders: sql<string[]>`array_agg(distinct ${m.userId}::text)` })
+    .from(cm).innerJoin(c, eq(c.id, cm.conversationId)).innerJoin(m, eq(m.conversationId, c.id)).innerJoin(u, eq(u.id, cm.userId))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, c.organizationId))
+    .innerJoin(schema.memberships, and(eq(schema.memberships.userId, cm.userId), eq(schema.memberships.organizationId, c.organizationId)))
+    .where(and(ne(m.userId, cm.userId), eq(u.messageEmails, true), sql`${u.disabledAt} is null`, eq(schema.organizations.isDemo, false),
+      sql`${m.createdAt} > coalesce(${cm.lastReadAt}, 'epoch'::timestamptz)`, sql`${m.createdAt} > coalesce(${cm.notifiedAt}, 'epoch'::timestamptz)`,
+      sql`${m.createdAt} <= ${cutoff}`))
+    .groupBy(cm.userId, c.organizationId, c.id);
+  if (!due.length) return { sent: 0 };
+  const byOrg = new Map<string, Map<string, typeof due>>();
+  for (const d of due) {
+    const o = byOrg.get(d.organizationId) ?? new Map<string, typeof due>();
+    o.set(d.userId, [...(o.get(d.userId) ?? []), d]);
+    byOrg.set(d.organizationId, o);
+  }
+  let sent = 0;
+  for (const [organizationId, people] of byOrg) {
+    await dbx.transaction(async (tx) => {
+      const cfg = await activeMailConfig(organizationId, tx);
+      if (!cfg) return;
+      const ids = [...people.keys()];
+      const senderIds = [...new Set([...people.values()].flat().flatMap((d) => d.senders))];
+      const users = await tx.select({ id: u.id, email: u.email, name: u.displayName }).from(u).where(inArray(u.id, [...new Set([...ids, ...senderIds])]));
+      const name = (id: string) => users.find((x) => x.id === id)?.name ?? "Un collègue";
+      for (const [userId, rows] of people) {
+        const to = users.find((x) => x.id === userId);
+        if (!to) continue;
+        const ok = await enqueueMail(tx, organizationId, { kind: "messages_non_lus", to: to.email, ...unreadMessagesMail({
+          firstName: to.name.split(" ")[0] ?? to.name, count: rows.reduce((a, r) => a + r.n, 0), conversations: rows.length,
+          from: [...new Set(rows.flatMap((r) => r.senders))].map(name).slice(0, 4), link: `${cfg.appUrl}/messages`, sender: cfg.senderName }) }, cfg);
+        // Repère = dernier message signalé (et non l'heure du passage) : un message arrivé pendant le passage sera signalé au suivant.
+        for (const r of rows) await tx.update(cm).set({ notifiedAt: sql`${r.lastAt}::timestamptz` }).where(and(eq(cm.userId, userId), eq(cm.conversationId, r.conversationId)));
+        if (ok) sent++;
+      }
+    });
+  }
+  return { sent };
+}

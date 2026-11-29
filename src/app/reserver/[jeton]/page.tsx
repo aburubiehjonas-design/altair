@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { AltairMark } from "@/components/brand/logo";
+import { publicBookingPage } from "@/lib/services/online-booking";
+import { PublicBooking } from "./booking";
+
+export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
+export const dynamic = "force-dynamic";
+
+export default async function ReservePage({ params }: { params: Promise<{ jeton: string }> }) {
+  const { jeton } = await params;
+  const info = await publicBookingPage(jeton);
+  return (
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
+      <div className="relative w-full max-w-md">
+        {!info ? (
+          <div className="rounded-2xl border border-border bg-surface/80 p-6 text-sm" role="alert">La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.</div>
+        ) : (
+          <>
+            <div className="mb-6 text-center">
+              <h1 className="text-2xl font-semibold">{info.restaurant}</h1>
+              {info.address && <p className="mt-1 text-sm text-muted">{info.address}</p>}
+              <p className="mt-2 text-sm">Réserver une table</p>
+              {info.message && <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">{info.message}</p>}
+            </div>
+            <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><PublicBooking token={jeton} info={info} /></div>
+          </>
+        )}
+        <p className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
+      </div>
+    </main>
+  );
+}
