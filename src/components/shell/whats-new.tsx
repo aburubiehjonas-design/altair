@@ -10,15 +10,18 @@ function readSeen(): string | null {
   try { return window.localStorage.getItem(KEY); } catch { return null; }
 }
 
-/** Lien « Nouveautés » de la barre latérale, avec une pastille tant que la dernière version n'a pas été consultée. */
-export function WhatsNewLink({ version, active }: { version: string; active: boolean }) {
+/**
+ * Lien « Nouveautés » de la barre latérale, avec une pastille tant que la dernière version n'a pas été consultée.
+ * `seen` vient du compte (suit la personne d'un appareil à l'autre) ; le navigateur sert seulement à masquer la pastille aussitôt.
+ */
+export function WhatsNewLink({ version, seen, active }: { version: string; seen?: string | null; active: boolean }) {
   const [unseen, setUnseen] = useState(false);
   useEffect(() => {
-    const sync = () => setUnseen(readSeen() !== version);
+    const sync = () => setUnseen(seen !== version && readSeen() !== version);
     sync();
     window.addEventListener(EVENT, sync);
     return () => window.removeEventListener(EVENT, sync);
-  }, [version]);
+  }, [version, seen]);
   return (
     <Link
       href="/nouveautes"

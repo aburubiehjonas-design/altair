@@ -1663,6 +1663,12 @@ await step("boîte à idées : idée envoyée depuis un écran, triée par la di
   await g.page.getByText("Livrée :", { exact: false }).waitFor();
   await shot(g.page, "62-idee-livree");
   await g.ctx.close();
+  // Nouveautés vues : mémorisé sur le compte, la pastille ne revient pas sur un autre appareil (navigateur neuf).
+  const g2 = await loginAs("demo.gerant@altair.local");
+  await g2.page.waitForURL(BASE + "/");
+  await g2.page.getByRole("link", { name: /^Nouveautés/ }).first().waitFor();
+  assert.equal(await g2.page.locator('[aria-label="Nouvelle mise à jour"]').count(), 0, "pastille Nouveautés déjà vue sur le compte");
+  await g2.ctx.close();
 });
 
 await step("boîte à idées : feuille de route, devenir testeur, micro-question après usage", async () => {

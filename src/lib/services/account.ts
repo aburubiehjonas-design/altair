@@ -5,7 +5,7 @@
  * et est inscrite au journal d'audit.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
@@ -190,4 +190,20 @@ export async function revokeOtherSessions(userId: string, keepSessionId: string,
   const del = await dbx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, keepSessionId))).returning({ id: schema.sessions.id });
   await writeAudit(dbx, { organizationId: null, userId, action: "account.sessions_revoked", entityType: "user", entityId: userId, after: { count: del.length }, ip: meta.ip });
   return del.length;
+}
+
+/** Dernière version des nouveautés consultée par la personne (null : jamais). */
+export async function seenRelease(userId: string, dbx: DB = defaultDb): Promise<string | null> {
+  const [u] = await dbx.select({ v: schema.users.seenRelease }).from(schema.users).where(eq(schema.users.id, userId));
+  return u?.v ?? null;
+}
+
+/** Note que la personne a vu les nouveautés de `version` (une seule écriture, et un seul journal, par version). */
+export async function markReleaseSeen(ctx: { userId: string; organizationId: string }, version: string, dbx: DB = defaultDb): Promise<boolean> {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
+  const rows = await dbx.update(schema.users).set({ seenRelease: version })
+    .where(and(eq(schema.users.id, ctx.userId), or(isNull(schema.users.seenRelease), ne(schema.users.seenRelease, version)))).returning({ id: schema.users.id });
+  if (!rows.length) return false;
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "user.release_seen", entityType: "user", entityId: ctx.userId, after: { version } });
+  return true;
 }

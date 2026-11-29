@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.70.0",
+    date: "2026-11-29",
+    title: "Nouveautés suivies sur votre compte",
+    highlights: [
+      { text: "La pastille « Nouveautés » se souvient de ce que vous avez déjà lu sur votre compte : lue sur l'ordinateur, elle ne réapparaît plus sur le téléphone.", href: "/nouveautes" },
+    ],
+  },
+  {
     version: "0.69.0",
     date: "2026-11-29",
     title: "Exports Excel plus lisibles",

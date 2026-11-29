@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.70.0] — 29/11/2026 — Nouveautés vues par compte
+### Modifié
+- La pastille « Nouveautés » de la barre latérale suit le **compte** (colonne `users.seen_release`, migration `0053_seen_release`) et non plus seulement le navigateur : une version lue sur un appareil ne s'affiche plus comme nouvelle sur un autre. Une écriture et une ligne de journal (`user.release_seen`) par version.
+### Documentation
+- K-028 résolu.
+### Tests
+- Intégration (une écriture par version, propre à chaque compte, version invalide ignorée) et e2e (nouvelle connexion sans pastille).
+
 ## [0.69.0] — 29/11/2026 — Exports Excel mis en forme
 ### Modifié
 - **Exports Excel (.xlsx)** des rapports : colonnes HT, TVA, TTC, Montant et Acompte au format euros (« 1 234,56 € »), dates en vraies dates Excel (format JJ/MM/AAAA, triables), filtres automatiques sur la ligne d'en-tête. Les valeurs restent écrites sans passer par un nombre JavaScript.
