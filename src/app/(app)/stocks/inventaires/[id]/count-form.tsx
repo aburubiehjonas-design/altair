@@ -6,6 +6,7 @@ import { Alert, Button } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/components/ui/cn";
 import { D } from "@/lib/finance";
+import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 
 export type CountRow = {
@@ -16,6 +17,8 @@ export type CountRow = {
   /** Stock théorique à la date du comptage (null = inconnu, aucun inventaire validé avant). */
   theoretical: string | null;
   lastPrice: string | null;
+  /** Code-barres normalisé du produit (scan). */
+  barcode: string | null;
 };
 type Entry = { packs: string; units: string };
 type GroupBy = "famille" | "zone";
@@ -40,6 +43,13 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
   const [groupBy, setGroupBy] = useState<GroupBy>("famille");
   const [q, setQ] = useState("");
   const [onlyTodo, setOnlyTodo] = useState(false);
+  const [scan, setScan] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
+  const onScan = (code: string) => {
+    const r = rows.find((x) => x.barcode === code);
+    if (!r) { setScan({ tone: "warning", text: `Code ${code} inconnu : ajoutez-le sur la fiche du produit (Stocks › Produits) pour le retrouver au prochain scan.` }); return; }
+    setCat(""); setOnlyTodo(false); setQ(r.name);
+    setScan({ tone: "success", text: `${r.name} : saisissez la quantité comptée.` });
+  };
 
   // Saisie non enregistrée retrouvée sur cet appareil (onglet fermé, batterie…).
   useEffect(() => {
@@ -86,11 +96,15 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
       )}
 
       <div className="space-y-3">
-        <div className="relative">
+        <div className="flex flex-wrap items-start gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <input aria-label="Rechercher un produit" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit ou une famille"
             className="h-11 w-full rounded-lg border border-border bg-surface-2 pl-9 pr-3 text-sm text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none lg:h-10" />
         </div>
+        <BarcodeScan onCode={onScan} label="Scanner" />
+        </div>
+        {scan && <div aria-live="polite" data-scan-result><Alert tone={scan.tone} title={scan.text} /></div>}
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Catégorie">
           {[["", "Tout"] as const, ...categories].map(([code, label]) => (
             <button key={code || "all"} type="button" onClick={() => setCat(code)} aria-pressed={cat === code}

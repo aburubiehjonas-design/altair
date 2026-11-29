@@ -42,6 +42,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
       quantity: counted.get(i.id) ?? "",
       theoretical: theo.get(i.id)?.toString() ?? null,
       lastPrice: prices.has(i.id) ? `${formatUnitPrice(prices.get(i.id)!.price)} / ${i.unit}` : null,
+      barcode: i.barcode,
     }));
   }
   return (

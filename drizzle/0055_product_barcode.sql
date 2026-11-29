@@ -1,0 +1,2 @@
+ALTER TABLE "purchase_items" ADD COLUMN "barcode" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "purchase_items_org_barcode_uq" ON "purchase_items" USING btree ("organization_id","barcode") WHERE "purchase_items"."barcode" IS NOT NULL;

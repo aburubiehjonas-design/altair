@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.74.0",
+    date: "2026-11-29",
+    title: "Codes-barres",
+    highlights: [
+      { text: "Ajoutez le code-barres sur la fiche d'un produit. À l'inventaire, touchez « Scanner » : la caméra du téléphone lit le code (ou tapez les chiffres) et le produit s'affiche, prêt à être compté.", href: "/stocks/inventaires" },
+      { text: "La recherche en haut de page retrouve aussi un produit par son code-barres." },
+    ],
+  },
+  {
     version: "0.73.0",
     date: "2026-11-29",
     title: "Commander à nouveau",

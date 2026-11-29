@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.74.0] — 29/11/2026 — Codes-barres produits
+### Ajouté
+- **Code-barres sur la fiche produit** (EAN-13, EAN-8, UPC-A, GTIN-14) : clé de contrôle GS1 vérifiée, forme unique (UPC-A et GTIN-14 ramenés à l'EAN-13), unique par organisation (index partiel `purchase_items_org_barcode_uq`, migration `0055_product_barcode`).
+- **Scanner à l'inventaire** : bouton « Scanner » sur la saisie du comptage. La caméra du téléphone lit le code quand le navigateur le permet (BarcodeDetector, Chrome Android). Sinon, on tape les chiffres ou on utilise une douchette. Le produit trouvé est affiché seul, prêt à être compté. Un code inconnu est signalé.
+- Recherche globale et liste des stocks : un code-barres retrouve son produit.
+### Sécurité
+- `Permissions-Policy` : caméra autorisée pour le seul domaine d'ALTAIR (`camera=(self)`), toujours interdite aux sites tiers ; micro et géolocalisation restent interdits.
+### Corrigé
+- Fiche produit : une erreur à l'enregistrement (code-barres invalide, nom déjà pris…) ne vide plus le formulaire.
+### Documentation
+- K-032 mis à jour (scan livré ; commande multi-fournisseurs restante).
+### Tests
+- Unitaires (clé GS1, normalisation, refus) ; intégration (unicité par organisation, scan, recherche, retrait) ; e2e (code invalide refusé, scan tapé à l'inventaire, recherche par code).
+
 ## [0.73.0] — 29/11/2026 — Commander à nouveau
 ### Ajouté
 - **Commander à nouveau** depuis une commande envoyée, confirmée, reçue ou annulée : nouveau brouillon chez le même fournisseur et pour le même établissement, avec les mêmes produits et quantités (en colis si le conditionnement n'a pas changé, sinon arrondi au colis supérieur), aux derniers prix connus (prix de la commande d'origine à défaut), commentaire repris. Les produits archivés sont ignorés. Le brouillon reste à vérifier et à valider ; rien n'est envoyé au fournisseur.

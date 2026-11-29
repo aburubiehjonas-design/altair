@@ -302,6 +302,8 @@ export const purchaseItems = pgTable("purchase_items", {
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
   defaultSupplierId: uuid("default_supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
   supplierRef: text("supplier_ref"),
+  /** Code-barres (EAN/UPC/GTIN, clé vérifiée) : retrouver le produit en le scannant à l'inventaire ou à la réception. */
+  barcode: text("barcode"),
   /** Prix catalogue HT par unité de stock, saisi à la main ; utilisé seulement en l'absence de facture. */
   catalogPriceHt: numeric("catalog_price_ht", { precision: 19, scale: 6 }),
   catalogPriceDate: date("catalog_price_date"),
@@ -316,6 +318,7 @@ export const purchaseItems = pgTable("purchase_items", {
   check("purchase_items_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
+  uniqueIndex("purchase_items_org_barcode_uq").on(t.organizationId, t.barcode).where(sql`${t.barcode} IS NOT NULL`),
 ]);
 
 export const purchaseInvoices = pgTable("purchase_invoices", {

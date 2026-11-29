@@ -33,7 +33,7 @@
 | K-030 | Info | Une demande d'avoir créée depuis une facture sans réception pour un produit manquant : le stock reste surévalué jusqu'à la saisie de l'avoir | Saisir l'avoir dès réception, ou déclarer une perte |
 | K-026 | Info | Un produit non compté lors du dernier inventaire est considéré à 0 | Compter tous les produits stockés lors de chaque inventaire |
 | K-031 | Info | Pas de mode hors ligne : sans réseau, la saisie reste sur l'appareil (inventaire) mais ne peut pas être enregistrée | Enregistrer dès le retour du réseau ; service worker à envisager |
-| K-032 | Info | Pas encore de commande multi-fournisseurs ni de scan de code-barres (« Commander à nouveau » depuis une commande passée depuis v0.73.0) | Suite de l'étape téléphone |
+| K-032 | Info | Pas encore de commande multi-fournisseurs (« Commander à nouveau » depuis v0.73.0 ; scan de code-barres à l'inventaire depuis v0.74.0, caméra seulement sur les navigateurs qui savent lire les codes, sinon saisie ou douchette) | Suite de l'étape téléphone |
 | K-033 | Info | Les allergènes dépendent de ce qui est coché sur les fiches produits : ALTAIR ne les devine pas | Vérifier les étiquettes fournisseurs ; la fiche reste sous la responsabilité du restaurateur |
 | K-034 | Info | Les anciens fichiers Excel (.xls) ne sont pas lus ; les formules des .xlsx sont lues à leur dernière valeur enregistrée | Réenregistrer en .xlsx ou .csv |
 | K-035 | Résolu (v0.38.0) | Les alertes partent dans la cloche et par e-mail grâce aux automatisations (`/automatisations`) ; pas de notification push (K-081) | — |
