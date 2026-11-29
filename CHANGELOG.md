@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.64.0] — 29/11/2026 — Double authentification obligatoire pour la direction
+### Ajouté
+- **Administration › Double authentification obligatoire** : le propriétaire ou l'administrateur peut l'imposer aux comptes de direction (propriétaire, administrateur, directeur, comptable). Un compte concerné qui ne l'a pas encore activée est redirigé vers « Mon profil » (message explicatif) et ne voit rien d'autre tant qu'il ne l'a pas activée.
+- Garde-fous : impossible à imposer sans l'avoir soi-même activée, ni sans clé de chiffrement sur le serveur (personne n'est enfermé) ; sans effet dans l'organisation de démonstration ; journal d'audit `org.require_mfa`.
+- La liste des membres indique qui a activé la double authentification, avec le nombre de comptes de direction qui ne l'ont pas.
+- Migration `0050_require_mfa` (`organizations.require_mfa`).
+### Tests
+- Intégration (règle par rôle, démonstration, droits, refus sans double authentification personnelle, journal) et e2e (refus explicite depuis un compte sans double authentification).
+
 ## [0.63.0] — 29/11/2026 — Pointage par QR code
 ### Ajouté
 - **Pointage avec son téléphone** : quand la direction l'active (Pointeuse › Codes PIN, carte « Pointage par QR code », droit `clock.manage`), la borne affiche un QR code qui change toutes les 30 secondes. Le salarié le scanne, connecté à son espace ALTAIR, et choisit Arrivée, Pause ou Départ, sans code PIN (page `/moi/pointer`).

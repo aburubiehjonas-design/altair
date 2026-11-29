@@ -166,3 +166,11 @@ export function canAccessEstablishment(ctx: AccessContext, establishmentId: stri
 export function assertEstablishment(ctx: AccessContext, establishmentId: string): void {
   if (!canAccessEstablishment(ctx, establishmentId)) throw new PermissionDeniedError("establishment");
 }
+
+/** Rôles de direction concernés quand l'organisation impose la double authentification. */
+export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "accountant"];
+
+/** Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR. */
+export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean): boolean {
+  return !!o && o.requireMfa && !o.isDemo && !mfaEnabled && MFA_REQUIRED_ROLES.includes(role);
+}

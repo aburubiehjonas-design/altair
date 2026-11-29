@@ -18,7 +18,7 @@
 | K-014 | Info | Serveur partagé avec Klencio : le jeton `/installation` reste dans `.env` après création du compte (sans effet, la page se ferme) | Le retirer du `.env` après la première connexion |
 | K-015 | Moyenne | `/home/altair/.ssh/authorized_keys` contient encore 2 anciennes clés de déploiement (l'une affichée dans un terminal local le 28/11, l'autre sans clé privée), restreintes au compte altair | Révocation reportée par décision du porteur ; T-014 |
 | K-016 | Info | Actions GitHub sur Node 20 (déprécié) | T-015 |
-| K-017 | Moyenne | La 2FA reste facultative (bandeau d'alerte) : pas encore imposée par rôle | Rendre obligatoire pour propriétaire/administrateur une fois activée par le porteur |
+| ~~K-017~~ | Résolu (v0.64.0) | 2FA imposable aux rôles de direction depuis Administration (désactivée par défaut, à activer par le porteur) | — |
 | K-018 | Info | Perte de `ALTAIR_ENCRYPTION_KEY` = secrets 2FA illisibles | RUNBOOK ; sauvegarde de la clé avec T-012 |
 | K-019 | Moyenne | Le résultat estimé compte les achats à la date de facture ; la consommation réelle entre deux inventaires est calculée sur la page Stocks mais n'alimente pas encore le résultat | Comparer avec la page Stocks ; intégration au résultat à faire |
 | K-020 | Moyenne | Double comptage possible si des achats alimentaires/boissons sont saisis à la fois en factures (Achats) et en charges (Charges) | Avertissement sur la page Charges ; saisir les achats uniquement dans Achats |

@@ -6,7 +6,9 @@ import { db, schema } from "@/lib/db/client";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CompanyForm, EstablishmentForm, HoldingForm } from "./forms";
-import { listMembers } from "@/lib/services/members";
+import { getMfaPolicy, listMembers } from "@/lib/services/members";
+import { ActionForm } from "@/components/ui/action-form";
+import { requireMfaAction } from "./member-actions";
 import { MembersCard } from "./members";
 
 export const metadata: Metadata = { title: "Administration" };
@@ -17,6 +19,7 @@ export default async function AdminPage() {
   const canManage = hasPermission(s.ctx.role, "structure.manage");
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   const members = hasPermission(s.ctx.role, "members.manage") ? await listMembers(s.ctx) : null;
+  const mfa = members ? await getMfaPolicy(s.ctx) : null;
   const audit = hasPermission(s.ctx.role, "audit.view")
     ? await db.select({ a: schema.auditLog, who: schema.users.displayName }).from(schema.auditLog).leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId))
         .where(eq(schema.auditLog.organizationId, s.ctx.organizationId)).orderBy(desc(schema.auditLog.createdAt)).limit(30)
@@ -65,6 +68,16 @@ export default async function AdminPage() {
           <Card className="xl:col-span-2" data-members>
             <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">Membres ({members.length})</CardTitle>
             <MembersCard members={members} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} />
+          </Card>
+        )}
+        {members && mfa && (
+          <Card className="xl:col-span-2" data-mfa-policy>
+            <CardTitle hint={`Concerne : ${mfa.roles.map((r) => ROLE_LABEL[r]).join(", ")}.`}>Double authentification obligatoire</CardTitle>
+            <p className="mb-3 text-sm text-muted">Une fois imposée, un compte de direction sans double authentification ne voit plus que « Mon profil » tant qu&apos;il ne l&apos;a pas activée. Pour l&apos;imposer, activez-la d&apos;abord sur votre propre compte.{mfa.isDemo ? " Sans effet dans l'organisation de démonstration." : ""}</p>
+            <ActionForm action={requireMfaAction} submit="Enregistrer" className="flex flex-wrap items-center gap-3 space-y-0">
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireMfa" value="1" defaultChecked={mfa.requireMfa} className="h-5 w-5" />Imposer la double authentification à la direction</label>
+            </ActionForm>
+            <p className="mt-2 text-xs text-muted">{members.filter((m) => mfa.roles.includes(m.role) && !m.mfa).length} compte(s) de direction sans double authentification.</p>
           </Card>
         )}
       </div>

@@ -134,6 +134,11 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
   await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
   await shot(p, "07-administration");
+  // Double authentification imposée : refusée tant que le compte qui l'impose ne l'a pas lui-même.
+  const mfa = p.locator("[data-mfa-policy]");
+  await mfa.getByRole("checkbox", { name: /Imposer la double authentification/ }).check();
+  await mfa.getByRole("button", { name: "Enregistrer" }).click();
+  await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
   await p.goto(BASE + "/modules/studio");
   await p.getByText("Non commencé").waitFor();
 });

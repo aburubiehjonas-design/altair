@@ -20,9 +20,11 @@ function device(ua: string | null) {
   return `${br} · ${os}`;
 }
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ secours?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ secours?: string; "2fa"?: string }> }) {
   const s = await requirePage();
-  const { secours } = await searchParams;
+  const sp = await searchParams;
+  const secours = sp.secours;
+  const forced = sp["2fa"] === "obligatoire";
   const st = await getSecurityStatus(s.user.id);
   const canEncrypt = encryptionAvailable();
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
@@ -31,6 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="Compte" title="Mon profil" description="Identité, mot de passe, double authentification et sessions ouvertes." />
+      {forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">Votre organisation l&apos;impose aux comptes de direction. Activez-la ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
       {secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>

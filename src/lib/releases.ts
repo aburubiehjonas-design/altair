@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.64.0",
+    date: "2026-11-29",
+    title: "Double authentification obligatoire",
+    highlights: [
+      { text: "Dans Administration, vous pouvez rendre la double authentification obligatoire pour la direction et le comptable. Activez-la d'abord sur votre compte (Mon profil). La liste des membres montre qui l'a déjà.", href: "/administration" },
+    ],
+  },
+  {
     version: "0.63.0",
     date: "2026-11-29",
     title: "Pointer avec son téléphone",
