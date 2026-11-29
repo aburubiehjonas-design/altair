@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.49.0",
+    date: "2026-11-29",
+    title: "Quand un client reste plus longtemps",
+    highlights: [
+      { text: "Pendant le service, ALTAIR vous prévient quand des clients sont encore à une table alors que la réservation suivante arrive, et vous propose une table libre pour les installer.", href: "/reservations/service" },
+    ],
+  },
+  {
     version: "0.48.0",
     date: "2026-11-29",
     title: "Désabonnement en un clic",

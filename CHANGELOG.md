@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.49.0] — 29/11/2026 — Service en direct : client qui reste plus longtemps
+### Ajouté
+- **Alerte « table encore occupée »** dans `/reservations/service` : à partir de 10 minutes avant la fin prévue d'un client installé, si la réservation suivante sur la même table arrive dans les 45 minutes (ou est déjà là), un bandeau le signale avec le nom et l'heure.
+- Le bandeau propose jusqu'à trois tables assez grandes et libres jusqu'à la fin de la réservation (plus petites d'abord) et un bouton « Changer de table » qui ouvre directement le déplacement.
+### Tests
+- Unitaires (conflit selon l'heure, tables proposées) ; intégration (conflit détecté, pas d'alerte avant l'heure, table proposée).
+
 ## [0.48.0] — 29/11/2026 — Désabonnement en un clic dans les campagnes
 ### Ajouté
 - **En-têtes `List-Unsubscribe` et `List-Unsubscribe-Post`** (RFC 8058) sur chaque e-mail de campagne : Gmail, Apple Mail ou Outlook affichent leur bouton « Se désabonner », qui retire l'accord e-mail de la fiche client comme le lien du message. Repli par réponse à la boîte d'envoi. Meilleure délivrabilité (exigence de Gmail pour les envois en nombre).

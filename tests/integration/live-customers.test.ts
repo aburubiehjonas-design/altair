@@ -75,6 +75,14 @@ describe("service en direct", () => {
     const after = await liveFloor(A.ctx, est, at("20:22"));
     expect(after.tables.find((x) => x.label === "1")!.state).toBe("occupee");
     expect(after.tables.find((x) => x.label === "3")!.state).toBe("libre");
+    expect(after.clashes).toEqual([]);
+    // 20 h 52 : le client sans réservation de la table 2 (fin prévue 21 h) est toujours là, Petit arrive à 21 h.
+    expect((await liveFloor(A.ctx, est, at("20:40"))).clashes).toEqual([]);
+    const late = await liveFloor(A.ctx, est, at("20:52"));
+    expect(late.clashes).toHaveLength(1);
+    expect(late.clashes[0]).toMatchObject({ table: { label: "2" }, seated: { name: "Client sans réservation" }, booking: { name: "Petit", covers: 4 } });
+    expect(late.clashes[0]!.options.map((o) => o.label)).toEqual(["3"]);
+    expect(late.tables.find((x) => x.label === "2")!.clash?.name).toBe("Petit");
   });
 });
 
