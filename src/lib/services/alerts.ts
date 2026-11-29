@@ -50,7 +50,8 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       if (t.productTemps.inProgress > 0) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${t.productTemps.inProgress} refroidissement(s) ou remise(s) en température à terminer`, detail: "Prendre la température de fin.", href: `/haccp/temperatures-produit?e=${h.establishmentId}`, date: null });
       if (r.checklists.lateToday.length) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : check-list(s) en retard`, detail: r.checklists.lateToday.join(", "), href: `/haccp/checklists?e=${h.establishmentId}`, date: null });
       else if (r.checklists.notDoneToday.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : check-list(s) à faire aujourd'hui`, detail: r.checklists.notDoneToday.join(", "), href: `/haccp/checklists?e=${h.establishmentId}`, date: null });
-      if (r.cleaning.dueToday > 0) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${r.cleaning.dueToday} poste(s) de nettoyage à faire`, detail: "Selon la fréquence du plan de nettoyage.", href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
+      if (r.cleaning.lateToday.length) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : nettoyage en retard`, detail: r.cleaning.lateToday.join(", "), href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
+      else if (r.cleaning.dueToday > 0) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${r.cleaning.dueToday} poste(s) de nettoyage à faire`, detail: "Selon la fréquence du plan de nettoyage.", href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
       if (h.today.missing.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${h.today.expected - h.today.done} relevé(s) de température à faire aujourd'hui`, detail: h.today.missing.join(", "), href: `/haccp/releves?e=${h.establishmentId}`, date: null });
     }
   }

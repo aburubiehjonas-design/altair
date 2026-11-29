@@ -71,6 +71,7 @@
 - [x] Service en direct : alerte table encore occupée et table proposée (v0.49.0)
 - [x] Créneaux : indication des tables réellement libres (v0.50.0)
 - [x] Annulation d'un import de ventes avec motif et trace (v0.51.0)
+- [x] Heure limite des postes du plan de nettoyage (v0.52.0)
 ## Boîte à idées (contribution des utilisateurs)
 - [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
 - [x] Lot 2 : feuille de route (interne), micro-questions après usage, programme Testeurs ALTAIR (v0.39.0)

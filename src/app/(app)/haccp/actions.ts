@@ -100,7 +100,7 @@ export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormSt
 }
 export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => {
-    const t = await saveCleaningTask(ctx, str(f, "id") || null, { zoneId: str(f, "zoneId"), name: str(f, "name"), frequency: str(f, "frequency") as "jour", method: str(f, "method") });
+    const t = await saveCleaningTask(ctx, str(f, "id") || null, { zoneId: str(f, "zoneId"), name: str(f, "name"), frequency: str(f, "frequency") as "jour", method: str(f, "method"), dueBy: str(f, "dueBy") });
     return `Poste « ${t.name} » enregistré.`;
   });
 }

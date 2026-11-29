@@ -1074,6 +1074,8 @@ export const cleaningTasks = pgTable("cleaning_tasks", {
   frequency: text("frequency").notNull(),
   /** Produit, dosage, méthode. */
   method: text("method"),
+  /** Heure limite facultative (« HH:MM », Paris) : en retard passé cette heure le jour où le poste est à faire. */
+  dueBy: text("due_by"),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: createdAt(),

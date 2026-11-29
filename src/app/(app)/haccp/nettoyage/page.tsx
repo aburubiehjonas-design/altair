@@ -42,7 +42,7 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="mx-auto w-full max-w-xl">
             {canRecord ? <CleaningForm establishmentId={est.id} zones={plan.map((z) => ({ id: z.zone.id, name: z.zone.name, tasks: z.tasks.map((t) => ({
-              id: t.id, name: t.name, method: t.method, frequency: cleaningFrequencyLabel(t.frequency), due: t.due, last: t.lastDoneAt ? `${fmtDateTime(t.lastDoneAt)} par ${t.lastBy}` : null })) }))} />
+              id: t.id, name: t.name, method: t.method, frequency: cleaningFrequencyLabel(t.frequency), due: t.due, late: t.late, dueBy: t.dueBy, last: t.lastDoneAt ? `${fmtDateTime(t.lastDoneAt)} par ${t.lastBy}` : null })) }))} />
               : <p className="text-sm text-muted">Consultation seule.</p>}
           </div>
           <Card className="xl:self-start">

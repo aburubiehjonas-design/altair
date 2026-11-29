@@ -42,7 +42,15 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
                 <ul className="divide-y divide-border/60">
                   {tasks.map((t) => (
                     <li key={t.id} className={`flex items-start justify-between gap-3 py-2 ${t.archivedAt ? "opacity-50" : ""}`}>
-                      <div><p className="text-sm font-medium">{t.name}</p><p className="text-[11px] text-muted">{cleaningFrequencyLabel(t.frequency)}{t.method ? ` · ${t.method}` : ""}</p></div>
+                      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="text-[11px] text-muted">{cleaningFrequencyLabel(t.frequency)}{t.method ? ` · ${t.method}` : ""}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}</p>
+                        {!t.archivedAt && (
+                          <ActionForm action={saveCleaningTaskAction} hidden={{ id: t.id, zoneId: t.zoneId, name: t.name, frequency: t.frequency, method: t.method ?? "" }} submit="OK" className="mt-1 flex items-center gap-2 space-y-0"
+                            buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-2 text-xs">
+                            <label htmlFor={`due-${t.id}`} className="text-[11px] text-muted">À faire avant</label>
+                            <input id={`due-${t.id}`} name="dueBy" type="time" defaultValue={t.dueBy ?? ""} className="h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm" data-due-for={t.name} />
+                          </ActionForm>
+                        )}
+                      </div>
                       <Archive kind="task" id={t.id} archived={!!t.archivedAt} />
                     </li>
                   ))}
@@ -60,6 +68,7 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
                   <div><Label htmlFor="ct-name" required>Poste à nettoyer</Label><Input id="ct-name" name="name" required maxLength={120} placeholder="Ex. Trancheuse, Plan de travail froid" /></div>
                   <div><Label htmlFor="ct-freq" required>Fréquence</Label><Select id="ct-freq" name="frequency" defaultValue="jour">{CLEANING_FREQUENCIES.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</Select></div>
                   <div><Label htmlFor="ct-method">Méthode, produit, dosage</Label><Input id="ct-method" name="method" maxLength={300} placeholder="Ex. Désinfectant X, 2 %, rinçage" /></div>
+                  <div><Label htmlFor="ct-due">À faire avant (facultatif)</Label><Input id="ct-due" name="dueBy" type="time" /></div>
                 </ActionForm>
               )}
             </Card>

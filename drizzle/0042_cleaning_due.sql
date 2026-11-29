@@ -1,0 +1,1 @@
+ALTER TABLE "cleaning_tasks" ADD COLUMN "due_by" text;

@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.52.0] — 29/11/2026 — Heure limite du plan de nettoyage
+### Ajouté
+- **« À faire avant »** (facultatif) sur chaque poste du plan de nettoyage (`/haccp/nettoyage/plan`, à la création ou directement sur un poste existant) : passé l'heure (Paris), le jour où le poste est à faire, il est marqué « En retard » sur l'écran du cuisinier et une alerte importante remplace l'alerte « à faire » ; reprise par les automatisations HACCP.
+- Migration `0042_cleaning_due` : colonne `cleaning_tasks.due_by`.
+### Tests
+- Intégration (saisie invalide refusée, retard selon l'heure, effacement).
+
 ## [0.51.0] — 29/11/2026 — Annuler un import de ventes
 ### Ajouté
 - **« Annuler l'import »** dans l'historique de `/ventes` (droit `sales.import`) : après confirmation et avec un motif obligatoire, les lignes du lot sont retirées d'ALTAIR (chiffre d'affaires, rapports, résultat estimé), le lot reste dans l'historique avec la date d'annulation, et le journal d'audit garde le nombre de lignes, les totaux d'avant et le motif (`sales.revert`). Cashpad n'est jamais modifié.
