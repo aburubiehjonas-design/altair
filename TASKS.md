@@ -97,6 +97,11 @@
 - [x] Étape 2 : Pennylane en lecture seule (v0.28.0) — à confirmer avec le premier jeton réel du Soleil d'Or (chemins et champs des listes)
 - [ ] Plus tard : connexion bancaire directe (agrégateur DSP2 payant, accord du porteur), rapprochement des encaissements avec les ventes Cashpad
 
+## Studio de visuels (v0.79.0, 29/11/2026)
+- [x] Charte graphique par établissement, 4 modèles, 4 formats, export PNG et partage, légende proposée, reprise des fiches techniques et des avis
+- [ ] Relier les visuels aux brouillons du module Réseaux sociaux (la légende est déjà enregistrée)
+- [ ] Modèles supplémentaires (fermeture exceptionnelle, recrutement, carte complète) et vidéo courte
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

@@ -139,7 +139,7 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await mfa.getByRole("checkbox", { name: /Imposer la double authentification/ }).check();
   await mfa.getByRole("button", { name: "Enregistrer" }).click();
   await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
-  await p.goto(BASE + "/modules/studio");
+  await p.goto(BASE + "/modules/gmail");
   await p.getByText("Non commencé").waitFor();
 });
 
@@ -1909,6 +1909,43 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   assert.equal(await p.locator('nav a[href="/plateforme"]').count(), 0, "aucun lien Plateforme");
   assert.equal(await p.getByText("Société de test", { exact: true }).count(), 0, "la démonstration n'est pas la société de test");
   await ctx.close();
+});
+
+await step("studio : charte graphique, plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/studio/charte");
+  await g.page.getByRole("button", { name: "Bleu nuit" }).click();
+  await g.page.locator("#br-handle").fill("lesoleildor");
+  await g.page.getByRole("button", { name: "Enregistrer la charte" }).click();
+  await g.page.getByText(/Charte graphique enregistrée/).waitFor();
+  await g.page.goto(BASE + "/studio");
+  await g.page.locator('[data-studio-new="plat"]').click();
+  await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
+  await g.page.getByText(/À compléter avant l'export : le nom du plat/).waitFor();
+  assert.ok(await g.page.locator("[data-studio-download]").isDisabled(), "export bloqué tant que le plat n'a pas de nom");
+  await g.page.locator("#st-name").fill("Tartare de bœuf e2e");
+  await g.page.locator("#st-desc").fill("Frites maison et salade de saison");
+  await g.page.locator("#st-price").fill("19,50");
+  assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => `${c.width}x${c.height}`), "1080x1080");
+  await g.page.locator('[data-format="story"]').click();
+  assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => `${c.width}x${c.height}`), "1080x1920");
+  const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-studio-download]").click()]);
+  assert.match(dl.suggestedFilename(), /^tartare-de-boeuf-e2e-story-\d{4}-\d{2}-\d{2}\.png$/);
+  const file = await dl.path();
+  const { readFileSync } = await import("node:fs");
+  const png = readFileSync(file);
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.equal(png.readUInt32BE(16), 1080); assert.equal(png.readUInt32BE(20), 1920);
+  assert.match(await g.page.getByLabel("Légende").inputValue(), /Tartare de bœuf e2e \(19,50\s€\)[\s\S]*@lesoleildor/);
+  await shot(g.page, "68-studio-plat");
+  await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
+  await g.page.waitForURL(/\/studio\/[0-9a-f-]+\?ok=1/);
+  await g.page.getByText("Visuel enregistré.").waitFor();
+  assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => c.height), 1920);
+  await g.page.goto(BASE + "/studio");
+  await g.page.locator('[data-visual="Tartare de bœuf e2e"]').waitFor();
+  await g.ctx.close();
 });
 
 await step("mobile : navigation repliable", async () => {

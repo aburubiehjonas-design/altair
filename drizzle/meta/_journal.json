@@ -421,6 +421,13 @@
       "when": 1795972048240,
       "tag": "0059_establishment_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795975731322,
+      "tag": "0060_studio",
+      "breakpoints": true
     }
   ]
 }

@@ -2323,3 +2323,56 @@ export const platformSettings = pgTable("platform_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)]);
+
+/* ──────────────── Studio de visuels (v0.79.0) ──────────────── */
+
+/**
+ * Charte graphique d'un établissement pour le Studio : couleurs, police, nom affiché, compte Instagram, contact, logo.
+ * Les visuels sont dessinés dans le navigateur à partir de ces réglages (aucun service payant, rien n'est publié).
+ */
+export const studioBrands = pgTable("studio_brands", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  displayName: text("display_name"),
+  handle: text("handle"),
+  contact: text("contact"),
+  background: text("background").notNull().default("#1f2a24"),
+  primary: text("primary").notNull().default("#d9a441"),
+  text: text("text").notNull().default("#fbf7ee"),
+  font: text("font").notNull().default("classique"),
+  logoMime: text("logo_mime"),
+  logo: bytea("logo"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("studio_brands_org_idx").on(t.organizationId),
+  check("studio_brands_colors_ck", sql`${t.background} ~ '^#[0-9a-f]{6}$' AND ${t.primary} ~ '^#[0-9a-f]{6}$' AND ${t.text} ~ '^#[0-9a-f]{6}$'`),
+  check("studio_brands_font_ck", sql`${t.font} IN ('classique', 'moderne', 'elegant')`),
+  check("studio_brands_logo_ck", sql`(${t.logo} IS NULL) = (${t.logoMime} IS NULL) AND (${t.logoMime} IS NULL OR ${t.logoMime} IN ('image/jpeg', 'image/png', 'image/webp'))`),
+]);
+
+/**
+ * Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (carré, portrait, story, Facebook),
+ * contenu saisi et photo éventuelle. `caption` est la légende proposée pour la publication : elle servira de brouillon
+ * pour le module Réseaux sociaux.
+ */
+export const studioVisuals = pgTable("studio_visuals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  template: text("template").notNull(),
+  format: text("format").notNull(),
+  title: text("title").notNull(),
+  content: jsonb("content").$type<Record<string, unknown>>().notNull(),
+  caption: text("caption"),
+  photoMime: text("photo_mime"),
+  photo: bytea("photo"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("studio_visuals_est_idx").on(t.organizationId, t.establishmentId, t.updatedAt),
+  check("studio_visuals_template_ck", sql`${t.template} IN ('menu_du_jour', 'plat', 'evenement', 'avis')`),
+  check("studio_visuals_format_ck", sql`${t.format} IN ('carre', 'portrait', 'story', 'facebook')`),
+  check("studio_visuals_photo_ck", sql`(${t.photo} IS NULL) = (${t.photoMime} IS NULL) AND (${t.photoMime} IS NULL OR ${t.photoMime} IN ('image/jpeg', 'image/png', 'image/webp'))`),
+]);

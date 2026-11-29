@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.79.0] — 29/11/2026 — Studio de visuels
+### Ajouté
+- **Studio** (`/studio`, module passé de « non commencé » à « partiel ») : visuels prêts à publier dessinés dans le navigateur (`<canvas>`), sans service externe ni payant. Quatre modèles : menu du jour (lignes, formules, mention), plat à la une (photo cadrée automatiquement, bandeau, prix), événement (photo de fond assombrie, bouton), avis client (étoiles, prénom et initiale seulement). Quatre formats : Instagram carré 1080×1080, portrait 1080×1350, story 1080×1920, Facebook 1200×630. Export PNG à la taille exacte, partage direct (feuille de partage du téléphone ou de l'iPad), légende proposée et modifiable.
+- **Charte graphique** (`/studio/charte`) par établissement : trois couleurs (palettes de départ, alerte de contraste WCAG), police (classique, moderne, élégant), nom affiché, compte Instagram, contact, logo ; aperçu en direct.
+- Reprise en un geste des plats des fiches techniques (prix de vente TTC) et des avis 4-5 ★ de Réputation, selon les droits de chacun.
+- Visuels enregistrés, modifiables, dupliqués (par exemple le menu de la veille) et supprimés, avec journal d'audit. La légende est gardée pour servir de brouillon au module Réseaux sociaux.
+- Un visuel incomplet (plat sans nom, événement sans date…) ne s'exporte pas : les textes d'exemple de l'aperçu n'apparaissent jamais sur l'image. Prix saisis en décimal (`Money`), jamais en flottant.
+### Technique
+- Tables `studio_brands` et `studio_visuals` (photo et logo en base, 5 Mo au plus, type vérifié sur les octets). Droits `marketing.view` / `marketing.manage`. Mise en page pure et testée (`src/lib/studio/rules.ts`), peinture sur canvas (`src/lib/studio/paint.ts`).
+### Tests
+- Tests unitaires de mise en page (tous les modèles dans tous les formats restent dans l'image), d'intégration (droits, cloisonnement, photo, audit) et parcours e2e (export PNG 1080×1920 vérifié).
+
 ## [0.78.0] — 29/11/2026 — Inscription des restaurants
 ### Ajouté
 - **Inscription publique** (`/inscription`, lien depuis la connexion) : société, premier établissement et compte du propriétaire créés ensemble.
