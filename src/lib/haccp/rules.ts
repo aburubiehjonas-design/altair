@@ -200,3 +200,10 @@ export function productTempCheck(kind: ProductTempKind, startTemp: string, endTe
   }
   return { conform: p.length === 0, problems: p };
 }
+
+export type ChecklistDue = "faite" | "a_faire" | "en_retard";
+/** État du jour d'une check-list : faite, à faire, ou en retard si l'heure limite (« HH:MM », Paris) est passée. */
+export function checklistDue(dueBy: string | null, doneToday: boolean, nowHHMM: string): ChecklistDue {
+  if (doneToday) return "faite";
+  return dueBy && nowHHMM >= dueBy ? "en_retard" : "a_faire";
+}

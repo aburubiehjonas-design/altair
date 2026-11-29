@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.42.0",
+    date: "2026-11-29",
+    title: "Check-lists à l'heure, commercial en colonnes",
+    highlights: [
+      { text: "Donnez une heure limite à une check-list (ex. ouverture avant 10 h 30) : passé l'heure, elle apparaît « En retard » et remonte dans les alertes.", href: "/haccp/checklists" },
+      { text: "Vos demandes commerciales en colonnes, de la nouvelle demande au devis signé.", href: "/commercial?vue=colonnes" },
+      { text: "Dans une simulation d'investissement, reprenez en un clic le chiffre d'affaires et le résultat estimé des 12 derniers mois d'un établissement.", href: "/investissements/nouveau" },
+    ],
+  },
+  {
     version: "0.41.0",
     date: "2026-11-29",
     title: "Entraide et ambassadeurs",

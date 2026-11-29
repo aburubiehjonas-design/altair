@@ -8,12 +8,13 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
-  CHECKLIST_PRESETS, CLEANING_FREQUENCIES, OIL_CHECK_KINDS, cleaningDue, freshness, oilConform, parsePercent, parseTemperature,
+  CHECKLIST_PRESETS, CLEANING_FREQUENCIES, checklistDue, OIL_CHECK_KINDS, cleaningDue, freshness, oilConform, parsePercent, parseTemperature,
   type CleaningFrequency, type Freshness, type OilCheckKind,
 } from "@/lib/haccp/rules";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { parisHHMM } from "@/lib/team/clock";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -227,6 +228,8 @@ export const checklistTemplateSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   name: z.string().trim().min(1, "Nom de la check-list obligatoire").max(80),
   items: z.array(z.string().trim().max(200)).transform((a) => a.filter(Boolean)).refine((a) => a.length > 0, "Ajoutez au moins un point de contrôle").refine((a) => a.length <= 60, "60 points au maximum"),
+  dueBy: z.string().trim().optional().transform((v) => v || null)
+    .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (ex. 10:30)"),
 });
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
@@ -262,12 +265,12 @@ export async function saveChecklistTemplate(ctx: AccessContext, id: string | nul
     if (id) {
       const before = await loadTemplate(ctx, id, tx as unknown as DB);
       if (before.establishmentId !== data.establishmentId) throw new HaccpError("Une check-list reste dans son établissement.");
-      const [row] = await tx.update(schema.checklistTemplates).set({ name: data.name, items: data.items }).where(eq(schema.checklistTemplates.id, id)).returning();
+      const [row] = await tx.update(schema.checklistTemplates).set({ name: data.name, items: data.items, dueBy: data.dueBy }).where(eq(schema.checklistTemplates.id, id)).returning();
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.update", entityType: "checklist_template", entityId: id, before, after: row });
       return row!;
     }
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${schema.checklistTemplates.position}), 0)` }).from(schema.checklistTemplates).where(eq(schema.checklistTemplates.establishmentId, data.establishmentId)) as [{ max: number }];
-    const [row] = await tx.insert(schema.checklistTemplates).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, name: data.name, items: data.items, position: Number(max) + 1, createdBy: ctx.userId }).returning();
+    const [row] = await tx.insert(schema.checklistTemplates).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, name: data.name, items: data.items, dueBy: data.dueBy, position: Number(max) + 1, createdBy: ctx.userId }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.create", entityType: "checklist_template", entityId: row!.id, after: row });
     return row!;
   });
@@ -393,7 +396,7 @@ export const cancelOilCheck = (ctx: AccessContext, id: string, reason: string, d
 
 export type RoutineStats = {
   cleaning: { last: Date | null; total: number; freshness: Freshness; dueToday: number; tasks: number };
-  checklists: { last: Date | null; total: number; freshness: Freshness; templates: number; notDoneToday: string[] };
+  checklists: { last: Date | null; total: number; freshness: Freshness; templates: number; notDoneToday: string[]; lateToday: string[] };
   oils: { last: Date | null; total: number; freshness: Freshness; fryers: number };
   nonConform7d: number;
 };
@@ -416,7 +419,8 @@ export async function routineStats(ctx: AccessContext, establishmentId: string, 
   const cl = toDate(cs!.last), rl = toDate(rs!.last), ol = toDate(os!.last);
   return {
     cleaning: { last: cl, total: Number(cs!.total), freshness: tasks.length || cl ? freshness(cl, now) : "missing", dueToday: tasks.filter((t) => t.due).length, tasks: tasks.length },
-    checklists: { last: rl, total: Number(rs!.total), freshness: freshness(rl, now), templates: templates.length, notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name) },
+    checklists: { last: rl, total: Number(rs!.total), freshness: freshness(rl, now), templates: templates.length, notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name),
+      lateToday: templates.filter((t) => checklistDue(t.template.dueBy, Number(t.doneToday) > 0, parisHHMM(now)) === "en_retard").map((t) => `${t.template.name} (avant ${t.template.dueBy})`) },
     oils: { last: ol, total: Number(os!.total), freshness: freshness(ol, now), fryers: fryers.length },
     nonConform7d: Number(rs!.nc) + Number(os!.nc),
   };

@@ -41,7 +41,7 @@ describe("températures HACCP", () => {
   });
 });
 
-import { cleaningDue, oilConform, parsePercent } from "@/lib/haccp/rules";
+import { checklistDue, cleaningDue, oilConform, parsePercent } from "@/lib/haccp/rules";
 describe("nettoyage et huiles", () => {
   it("échéance selon la fréquence", () => {
     expect(cleaningDue("jour", null, "2026-11-28")).toBe(true);
@@ -85,5 +85,14 @@ describe("tableau PDF", () => {
     const rows = Array.from({ length: 120 }, (_, i) => [`28/11/2026 ${i}`, "Chambre froide positive", "−2,5 °C", "≤ 4 °C", "Conforme"]);
     const bytes = await renderPdf([{ kind: "title", text: "Dossier" }, { kind: "table", columns: [{ label: "Date", width: 2 }, { label: "Équipement", width: 3 }, { label: "T°", width: 1, align: "right" }, { label: "Plage", width: 1 }, { label: "Résultat", width: 2 }], rows }], { title: "t", author: "a" });
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1);
+  });
+});
+
+describe("check-list : heure limite", () => {
+  it("faite, à faire, en retard", () => {
+    expect(checklistDue("10:00", true, "12:00")).toBe("faite");
+    expect(checklistDue("10:00", false, "09:59")).toBe("a_faire");
+    expect(checklistDue("10:00", false, "10:00")).toBe("en_retard");
+    expect(checklistDue(null, false, "23:59")).toBe("a_faire");
   });
 });

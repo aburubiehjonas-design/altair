@@ -1154,6 +1154,10 @@ await step("commercial sur téléphone : demande notée, appel, relance, devis c
   let overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await shot(p, "52-commercial-liste");
+  await p.goto(BASE + "/commercial?vue=colonnes&f=tous");
+  await p.locator("[data-kanban]").getByRole("region", { name: "Nouvelle demande" }).waitFor();
+  overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `colonnes : pas de défilement de la page (${overflow} px)`);
   await p.goto(BASE + "/commercial/nouveau");
   await p.fill("#l-title", "Séminaire E2E");
   await p.selectOption("#l-kind", "seminaire");
@@ -1200,6 +1204,10 @@ await step("investissements sur téléphone : simulation de rachat calculée en 
   await p.goto(BASE + "/investissements");
   await p.getByText(/Rachat d'un bistrot voisin \(démo\)/).first().waitFor();
   await p.goto(BASE + "/investissements/nouveau");
+  await p.waitForLoadState("networkidle");
+  await p.selectOption("#s-est", { index: 1 });
+  await p.locator("[data-baseline]").getByText(/Dans ALTAIR, du/).waitFor();
+  await p.selectOption("#s-est", "");
   await p.fill("#s-name", "Rachat E2E");
   await p.fill("#s-price", "300 000");
   await p.fill("#s-fees", "25 000");

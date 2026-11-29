@@ -274,6 +274,13 @@
       "when": 1795914758998,
       "tag": "0038_entraide",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795939342935,
+      "tag": "0039_checklist_due",
+      "breakpoints": true
     }
   ]
 }

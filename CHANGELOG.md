@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.42.0] — 29/11/2026 — Améliorations : check-lists, commercial, investissements
+### Ajouté
+- **Heure limite des check-lists** (« À faire avant », facultative) : badge « En retard » sur `/haccp/checklists` et alerte importante passé l'heure (heure de Paris) ; reprise par les automatisations HACCP. Migration `0039_checklist_due` (colonne `checklist_templates.due_by`).
+- **Commercial en colonnes** (`/commercial?vue=colonnes`) : une colonne par étape, montant du devis ou budget annoncé, relances en retard signalées.
+- **Investissements** : en choisissant un établissement suivi, ALTAIR affiche le CA HT et le résultat estimé des 12 derniers mois complets et propose « Reprendre ces chiffres » (estimation de gestion, réservé à qui voit la finance).
+### Documentation
+- KNOWN_ISSUES : K-035, K-040 et K-041 marqués résolus ; K-062, K-064, K-082 et K-083 mis à jour ; doublon K-080 renuméroté K-086.
+### Tests
+- Règle d'heure limite ; intégration (saisie, retard selon l'heure, effacement) ; période des 12 derniers mois et droits ; parcours e2e (colonnes, reprise des chiffres).
+
 ## [0.41.0] — 29/11/2026 — Entraide et ambassadeurs (boîte à idées, lot 3)
 ### Ajouté
 - **Entraide** (`/idees/entraide`, droit `feedback.use`) : forum interne à l'organisation (pas de page publique) ; sujets numérotés en trois catégories (question, astuce, discussion), partie d'ALTAIR facultative, recherche, filtres « sans réponse », « résolus », « mes sujets » ; épinglés en tête puis par dernière activité.

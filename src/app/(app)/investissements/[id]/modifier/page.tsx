@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { ScenarioError, getScenario } from "@/lib/services/investments";
+import { ScenarioError, establishmentBaselines, getScenario } from "@/lib/services/investments";
 import { listEstablishments } from "@/lib/services/structure";
 import { PageHeader } from "@/components/ui/primitives";
+import { todayParis } from "@/lib/web/scope";
 import { ScenarioForm } from "../../scenario-form";
 
 export const metadata: Metadata = { title: "Modifier la simulation" };
@@ -18,7 +19,7 @@ export default async function EditScenarioPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader eyebrow="ALTAIR Investissements" title={`Modifier : ${r.name}`} />
-      <ScenarioForm id={r.id} establishments={ests} initial={{
+      <ScenarioForm baselines={await establishmentBaselines(s.ctx, ests.map((e) => e.id), todayParis())} id={r.id} establishments={ests} initial={{
         name: r.name, kind: r.kind, establishmentId: r.establishmentId ?? "", price: txt(r.price), fees: txt(r.fees), works: txt(r.works), workingCapital: txt(r.workingCapital),
         equity: txt(r.equity), loanRatePct: txt(r.loanRatePct), loanYears: String(r.loanYears), revenueHt: txt(r.revenueHt), ebe: txt(r.ebe), adjustments: txt(r.adjustments),
         ownerPay: txt(r.ownerPay), maintenanceCapex: txt(r.maintenanceCapex), notes: r.notes ?? "",
