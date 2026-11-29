@@ -2,14 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type Permission } from "@/lib/auth/permissions";
 import { AssistantError, getAiSettings, getConversation, listConversations, toolLabel } from "@/lib/services/assistant";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, PageHeader } from "@/components/ui/primitives";
 import { askAction, deleteConversationAction } from "./actions";
 
 export const metadata: Metadata = { title: "Assistant" };
-const SUGGESTIONS = ["Comment s'est passé le mois dernier par rapport au précédent ?", "Quelles alertes dois-je traiter aujourd'hui ?", "Combien de couverts réservés ce soir ?", "Où en sont mes devis ?"];
+/** Exemples de questions, chacune affichée seulement si le rôle peut voir les données de l'outil correspondant. */
+const SUGGESTIONS: { q: string; perm?: Permission }[] = [
+  { q: "Comment s'est passé le mois dernier par rapport au précédent ?" }, { q: "Quelles alertes dois-je traiter aujourd'hui ?" },
+  { q: "Combien de couverts réservés ce soir ?", perm: "reservations.view" }, { q: "Où en sont mes devis ?", perm: "quotes.view" },
+  { q: "Quels produits sont sous le stock minimum ?", perm: "stock.view" }, { q: "Combien d'heures sont planifiées cette semaine ?", perm: "team.view" },
+  { q: "Combien ai-je acheté ce mois-ci, et quelles commandes sont en retard ?", perm: "purchases.view" },
+];
 const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
 const send = "inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50";
 
@@ -50,7 +56,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
               <span id="fin" />
             </div>
           ) : ready && (
-            <div className="grid gap-2 sm:grid-cols-2">{SUGGESTIONS.map((q) => (
+            <div className="grid gap-2 sm:grid-cols-2">{SUGGESTIONS.filter((x) => !x.perm || hasPermission(s.ctx.role, x.perm)).map(({ q }) => (
               <ActionForm key={q} action={askAction} hidden={{ q }} submit={q} pending="L'assistant réfléchit…" className="space-y-1" buttonClass="h-auto min-h-11 w-full rounded-xl border border-border px-3 py-2 text-left text-sm hover:border-accent disabled:opacity-50" />
             ))}</div>
           )}

@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.77.0] — 29/11/2026 — L'assistant lit les stocks, le planning et les achats
+### Ajouté
+- **Assistant** : trois nouveaux outils en lecture seule, avec les mêmes droits que les écrans :
+  - « Stocks » (`stock.view`) : stock estimé, produits sous le minimum, valeur.
+  - « Planning de la semaine » (`team.view`) : heures par salarié, absences sans motif détaillé, coût brut estimé, budget.
+  - « Achats et commandes » (`purchases.view`) : achats HT de la période par catégorie et fournisseur, commandes en cours et en retard.
+- Un outil n'est proposé au modèle que si le rôle y a accès (`toolsFor`). Les suggestions de la page Intelligence suivent aussi les droits.
+### Sécurité
+- Planning : aucune donnée personnelle ni salaire individuel n'est transmis. Pour un rôle sans accès aux données sensibles, le coût n'est pas communiqué quand moins de deux salariés sont planifiés, car le taux horaire de la personne se déduirait sinon.
+- Les dates impossibles (ex. 30 février) sont refusées par tous les outils.
+### Documentation
+- `ALTAIR_MASTER_PLAN.md` : cahier des charges complet transmis par le porteur le 29/11/2026.
+- `ROADMAP.md` : phase 6 marquée livrée, phase 8 mise à jour.
+
 ## [0.76.0] — 29/11/2026 — Fiabilité et sécurité (audit complet)
 ### Corrigé
 - **Réservations** : deux réservations simultanées ne peuvent plus dépasser la capacité d'un service (verrou par jour de service, contrôle dans la transaction) ; un client sans réservation installé après minuit compte dans le service de la veille ; contrôles de table et du lien public limités à l'organisation et à l'établissement.
