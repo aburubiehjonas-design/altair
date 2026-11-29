@@ -1,0 +1,76 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { MailError, canResend, deliverAllPending, deliverOutbox, disconnectMail, enqueueMail, nextAttempt, retryFailedMails, saveMailSettings } from "@/lib/services/mail";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau. Une adresse en « @refus-temporaire.invalid » simule un refus temporaire.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+const T0 = new Date();
+const at = (min: number) => new Date(T0.getTime() + min * 60_000);
+const row = async (id: string) => (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.id, id)))[0]!;
+const lastOf = async (to: string) => (await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.toEmail, to)))).at(-1)!;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Relance");
+  B = await makeTenant("Voisin");
+  await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" }, "https://altair.test");
+  await deliverOutbox(A.org.id);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("renvoi des e-mails en échec", () => {
+  it("attente croissante entre deux essais : 5 min, 15 min, 1 h, 4 h", () => {
+    expect([1, 2, 3, 4].map((n) => (nextAttempt(n, T0).getTime() - T0.getTime()) / 60_000)).toEqual([5, 15, 60, 240]);
+  });
+
+  it("un refus temporaire est retenté plus tard, pas à chaque passage", async () => {
+    await enqueueMail(db, A.org.id, { kind: "planning", to: "lea@refus-temporaire.invalid", subject: "Planning", text: "t" });
+    const id = (await lastOf("lea@refus-temporaire.invalid")).id;
+    expect(await deliverOutbox(A.org.id, db, at(0))).toEqual({ sent: 0, failed: 1 });
+    expect(await row(id)).toMatchObject({ status: "en_attente", attempts: 1 });
+    expect((await row(id)).nextAttemptAt!.getTime()).toBe(at(5).getTime());
+    // Passage suivant du planificateur trop tôt : rien n'est tenté.
+    expect(await deliverAllPending(db, at(2))).toEqual({ sent: 0, failed: 0 });
+    expect(await deliverAllPending(db, at(6))).toEqual({ sent: 0, failed: 1 });
+    expect(await row(id)).toMatchObject({ attempts: 2 });
+    // L'adresse est corrigée : l'essai suivant part.
+    await db.update(schema.emailOutbox).set({ toEmail: "lea@test.local" }).where(eq(schema.emailOutbox.id, id));
+    expect(await deliverAllPending(db, at(22))).toEqual({ sent: 1, failed: 0 });
+    expect(await row(id)).toMatchObject({ status: "envoye", attempts: 3, nextAttemptAt: null, lastError: null });
+  });
+
+  it("après 5 essais : en échec ; renvoi à la main par le propriétaire seulement", async () => {
+    await enqueueMail(db, A.org.id, { kind: "absence_reponse", to: "tom@refus-temporaire.invalid", subject: "Réponse", text: "t" });
+    const id = (await lastOf("tom@refus-temporaire.invalid")).id;
+    for (const m of [0, 5, 20, 80, 320]) await deliverOutbox(A.org.id, db, at(m));
+    const failed = await row(id);
+    expect(failed).toMatchObject({ status: "echec", attempts: 5, nextAttemptAt: null });
+    expect(canResend(failed)).toBe(true);
+    await expect(retryFailedMails({ ...A.ctx, role: "manager" }, id)).rejects.toThrow(PermissionDeniedError);
+    await expect(retryFailedMails(B.ctx, id)).rejects.toThrow(MailError);
+    await db.update(schema.emailOutbox).set({ toEmail: "tom@test.local" }).where(eq(schema.emailOutbox.id, id));
+    expect(await retryFailedMails(A.ctx, id)).toMatchObject({ requeued: 1, sent: 1, failed: 0 });
+    expect(await row(id)).toMatchObject({ status: "envoye", attempts: 1 });
+    await expect(retryFailedMails(A.ctx, id)).rejects.toThrow(/ne peut plus/);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "mail.retry")));
+    expect(audit).toHaveLength(1);
+  });
+
+  it("codes de signature et e-mails de plus de 7 jours ne sont pas renvoyés ; boîte coupée : refusé", async () => {
+    const [code] = await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "signature_code", toEmail: "x@test.local", subject: "Code 123456", text: "t", status: "echec", attempts: 5 }).returning();
+    const [old] = await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "planning", toEmail: "y@test.local", subject: "Vieux", text: "t", status: "echec", attempts: 5, createdAt: at(-8 * 1440) }).returning();
+    expect(canResend(code!)).toBe(false);
+    expect(canResend(old!)).toBe(false);
+    await expect(retryFailedMails(A.ctx, null)).rejects.toThrow(/Aucun e-mail/);
+    const [ok] = await db.insert(schema.emailOutbox).values({ organizationId: A.org.id, kind: "planning", toEmail: "z@test.local", subject: "Récent", text: "t", status: "echec", attempts: 5 }).returning();
+    await disconnectMail(A.ctx);
+    await expect(retryFailedMails(A.ctx, null)).rejects.toThrow(/pas connectée/);
+    await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" }, "https://altair.test");
+    expect(await retryFailedMails(A.ctx, null)).toMatchObject({ requeued: 1, sent: 1 });
+    expect((await row(ok!.id)).status).toBe("envoye");
+    expect((await row(code!.id)).status).toBe("echec");
+  });
+});

@@ -905,6 +905,8 @@ export const emailOutbox = pgTable("email_outbox", {
   status: text("status").notNull().default("en_attente"),
   attempts: integer("attempts").notNull().default(0),
   lastError: text("last_error"),
+  /** Après un échec : pas de nouvel essai avant cette heure (attente croissante). */
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
   sentAt: timestamp("sent_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [

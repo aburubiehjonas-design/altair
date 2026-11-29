@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.66.0",
+    date: "2026-11-29",
+    title: "E-mails renvoyés automatiquement",
+    highlights: [
+      { text: "Si Gmail refuse un e-mail pour un moment, ALTAIR le renvoie tout seul plus tard (5 essais sur environ 5 heures). Un e-mail resté en échec se renvoie d'un clic dans Équipe › E-mails.", href: "/equipe/emails" },
+    ],
+  },
+  {
     version: "0.65.0",
     date: "2026-11-29",
     title: "Préparer la paie du mois",

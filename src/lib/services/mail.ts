@@ -6,7 +6,7 @@
  *
  * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
  */
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -20,6 +20,11 @@ export class MailError extends Error {}
 
 export const MAIL_PROVIDER = "gmail";
 const MAX_ATTEMPTS = 5;
+/** Attente avant le nouvel essai, selon le nombre d'essais déjà faits : 5 min, 15 min, 1 h, 4 h (5 essais sur environ 5 h 20). */
+export const RETRY_DELAYS_MIN = [5, 15, 60, 240] as const;
+export const nextAttempt = (attempts: number, now: Date) => new Date(now.getTime() + (RETRY_DELAYS_MIN[Math.min(attempts, RETRY_DELAYS_MIN.length) - 1] ?? 5) * 60_000);
+/** Types d'e-mails qu'on ne renvoie pas à la main : un code de signature a expiré entre-temps. */
+const NOT_RESENDABLE = ["signature_code", "test", "campagne_test"];
 
 export interface MailConfig { address: string; senderName: string; appUrl: string }
 
@@ -140,15 +145,19 @@ function explain(e: unknown): string {
   return (err.message ?? "Erreur inconnue").slice(0, 300);
 }
 
-/** Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail). Ne lève jamais d'erreur. */
-export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb): Promise<{ sent: number; failed: number }> {
+/**
+ * Envoie les e-mails en attente d'une organisation (5 essais au plus par e-mail, avec une attente croissante
+ * entre deux essais : voir RETRY_DELAYS_MIN). Ne lève jamais d'erreur.
+ */
+export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb, now = new Date()): Promise<{ sent: number; failed: number }> {
   let sent = 0, failed = 0;
   try {
     const c = await connection(organizationId, dbx);
     if (!c?.secretEnc || c.status !== "connected") return { sent, failed };
     const cfg = c.publicConfig as MailConfig;
     const pending = await dbx.select().from(schema.emailOutbox)
-      .where(and(eq(schema.emailOutbox.organizationId, organizationId), eq(schema.emailOutbox.status, "en_attente"), lt(schema.emailOutbox.attempts, MAX_ATTEMPTS)))
+      .where(and(eq(schema.emailOutbox.organizationId, organizationId), eq(schema.emailOutbox.status, "en_attente"), lt(schema.emailOutbox.attempts, MAX_ATTEMPTS),
+        or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now))))
       .orderBy(asc(schema.emailOutbox.createdAt)).limit(50);
     if (!pending.length) return { sent, failed };
     const t = transporter(cfg.address, open(c.secretEnc));
@@ -158,6 +167,8 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb)
     for (const m of pending) {
       const doc = docs.find((d) => d.id === m.signatureRequestId);
       try {
+        // Mode « log » (tests, e2e) : une adresse en « @refus-temporaire.invalid » simule un refus temporaire de Gmail.
+        if (logTransport() && m.toEmail.endsWith("@refus-temporaire.invalid")) throw Object.assign(new Error("simulé"), { responseCode: 421 });
         await t.sendMail({
           from: { name: cfg.senderName, address: cfg.address }, replyTo: cfg.address, to: m.toEmail, subject: m.subject, text: m.text,
           headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, cfg.address) : undefined,
@@ -165,11 +176,11 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb)
         });
         // Un code de signature ne reste pas lisible en base une fois envoyé.
         const scrub = m.kind === "signature_code" && !logTransport() ? { subject: "Votre code de signature", text: "(code masqué après envoi)" } : {};
-        await dbx.update(schema.emailOutbox).set({ status: "envoye", sentAt: new Date(), attempts: m.attempts + 1, lastError: null, ...scrub }).where(eq(schema.emailOutbox.id, m.id));
+        await dbx.update(schema.emailOutbox).set({ status: "envoye", sentAt: new Date(), attempts: m.attempts + 1, lastError: null, nextAttemptAt: null, ...scrub }).where(eq(schema.emailOutbox.id, m.id));
         sent++;
       } catch (e) {
         const attempts = m.attempts + 1;
-        await dbx.update(schema.emailOutbox).set({ attempts, lastError: explain(e), status: attempts >= MAX_ATTEMPTS ? "echec" : "en_attente" }).where(eq(schema.emailOutbox.id, m.id));
+        await dbx.update(schema.emailOutbox).set({ attempts, lastError: explain(e), status: attempts >= MAX_ATTEMPTS ? "echec" : "en_attente", nextAttemptAt: attempts >= MAX_ATTEMPTS ? null : nextAttempt(attempts, now) }).where(eq(schema.emailOutbox.id, m.id));
         failed++;
         if ((e as { code?: string }).code === "EAUTH") {
           await dbx.update(schema.integrationConnections).set({ status: "error", lastError: explain(e) }).where(eq(schema.integrationConnections.id, c.id));
@@ -184,14 +195,14 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb)
 }
 
 /** Relance des e-mails restés en file (planificateur) : organisations avec des e-mails en attente de moins de 7 jours. */
-export async function deliverAllPending(dbx: DB = defaultDb): Promise<{ sent: number; failed: number }> {
+export async function deliverAllPending(dbx: DB = defaultDb, now = new Date()): Promise<{ sent: number; failed: number }> {
   const o = schema.emailOutbox;
   const orgs = await dbx.selectDistinct({ id: o.organizationId }).from(o)
-    .where(and(eq(o.status, "en_attente"), lt(o.attempts, MAX_ATTEMPTS), sql`${o.createdAt} > now() - interval '7 days'`));
+    .where(and(eq(o.status, "en_attente"), lt(o.attempts, MAX_ATTEMPTS), or(isNull(o.nextAttemptAt), lte(o.nextAttemptAt, now)), sql`${o.createdAt} > now() - interval '7 days'`));
   let sent = 0, failed = 0;
   for (const { id } of orgs) {
     for (let i = 0; i < 10; i++) {
-      const r = await deliverOutbox(id, dbx);
+      const r = await deliverOutbox(id, dbx, now);
       sent += r.sent; failed += r.failed;
       if (r.sent < 50) break;
     }
@@ -199,9 +210,34 @@ export async function deliverAllPending(dbx: DB = defaultDb): Promise<{ sent: nu
   return { sent, failed };
 }
 
+/**
+ * Remet en file des e-mails en échec (un seul, ou tous ceux des 7 derniers jours) puis les envoie.
+ * Refusé tant que la boîte n'est pas connectée ; les codes de signature et les e-mails de test ne sont pas renvoyés.
+ */
+export async function retryFailedMails(ctx: AccessContext, mailId: string | null, dbx: DB = defaultDb, now = new Date()) {
+  assertPermission(ctx, "connect.manage");
+  if (!(await activeMailConfig(ctx.organizationId, dbx))) throw new MailError("La boîte d'envoi n'est pas connectée : enregistrez-la et testez-la d'abord.");
+  const o = schema.emailOutbox;
+  const ids = await dbx.transaction(async (tx) => {
+    const rows = await tx.update(o).set({ status: "en_attente", attempts: 0, nextAttemptAt: null, lastError: null })
+      .where(and(eq(o.organizationId, ctx.organizationId), eq(o.status, "echec"), notInArray(o.kind, NOT_RESENDABLE),
+        gt(o.createdAt, new Date(now.getTime() - 7 * 86_400_000)), mailId ? eq(o.id, mailId) : undefined))
+      .returning({ id: o.id });
+    if (!rows.length) throw new MailError(mailId ? "Cet e-mail ne peut plus être renvoyé." : "Aucun e-mail en échec à renvoyer.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "mail.retry", entityType: "email_outbox", entityId: mailId, after: { count: rows.length } });
+    return rows.map((r) => r.id);
+  });
+  const r = await deliverOutbox(ctx.organizationId, dbx, now);
+  return { requeued: ids.length, ...r };
+}
+
+/** Un e-mail en échec peut-il être renvoyé depuis la page (moins de 7 jours, type renvoyable) ? */
+export const canResend = (m: { status: string; kind: string; createdAt: Date }, now = new Date()) =>
+  m.status === "echec" && !NOT_RESENDABLE.includes(m.kind) && now.getTime() - m.createdAt.getTime() < 7 * 86_400_000;
+
 /** Derniers e-mails (page des réglages). */
 export async function recentMails(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "connect.manage");
-  return dbx.select({ id: schema.emailOutbox.id, kind: schema.emailOutbox.kind, to: schema.emailOutbox.toEmail, subject: schema.emailOutbox.subject, status: schema.emailOutbox.status, lastError: schema.emailOutbox.lastError, createdAt: schema.emailOutbox.createdAt, sentAt: schema.emailOutbox.sentAt })
+  return dbx.select({ id: schema.emailOutbox.id, kind: schema.emailOutbox.kind, to: schema.emailOutbox.toEmail, subject: schema.emailOutbox.subject, status: schema.emailOutbox.status, lastError: schema.emailOutbox.lastError, createdAt: schema.emailOutbox.createdAt, sentAt: schema.emailOutbox.sentAt, attempts: schema.emailOutbox.attempts, nextAttemptAt: schema.emailOutbox.nextAttemptAt })
     .from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, ctx.organizationId)).orderBy(desc(schema.emailOutbox.createdAt)).limit(30);
 }

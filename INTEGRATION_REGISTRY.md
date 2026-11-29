@@ -33,6 +33,7 @@ limites de débit, webhooks, coût éventuel, accès lecture seule possible, acc
 
 ## Cashpad — à vérifier
 Sources consultées le 27/11/2026 : page d'intégration Cashpad sur pennylane.com ; documentation Chift « connectors/pos/cashpad » (agrégateur tiers, payant, non évalué).
+Mise à jour le 29/11/2026 (docs.chift.eu/help/connectors/pos/cashpad, docs.chift.eu/connectors/pos/cashpad, help.zenchef.com « Cashpad ») : toujours aucune documentation d'API publique ni d'adresse d'API. Les identifiants (identifiant d'installation, serveur, jeton) s'obtiennent auprès du support Cashpad (support@cashpad.fr) ou du revendeur, pas dans le back-office. D'après Chift : seules les commandes clôturées et les clôtures de journée sont lisibles, par périodes de 3 jours au plus. Rien n'est branché tant que le restaurant n'a pas de caisse Cashpad.
 Questions à poser à Cashpad : existe-t-il une API partenaire ? conditions et coût ? format exact des exports de clôture et de tickets (CSV/Excel) ?
 Action immédiate possible sans API : fournir un export réel anonymisé pour créer un mappage dédié vers le format ALTAIR.
 

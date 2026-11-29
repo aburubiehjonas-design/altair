@@ -358,6 +358,13 @@
       "when": 1795953041559,
       "tag": "0050_require_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1795954164067,
+      "tag": "0051_mail_retry",
+      "breakpoints": true
     }
   ]
 }

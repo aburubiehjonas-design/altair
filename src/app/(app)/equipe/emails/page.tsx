@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getMailSettings, recentMails } from "@/lib/services/mail";
+import { canResend, getMailSettings, recentMails } from "@/lib/services/mail";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
-import { disconnectMailAction, saveMailAction, testMailAction } from "./actions";
+import { disconnectMailAction, retryMailAction, saveMailAction, testMailAction } from "./actions";
 
 export const metadata: Metadata = { title: "E-mails et signature" };
 
@@ -26,6 +26,8 @@ export default async function MailSettingsPage() {
   const m = await getMailSettings(s.ctx);
   const mails = canEdit ? await recentMails(s.ctx) : [];
   const st = STATUS[m.status] ?? STATUS.not_configured!;
+  const now = new Date();
+  const resendable = m.status === "connected" ? mails.filter((x) => canResend(x, now)).length : 0;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="E-mails et signature"
@@ -77,14 +79,25 @@ export default async function MailSettingsPage() {
 
       {canEdit && (
         <Card className="mt-6 p-0">
-          <div className="px-4 pt-4"><CardTitle>Derniers e-mails</CardTitle></div>
+          <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
+            <CardTitle hint="Après une erreur, ALTAIR réessaie tout seul : 5 essais en tout, espacés de 5 min, 15 min, 1 h puis 4 h.">Derniers e-mails</CardTitle>
+            {resendable > 1 && (
+              <ActionForm action={retryMailAction} submit={`Renvoyer les ${resendable} e-mails en échec`} pending="Envoi…" className="space-y-1" buttonClass="h-8 rounded-lg border border-border px-3 text-xs hover:border-accent" />
+            )}
+          </div>
           {mails.length ? (
             <ul className="divide-y divide-border">
               {mails.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
                   <span className="min-w-0"><span className="text-xs text-muted">{when(x.createdAt)} · {KIND[x.kind] ?? x.kind}</span><span className="block truncate">{x.to} · {x.subject}</span>
-                    {x.lastError && x.status !== "envoye" && <span className="block text-xs text-danger">{x.lastError}</span>}</span>
-                  <Badge tone={OUT[x.status]?.tone ?? "warning"}>{OUT[x.status]?.label ?? x.status}</Badge>
+                    {x.lastError && x.status !== "envoye" && <span className="block text-xs text-danger">{x.lastError}</span>}
+                    {x.status === "en_attente" && x.nextAttemptAt && <span className="block text-xs text-muted" data-next-attempt>Essai {x.attempts + 1} sur 5 vers {when(x.nextAttemptAt)}</span>}</span>
+                  <span className="flex items-center gap-2">
+                    {m.status === "connected" && canResend(x, now) && (
+                      <span data-mail-retry><ActionForm action={retryMailAction} submit="Renvoyer" pending="…" hidden={{ id: x.id }} className="space-y-1" buttonClass="h-7 rounded-lg border border-border px-2 text-xs hover:border-accent" /></span>
+                    )}
+                    <Badge tone={OUT[x.status]?.tone ?? "warning"}>{OUT[x.status]?.label ?? x.status}</Badge>
+                  </span>
                 </li>
               ))}
             </ul>
