@@ -29,7 +29,7 @@
 | K-025 | Moyenne | Le stock en continu ne déduit pas encore les ventes (consommation théorique par plat) : entre deux inventaires, il ne baisse qu'avec les pertes | Ventes par plat (import caisse) + fiches techniques, étape ultérieure |
 | K-027 | Info | Aucun envoi automatique des commandes : e-mail prérempli ou bon imprimable | Envoi réel seulement avec un fournisseur d'e-mail validé par le porteur |
 | K-028 | Résolu | Pastille « Nouveautés » mémorisée par compte depuis v0.70.0 | — |
-| K-029 | Info | Pas encore de photo jointe à une demande d'avoir | Module Documents (stockage de fichiers) |
+| ~~K-029~~ | Résolu 29/11 | Photos jointes aux demandes d'avoir (v0.72.0), 4 au maximum ; l'e-mail prérempli ne peut pas les joindre (à ajouter à la main ou via le document imprimable) | — |
 | K-030 | Info | Une demande d'avoir créée depuis une facture sans réception pour un produit manquant : le stock reste surévalué jusqu'à la saisie de l'avoir | Saisir l'avoir dès réception, ou déclarer une perte |
 | K-026 | Info | Un produit non compté lors du dernier inventaire est considéré à 0 | Compter tous les produits stockés lors de chaque inventaire |
 | K-031 | Info | Pas de mode hors ligne : sans réseau, la saisie reste sur l'appareil (inventaire) mais ne peut pas être enregistrée | Enregistrer dès le retour du réseau ; service worker à envisager |

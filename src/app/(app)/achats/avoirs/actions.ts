@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { CreditRequestError, closeCreditRequest, createCreditRequest, markCreditRequestSent, type CreditRequestInput } from "@/lib/services/credit-requests";
+import { CreditRequestError, addCreditPhoto, closeCreditRequest, removeCreditPhoto, createCreditRequest, markCreditRequestSent, type CreditRequestInput } from "@/lib/services/credit-requests";
 
 export type CreditState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -39,4 +39,20 @@ export async function closeCreditRequestAction(_p: CreditState, f: FormData): Pr
   try { await closeCreditRequest(s.ctx, str(f, "id"), outcome, str(f, "reason")); } catch (e) { return toError(e); }
   revalidatePath("/achats", "layout");
   return { status: "success", message: outcome === "refused" ? "Refus enregistré." : "Demande annulée." };
+}
+
+export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  const s = await requirePage("purchases.manage");
+  const id = str(f, "id");
+  const file = f.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
+  try { await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer())); } catch (e) { return toError(e); }
+  revalidatePath(`/achats/avoirs/${id}`);
+  return { status: "success", message: "Photo ajoutée à la demande." };
+}
+
+export async function removeCreditPhotoAction(f: FormData): Promise<void> {
+  const s = await requirePage("purchases.manage");
+  const { requestId } = await removeCreditPhoto(s.ctx, str(f, "photoId"));
+  revalidatePath(`/achats/avoirs/${requestId}`);
 }

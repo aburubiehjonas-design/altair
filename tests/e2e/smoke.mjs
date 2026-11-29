@@ -302,6 +302,18 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText(/Demande DA-\d{4}-\d{4} créée : 12,35 € HT/).waitFor();
   await p.click("button:has-text('Marquer comme envoyée')");
   await p.getByText("Envoyée", { exact: true }).first().waitFor();
+  // Photo du produit jointe à la demande, visible sur la fiche et sur le document imprimable.
+  const crPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
+  await p.setInputFiles("#cr-photo", { name: "tomates.png", mimeType: "image/png", buffer: crPng });
+  await p.getByRole("button", { name: "Joindre la photo" }).click();
+  await p.getByText("Photo ajoutée à la demande.").waitFor();
+  const crImg = p.locator("[data-credit-photos] img").first();
+  await crImg.waitFor();
+  const crSrc = await crImg.getAttribute("src");
+  const crRes = await p.request.get(BASE + crSrc);
+  assert.equal(crRes.status(), 200);
+  assert.match(crRes.headers()["content-type"] ?? "", /^image\//);
+  await shot(p, "16b-demande-avoir-photo");
   await p.click("text=Saisir l'avoir reçu");
   await p.getByText(/Avoir de la demande DA-/).waitFor();
   await p.fill("#i-num", `AV-E2E-${Date.now()}`);

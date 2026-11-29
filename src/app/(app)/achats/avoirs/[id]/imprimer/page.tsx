@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { creditReasonLabel, getCreditRequest } from "@/lib/services/credit-requests";
+import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/credit-requests";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../../commandes/order-forms";
 
@@ -15,6 +15,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
   const data = await getCreditRequest(s.ctx, id);
   if (!data) notFound();
   const { req: r, supplier, lines, order, invoice } = data;
+  const photos = await listCreditPhotos(s.ctx, id);
   return (
     <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-[13px] text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
@@ -52,6 +53,15 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
         <dt className="font-semibold">Total demandé HT</dt><dd className="text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>
       </dl>
       {r.comment && <p className="mt-6"><span className="font-medium">Commentaire :</span> {r.comment}</p>}
+      {photos.length > 0 && (
+        <section className="mt-6 break-inside-avoid">
+          <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-500">Photos ({photos.length})</p>
+          <div className="grid grid-cols-2 gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {photos.map((p, i) => <img key={p.id} src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1}`} className="max-h-72 w-full rounded border border-gray-300 object-contain" />)}
+          </div>
+        </section>
+      )}
       <p className="mt-8 text-[11px] text-gray-500">Merci de nous adresser l&apos;avoir correspondant en rappelant la référence {r.number}.</p>
     </div>
   );
