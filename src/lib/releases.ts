@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.79.0",
+    date: "2026-11-29",
+    title: "Studio : vos visuels Instagram et Facebook",
+    highlights: [
+      { text: "Nouveau module Studio : menu du jour, plat à la une avec photo, événement ou bel avis client mis en image en quelques secondes, aux couleurs de votre restaurant, sans service payant.", href: "/studio" },
+      { text: "Choisissez le format (Instagram carré, portrait, story ou publication Facebook), téléchargez l'image ou partagez-la directement depuis la tablette ; une légende avec hashtags est proposée et se copie en un geste." },
+      { text: "Charte graphique : vos couleurs, votre police, votre logo et votre compte Instagram s'appliquent à tous les visuels. Les plats de vos fiches techniques et vos avis 4-5 ★ se reprennent en un clic.", href: "/studio/charte" },
+    ],
+  },
+  {
     version: "0.78.0",
     date: "2026-11-29",
     title: "Ouvert à tous les restaurants",

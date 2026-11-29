@@ -25,3 +25,5 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 | expense_entries | Charges de gestion, suppression logique avec motif | début ≤ fin ; TTC = HT + TVA ; montants/période/catégorie **non modifiables** (trigger) |
 | integration_connections | État des connecteurs (aucun secret) | (org, fournisseur, établissement) unique |
 | audit_log | Journal | **UPDATE/DELETE interdits** (trigger) |
+| studio_brands | Charte graphique du Studio par établissement (couleurs, police, logo) | couleurs #rrggbb, police connue, logo JPEG/PNG/WebP |
+| studio_visuals | Visuels du Studio (modèle, format, contenu, légende, photo) | modèle et format connus ; photo JPEG/PNG/WebP |
