@@ -102,6 +102,17 @@
 - [ ] Relier les visuels aux brouillons du module Réseaux sociaux (la légende est déjà enregistrée)
 - [ ] Modèles supplémentaires (fermeture exceptionnelle, recrutement, carte complète) et vidéo courte
 
+## Résultat estimé fiable (v0.81)
+- [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)
+- [x] Double comptage charge / facture : charge suspecte exclue du résultat sans suppression, « certain » ou « probable », décision « Garder » / « Exclure » auditée (FIN-RESULT-002, `double-count.ts`, `setDoubleCountDecision`, migration 0062) (K-020)
+- [x] Marge brute et taux de marge brute en Figure (FIN-MARGIN-001), sur la page Résultat et le tableau de bord
+- [x] TVA collectée par taux, nombre de tickets, ticket moyen HT/TTC, répartition par mode de paiement (FIN-SALES-001, `sales-metrics.ts`, `getSalesMetrics`)
+- [x] Comparaison N-2 (`sameYearsBack`, ligne « N-2 » des cartes KPI du tableau de bord, FIN-COMPARE-002)
+- [x] `getOperatingResult` vérifie `requireEstablishment` pour chaque établissement demandé
+- [x] Heure, service, canal, serveur, remises, offerts : « Donnée manquante » avec le motif « format de ventes enrichi (v0.84) »
+- [ ] Format de ventes enrichi (v0.84) : heure, service, canal, serveur, remises, offerts, n° de ticket garanti (K-010, K-103, K-104)
+- [ ] Rapprocher la détection de double comptage ligne à ligne (article, quantité) plutôt qu'au total de catégorie
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
@@ -121,7 +132,7 @@
 - [ ] Configurer la boîte Gmail dans Équipe › E-mails et signature (porteur, mot de passe d'application à coller soi-même)
 - [ ] Faire relire les modèles de contrat, avertissement et période d'essai par l'expert-comptable (porteur)
 - [ ] Compléter les nouvelles mentions employeur : civilité du représentant, ville du RCS, n° de cotisant URSSAF (porteur)
-- [ ] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019)
+- [x] Intégrer la consommation réelle (inventaires) au résultat estimé (K-019, v0.81)
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
 - [ ] T-012 Copie des sauvegardes hors serveur (OVH Object Storage) et test de restauration planifié

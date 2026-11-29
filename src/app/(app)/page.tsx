@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getOperatingResult } from "@/lib/services/reporting";
+import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { RevenueChart } from "@/components/finance/revenue-chart";
@@ -11,9 +11,9 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { listAlerts, type AlertKind } from "@/lib/services/alerts";
 import { dashboardTiles } from "@/lib/services/dashboard";
 import { budgetVsActual } from "@/lib/services/budget";
-import { Money, formatEUR } from "@/lib/finance";
+import { COGS_METHOD_LABEL, Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { sameLastYear } from "@/lib/reports/period";
+import { sameLastYear, sameYearsBack } from "@/lib/reports/period";
 import { loadScope } from "./scope-data";
 import { gettingStarted } from "@/lib/services/getting-started";
 import { GettingStarted } from "@/components/onboarding/getting-started";
@@ -45,14 +45,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const [r, n1] = canFinance
-    ? await Promise.all([getOperatingResult(s.ctx, scope.establishmentIds, scope.period), getOperatingResult(s.ctx, scope.establishmentIds, sameLastYear(scope.period))])
-    : [null, null];
+  const canSales = hasPermission(s.ctx.role, "sales.view");
+  const [r, n1, n2] = canFinance
+    ? await Promise.all([getOperatingResult(s.ctx, scope.establishmentIds, scope.period), getOperatingResult(s.ctx, scope.establishmentIds, sameLastYear(scope.period)), getOperatingResult(s.ctx, scope.establishmentIds, sameYearsBack(scope.period, 2))])
+    : [null, null, null];
+  const [m, m1, m2] = canFinance && canSales
+    ? await Promise.all([scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)].map((p) => getSalesMetrics(s.ctx, scope.establishmentIds, p)))
+    : [null, null, null];
   const today = todayParis();
   const [alerts, tiles, budget] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
     canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null]);
   const budgetRevenue = budget?.lines.find((l) => l.key === "revenueHt");
   const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
+  // Lien « Détail » : même établissement et même période que le tableau de bord.
+  const resultQuery = new URLSearchParams({ ...(scope.selection === "all" ? {} : { e: scope.selection }), from: scope.period.from, to: scope.period.to }).toString();
+  // Comparaisons N-1 / N-2 : signaler un changement de méthode du coût des marchandises (FIN-RESULT-001).
+  const methodChanges = r ? ([["N-1", n1], ["N-2", n2]] as const).filter(([, x]) => x && x.cogsMethod.method !== r.cogsMethod.method)
+    .map(([n, x]) => `en ${n} (${COGS_METHOD_LABEL[x!.cogsMethod.method].toLowerCase()}) qu'en N (${COGS_METHOD_LABEL[r.cogsMethod.method].toLowerCase()})`) : [];
   const alertDanger = alerts.some((a) => a.severity === "danger");
   const alertSummary = ALERT_KIND_LABELS.map(([k, l]) => [alerts.filter((a) => a.kind === k).length, l] as const).filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(" · ");
   const scopeLabel = scope.selection === "all" ? `Groupe — ${scope.establishments.length} établissements` : scope.establishments.find((e) => e.id === scope.selection)?.name;
@@ -77,20 +86,32 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </Alert>
           )}
           <section aria-label="Activité" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <FigureCard figure={r.revenueTtc} previous={n1?.revenueTtc} />
-            <FigureCard figure={r.revenueHt} previous={n1?.revenueHt} />
-            <FigureCard figure={r.covers} previous={n1?.covers} />
-            <FigureCard figure={r.averageTicketTtc} previous={n1?.averageTicketTtc} />
+            <FigureCard figure={r.revenueTtc} previous={n1?.revenueTtc} previous2={n2?.revenueTtc} />
+            <FigureCard figure={r.revenueHt} previous={n1?.revenueHt} previous2={n2?.revenueHt} />
+            <FigureCard figure={r.covers} previous={n1?.covers} previous2={n2?.covers} />
+            <FigureCard figure={r.averageTicketTtc} previous={n1?.averageTicketTtc} previous2={n2?.averageTicketTtc} />
+            {m && <FigureCard figure={m.tickets} previous={m1?.tickets} previous2={m2?.tickets} />}
+            {m && <FigureCard figure={m.averageTicketTtc} previous={m1?.averageTicketTtc} previous2={m2?.averageTicketTtc} />}
           </section>
           <section aria-label="Rentabilité" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <FigureCard figure={r.operatingResult} previous={n1?.operatingResult} emphasis />
-            <FigureCard figure={r.operatingMargin} previous={n1?.operatingMargin} />
-            <FigureCard figure={r.chargesHt} previous={n1?.chargesHt} lowerIsBetter />
-            <FigureCard figure={r.primeCostRatio} previous={n1?.primeCostRatio} lowerIsBetter />
-            <FigureCard figure={r.foodCostRatio} previous={n1?.foodCostRatio} lowerIsBetter />
-            <FigureCard figure={r.beverageCostRatio} previous={n1?.beverageCostRatio} lowerIsBetter />
-            <FigureCard figure={r.laborCostRatio} previous={n1?.laborCostRatio} lowerIsBetter />
+            <FigureCard figure={r.operatingResult} previous={n1?.operatingResult} previous2={n2?.operatingResult} emphasis />
+            <FigureCard figure={r.operatingMargin} previous={n1?.operatingMargin} previous2={n2?.operatingMargin} />
+            <FigureCard figure={r.grossMargin} previous={n1?.grossMargin} previous2={n2?.grossMargin} />
+            <FigureCard figure={r.grossMarginRate} previous={n1?.grossMarginRate} previous2={n2?.grossMarginRate} />
+            <FigureCard figure={r.chargesHt} previous={n1?.chargesHt} previous2={n2?.chargesHt} lowerIsBetter />
+            <FigureCard figure={r.primeCostRatio} previous={n1?.primeCostRatio} previous2={n2?.primeCostRatio} lowerIsBetter />
+            <FigureCard figure={r.foodCostRatio} previous={n1?.foodCostRatio} previous2={n2?.foodCostRatio} lowerIsBetter />
+            <FigureCard figure={r.beverageCostRatio} previous={n1?.beverageCostRatio} previous2={n2?.beverageCostRatio} lowerIsBetter />
+            <FigureCard figure={r.laborCostRatio} previous={n1?.laborCostRatio} previous2={n2?.laborCostRatio} lowerIsBetter />
           </section>
+          <p className="text-[11px] text-muted" data-cogs-method={r.cogsMethod.method}>
+            Coût des marchandises : {r.cogsMethod.label}{r.excludedExpenses.length ? ` · ${r.excludedExpenses.length} charge(s) exclue(s) pour double comptage` : ""} · <Link href={`/finance/resultat?${resultQuery}`} className="text-accent hover:underline">Détail</Link>
+          </p>
+          {methodChanges.length > 0 && (
+            <p className="text-[11px] text-warning" data-cogs-method-change>
+              Comparaison à lire avec prudence : le coût des marchandises n&apos;est pas calculé de la même façon {methodChanges.join(" ; ")} (marge brute, ratios, charges et résultat).
+            </p>
+          )}
           <Card>
             <CardTitle hint={`Ventes présentes sur ${r.salesDaysCovered} jour(s) sur ${r.periodDays}`}>Chiffre d&apos;affaires HT par jour</CardTitle>
             <RevenueChart data={r.dailyRevenueHt} />

@@ -435,6 +435,13 @@
       "when": 1795979073146,
       "tag": "0061_onboarding_journey",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1795980039144,
+      "tag": "0062_resultat_fiable",
+      "breakpoints": true
     }
   ]
 }

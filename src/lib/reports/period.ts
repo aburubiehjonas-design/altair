@@ -26,10 +26,14 @@ export function previousPeriod(p: Period): Period {
   return { from: addDaysIso(p.from, -days), to: addDaysIso(p.from, -1) };
 }
 
-/** Même période un an plus tôt (N-1) : mois entier → même mois de l'année d'avant ; un 29 février devient le 28. */
-export function sameLastYear(p: Period): Period {
+/**
+ * Même période `years` ans plus tôt (FIN-COMPARE-002) : mois entier → même mois de l'année visée ;
+ * un 29 février devient le 28 quand l'année visée n'est pas bissextile.
+ */
+export function sameYearsBack(p: Period, years: number): Period {
+  if (!Number.isInteger(years) || years < 1) throw new Error("Nombre d'années invalide");
   const back = (s: string) => {
-    const y = Number(s.slice(0, 4)) - 1, md = s.slice(5);
+    const y = Number(s.slice(0, 4)) - years, md = s.slice(5);
     const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     return `${String(y).padStart(4, "0")}-${md === "02-29" && !leap ? "02-28" : md}`;
   };
@@ -37,6 +41,9 @@ export function sameLastYear(p: Period): Period {
   if (m.from === p.from && m.to === p.to) return monthOf(back(p.from));
   return { from: back(p.from), to: back(p.to) };
 }
+
+/** Même période un an plus tôt (N-1). */
+export const sameLastYear = (p: Period): Period => sameYearsBack(p, 1);
 
 export const PRESETS = [
   { code: "mois-dernier", label: "Mois dernier" }, { code: "mois", label: "Ce mois-ci" },

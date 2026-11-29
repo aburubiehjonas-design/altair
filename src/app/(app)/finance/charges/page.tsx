@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listExpenses } from "@/lib/services/expenses";
+import { doubleCountFlags, listExpenses } from "@/lib/services/expenses";
 import { EXPENSE_CATEGORIES, Money, formatEUR, isPurchaseLikeCategory, recurrenceLabel, type DataStatus } from "@/lib/finance";
-import { Alert, Card, CardTitle, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { ExpenseForm } from "./expense-form";
-import { deleteExpenseAction } from "./actions";
+import { deleteExpenseAction, doubleCountDecisionAction } from "./actions";
 
 export const metadata: Metadata = { title: "Charges" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -16,7 +16,7 @@ const day = (d: string) => d.split("-").reverse().join("/");
 export default async function ChargesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("expenses.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const rows = await listExpenses(s.ctx, scope.establishmentIds, scope.period);
+  const [rows, flags] = await Promise.all([listExpenses(s.ctx, scope.establishmentIds, scope.period), doubleCountFlags(s.ctx, scope.establishmentIds, scope.period)]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const canCreate = hasPermission(s.ctx.role, "expenses.create");
   const canDelete = hasPermission(s.ctx.role, "expenses.delete");
@@ -27,7 +27,7 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
         description="Saisie de gestion en attendant la synchronisation Pennylane. Ces charges alimentent le résultat opérationnel estimé ; elles ne constituent pas une écriture comptable."
         actions={<ScopeFilter action="/finance/charges" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
-      <div className="mb-4"><Alert tone="info" title="Achats alimentaires et boissons : saisissez les factures dans Achats">Elles sont déjà comptées dans le résultat estimé. Les saisir aussi ici les compterait deux fois.</Alert></div>
+      <div className="mb-4"><Alert tone="info" title="Achats alimentaires et boissons : saisissez les factures dans Achats">Elles sont déjà comptées dans le résultat estimé. Une charge de la même catégorie qui recoupe une facture de la période est exclue automatiquement du résultat estimé (elle reste enregistrée) tant que vous n&apos;avez pas confirmé qu&apos;il s&apos;agit d&apos;un autre achat.</Alert></div>
       <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">
         <Card>
           <CardTitle hint="TVA et TTC calculés par le moteur financier.">Nouvelle charge</CardTitle>
@@ -47,7 +47,25 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                       <td className="num whitespace-nowrap text-xs" data-recurrence={r.recurrence}>{r.recurrence === "none" ? (<>{day(r.periodStart)}<br />{day(r.periodEnd)}</>) : (
                         <>{recurrenceLabel(r.recurrence)}<br />dès le {day(r.periodStart)}<br />{r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}</>
                       )}</td>
-                      <td><p className="font-medium">{r.label}</p>{isPurchaseLikeCategory(r.category) && <p className="text-[11px] text-warning">Vérifiez qu&apos;elle n&apos;est pas aussi saisie dans Achats (double comptage).</p>}<p className="text-xs text-muted">{EXPENSE_CATEGORIES.find((c) => c.code === r.category)?.label}{r.supplier ? ` · ${r.supplier}` : ""}{scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}</p></td>
+                      <td><p className="font-medium">{r.label}</p>{(() => {
+                        const f = flags.get(r.id);
+                        if (!f) return isPurchaseLikeCategory(r.category) ? <p className="text-[11px] text-muted">Aucune facture d&apos;achat de la même catégorie sur la période de la charge : comptée dans le résultat estimé.</p> : null;
+                        return (
+                          <div className="mt-1 text-[11px]" data-double-count={f.excluded ? "excluded" : "kept"}>
+                            {f.excluded
+                              ? <Badge tone="warning">Exclue du résultat (double comptage {f.confidence === "certain" ? "certain" : "probable"})</Badge>
+                              : <Badge tone="info">Conservée{r.doubleCountDecidedAt ? ` (décision du ${new Date(r.doubleCountDecidedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })})` : ""}</Badge>}
+                            <p className="mt-1 text-muted">{f.reason}</p>
+                            {canCreate && (
+                              <form action={doubleCountDecisionAction} className="mt-1 flex gap-1">
+                                <input type="hidden" name="id" value={r.id} />
+                                {f.excluded && <button name="decision" value="keep" className={buttonClass("secondary", "sm")}>Garder</button>}
+                                {(!f.excluded || f.decision !== "exclude") && <button name="decision" value="exclude" className={buttonClass("ghost", "sm")}>{f.excluded ? "Confirmer l'exclusion" : "Exclure"}</button>}
+                              </form>
+                            )}
+                          </div>
+                        );
+                      })()}<p className="text-xs text-muted">{EXPENSE_CATEGORIES.find((c) => c.code === r.category)?.label}{r.supplier ? ` · ${r.supplier}` : ""}{scope.selection === "all" ? ` · ${estName.get(r.establishmentId)}` : ""}</p></td>
                       <td className="num text-right">{formatEUR(Money.of(r.amountHt))}</td>
                       <td className="num text-right text-muted">{formatEUR(Money.of(r.amountTtc))}</td>
                       <td><StatusBadge status={r.dataStatus as DataStatus} /></td>

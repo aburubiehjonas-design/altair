@@ -89,3 +89,27 @@ describe("Résultat opérationnel estimé", () => {
     expect(r.revenueHt.isDemo).toBe(true);
   });
 });
+
+describe("Coût des marchandises et marge brute sans inventaire (FIN-PURCH-001, FIN-MARGIN-001)", () => {
+  const base = { period, now, isDemo: false, lastSyncAt: null, sales: [sale("2026-11-02", "1000.00", "1100.00", 40)] };
+  it("sans détail de méthode : champs existants inchangés, coût des marchandises = food + beverage", () => {
+    const r = computeOperatingResult({ ...base, expenses: [exp("food", "2026-11-01", "2026-11-30", "300.00"), exp("beverage", "2026-11-01", "2026-11-30", "100.00"), exp("rent", "2026-11-01", "2026-11-30", "200.00")] });
+    expect(r.chargesHt.value).toBe("600.00");
+    expect(r.foodCostRatio.formula).toBe("Food cost = charges HT proratisées « food » ÷ CA HT × 100");
+    expect(r.costOfGoods).toMatchObject({ value: "400.00", status: "estimated", unit: "EUR" });
+    expect(r.grossMargin).toMatchObject({ value: "600.00", status: "estimated" });
+    expect(r.grossMarginRate).toMatchObject({ value: "60.00", unit: "percent" });
+    expect(r.cogsMethod.method).toBe("purchases");
+    expect(r.excludedExpenses).toEqual([]);
+  });
+  it("une seule catégorie : marge calculée, fiabilité faible, avertissement « boissons manquantes »", () => {
+    const r = computeOperatingResult({ ...base, expenses: [exp("food", "2026-11-01", "2026-11-30", "300.00")] });
+    expect(r.grossMargin).toMatchObject({ value: "700.00", reliability: "low" });
+    expect(r.grossMargin.warnings[0]).toMatch(/Boissons manquantes : marge surestimée/);
+  });
+  it("aucune des deux : Donnée manquante", () => {
+    const r = computeOperatingResult({ ...base, expenses: [exp("rent", "2026-11-01", "2026-11-30", "300.00")] });
+    expect(r.grossMargin).toMatchObject({ value: null, status: "missing", reliability: "none" });
+    expect(r.costOfGoods.value).toBeNull();
+  });
+});

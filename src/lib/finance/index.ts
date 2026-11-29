@@ -12,3 +12,6 @@ export * from "./recipe-graph";
 export * from "./valuation";
 export * from "./compare";
 export * from "./recurrence";
+export * from "./cost-of-goods";
+export * from "./double-count";
+export * from "./sales-metrics";

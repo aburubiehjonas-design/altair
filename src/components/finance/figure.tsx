@@ -32,21 +32,25 @@ export function formatFigure(f: Figure): string {
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "jamais");
 const fmtDay = (d: string) => d.split("-").reverse().join("/");
 
-/** Carte KPI traçable : valeur + statut + panneau « D'où vient ce chiffre ? ». */
-/** Ligne « N-1 » : la même période un an avant, avec l'évolution ; « Donnée manquante » si l'an dernier n'est pas connu. */
-function LastYear({ figure, previous, lowerIsBetter }: { figure: Figure; previous: Figure; lowerIsBetter: boolean }) {
+/** Ligne « N-1 » ou « N-2 » : la même période un ou deux ans avant, avec l'évolution ; « Donnée manquante » si elle n'est pas connue. */
+function Compare({ label, figure, previous, lowerIsBetter }: { label: "N-1" | "N-2"; figure: Figure; previous: Figure; lowerIsBetter: boolean }) {
   const c = figureChange(figure, previous);
   const good = lowerIsBetter ? "down" : "up";
+  const attrs = label === "N-1" ? { "data-last-year": "" } : { "data-year-minus-2": "" };
   return (
-    <p className="mt-1 text-[11px] text-muted" data-last-year title={`Même période un an avant : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
-      N-1 : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
+    <p className="mt-1 text-[11px] text-muted" {...attrs} title={`Même période ${label === "N-1" ? "un an" : "deux ans"} avant : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
+      {label} : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
       {c.text && <span className={cn("num ml-1 font-medium", c.direction === good ? "text-success" : c.direction && c.direction !== "flat" ? "text-danger" : "")}>({c.text})</span>}
     </p>
   );
 }
 
-/** `previous` : même période un an avant ; `lowerIsBetter` pour une charge ou un ratio de coût (une baisse s'affiche en vert). */
-export function FigureCard({ figure, emphasis = false, previous, lowerIsBetter = false }: { figure: Figure; emphasis?: boolean; previous?: Figure; lowerIsBetter?: boolean }) {
+/** Carte KPI traçable : valeur + statut + panneau « D'où vient ce chiffre ? ». */
+/**
+ * `previous` : même période un an avant (N-1) ; `previous2` : deux ans avant (N-2, FIN-COMPARE-002) ;
+ * `lowerIsBetter` pour une charge ou un ratio de coût (une baisse s'affiche en vert).
+ */
+export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false }: { figure: Figure; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean }) {
   const negative = figure.value?.startsWith("-");
   return (
     <article className={cn("fade-in flex flex-col rounded-[var(--radius-card)] border bg-surface p-4", emphasis ? "border-accent/40 shadow-[0_0_40px_-20px_var(--accent)]" : "border-border")} data-figure={figure.key}>
@@ -57,7 +61,8 @@ export function FigureCard({ figure, emphasis = false, previous, lowerIsBetter =
       <p className={cn("num mt-2 text-2xl font-semibold tracking-tight", figure.value === null ? "text-muted" : negative ? "text-danger" : "text-fg")} data-value>
         {formatFigure(figure)}
       </p>
-      {previous && <LastYear figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} />}
+      {previous && <Compare label="N-1" figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} />}
+      {previous2 && <Compare label="N-2" figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} />}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <StatusBadge status={figure.status} />
         <span className="text-[11px] text-muted">Fiabilité {RELIABILITY_LABEL[figure.reliability]}</span>

@@ -2,6 +2,8 @@ import { D } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay, prorataFactor } from "./period";
+import type { CogsByEstablishment, CogsMethod } from "./cost-of-goods";
+import type { DoubleCountFlag } from "./double-count";
 
 /** Catégories de charges (plan analytique simplifié, configurable plus tard). */
 export const EXPENSE_CATEGORIES = [
@@ -37,8 +39,12 @@ export interface SaleInput {
 
 export interface ExpenseInput {
   id: string;
-  /** Origine : charge saisie (défaut) ou facture d'achat (montant HT signé, avoir négatif). */
-  source?: "expense" | "purchase";
+  /**
+   * Origine : charge saisie (défaut), facture d'achat (montant HT signé, avoir négatif) ou consommation calculée
+   * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »).
+   */
+  source?: "expense" | "purchase" | "consumption";
+  establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
   periodEnd: string;
@@ -54,6 +60,21 @@ export interface OperatingResultInput {
   isDemo: boolean;
   /** Horodatage injecté pour garantir la reproductibilité (tests). */
   now?: string;
+  /** Méthode du coût des marchandises par établissement (FIN-RESULT-001). Absent : achats à la date de facture. */
+  cogs?: readonly CogsByEstablishment[];
+  /** Charges signalées pour double comptage (FIN-RESULT-002) ; les exclues ne figurent déjà plus dans `expenses`. */
+  doubleCount?: readonly DoubleCountFlag[];
+  /** Méthode de valorisation des inventaires (libellé), citée dans les sources. */
+  valuationLabel?: string;
+}
+
+export interface ExcludedExpense {
+  id: string;
+  category: ExpenseCategory;
+  amountHt: string;
+  confidence: "certain" | "probable";
+  reason: string;
+  invoiceIds: string[];
 }
 
 export interface OperatingResult {
@@ -73,7 +94,22 @@ export interface OperatingResult {
   salesDaysCovered: number;
   periodDays: number;
   missingCategories: ExpenseCategory[];
+  /** Coût des marchandises (food + beverage) après prorata (FIN-RESULT-001 ou FIN-PURCH-001). */
+  costOfGoods: Figure;
+  /** Marge brute = CA HT − coût des marchandises (FIN-MARGIN-001). */
+  grossMargin: Figure;
+  grossMarginRate: Figure;
+  cogsMethod: { method: CogsMethod | "mixed"; label: string; detail: CogsByEstablishment[] };
+  /** Charges exclues pour double comptage, toujours conservées en base (FIN-RESULT-002). */
+  excludedExpenses: ExcludedExpense[];
 }
+
+export const COGS_METHOD_LABEL: Record<CogsMethod | "mixed", string> = {
+  stock_variation: "Consommation entre deux inventaires (stock initial + achats − stock final)",
+  stock_variation_prorata: "Consommation entre inventaires (stock initial + achats − stock final), proratisée aux jours de la période",
+  purchases: "Achats à la date de facture (pas d'inventaires encadrant la période)",
+  mixed: "Méthode différente selon l'établissement (voir le détail)",
+};
 
 function pct(num: Money, den: Money): string | null {
   if (den.isZero()) return null;
@@ -138,11 +174,23 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     isDemo,
   };
   const salesSources = ["Ventes importées (CSV) — module ALTAIR Ventes"];
-  const expenseSources = ["Charges saisies — module ALTAIR Finance", ...(usedExpenses.some((e) => e.source === "purchase") ? ["Factures et avoirs d'achat — module ALTAIR Achats"] : [])];
+  const cogsDetail = input.cogs ?? [];
+  const usesStock = usedExpenses.some((e) => e.source === "consumption");
+  const expenseSources = [
+    "Charges saisies — module ALTAIR Finance",
+    ...(usedExpenses.some((e) => e.source === "purchase") || usesStock ? ["Factures et avoirs d'achat — module ALTAIR Achats"] : []),
+    ...(usesStock ? [`Inventaires validés — module ALTAIR Stocks${input.valuationLabel ? ` (valorisation : ${input.valuationLabel})` : ""}`] : []),
+  ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
-  const evidenceExp = [...new Set(usedExpenses.map((e) => `${e.source === "purchase" ? "achat" : "charge"}:${e.id}`))];
+  const evidenceOf = (e: ExpenseInput) => {
+    if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
+    const [, a, b] = e.id.split(":");
+    return [`inventaire:${a}`, `inventaire:${b}`];
+  };
+  const evidenceExp = [...new Set(usedExpenses.flatMap(evidenceOf))];
   const ratioStatus: DataStatus = !s.length ? "missing" : "estimated";
 
+  const isCogs = (code: ExpenseCategory | "prime") => code === "food" || code === "beverage";
   const mkRatio = (key: string, label: string, code: ExpenseCategory | "prime", value: Money): Figure => ({
     ...base,
     key,
@@ -150,15 +198,60 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     value: s.length && (code === "prime" || byCat.has(code)) ? pct(value, revenueHt) : null,
     unit: "percent",
     status: s.length && (code === "prime" || byCat.has(code)) ? ratioStatus : "missing",
-    reliability: code !== "prime" && !byCat.has(code) ? "none" : reliability,
-    formula: `${label} = charges HT proratisées « ${code} » ÷ CA HT × 100`,
+    reliability: code !== "prime" && !byCat.has(code) ? "none" : cogsDetail.length && (isCogs(code) || code === "prime") ? capRel(reliability) : reliability,
+    formula: cogsDetail.length && isCogs(code)
+      ? `${label} = ${catMethod(code as ExpenseCategory)} « ${code} », proratisée, ÷ CA HT × 100`
+      : `${label} = charges HT proratisées « ${code} » ÷ CA HT × 100`,
     sources: [...salesSources, ...expenseSources],
     validation: "not_validated",
     evidence: [...evidenceSales, ...evidenceExp],
-    warnings: code !== "prime" && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période."] : [],
+    warnings: code !== "prime" && !byCat.has(code) ? ["Aucune charge saisie pour cette catégorie sur la période."]
+      : cogsDetail.length && isCogs(code) ? cogsWarnings.filter((w) => !COGS_OTHER[code as string]?.test(w)) : [],
   });
 
   const primeCost = cat("food").add(cat("beverage")).add(cat("payroll"));
+
+  // Méthode du coût des marchandises (FIN-RESULT-001)
+  const methods = [...new Set(cogsDetail.map((d) => d.method))];
+  const method: CogsMethod | "mixed" = methods.length === 0 ? "purchases" : methods.length === 1 ? methods[0]! : "mixed";
+  const methodLabel = cogsDetail.length === 1 ? cogsDetail[0]!.reason : COGS_METHOD_LABEL[method];
+  const stockFor = (c: ExpenseCategory) => cogsDetail.filter((d) => d.method !== "purchases" && !d.fallbackCategories.some((f) => f.category === c));
+  const catMethod = (c: ExpenseCategory) => {
+    const n = stockFor(c).length;
+    return n === 0 ? "achats à la date de facture" : n === cogsDetail.length ? "consommation (stock initial + achats − stock final)" : "consommation ou achats selon l'établissement";
+  };
+  const cogsWarnings = [
+    ...cogsDetail.filter((d) => d.method === "purchases").map((d) => d.reason),
+    ...cogsDetail.flatMap((d) => d.fallbackCategories.map((f) => `${f.reason}.`)),
+    ...cogsDetail.flatMap((d) => d.warnings),
+  ];
+  const cogsReliability: Reliability = cogsDetail.length ? cogsDetail.map((d) => d.reliability).reduce((a, b) => (RANK[b] < RANK[a] ? b : a)) : reliability;
+  const capRel = (r: Reliability) => (RANK[cogsReliability] < RANK[r] ? cogsReliability : r);
+
+  // Double comptage (FIN-RESULT-002)
+  const flags = input.doubleCount ?? [];
+  const excluded = flags.filter((f) => f.excluded);
+  const excludedAmount = Money.sum(excluded.map((f) => Money.of(f.amountHt)));
+  const excludedWarning = excluded.length
+    ? [`${excluded.length} charge(s) exclue(s) pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`]
+    : [];
+  warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning);
+
+  // Marge brute (FIN-MARGIN-001)
+  const hasFood = byCat.has("food"), hasBev = byCat.has("beverage");
+  const cogs = cat("food").add(cat("beverage"));
+  const anyCogs = hasFood || hasBev;
+  const cogsStatuses = usedExpenses.filter((e) => e.category === "food" || e.category === "beverage").map((e) => e.status);
+  const oneMissing = anyCogs && !(hasFood && hasBev) ? [hasFood ? "Boissons manquantes : marge surestimée." : "Achats alimentaires manquants : marge surestimée."] : [];
+  const marginOk = s.length > 0 && anyCogs;
+  const marginRel: Reliability = !marginOk ? "none" : oneMissing.length ? "low" : capRel(salesDaysCovered < periodDays ? "medium" : "high");
+  const grossMargin = revenueHt.sub(cogs);
+  const cogsFormula = method === "purchases" ? "achats nets à la date de facture (factures − avoirs)" : method === "mixed" ? "consommation ou achats selon l'établissement" : "consommation = stock initial + achats nets − stock final";
+  // Le résultat contient le coût des marchandises : sa fiabilité ne peut pas dépasser celle de ce coût (consommation négative,
+  // repli sur les achats…), et sa formule indique la méthode utilisée (FIN-RESULT-001).
+  const resultRel: Reliability = cogsDetail.length && anyCogs ? capRel(reliability) : reliability;
+  const cogsNote = cogsDetail.length && anyCogs ? ` (dont achats alimentaires et boissons : ${cogsFormula})` : "";
+  const cogsEvidence = [...new Set(usedExpenses.filter((e) => e.category === "food" || e.category === "beverage").flatMap(evidenceOf))];
 
   return {
     revenueHt: {
@@ -186,17 +279,17 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     chargesHt: {
       ...base, key: "charges_ht", label: "Charges d'exploitation HT", value: usedExpenses.length ? chargesHt.toFixed() : null, unit: "EUR",
       status: expenseStatus, reliability: missingCategories.length ? "low" : "medium",
-      formula: "Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge)", sources: expenseSources, validation: "not_validated", evidence: evidenceExp,
-      warnings: missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : [],
+      formula: `Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge)${cogsNote}`, sources: expenseSources, validation: "not_validated", evidence: evidenceExp,
+      warnings: [...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []), ...cogsWarnings, ...excludedWarning],
     },
     operatingResult: {
       ...base, key: "operating_result", label: "Résultat opérationnel estimé", value: s.length ? result.toFixed() : null, unit: "EUR",
-      status: s.length ? "estimated" : "missing", reliability, formula: "CA HT − charges d'exploitation HT proratisées",
+      status: s.length ? "estimated" : "missing", reliability: resultRel, formula: `CA HT − charges d'exploitation HT proratisées${cogsNote}`,
       sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [...evidenceSales, ...evidenceExp], warnings,
     },
     operatingMargin: {
       ...base, key: "operating_margin", label: "Marge opérationnelle estimée", value: s.length ? pct(result, revenueHt) : null, unit: "percent",
-      status: s.length ? "estimated" : "missing", reliability, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
+      status: s.length ? "estimated" : "missing", reliability: resultRel, formula: "Résultat opérationnel estimé ÷ CA HT × 100",
       sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [], warnings: [],
     },
     foodCostRatio: mkRatio("food_cost", "Food cost", "food", cat("food")),
@@ -213,5 +306,32 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     salesDaysCovered,
     periodDays,
     missingCategories,
+    costOfGoods: {
+      ...base, key: "cost_of_goods", label: "Coût des marchandises", value: anyCogs ? cogs.toFixed() : null, unit: "EUR",
+      status: anyCogs ? (cogsStatuses.length ? weakestStatus(["estimated", ...cogsStatuses]) : "estimated") : "missing",
+      reliability: !anyCogs ? "none" : oneMissing.length ? "low" : capRel("high"),
+      formula: `Achats alimentaires + boissons : ${cogsFormula}, proratisé aux jours de la période`,
+      sources: expenseSources, validation: "not_validated", evidence: cogsEvidence,
+      warnings: anyCogs ? [...oneMissing, ...cogsWarnings, ...excludedWarning] : ["Aucun achat alimentaire ni boisson sur la période (ni facture, ni inventaire, ni charge)."],
+    },
+    grossMargin: {
+      ...base, key: "gross_margin", label: "Marge brute estimée", value: marginOk ? grossMargin.toFixed() : null, unit: "EUR",
+      status: marginOk ? "estimated" : "missing", reliability: marginRel,
+      formula: `CA HT − coût des marchandises (${cogsFormula})`,
+      sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [...evidenceSales, ...cogsEvidence],
+      warnings: !s.length ? ["Aucune vente importée sur la période."] : !anyCogs ? ["Coût des marchandises : Donnée manquante."] : [...oneMissing, ...cogsWarnings, "Estimation de gestion : ne remplace pas la marge comptable établie dans Pennylane."],
+    },
+    grossMarginRate: {
+      ...base, key: "gross_margin_rate", label: "Taux de marge brute estimé", value: marginOk ? pct(grossMargin, revenueHt) : null, unit: "percent",
+      status: marginOk && !revenueHt.isZero() ? "estimated" : "missing", reliability: marginOk && !revenueHt.isZero() ? marginRel : "none",
+      formula: "Marge brute estimée ÷ CA HT × 100, arrondie à 0,01",
+      sources: [...salesSources, ...expenseSources], validation: "not_validated", evidence: [], warnings: oneMissing,
+    },
+    cogsMethod: { method, label: methodLabel, detail: cogsDetail.map((d) => ({ ...d })) },
+    excludedExpenses: excluded.map((f) => ({ id: f.expenseId, category: f.category, amountHt: Money.of(f.amountHt).toFixed(), confidence: f.confidence, reason: f.reason, invoiceIds: f.invoiceIds })),
   };
 }
+
+const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
+/** Avertissements propres à l'autre catégorie, retirés du ratio d'une catégorie. */
+const COGS_OTHER: Record<string, RegExp> = { food: /^Boissons|\(Boissons,/, beverage: /^Achats alimentaires|\(Achats alimentaires,/ };

@@ -212,6 +212,10 @@ export const expenseEntries = pgTable("expense_entries", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   deletedBy: uuid("deleted_by").references(() => users.id),
   deletionReason: text("deletion_reason"),
+  /** Double comptage avec les factures d'achat (FIN-RESULT-002) : null = pas de décision (exclue du résultat si suspecte), keep = conservée, exclude = exclusion confirmée. */
+  doubleCountDecision: text("double_count_decision"),
+  doubleCountDecidedBy: uuid("double_count_decided_by").references(() => users.id),
+  doubleCountDecidedAt: timestamp("double_count_decided_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
   index("expenses_period_idx").on(t.organizationId, t.establishmentId, t.periodStart, t.periodEnd),
@@ -219,6 +223,7 @@ export const expenseEntries = pgTable("expense_entries", {
   check("expenses_recurrence_ck", sql`${t.recurrence} IN ('none', 'monthly', 'quarterly', 'yearly')`),
   check("expenses_recurrence_until_ck", sql`${t.recurrenceUntil} IS NULL OR (${t.recurrence} <> 'none' AND ${t.recurrenceUntil} >= ${t.periodStart})`),
   check("expenses_ttc_consistency_ck", sql`${t.amountTtc} = ${t.amountHt} + ${t.vatAmount}`),
+  check("expense_double_count_ck", sql`${t.doubleCountDecision} IS NULL OR ${t.doubleCountDecision} IN ('keep', 'exclude')`),
 ]);
 
 export const integrationConnections = pgTable("integration_connections", {
