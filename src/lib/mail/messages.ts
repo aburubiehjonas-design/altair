@@ -18,6 +18,13 @@ export function memberInvitationMail(o: { name: string; organization: string; ro
   };
 }
 
+export function passwordResetMail(o: { name: string; link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: "ALTAIR : choisir un nouveau mot de passe",
+    text: `Bonjour ${o.name},\n\nUne demande de nouveau mot de passe a été faite pour votre compte ALTAIR.\n\nChoisissez-le avec ce lien personnel (valable jusqu'au ${frDateTime(o.expiresAt)}, utilisable une fois) :\n${o.link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste valable.${sign(o.sender)}`,
+  };
+}
+
 export interface PlanningLine { date: string; text: string }
 export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string }) {
   const days = o.lines.length ? o.lines.map((l) => `- ${frDate(l.date)} : ${l.text}`).join("\n") : "- Aucun shift cette semaine.";

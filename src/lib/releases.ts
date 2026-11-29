@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.57.0",
+    date: "2026-11-29",
+    title: "Mot de passe oublié",
+    highlights: [
+      { text: "Sur la page de connexion, « Mot de passe oublié ? » envoie un lien pour choisir un nouveau mot de passe. Vous pouvez aussi donner ce lien à un membre depuis Administration › Membres.", href: "/administration" },
+    ],
+  },
+  {
     version: "0.56.0",
     date: "2026-11-29",
     title: "Inviter votre gérant ou votre comptable",

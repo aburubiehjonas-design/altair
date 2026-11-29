@@ -1,0 +1,2 @@
+ALTER TABLE "account_invites" ADD COLUMN "purpose" text DEFAULT 'invite' NOT NULL;--> statement-breakpoint
+ALTER TABLE "account_invites" ADD CONSTRAINT "account_invites_purpose_ck" CHECK ("account_invites"."purpose" IN ('invite', 'reset'));

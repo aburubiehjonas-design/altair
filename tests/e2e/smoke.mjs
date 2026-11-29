@@ -49,6 +49,13 @@ await step("redirection vers /login sans session", async () => {
 await step("mot de passe erroné refusé avec message", async () => {
   const { ctx, page } = await loginAs("demo.direction@altair.local", "mauvais-mot-de-passe-1");
   await page.getByText("E-mail ou mot de passe incorrect.").waitFor();
+  await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
+  await page.waitForURL(BASE + "/mot-de-passe-oublie");
+  await page.locator("#email").fill("personne@exemple.invalid");
+  await page.getByRole("button", { name: "Recevoir le lien" }).click();
+  await page.locator("[data-forgot-done]").waitFor();
+  await page.goto(BASE + "/reinitialiser#jeton=jeton-invalide");
+  await page.getByText("Ce lien n'est plus valable").waitFor();
   await ctx.close();
 });
 

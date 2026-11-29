@@ -1,0 +1,23 @@
+"use server";
+import { redirect } from "next/navigation";
+import { requestMeta } from "@/lib/auth/session";
+import { ResetError, completePasswordReset, resetInfo } from "@/lib/services/password-reset";
+
+export type ResetState = { error: string | null };
+
+export async function resetInfoAction(token: string) {
+  if (!token || token.length > 256) return null;
+  return resetInfo(token);
+}
+
+export async function resetAction(_p: ResetState, f: FormData): Promise<ResetState> {
+  const token = String(f.get("token") ?? ""), password = String(f.get("password") ?? ""), confirm = String(f.get("confirm") ?? "");
+  if (!token || token.length > 256) return { error: "Lien invalide." };
+  if (password !== confirm) return { error: "Les mots de passe ne correspondent pas." };
+  try { await completePasswordReset(token, password, await requestMeta()); } catch (e) {
+    if (e instanceof ResetError) return { error: e.message };
+    console.error("[réinitialisation]", e);
+    return { error: "Erreur technique : réessayez dans un instant." };
+  }
+  redirect("/login?nouveau=1");
+}

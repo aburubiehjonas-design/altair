@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.57.0] — 29/11/2026 — Mot de passe oublié
+### Ajouté
+- **« Mot de passe oublié ? »** sur la page de connexion (`/mot-de-passe-oublie`) : lien personnel valable 1 heure, à usage unique, envoyé par la boîte Gmail de l'organisation. Même réponse que l'adresse existe ou non, limitation par adresse IP et 3 demandes par heure et par compte ; une nouvelle demande annule le lien précédent.
+- Page `/reinitialiser` : nouveau mot de passe (mêmes règles), toutes les sessions fermées, verrouillage levé ; on se reconnecte ensuite (double authentification comprise), sans connexion automatique.
+- **Lien de nouveau mot de passe** donné par la direction dans Administration › Membres (24 heures), pour un membre déjà connecté quand l'e-mail n'est pas configuré.
+- Migration `0044_password_reset` : `account_invites.purpose` (`invite` ou `reset`) ; un lien d'invitation ne sert pas à réinitialiser, et inversement.
+- Journal d'audit : `auth.reset_request`, `auth.password_reset`, `member.reset_link`.
+### Documentation
+- K-006 résolu (invitations v0.56.0, rôles et mot de passe oublié).
+### Tests
+- Intégration (sans boîte d'envoi, compte inconnu, lien unique, sessions fermées, limite horaire, lien de la direction, garde-fous) et e2e (parcours « mot de passe oublié », lien invalide).
+
 ## [0.56.0] — 29/11/2026 — Inviter les membres de la direction
 ### Ajouté
 - **Membres** dans `/administration` (droit `members.manage`, propriétaire et administrateur) : inviter un gérant, directeur, comptable, chef, lecteur… avec son rôle et ses établissements (tous ou une sélection). Lien personnel de 7 jours à usage unique vers `/bienvenue` (envoyé par e-mail si la boîte Gmail est configurée, sinon à transmettre), nouveau lien si besoin, modification du rôle et du périmètre (sessions fermées pour appliquer les nouveaux droits), retrait de l'accès (historique conservé).

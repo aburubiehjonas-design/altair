@@ -1,0 +1,17 @@
+"use server";
+import { requestMeta } from "@/lib/auth/session";
+import { requestPasswordReset } from "@/lib/services/password-reset";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+
+export type ForgotState = { done: boolean; error: string | null };
+
+/** Même réponse que le compte existe ou non : on ne révèle jamais si une adresse est inscrite. */
+export async function forgotAction(_p: ForgotState, f: FormData): Promise<ForgotState> {
+  const email = String(f.get("email") ?? "").trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { done: false, error: "Adresse e-mail invalide." };
+  try {
+    const r = await requestPasswordReset(email, await requestMeta());
+    if (r.sent && r.organizationId) deliverAfterResponse(r.organizationId);
+  } catch (e) { console.error("[mot de passe oublié]", e); }
+  return { done: true, error: null };
+}
