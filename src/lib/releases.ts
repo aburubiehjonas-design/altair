@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.46.0",
+    date: "2026-11-29",
+    title: "Ce dont parlent vos clients",
+    highlights: [
+      { text: "La page Réputation montre les sujets qui reviennent dans vos avis (service, attente, plats, prix…) et lesquels sont le plus critiqués. Un clic affiche les avis concernés.", href: "/reputation" },
+      { text: "La réponse préparée à un avis négatif reprend les points soulevés par le client." },
+    ],
+  },
+  {
     version: "0.45.0",
     date: "2026-11-29",
     title: "Exports en fichier Excel",

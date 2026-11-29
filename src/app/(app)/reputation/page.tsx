@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REVIEW_SOURCES, sentimentOf, sourceLabel } from "@/lib/reputation/rules";
+import { REVIEW_SOURCES, isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
 import { REVIEW_FILTERS, listReviews } from "@/lib/services/reputation";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -23,11 +23,12 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const today = todayParis();
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
   const manage = hasPermission(s.ctx.role, "reviews.manage");
-  const { rows, stats } = await listReviews(s.ctx, { selection: scope.selection, filter }, today);
+  const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
+  const { rows, stats, themes } = await listReviews(s.ctx, { selection: scope.selection, filter, theme }, today);
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
-  const link = (f: string) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}) })}`;
+  const link = (f: string, t?: string) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
@@ -43,8 +44,9 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
           <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-            {REVIEW_FILTERS.map((f) => <Link key={f} href={link(f)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
+            {REVIEW_FILTERS.map((f) => <Link key={f} href={link(f, theme)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
           </nav>
+          {theme && <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge><Link href={link(filter)} className="text-accent underline">Retirer ce thème</Link></p>}
           {rows.length === 0 ? (
             <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
               Ajoutez les avis reçus, ou importez-les en une fois depuis un fichier (date, note, auteur, texte). Les réponses se préparent ici puis se copient sur la plateforme.
@@ -57,6 +59,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                     <span className="text-xs text-muted">{sourceLabel(r.source)} · {frDay(r.reviewedOn)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""}</span>
                     <span className="ml-auto">{r.repliedAt ? <Badge tone="success">Répondu</Badge> : <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>}</span></span>
                   {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
+                  {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">{themeLabel(t)}</span>)}</span>}
                 </Link></li>
               ))}</ul>
             </Card>
@@ -71,6 +74,20 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                 <span className="num w-8 text-right">{d.count}</span></li>
             ))}</ul>
             {stats.bySource.length > 0 && <p className="mt-3 text-xs text-muted">{stats.bySource.map((b) => `${b.label} : ${fr1(b.average)} (${b.count})`).join(" · ")}</p>}
+          </Card>
+          <Card data-themes>
+            <CardTitle hint="Repérés par mots-clés dans le texte des avis des 12 derniers mois : indicatif, à vérifier en lisant les avis.">Ce dont parlent vos clients</CardTitle>
+            {themes.themes.length === 0 ? <p className="text-sm text-muted">{themes.analysed ? "Aucun thème reconnu dans le texte des avis." : "Donnée manquante : aucun avis avec texte sur 12 mois."}</p> : (
+              <ul className="space-y-2">{themes.themes.map((t) => (
+                <li key={t.code}><Link href={link("tous", t.code)} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-surface-2" data-theme={t.code} aria-current={theme === t.code ? "page" : undefined}>
+                  <span className="min-w-0 flex-1">{t.label}</span>
+                  <span className="num text-xs text-muted">{t.count} avis</span>
+                  {t.negative > 0 && <Badge tone="danger">{t.negative} négatif{t.negative > 1 ? "s" : ""}</Badge>}
+                  {t.positive > 0 && <Badge tone="success">{t.positive} positif{t.positive > 1 ? "s" : ""}</Badge>}
+                </Link></li>
+              ))}</ul>
+            )}
+            {themes.analysed > 0 && <p className="mt-2 text-xs text-muted">{themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut.</p>}
           </Card>
           {manage && est && (
             <>

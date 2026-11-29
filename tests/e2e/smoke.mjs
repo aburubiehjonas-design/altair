@@ -1312,9 +1312,15 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await shot(p, "57-reputation");
+  // Thèmes : l'avis e2e (attente, 1 ★) et celui de Nadia (service, plats) remontent en négatif.
+  await p.locator("[data-themes] [data-theme='attente']", { hasText: "1 négatif" }).waitFor();
+  await p.locator("[data-themes] [data-theme='service']").click();
+  await p.locator("[data-theme-filter='service']").waitFor();
+  await p.locator("[data-review='Claire M. (démo)']").waitFor();
+  assert.equal(await p.locator("[data-review='Tom (démo)']").count(), 0, "filtre par thème");
   await p.locator("[data-review='Nadia B. (démo)']").click();
   await p.waitForURL(/\/reputation\/[0-9a-f-]{36}$/);
-  assert.match(await p.inputValue("#reply"), /^Bonjour Nadia,[\s\S]*désolés[\s\S]*L'équipe de la Brasserie \(démo\)$/);
+  assert.match(await p.inputValue("#reply"), /^Bonjour Nadia,[\s\S]*désolés[\s\S]*vos remarques sur le service et les plats[\s\S]*L'équipe de la Brasserie \(démo\)$/);
   await p.getByRole("button", { name: "J'ai publié cette réponse" }).click();
   await p.getByText("Réponse enregistrée comme publiée.").waitFor();
   await p.goto(BASE + "/reputation/lien");
