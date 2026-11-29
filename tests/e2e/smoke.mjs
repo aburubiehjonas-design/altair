@@ -61,6 +61,8 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
   await owner.page.locator('[data-figure="operating_result"] summary').click();
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+  for (const t of ["banque", "factures", "reservations", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
+  assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
 });
 

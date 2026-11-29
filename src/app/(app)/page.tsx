@@ -5,13 +5,17 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { FigureCard, MissingFigureCard } from "@/components/finance/figure";
+import { FigureCard } from "@/components/finance/figure";
 import { RevenueChart } from "@/components/finance/revenue-chart";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { listAlerts, type AlertKind } from "@/lib/services/alerts";
+import { dashboardTiles } from "@/lib/services/dashboard";
+import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "./scope-data";
 
+const tile = "block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent";
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
 export const metadata: Metadata = { title: "Centre de commande" };
 const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"]];
 
@@ -35,7 +39,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     );
   }
   const r = canFinance ? await getOperatingResult(s.ctx, scope.establishmentIds, scope.period) : null;
-  const alerts = await listAlerts(s.ctx, scope.establishmentIds, todayParis());
+  const today = todayParis();
+  const [alerts, tiles] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today)]);
+  const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
   const alertDanger = alerts.some((a) => a.severity === "danger");
   const alertSummary = ALERT_KIND_LABELS.map(([k, l]) => [alerts.filter((a) => a.kind === k).length, l] as const).filter(([n]) => n > 0).map(([n, l]) => `${n} ${l}`).join(" · ");
   const scopeLabel = scope.selection === "all" ? `Groupe — ${scope.establishments.length} établissements` : scope.establishments.find((e) => e.id === scope.selection)?.name;
@@ -72,24 +78,50 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <FigureCard figure={r.foodCostRatio} />
             <FigureCard figure={r.beverageCostRatio} />
             <FigureCard figure={r.laborCostRatio} />
-            <MissingFigureCard label="Trésorerie / solde bancaire" reason="Source non connectée (Pennylane — accès API à vérifier)." href="/connect" />
           </section>
           <Card>
             <CardTitle hint={`Ventes présentes sur ${r.salesDaysCovered} jour(s) sur ${r.periodDays}`}>Chiffre d&apos;affaires HT par jour</CardTitle>
             <RevenueChart data={r.dailyRevenueHt} />
           </Card>
-          <section aria-label="Alertes et modules à venir" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MissingFigureCard label="Réservations et taux de remplissage" reason="Module Réservations prévu en phase 7." href="/modules/reservations" />
-            <Link href="/alertes" className="block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent">
-              <p className="text-xs text-muted">Alertes</p>
-              <p className={`num mt-1 text-2xl font-semibold ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
-              <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary : "Rien à signaler"}</p>
-            </Link>
-            <MissingFigureCard label="Factures à payer / impayées" reason="Dépend de la synchronisation Pennylane (phase 2)." href="/connect" />
-            <MissingFigureCard label="Avis clients" reason="Module Réputation prévu en phase 8." href="/modules/reputation" />
-          </section>
         </div>
       )}
+      <div className="mt-6">
+          <section aria-label="Alertes et autres modules" className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Link href="/alertes" className={tile}>
+              <p className="text-xs text-muted">Alertes</p>
+              <p className={`num mt-1 text-2xl font-semibold ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
+              <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
+            </Link>
+            {tiles.bank && (
+              <Link href={`/banque${q}`} className={tile} data-tile="banque">
+                <p className="text-xs text-muted">Solde bancaire</p>
+                <p className={`num mt-1 text-2xl font-semibold ${tiles.bank.balance?.startsWith("-") ? "text-danger" : ""}`}>{tiles.bank.balance === null ? "Donnée manquante" : formatEUR(Money.of(tiles.bank.balance))}</p>
+                <p className="mt-1 text-[11px] text-muted">{tiles.bank.balance === null ? "Importez un relevé bancaire pour suivre la trésorerie." : `Relevés importés${tiles.bank.lastOperation ? `, dernière opération le ${frDay(tiles.bank.lastOperation)}` : ""}${tiles.bank.covered < tiles.bank.total ? ` · ${tiles.bank.covered} établissement(s) sur ${tiles.bank.total}` : ""}. Pennylane reste la comptabilité officielle.`}</p>
+              </Link>
+            )}
+            {tiles.bank && (
+              <Link href={`/banque${q}`} className={tile} data-tile="factures">
+                <p className="text-xs text-muted">Factures fournisseurs à payer (30 j)</p>
+                <p className="num mt-1 text-2xl font-semibold">{tiles.bank.payables === null ? "Donnée manquante" : formatEUR(Money.of(tiles.bank.payables))}</p>
+                <p className={`mt-1 text-[11px] ${tiles.bank.overdue ? "text-danger" : "text-muted"}`}>{tiles.bank.payables === null ? "Calculé dès qu'un compte bancaire est créé." : tiles.bank.overdue ? `${tiles.bank.overdue} facture(s) en retard ou payée(s) hors relevé` : "Factures non payées saisies dans Achats"}</p>
+              </Link>
+            )}
+            {tiles.bookings && (
+              <Link href={`/reservations${q}`} className={tile} data-tile="reservations">
+                <p className="text-xs text-muted">Réservations aujourd&apos;hui</p>
+                <p className="num mt-1 text-2xl font-semibold">{tiles.bookings.withServices ? `${tiles.bookings.count} · ${tiles.bookings.covers} couv.` : "Donnée manquante"}</p>
+                <p className="mt-1 text-[11px] text-muted">{!tiles.bookings.withServices ? "Configurez les horaires de service dans Réservations." : tiles.bookings.pending ? `${tiles.bookings.pending} à confirmer` : "Toutes confirmées"}</p>
+              </Link>
+            )}
+            {tiles.reviews && (
+              <Link href={`/reputation${q}`} className={tile} data-tile="avis">
+                <p className="text-xs text-muted">Avis clients</p>
+                <p className="num mt-1 text-2xl font-semibold">{tiles.reviews.average === null ? "Donnée manquante" : `${tiles.reviews.average.replace(".", ",")} / 5`}</p>
+                <p className={`mt-1 text-[11px] ${tiles.reviews.lateNegative ? "text-danger" : "text-muted"}`}>{tiles.reviews.count === 0 ? "Ajoutez ou importez vos avis dans Réputation." : tiles.reviews.lateNegative ? `${tiles.reviews.lateNegative} avis négatif(s) sans réponse depuis plus de 2 jours` : `${tiles.reviews.count} avis · ${tiles.reviews.unanswered} sans réponse`}</p>
+              </Link>
+            )}
+          </section>
+      </div>
     </>
   );
 }

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.55.0",
+    date: "2026-11-29",
+    title: "Centre de commande : tout au même endroit",
+    highlights: [
+      { text: "L'accueil affiche maintenant votre solde bancaire, les factures fournisseurs à payer, les réservations du jour et la note de vos avis clients. Touchez une tuile pour ouvrir le module.", href: "/" },
+    ],
+    fixes: ["Les mentions « prévu en phase 7 / 8 » et « source non connectée » ont disparu de l'accueil : ces modules sont en service."],
+  },
+  {
     version: "0.54.0",
     date: "2026-11-29",
     title: "Rapports : comparaison avec l'an dernier",

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.55.0] — 29/11/2026 — Centre de commande relié aux modules
+### Corrigé
+- Le centre de commande affichait encore « Trésorerie : source non connectée », « Réservations prévu en phase 7 » et « Avis clients prévu en phase 8 », avec des liens vers des pages « à venir », alors que ces modules existent.
+### Ajouté
+- **Tuiles réelles** (selon les droits du rôle, sur l'établissement ou le groupe choisi) : solde bancaire (relevés importés), factures fournisseurs à payer sous 30 jours (et en retard), réservations et couverts du jour (à confirmer), note moyenne des avis et avis négatifs sans réponse. Chaque tuile ouvre son module ; une donnée absente s'affiche « Donnée manquante ».
+- Les tuiles sont aussi visibles des rôles sans accès aux chiffres financiers (selon leurs droits).
+- Service `src/lib/services/dashboard.ts` (`dashboardTiles`), qui réutilise les services de chaque module.
+### Tests
+- Intégration (tuiles, droits, périmètre vide) et e2e (tuiles visibles, aucun lien « module à venir »).
+
 ## [0.54.0] — 29/11/2026 — Rapports : comparaison avec l'année précédente (N-1)
 ### Ajouté
 - **Colonne « N-1 »** dans la section « Ventes et résultat estimé » du rapport de gestion (`/rapports`, PDF, e-mail des envois automatiques) : même période un an plus tôt (mois entier → même mois de l'année d'avant ; un 29 février devient le 28). « — » quand il n'y a pas de données l'année d'avant.
