@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.59.0",
+    date: "2026-11-29",
+    title: "Vos clients réservent en ligne",
+    highlights: [
+      { text: "Dans Réservations › Horaires, activez la réservation en ligne : vous obtenez un lien et un QR code à mettre sur votre site ou Google. Le client ne voit que les créneaux libres ; vous confirmez sa demande, ou elle est confirmée toute seule si vous le choisissez.", href: "/reservations/horaires" },
+    ],
+  },
+  {
+    version: "0.58.0",
+    date: "2026-11-29",
+    title: "Messages : prévenu par e-mail",
+    highlights: [
+      { text: "Un message d'équipe non lu depuis 30 minutes vous est signalé par e-mail, entre 7 h et 22 h, sans son contenu. Vous pouvez couper ces e-mails en bas de la page Messages.", href: "/messages" },
+    ],
+  },
+  {
     version: "0.57.0",
     date: "2026-11-29",
     title: "Mot de passe oublié",

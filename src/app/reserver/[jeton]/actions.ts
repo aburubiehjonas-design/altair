@@ -1,0 +1,26 @@
+"use server";
+import { ZodError } from "zod";
+import { requestMeta } from "@/lib/auth/session";
+import { PublicBookingError, publicBook, publicTimes } from "@/lib/services/online-booking";
+import { ReservationError } from "@/lib/services/reservations";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+
+export async function timesAction(token: string, day: string, covers: number) {
+  try { return await publicTimes(String(token), String(day), Number(covers)); } catch (e) { console.error("[réservation en ligne]", e); return []; }
+}
+
+export type BookState = { status: "idle" | "done" | "error"; message: string | null; confirmed?: boolean };
+
+export async function bookAction(_p: BookState, f: FormData): Promise<BookState> {
+  const s = (k: string) => String(f.get(k) ?? "");
+  try {
+    const r = await publicBook(s("token"), { day: s("day"), time: s("time"), covers: s("covers"), name: s("name"), firstName: s("firstName"), phone: s("phone"), email: s("email"), request: s("request"), website: s("website") }, await requestMeta());
+    deliverAfterResponse(r.organizationId);
+    return { status: "done", message: null, confirmed: r.status === "confirmee" };
+  } catch (e) {
+    if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+    if (e instanceof PublicBookingError || e instanceof ReservationError) return { status: "error", message: e.message };
+    console.error("[réservation en ligne]", e);
+    return { status: "error", message: "Erreur technique : réessayez ou appelez le restaurant." };
+  }
+}

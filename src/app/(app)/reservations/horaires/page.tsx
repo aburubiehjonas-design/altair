@@ -11,6 +11,10 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { addExceptionAction, defaultServicesAction, reminderSettingsAction, removeExceptionAction } from "../actions";
 import { ServiceForm } from "./service-form";
+import { headers } from "next/headers";
+import QRCode from "qrcode";
+import { getOnlineSettings } from "@/lib/services/online-booking";
+import { onlineSettingsAction } from "../actions";
 
 export const metadata: Metadata = { title: "Horaires et capacité" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
@@ -28,6 +32,11 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
     hasPermission(s.ctx.role, "floor.view") ? establishmentTables(s.ctx, est.id) : Promise.resolve([]),
     getReminderSettings(s.ctx, est.id),
   ]);
+  const online = await getOnlineSettings(s.ctx, est.id);
+  const h = await headers();
+  const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const publicUrl = online.token ? `${origin}/reserver/${online.token}` : null;
+  const qr = publicUrl && online.enabled ? await QRCode.toString(publicUrl, { type: "svg", margin: 1 }) : null;
   const seats = tables.reduce((a, t) => a + (t.seats ?? 0), 0);
   return (
     <>
@@ -84,6 +93,31 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                   <Select id="rm-hour" name="reminderHour" defaultValue={String(reminder.reminderHour)}>{Array.from({ length: 15 }, (_, i) => i + 7).map((h) => <option key={h} value={h}>{h} h</option>)}</Select></div>
               </ActionForm>
             ) : <p className="text-sm">{reminder.reminderEmail ? `Activé, à partir de ${reminder.reminderHour} h.` : "Désactivé."}</p>}
+          </Card>
+          <h2 className="text-base font-semibold">Réservation en ligne</h2>
+          <Card data-online>
+            <p className="mb-3 text-sm text-muted">Une page à mettre sur votre site, Google, Instagram ou un QR code : vos clients voient les heures libres (selon vos services, capacités et tables) et réservent eux-mêmes. Rien n&apos;est ouvert tant que vous ne l&apos;activez pas.</p>
+            {online.enabled && publicUrl && (
+              <div className="mb-4 flex flex-wrap items-start gap-4 rounded-lg border border-accent/40 bg-accent-soft p-3">
+                {qr && <div className="h-28 w-28 shrink-0 rounded bg-white p-1" dangerouslySetInnerHTML={{ __html: qr }} />}
+                <div className="min-w-0 flex-1 text-sm"><p className="font-medium">Page ouverte</p>
+                  <a href={publicUrl} target="_blank" rel="noreferrer" className="break-all text-accent underline" data-online-link>{publicUrl}</a>
+                  <p className="mt-1 text-xs text-muted">{online.autoConfirm ? "Les réservations sont confirmées tout de suite." : "Les réservations arrivent « à confirmer » dans l'agenda."} Vous êtes prévenu(e) dans la cloche.</p></div>
+              </div>
+            )}
+            {canEdit ? (
+              <ActionForm action={onlineSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={online.enabled} className="h-5 w-5" />Ouvrir la réservation en ligne</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoConfirm" value="1" defaultChecked={online.autoConfirm} className="h-5 w-5" />Confirmer automatiquement (sinon : à confirmer par l&apos;équipe)</label>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label htmlFor="on-max">Personnes max.</Label><Input id="on-max" name="maxCovers" type="number" min={1} max={50} defaultValue={online.maxCovers} /></div>
+                  <div><Label htmlFor="on-lead">Délai (heures)</Label><Input id="on-lead" name="leadHours" type="number" min={0} max={48} defaultValue={Math.round(online.leadMinutes / 60)} /></div>
+                  <div><Label htmlFor="on-days">Jusqu&apos;à (jours)</Label><Input id="on-days" name="days" type="number" min={1} max={365} defaultValue={online.days} /></div>
+                </div>
+                <div><Label htmlFor="on-msg">Message affiché sur la page</Label><Input id="on-msg" name="message" maxLength={400} defaultValue={online.message ?? ""} placeholder="Ex. Terrasse ouverte dès le printemps. Groupes : appelez-nous." /></div>
+                {online.token && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="newLink" value="1" className="h-4 w-4" />Créer un nouveau lien (l&apos;ancien cesse de fonctionner)</label>}
+              </ActionForm>
+            ) : <p className="text-sm">{online.enabled ? "Ouverte." : "Fermée."}</p>}
           </Card>
         </div>
       </div>

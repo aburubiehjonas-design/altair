@@ -2,6 +2,7 @@ import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
 import { runAllAutomations } from "@/lib/services/automations";
 import { runReservationReminders } from "@/lib/services/reservations";
+import { runMessageReminders } from "@/lib/services/messaging";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -27,6 +28,9 @@ export async function tick(now = new Date()) {
     // Rappels des réservations du lendemain (établissements qui l'ont activé), avant l'envoi de la file.
     const rr = await runReservationReminders(todayParis(now), parisHour(now));
     if (rr.sent) console.info(`[planificateur] rappels de réservation : ${rr.sent}`);
+    // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
+    const mr = await runMessageReminders(now, parisHour(now));
+    if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
     if (parisHour(now) >= 7) {

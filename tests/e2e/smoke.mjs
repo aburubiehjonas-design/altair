@@ -979,6 +979,40 @@ await step("réservations : horaires, fermeture exceptionnelle et lecture seule"
   await ro.ctx.close();
 });
 
+await step("réservation en ligne : ouverture du lien, demande d'un client sur téléphone, arrivée à confirmer", async () => {
+  const { ctx, page } = await loginAs("demo.direction@altair.local");
+  await page.waitForURL(BASE + "/");
+  await page.goto(BASE + "/reservations/horaires");
+  const card = page.locator("[data-online]");
+  await card.getByRole("checkbox", { name: "Ouvrir la réservation en ligne" }).check();
+  await card.getByRole("button", { name: "Enregistrer" }).click();
+  await card.getByText("Réservation en ligne ouverte.").waitFor();
+  const link = await card.locator("[data-online-link]").getAttribute("href");
+  assert.ok(link && link.includes("/reserver/"));
+  const path = new URL(link).pathname;
+  const mctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const m = await mctx.newPage();
+  await m.goto(BASE + path);
+  await m.getByText("Réserver une table").first().waitFor();
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + 3); const day = d.toISOString().slice(0, 10);
+  await m.fill("#bk-day", day);
+  await m.locator("[data-time]").first().click();
+  await m.fill("#bk-name", "Enligne E2E");
+  await m.fill("#bk-phone", "0601020304");
+  await m.getByRole("button", { name: /^Demander une table/ }).click();
+  await m.locator("[data-booking-done]").getByText("Demande envoyée").waitFor();
+  await shot(m, "33b-reservation-en-ligne-telephone");
+  const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `débordement horizontal ${overflow}px`);
+  await mctx.close();
+  await page.goto(BASE + `/reservations?d=${day}`);
+  await page.getByText(/Enligne E2E/).first().waitFor();
+  // Lien inconnu : page fermée proprement.
+  await page.goto(BASE + "/reserver/inconnu");
+  await page.getByText(/n'est pas disponible pour le moment/).waitFor();
+  await ctx.close();
+});
+
 await step("service en direct sur téléphone : client sans réservation, changement de table, départ ; fiches clients", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();

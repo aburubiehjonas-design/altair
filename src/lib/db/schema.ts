@@ -42,6 +42,8 @@ export const users = pgTable("users", {
   failedLoginCount: integer("failed_login_count").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  /** E-mail de rappel des messages non lus (désactivable par la personne dans Messages). */
+  messageEmails: boolean("message_emails").notNull().default(true),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`)]);
@@ -851,6 +853,8 @@ export const conversationMembers = pgTable("conversation_members", {
   conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+  /** Dernier e-mail « messages non lus » envoyé pour cette conversation (un seul rappel par lot de nouveaux messages). */
+  notifiedAt: timestamp("notified_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.conversationId, t.userId] }), index("conversation_members_user_idx").on(t.userId)]);
 
@@ -2195,5 +2199,21 @@ export const reservationSettings = pgTable("reservation_settings", {
   reminderEmail: boolean("reminder_email").notNull().default(false),
   /** Heure de Paris à partir de laquelle les rappels du lendemain partent. */
   reminderHour: integer("reminder_hour").notNull().default(10),
+  /** Réservation en ligne (page publique /reserver/<jeton>) : désactivée par défaut. */
+  onlineEnabled: boolean("online_enabled").notNull().default(false),
+  /** Jeton de la page publique (aléatoire, renouvelable pour couper un ancien lien). */
+  onlineToken: text("online_token"),
+  /** Compte qui a ouvert la réservation en ligne : auteur technique des réservations reçues par la page. */
+  onlineBy: uuid("online_by").references(() => users.id),
+  onlineMaxCovers: integer("online_max_covers").notNull().default(8),
+  /** true : confirmée tout de suite (si une place et une table sont libres) ; false : « à confirmer » par l'équipe. */
+  onlineAutoConfirm: boolean("online_auto_confirm").notNull().default(false),
+  /** Délai minimal avant l'arrivée, en minutes. */
+  onlineLeadMinutes: integer("online_lead_minutes").notNull().default(120),
+  /** Jusqu'à combien de jours à l'avance. */
+  onlineDays: integer("online_days").notNull().default(60),
+  onlineMessage: text("online_message"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("reservation_settings_hour_ck", sql`${t.reminderHour} BETWEEN 7 AND 21`)]);
+}, (t) => [check("reservation_settings_hour_ck", sql`${t.reminderHour} BETWEEN 7 AND 21`),
+  uniqueIndex("reservation_settings_online_token_uq").on(t.onlineToken),
+  check("reservation_settings_online_ck", sql`${t.onlineMaxCovers} BETWEEN 1 AND 50 AND ${t.onlineLeadMinutes} BETWEEN 0 AND 2880 AND ${t.onlineDays} BETWEEN 1 AND 365`)]);

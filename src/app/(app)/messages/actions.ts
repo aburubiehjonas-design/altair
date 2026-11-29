@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MessagingError, leaveConversation, sendMessage, startConversation } from "@/lib/services/messaging";
+import { MessagingError, leaveConversation, sendMessage, setMessageEmails, startConversation } from "@/lib/services/messaging";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -36,4 +36,12 @@ export async function leaveConversationAction(_p: FormState, f: FormData): Promi
   const s = await requirePage("messages.use");
   try { await leaveConversation(s.ctx, String(f.get("conversationId") ?? "")); } catch (e) { return fail(e); }
   redirect("/messages");
+}
+
+export async function messageEmailsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("messages.use");
+  const on = f.get("on") === "1";
+  try { await setMessageEmails(s.ctx, on); } catch (e) { return fail(e); }
+  revalidatePath("/messages");
+  return { status: "success", message: on ? "Vous serez prévenu(e) par e-mail des messages non lus." : "Plus d'e-mail pour les messages non lus." };
 }

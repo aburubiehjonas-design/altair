@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## [0.59.0] — 29/11/2026 — Réservation en ligne
+### Ajouté
+- **Réservation en ligne par les clients** : dans Réservations › Horaires, une carte « Réservation en ligne » active un lien public personnel (`/reserver/…`) avec son QR code, à mettre sur le site, Google ou les réseaux. Le client choisit le jour, le nombre de couverts et un créneau réellement libre (services ouverts, capacité, délai minimal et horizon réglables), puis laisse ses coordonnées.
+- Demande « en attente » par défaut (e-mail « demande reçue » au client si la boîte Gmail est configurée) ou confirmation automatique au choix ; l'équipe est prévenue dans la cloche.
+- Garde-fous : nombre de couverts maximum, champ piège anti-robots, 5 demandes par heure et par connexion, lien renouvelable (l'ancien cesse de fonctionner), page fermée si la personne qui l'a activée perd le droit de gérer les réservations.
+- Migration `0046_online_booking`.
+### Documentation
+- K-068 : la réservation en ligne existe ; toujours ni acompte, ni empreinte bancaire, ni SMS.
+### Tests
+- Intégration (créneaux proposés, demande en attente, confirmation automatique, garde-fous).
+
+## [0.58.0] — 29/11/2026 — Messages non lus signalés par e-mail
+### Ajouté
+- **Rappel par e-mail des messages d'équipe non lus** : quand un message attend depuis plus de 30 minutes, un e-mail part (une fois par lot de nouveaux messages, de 7 h à 22 h, heure de Paris) avec le nombre de messages et les expéditeurs, jamais le contenu. Passage du planificateur toutes les 15 minutes ; rien sans boîte Gmail configurée ni pour l'organisation de démonstration.
+- Chacun peut désactiver ou réactiver ces e-mails en bas de la page Messages.
+- Migration `0045_message_emails` : `conversation_members.notified_at`, `users.message_emails`.
+### Documentation
+- K-047 : notification e-mail ajoutée ; la messagerie reste rafraîchie toutes les 8 à 15 s (pas de temps réel).
+### Tests
+- Intégration (sans boîte, délai de 30 min, horaires, un seul rappel, relance sur nouveau message, lu, désactivé, contenu jamais envoyé).
+
 ## [0.57.0] — 29/11/2026 — Mot de passe oublié
 ### Ajouté
 - **« Mot de passe oublié ? »** sur la page de connexion (`/mot-de-passe-oublie`) : lien personnel valable 1 heure, à usage unique, envoyé par la boîte Gmail de l'organisation. Même réponse que l'adresse existe ou non, limitation par adresse IP et 3 demandes par heure et par compte ; une nouvelle demande annule le lien précédent.
