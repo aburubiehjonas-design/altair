@@ -113,6 +113,22 @@
 - [ ] Format de ventes enrichi (v0.84) : heure, service, canal, serveur, remises, offerts, n° de ticket garanti (K-010, K-103, K-104)
 - [ ] Rapprocher la détection de double comptage ligne à ligne (article, quantité) plutôt qu'au total de catégorie
 
+## Masse salariale estimée (v0.82)
+- [x] Table versionnée `payroll_parameters` (coefficient de charges patronales, seuil d'alerte, origine du taux), migration 0063, sans valeur par défaut ; groupe « Équipe et paie » de la suppression d'un établissement
+- [x] Choix des heures du jour extrait (`team/day-hours.ts` `chooseDayMinutes`) : validé > pointé > planning publié ; la préparation de paie garde le planning non publié
+- [x] `hourlyRateWithMethod` (taux horaire ou salaire mensuel converti, documenté FIN-PAYROLL-001)
+- [x] Moteur pur `computePayrollEstimate` (FIN-PAYROLL-001 et 002) : brut et chargé sans arrondi intermédiaire, coefficient jour par jour, heures sans taux, brouillons, pointages à valider, majorations signalées
+- [x] Pas de double comptage avec la charge « salaires et cotisations » saisie (FIN-PAYROLL-003, `detectPayrollOverlap`) : la charge remplace l'estimation, « s'ajoute » / « exclure » audités, prévision exclue, intérim jamais un doublon
+- [x] Injection dans `getOperatingResult` : labor cost, prime cost, charges et résultat (fiabilité plafonnée, formule et sources), `payrollGross`, `payrollLoaded`, `payrollMethod`, `payrollOverlaps`, détail par salarié avec « team.view »
+- [x] Alerte `masse_salariale` (FIN-PAYROLL-004) : seuil paramétré, sinon objectif labor cost du budget, sinon aucune alerte
+- [x] Pages : Finance › Résultat (cartes, méthode, recoupements, détail), nouvelle page Finance › Masse salariale (versions, formulaire « budget.manage »), badge sur Finance › Charges, alertes et tableau de bord
+- [x] Tests : `tests/unit/payroll-cost.test.ts`, `double-count.test.ts`, `tests/integration/masse-salariale.test.ts`, `tenant-isolation.test.ts`, `establishment-deletion.test.ts`
+- [ ] Afficher la ligne « chargé » sur `/planning` à côté du coût brut (K-038)
+- [ ] Valoriser les majorations HCR, les congés payés et les repas (K-107), après validation par l'expert-comptable
+- [ ] Import de la paie réelle depuis le logiciel de paie ou le cabinet (K-108), après choix de l'outil par le porteur
+- [ ] Décider du masquage d'un total à un seul salarié (K-109)
+- [ ] Alimenter la prévision de trésorerie (K-073)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

@@ -442,6 +442,13 @@
       "when": 1795980039144,
       "tag": "0062_resultat_fiable",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1795982722525,
+      "tag": "0063_masse_salariale",
+      "breakpoints": true
     }
   ]
 }

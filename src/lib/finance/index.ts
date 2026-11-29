@@ -15,3 +15,4 @@ export * from "./recurrence";
 export * from "./cost-of-goods";
 export * from "./double-count";
 export * from "./sales-metrics";
+export * from "./payroll-cost";

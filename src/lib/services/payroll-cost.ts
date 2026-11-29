@@ -1,0 +1,193 @@
+/**
+ * Masse salariale chargée estimée (v0.82, FINANCIAL_RULES.md §16) : lecture des heures (shifts, semaines publiées,
+ * pointages), des contrats et des paramètres versionnés par établissement (coefficient de charges patronales, seuil
+ * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
+ */
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  D, detectPayrollOverlap, isPayrollCharge, payrollInjectable,
+  type ChargeRateVersion, type ExpenseForDedup, type PayrollDayInput, type PayrollNotes, type PayrollOverlap, type Period,
+} from "@/lib/finance";
+import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
+import { isActiveOn } from "@/lib/team/hr";
+import { hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
+import { expenseInputsForDedup } from "./expenses";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class PayrollParametersError extends Error {}
+
+export interface PayrollCostInputs {
+  days: PayrollDayInput[];
+  versions: ChargeRateVersion[];
+  notes: PayrollNotes[];
+  employeeNames: Record<string, string>;
+}
+
+const fullName = (e: { firstName: string; lastName: string; birthName: string }) => `${e.firstName} ${e.lastName || e.birthName}`.trim();
+
+/**
+ * Entrées du moteur pour des établissements et une fenêtre. Interne aux services : l'appelant a déjà vérifié la permission
+ * et le périmètre d'établissements (comme `queryPurchaseLines`). Chaque requête filtre l'organisation et les établissements.
+ * Les heures sont rattachées à l'établissement du shift ou du pointage, pas au rattachement actuel du salarié.
+ */
+export async function payrollCostInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<PayrollCostInputs> {
+  if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {} };
+  const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters;
+  const [shifts, weeks, events, params] = await Promise.all([
+    dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
+    dbx.select({ establishmentId: w.establishmentId, weekStart: w.weekStart }).from(w).where(and(eq(w.organizationId, ctx.organizationId), inArray(w.establishmentId, establishmentIds),
+      gte(w.weekStart, mondayOf(period.from)), lte(w.weekStart, period.to), isNotNull(w.publishedAt))),
+    dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, period.from), lte(c.day, period.to),
+      inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
+    dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to))),
+  ]);
+  const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId)])];
+  const [contracts, people] = ids.length ? await Promise.all([
+    dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids),
+      lte(schema.employeeContracts.startDate, period.to))).orderBy(asc(schema.employeeContracts.startDate)),
+    dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, birthName: schema.employees.birthName })
+      .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))),
+  ]) : [[], []];
+
+  const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
+  const groups = new Map<string, { est: string; emp: string; day: string; shifts: DayShift[]; events: DayClockEvent[] }>();
+  const group = (est: string, emp: string, day: string) => {
+    const k = `${est}|${emp}|${day}`;
+    const g = groups.get(k) ?? { est, emp, day, shifts: [], events: [] };
+    groups.set(k, g);
+    return g;
+  };
+  for (const x of shifts) group(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
+  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(e);
+
+  const days: PayrollDayInput[] = [];
+  const notes = new Map<string, PayrollNotes>();
+  const chosen = [...groups.values()].map((g) => ({ g, h: chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: published.has(`${g.est}|${mondayOf(g.day)}`) }) }));
+  // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
+  // planning (ni validé, ni pointé) du même salarié le même jour dans un autre (réaffectation sans déplacer le shift).
+  const real = new Set(chosen.filter(({ h }) => (h.method === "validated" || h.method === "clock") && h.minutes > 0).map(({ g }) => `${g.emp}|${g.day}`));
+  for (const { g, h } of chosen) {
+    const n = notes.get(g.est) ?? { establishmentId: g.est, draftMinutes: 0, pendingClock: 0, supersededMinutes: 0 };
+    n.draftMinutes += h.draftMinutes;
+    n.pendingClock += h.pendingClock;
+    notes.set(g.est, n);
+    if (!h.method || h.minutes <= 0) continue;
+    if (h.method === "planning" && real.has(`${g.emp}|${g.day}`)) { n.supersededMinutes = (n.supersededMinutes ?? 0) + h.minutes; continue; }
+    // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
+    const k = contracts.filter((x) => x.employeeId === g.emp && isActiveOn(x, g.day)).at(-1) ?? null;
+    const r = hourlyRateWithMethod(k);
+    days.push({
+      establishmentId: g.est, employeeId: g.emp, date: g.day, minutes: h.minutes, method: h.method,
+      rate: r ? r.rate.toFixed() : null, rateMethod: r?.method ?? null,
+      contractWeeklyMinutes: k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null,
+    });
+  }
+  return {
+    days,
+    versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
+    notes: [...notes.values()],
+    employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
+  };
+}
+
+/** Versions des paramètres d'un établissement, la plus récente d'abord. */
+export async function getPayrollParameters(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const p = schema.payrollParameters;
+  return dbx.select({
+    id: p.id, establishmentId: p.establishmentId, effectiveFrom: p.effectiveFrom, employerChargePct: p.employerChargePct, laborAlertPct: p.laborAlertPct,
+    sourceNote: p.sourceNote, createdAt: p.createdAt, author: schema.users.displayName,
+  }).from(p).innerJoin(schema.users, eq(schema.users.id, p.createdBy))
+    .where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId))).orderBy(desc(p.effectiveFrom));
+}
+
+const pctField = (label: string) => z.string().trim().optional().nullable()
+  .transform((v) => (v ? v.replace(/[\s %]/g, "").replace(",", ".") : null))
+  .refine((v) => v === null || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && new D(v).lte(100)), `${label} : pourcentage entre 0 et 100 (ex. 42 ou 42,5)`);
+
+export const payrollParametersSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ"),
+  employerChargePct: pctField("Coefficient de charges patronales"),
+  laborAlertPct: pctField("Seuil d'alerte"),
+  sourceNote: z.string().trim().max(300, "Note : 300 caractères au plus").optional().nullable().transform((v) => v || null),
+}).refine((v) => v.employerChargePct !== null || v.laborAlertPct !== null, { message: "Renseignez au moins le coefficient ou le seuil d'alerte.", path: ["employerChargePct"] });
+
+/**
+ * Enregistre une version (une par date d'effet et par établissement : la même date met la version à jour, un champ vide
+ * y garde sa valeur). Un champ vide dans une nouvelle version reprend la valeur de la version précédente (coefficient :
+ * `chargeRateAt` ; seuil : `laborAlertThresholds`).
+ * Droit « budget.manage » (direction, comptable : ceux qui fixent les objectifs). Audit `payroll.parameters.save`.
+ */
+export async function savePayrollParameters(ctx: AccessContext, input: z.input<typeof payrollParametersSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "budget.manage");
+  const data = payrollParametersSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  const p = schema.payrollParameters;
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, data.establishmentId), eq(p.effectiveFrom, data.effectiveFrom)));
+    // Même date d'effet : un champ laissé vide garde la valeur de la version (pour l'effacer, supprimer la version).
+    const values = { employerChargePct: data.employerChargePct ?? before?.employerChargePct ?? null, laborAlertPct: data.laborAlertPct ?? before?.laborAlertPct ?? null, sourceNote: data.sourceNote ?? before?.sourceNote ?? null };
+    const [after] = before
+      ? await tx.update(p).set({ ...values, createdBy: ctx.userId }).where(eq(p.id, before.id)).returning()
+      : await tx.insert(p).values({ ...values, organizationId: ctx.organizationId, establishmentId: data.establishmentId, effectiveFrom: data.effectiveFrom, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "payroll.parameters.save", entityType: "payroll_parameters", entityId: after!.id, before: before ?? null, after });
+    return after!;
+  });
+}
+
+/** Supprime une version (motif obligatoire, audit `payroll.parameters.delete`). */
+export async function deletePayrollParameterVersion(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "budget.manage");
+  const reason = input.reason.trim();
+  if (reason.length < 3) throw new PayrollParametersError("Un motif est obligatoire.");
+  if (!z.string().uuid().safeParse(input.id).success) throw new PayrollParametersError("Version introuvable.");
+  const p = schema.payrollParameters;
+  const [before] = await dbx.select().from(p).where(and(eq(p.id, input.id), eq(p.organizationId, ctx.organizationId)));
+  if (!before) throw new PayrollParametersError("Version introuvable.");
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.delete(p).where(and(eq(p.id, input.id), eq(p.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "payroll.parameters.delete", entityType: "payroll_parameters", entityId: input.id, before, after: { reason: reason.slice(0, 300) } });
+  });
+}
+
+/**
+ * Seuils d'alerte masse salariale / CA (FIN-PAYROLL-004) : `labor_alert_pct` de la version la plus récente en vigueur
+ * aujourd'hui qui en renseigne un (une version qui ne porte que le coefficient ne l'efface pas), sinon
+ * l'objectif labor cost du budget du mois. Aucun seuil inventé : un établissement sans l'un ni l'autre n'a pas d'alerte.
+ * Interne : l'appelant a vérifié « finance.view » et le périmètre.
+ */
+export async function laborAlertThresholds(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<Map<string, { pct: string; source: "parametre" | "budget" }>> {
+  const out = new Map<string, { pct: string; source: "parametre" | "budget" }>();
+  if (!establishmentIds.length) return out;
+  const p = schema.payrollParameters, b = schema.monthlyBudgets;
+  const [params, budgets] = await Promise.all([
+    dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, today))).orderBy(desc(p.effectiveFrom)),
+    dbx.select().from(b).where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds), eq(b.month, `${today.slice(0, 7)}-01`))),
+  ]);
+  for (const id of establishmentIds) {
+    const v = params.find((x) => x.establishmentId === id && x.laborAlertPct !== null);
+    if (v?.laborAlertPct) { out.set(id, { pct: v.laborAlertPct, source: "parametre" }); continue; }
+    const bud = budgets.find((x) => x.establishmentId === id);
+    if (bud?.laborCostPct) out.set(id, { pct: bud.laborCostPct, source: "budget" });
+  }
+  return out;
+}
+
+/**
+ * Recoupements entre les charges « salaires et cotisations » et la masse salariale estimée (page Charges, FIN-PAYROLL-003).
+ * Seules les dates des journées estimées servent : aucun taux ni montant de salaire n'est renvoyé (droit « expenses.view »).
+ */
+export async function payrollOverlapFlags(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<Map<string, PayrollOverlap>> {
+  assertPermission(ctx, "expenses.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const [expenses, inputs] = await Promise.all([expenseInputsForDedup(ctx, establishmentIds, period, dbx), payrollCostInputs(ctx, establishmentIds, period, dbx)]);
+  const charges: ExpenseForDedup[] = expenses.filter(isPayrollCharge);
+  return new Map(detectPayrollOverlap(charges, inputs.days, period, payrollInjectable(inputs.days, inputs.versions)).overlaps.map((o) => [o.expenseId, o]));
+}

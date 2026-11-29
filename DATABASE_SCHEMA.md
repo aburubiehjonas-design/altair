@@ -27,3 +27,4 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 | audit_log | Journal | **UPDATE/DELETE interdits** (trigger) |
 | studio_brands | Charte graphique du Studio par établissement (couleurs, police, logo) | couleurs #rrggbb, police connue, logo JPEG/PNG/WebP |
 | studio_visuals | Visuels du Studio (modèle, format, contenu, légende, photo) | modèle et format connus ; photo JPEG/PNG/WebP |
+| payroll_parameters | Paramètres de masse salariale par établissement, versionnés (v0.82, migration 0063) : date d'effet, coefficient de charges patronales en % du brut (saisi, à valider par l'expert-comptable, aucune valeur par défaut), seuil d'alerte masse salariale / CA, origine du taux, auteur | (établissement, date d'effet) unique ; pourcentages vides ou entre 0 et 100 ; effacé avec l'établissement |

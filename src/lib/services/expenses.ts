@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CODES, Money, RECURRENCE_CODES, dedupPurchaseWindow, detectDoubleCounting, expandExpenses, firstOccurrenceEnd, fromHT, isPurchaseLikeCategory, parseVatRate,
+  EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CODES, Money, RECURRENCE_CODES, dedupPurchaseWindow, detectDoubleCounting, expandExpenses, firstOccurrenceEnd, fromHT, isDedupCategory, isPurchaseLikeCategory, parseVatRate,
   type CogsPurchaseInput, type DataStatus, type DoubleCountDecision, type DoubleCountFlag, type ExpenseCategory, type ExpenseForDedup, type ExpenseInput, type Period, type Recurrence,
 } from "@/lib/finance";
 import { writeAudit } from "./audit";
@@ -95,13 +95,13 @@ export async function listExpenses(ctx: AccessContext, establishmentIds: string[
 
 /** Charges de la fenêtre prêtes pour le moteur : les récurrentes sont déroulées en échéances (FIN-ALLOC-003). */
 export async function expenseInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<ExpenseInput[]> {
-  return (await expenseInputsForDedup(ctx, establishmentIds, period, dbx)).map(({ supplier: _s, decision: _d, ...e }) => e);
+  return (await expenseInputsForDedup(ctx, establishmentIds, period, dbx)).map(({ supplier: _s, decision: _d, label: _l, ...e }) => e);
 }
 
 /** Échéances de la fenêtre avec établissement, fournisseur et décision de double comptage (FIN-RESULT-002). */
 export async function expenseInputsForDedup(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<ExpenseForDedup[]> {
   const rows = await listExpenses(ctx, establishmentIds, period, dbx);
-  const meta = new Map(rows.map((e) => [e.id, { establishmentId: e.establishmentId, supplier: e.supplier, decision: (e.doubleCountDecision as DoubleCountDecision | null) ?? null }]));
+  const meta = new Map(rows.map((e) => [e.id, { establishmentId: e.establishmentId, supplier: e.supplier, decision: (e.doubleCountDecision as DoubleCountDecision | null) ?? null, label: e.label }]));
   return expandExpenses(rows.map((e) => ({
     id: e.id, establishmentId: e.establishmentId, category: e.category as ExpenseCategory, periodStart: e.periodStart, periodEnd: e.periodEnd, amountHt: e.amountHt,
     status: e.dataStatus as DataStatus, recurrence: e.recurrence as Recurrence, recurrenceUntil: e.recurrenceUntil,
@@ -141,9 +141,14 @@ export async function doubleCountFlags(ctx: AccessContext, establishmentIds: str
 
 export class DoubleCountDecisionError extends Error {}
 
+/** Avertissement à la saisie d'une charge « salaires et cotisations » (FIN-PAYROLL-003). */
+export const PAYROLL_CHARGE_WARNING = "« Salaires et cotisations » : ALTAIR estime déjà la masse salariale chargée à partir du planning publié, des pointages et des contrats. Sur les jours couverts par cette charge, la charge remplace l'estimation (elle fait foi), sauf si vous indiquez dans Finance › Résultat qu'elle « s'ajoute à l'estimation » (prime, mutuelle, médecine du travail…). Rien n'est supprimé.";
+
 /**
  * Décision de l'utilisateur sur une charge suspecte de double comptage (FIN-RESULT-002) : « keep » la remet dans le résultat
  * estimé, « exclude » confirme l'exclusion, null revient au traitement par défaut (exclue tant qu'une facture la recoupe).
+ * Charge « salaires et cotisations » (FIN-PAYROLL-003) : null = la charge remplace la masse salariale estimée des jours
+ * qu'elle couvre, « keep » = elle s'y ajoute (prime, mutuelle…), « exclude » = elle est exclue et l'estimation retenue.
  * Les montants ne changent jamais (trigger 0001) ; la décision est tracée dans le journal d'audit.
  */
 export async function setDoubleCountDecision(ctx: AccessContext, input: { id: string; decision: DoubleCountDecision | null; reason?: string }, dbx: DB = defaultDb): Promise<void> {
@@ -154,7 +159,7 @@ export async function setDoubleCountDecision(ctx: AccessContext, input: { id: st
   const [before] = await dbx.select().from(x).where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
   if (!before) throw new DoubleCountDecisionError("Charge introuvable.");
   await requireEstablishment(ctx, before.establishmentId, dbx);
-  if (!isPurchaseLikeCategory(before.category)) throw new DoubleCountDecisionError("Seules les charges « achats alimentaires » ou « boissons » peuvent recouper les factures d'achat.");
+  if (!isDedupCategory(before.category)) throw new DoubleCountDecisionError("Seules les charges « achats alimentaires », « boissons » ou « salaires et cotisations » peuvent recouper un calcul d'ALTAIR (factures d'achat ou masse salariale estimée).");
   const reason = input.reason?.trim().slice(0, 300) || null;
   await dbx.transaction(async (tx) => {
     const [after] = await tx.update(x).set({ doubleCountDecision: input.decision, doubleCountDecidedBy: input.decision ? ctx.userId : null, doubleCountDecidedAt: input.decision ? new Date() : null })
@@ -174,6 +179,10 @@ export async function setDoubleCountDecision(ctx: AccessContext, input: { id: st
  */
 export async function doubleCountWarning(ctx: AccessContext, input: { establishmentId: string; category: string; periodStart: string; periodEnd: string | null; recurrence?: string; recurrenceUntil?: string | null }, dbx: DB = defaultDb): Promise<DoubleCountWarning | null> {
   assertPermission(ctx, "expenses.view");
+  if (input.category === "payroll") {
+    await requireEstablishment(ctx, input.establishmentId, dbx);
+    return { category: "payroll", purchaseInvoices: 0, message: PAYROLL_CHARGE_WARNING };
+  }
   if (!isPurchaseLikeCategory(input.category)) return null;
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const recurring = input.recurrence && input.recurrence !== "none";

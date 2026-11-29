@@ -12,6 +12,7 @@ import { loadScope } from "../scope-data";
 export const metadata: Metadata = { title: "Alertes" };
 
 const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
+  { kind: "masse_salariale", title: "Masse salariale", hint: "Masse salariale estimée (planning, pointages, contrats, coefficient à valider par l'expert-comptable) au-dessus du seuil en % du CA HT du mois en cours" },
   { kind: "equipe", title: "Équipe", hint: "Contrat en cours payé sous le SMIC horaire brut (salariés majeurs ; apprentis et stagiaires non contrôlés)" },
   { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, check-lists et nettoyage du jour" },
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },

@@ -7,8 +7,8 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { ABSENCE_KINDS, addDays, realWorkedMinutes } from "@/lib/team/planning";
-import { buildSessions, plannedMinutes, workedMinutes, type ClockKind } from "@/lib/team/clock";
+import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
+import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeek, type WeekSplit } from "@/lib/team/payroll";
 import { requireEstablishment } from "./scope";
 
@@ -70,22 +70,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
       for (let i = 0; i < 7; i++) {
         const day = addDays(monday, i);
         const mine = shifts.filter((s) => s.employeeId === p.id && s.date === day);
-        const planned = mine.reduce((t, s) => t + plannedMinutes(s), 0);
-        row.plannedMin += planned;
         row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
         row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
         const ev = events.filter((e) => e.employeeId === p.id && e.day === day);
-        row.pendingClock += ev.filter((e) => e.status === "a_valider").length;
-        let worked = 0;
-        if (mine.length && mine.every((s) => s.validatedAt)) {
-          worked = mine.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
-          if (worked > 0) row.days.validated++;
-        } else {
-          const ok = ev.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
-          const clocked = ok.length ? workedMinutes(buildSessions(ok).sessions) : null;
-          if (clocked !== null && clocked > 0) { worked = clocked; row.days.clock++; }
-          else if (planned > 0) { worked = planned; row.days.planned++; }
-        }
+        // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
+        const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
+        row.plannedMin += h.plannedMin;
+        row.pendingClock += h.pendingClock;
+        const worked = h.minutes;
+        if (worked > 0 && h.method === "validated") row.days.validated++;
+        else if (worked > 0 && h.method === "clock") row.days.clock++;
+        else if (worked > 0 && h.method === "planning") row.days.planned++;
         week += worked;
       }
       row.workedMin += week;

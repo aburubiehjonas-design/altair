@@ -100,9 +100,17 @@ export function checkEmployeeWeek(employeeId: string, team: string, monday: stri
 
 /** Taux horaire brut du contrat : taux saisi, sinon salaire mensuel / (durée hebdomadaire × 52 / 12). Null si inconnu. */
 export function hourlyRate(c: { hourlyRateGross: string | null; monthlyGross: string | null; weeklyHours: string | null } | null): D | null {
+  return hourlyRateWithMethod(c)?.rate ?? null;
+}
+export type RateMethod = "hourly" | "monthly_converted";
+/**
+ * Même règle que {@link hourlyRate}, avec la méthode utilisée (FIN-PAYROLL-001) : « hourly » = taux horaire brut du contrat ;
+ * « monthly_converted » = salaire mensuel brut ÷ (durée hebdomadaire du contrat × 52 ÷ 12), sans arrondi (40 chiffres).
+ */
+export function hourlyRateWithMethod(c: { hourlyRateGross: string | null; monthlyGross: string | null; weeklyHours: string | null } | null): { rate: D; method: RateMethod } | null {
   if (!c) return null;
-  if (c.hourlyRateGross) return new D(c.hourlyRateGross);
-  if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0)) return new D(c.monthlyGross).div(new D(c.weeklyHours).times(52).div(12));
+  if (c.hourlyRateGross) return { rate: new D(c.hourlyRateGross), method: "hourly" };
+  if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0)) return { rate: new D(c.monthlyGross).div(new D(c.weeklyHours).times(52).div(12)), method: "monthly_converted" };
   return null;
 }
 /** Coût brut estimé (hors charges patronales) d'un nombre de minutes. */

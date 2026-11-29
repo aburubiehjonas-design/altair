@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.82.0] — 29/11/2026 — Masse salariale estimée
+### Ajouté
+- **Masse salariale chargée estimée** (`/finance/masse-salariale`, règles FIN-PAYROLL-001 à 004) : heures du jour (shifts validés, sinon pointages, sinon planning publié) × taux du contrat en vigueur × (1 + coefficient de charges patronales saisi par établissement, versionné, « à valider par l'expert-comptable »). Aucun taux par défaut : sans coefficient, le brut est affiché et rien n'est ajouté au résultat.
+- Injectée dans le labor cost et le résultat estimé. Une charge « salaires et cotisations » saisie fait foi sur les jours qu'elle couvre (choix « S'ajoute à l'estimation » ou « Exclure la charge », audités) ; une facture d'intérim n'est jamais traitée comme un doublon.
+- **Alerte masse salariale / CA** : seuil paramétré, sinon objectif du budget du mois.
+- Détail par salarié réservé aux rôles qui voient l'équipe ; paramètres sous « budget.manage ».
+### Technique
+- Migration 0063 (`payroll_parameters`). Calcul des heures du jour partagé avec la préparation de paie (`src/lib/team/day-hours.ts`). ADR-085, K-107 à K-109.
+### Tests
+- Tests unitaires (`payroll-cost.test.ts`) et d'intégration (`masse-salariale.test.ts`, isolation entre organisations, suppression d'établissement).
+
 ## [0.81.0] — 29/11/2026 — Résultat estimé fiable
 ### Ajouté
 - **Coût des marchandises par variation de stock** (règle FIN-RESULT-001, K-019 résolu) : quand des inventaires validés encadrent la période, le résultat estimé utilise stock initial + achats − stock final, proratisé si les inventaires débordent ; sinon il reprend les achats à la date de facture, et la raison est affichée. Méthode indiquée sur le résultat et l'accueil.

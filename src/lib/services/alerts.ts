@@ -2,7 +2,7 @@
  * Centre d'alertes : calculé à la demande à partir des services existants (aucune donnée copiée).
  * Chaque section n'apparaît que si le rôle peut consulter les données correspondantes.
  */
-import { D } from "@/lib/finance";
+import { D, Money, formatEUR } from "@/lib/finance";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PRICE_ALERT_PCT } from "@/lib/imports/price-list";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
@@ -29,8 +29,11 @@ import { lateNegativeReviews } from "./reputation";
 import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { RESPONSE_DAYS } from "@/lib/feedback/rules";
 import { belowSmicEmployees } from "./team";
+import { getOperatingResult } from "./reporting";
+import { laborAlertThresholds } from "./payroll-cost";
+import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -148,6 +151,35 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
   if (can("team.manage")) {
     for (const x of await belowSmicEmployees(ctx, establishmentIds, today, dbx))
       out.push({ kind: "equipe", severity: "danger", title: `${x.name} : taux horaire sous le SMIC`, detail: `${x.rate.replace(".", ",")} € brut de l'heure pour un SMIC à ${x.smic.replace(".", ",")} € : à vérifier avec l'expert-comptable.`, href: `/equipe/${x.id}?onglet=contrats`, date: null });
+  }
+  // Masse salariale / CA (FIN-PAYROLL-004) : mois en cours jusqu'à aujourd'hui, par établissement, seuil paramétré ou objectif du budget.
+  if (can("finance.view")) {
+    const thresholds = await laborAlertThresholds(ctx, establishmentIds, today, dbx);
+    const names = thresholds.size ? new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name])) : new Map<string, string>();
+    for (const [id, t] of thresholds) {
+      const from = `${today.slice(0, 7)}-01`;
+      const r = await getOperatingResult(ctx, [id], { from, to: today }, dbx);
+      const ratio = r.laborCostRatio;
+      if (ratio.value === null || r.revenueHt.value === null || ratio.reliability === "none" || !new D(ratio.value).gt(t.pct)) continue;
+      const fr = (v: string) => new D(v).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
+      const loaded = r.payrollLoaded.value;
+      const est = r.payrollMethod.detail.find((d) => d.establishmentId === id);
+      // K-109 : montant et heures masqués quand ils révéleraient le salaire d'une seule personne (rôle sans « team.view »).
+      const hidden = est?.confidential === true;
+      const hours = hidden ? undefined : est?.hours;
+      out.push({
+        kind: "masse_salariale", severity: "warning",
+        title: `${names.get(id) ?? "Établissement"} : masse salariale ${fr(ratio.value)} % du CA (seuil ${fr(t.pct)} %)`,
+        detail: [
+          hidden ? `Masse salariale chargée estimée depuis le ${from.split("-").reverse().join("/")} : montant non communiqué (moins de deux salariés)`
+            : loaded ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT depuis le ${from.split("-").reverse().join("/")}` : "Charges « salaires et cotisations » saisies (pas de masse salariale estimée)",
+          hours ? `heures : ${fmtPayrollHours(hours.validated + hours.clock)} validées ou pointées, ${fmtPayrollHours(hours.planning)} planifiées` : null,
+          t.source === "budget" ? "seuil : objectif labor cost du budget" : "seuil : paramètre de masse salariale",
+          "estimation, pas la paie",
+        ].filter(Boolean).join(" · "),
+        href: `/finance/resultat?e=${id}&from=${from}&to=${today}`, date: null,
+      });
+    }
   }
   // Boîte à idées : retours sans réponse au-delà du délai promis.
   if (can("feedback.manage")) {

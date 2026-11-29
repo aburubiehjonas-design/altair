@@ -20,6 +20,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Digichef | 3 | 7 | Inconnue | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
 | Banque (connexion directe) | 2 | 7 | Agrégateur DSP2 à choisir | ? | — | **Import des relevés CSV/OFX (opérationnel, /banque/import)** | Aucun agrégateur choisi ni contacté au 29/11/2026 (K-072) |
 | Uber Eats / Deliveroo | 3 | 7 | Inconnue (accès partenaire, à confirmer) | ? | Inconnue | — | Non vérifié au 29/11/2026 : aucune documentation consultée, aucun appel |
+| Logiciel de paie / cabinet de paie | 2 | 2 | Aucun éditeur choisi ni documentation consultée | ? | — | Charge « salaires et cotisations » saisie dans Finance › Charges ; masse salariale chargée estimée depuis le planning, la pointeuse et les contrats (v0.82, FIN-PAYROLL-003) | Non intégré : aucun import de paie, constaté le 29/11/2026 (aucun appel, K-108) |
 | SMS, téléphonie, signature | 3 | 6–7 | Prestataire à choisir | ? | — | — | Non choisi |
 | IA : Claude (Anthropic) | 2 | 9 | Messages API (`@anthropic-ai/sdk` 1.14), modèle `claude-opus-5-5`, outils ALTAIR en lecture seule ; vérification de clé par la fiche du modèle | D | Clé API collée dans ALTAIR (chiffrée), plafond mensuel | Assistant désactivé | Documentation lue le 28/11/2026 (modèle, tarif 4 $/20 $ par million de jetons, repli automatique en cas de refus) ; aucun appel réel depuis la production tant que le porteur n'a pas ajouté de clé |
 

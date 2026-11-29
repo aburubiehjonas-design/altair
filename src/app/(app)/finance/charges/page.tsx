@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { doubleCountFlags, listExpenses } from "@/lib/services/expenses";
+import { payrollOverlapFlags } from "@/lib/services/payroll-cost";
 import { EXPENSE_CATEGORIES, Money, formatEUR, isPurchaseLikeCategory, recurrenceLabel, type DataStatus } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/finance/figure";
@@ -16,7 +17,8 @@ const day = (d: string) => d.split("-").reverse().join("/");
 export default async function ChargesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("expenses.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const [rows, flags] = await Promise.all([listExpenses(s.ctx, scope.establishmentIds, scope.period), doubleCountFlags(s.ctx, scope.establishmentIds, scope.period)]);
+  const [rows, flags, payrollFlags] = await Promise.all([listExpenses(s.ctx, scope.establishmentIds, scope.period), doubleCountFlags(s.ctx, scope.establishmentIds, scope.period),
+    payrollOverlapFlags(s.ctx, scope.establishmentIds, scope.period)]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const canCreate = hasPermission(s.ctx.role, "expenses.create");
   const canDelete = hasPermission(s.ctx.role, "expenses.delete");
@@ -48,6 +50,14 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                         <>{recurrenceLabel(r.recurrence)}<br />dès le {day(r.periodStart)}<br />{r.recurrenceUntil ? `jusqu'au ${day(r.recurrenceUntil)}` : "sans fin"}</>
                       )}</td>
                       <td><p className="font-medium">{r.label}</p>{(() => {
+                        const po = payrollFlags.get(r.id);
+                        if (po) return (
+                          <div className="mt-1 text-[11px]" data-payroll-overlap={po.replaced ? "replaced" : po.partial ? "partial" : po.excluded ? "excluded" : "kept"}>
+                            <Badge tone={po.excluded ? "warning" : "info"}>{po.replaced ? "Remplace la masse salariale estimée" : po.partial ? "Exclue sur les semaines estimées, comptée pour le reste" : po.excluded ? "Exclue : masse salariale estimée retenue" : po.decision === "keep" ? "S'ajoute à la masse salariale estimée" : "Comptée : aucune masse salariale estimée injectée"}</Badge>
+                            <p className="mt-1 text-muted">{po.reason} Décision dans Finance › Résultat.</p>
+                          </div>
+                        );
+                        if (r.category === "payroll") return <p className="text-[11px] text-muted">Salaires et cotisations : aucun jour de masse salariale estimée sur la période affichée, comptée dans le résultat estimé.</p>;
                         const f = flags.get(r.id);
                         if (!f) return isPurchaseLikeCategory(r.category) ? <p className="text-[11px] text-muted">Aucune facture d&apos;achat de la même catégorie sur la période de la charge : comptée dans le résultat estimé.</p> : null;
                         return (
