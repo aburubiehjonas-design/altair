@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.35.0",
+    date: "2026-11-29",
+    title: "Boîte à idées",
+    highlights: [
+      { text: "« Une idée ? Un souci ? » en haut de chaque écran : proposez une amélioration, signalez un problème ou posez une question en trente secondes. La page où vous étiez, votre rôle et la version d'ALTAIR sont joints tout seuls ; une capture est possible.", href: "/idees/nouvelle" },
+      { text: "Votez pour les idées des autres et commentez-les. Pendant la saisie, ALTAIR vous montre les idées qui ressemblent à la vôtre pour soutenir plutôt que doublonner.", href: "/idees" },
+      { text: "Chaque idée affiche son statut (reçue, à l'étude, prévue, en cours, livrée, pas pour l'instant) avec un mot de la direction. Vous êtes prévenu dans la cloche, et par e-mail si la boîte d'envoi est configurée, à chaque étape.", href: "/notifications" },
+      { text: "Les idées livrées apparaissent ici, avec le nom de la personne qui les a proposées. Un problème signalé reste visible seulement par vous et la direction." },
+      { text: "Direction : une file « À trier » avec l'engagement d'une réponse sous 7 jours (rappel dans les alertes au-delà), réponse officielle, changement de statut et regroupement des doublons avec leurs voix.", href: "/idees/gestion" },
+    ],
+  },
+  {
     version: "0.34.0",
     date: "2026-11-29",
     title: "Pointeuse",

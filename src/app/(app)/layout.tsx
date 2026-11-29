@@ -3,6 +3,8 @@ import { LogOut, Menu, ShieldAlert, UserRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadTotal } from "@/lib/services/messaging";
+import { unreadNotificationCount } from "@/lib/services/feedback";
+import { FeedbackHeaderButtons } from "@/components/feedback/header-buttons";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
@@ -15,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const s = await requirePage();
   const limited = !hasPermission(s.ctx.role, "dashboard.view");
   const haccpOnly = limited && !hasPermission(s.ctx.role, "self.view");
-  const unread = await unreadTotal(s.ctx);
+  const [unread, notes] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx)]);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
@@ -35,16 +37,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>
           </div>
         )}
-        <header className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur lg:px-8">
+        <header className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-2 border-b sm:gap-3 border-border bg-bg/85 px-4 backdrop-blur lg:px-8">
           <label htmlFor="nav-toggle" className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-2 lg:hidden" aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></label>
           <form action={switchOrganizationAction} className="flex items-center gap-2">
             <label htmlFor="org" className="sr-only">Organisation</label>
-            <select id="org" name="organizationId" defaultValue={s.org.id} className="h-9 max-w-56 rounded-lg border border-border bg-surface px-2 text-[13px] text-fg">
+            <select id="org" name="organizationId" defaultValue={s.org.id} className="h-9 max-w-36 rounded-lg border border-border bg-surface px-2 text-[13px] text-fg sm:max-w-56">
               {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : ""}</option>)}
             </select>
             {s.orgs.length > 1 && <button className="h-9 rounded-lg border border-border px-3 text-xs text-muted hover:text-fg" type="submit">Changer</button>}
           </form>
           <div className="ml-auto flex items-center gap-1">
+            <FeedbackHeaderButtons unread={notes} />
             <Link href="/profil" className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface-2" title="Mon profil et sécurité du compte">
               <span className="hidden text-right sm:block">
                 <span className="block text-[13px] font-medium leading-tight text-fg">{s.user.displayName}</span>

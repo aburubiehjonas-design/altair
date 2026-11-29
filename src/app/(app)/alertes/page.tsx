@@ -22,6 +22,7 @@ const SECTIONS: { kind: AlertKind; title: string; hint: string }[] = [
   { kind: "avoir", title: "Demandes d'avoir sans réponse", hint: `Envoyées depuis ${CREDIT_WAIT_ALERT_DAYS} jours ou plus` },
   { kind: "marge", title: "Marges sous l'objectif", hint: "Marge brute de la fiche technique inférieure à son objectif" },
   { kind: "fiche", title: "Fiches au coût incomplet", hint: "Un ingrédient sans prix d'achat connu" },
+  { kind: "idee", title: "Boîte à idées", hint: "Retours de l'équipe qui attendent une première réponse" },
 ];
 
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

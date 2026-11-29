@@ -24,7 +24,10 @@ import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 export const PRICE_ALERT_DAYS = 30;
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
-export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document";
+import { lateFeedbackCount } from "./feedback";
+import { RESPONSE_DAYS } from "@/lib/feedback/rules";
+
+export type AlertKind = "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -128,6 +131,11 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       const margin = new D(100).minus(r.cost.foodCostPct);
       if (margin.lt(target)) out.push({ kind: "marge", severity: margin.lt(target.minus(10)) ? "danger" : "warning", title: `${r.recipe.name} : marge ${margin.toString().replace(".", ",")} %`, detail: `Objectif ${target.toString().replace(".", ",")} % · food cost ${r.cost.foodCostPct.toString().replace(".", ",")} %`, href: `/menus/${r.recipe.id}`, date: null });
     }
+  }
+  // Boîte à idées : retours sans réponse au-delà du délai promis.
+  if (can("feedback.manage")) {
+    const late = await lateFeedbackCount(ctx.organizationId, new Date(), dbx);
+    if (late > 0) out.push({ kind: "idee", severity: "warning", title: `${late} idée(s) ou problème(s) sans réponse depuis plus de ${RESPONSE_DAYS} jours`, detail: "L'équipe attend une première réponse.", href: "/idees/gestion", date: null });
   }
   return out;
 }

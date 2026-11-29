@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.35.0] — 29/11/2026 — Boîte à idées
+### Ajouté
+- **« Une idée ? Un souci ? »** dans l'en-tête de chaque écran (`/idees/nouvelle?depuis=<page>`) : idée, problème ou question, titre, détails, partie d'ALTAIR (déduite de la page), capture facultative (image réduite dans le navigateur, 5 Mo au plus) ; page, rôle, version et navigateur joints automatiquement ; doublons probables proposés pendant la saisie (mots communs sans accents ni mots vides).
+- **Tableau des idées** (`/idees`) : onglets par statut avec compteurs, recherche (texte ou n°), filtres type/partie/« celles que je suis », tri par soutien ou date ; une voix par personne, l'auteur d'une idée la soutient d'office ; commentaires ; un problème n'est visible que par son auteur et la direction (capture comprise).
+- **Fiche** (`/idees/[id]`) : statut et mot de la direction, fil (commentaires, réponses officielles, historique des statuts, regroupements), contexte joint ; direction : changement de statut (raison obligatoire pour « pas pour l'instant », version de livraison), regroupement d'un doublon par son n° (voix transférées sans double compte).
+- **À trier** (`/idees/gestion`) : retours sans première réponse, les plus anciens d'abord, retard au-delà de 7 jours ; alerte « Boîte à idées » sur `/alertes`.
+- **Notifications** (`/notifications`, cloche dans l'en-tête avec compteur) : nouveau retour (direction), réponse, commentaire, changement de statut, livraison, regroupement ; e-mail aux auteurs et votants à chaque changement de statut quand la boîte Gmail est configurée.
+- **Nouveautés** : encart « Vos idées devenues réalité » avec l'auteur et le nombre de soutiens.
+- Migration `feedback` : tables `feedback_items`, `feedback_votes`, `feedback_comments`, `notifications`. Permissions `feedback.use` (tous les rôles) et `feedback.manage` (propriétaire, administrateur, direction).
+### Tests
+- Règles (module d'une page, chemin d'origine sûr, ressemblance) ; intégration (contexte, numérotation, visibilité des problèmes, isolation, votes, regroupement, notifications, livraison, file de tri et alerte, audit) ; scénario e2e de bout en bout.
+
 ## [0.34.0] — 29/11/2026 — Pointeuse
 ### Ajouté
 - **Borne de pointage** (`/pointeuse/borne`, permission `clock.kiosk` : direction, gérant, chef, compte Cuisine) : écran tactile partagé, nom du salarié puis Arrivée, Début de pause, Fin de pause ou Départ, code PIN personnel ; heure posée par le serveur ; enchaînement imposé ; double appui refusé ; plein écran.
@@ -12,7 +24,6 @@
 - Migration `0031_clock` : tables `clock_pins` et `clock_events`. Démo : trois codes fictifs et des pointages de la veille.
 ### Tests
 - Règles (journée de service, codes, périodes, pauses, coupure, service de nuit, écarts) ; intégration (code, borne, blocage, hors ligne sans doublon, corrections, report dans le planning, cloisonnement) ; e2e sur téléphone avec le compte Cuisine.
-
 ## [0.33.0] — 28/11/2026 — IA, étape 1 : assistant
 ### Ajouté
 - **Assistant** (`/intelligence`) : conversations en français ; réponses appuyées sur quatre outils en lecture seule qui reprennent les moteurs d'ALTAIR avec les droits de la personne (rapport de gestion d'une période, alertes, réservations du jour, devis) ; sources affichées sous chaque réponse ; historique par personne, suppression.

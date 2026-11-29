@@ -61,6 +61,10 @@
 - [ ] Investissements : simulations de rachat, EBE, DSCR
 - [ ] Automatisations : règles SI/ALORS avec arrêt d'urgence
 - [ ] Réputation : avis clients
+## Boîte à idées (contribution des utilisateurs)
+- [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
+- [ ] Lot 2 : feuille de route publique, micro-questions après usage, programme Testeurs ALTAIR, groupe des restaurants pilotes
+- [ ] Lot 3 : forum, ambassadeurs, décision sur l'open source (recommandation : après une v1 stable, licence AGPL-3.0)
 
 ## Lot « IA »
 - [x] Étape 1 : assistant en lecture seule sur les moteurs d'ALTAIR, clé Anthropic, plafond mensuel (v0.33.0)

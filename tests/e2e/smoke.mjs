@@ -1288,6 +1288,42 @@ await step("gérant restreint : ne voit que son établissement", async () => {
   await ctx.close();
 });
 
+await step("boîte à idées : idée envoyée depuis un écran, triée par la direction, livrée et notifiée", async () => {
+  const title = `Commander depuis la fiche produit (e2e ${Date.now()})`;
+  const g = await loginAs("demo.gerant@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/stocks");
+  await g.page.getByRole("link", { name: "Une idée ? Un souci ?" }).click();
+  await g.page.waitForURL(/\/idees\/nouvelle\?depuis=%2Fstocks/);
+  assert.equal(await g.page.locator("#fb-module").inputValue(), "stocks");
+  await g.page.fill("#fb-title", title);
+  await g.page.fill("#fb-body", "Un bouton Commander qui pré-remplit le bon de commande.");
+  await shot(g.page, "60-idee-formulaire");
+  await g.page.getByRole("button", { name: "Envoyer" }).click();
+  await g.page.waitForURL(/\/idees\/[0-9a-f-]+\?merci=1/);
+  await g.page.getByText("Merci, c'est envoyé !").waitFor();
+  const ideaUrl = g.page.url().replace(/\?.*$/, "");
+  const d = await loginAs("demo.direction@altair.local");
+  await d.page.waitForURL(BASE + "/");
+  await d.page.goto(BASE + "/idees/gestion");
+  await d.page.getByRole("link", { name: new RegExp(title.replace(/[()]/g, ".")) }).click();
+  await d.page.getByText("/stocks", { exact: true }).waitFor();
+  await d.page.selectOption("#fb-st", "livree");
+  await d.page.fill("#fb-n", "Disponible dès aujourd'hui, merci pour l'idée !");
+  await d.page.getByRole("button", { name: "Enregistrer et prévenir" }).click();
+  await d.page.getByText(/Marquée livrée/).waitFor();
+  await shot(d.page, "61-idee-livree-direction");
+  await d.ctx.close();
+  await g.page.goto(BASE + "/notifications");
+  await g.page.getByText(`C'est livré : ${title}`).waitFor();
+  await g.page.goto(BASE + "/nouveautes");
+  await g.page.getByText(title).waitFor();
+  await g.page.goto(ideaUrl);
+  await g.page.getByText("Livrée :", { exact: false }).waitFor();
+  await shot(g.page, "62-idee-livree");
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
