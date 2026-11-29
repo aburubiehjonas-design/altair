@@ -8,6 +8,7 @@ import {
   recipeItemOptions, saveInventoryCounts, saveRecipe, setRecipeArchived, validateInventory,
 } from "@/lib/services/stock";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { StockError } from "@/lib/services/stock";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -87,6 +88,62 @@ describe("Inventaires", () => {
     await expect(createInventory(viewer, { establishmentId: est, countDate: "2026-12-01" })).rejects.toThrow(PermissionDeniedError);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, first));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["inventory.create", "inventory.counts_saved", "inventory.validate"]));
+  });
+});
+
+/** Attend que `n` requêtes de la base de test soient bloquées sur un verrou (ordonnancement déterministe des courses). */
+async function waitForLockWaiters(n: number) {
+  for (let i = 0; i < 200; i++) {
+    const r = await pool.query<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+    if (r.rows[0]!.n >= n) return;
+    await new Promise((ok) => setTimeout(ok, 25));
+  }
+  throw new Error("Aucune requête en attente de verrou.");
+}
+
+describe("Inventaires : validations concurrentes", () => {
+  it("refuse de valoriser des quantités réenregistrées pendant la validation", async () => {
+    const inv = (await createInventory(A.ctx, { establishmentId: est2, countDate: "2026-11-20" })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: beurre, quantity: "2" }]);
+    const other = await pool.connect();
+    try {
+      // Un autre onglet enregistre de nouvelles quantités ; sa transaction n'est pas encore validée.
+      await other.query("begin");
+      await other.query("select id from inventories where id = $1 for update", [inv]);
+      await other.query("delete from inventory_lines where inventory_id = $1", [inv]);
+      await other.query("insert into inventory_lines (organization_id, inventory_id, item_id, quantity) values ($1, $2, $3, '7')", [A.ctx.organizationId, inv, beurre]);
+      const validation = validateInventory(A.ctx, inv);
+      validation.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(validation).rejects.toThrow(/viennent d'être modifiées/);
+    } finally { other.release(); }
+    expect((await getInventory(A.ctx, inv))!.inv.status).toBe("draft");
+    expect((await validateInventory(A.ctx, inv)).toFixed()).toBe("63.00"); // 7 × 9 (facture L1)
+    const lines = (await getInventory(A.ctx, inv))!.lines;
+    expect(lines.map((l) => [l.line.quantity, l.line.value])).toEqual([["7.0000", "63.0000"]]);
+  });
+
+  it("refuse de réécrire ou supprimer un brouillon validé entre-temps", async () => {
+    const inv = (await createInventory(A.ctx, { establishmentId: est2, countDate: "2026-11-21" })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: beurre, quantity: "1" }]);
+    const other = await pool.connect();
+    try {
+      await other.query("begin");
+      await other.query("select id from inventories where id = $1 for update", [inv]);
+      await other.query("update inventory_lines set unit_cost = '9', value = '9' where inventory_id = $1", [inv]);
+      await other.query("update inventories set status = 'validated', total_value = '9', validated_at = now() where id = $1", [inv]);
+      const save = saveInventoryCounts(A.ctx, inv, [{ itemId: beurre, quantity: "4" }]);
+      const del = deleteDraftInventory(A.ctx, inv);
+      save.catch(() => {}); del.catch(() => {});
+      await waitForLockWaiters(2);
+      await other.query("commit");
+      await expect(save).rejects.toThrow(StockError);
+      await expect(save).rejects.toThrow(/déjà validé/);
+      await expect(del).rejects.toThrow(StockError);
+    } finally { other.release(); }
+    const got = (await getInventory(A.ctx, inv))!;
+    expect([got.inv.status, got.inv.totalValue, got.lines.map((l) => [l.line.quantity, l.line.value])]).toEqual(["validated", "9.0000", [["1.0000", "9.0000"]]]);
   });
 });
 

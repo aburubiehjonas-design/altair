@@ -59,6 +59,11 @@ describe("budget mensuel", () => {
     const rev = b.lines.find((l) => l.key === "revenueHt")!;
     expect(b).toMatchObject({ current: true, elapsed: 15, daysInMonth: 30 });
     expect(rev).toMatchObject({ target: "1250.00", targetToDate: "625.00", attainment: "160.0", favourable: true });
+    // Charges du mois ramenées aux jours écoulés (250 × 15/30), comme l'objectif (300 × 15/30) : ratios comparables.
+    const charges = b.lines.find((l) => l.key === "chargesHt")!;
+    expect(charges.actual.value).toBe("125.00");
+    expect(charges).toMatchObject({ targetToDate: "150.00", attainment: "83.3", favourable: true });
+    expect(b.lines.find((l) => l.key === "foodCostPct")!).toMatchObject({ gapPts: "-16.00", favourable: true });
   });
 
   it("plusieurs établissements : cumul partiel signalé, ratios pondérés ; suppression d'un mois vide", async () => {

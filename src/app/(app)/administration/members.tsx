@@ -5,11 +5,13 @@ import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
 
 type Est = { id: string; name: string };
-type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; mfa: boolean };
+type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; mfa: boolean; shared: boolean };
 const small = "inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
-function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], isOwner }: { prefix: string; ests: Est[]; role?: Role; all?: boolean; selected?: string[]; isOwner: boolean }) {
+/** `restricted` : l'administrateur n'a lui-même accès qu'à certains établissements, il ne peut donc pas donner « tous ». */
+function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], isOwner, restricted }: { prefix: string; ests: Est[]; role?: Role; all?: boolean; selected?: string[]; isOwner: boolean; restricted: boolean }) {
+  const allChecked = all && !restricted;
   const roles = GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
   return (
     <>
@@ -17,15 +19,19 @@ function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], 
         <Select id={`${prefix}-role`} name="role" defaultValue={role}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></div>
       <fieldset className="space-y-1 text-sm">
         <legend className="mb-1 text-xs font-medium">Établissements</legend>
-        <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={all} className="accent-[var(--accent)]" /> Tous (y compris les futurs)</label>
-        <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!all} className="accent-[var(--accent)]" /> Seulement :</label>
+        {restricted ? (
+          <><input type="hidden" name="scope" value="restreint" /><p className="text-xs text-muted">Vous ne pouvez donner accès qu&apos;aux établissements de votre périmètre :</p></>
+        ) : (<>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={allChecked} className="accent-[var(--accent)]" /> Tous (y compris les futurs)</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!allChecked} className="accent-[var(--accent)]" /> Seulement :</label>
+        </>)}
         <div className="flex flex-wrap gap-3 pl-6">{ests.map((e) => <label key={e.id} className="flex items-center gap-1.5"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="accent-[var(--accent)]" />{e.name}</label>)}</div>
       </fieldset>
     </>
   );
 }
 
-export function MembersCard({ members, ests, isOwner }: { members: Member[]; ests: Est[]; isOwner: boolean }) {
+export function MembersCard({ members, ests, isOwner, restricted }: { members: Member[]; ests: Est[]; isOwner: boolean; restricted: boolean }) {
   return (
     <div className="space-y-4">
       <ul className="divide-y divide-border">{members.map((m) => (
@@ -42,10 +48,11 @@ export function MembersCard({ members, ests, isOwner }: { members: Member[]; est
               <summary className="cursor-pointer text-xs text-accent hover:underline">Modifier l&apos;accès</summary>
               <div className="mt-2 space-y-3 rounded-lg border border-border p-3">
                 <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
-                  <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} />
+                  <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />
                 </ActionForm>
                 <div className="flex flex-wrap gap-3 border-t border-border pt-3">
-                  {!m.lastLoginAt ? <ActionForm action={resendInviteAction} hidden={{ id: m.id }} submit="Nouveau lien d'invitation" buttonClass={small} />
+                  {m.shared ? <p className="text-xs text-muted" data-shared>Compte partagé avec une autre organisation : la personne utilise « mot de passe oublié » sur la page de connexion.</p>
+                    : !m.lastLoginAt ? <ActionForm action={resendInviteAction} hidden={{ id: m.id }} submit="Nouveau lien d'invitation" buttonClass={small} />
                     : <ActionForm action={resetLinkAction} hidden={{ id: m.id }} submit="Lien de nouveau mot de passe" buttonClass={small} />}
                   <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Retirer l'accès" buttonClass={`${small} text-danger`} confirm={`Retirer l'accès de ${m.name} ? Son historique est conservé.`} />
                 </div>
@@ -61,7 +68,7 @@ export function MembersCard({ members, ests, isOwner }: { members: Member[]; est
             <div><Label htmlFor="inv-name" required>Nom</Label><Input id="inv-name" name="name" required autoComplete="off" /></div>
             <div><Label htmlFor="inv-email" required>E-mail</Label><Input id="inv-email" name="email" type="email" required autoComplete="off" /></div>
           </div>
-          <RoleScope prefix="inv" ests={ests} isOwner={isOwner} />
+          <RoleScope prefix="inv" ests={ests} isOwner={isOwner} restricted={restricted} />
           <p className="text-xs text-muted">Pour un salarié, ouvrez plutôt son accès depuis sa fiche dans Équipe (planning, bulletins, absences).</p>
         </ActionForm>
       </div>

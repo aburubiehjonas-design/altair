@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createEmployee } from "@/lib/services/team";
+import { addContract, createEmployee } from "@/lib/services/team";
 import { createShift, setAbsence, validateShift } from "@/lib/services/planning";
 import { addManualEvent } from "@/lib/services/clock";
 import { payrollMonth } from "@/lib/services/payroll";
@@ -11,7 +11,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, eva: string, max: string;
+let est: string, est2: string, eva: string, max: string;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -19,6 +19,7 @@ beforeAll(async () => {
   B = await makeTenant("PaieAutre");
   const co = await createCompany(A.ctx, { legalName: "Paie SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Paie" })).id;
+  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Paie" })).id;
   eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
   max = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Max", birthName: "Fictif", contract: { kind: "cdi", startDate: "2026-01-01", position: "Commis", weeklyHours: "24", hourlyRateGross: "12" } })).id;
   // Semaine du lundi 2 novembre 2026 : Eva 5 × 8 h validées (40 h), 2 repas ; Max 28 h prévues, dont un jour pointé 7 h 30.
@@ -60,5 +61,31 @@ describe("préparation de la paie", () => {
     await db.insert(schema.clockEvents).values({ organizationId: A.org.id, establishmentId: est, employeeId: emp!.id, kind: "in", at: new Date("2026-11-03T10:00:00+01:00"), day: "2026-11-03", source: "hors_ligne", status: "a_valider", createdBy: A.ctx.userId });
     const p = await payrollMonth(A.ctx, est, "2026-11");
     expect(p.rows.find((r) => r.employee.id === max)!.pendingClock).toBe(1);
+  });
+});
+
+describe("préparation de la paie : changements en cours de mois", () => {
+  it("avenant en cours de mois : le seuil des heures complémentaires suit le contrat de chaque semaine", async () => {
+    const ana = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Ana", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "24", hourlyRateGross: "12" } })).id;
+    const [c24] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, ana));
+    await addContract(A.ctx, ana, { kind: "cdi", startDate: "2026-11-16", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12", amendsId: c24!.id });
+    // Semaine du 2 novembre (contrat 24 h) : 5 × 6 h = 30 h → 6 h complémentaires. Semaine du 16 (contrat 35 h) : 30 h → aucune.
+    for (const date of ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"]) {
+      await createShift(A.ctx, { establishmentId: est, employeeId: ana, date, startTime: "10:00", endTime: "16:00" });
+    }
+    const r = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === ana)!;
+    expect(r.workedMin).toBe(60 * 60);
+    expect(r.split.complementary).toBe(6 * 60);
+    expect(r.contract?.weeklyHours).toBe("35.00");
+  });
+
+  it("salarié muté vers un autre établissement : ses heures restent dans la paie de l'établissement d'origine", async () => {
+    const leo = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Léo", birthName: "Fictif", contract: { kind: "cdi", startDate: "2026-01-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+    const s = await createShift(A.ctx, { establishmentId: est, employeeId: leo, date: "2026-11-09", startTime: "10:00", endTime: "17:00" });
+    await validateShift(A.ctx, s.id, {});
+    await db.update(schema.employees).set({ establishmentId: est2 }).where(eq(schema.employees.id, leo));
+    const r = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === leo);
+    expect(r).toMatchObject({ workedMin: 7 * 60, days: { validated: 1 } });
+    expect((await payrollMonth(A.ctx, est2, "2026-11")).rows.find((x) => x.employee.id === leo)).toBeUndefined();
   });
 });

@@ -62,6 +62,27 @@ describe("Pointeuse", () => {
     expect((await pinList(A.ctx, est, t("09:57"))).find((p) => p.id === max)!.locked).toBe(true);
   });
 
+  it("mauvais code : des essais simultanés ne contournent pas le blocage", async () => {
+    // Établissement à part : n'influence pas les tableaux des autres tests.
+    const co2 = await createCompany(A.ctx, { legalName: "Pointage Bis SAS" });
+    const est2 = (await createEstablishment(A.ctx, { companyId: co2.id, name: "Pointage Lyon" })).id;
+    const noa = (await createEmployee(A.ctx, { establishmentId: est2, team: "Salle", firstName: "Noa", birthName: "Fictif", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+    await setPin(A.ctx, noa, "7351");
+    const tries = Array.from({ length: 12 }, (_, i) => String(1000 + i * 7));
+    const results = await Promise.allSettled(tries.map((pin) => punch(A.ctx, { establishmentId: est2, employeeId: noa, kind: "in", pin }, t("09:00"))));
+    const messages = results.map((r) => (r.status === "rejected" ? String((r.reason as Error).message) : "accepté"));
+    // Au plus 5 codes réellement vérifiés (4 « Code incorrect. » + celui qui bloque) ; tous les autres refusés sans vérification.
+    expect(messages.filter((m) => m === "Code incorrect.")).toHaveLength(4);
+    expect(messages.filter((m) => /bloqué 5 minutes/.test(m))).toHaveLength(1);
+    expect(messages.filter((m) => /réessayez/.test(m))).toHaveLength(7);
+    expect((await pinList(A.ctx, est2, t("09:01"))).find((p) => p.id === noa)!.locked).toBe(true);
+    await expect(punch(A.ctx, { establishmentId: est2, employeeId: noa, kind: "in", pin: "7351" }, t("09:02"))).rejects.toThrow(/réessayez/);
+    // Après le délai : le bon code passe et remet le compteur à zéro.
+    await punch(A.ctx, { establishmentId: est2, employeeId: noa, kind: "in", pin: "7351" }, t("09:06"));
+    const [row] = await db.select().from(schema.clockPins).where(eq(schema.clockPins.employeeId, noa));
+    expect(row).toMatchObject({ failedAttempts: 0, lockedUntil: null });
+  });
+
   it("hors ligne : enregistré « à valider », sans doublon, refusé si trop vieux", async () => {
     const item = { establishmentId: est, employeeId: max, kind: "in" as const, at: t("10:01").toISOString() };
     const a = await punchOffline(A.ctx, item, t("10:30"));

@@ -134,3 +134,72 @@ describe("Isolation et permissions", () => {
     await expect(getCreditRequest(restricted, any!.req.id)).rejects.toThrow();
   });
 });
+
+/** Attend que n requêtes soient bloquées sur un verrou (l'autre « onglet » tient la ligne). */
+async function waitForLockWaiters(n: number) {
+  for (let i = 0; i < 200; i++) {
+    const r = await pool.query<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+    if (r.rows[0]!.n >= n) return;
+    await new Promise((ok) => setTimeout(ok, 25));
+  }
+  throw new Error("Aucune requête en attente de verrou.");
+}
+
+describe("Demande d'avoir : actions concurrentes", () => {
+  const newRequest = async () => (await createCreditRequest(A.ctx, { establishmentId: est, supplierId: sup, requestDate: "2026-11-22", purchaseOrderId: po,
+    lines: [{ itemId: lait, label: "Lait entier", unit: "L", reason: "manquant", quantity: "1", unitPriceHt: "1.10" }] })).id;
+  /** Un autre onglet solde la demande ; sa transaction reste ouverte jusqu'à commit. */
+  const acceptElsewhere = async (other: import("pg").PoolClient, id: string) => {
+    await other.query("begin");
+    await other.query("update credit_requests set status = 'accepted', credited_ht = '1.10', closed_at = now() where id = $1", [id]);
+  };
+
+  it("annulation ou envoi pendant qu'un avoir solde la demande : refusés, la demande reste soldée", async () => {
+    const id = await newRequest();
+    const other = await pool.connect();
+    try {
+      await acceptElsewhere(other, id);
+      const cancel = closeCreditRequest(A.ctx, id, "cancelled", "Plus besoin");
+      const send = markCreditRequestSent(A.ctx, id);
+      cancel.catch(() => {}); send.catch(() => {});
+      await waitForLockWaiters(2);
+      await other.query("commit");
+      await expect(cancel).rejects.toThrow(/vient d'être modifiée/);
+      await expect(send).rejects.toThrow(/vient d'être modifiée/);
+    } finally { other.release(); }
+    const r = (await getCreditRequest(A.ctx, id))!.req;
+    expect([r.status, r.creditedHt, r.sentAt]).toEqual(["accepted", "1.1000", null]);
+  });
+
+  it("avoir saisi pendant que la demande est soldée ailleurs : refusé, aucun avoir enregistré", async () => {
+    const id = await newRequest();
+    const other = await pool.connect();
+    try {
+      await acceptElsewhere(other, id);
+      const cn = createInvoice(A.ctx, { establishmentId: est, supplierId: sup, kind: "credit_note", invoiceNumber: "AV-RACE", invoiceDate: "2026-11-25", creditRequestId: id,
+        lines: [{ label: "Lait entier", category: "food", quantity: "1", unit: "L", unitPriceHt: "2", vatRate: "5,5", trackPrice: false }] });
+      cn.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(cn).rejects.toThrow(/vient d'être soldée ou annulée/);
+    } finally { other.release(); }
+    const d = (await getCreditRequest(A.ctx, id))!;
+    expect([d.req.status, d.req.creditedHt, d.creditNote]).toEqual(["accepted", "1.1000", null]);
+  });
+});
+
+describe("Délai d'attente", () => {
+  it("compte en jours calendaires de Paris, même pour un envoi entre minuit et 1 h (2 h l'été)", async () => {
+    const paris = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+    const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    /** Instant correspondant à 00:30, heure de Paris, du jour donné. */
+    const halfPastMidnight = (iso: string) => ["+01:00", "+02:00"].map((o) => new Date(`${iso}T00:30:00${o}`)).find((d) => paris(d) === `${iso}, 00:30`)!;
+    const ids = [await createCreditRequest(A.ctx, { establishmentId: est, supplierId: sup, requestDate: shift(day, -7), lines: [{ label: "X", unit: "kg", reason: "autre", quantity: "1", unitPriceHt: "1" }] }),
+      await createCreditRequest(A.ctx, { establishmentId: est, supplierId: sup, requestDate: shift(day, -7), lines: [{ label: "Y", unit: "kg", reason: "autre", quantity: "1", unitPriceHt: "1" }] })].map((r) => r.id);
+    await db.update(schema.creditRequests).set({ status: "sent", sentAt: halfPastMidnight(day) }).where(eq(schema.creditRequests.id, ids[0]!));
+    await db.update(schema.creditRequests).set({ status: "sent", sentAt: halfPastMidnight(shift(day, -7)) }).where(eq(schema.creditRequests.id, ids[1]!));
+    const rows = await listCreditRequests(A.ctx, [est]);
+    expect(ids.map((id) => rows.find((r) => r.req.id === id)!.waitingDays)).toEqual([0, 7]);
+  });
+});

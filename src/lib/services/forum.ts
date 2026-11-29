@@ -189,15 +189,19 @@ export async function hideReply(ctx: AccessContext, replyId: string, hidden: boo
 /** Transforme un sujet en idée de la boîte à idées (avec lien retour) : l'auteur du sujet ou la modération. */
 export async function topicToIdea(ctx: AccessContext, topicId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "feedback.use");
-  const t = await loadTopic(ctx, topicId, dbx);
-  if (t.ideaId) throw new FeedbackError("Ce sujet a déjà été transformé en idée.");
-  if (t.authorId !== ctx.userId && !(await canModerate(ctx, dbx))) throw new FeedbackError("Seul l'auteur du sujet ou un ambassadeur peut en faire une idée.");
-  const idea = await submitFeedback(ctx, { kind: "idee", title: t.title, body: `${t.body}\n\n(Issu du sujet d'entraide n°${t.number}.)`.slice(0, 4000), module: t.module, pagePath: `/idees/entraide/${t.id}` }, null, {}, dbx);
-  await dbx.transaction(async (tx) => {
+  const t0 = await loadTopic(ctx, topicId, dbx);
+  if (t0.ideaId) throw new FeedbackError("Ce sujet a déjà été transformé en idée.");
+  if (t0.authorId !== ctx.userId && !(await canModerate(ctx, dbx))) throw new FeedbackError("Seul l'auteur du sujet ou un ambassadeur peut en faire une idée.");
+  // Tout dans une transaction, sujet verrouillé : un double clic ne crée pas deux idées, et une erreur n'en laisse pas d'orpheline.
+  return dbx.transaction(async (tx) => {
+    const [t] = await tx.select().from(T).where(and(eq(T.id, topicId), eq(T.organizationId, ctx.organizationId))).for("update");
+    if (!t) throw new FeedbackError("Sujet introuvable.");
+    if (t.ideaId) throw new FeedbackError("Ce sujet a déjà été transformé en idée.");
+    const idea = await submitFeedback(ctx, { kind: "idee", title: t.title, body: `${t.body}\n\n(Issu du sujet d'entraide n°${t.number}.)`.slice(0, 4000), module: t.module, pagePath: `/idees/entraide/${t.id}` }, null, {}, tx as unknown as DB);
     await tx.update(T).set({ ideaId: idea.id, lastActivityAt: new Date() }).where(eq(T.id, topicId));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "forum.to_idea", entityType: "forum_topic", entityId: topicId, after: { ideaId: idea.id } });
+    return idea;
   });
-  return idea;
 }
 
 /* ──────────────── Contributeurs et ambassadeurs ──────────────── */

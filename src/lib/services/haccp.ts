@@ -146,7 +146,7 @@ export async function cancelReading(ctx: AccessContext, id: string, reason: stri
   });
 }
 
-export async function listReadings(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { equipmentId?: string | null; nonConformOnly?: boolean } = {}, dbx: DB = defaultDb) {
+export async function listReadings(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { equipmentId?: string | null; nonConformOnly?: boolean; limit?: number } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
@@ -161,7 +161,7 @@ export async function listReadings(ctx: AccessContext, establishmentIds: string[
       opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
       opts.nonConformOnly ? eq(r.conform, false) : undefined))
     .orderBy(desc(r.readAt), asc(schema.equipment.position))
-    .limit(5000);
+    .limit(opts.limit ?? 5000);
 }
 
 export type RoundItem = {
@@ -308,7 +308,7 @@ export async function getReceptionControl(ctx: AccessContext, id: string, dbx: D
   return { ...row, lines };
 }
 
-export async function listReceptionControls(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+export async function listReceptionControls(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb, limit = 2000) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
@@ -321,7 +321,7 @@ export async function listReceptionControls(ctx: AccessContext, establishmentIds
     .innerJoin(schema.establishments, eq(schema.establishments.id, c.establishmentId))
     .where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), sql`${dayOf(c.receivedAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
     .orderBy(desc(c.receivedAt))
-    .limit(2000);
+    .limit(limit);
 }
 
 /* ──────────────── Tableau de bord ──────────────── */

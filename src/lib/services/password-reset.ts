@@ -6,7 +6,7 @@
  * Le nouveau mot de passe ferme toutes les sessions ; on se reconnecte ensuite (double authentification comprise). Aucune connexion automatique.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { passwordResetMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
@@ -19,9 +19,23 @@ export const RESET_ADMIN_HOURS = 24;
 export const RESET_MAX_PER_HOUR = 3;
 type Meta = { ip: string | null; userAgent: string | null };
 
-/** Crée un jeton « reset » (les liens encore ouverts du compte cessent de fonctionner). */
+/**
+ * Les comptes sont communs à toutes les organisations : un lien qui fixe le mot de passe (invitation, lien donné par un
+ * administrateur) n'est jamais remis par une organisation pour un compte qui a accès à une autre organisation.
+ */
+export async function hasMembershipOutside(dbx: DB, userId: string, organizationId: string) {
+  const [r] = await dbx.select({ id: schema.memberships.id }).from(schema.memberships)
+    .where(and(eq(schema.memberships.userId, userId), ne(schema.memberships.organizationId, organizationId))).limit(1);
+  return !!r;
+}
+
+/**
+ * Crée un jeton « reset ». Les autres liens « reset » du compte cessent de fonctionner, ainsi que les invitations de cette
+ * organisation ; les invitations d'une autre organisation ne sont pas touchées.
+ */
 export async function createResetToken(tx: DB, organizationId: string, userId: string, createdBy: string, ttlMs: number) {
-  await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, userId), isNull(schema.accountInvites.usedAt)));
+  await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, userId), isNull(schema.accountInvites.usedAt),
+    or(eq(schema.accountInvites.purpose, "reset"), eq(schema.accountInvites.organizationId, organizationId))));
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + ttlMs);
   await tx.insert(schema.accountInvites).values({ organizationId, userId, tokenHash: hashToken(token), expiresAt, createdBy, purpose: "reset" });
@@ -61,6 +75,8 @@ async function loadReset(token: string, dbx: DB) {
   const [r] = await dbx.select({ inv: schema.accountInvites, user: schema.users }).from(schema.accountInvites).innerJoin(schema.users, eq(schema.users.id, schema.accountInvites.userId))
     .where(eq(schema.accountInvites.tokenHash, hashToken(token))).limit(1);
   if (!r || r.inv.purpose !== "reset" || r.inv.usedAt || r.inv.expiresAt < new Date() || r.user.disabledAt) return null;
+  // Lien remis par un administrateur : refusé si le compte a rejoint une autre organisation depuis (il passe par « mot de passe oublié »).
+  if (r.inv.createdBy !== r.user.id && await hasMembershipOutside(dbx, r.user.id, r.inv.organizationId)) return null;
   return r;
 }
 

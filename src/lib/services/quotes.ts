@@ -6,7 +6,7 @@
  * - Acceptation horodatée (nom saisi, case cochée, adresse IP, navigateur) ; acompte reçu noté à la main.
  */
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -19,6 +19,8 @@ import { hashToken } from "./auth";
 import { onQuoteEvent } from "./commercial";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+import { likePattern } from "./search";
+import { todayParis } from "@/lib/web/scope";
 
 export class QuoteError extends Error {}
 type Meta = { ip: string | null; userAgent: string | null };
@@ -138,7 +140,10 @@ export async function listQuotes(ctx: AccessContext, opts: { selection: string |
   if (!ids.length) return { rows: [], stats: { pending: "0.00", pendingCount: 0, accepted: "0.00", acceptedCount: 0, depositsDue: 0 } };
   const conds = [eq(schema.quotes.organizationId, ctx.organizationId), inArray(schema.quotes.establishmentId, ids)];
   const term = opts.q?.trim();
-  if (term) conds.push(or(ilike(schema.quotes.clientName, `%${term}%`), ilike(schema.quotes.number, `%${term}%`), ilike(schema.quotes.title, `%${term}%`), ilike(schema.quotes.clientCompany, `%${term}%`))!);
+  if (term) {
+    const like = likePattern(term);
+    conds.push(or(ilike(schema.quotes.clientName, like), ilike(schema.quotes.number, like), ilike(schema.quotes.title, like), ilike(schema.quotes.clientCompany, like))!);
+  }
   const all = await dbx.select({ q: schema.quotes, establishment: schema.establishments.name }).from(schema.quotes)
     .innerJoin(schema.establishments, eq(schema.establishments.id, schema.quotes.establishmentId))
     .where(and(...conds)).orderBy(desc(schema.quotes.createdAt)).limit(500);
@@ -147,7 +152,7 @@ export async function listQuotes(ctx: AccessContext, opts: { selection: string |
   const shown = rows.filter((r) => f === "tous" ? true : f === "en_cours" ? ["brouillon", "envoye"].includes(r.status) && !r.expired : f === "expire" ? r.expired : f === "envoye" ? r.status === "envoye" && !r.expired : r.status === f);
   const pending = rows.filter((r) => r.status === "envoye" && !r.expired);
   const month = today.slice(0, 7);
-  const accepted = rows.filter((r) => r.status === "accepte" && r.acceptedAt && r.acceptedAt.toISOString().slice(0, 7) === month);
+  const accepted = rows.filter((r) => r.status === "accepte" && r.acceptedAt && todayParis(r.acceptedAt).slice(0, 7) === month); // mois de Paris, pas UTC
   return {
     rows: shown,
     stats: {
@@ -215,7 +220,13 @@ export async function sendQuote(ctx: AccessContext, id: string, appUrl: string, 
   const cfg = opts.email && q.clientEmail ? await activeMailConfig(ctx.organizationId, dbx) : null;
   let emailed = false;
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.quotes).set({ status: "envoye", tokenHash: hashToken(token), sentAt: new Date(), updatedAt: new Date() }).where(eq(schema.quotes.id, id));
+    // Garde de statut et de jeton : si le devis a changé entre-temps (accepté, annulé, ou renvoyé par un
+    // double clic sur « Renvoyer »), rien n'est écrit ni envoyé : le premier lien reçu par le client reste valable.
+    const done = await tx.update(schema.quotes).set({ status: "envoye", tokenHash: hashToken(token), sentAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(schema.quotes.id, id), eq(schema.quotes.status, q.status),
+        q.tokenHash ? eq(schema.quotes.tokenHash, q.tokenHash) : isNull(schema.quotes.tokenHash)))
+      .returning({ id: schema.quotes.id });
+    if (!done.length) throw new QuoteError("Ce devis vient de changer : rechargez la page.");
     if (cfg && q.clientEmail) {
       const [org] = await tx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, q.establishmentId));
       emailed = await enqueueMail(tx, ctx.organizationId, { kind: "devis", to: q.clientEmail, ...quoteMail({ clientName: q.clientName, title: q.title, number: q.number, total: formatEUR(Money.of(q.totalTtc)), validUntil: q.validUntil, organization: org?.name ?? "", link, sender: cfg.senderName }) }, cfg);
@@ -239,7 +250,8 @@ export async function setQuoteStatus(ctx: AccessContext, id: string, to: QuoteSt
   if (to === "brouillon" || to === "annule" || to === "refuse") patch.tokenHash = null;
   if (to === "brouillon") Object.assign(patch, { acceptedAt: null, acceptedName: null, acceptedVia: null, acceptedMeta: null, refusedReason: null });
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.quotes).set(patch).where(eq(schema.quotes.id, id));
+    const done = await tx.update(schema.quotes).set(patch).where(and(eq(schema.quotes.id, id), eq(schema.quotes.status, q.status))).returning({ id: schema.quotes.id });
+    if (!done.length) throw new QuoteError("Ce devis vient de changer : rechargez la page.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "quote.status", entityType: "quote", entityId: id, before: { status: q.status }, after: { status: to, name, reason: patch.refusedReason ?? null } });
   });
   if (to === "accepte" || to === "refuse") await onQuoteEvent(dbx, ctx.organizationId, id, to === "accepte" ? "accepted" : "refused", ctx.userId);
@@ -301,8 +313,11 @@ export const answerSchema = z.object({
   note: z.string().trim().max(500).optional().default(""),
 });
 
-/** Réponse du client : accord (nom + case « Bon pour accord ») ou refus (message facultatif). Le restaurant est prévenu par e-mail. */
-export async function answerQuote(token: string, input: z.input<typeof answerSchema>, meta: Meta, today: string, appUrl: string, dbx: DB = defaultDb) {
+/**
+ * Réponse du client : accord (nom + case « Bon pour accord ») ou refus (message facultatif). Le restaurant est prévenu par e-mail.
+ * Le lien de l'e-mail vient de l'adresse enregistrée avec la boîte d'envoi, jamais de l'en-tête Host de la requête publique.
+ */
+export async function answerQuote(token: string, input: z.input<typeof answerSchema>, meta: Meta, today: string, dbx: DB = defaultDb) {
   const v = answerSchema.parse(input);
   const q = await byToken(token, dbx);
   if (q.status !== "envoye") throw new QuoteError(q.status === "accepte" ? "Ce devis est déjà accepté." : "Ce devis n'attend plus de réponse.");
@@ -311,11 +326,14 @@ export async function answerQuote(token: string, input: z.input<typeof answerSch
   if (v.accept && !v.consent) throw new QuoteError("Cochez « Bon pour accord » pour accepter le devis.");
   const cfg = await activeMailConfig(q.organizationId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.quotes).set(v.accept
+    // Garde : une seule réponse passe (double clic, deux onglets) ; la seconde ne modifie rien et n'envoie rien.
+    const done = await tx.update(schema.quotes).set(v.accept
       ? { status: "accepte", acceptedAt: new Date(), acceptedName: v.name, acceptedVia: "lien", acceptedMeta: { ip: meta.ip, userAgent: meta.userAgent?.slice(0, 300) ?? null }, updatedAt: new Date() }
-      : { status: "refuse", refusedReason: v.note || null, tokenHash: null, updatedAt: new Date() }).where(eq(schema.quotes.id, q.id));
+      : { status: "refuse", refusedReason: v.note || null, tokenHash: null, updatedAt: new Date() })
+      .where(and(eq(schema.quotes.id, q.id), eq(schema.quotes.status, "envoye"), eq(schema.quotes.tokenHash, hashToken(token)))).returning({ id: schema.quotes.id });
+    if (!done.length) throw new QuoteError("Ce devis n'attend plus de réponse.");
     if (cfg) await enqueueMail(tx, q.organizationId, { kind: v.accept ? "devis_accepte" : "devis_refuse", to: cfg.address,
-      ...quoteAnsweredMail({ number: q.number, title: q.title, client: v.accept ? v.name : q.clientName, accepted: v.accept, note: v.note || null, link: `${appUrl}/devis/${q.id}`, sender: cfg.senderName }) }, cfg);
+      ...quoteAnsweredMail({ number: q.number, title: q.title, client: v.accept ? v.name : q.clientName, accepted: v.accept, note: v.note || null, link: `${cfg.appUrl}/devis/${q.id}`, sender: cfg.senderName }) }, cfg);
     await writeAudit(tx, { organizationId: q.organizationId, userId: null, action: v.accept ? "quote.accept_online" : "quote.refuse_online", entityType: "quote", entityId: q.id, ip: meta.ip, after: { name: v.accept ? v.name : null } });
   });
   await onQuoteEvent(dbx, q.organizationId, q.id, v.accept ? "accepted" : "refused", null);

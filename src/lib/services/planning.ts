@@ -147,14 +147,22 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6), days = weekDates(monday);
-  const [emps, shiftRows, prevShifts, [week]] = await Promise.all([
+  const empOrder = [asc(schema.employees.team), asc(sql`lower(${schema.employees.lastName})`), asc(sql`lower(${schema.employees.firstName})`)];
+  const [localEmps, shiftRows, prevShifts, [week]] = await Promise.all([
     dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId)))
-      .orderBy(asc(schema.employees.team), asc(sql`lower(${schema.employees.lastName})`), asc(sql`lower(${schema.employees.firstName})`)),
+      .orderBy(...empOrder),
     dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday)))
       .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
     dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, addDays(monday, -1)))),
     dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday))),
   ]);
+  // Un salarié muté depuis garde ici ses shifts de cet établissement : on le recharge par ses shifts.
+  const localIds = new Set(localEmps.map((e) => e.id));
+  const movedIds = [...new Set(shiftRows.flatMap((s) => (s.employeeId && !localIds.has(s.employeeId) ? [s.employeeId] : [])))];
+  const emps = movedIds.length
+    ? await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId),
+      or(eq(schema.employees.establishmentId, establishmentId), inArray(schema.employees.id, movedIds)))).orderBy(...empOrder)
+    : localEmps;
   const empIds = emps.map((e) => e.id);
   const [contracts, absences] = empIds.length ? await Promise.all([
     dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, empIds)),
@@ -206,7 +214,7 @@ export async function duplicateWeek(ctx: AccessContext, establishmentId: string,
   const src = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, from), lte(schema.shifts.date, addDays(from, 6))));
   if (!src.length) throw new PlanningError("La semaine source ne contient aucun shift.");
   const target = await getWeek(ctx, establishmentId, to, dbx);
-  const active = new Map(target.rows.filter((r) => !r.employee.archivedAt).map((r) => [r.employee.id, r]));
+  const active = new Map(target.rows.filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId).map((r) => [r.employee.id, r]));
   const existing = [...target.rows.flatMap((r) => r.shifts)];
   const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
   let skipped = 0;

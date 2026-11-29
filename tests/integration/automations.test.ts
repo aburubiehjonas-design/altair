@@ -6,6 +6,7 @@ import { createLead } from "@/lib/services/commercial";
 import { AutomationError, automationsOverview, createRule, deleteRule, previewRule, runAutomations, setPaused, setRuleEnabled } from "@/lib/services/automations";
 import { PermissionDeniedError, type Role } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { loadAccessContext } from "@/lib/services/access";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -93,5 +94,39 @@ describe("automatisations", () => {
     // Le lendemain, toujours dans la fenêtre de 24 h : pas de nouveau signalement.
     expect((await runAutomations(A.ctx.organizationId, "2026-12-02", 8, db, new Date("2026-12-02T07:00:00Z"))).notified).toBe(0);
     for (const r of [r1, r2, r3]) await deleteRule(A.ctx, r.id);
+  });
+
+  it("direction limitée à un établissement : ni aperçu ni historique des autres établissements", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Auto Bis SAS" });
+    const est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
+    await createLead(A.ctx, { establishmentId: est2, title: "Mariage confidentiel", contactName: "Client Secret", nextActionOn: "2026-11-27" });
+    const directorId = await member("direction-auto", "director");
+    const [m] = await db.update(schema.memberships).set({ allEstablishments: false })
+      .where(and(eq(schema.memberships.userId, directorId), eq(schema.memberships.organizationId, A.ctx.organizationId))).returning();
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: est });
+    const dir = (await loadAccessContext(directorId, A.ctx.organizationId))!;
+
+    // Règle de toute l'organisation, qui prévient le propriétaire (accès à tout) : l'aperçu de la direction s'arrête à ses établissements.
+    const wide = await createRule(dir, { name: "Relances partout", trigger: "relance", recipientIds: [A.ctx.userId, directorId] });
+    const preview = await previewRule(dir, wide.id, "2026-12-05");
+    const titles = preview.flatMap((p) => p.items.map((i) => i.title));
+    expect(titles).toContain("Relance : Séminaire à relancer");
+    expect(titles.some((t) => t.includes("Mariage confidentiel"))).toBe(false);
+    // Le propriétaire, lui, voit les deux.
+    const ownerView = (await previewRule(A.ctx, wide.id, "2026-12-05")).find((p) => p.name === "Auto")!.items.map((i) => i.title);
+    expect(ownerView).toEqual(expect.arrayContaining(["Relance : Séminaire à relancer", "Relance : Mariage confidentiel"]));
+
+    // Historique : rien de la règle de l'autre établissement, rien des déclenchements des autres pour les règles générales.
+    const other = await createRule(A.ctx, { name: "Relances Brasserie", trigger: "relance", establishmentId: est2, recipientIds: [A.ctx.userId] });
+    await runAutomations(A.ctx.organizationId, "2026-12-05", 10);
+    const all = await automationsOverview(A.ctx);
+    expect(all.runs.some((r) => r.run.title.includes("Mariage confidentiel"))).toBe(true);
+    const mine = await automationsOverview(dir);
+    expect(mine.rules.map((r) => r.id)).not.toContain(other.id);
+    expect(mine.runs.length).toBeGreaterThan(0);
+    expect(mine.runs.every((r) => r.run.userId === directorId)).toBe(true);
+    expect(mine.runs.some((r) => r.run.title.includes("Mariage confidentiel"))).toBe(false);
+    expect(mine.last7Days).toBe(mine.runs.length);
+    for (const r of [wide, other]) await deleteRule(A.ctx, r.id);
   });
 });

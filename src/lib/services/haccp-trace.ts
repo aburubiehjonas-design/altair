@@ -74,7 +74,7 @@ const traceColumns = {
 };
 
 /** Historique, avec recherche (produit, lot, marque, fournisseur, production) pour un retrait-rappel. */
-export async function listTraces(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { search?: string | null } = {}, dbx: DB = defaultDb) {
+export async function listTraces(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { search?: string | null; limit?: number } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
@@ -86,7 +86,7 @@ export async function listTraces(ctx: AccessContext, establishmentIds: string[],
     .innerJoin(schema.users, eq(schema.users.id, t.recordedBy))
     .where(and(eq(t.organizationId, ctx.organizationId), inArray(t.establishmentId, establishmentIds), sql`${dayOf(t.takenAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
       like ? or(ilike(t.productLabel, like), ilike(t.lotNumber, like), ilike(t.brand, like), ilike(t.supplierName, like), ilike(t.productionName, like)) : undefined))
-    .orderBy(desc(t.takenAt)).limit(2000);
+    .orderBy(desc(t.takenAt)).limit(opts.limit ?? 2000);
 }
 
 export async function readTracePhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -170,7 +170,7 @@ export async function finishProductTemperature(ctx: AccessContext, input: { id: 
   });
 }
 
-export async function listProductTemperatures(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { inProgressOnly?: boolean } = {}, dbx: DB = defaultDb) {
+export async function listProductTemperatures(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { inProgressOnly?: boolean; limit?: number } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
@@ -180,7 +180,7 @@ export async function listProductTemperatures(ctx: AccessContext, establishmentI
     .innerJoin(schema.users, eq(schema.users.id, p.recordedBy))
     .where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds),
       opts.inProgressOnly ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt)) : sql`${dayOf(p.startAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
-    .orderBy(desc(p.startAt)).limit(2000);
+    .orderBy(desc(p.startAt)).limit(opts.limit ?? 2000);
 }
 
 export async function cancelProductTemperature(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {

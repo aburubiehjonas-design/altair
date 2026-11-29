@@ -1,5 +1,6 @@
 import { currentSession } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
 import { dossierPeriodError, haccpDossier } from "@/lib/services/haccp-dossier";
 import { todayParis } from "@/lib/web/scope";
 
@@ -13,6 +14,7 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx.role, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const e = sp.get("e") ?? "", from = sp.get("from"), to = sp.get("to");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e)) return new Response("Établissement invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (!isDate(from) || !isDate(to)) return new Response("Période invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const period = { from, to };
   const err = dossierPeriodError(period);
@@ -20,5 +22,10 @@ export async function GET(req: Request) {
   try {
     const d = await haccpDossier(s.ctx, e, period);
     return new Response(new Uint8Array(d.bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="dossier-haccp-${slug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf"`, "Cache-Control": "no-store" } });
-  } catch { return new Response("Accès refusé", { status: 403 }); }
+  } catch (error) {
+    // Refus métier (période trop chargée, établissement introuvable…) : le motif est transmis tel quel, il dit quoi faire.
+    if (error instanceof HaccpError) return new Response(error.message, { status: 422, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    if (error instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    throw error;
+  }
 }

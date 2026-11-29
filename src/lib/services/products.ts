@@ -88,13 +88,19 @@ export async function findProductByBarcode(ctx: AccessContext, raw: string, dbx:
   return { code, error: null, item: item ?? null };
 }
 
-/** Nombre d'utilisations d'un produit (factures, inventaires, fiches, pertes) : au-delà de 0, son unité est figée. */
+/**
+ * Nombre d'utilisations d'un produit (factures, commandes et réceptions, inventaires, fiches, pertes, seuils de stock,
+ * historique de prix catalogue) : au-delà de 0, son unité est figée, car ces quantités et prix sont exprimés dans l'unité de stock.
+ */
 async function usageCount(itemId: string, dbx: DB) {
   const r = await dbx.execute<{ n: number }>(sql`select
     (select count(*) from purchase_invoice_lines where item_id = ${itemId}) +
+    (select count(*) from purchase_order_lines where item_id = ${itemId}) +
     (select count(*) from inventory_lines where item_id = ${itemId}) +
     (select count(*) from recipe_lines where item_id = ${itemId}) +
-    (select count(*) from stock_losses where item_id = ${itemId}) as n`);
+    (select count(*) from stock_losses where item_id = ${itemId}) +
+    (select count(*) from item_stock_settings where item_id = ${itemId} and (min_stock is not null or target_stock is not null)) +
+    (select count(*) from catalog_price_changes where item_id = ${itemId}) as n`);
   return Number(r.rows[0]?.n ?? 0);
 }
 

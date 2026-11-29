@@ -28,7 +28,9 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   try {
     const r = await grantEmployeeAccess(s.ctx, id, undefined, str(f, "kind") === "cuisine" ? "cuisine" : "staff");
     revalidatePath(`/equipe/${id}`);
-    if (!r.token) return { status: "success", message: "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
+    if (!r.token) return { status: "success", message: r.reason === "shared_pending"
+      ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
+      : "Accès ouvert. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel." };
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
     return { status: "success", message: r.emailed ? "Accès ouvert. Le lien a été envoyé au salarié par e-mail ; vous pouvez aussi le lui transmettre vous-même :" : "Accès ouvert. Transmettez ce lien au salarié (SMS, messagerie) : il y choisit son mot de passe.", link: `${await origin()}/bienvenue#jeton=${r.token}` };
   } catch (e) { return fail(e); }

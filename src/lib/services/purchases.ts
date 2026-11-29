@@ -201,8 +201,11 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
         printedTtc: data.printedTtc, notes: data.notes, createdBy: ctx.userId, purchaseOrderId, creditRequestId: data.creditRequestId,
       }).returning();
       if (data.creditRequestId) {
-        await tx.update(schema.creditRequests).set({ status: "accepted", creditedHt: totals.ht.toFixed(), closedAt: new Date(), closedBy: ctx.userId, updatedAt: new Date() })
-          .where(eq(schema.creditRequests.id, data.creditRequestId));
+        // Statut revérifié dans l'UPDATE : la demande a pu être annulée ou soldée depuis le contrôle ci-dessus.
+        const accepted = await tx.update(schema.creditRequests).set({ status: "accepted", creditedHt: totals.ht.toFixed(), closedAt: new Date(), closedBy: ctx.userId, updatedAt: new Date() })
+          .where(and(eq(schema.creditRequests.id, data.creditRequestId), eq(schema.creditRequests.organizationId, ctx.organizationId), inArray(schema.creditRequests.status, ["open", "sent"])))
+          .returning({ id: schema.creditRequests.id });
+        if (!accepted.length) throw new PurchaseError("La demande d'avoir vient d'être soldée ou annulée : rechargez la page.");
         await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.accept", entityType: "credit_request", entityId: data.creditRequestId, after: { status: "accepted", creditNoteId: inv!.id, creditedHt: totals.ht.toFixed() } });
       }
       const lines = [];

@@ -47,6 +47,10 @@ describe("assistant", () => {
     expect((await getAiSettings(A.ctx)).spentUsd).toBe("0.03");
     await deleteConversation(A.ctx, conversationId);
     expect(await listConversations(A.ctx)).toHaveLength(0);
+    // Supprimer la conversation ne remet pas la dépense à zéro ; la suppression est journalisée.
+    expect((await getAiSettings(A.ctx)).spentUsd).toBe("0.03");
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "ai.conversation_delete"));
+    expect(audit).toMatchObject({ entityId: conversationId, userId: A.ctx.userId, after: { messages: 4 } });
   });
 
   it("outils : dates contrôlées, accès refusé hors périmètre", async () => {
@@ -57,6 +61,17 @@ describe("assistant", () => {
     expect((await runTool(B.ctx, "reservations_du_jour", { date: TODAY, etablissement: est }, TODAY)).isError).toBe(true);
     expect((await runTool({ ...A.ctx, role: "accountant" }, "reservations_du_jour", { date: TODAY, etablissement: est }, TODAY)).text).toMatch(/non autorisé/);
     expect((await runTool(A.ctx, "inconnu", {}, TODAY)).isError).toBe(true);
+  });
+
+  it("dépense du mois comptée à l'heure de Paris", async () => {
+    const [conv] = await db.insert(schema.aiConversations).values({ organizationId: B.ctx.organizationId, userId: B.ctx.userId, title: "Mois" }).returning();
+    await db.insert(schema.aiMessages).values([
+      // 31 janvier 23 h 30 à Paris : encore janvier.
+      { organizationId: B.ctx.organizationId, conversationId: conv!.id, role: "assistant", content: "a", costUsd: "0.250000", createdAt: new Date("2030-01-31T22:30:00Z") },
+      // 1er février 00 h 30 à Paris : déjà février.
+      { organizationId: B.ctx.organizationId, conversationId: conv!.id, role: "assistant", content: "b", costUsd: "0.500000", createdAt: new Date("2030-01-31T23:30:00Z") },
+    ]);
+    expect((await getAiSettings(B.ctx, new Date("2030-01-31T23:45:00Z"))).spentUsd).toBe("0.50");
   });
 
   it("plafond mensuel et clé supprimée", async () => {

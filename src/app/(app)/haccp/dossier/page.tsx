@@ -28,7 +28,7 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
               <div><label htmlFor="d-f" className="mb-1 block text-xs font-medium text-muted">Du</label><input id="d-f" name="from" type="date" required defaultValue={minus(today, 30)} max={today} className={input} /></div>
               <div><label htmlFor="d-t" className="mb-1 block text-xs font-medium text-muted">Au</label><input id="d-t" name="to" type="date" required defaultValue={today} max={today} className={input} /></div>
             </div>
-            <p className="text-xs text-muted">Un an au maximum. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans Traçabilité.</p>
+            <p className="text-xs text-muted">Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans Traçabilité.</p>
             <button type="submit" className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong">Télécharger le PDF</button>
           </form>
         </Card>

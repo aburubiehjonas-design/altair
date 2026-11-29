@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.76.0",
+    date: "2026-11-29",
+    title: "Plus solide et plus sûr",
+    highlights: [
+      { text: "Une relecture complète d'ALTAIR a corrigé 35 points de fiabilité et de sécurité : réservations qui ne dépassent plus la capacité, inventaires valorisés au bon prix, rapports programmés qui respectent les droits, e-mails jamais envoyés deux fois." },
+    ],
+  },
+  {
     version: "0.75.0",
     date: "2026-11-29",
     title: "Plus de saisie perdue",

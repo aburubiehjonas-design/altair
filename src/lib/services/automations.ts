@@ -4,7 +4,7 @@
  * personne ne reçoit ce qu'il ne pourrait pas voir. Aucune règle ne modifie de données. Arrêt d'urgence : tout s'arrête.
  * Droits : `automations.manage` (propriétaire, administrateur, direction).
  */
-import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -119,11 +119,17 @@ export async function automationsOverview(ctx: AccessContext, dbx: DB = defaultD
   const rules = (await dbx.select({ r: R, est: schema.establishments.name }).from(R).leftJoin(schema.establishments, eq(schema.establishments.id, R.establishmentId))
     .where(eq(R.organizationId, ctx.organizationId)).orderBy(desc(R.createdAt)))
     .filter((x) => !x.r.establishmentId || canAccessEstablishment(ctx, x.r.establishmentId));
+  // Accès limité à certains établissements : seulement les déclenchements des règles de ces établissements,
+  // et pour les règles sans établissement, seulement les siens (ceux des autres peuvent viser d'autres établissements).
+  const visibleRuns = ctx.establishmentIds === null ? undefined
+    : or(ctx.establishmentIds.length ? inArray(R.establishmentId, [...ctx.establishmentIds]) : sql`false`,
+      and(isNull(R.establishmentId), eq(schema.automationRuns.userId, ctx.userId)));
   const runs = await dbx.select({ run: schema.automationRuns, rule: R.name, who: schema.users.displayName }).from(schema.automationRuns)
     .innerJoin(R, eq(R.id, schema.automationRuns.ruleId)).innerJoin(schema.users, eq(schema.users.id, schema.automationRuns.userId))
-    .where(eq(schema.automationRuns.organizationId, ctx.organizationId)).orderBy(desc(schema.automationRuns.createdAt)).limit(50);
+    .where(and(eq(schema.automationRuns.organizationId, ctx.organizationId), visibleRuns)).orderBy(desc(schema.automationRuns.createdAt)).limit(50);
   const [counts] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.automationRuns)
-    .where(and(eq(schema.automationRuns.organizationId, ctx.organizationId), sql`${schema.automationRuns.createdAt} > now() - interval '7 days'`));
+    .innerJoin(R, eq(R.id, schema.automationRuns.ruleId))
+    .where(and(eq(schema.automationRuns.organizationId, ctx.organizationId), sql`${schema.automationRuns.createdAt} > now() - interval '7 days'`, visibleRuns));
   return { rules: rules.map((x) => ({ ...x.r, establishmentName: x.est })), runs, last7Days: Number(counts?.n ?? 0), state: await automationState(ctx.organizationId, dbx) };
 }
 
@@ -178,7 +184,10 @@ export async function previewRule(ctx: AccessContext, id: string, today: string,
     const person = await loadAccessContext(uid, ctx.organizationId, dbx);
     const [u] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, uid));
     if (!person || !u) continue;
-    out.push({ name: u.name, items: (await situationsFor(person, rule, today, dbx)).filter((s) => matches(rule, s)) });
+    // L'aperçu est lu par l'auteur de la règle : on ne lui montre que ce qui touche ses propres établissements.
+    const seen: AccessContext = ctx.establishmentIds === null ? person
+      : { ...person, establishmentIds: person.establishmentIds === null ? [...ctx.establishmentIds] : person.establishmentIds.filter((e) => ctx.establishmentIds!.includes(e)) };
+    out.push({ name: u.name, items: (await situationsFor(seen, rule, today, dbx)).filter((s) => matches(rule, s)) });
   }
   return out;
 }

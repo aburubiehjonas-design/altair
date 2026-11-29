@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { db, pool, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { addDocument, getDocument, listDocuments, readDocumentFile, renewDocument, setDocumentArchived, updateDocument } from "@/lib/services/business-docs";
 import { listAlerts } from "@/lib/services/alerts";
@@ -61,5 +61,24 @@ describe("documents et échéances", () => {
     await updateDocument(A.ctx, next, { establishmentId: est, category: "controle", title: "Extincteurs (contrôle annuel)", expiresOn: "2027-12-10", reminderDays: 45 }, null);
     const u = await getDocument(A.ctx, next, TODAY);
     expect(u).toMatchObject({ title: "Extincteurs (contrôle annuel)", reminderDays: 45, fileName: "extincteurs-2027.pdf" });
+  });
+  it("renouvellement concurrent : le second est refusé, une seule version active", async () => {
+    const id = await addDocument(A.ctx, { establishmentId: est, category: "assurance", title: "Assurance RC (course)", expiresOn: "2026-12-31" }, null);
+    // Le second appel a déjà lu le document (non archivé) quand le premier renouvellement s'exécute juste avant sa transaction.
+    let raced = false;
+    const racing = new Proxy(db, {
+      get(target, prop, recv) {
+        if (prop === "transaction") {
+          return async (...args: unknown[]) => {
+            if (!raced) { raced = true; await renewDocument(A.ctx, id, { expiresOn: "2027-12-31" }, null); }
+            return (target.transaction as (...a: unknown[]) => unknown).apply(target, args);
+          };
+        }
+        return Reflect.get(target, prop, recv);
+      },
+    }) as DB;
+    await expect(renewDocument(A.ctx, id, { expiresOn: "2028-01-15" }, null, racing)).rejects.toThrow(/déjà/);
+    const active = (await listDocuments(A.ctx, { selection: est, category: "assurance" }, TODAY)).rows.filter((r) => r.title === "Assurance RC (course)");
+    expect(active.map((r) => r.expiresOn)).toEqual(["2027-12-31"]);
   });
 });

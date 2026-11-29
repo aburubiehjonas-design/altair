@@ -16,6 +16,7 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "./auth";
 import { setAbsence } from "./planning";
+import { hasMembershipOutside } from "./password-reset";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { absenceDecisionMail, absenceRequestMail, invitationMail } from "@/lib/mail/messages";
 
@@ -326,9 +327,14 @@ export async function decideAbsenceRequest(ctx: AccessContext, id: string, accep
   await requireEstablishment(ctx, r.est, dbx);
   if (r.r.status !== "en_attente") throw new SpaceError("Cette demande a déjà été traitée.");
   const decisionNote = note?.trim().slice(0, 500) || null;
-  if (accept) await setAbsence(ctx, { employeeId: r.r.employeeId, date: r.r.startDate, until: r.r.endDate, kind: r.r.kind, part: r.r.part, note: r.r.comment }, dbx);
   await dbx.transaction(async (tx) => {
-    await tx.update(schema.absenceRequests).set({ status: accept ? "acceptee" : "refusee", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote }).where(eq(schema.absenceRequests.id, id));
+    // Garde sur le statut : une annulation ou une autre décision arrivée entre-temps l'emporte, rien n'est posté au planning.
+    const [done] = await tx.update(schema.absenceRequests).set({ status: accept ? "acceptee" : "refusee", decidedBy: ctx.userId, decidedAt: new Date(), decisionNote })
+      .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId), eq(schema.absenceRequests.status, "en_attente")))
+      .returning({ id: schema.absenceRequests.id });
+    if (!done) throw new SpaceError("Cette demande a déjà été traitée.");
+    // Dans la même transaction : si la suite échoue, l'absence n'est pas posée et la demande reste en attente.
+    if (accept) await setAbsence(ctx, { employeeId: r.r.employeeId, date: r.r.startDate, until: r.r.endDate, kind: r.r.kind, part: r.r.part, note: r.r.comment }, tx as unknown as DB);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "absence_request.accept" : "absence_request.refuse", entityType: "employee", entityId: r.r.employeeId, after: { id, note: decisionNote } });
     const cfg = await activeMailConfig(ctx.organizationId, tx);
     const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
@@ -345,7 +351,7 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
   const [u] = await dbx.select({ email: schema.users.email, lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, e.userId));
   const [m] = await dbx.select({ role: schema.memberships.role }).from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
   const [inv] = await dbx.select({ expiresAt: schema.accountInvites.expiresAt }).from(schema.accountInvites)
-    .where(and(eq(schema.accountInvites.userId, e.userId), isNull(schema.accountInvites.usedAt), sql`${schema.accountInvites.expiresAt} > now()`)).orderBy(desc(schema.accountInvites.createdAt)).limit(1);
+    .where(and(eq(schema.accountInvites.userId, e.userId), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt), sql`${schema.accountInvites.expiresAt} > now()`)).orderBy(desc(schema.accountInvites.createdAt)).limit(1);
   return { linked: true as const, email: u?.email ?? e.email, lastLoginAt: u?.lastLoginAt ?? null, role: m?.role ?? null, active: !!m && !u?.disabledAt, pendingInviteUntil: inv?.expiresAt ?? null };
 }
 
@@ -356,7 +362,8 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
  */
 export type EmployeeAccessKind = "staff" | "cuisine";
 
-export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, kind: EmployeeAccessKind = "staff"): Promise<{ token: string | null; expiresAt: Date | null; emailed: boolean }> {
+export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, kind: EmployeeAccessKind = "staff"): Promise<
+  { token: string; expiresAt: Date; emailed: boolean; reason: null } | { token: null; expiresAt: null; emailed: false; reason: "existing" | "shared_pending" }> {
   assertPermission(ctx, "team.manage");
   if (kind !== "staff" && kind !== "cuisine") throw new SpaceError("Type d'accès invalide.");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
@@ -379,11 +386,14 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
       await tx.update(schema.memberships).set({ role: kind }).where(eq(schema.memberships.id, m.id));
     }
     await tx.update(schema.employees).set({ userId: user.id, updatedAt: new Date() }).where(eq(schema.employees.id, e.id));
+    // Nouveau lien seulement pour un compte créé ici, ou pour un compte déjà invité (par n'importe quelle organisation) jamais connecté
+    // et sans accès à une autre organisation. Un compte jamais invité (ex. le propriétaire créé à l'installation) n'en reçoit pas.
     const [prior] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.accountInvites).where(eq(schema.accountInvites.userId, user.id));
-    const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0);
+    const foreign = !created && await hasMembershipOutside(tx as unknown as DB, user.id, ctx.organizationId);
+    const canInvite = created || (!user.lastLoginAt && (prior?.n ?? 0) > 0 && !foreign);
     let token: string | null = null, expiresAt: Date | null = null;
     if (canInvite) {
-      await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+      await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt)));
       token = randomBytes(32).toString("base64url");
       expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
       await tx.insert(schema.accountInvites).values({ organizationId: ctx.organizationId, userId: user.id, tokenHash: hashToken(token), expiresAt, createdBy: ctx.userId });
@@ -394,8 +404,10 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
       const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
       if (cfg) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "invitation", to: email, ...invitationMail({ firstName: e.firstName, organization: org?.name ?? "", link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
     }
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed, kind } });
-    return { token, expiresAt, emailed };
+    // Sans lien : compte existant (il garde son mot de passe) ou compte partagé jamais activé (« mot de passe oublié »).
+    const reason = token ? null : !user.lastLoginAt && foreign ? "shared_pending" as const : "existing" as const;
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_grant", entityType: "employee", entityId: e.id, after: { userId: user.id, created, invite: canInvite, emailed, kind, reason } });
+    return token && expiresAt ? { token, expiresAt, emailed, reason: null } : { token: null, expiresAt: null, emailed: false, reason: reason ?? "existing" };
   });
 }
 
@@ -425,7 +437,7 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
     if (m && m.role !== "staff" && m.role !== "cuisine") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
     if (m) await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
-    await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, e.userId!), isNull(schema.accountInvites.usedAt)));
+    await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, e.userId!), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt)));
     await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, e.userId!), eq(schema.sessions.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.access_revoke", entityType: "employee", entityId: e.id, after: { userId: e.userId } });
   });
@@ -439,6 +451,8 @@ export async function acceptInvite(token: string, password: string, meta: { ip: 
   if (!inv || inv.purpose !== "invite" || inv.usedAt || inv.expiresAt < new Date()) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, inv.userId));
   if (!u || u.disabledAt || u.lastLoginAt) throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
+  // Le compte a rejoint une autre organisation depuis l'invitation : ce lien ne peut plus fixer son mot de passe.
+  if (await hasMembershipOutside(dbx, u.id, inv.organizationId)) throw new SpaceError("Ce lien n'est plus valable : utilisez « mot de passe oublié » sur la page de connexion.");
   const passwordHash = await hashPassword(password);
   await dbx.transaction(async (tx) => {
     const [used] = await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.id, inv.id), isNull(schema.accountInvites.usedAt))).returning({ id: schema.accountInvites.id });
@@ -455,5 +469,6 @@ export async function inviteInfo(token: string, dbx: DB = defaultDb) {
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.accountInvites.organizationId))
     .where(eq(schema.accountInvites.tokenHash, hashToken(token))).limit(1);
   if (!inv || inv.inv.purpose !== "invite" || inv.inv.usedAt || inv.inv.expiresAt < new Date() || inv.lastLoginAt) return null;
+  if (await hasMembershipOutside(dbx, inv.inv.userId, inv.inv.organizationId)) return null;
   return { name: inv.name, email: inv.email, organization: inv.org };
 }

@@ -322,6 +322,15 @@ async function checkSlot(ctx: AccessContext, d: z.output<typeof reservationSchem
   return { serviceId: svc?.service.id ?? null, startsAt, endsAt: new Date(startsAt.getTime() + duration * 60_000), forced: problems };
 }
 
+/**
+ * Sérialise les réservations d'un établissement pour une journée de service : le contrôle des capacités
+ * (couverts par créneau et par service) et l'enregistrement se font sous ce verrou, dans la même transaction.
+ * Sans lui, deux demandes simultanées voient toutes deux les places restantes et dépassent la capacité.
+ */
+async function lockServiceDay(tx: Tx, establishmentId: string, day: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`reservations:${establishmentId}:${day}`}))`);
+}
+
 async function attachTables(tx: Tx, ctx: AccessContext, establishmentId: string, reservationId: string, tableIds: string[], startsAt: Date, endsAt: Date) {
   if (!tableIds.length) return [];
   const ids = [...new Set(tableIds)];
@@ -354,9 +363,11 @@ export async function createReservation(ctx: AccessContext, input: ReservationIn
   await requireEstablishment(ctx, d.establishmentId, dbx);
   const phone = normalizePhone(d.phone);
   if (d.sendEmail && !d.email) throw new ReservationError("Indiquez l'e-mail du client pour lui envoyer la confirmation.");
-  const slot = await checkSlot(ctx, d, null, dbx);
   try {
     return await dbx.transaction(async (tx) => {
+      // Places restantes relues sous verrou : deux demandes simultanées ne peuvent pas dépasser la capacité.
+      await lockServiceDay(tx, d.establishmentId, d.day);
+      const slot = await checkSlot(ctx, d, null, tx as unknown as DB);
       const customerId = await upsertCustomer(tx, ctx.organizationId, { name: d.name, firstName: d.firstName, phone, email: d.email });
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const [row] = await tx.insert(schema.reservations).values({
@@ -408,9 +419,10 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
   if (before.establishmentId !== d.establishmentId) throw new ReservationError("Une réservation ne change pas d'établissement.");
   if (!isActive(before.status)) throw new ReservationError(`Réservation ${statusLabel(before.status).toLowerCase()} : remettez-la en « Confirmée » pour la modifier.`);
   const phone = normalizePhone(d.phone);
-  const slot = await checkSlot(ctx, d, id, dbx);
   try {
     return await dbx.transaction(async (tx) => {
+      await lockServiceDay(tx, d.establishmentId, d.day);
+      const slot = await checkSlot(ctx, d, id, tx as unknown as DB);
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const customerId = before.customerId ?? await upsertCustomer(tx, ctx.organizationId, { name: d.name, firstName: d.firstName, phone, email: d.email });
       const [row] = await tx.update(schema.reservations).set({
@@ -593,19 +605,25 @@ export async function seatWalkIn(ctx: AccessContext, input: z.input<typeof walkI
   const d = walkInSchema.parse(input);
   await requireEstablishment(ctx, d.establishmentId, dbx);
   const start = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
-  const day = todayParisOf(start), time = parisHHMM(start);
+  const today = todayParisOf(start), time = parisHHMM(start);
   const rt = schema.reservationTables;
   const [nextRow] = await dbx.select({ startsAt: rt.startsAt, label: schema.floorItems.label, time: schema.reservations.time }).from(rt)
     .innerJoin(schema.floorItems, eq(schema.floorItems.id, rt.tableId)).innerJoin(schema.reservations, eq(schema.reservations.id, rt.reservationId))
-    .where(and(inArray(rt.tableId, d.tableIds), isNull(rt.releasedAt), sql`${rt.endsAt} > ${start.toISOString()}::timestamptz`)).orderBy(asc(rt.startsAt)).limit(1);
+    .where(and(eq(rt.organizationId, ctx.organizationId), eq(rt.establishmentId, d.establishmentId), inArray(rt.tableId, d.tableIds), isNull(rt.releasedAt), sql`${rt.endsAt} > ${start.toISOString()}::timestamptz`)).orderBy(asc(rt.startsAt)).limit(1);
   if (nextRow && nextRow.startsAt <= start) throw new ReservationError(`Table ${nextRow.label} déjà occupée ou attendue (${nextRow.time.replace(":", " h ")}).`);
   const endsAt = walkInEnd(start, d.durationMinutes, nextRow?.startsAt ?? null);
   if (!endsAt) throw new ReservationError(`Table ${nextRow!.label} réservée à ${nextRow!.time.replace(":", " h ")} : moins de 20 minutes, choisissez une autre table.`);
   const services = await listServices(ctx, d.establishmentId, dbx);
-  const svc = services.find((s) => serviceOpensOn(s, day) && timeInService(time, s)) ?? null;
+  // Service après minuit : à 00 h 30, le client entre dans le service ouvert la veille (même journée de service que createReservation).
+  const afterMidnight = (s: ServiceRow) => toMinutes(s.lastTime) < toMinutes(s.firstTime) && toMinutes(time) < toMinutes(s.firstTime);
+  const yesterday = addDays(today, -1);
+  const overnight = services.find((s) => afterMidnight(s) && serviceOpensOn(s, yesterday) && timeInService(time, s)) ?? null;
+  const svc = overnight ?? services.find((s) => !afterMidnight(s) && serviceOpensOn(s, today) && timeInService(time, s)) ?? null;
+  const day = overnight ? yesterday : today;
   const phone = normalizePhone(d.phone);
   try {
     return await dbx.transaction(async (tx) => {
+      await lockServiceDay(tx, d.establishmentId, day);
       const name = d.name ?? "Client sans réservation";
       const customerId = phone ? await upsertCustomer(tx, ctx.organizationId, { name, firstName: null, phone, email: null }) : null;
       const [row] = await tx.insert(schema.reservations).values({

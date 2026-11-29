@@ -126,3 +126,57 @@ describe("Bon de commande", () => {
     await expect(createOrder(viewer, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).rejects.toThrow(PermissionDeniedError);
   });
 });
+
+/** Attend que n requêtes soient bloquées sur un verrou (l'autre « onglet » tient la ligne). */
+async function waitForLockWaiters(n: number) {
+  for (let i = 0; i < 200; i++) {
+    const r = await pool.query<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+    if (r.rows[0]!.n >= n) return;
+    await new Promise((ok) => setTimeout(ok, 25));
+  }
+  throw new Error("Aucune requête en attente de verrou.");
+}
+
+describe("Bon de commande : actions concurrentes", () => {
+  it("un deuxième envoi ou un brouillon enregistré pendant l'envoi est refusé, sans renuméroter ni remplacer les lignes", async () => {
+    const id = (await createOrder(A.ctx, { establishmentId: est2, supplierId: sup, expectedDate: "2026-11-25" })).id;
+    await saveOrderDraft(A.ctx, id, { expectedDate: "2026-11-25", lines: [{ itemId: oeufs, amount: "12", unitPriceHt: "0.25" }] });
+    const other = await pool.connect();
+    try {
+      // Un autre onglet envoie la commande ; sa transaction n'est pas encore validée.
+      await other.query("begin");
+      await other.query("select id from purchase_orders where id = $1 for update", [id]);
+      await other.query("update purchase_orders set status = 'sent', number = 'BC-2026-0999', ordered_at = now() where id = $1", [id]);
+      const send = sendOrder(A.ctx, id);
+      const save = saveOrderDraft(A.ctx, id, { expectedDate: "2026-11-25", lines: [{ itemId: lait, amount: "1", unitPriceHt: "1.10" }] });
+      const confirm = confirmOrder(A.ctx, id); // vue « brouillon » : refusée d'emblée
+      send.catch(() => {}); save.catch(() => {}); confirm.catch(() => {});
+      await expect(confirm).rejects.toThrow(/brouillon/);
+      await waitForLockWaiters(2);
+      await other.query("commit");
+      await expect(send).rejects.toThrow(/vient d'être modifiée/);
+      await expect(save).rejects.toThrow(/vient d'être modifiée/);
+    } finally { other.release(); }
+    const o = (await getOrder(A.ctx, id))!;
+    expect([o.order.status, o.order.number]).toEqual(["sent", "BC-2026-0999"]);
+    expect(o.lines.map((l) => [l.line.itemId, l.line.quantity])).toEqual([[oeufs, "12.0000"]]);
+  });
+
+  it("une annulation pendant la réception est refusée", async () => {
+    const id = (await createOrder(A.ctx, { establishmentId: est2, supplierId: sup, expectedDate: "2026-11-25" })).id;
+    await saveOrderDraft(A.ctx, id, { expectedDate: "2026-11-25", lines: [{ itemId: oeufs, amount: "6", unitPriceHt: "0.25" }] });
+    await sendOrder(A.ctx, id);
+    const other = await pool.connect();
+    try {
+      await other.query("begin");
+      await other.query("select id from purchase_orders where id = $1 for update", [id]);
+      await other.query("update purchase_orders set status = 'received', received_date = '2026-11-24', received_ht = '1.50' where id = $1", [id]);
+      const cancel = cancelOrder(A.ctx, id, "Fournisseur en rupture");
+      cancel.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(cancel).rejects.toThrow(/vient d'être modifiée \(reçue\)/);
+    } finally { other.release(); }
+    expect((await getOrder(A.ctx, id))!.order.status).toBe("received");
+  });
+});

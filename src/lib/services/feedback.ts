@@ -141,14 +141,16 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
     dbx.select({ u: schema.feedbackVotes.userId }).from(schema.feedbackVotes).where(and(eq(schema.feedbackVotes.feedbackId, id), eq(schema.feedbackVotes.userId, ctx.userId))).then((r) => r.length > 0),
     dbx.select({ id: C.id, kind: C.kind, body: C.body, fromStatus: C.fromStatus, toStatus: C.toStatus, createdAt: C.createdAt, userName: schema.users.displayName, userId: C.userId })
       .from(C).innerJoin(schema.users, eq(schema.users.id, C.userId)).where(eq(C.feedbackId, id)).orderBy(asc(C.createdAt)),
-    it.mergedIntoId ? dbx.select({ id: F.id, number: F.number, title: F.title }).from(F).where(eq(F.id, it.mergedIntoId)).then((r) => r[0] ?? null) : Promise.resolve(null),
+    it.mergedIntoId ? dbx.select({ id: F.id, number: F.number, title: F.title }).from(F).where(and(eq(F.id, it.mergedIntoId), visibleTo(ctx))).then((r) => r[0] ?? null) : Promise.resolve(null),
     dbx.select({ id: F.id, number: F.number, title: F.title }).from(F).where(and(eq(F.mergedIntoId, id), visibleTo(ctx))).orderBy(asc(F.number)),
   ]);
   const { screenshot, ...rest } = it;
   const manage = canManage(ctx);
   return {
     item: { ...rest, hasScreenshot: !!screenshot, userAgent: manage ? rest.userAgent : null },
-    authorName: author, votes, myVote, thread, mergedInto, merged, canManage: manage,
+    // `isMerged` reste vrai même quand l'élément gardé est masqué pour ce lecteur (un problème privé regroupé
+    // avant la règle « un problème ne se regroupe pas ») : la fiche est alors fermée sans en dévoiler le titre.
+    authorName: author, votes, myVote, thread, mergedInto, isMerged: !!it.mergedIntoId, merged, canManage: manage,
   };
 }
 
@@ -168,10 +170,13 @@ export async function toggleVote(ctx: AccessContext, id: string, dbx: DB = defau
   if (it.mergedIntoId) throw new FeedbackError("Cette idée a été regroupée avec une autre : votez sur celle-ci.");
   if (it.kind === "probleme") throw new FeedbackError("On ne vote pas sur un problème : il est traité directement.");
   const V = schema.feedbackVotes;
-  const del = await dbx.delete(V).where(and(eq(V.feedbackId, id), eq(V.userId, ctx.userId))).returning();
-  if (del.length) return { voted: false };
-  await dbx.insert(V).values({ feedbackId: id, userId: ctx.userId }).onConflictDoNothing();
-  return { voted: true };
+  return dbx.transaction(async (tx) => {
+    const del = await tx.delete(V).where(and(eq(V.feedbackId, id), eq(V.userId, ctx.userId))).returning();
+    const voted = !del.length;
+    if (voted) await tx.insert(V).values({ feedbackId: id, userId: ctx.userId }).onConflictDoNothing();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.vote", entityType: "feedback", entityId: id, after: { voted } });
+    return { voted };
+  });
 }
 
 export const commentSchema = z.object({ body: z.string().trim().min(2, "Commentaire trop court").max(2000, "2 000 caractères au plus") });
@@ -239,6 +244,8 @@ export async function mergeFeedback(ctx: AccessContext, duplicateId: string, kee
   if (keep.id === dup.id) throw new FeedbackError("Une idée ne peut pas être regroupée avec elle-même.");
   if (keep.mergedIntoId) throw new FeedbackError(`L'idée n°${keepNumber} est elle-même regroupée : choisissez l'idée gardée.`);
   if (dup.mergedIntoId) throw new FeedbackError("Cette idée est déjà regroupée.");
+  // Un problème n'est visible que par son auteur et la direction : son titre ne doit pas apparaître dans le fil d'une autre fiche.
+  if (dup.kind === "probleme" || keep.kind === "probleme") throw new FeedbackError("Un problème ne se regroupe pas : il reste privé et se traite directement.");
   return dbx.transaction(async (tx) => {
     const V = schema.feedbackVotes;
     const voters = await tx.select({ u: V.userId }).from(V).where(eq(V.feedbackId, dup.id));

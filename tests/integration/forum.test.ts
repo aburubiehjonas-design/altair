@@ -27,6 +27,16 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
+/** Attend que `n` requêtes de la base de test soient bloquées sur un verrou (ordonnancement déterministe des courses). */
+async function waitForLockWaiters(n: number) {
+  for (let i = 0; i < 200; i++) {
+    const r = await pool.query<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+    if (r.rows[0]!.n >= n) return;
+    await new Promise((ok) => setTimeout(ok, 25));
+  }
+  throw new Error("Aucune requête en attente de verrou.");
+}
+
 describe("Entraide", () => {
   let qId: string, tipId: string, answerId: string;
 
@@ -101,6 +111,25 @@ describe("Entraide", () => {
     expect(f.item).toMatchObject({ kind: "idee", title: "Relevés en 30 secondes", pagePath: `/idees/entraide/${tipId}` });
     expect((await getTopic(staff, tipId)).idea?.id).toBe(idea.id);
     await expect(topicToIdea(chef, tipId)).rejects.toThrow(/déjà/);
+  });
+
+  it("double clic sur « Transformer en idée » : une seule idée, liée au sujet", async () => {
+    const t = await createTopic(A.ctx, { category: "astuce", title: "Étiquettes de traçabilité", body: "Photographiez l'étiquette avant de jeter l'emballage." });
+    const first = await submitFeedback(A.ctx, { kind: "idee", title: "Étiquettes de traçabilité (premier clic)" }, null);
+    const other = await pool.connect();
+    try {
+      // Le premier clic lie le sujet ; sa transaction n'est pas encore validée quand le second arrive.
+      await other.query("begin");
+      await other.query("update forum_topics set idea_id = $1 where id = $2", [first.id, t.id]);
+      const second = topicToIdea(A.ctx, t.id);
+      second.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(second).rejects.toThrow(/déjà/);
+    } finally { other.release(); }
+    const ideas = (await db.select().from(schema.feedbackItems)).filter((f) => f.pagePath === `/idees/entraide/${t.id}`);
+    expect(ideas).toHaveLength(0); // aucune idée orpheline créée par le second clic
+    expect((await getTopic(A.ctx, t.id)).idea?.id).toBe(first.id);
   });
 });
 

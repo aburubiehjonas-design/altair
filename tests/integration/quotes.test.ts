@@ -29,6 +29,16 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
+/** Attend que `n` requêtes de la base de test soient bloquées sur un verrou (ordonnancement déterministe des courses). */
+async function waitForLockWaiters(n: number) {
+  for (let i = 0; i < 200; i++) {
+    const r = await pool.query<{ n: number }>("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+    if (r.rows[0]!.n >= n) return;
+    await new Promise((ok) => setTimeout(ok, 25));
+  }
+  throw new Error("Aucune requête en attente de verrou.");
+}
+
 describe("devis", () => {
   it("création : numéro, totaux par taux, acompte ; droits et isolation", async () => {
     const q = await createQuote(A.ctx, base(), TODAY);
@@ -58,13 +68,13 @@ describe("devis", () => {
     const view = await publicQuoteView(token, TODAY);
     expect(view).toMatchObject({ restaurant: "Le Bistrot", title: "Anniversaire 40 ans", status: "envoye", totalTtc: "1450.00" });
     expect(Buffer.from((await publicQuotePdf(token)).bytes).subarray(0, 4).toString()).toBe("%PDF");
-    await expect(answerQuote(token, { accept: true, name: "Jeanne Test", consent: false }, meta, TODAY, "http://x")).rejects.toThrow(/Bon pour accord/);
-    await expect(answerQuote(token, { accept: true, name: "Jeanne Test", consent: true }, meta, "2026-12-21", "http://x")).rejects.toThrow(/expiré/);
-    await answerQuote(token, { accept: true, name: "Jeanne Test", consent: true }, meta, TODAY, "http://x");
+    await expect(answerQuote(token, { accept: true, name: "Jeanne Test", consent: false }, meta, TODAY)).rejects.toThrow(/Bon pour accord/);
+    await expect(answerQuote(token, { accept: true, name: "Jeanne Test", consent: true }, meta, "2026-12-21")).rejects.toThrow(/expiré/);
+    await answerQuote(token, { accept: true, name: "Jeanne Test", consent: true }, meta, TODAY);
     const g = await getQuote(A.ctx, q.id, TODAY);
     expect(g).toMatchObject({ status: "accepte", acceptedName: "Jeanne Test", acceptedVia: "lien", acceptedMeta: { ip: "203.0.113.5" } });
     expect(g.viewedAt).not.toBeNull();
-    await expect(answerQuote(token, { accept: false }, meta, TODAY, "http://x")).rejects.toThrow(/déjà accepté/);
+    await expect(answerQuote(token, { accept: false }, meta, TODAY)).rejects.toThrow(/déjà accepté/);
     const notified = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "devis_accepte"));
     expect(notified[0]!.toEmail).toBe("resto.test@example.com");
     await setDepositReceived(A.ctx, q.id, "2026-11-29");
@@ -77,7 +87,7 @@ describe("devis", () => {
     expect(first.emailed).toBe(false);
     const second = await sendQuote(A.ctx, q.id, "http://h", { email: false });
     await expect(publicQuoteView(tokenOf(first.link), TODAY)).rejects.toThrow(/plus valable/);
-    await answerQuote(tokenOf(second.link), { accept: false, note: "Budget" }, meta, TODAY, "http://x");
+    await answerQuote(tokenOf(second.link), { accept: false, note: "Budget" }, meta, TODAY);
     expect(await getQuote(A.ctx, q.id, TODAY)).toMatchObject({ status: "refuse", refusedReason: "Budget", tokenHash: null });
     await setQuoteStatus(A.ctx, q.id, "brouillon");
     await expect(setQuoteStatus(A.ctx, q.id, "accepte", { name: "X" })).rejects.toThrow(/impossible/);
@@ -93,5 +103,93 @@ describe("devis", () => {
     const viewer = await listQuotes({ ...A.ctx, role: "viewer" }, { selection: est, filter: "accepte" }, TODAY);
     expect(viewer.rows.length).toBe(2);
     await expect(sendQuote({ ...A.ctx, role: "viewer" }, q.id, "http://h", { email: false })).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("réponse en ligne : une seule passe (double clic, deux onglets), lien de l'e-mail pris dans la configuration", async () => {
+    const q = await createQuote(A.ctx, { ...base(), title: "Double réponse" }, TODAY);
+    const token = tokenOf((await sendQuote(A.ctx, q.id, "http://localhost:3000", { email: false })).link);
+    const other = await pool.connect();
+    try {
+      // Un premier onglet accepte ; sa transaction n'est pas encore validée quand le second refuse.
+      await other.query("begin");
+      await other.query("update quotes set status = 'accepte', accepted_at = now(), accepted_name = 'Jeanne Test', accepted_via = 'lien' where id = $1", [q.id]);
+      await other.query("insert into audit_log (organization_id, action, entity_type, entity_id) values ($1, 'quote.accept_online', 'quote', $2)", [A.ctx.organizationId, q.id]);
+      const refuse = answerQuote(token, { accept: false, note: "Finalement non" }, meta, TODAY);
+      refuse.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(refuse).rejects.toThrow(/n'attend plus/);
+    } finally { other.release(); }
+    expect(await getQuote(A.ctx, q.id, TODAY)).toMatchObject({ status: "accepte", refusedReason: null });
+    const q2 = await createQuote(A.ctx, { ...base(), title: "Double clic" }, TODAY);
+    const token2 = tokenOf((await sendQuote(A.ctx, q2.id, "http://localhost:3000", { email: false })).link);
+    await answerQuote(token2, { accept: true, name: "Jeanne Test", consent: true }, meta, TODAY);
+    await expect(answerQuote(token2, { accept: true, name: "Jeanne Test", consent: true }, meta, TODAY)).rejects.toThrow(/déjà accepté/);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, q.id)));
+    expect(audit.filter((a) => a.action === "quote.refuse_online")).toHaveLength(0);
+    const mails = (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId)))
+      .filter((m) => m.kind.startsWith("devis_") && (m.text.includes(`/devis/${q.id}`) || m.text.includes(`/devis/${q2.id}`)));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.text).toContain(`http://localhost:3000/devis/${q2.id}`);
+  });
+
+  it("statut à la main : deux changements simultanés, un seul passe", async () => {
+    const q = await createQuote(A.ctx, { ...base(), title: "Deux clics" }, TODAY);
+    await sendQuote(A.ctx, q.id, "http://h", { email: false });
+    const other = await pool.connect();
+    try {
+      await other.query("begin");
+      await other.query("update quotes set status = 'annule', token_hash = null where id = $1", [q.id]);
+      const accept = setQuoteStatus(A.ctx, q.id, "accepte", { name: "Accord oral" });
+      accept.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(accept).rejects.toThrow(/vient de changer/);
+    } finally { other.release(); }
+    expect((await getQuote(A.ctx, q.id, TODAY)).status).toBe("annule");
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, q.id), eq(schema.auditLog.action, "quote.status")));
+    expect(audit).toHaveLength(0);
+  });
+
+  it("renvoi : deux « Renvoyer » simultanés, un seul passe et le premier lien reste valable", async () => {
+    const q = await createQuote(A.ctx, { ...base(), title: "Double renvoi" }, TODAY);
+    const first = await sendQuote(A.ctx, q.id, "http://localhost:3000", { email: true });
+    const [prev] = await db.select({ tokenHash: schema.quotes.tokenHash }).from(schema.quotes).where(eq(schema.quotes.id, q.id));
+    expect(prev!.tokenHash).not.toBeNull();
+    const other = await pool.connect();
+    try {
+      // Un premier renvoi pose un nouveau jeton ; sa transaction n'est pas encore validée quand le second arrive.
+      await other.query("begin");
+      await other.query("update quotes set token_hash = 'renvoi-concurrent', sent_at = now(), updated_at = now() where id = $1", [q.id]);
+      const resend = sendQuote(A.ctx, q.id, "http://localhost:3000", { email: true });
+      resend.catch(() => {});
+      await waitForLockWaiters(1);
+      await other.query("commit");
+      await expect(resend).rejects.toThrow(/vient de changer/);
+    } finally { other.release(); }
+    const [row] = await db.select({ tokenHash: schema.quotes.tokenHash, status: schema.quotes.status }).from(schema.quotes).where(eq(schema.quotes.id, q.id));
+    expect(row).toMatchObject({ status: "envoye", tokenHash: "renvoi-concurrent" });
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, q.id), eq(schema.auditLog.action, "quote.send")));
+    expect(audit).toHaveLength(1);
+    const mails = (await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "devis"))))
+      .filter((m) => m.text.includes("Double renvoi"));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.text).toContain(first.link);
+    // Sans concurrence, le renvoi reste possible.
+    const again = await sendQuote(A.ctx, q.id, "http://localhost:3000", { email: false });
+    await expect(publicQuoteView(tokenOf(again.link), TODAY)).resolves.toMatchObject({ status: "envoye" });
+  });
+
+  it("liste : recherche sans jokers SQL, devis accepté compté dans le mois de Paris", async () => {
+    expect((await listQuotes(A.ctx, { selection: est, filter: "tous", q: "%" }, TODAY)).rows).toHaveLength(0);
+    expect((await listQuotes(A.ctx, { selection: est, filter: "tous", q: "DEV_2026" }, TODAY)).rows).toHaveLength(0);
+    expect((await listQuotes(A.ctx, { selection: est, filter: "tous", q: "DEV-2026-0001" }, TODAY)).rows).toHaveLength(1);
+    const q = await createQuote(A.ctx, { ...base(), title: "Réveillon" }, TODAY);
+    await sendQuote(A.ctx, q.id, "http://h", { email: false });
+    await setQuoteStatus(A.ctx, q.id, "accepte", { name: "Accord" });
+    // 1er décembre 00 h 30 à Paris = 30 novembre 23 h 30 UTC.
+    await db.update(schema.quotes).set({ acceptedAt: new Date("2026-11-30T23:30:00Z") }).where(eq(schema.quotes.id, q.id));
+    const dec = await listQuotes(A.ctx, { selection: est, filter: "tous" }, "2026-12-01");
+    expect(dec.stats.acceptedCount).toBe(1);
   });
 });
