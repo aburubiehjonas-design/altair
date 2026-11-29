@@ -890,6 +890,8 @@ export const emailOutbox = pgTable("email_outbox", {
   text: text("text").notNull(),
   /** Pièce jointe : document signé (référence, le contenu est lu à l'envoi). */
   signatureRequestId: uuid("signature_request_id"),
+  /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
+  listUnsubscribe: text("list_unsubscribe"),
   /** en_attente, envoye, echec */
   status: text("status").notNull().default("en_attente"),
   attempts: integer("attempts").notNull().default(0),

@@ -7,6 +7,7 @@ import { createCustomer, getCustomer, setConsent } from "@/lib/services/customer
 import { createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaigns, segmentCounts, sendCampaign, sendTest, unsubscribe, unsubscribeInfo, updateCampaign } from "@/lib/services/marketing";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { GET as unsubscribeGet, POST as unsubscribePost } from "@/app/api/desabonnement/route";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
@@ -66,7 +67,7 @@ describe("campagnes e-mail", () => {
     await updateCampaign(A.ctx, c!.id, draft());
     await expect(sendCampaign(A.ctx, c!.id, TODAY)).rejects.toThrow(/Boîte d'envoi/);
     await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
-      publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "http://localhost:3000" } });
+      publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "https://altair.example" } });
     await sendTest(A.ctx, c!.id, "moi@example.com");
     expect(await sendCampaign(A.ctx, c!.id, TODAY)).toEqual({ recipients: 3 });
     await expect(sendCampaign(A.ctx, c!.id, TODAY)).rejects.toThrow(/déjà envoyée/);
@@ -80,11 +81,22 @@ describe("campagnes e-mail", () => {
     const token = decodeURIComponent(/desabonnement#jeton=([\w-]+)/.exec(lea.text)![1]!);
     const recipients = await db.select().from(schema.campaignRecipients).where(eq(schema.campaignRecipients.campaignId, c!.id));
     expect(recipients.every((r) => r.unsubscribeTokenHash !== token && r.unsubscribeTokenHash.length === 64)).toBe(true);
+    // Désabonnement en un clic (en-têtes List-Unsubscribe) : seulement pour l'envoi réel.
+    expect(lea.listUnsubscribe).toBe(`https://altair.example/api/desabonnement?jeton=${encodeURIComponent(token)}`);
+    const testMail = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "campagne_test"));
+    expect(testMail[0]!.listUnsubscribe).toBeNull();
+    const marc = mails.find((m) => m.toEmail === "marc.test@example.com")!;
+    const get = await unsubscribeGet(new Request(marc.listUnsubscribe!));
+    expect(get.status).toBe(303);
+    expect(get.headers.get("location")).toMatch(/^\/desabonnement#jeton=/);
+    const post = await unsubscribePost(new Request(marc.listUnsubscribe!, { method: "POST", body: "List-Unsubscribe=One-Click" }));
+    expect(post.status).toBe(200);
+    expect((await unsubscribePost(new Request("https://altair.example/api/desabonnement?jeton=faux", { method: "POST" }))).status).toBe(200);
 
     // Résultats : une réservation de Léa prise après l'envoi compte, une réservation antérieure non.
     await visit(ids.habitue!, "2026-12-10", "confirmee", new Date(Date.now() + 60_000));
     const r = await getCampaign(A.ctx, c!.id, TODAY);
-    expect(r.results).toMatchObject({ bookings: 1, covers: 2, honored: 0, unsubscribed: 0 });
+    expect(r.results).toMatchObject({ bookings: 1, covers: 2, honored: 0, unsubscribed: 1 });
 
     expect(await unsubscribeInfo(token)).toEqual({ establishment: "Le Bistrot", done: false });
     expect(await unsubscribe(token)).toBe(true);
@@ -93,8 +105,9 @@ describe("campagnes e-mail", () => {
     expect(await unsubscribeInfo(token)).toEqual({ establishment: "Le Bistrot", done: true });
     const fiche = await getCustomer(A.ctx, ids.habitue!, TODAY);
     expect(fiche.customer).toMatchObject({ consentEmail: false, consentSource: "desabonnement" });
-    expect((await getCampaign(A.ctx, c!.id, TODAY)).results!.unsubscribed).toBe(1);
-    expect((await segmentCounts(A.ctx, est, TODAY)).accord).toBe(2);
+    // Léa (lien) et Marc (un clic).
+    expect((await getCampaign(A.ctx, c!.id, TODAY)).results!.unsubscribed).toBe(2);
+    expect((await segmentCounts(A.ctx, est, TODAY)).accord).toBe(1);
   });
 
   it("jamais d'envoi pour l'organisation de démonstration", async () => {

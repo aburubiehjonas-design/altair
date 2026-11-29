@@ -288,6 +288,13 @@
       "when": 1795941553827,
       "tag": "0040_reservation_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795944813571,
+      "tag": "0041_list_unsubscribe",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.48.0",
+    date: "2026-11-29",
+    title: "Désabonnement en un clic",
+    highlights: [
+      { text: "Vos campagnes e-mail portent maintenant le bouton « Se désabonner » de Gmail ou d'Apple Mail : un client peut se retirer en un clic, et vos e-mails ont moins de chances de finir en indésirables.", href: "/marketing" },
+    ],
+  },
+  {
     version: "0.47.0",
     date: "2026-11-29",
     title: "Être prévenu d'une annulation, d'un groupe ou d'un devis signé",
