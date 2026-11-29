@@ -114,7 +114,7 @@ describe("charges fixes récurrentes", () => {
     const q = { establishmentId: est, periodStart: "2026-11-01", periodEnd: "2026-11-30" };
     expect(await doubleCountWarning(A.ctx, { ...q, category: "rent" })).toBeNull();
     const soft = await doubleCountWarning(A.ctx, { ...q, category: "food" });
-    expect(soft).toMatchObject({ purchaseInvoices: 0, message: expect.stringMatching(/comptées deux fois/) });
+    expect(soft).toMatchObject({ purchaseInvoices: 0, message: expect.stringMatching(/exclue automatiquement/) });
     const sup = (await createSupplier(A.ctx, { name: "Primeur" })).id;
     await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "F1", invoiceDate: "2026-11-05", lines: [{ label: "Tomates", category: "food", quantity: "10", unit: "kg", unitPriceHt: "2", vatRate: "5,5", trackPrice: false }] });
     expect(await doubleCountWarning(A.ctx, { ...q, category: "food" })).toMatchObject({ purchaseInvoices: 1, message: expect.stringMatching(/Double comptage probable : 1 facture/) });

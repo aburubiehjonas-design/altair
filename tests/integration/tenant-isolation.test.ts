@@ -8,6 +8,9 @@ import { createEmployee } from "@/lib/services/team";
 import { acceptInvite, employeeAccess, grantEmployeeAccess, inviteInfo } from "@/lib/services/employee-space";
 import { inviteMember, listMembers } from "@/lib/services/members";
 import { requestPasswordReset } from "@/lib/services/password-reset";
+import { getOperatingResult, getSalesMetrics } from "@/lib/services/reporting";
+import { doubleCountFlags } from "@/lib/services/expenses";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. A : organisation malveillante ; B : vrai restaurant.
@@ -107,5 +110,15 @@ describe("isolement des comptes entre organisations", () => {
     const fake = await employee(A.ctx, estA, "Patron", `relie-${owner.email}`);
     await db.update(schema.employees).set({ userId: owner.id }).where(eq(schema.employees.id, fake));
     expect(await employeeAccess(A.ctx, fake)).toMatchObject({ linked: true, shared: true, lastLoginAt: null });
+  });
+});
+
+describe("isolement des indicateurs financiers (v0.81)", () => {
+  it("A ne lit ni le résultat estimé, ni les indicateurs de ventes, ni les doubles comptages de B", async () => {
+    const nov = { from: "2026-11-01", to: "2026-11-30" };
+    await expect(getOperatingResult(A.ctx, [estB], nov)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(getSalesMetrics(A.ctx, [estB], nov)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(doubleCountFlags(A.ctx, [estA, estB], nov)).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect((await getOperatingResult(A.ctx, [estA], nov)).revenueHt.value).toBeNull();
   });
 });

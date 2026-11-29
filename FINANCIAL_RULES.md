@@ -1,6 +1,6 @@
 # ALTAIR FINANCIAL ENGINE — règles de calcul
 
-Code : `src/lib/finance/`. Tests : `tests/unit/{money,vat,allocation,operating-result}.test.ts`.
+Code : `src/lib/finance/`. Tests : `tests/unit/{money,vat,allocation,operating-result,cost-of-goods,double-count,sales-metrics}.test.ts`.
 Statut des règles : **à valider par l'expert-comptable** avant tout usage décisionnel hors démonstration.
 
 ## 1. Représentation
@@ -35,17 +35,51 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Échéance k = [ancre + k × pas, ancre + (k + 1) × pas − 1 jour], toujours calculée depuis l'ancre (31/01 → 28/02 → 31/03, sans dérive). `period_end` stocké = fin de la première échéance.
 - Chaque échéance passe ensuite par le prorata FIN-ALLOC-001 (jours calendaires, K-007) : un loyer mensuel de 3 000 € (échéance du 1er au 30 juin) compte 1 500 € sur 15 jours de juin.
 - Échéance coupée par la date de fin : montant × jours couverts ÷ jours de l'échéance, transmis au moteur à pleine précision de calcul (40 chiffres significatifs, aucun arrondi intermédiaire à 4 décimales) ; seul l'arrondi final au centime reste.
-- Double comptage (K-020) : une charge « achats alimentaires » ou « boissons » recoupe les factures d'Achats ; la saisie affiche un avertissement, renforcé quand des factures de la même catégorie existent sur la période.
+- Double comptage (K-020) : une charge « achats alimentaires » ou « boissons » recoupe les factures d'Achats ; la saisie affiche un avertissement, renforcé quand des factures de la même catégorie existent sur la période, et le résultat estimé exclut la charge suspecte tant que l'utilisateur ne l'a pas gardée (FIN-RESULT-002, §7 bis).
 
 ## 7. Résultat opérationnel estimé
 - CA HT = Σ HT des ventes de la période (lots importés).
-- Charges = Σ charges actives proratisées (les charges supprimées sont exclues mais conservées).
-- Résultat = CA HT − charges. **Statut toujours « estimé »** (ou « manquant » s'il n'y a aucune vente).
-- Ratios : food, beverage, labor = charge de la catégorie ÷ CA HT ; prime cost = (food + beverage + payroll) ÷ CA HT. Ratio « manquant » si la catégorie n'a aucune charge.
+- Charges = Σ charges actives proratisées (les charges supprimées sont exclues mais conservées ; les charges suspectes de double comptage sont exclues sans suppression, FIN-RESULT-002).
+- Coût des marchandises (food + beverage) = consommation entre inventaires validés (FIN-RESULT-001) ou, à défaut, achats nets à la date de facture (FIN-PURCH-001) ; la méthode et son motif sont affichés.
+- Résultat = CA HT − charges. **Statut toujours « estimé »** (ou « manquant » s'il n'y a aucune vente). Sa fiabilité (et celle de la marge opérationnelle) est plafonnée par celle du coût des marchandises, et sa formule nomme la méthode du coût des marchandises.
+- Ratios : food, beverage, labor = charge de la catégorie ÷ CA HT ; prime cost = (food + beverage + payroll) ÷ CA HT. Ratio « manquant » si la catégorie n'a aucune charge. La formule des ratios food et beverage nomme la méthode (consommation ou achats à la date de facture) ; les justificatifs citent les inventaires utilisés.
 - Panier moyen = CA TTC ÷ couverts, calculé seulement si toutes les lignes portent des couverts.
 - Fiabilité : aucune (pas de ventes) / faible (≥ 3 catégories essentielles manquantes) / moyenne (manques ou jours sans ventes) / élevée.
 - Catégories essentielles : achats alimentaires, boissons, salaires, loyer, énergie.
 - Statut d'un agrégat = statut le moins fiable de ses composants.
+
+## 7 bis. Résultat estimé fiable (v0.81, `src/lib/finance/{cost-of-goods,double-count,sales-metrics}.ts`)
+### FIN-RESULT-001 — consommation par variation de stock (K-019)
+- Par établissement et par catégorie du coût des marchandises (`food`, `beverage`).
+- Chaîne d'inventaires **validés** I0 < I1 < … < In : I0 = dernier compté au plus tard la veille du début, In = premier compté le dernier jour ou après, plus les inventaires intermédiaires. Un comptage vaut fin de journée (comme `consumptionBetween`) : les achats d'un segment sont datés dans ]Ik ; Ik+1].
+- Segment (Ik, Ik+1) : consommation = stock initial + achats nets (factures − avoirs, pièces non annulées) − stock final. Elle devient une charge synthétique couvrant [Ik + 1 jour ; Ik+1], proratisée sur la fenêtre (FIN-ALLOC-001) : facteur 1 quand les inventaires encadrent exactement la période (31/10 → 30/11 pour novembre), méthode « proratisée » et fiabilité moyenne sinon.
+- Une catégorie n'utilise la méthode que si **chaque** inventaire de la chaîne a au moins une ligne de cette catégorie ; sinon elle reste aux achats à la date de facture, motif affiché.
+- Pas de chaîne complète : repli sur FIN-PURCH-001 pour tout l'établissement, avec le motif (« aucun inventaire validé avant le JJ/MM/AAAA », « aucun inventaire validé le JJ/MM/AAAA ou après »).
+- Consommation négative : conservée, alerte « vérifier les inventaires ou les avoirs », fiabilité faible.
+- Statut toujours `estimated` ; fiabilité = la plus faible de la chaîne. Les sources citent les inventaires validés et la méthode de valorisation ; les justificatifs listent `inventaire:<id>`.
+- Valeur d'inventaire = valeur figée à la validation (FIN-STOCK-001, FIN-STOCK-003), sommée par catégorie d'article. Lecture avec le droit « finance.view » (la page Résultat ne dépend pas du droit Stocks).
+
+### FIN-RESULT-002 — double comptage charge / facture d'achat (K-020)
+- Suspecte : charge active « achats alimentaires » ou « boissons » quand au moins une facture non annulée (montant positif) du même établissement et de la même catégorie est datée dans la période de la charge (et non son intersection avec la fenêtre affichée : le signalement ne dépend pas du filtre de dates, les moitiés d'un mois s'additionnent au mois). Une charge récurrente est examinée échéance par échéance. L'avertissement à la saisie applique le même critère (avoirs et pièces nettes nulles exclus).
+- Recoupement « certain » si une facture a le même HT de catégorie que la charge et le même fournisseur (espaces, casse et accents ignorés) ; « probable » sinon.
+- Sans décision : la charge est **exclue du résultat estimé, jamais supprimée** ; elle figure dans `excludedExpenses` avec sa part proratisée à la fenêtre, son motif et les factures concernées ; alerte sur les charges et le résultat (« N charge(s) exclue(s)… : X € HT »).
+- Décision de l'utilisateur (droit « expenses.create », audit `expense.double_count_decision`) : « garder » la remet dans le résultat, « exclure » confirme. Les montants ne changent jamais (trigger 0001).
+- Avec FIN-RESULT-001, même règle : la consommation inclut déjà les factures.
+
+### FIN-MARGIN-001 — marge brute
+- Marge brute = CA HT − coût des marchandises (food + beverage, FIN-RESULT-001 ou FIN-PURCH-001, après FIN-RESULT-002). Taux = marge ÷ CA HT × 100, arrondi à 0,01.
+- « Donnée manquante » sans ventes, ou si ni food ni beverage n'a de donnée (ni facture, ni inventaire, ni charge). Une seule des deux catégories : calculée, fiabilité faible, alerte « marge surestimée ». Statut toujours `estimated` : ce n'est pas la marge comptable (Pennylane fait foi).
+
+### FIN-SALES-001 — indicateurs de ventes (format actuel `csv_altair_v1`)
+- TVA collectée par taux : Σ HT, TVA et TTC des lignes par `vat_rate` (`vatByRate`). Contrôle de gestion, jamais la déclaration de TVA (Pennylane et Cashpad font foi).
+- Tickets = couples (établissement, date, référence) distincts ; fiabilité moyenne (la référence peut être un identifiant de ligne, K-103).
+- Ticket moyen TTC (et HT) = CA ÷ tickets, sans arrondi intermédiaire, arrondi au centime à la fin. Le panier moyen par couvert (§7) est inchangé.
+- Modes de paiement : Σ TTC par mode normalisé (espaces, casse), libellé d'origine conservé, case « Non renseigné » pour les lignes sans mode ; parts au centième par le plus fort reste (FIN-ALLOC-002) sur 100,00 ; parts « Donnée manquante » si un mode ou le total est négatif. Fiabilité élevée si 100 % des lignes ont un mode, moyenne dès 80 %, faible sinon. Aucune ligne avec un mode : répartition « Donnée manquante ». Un ticket à plusieurs paiements n'est pas représentable (K-104).
+- Statut = le plus faible des lignes ; aucune vente : toutes les valeurs « Donnée manquante » (jamais 0).
+- Heure, service, canal, serveur, remises, offerts : absents du format actuel, « Donnée manquante » avec le motif « format de ventes enrichi (v0.84) » ; rien n'est calculé.
+
+### FIN-COMPARE-002 — N-2
+- Même période deux ans avant (`sameYearsBack(p, 2)`), même règle que N-1 : un mois entier reste un mois entier, un 29 février devient le 28. « Donnée manquante » si les ventes N-2 ne sont pas importées.
 
 ## 9. Factures d'achat (FIN-PURCH-001, `src/lib/finance/purchase.ts`)
 - HT de ligne = quantité × prix unitaire HT (prix stocké à 6 décimales, quantité à 4), arrondi au centime, demi vers le haut.
@@ -53,7 +87,7 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - TTC = HT + TVA (contrainte en base). Le TTC imprimé sur la pièce est saisi pour contrôle ; un écart est affiché, jamais corrigé automatiquement.
 - Avoir : mêmes règles, montants stockés positifs, déduits des achats et du résultat.
 - Une pièce n'est jamais modifiée (trigger PostgreSQL) : annulation avec motif, puis nouvelle saisie.
-- Résultat estimé : chaque pièce non annulée devient une charge datée du jour de la facture, par catégorie de ligne. **Approximation** : achats ≠ consommation tant que les stocks (lot 3) ne sont pas suivis.
+- Résultat estimé : chaque pièce non annulée devient une charge datée du jour de la facture, par catégorie de ligne, **sauf** pour les catégories food et beverage d'un établissement dont deux inventaires validés encadrent la période : la consommation les remplace (FIN-RESULT-001, §7 bis). Sans ces inventaires, achats ≠ consommation : la méthode « achats à la date de facture » est affichée avec son motif.
 - Variation de prix = (dernier − précédent) ÷ précédent × 100, arrondie à 0,1 ; alerte à partir de +5 %.
 
 ## 10. Stocks et fiches techniques (FIN-STOCK-001, `src/lib/finance/stock.ts`)

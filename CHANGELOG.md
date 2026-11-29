@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.81.0] — 29/11/2026 — Résultat estimé fiable
+### Ajouté
+- **Coût des marchandises par variation de stock** (règle FIN-RESULT-001, K-019 résolu) : quand des inventaires validés encadrent la période, le résultat estimé utilise stock initial + achats − stock final, proratisé si les inventaires débordent ; sinon il reprend les achats à la date de facture, et la raison est affichée. Méthode indiquée sur le résultat et l'accueil.
+- **Double comptage charges / factures** (FIN-RESULT-002, K-020 résolu) : une charge alimentaire ou boissons qui correspond à une facture de la même catégorie et période est exclue du résultat estimé (« certain » ou « probable »), jamais supprimée ; boutons « Garder » et « Exclure » tracés au journal.
+- **Marge brute** et taux de marge (FIN-MARGIN-001), « Donnée manquante » sans ventes ou sans coût des marchandises.
+- **Ventes** (FIN-SALES-001) : TVA collectée par taux (contrôle de gestion, pas la déclaration), nombre de tickets, ticket moyen HT et TTC, répartition par mode de règlement. Comparaison N-2 sur l'accueil.
+- Heure, service, canal, serveur, remises et offerts : « Donnée manquante » jusqu'au format de ventes enrichi.
+### Sécurité
+- `getOperatingResult` vérifie désormais chaque établissement demandé (`requireEstablishment`).
+### Technique
+- Migration 0062 (décision de double comptage sur `expense_entries`). ADR-084, K-103 à K-106.
+### Tests
+- Tests unitaires (coût des marchandises, double comptage, indicateurs de ventes, N-2) et d'intégration (`resultat-fiable.test.ts`, isolation entre organisations).
+
 ## [0.80.0] — 29/11/2026 — Mise en route complète et garde-fous
 ### Ajouté
 - **Fiche de l'établissement** (`/administration/etablissements/[id]`) : SIRET contrôlé par la clé de Luhn, code APE au format officiel NN.NNL (les codes « 5610A » existants sont convertis en « 56.10A »), convention collective (IDCC) à confirmer avec l'expert-comptable. Mêmes champs à la création.

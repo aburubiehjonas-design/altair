@@ -3,8 +3,8 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CODES, Money, RECURRENCE_CODES, expandExpenses, firstOccurrenceEnd, fromHT, isPurchaseLikeCategory, parseVatRate,
-  type DataStatus, type ExpenseCategory, type ExpenseInput, type Period, type Recurrence,
+  EXPENSE_CATEGORIES, EXPENSE_CATEGORY_CODES, Money, RECURRENCE_CODES, dedupPurchaseWindow, detectDoubleCounting, expandExpenses, firstOccurrenceEnd, fromHT, isPurchaseLikeCategory, parseVatRate,
+  type CogsPurchaseInput, type DataStatus, type DoubleCountDecision, type DoubleCountFlag, type ExpenseCategory, type ExpenseForDedup, type ExpenseInput, type Period, type Recurrence,
 } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -95,11 +95,76 @@ export async function listExpenses(ctx: AccessContext, establishmentIds: string[
 
 /** Charges de la fenêtre prêtes pour le moteur : les récurrentes sont déroulées en échéances (FIN-ALLOC-003). */
 export async function expenseInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<ExpenseInput[]> {
+  return (await expenseInputsForDedup(ctx, establishmentIds, period, dbx)).map(({ supplier: _s, decision: _d, ...e }) => e);
+}
+
+/** Échéances de la fenêtre avec établissement, fournisseur et décision de double comptage (FIN-RESULT-002). */
+export async function expenseInputsForDedup(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<ExpenseForDedup[]> {
   const rows = await listExpenses(ctx, establishmentIds, period, dbx);
+  const meta = new Map(rows.map((e) => [e.id, { establishmentId: e.establishmentId, supplier: e.supplier, decision: (e.doubleCountDecision as DoubleCountDecision | null) ?? null }]));
   return expandExpenses(rows.map((e) => ({
-    id: e.id, category: e.category as ExpenseCategory, periodStart: e.periodStart, periodEnd: e.periodEnd, amountHt: e.amountHt,
+    id: e.id, establishmentId: e.establishmentId, category: e.category as ExpenseCategory, periodStart: e.periodStart, periodEnd: e.periodEnd, amountHt: e.amountHt,
     status: e.dataStatus as DataStatus, recurrence: e.recurrence as Recurrence, recurrenceUntil: e.recurrenceUntil,
-  })), period);
+  })), period).map((e) => ({ ...e, ...meta.get(e.id)! }));
+}
+
+/**
+ * Achats nets par pièce et par catégorie (HT signé : avoir négatif), pièces annulées exclues, datés du jour de la facture,
+ * filtrés sur l'organisation. Base du coût des marchandises (FIN-RESULT-001) et du double comptage (FIN-RESULT-002).
+ * Interne aux services : l'appelant vérifie la permission et le périmètre d'établissements.
+ */
+export async function queryPurchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
+  if (!establishmentIds.length) return [];
+  const i = schema.purchaseInvoices, l = schema.purchaseInvoiceLines;
+  const rows = await dbx.select({ invoiceId: i.id, establishmentId: i.establishmentId, kind: i.kind, date: i.invoiceDate, status: i.dataStatus, category: l.category, lineHt: l.lineHt, supplier: schema.suppliers.name })
+    .from(l).innerJoin(i, eq(i.id, l.invoiceId)).innerJoin(schema.suppliers, eq(schema.suppliers.id, i.supplierId))
+    .where(and(eq(i.organizationId, ctx.organizationId), eq(l.organizationId, ctx.organizationId), inArray(i.establishmentId, establishmentIds), gte(i.invoiceDate, period.from), lte(i.invoiceDate, period.to), isNull(i.cancelledAt)));
+  const grouped = new Map<string, CogsPurchaseInput & { total: Money }>();
+  for (const r of rows) {
+    const amount = r.kind === "credit_note" ? Money.of(r.lineHt).negate() : Money.of(r.lineHt);
+    const key = `${r.invoiceId}:${r.category}`;
+    const cur = grouped.get(key);
+    if (cur) { cur.total = cur.total.add(amount); continue; }
+    grouped.set(key, { invoiceId: r.invoiceId, establishmentId: r.establishmentId, category: r.category as ExpenseCategory, date: r.date, amountHt: "0", supplier: r.supplier, status: r.status as DataStatus, total: amount });
+  }
+  return [...grouped.values()].map(({ total, ...p }) => ({ ...p, amountHt: total.toFixed() }));
+}
+
+/** Signalements de double comptage des charges de la fenêtre (page Charges), par id de charge. */
+export async function doubleCountFlags(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<Map<string, DoubleCountFlag>> {
+  assertPermission(ctx, "expenses.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const expenses = await expenseInputsForDedup(ctx, establishmentIds, period, dbx);
+  const purchases = await queryPurchaseLines(ctx, establishmentIds, dedupPurchaseWindow(expenses, period), dbx);
+  return new Map(detectDoubleCounting(expenses, purchases, period).flags.map((f) => [f.expenseId, f]));
+}
+
+export class DoubleCountDecisionError extends Error {}
+
+/**
+ * Décision de l'utilisateur sur une charge suspecte de double comptage (FIN-RESULT-002) : « keep » la remet dans le résultat
+ * estimé, « exclude » confirme l'exclusion, null revient au traitement par défaut (exclue tant qu'une facture la recoupe).
+ * Les montants ne changent jamais (trigger 0001) ; la décision est tracée dans le journal d'audit.
+ */
+export async function setDoubleCountDecision(ctx: AccessContext, input: { id: string; decision: DoubleCountDecision | null; reason?: string }, dbx: DB = defaultDb): Promise<void> {
+  assertPermission(ctx, "expenses.create");
+  if (input.decision !== null && input.decision !== "keep" && input.decision !== "exclude") throw new DoubleCountDecisionError("Décision inconnue.");
+  if (!z.string().uuid().safeParse(input.id).success) throw new DoubleCountDecisionError("Charge introuvable.");
+  const x = schema.expenseEntries;
+  const [before] = await dbx.select().from(x).where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
+  if (!before) throw new DoubleCountDecisionError("Charge introuvable.");
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  if (!isPurchaseLikeCategory(before.category)) throw new DoubleCountDecisionError("Seules les charges « achats alimentaires » ou « boissons » peuvent recouper les factures d'achat.");
+  const reason = input.reason?.trim().slice(0, 300) || null;
+  await dbx.transaction(async (tx) => {
+    const [after] = await tx.update(x).set({ doubleCountDecision: input.decision, doubleCountDecidedBy: input.decision ? ctx.userId : null, doubleCountDecidedAt: input.decision ? new Date() : null })
+      .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId))).returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId, userId: ctx.userId, action: "expense.double_count_decision", entityType: "expense", entityId: input.id,
+      before: { doubleCountDecision: before.doubleCountDecision, doubleCountDecidedBy: before.doubleCountDecidedBy, doubleCountDecidedAt: before.doubleCountDecidedAt },
+      after: { doubleCountDecision: after!.doubleCountDecision, doubleCountDecidedAt: after!.doubleCountDecidedAt, reason },
+    });
+  });
 }
 
 /**
@@ -113,15 +178,15 @@ export async function doubleCountWarning(ctx: AccessContext, input: { establishm
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const recurring = input.recurrence && input.recurrence !== "none";
   const to = recurring ? input.recurrenceUntil ?? null : input.periodEnd;
-  const i = schema.purchaseInvoices, l = schema.purchaseInvoiceLines;
-  const [r] = await dbx.select({ n: sql<number>`count(distinct ${i.id})::int` }).from(l).innerJoin(i, eq(i.id, l.invoiceId)).where(and(
-    eq(i.organizationId, ctx.organizationId), eq(i.establishmentId, input.establishmentId), isNull(i.cancelledAt), eq(l.category, input.category),
-    gte(i.invoiceDate, input.periodStart), ...(to ? [lte(i.invoiceDate, to)] : []),
-  ));
-  const n = r?.n ?? 0;
+  // Même critère que detectDoubleCounting : factures (hors avoirs et pièces nettes nulles ou négatives) de la catégorie,
+  // du même établissement, datées dans la période de la charge.
+  const lines = await queryPurchaseLines(ctx, [input.establishmentId], { from: input.periodStart, to: to ?? "9999-12-31" }, dbx);
+  const n = new Set(lines.filter((p) => p.category === input.category && !Money.of(p.amountHt).isNegative() && !Money.of(p.amountHt).isZero()).map((p) => p.invoiceId)).size;
   const label = EXPENSE_CATEGORIES.find((c) => c.code === input.category)?.label ?? input.category;
   const message = n > 0
-    ? `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé.`
-    : `« ${label} » : si vous saisissez aussi ces factures dans Achats, elles seront comptées deux fois dans le résultat estimé.`;
+    ? recurring
+      ? `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur la durée de cette charge récurrente et sont comptées dans le résultat estimé. Chaque échéance dont la période contient une de ces factures sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+      : `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+    : `« ${label} » : ces achats sont aussi comptés via le module Achats. Si une facture « ${label} » est saisie dans Achats sur la même période, cette charge sera signalée et exclue automatiquement du résultat estimé (double comptage), sans être supprimée.`;
   return { category: input.category as ExpenseCategory, purchaseInvoices: n, message };
 }

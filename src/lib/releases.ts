@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.81.0",
+    date: "2026-11-29",
+    title: "Un résultat estimé plus juste",
+    highlights: [
+      { text: "Quand deux inventaires encadrent la période, le coût des marchandises vient de la variation de stock, plus seulement des factures. La méthode utilisée est toujours affichée.", href: "/finance/resultat" },
+      { text: "Une charge saisie qui fait doublon avec une facture d'achat est mise de côté du résultat estimé (jamais supprimée) : vous choisissez « Garder » ou « Exclure ».", href: "/finance/charges" },
+      { text: "Nouveaux chiffres : marge brute, TVA collectée par taux, nombre de tickets, ticket moyen, répartition par mode de paiement et comparaison avec il y a deux ans." },
+    ],
+  },
+  {
     version: "0.80.0",
     date: "2026-11-29",
     title: "Mise en route guidée de bout en bout",
