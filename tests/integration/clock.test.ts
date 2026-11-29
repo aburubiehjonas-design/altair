@@ -99,7 +99,7 @@ describe("Pointeuse", () => {
     await expect(cancelEvent(A.ctx, out.id, "encore", t("16:06"))).rejects.toThrow(/déjà annulé/);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
     expect(audit.some((x) => x.action === "clock.cancel")).toBe(true);
-    expect(JSON.stringify(audit)).not.toContain("4827");
+    expect(JSON.stringify(audit)).not.toMatch(/"4827"|pin":/i); // le code ne doit jamais figurer comme valeur
   });
 
   it("semaine et cloisonnement", async () => {
