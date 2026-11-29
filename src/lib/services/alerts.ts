@@ -10,6 +10,7 @@ import { listCreditRequests } from "./credit-requests";
 import { lateOrders } from "./orders";
 import { recentPriceChanges } from "./price-import";
 import { stockLevels } from "./products";
+import { hasOverstockThreshold, stockRotation } from "./theoretical-stock";
 import { listTrackedItems } from "./purchases";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
 import { listEstablishments } from "./structure";
@@ -33,7 +34,7 @@ import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale" | "surstock";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -119,6 +120,27 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         out.push({ kind: "stock", severity: r.status === "rupture" ? "danger" : "warning", title: `${r.item.name} : ${r.status === "rupture" ? "rupture" : "sous le minimum"}`,
           detail: `${e.name} · ${q} ${r.item.unit} en stock${r.minStock ? `, minimum ${r.minStock.toString().replace(".", ",")}` : ""}${r.toOrder?.gt(0) ? ` · à commander : ${r.toOrder.toString().replace(".", ",")} ${r.item.unit}` : ""}`,
           href: `/stocks/produits/${r.item.id}?e=${e.id}`, date: null });
+      }
+    }
+  }
+
+  // Surstock (FIN-STOCK-007) : jours de couverture au rythme des ventes × fiches au-delà du seuil réglé. Sans seuil, pas d'alerte ;
+  // couverture des ventes < 80 % ou aucune vente importée depuis plus de SALES_STALE_DAYS jours : pas d'alerte (jours surestimés).
+  if (can("stock.view")) {
+    const ests = (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id));
+    for (const { e } of ests) {
+      if (!(await hasOverstockThreshold(ctx, e.id, dbx))) continue;
+      const rot = await stockRotation(ctx, e.id, today, dbx);
+      if (!rot.alertable) continue;
+      const fr = (d: { toString(): string }) => d.toString().replace(".", ",");
+      for (const r of rot.rows) {
+        if (r.threshold === null || (r.state !== "surstock" && r.state !== "dormant")) continue;
+        const value = r.row.value ? ` · valeur immobilisée ${formatEUR(r.row.value)} HT` : "";
+        out.push(r.state === "surstock"
+          ? { kind: "surstock", severity: "warning", title: `${r.row.item.name} : surstock (${fr(r.days!)} jours de couverture)`,
+            detail: `${e.name} · seuil ${r.threshold} jours, au rythme des ventes × fiches sur ${rot.days} jours (ventes importées jusqu'au ${rot.period.to.split("-").reverse().join("/")})${value} · estimation de gestion`, href: `/stocks/rotation?e=${e.id}`, date: null }
+          : { kind: "surstock", severity: "warning", title: `${r.row.item.name} : stock dormant`,
+            detail: `${e.name} · aucune consommation théorique sur ${rot.days} jours (seuil ${r.threshold} jours)${value} · estimation de gestion`, href: `/stocks/rotation?e=${e.id}`, date: null });
       }
     }
   }

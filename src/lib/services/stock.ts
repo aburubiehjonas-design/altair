@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D, MAX_RECIPE_DEPTH, Money, PORTION_UNIT, compatibleUnits, consumption, costRecipeGraph, costShares, createsCycle, inventoryLineValue,
-  parseVatRate, recipeDepth, subRecipeUnits, toDecimal, valueStock,
+  parseVatRate, recipeDepth, subRecipeUnits, toDecimal, valueStock, type GraphRecipe,
 } from "@/lib/finance";
 import { getValuationMethod, stockLots } from "./valuation";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
@@ -327,11 +327,29 @@ export const recipeSchema = z.object({
 export type RecipeInput = z.input<typeof recipeSchema>;
 type RecipeLineData = z.output<typeof recipeSchema>["lines"][number];
 
-/** Toutes les fiches de l'organisation avec leurs lignes (base du calcul des sous-recettes). */
-async function loadRecipeGraph(ctx: AccessContext, dbx: DB) {
+/**
+ * Toutes les fiches de l'organisation avec leurs lignes (base du calcul des sous-recettes).
+ * Ne vérifie aucun droit : l'appelant vérifie le droit (recipes.view ou stock.view). Filtre organization_id conservé.
+ */
+export async function loadRecipeGraphUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
   const recipes = await dbx.select().from(schema.recipes).where(eq(schema.recipes.organizationId, ctx.organizationId));
   const lines = recipes.length ? await dbx.select().from(schema.recipeLines).where(eq(schema.recipeLines.organizationId, ctx.organizationId)).orderBy(asc(schema.recipeLines.position)) : [];
   return recipes.map((r) => ({ recipe: r, lines: lines.filter((l) => l.recipeId === r.id) }));
+}
+const loadRecipeGraph = loadRecipeGraphUnchecked;
+
+/**
+ * Graphe des fiches (format GraphRecipe) et unités de stock des produits, pour l'éclatement des ventes (FIN-STOCK-004).
+ * Ne vérifie aucun droit : l'appelant vérifie le droit. Fiches archivées comprises (une correspondance peut y pointer).
+ */
+export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
+  const graph = await loadRecipeGraphUnchecked(ctx, dbx);
+  const items = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
+  return {
+    graph: new Map(graph.map((g) => [g.recipe.id, { ...g.recipe, lines: g.lines } as GraphRecipe])),
+    recipes: new Map(graph.map((g) => [g.recipe.id, g.recipe])),
+    items: new Map(items.map((i) => [i.id, { unit: i.unit }])),
+  };
 }
 
 async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, lines: RecipeLineData[], dbx: DB) {

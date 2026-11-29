@@ -597,10 +597,49 @@ export const itemStockSettings = pgTable("item_stock_settings", {
   itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
   minStock: numeric("min_stock", { precision: 19, scale: 4 }),
   targetStock: numeric("target_stock", { precision: 19, scale: 4 }),
+  /** Seuil de surstock en jours de couverture propre au produit (FIN-STOCK-007) ; NULL = réglage de l'établissement. */
+  overstockDays: integer("overstock_days"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("item_stock_settings_uq").on(t.establishmentId, t.itemId),
-  check("item_stock_settings_ck", sql`(${t.minStock} IS NULL OR ${t.minStock} >= 0) AND (${t.targetStock} IS NULL OR ${t.targetStock} >= 0)`),
+  check("item_stock_settings_ck", sql`(${t.minStock} IS NULL OR ${t.minStock} >= 0) AND (${t.targetStock} IS NULL OR ${t.targetStock} >= 0) AND (${t.overstockDays} IS NULL OR ${t.overstockDays} BETWEEN 1 AND 365)`),
+]);
+
+/** Correspondance produit vendu (libellé caisse normalisé) → fiche technique (FIN-STOCK-004, ADR-088). Niveau organisation, appliquée à la lecture. */
+export const salesProductRecipes = pgTable("sales_product_recipes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** normalizeLabelKey(produit) : même clé que sales_family_rules. */
+  matchKey: text("match_key").notNull(),
+  matchLabel: text("match_label").notNull(),
+  /** NULL = produit déclaré « hors stock » (supplément, service, carte cadeau…). */
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
+  /** Portions de la fiche consommées par unité vendue (ex. 0.5 pour une demi-portion). */
+  portionsPerSale: numeric("portions_per_sale", { precision: 10, scale: 4 }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("sales_product_recipes_key_uq").on(t.organizationId, t.matchKey),
+  index("sales_product_recipes_recipe_idx").on(t.recipeId),
+  check("sales_product_recipes_ck", sql`(${t.recipeId} IS NULL AND ${t.portionsPerSale} IS NULL) OR (${t.recipeId} IS NOT NULL AND ${t.portionsPerSale} > 0)`),
+]);
+
+/** Rotation et surstock par établissement (FIN-STOCK-007). overstock_days NULL = aucune alerte (aucun seuil inventé). */
+export const stockRotationSettings = pgTable("stock_rotation_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  overstockDays: integer("overstock_days"),
+  /** Fenêtre de calcul de la consommation moyenne journalière (paramètre de méthode, pas un seuil métier). */
+  lookbackDays: integer("lookback_days").notNull().default(28),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("stock_rotation_settings_est_uq").on(t.establishmentId),
+  check("stock_rotation_overstock_ck", sql`${t.overstockDays} IS NULL OR ${t.overstockDays} BETWEEN 1 AND 365`),
+  check("stock_rotation_lookback_ck", sql`${t.lookbackDays} BETWEEN 7 AND 365`),
 ]);
 
 /** Perte déclarée (casse, péremption…) : quantité en unité de stock, valorisée au dernier prix connu. Annulable, jamais modifiée. */

@@ -59,7 +59,8 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   );
 }
 
-export function SettingsForm({ establishmentId, rows, compact }: { establishmentId: string; rows: { itemId: string; name: string; unit: string; family: string | null; minStock: string; targetStock: string }[]; compact?: boolean }) {
+export function SettingsForm({ establishmentId, rows, compact }: { establishmentId: string; rows: { itemId: string; name: string; unit: string; family: string | null; minStock: string; targetStock: string; overstockDays?: string }[]; compact?: boolean }) {
+  const withOverstock = !compact && rows.some((r) => r.overstockDays !== undefined);
   const [s, a, p] = useActionState(saveSettingsAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
@@ -67,13 +68,14 @@ export function SettingsForm({ establishmentId, rows, compact }: { establishment
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-[11px] uppercase tracking-wider text-muted"><tr>{!compact && <th className="py-2 text-left">Produit</th>}<th className="text-left">Stock minimum</th><th className="text-left">Stock cible</th></tr></thead>
+          <thead className="text-[11px] uppercase tracking-wider text-muted"><tr>{!compact && <th className="py-2 text-left">Produit</th>}<th className="text-left">Stock minimum</th><th className="text-left">Stock cible</th>{withOverstock && <th className="text-left" title="Jours de couverture au-delà desquels une alerte de surstock est émise. Vide = réglage de l'établissement (Stocks › Rotation).">Surstock (jours)</th>}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.itemId} className="border-t border-border/60">
                 {!compact && <td className="py-1.5 pr-3">{r.name}{r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}</td>}
                 <td className="py-1.5 pr-3"><div className="flex items-center gap-2"><Input aria-label={`Stock minimum ${r.name}`} name={`min:${r.itemId}`} defaultValue={r.minStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
                 <td className="py-1.5"><div className="flex items-center gap-2"><Input aria-label={`Stock cible ${r.name}`} name={`target:${r.itemId}`} defaultValue={r.targetStock} inputMode="decimal" className="h-8 w-24 text-right" placeholder="—" /><span className="text-xs text-muted">{r.unit}</span></div></td>
+                {withOverstock && <td className="py-1.5 pl-3"><Input aria-label={`Surstock ${r.name}`} name={`overstock:${r.itemId}`} defaultValue={r.overstockDays ?? ""} inputMode="numeric" className="h-8 w-20 text-right" placeholder="—" /></td>}
               </tr>
             ))}
           </tbody>

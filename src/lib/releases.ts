@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.84.0",
+    date: "2026-11-29",
+    title: "Stock théorique et menu engineering",
+    highlights: [
+      { text: "Reliez les produits vendus à vos fiches techniques : ALTAIR calcule ce qui aurait dû sortir du stock et le compare à vos inventaires, écarts valorisés en euros.", href: "/menus/correspondances" },
+      { text: "Menu engineering : chaque plat est classé selon sa popularité et sa marge (étoiles, chevaux de labour, énigmes, poids morts).", href: "/menus/engineering" },
+      { text: "Rotation du stock et alerte de surstock, avec le nombre de jours de couverture de chaque produit.", href: "/stocks/rotation" },
+    ],
+    fixes: ["La masse salariale d'un établissement d'un seul salarié reste affichée aux rôles finance, comme vous l'avez choisi."],
+  },
+  {
     version: "0.83.0",
     date: "2026-11-29",
     title: "Des ventes détaillées : heures, services, produits",

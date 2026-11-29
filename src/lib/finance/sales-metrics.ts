@@ -108,7 +108,9 @@ export function normalizeLabelKey(s: string): string {
 }
 
 const pctLabel = (rate: D) => `${rate.times(100).toDecimalPlaces(2).toString().replace(".", ",")} %`;
-const reliabilityOf = (coverage: D): Reliability => (coverage.gte(1) ? "high" : coverage.gte("0.8") ? "medium" : "low");
+/** Fiabilité d'un taux de couverture (0 à 1) : 100 % élevée, 80 % ou plus moyenne, en dessous faible. Partagée avec FIN-STOCK-004. */
+export const coverageReliability = (coverage: D): Reliability => (coverage.gte(1) ? "high" : coverage.gte("0.8") ? "medium" : "low");
+const reliabilityOf = coverageReliability;
 const pct2 = (d: D) => d.times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 
 export function computeSalesMetrics(input: {

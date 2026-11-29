@@ -17,3 +17,5 @@ export * from "./double-count";
 export * from "./sales-metrics";
 export * from "./payroll-cost";
 export * from "./service-periods";
+export * from "./theoretical-stock";
+export * from "./menu-engineering";

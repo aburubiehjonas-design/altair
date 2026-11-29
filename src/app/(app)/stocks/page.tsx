@@ -7,6 +7,7 @@ import { stockLevels, productVocabulary, type StockRow } from "@/lib/services/pr
 import { Money, formatEUR, formatQuantity, formatUnitPrice, valuationLabel } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../scope-data";
 
 export const metadata: Metadata = { title: "Stock" };
@@ -19,6 +20,17 @@ const statusBadge = (r: StockRow) => ({
   sous_minimum: <Badge tone="warning">Sous le minimum</Badge>, ok: <Badge tone="success">OK</Badge>,
 })[r.status];
 
+/** Stock théorique (FIN-STOCK-005) : chiffre séparé, jamais à la place du stock compté. */
+function theoCell(r: StockRow) {
+  const t = r.theoretical;
+  if (!t) return <span className="text-xs font-normal text-muted">Donnée manquante</span>;
+  // Donnée manquante d'abord : sans inventaire validé ou sans vente importée, rien n'est mesuré (ni couvert, ni non couvert).
+  if (t.consumed === null || t.quantity === null) return <span className="text-xs font-normal text-muted" title={t.since ? "Aucune vente importée depuis le dernier inventaire." : "Aucun inventaire validé."}>Donnée manquante</span>;
+  if (!t.covered) return <span className="text-xs text-muted" title={t.warnings.join(" ")}>non couvert</span>;
+  const title = [`Stock en continu (${formatQuantity(r.quantity!)} : dernier inventaire + entrées − pertes) − consommation théorique (${formatQuantity(t.consumed)} ${r.item.unit}) depuis l'inventaire du ${day(t.since!)}.`, "Estimation de gestion : ventes × fiches techniques.", ...t.warnings].join(" ");
+  return <span title={title} className={t.quantity.lt(0) ? "text-danger" : undefined}>{formatQuantity(t.quantity)} {r.item.unit}{t.warnings.length > 0 && <span className="ml-1 text-[10px] text-warning" aria-label="Avertissement">!</span>}</span>;
+}
+
 export default async function StockPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("stock.view");
   const sp = await searchParams;
@@ -28,7 +40,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const canManage = hasPermission(s.ctx.role, "stock.manage");
   if (!est) return <><PageHeader eyebrow="ALTAIR Stocks" title="Stock" /><EmptyState title="Aucun établissement accessible" /></>;
   const today = todayParis();
-  const [all, vocab] = await Promise.all([stockLevels(s.ctx, est), productVocabulary(s.ctx)]);
+  const [all, vocab] = await Promise.all([stockLevels(s.ctx, est, { theoretical: true }), productVocabulary(s.ctx)]);
   const q = one("q").trim().toLowerCase(), fam = one("famille"), zone = one("zone"), view = one("vue") || "tous";
   const rows = all.filter((r) =>
     (!q || r.item.name.toLowerCase().includes(q) || (r.item.supplierRef ?? "").toLowerCase().includes(q) || (r.item.barcode ?? "") === q.replace(/\s/g, ""))
@@ -40,6 +52,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const alerts = all.filter((r) => r.status === "rupture" || r.status === "sous_minimum").length;
   const noInventory = all.length > 0 && !known.length;
   const exportQs = new URLSearchParams({ e: est }).toString();
+  const coverage = all[0]?.theoretical?.coverage ?? null;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Stock"
@@ -48,10 +61,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <a href={`/stocks/export?${exportQs}`} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Exporter</a>
           {canManage && <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau produit</Link>}
         </div>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-1 text-2xl font-semibold">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">{all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion</p></Card>
         <Card><p className="text-xs text-muted">Produits en alerte</p><p className="num mt-1 text-2xl font-semibold">{known.length ? alerts : "—"}</p><p className="mt-1 text-[11px] text-muted">Rupture ou sous le minimum</p></Card>
         <Card><p className="text-xs text-muted">Produits suivis</p><p className="num mt-1 text-2xl font-semibold">{all.length}</p><p className="mt-1 text-[11px] text-muted">Actifs</p></Card>
+        {coverage ? <FigureCard figure={{ ...coverage, label: "Couverture des ventes" }} /> : <Card><p className="text-xs text-muted">Couverture des ventes</p><p className="num mt-1 text-2xl font-semibold">Donnée manquante</p></Card>}
       </div>
       <Card>
         <form method="get" className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]" aria-label="Filtrer le stock">
@@ -70,7 +84,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         ) : !rows.length ? <p className="py-6 text-center text-sm text-muted">Aucun produit ne correspond aux filtres.</p> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Produit</th><th className="text-right">En stock</th><th className="text-right">Minimum</th><th className="text-right">Cible</th><th className="text-right">À commander</th><th className="text-right">Dernier prix HT</th><th className="text-right">Valeur HT</th><th>État</th></tr></thead>
+              <thead><tr><th>Produit</th><th className="text-right">En stock</th><th className="text-right" title="Stock en continu (dernier inventaire + entrées − pertes) − consommation théorique (ventes × fiches) depuis le dernier inventaire. Estimation de gestion, ne remplace pas le stock en continu.">Théorique</th><th className="text-right">Minimum</th><th className="text-right">Cible</th><th className="text-right">À commander</th><th className="text-right">Dernier prix HT</th><th className="text-right">Valeur HT</th><th>État</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.item.id}>
@@ -79,6 +93,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                       <div className="mt-0.5 flex flex-wrap gap-1">{r.item.family && <Badge>{r.item.family}</Badge>}{r.item.storageZone && <span className="text-[11px] text-muted">{r.item.storageZone}</span>}</div>
                     </td>
                     <td className="num text-right font-medium">{r.quantity === null ? <span className="text-xs font-normal text-muted">Donnée manquante</span> : `${formatQuantity(r.quantity)} ${r.item.unit}`}</td>
+                    <td className="num text-right" data-theoretical={r.item.name}>{theoCell(r)}</td>
                     <td className="num text-right text-muted">{r.minStock ? formatQuantity(r.minStock) : "—"}</td>
                     <td className="num text-right text-muted">{r.targetStock ? formatQuantity(r.targetStock) : "—"}</td>
                     <td className="num text-right">{r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}</td>

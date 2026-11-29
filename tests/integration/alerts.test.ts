@@ -41,6 +41,8 @@ describe("Centre d'alertes", () => {
     expect(by("stock").sort()).toEqual(["Citron : rupture", "Saumon : sous le minimum"]);
     // 0,15 × 26 = 3,90 € pour 10 € HT : marge 61 % < 75 %
     expect(by("marge")).toEqual(["Gravlax : marge 61 %"]);
+    // Surstock (FIN-STOCK-007) : aucun seuil réglé, donc aucune alerte (aucun seuil inventé).
+    expect(by("surstock")).toEqual([]);
   });
 
   it("n'affiche que ce que le rôle peut consulter", async () => {

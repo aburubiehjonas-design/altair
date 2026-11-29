@@ -84,6 +84,13 @@ describe("Stock en continu", () => {
     expect((await row(A.ctx, est, creme, "2026-11-30")).status).toBe("rupture");
     expect((await row(A.ctx, est, farine, "2026-11-05")).quantity!.toString()).toBe("45"); // à une date passée
     await expect(saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "10", targetStock: "5" }])).rejects.toThrow(/cible/);
+    // v0.84 : seuil de surstock facultatif ; absent (undefined) = inchangé, vide = retiré.
+    await saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "40", targetStock: "60", overstockDays: "30" }]);
+    await saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "40", targetStock: "60" }]);
+    expect((await row(A.ctx, est, farine, "2026-11-30")).overstockDays).toBe(30);
+    await saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "40", targetStock: "60", overstockDays: "" }]);
+    expect((await row(A.ctx, est, farine, "2026-11-30")).overstockDays).toBeNull();
+    expect((await row(A.ctx, est, farine, "2026-11-30")).theoretical).toBeNull(); // stock théorique : opt-in
     const moves = await productMovements(A.ctx, farine, [est]);
     expect(moves.map((m) => m.kind)).toEqual(["perte", "achat", "avoir", "achat", "inventaire", "achat"]);
     expect(moves[1]!.cancelled).toBe(true);

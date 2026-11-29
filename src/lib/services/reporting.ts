@@ -102,7 +102,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   const payroll = computePayrollEstimate({
     period, establishmentIds, days: payrollInputs.days, versions: payrollInputs.versions, notes: payrollInputs.notes,
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
-    payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: !withDetail, employeeNames: withDetail ? payrollInputs.employeeNames : undefined, isDemo: org?.isDemo ?? false,
+    payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: false, employeeNames: withDetail ? payrollInputs.employeeNames : undefined, isDemo: org?.isDemo ?? false,
   });
   return computeOperatingResult({
     period,
