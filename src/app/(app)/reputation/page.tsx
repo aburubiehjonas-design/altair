@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { REVIEW_SOURCES, sentimentOf, sourceLabel } from "@/lib/reputation/rules";
+import { REVIEW_FILTERS, listReviews } from "@/lib/services/reputation";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { loadScope } from "../scope-data";
+import { addReviewAction, importReviewsAction } from "./actions";
+import { Stars, fr1, frDay } from "./ui";
+
+export const metadata: Metadata = { title: "Réputation" };
+const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous" };
+const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+
+export default async function ReputationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("reviews.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: true });
+  const today = todayParis();
+  const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
+  const manage = hasPermission(s.ctx.role, "reviews.manage");
+  const { rows, stats } = await listReviews(s.ctx, { selection: scope.selection, filter }, today);
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const link = (f: string) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}) })}`;
+  const max = Math.max(1, ...stats.distribution.map((d) => d.count));
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Croissance" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. ALTAIR ne publie rien à votre place." />
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card><p className="text-xs text-muted">Note moyenne</p><p className="num text-xl font-semibold" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
+        <Card><p className="text-xs text-muted">90 derniers jours</p><p className="num text-xl font-semibold">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>
+          <p className={`text-xs ${trend === null ? "text-muted" : trend >= 0 ? "text-success" : "text-danger"}`}>{trend === null ? `${stats.count90} avis` : `${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}</p></Card>
+        <Card><p className="text-xs text-muted">Taux de réponse</p><p className="num text-xl font-semibold">{stats.responseRatePct === null ? "Donnée manquante" : `${stats.responseRatePct} %`}</p><p className="text-xs text-muted">{stats.unanswered} avis sans réponse</p></Card>
+        <Card><p className="text-xs text-muted">Avis négatifs en attente</p><p className={`num text-xl font-semibold ${stats.lateNegative ? "text-danger" : ""}`}>{stats.lateNegative}</p><p className="text-xs text-muted">1-2 ★ sans réponse depuis plus de 2 jours</p></Card>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+        <div className="min-w-0">
+          <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+            {REVIEW_FILTERS.map((f) => <Link key={f} href={link(f)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
+          </nav>
+          {rows.length === 0 ? (
+            <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
+              Ajoutez les avis reçus, ou importez-les en une fois depuis un fichier (date, note, auteur, texte). Les réponses se préparent ici puis se copient sur la plateforme.
+            </EmptyState>
+          ) : (
+            <Card className="p-0">
+              <ul className="divide-y divide-border">{rows.map((r) => (
+                <li key={r.id}><Link href={`/reputation/${r.id}`} className="block px-4 py-3 hover:bg-surface-2" data-review={r.author ?? ""}>
+                  <span className="flex flex-wrap items-center gap-2"><Stars n={r.rating} /><span className="text-sm font-medium">{r.author ?? "Anonyme"}</span>
+                    <span className="text-xs text-muted">{sourceLabel(r.source)} · {frDay(r.reviewedOn)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""}</span>
+                    <span className="ml-auto">{r.repliedAt ? <Badge tone="success">Répondu</Badge> : <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>}</span></span>
+                  {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
+                </Link></li>
+              ))}</ul>
+            </Card>
+          )}
+        </div>
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardTitle>Répartition</CardTitle>
+            <ul className="space-y-1.5">{[...stats.distribution].reverse().map((d) => (
+              <li key={d.stars} className="flex items-center gap-2 text-xs"><span className="w-8">{d.stars} ★</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-warning" style={{ width: `${(d.count / max) * 100}%` }} /></span>
+                <span className="num w-8 text-right">{d.count}</span></li>
+            ))}</ul>
+            {stats.bySource.length > 0 && <p className="mt-3 text-xs text-muted">{stats.bySource.map((b) => `${b.label} : ${fr1(b.average)} (${b.count})`).join(" · ")}</p>}
+          </Card>
+          {manage && est && (
+            <>
+              <Card>
+                <CardTitle>Ajouter un avis</CardTitle>
+                <ActionForm action={addReviewAction} reset submit="Ajouter" buttonClass={small}>
+                  {scope.establishments.length > 1 ? <div><Label htmlFor="rv-est">Établissement</Label><Select id="rv-est" name="establishmentId" defaultValue={est.id}>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div> : <input type="hidden" name="establishmentId" value={est.id} />}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><Label htmlFor="rv-src">Plateforme</Label><Select id="rv-src" name="source" defaultValue="google">{REVIEW_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
+                    <div><Label htmlFor="rv-rating" required>Note</Label><Select id="rv-rating" name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}</Select></div>
+                    <div><Label htmlFor="rv-date" required>Date</Label><Input id="rv-date" name="reviewedOn" type="date" required defaultValue={today} max={today} /></div>
+                    <div><Label htmlFor="rv-author">Auteur</Label><Input id="rv-author" name="author" /></div>
+                  </div>
+                  <div><Label htmlFor="rv-text">Texte de l&apos;avis</Label><textarea id="rv-text" name="text" className={area} /></div>
+                  <div><Label htmlFor="rv-url">Lien vers l&apos;avis</Label><Input id="rv-url" name="url" type="url" placeholder="https://…" /></div>
+                </ActionForm>
+              </Card>
+              <Card>
+                <CardTitle hint="Fichier CSV avec les colonnes date, note, auteur, texte (et plateforme si besoin).">Importer des avis</CardTitle>
+                <ActionForm action={importReviewsAction} reset submit="Importer" pending="Import…" buttonClass={small}>
+                  <input type="hidden" name="establishmentId" value={est.id} />
+                  <div><Label htmlFor="imp-src">Plateforme par défaut</Label><Select id="imp-src" name="source" defaultValue="google">{REVIEW_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
+                  <div><Label htmlFor="imp-file" required>Fichier</Label><input id="imp-file" name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" /></div>
+                  <p className="text-xs text-muted">Les avis déjà présents ne sont pas ajoutés deux fois.{scope.establishments.length > 1 ? ` Import dans : ${est.name}.` : ""}</p>
+                </ActionForm>
+              </Card>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

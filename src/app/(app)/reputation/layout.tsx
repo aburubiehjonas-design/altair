@@ -1,0 +1,16 @@
+import type { ReactNode } from "react";
+import { SubNav } from "@/components/shell/sub-nav";
+import { requirePage } from "@/lib/auth/session";
+
+export default async function ReputationLayout({ children }: { children: ReactNode }) {
+  await requirePage("reviews.view");
+  return (
+    <>
+      <SubNav label="Sections réputation" items={[
+        { href: "/reputation", label: "Avis", exact: true },
+        { href: "/reputation/lien", label: "Lien et QR code" },
+      ]} />
+      {children}
+    </>
+  );
+}

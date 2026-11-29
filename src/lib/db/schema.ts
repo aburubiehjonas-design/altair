@@ -2094,3 +2094,40 @@ export const automationSettings = pgTable("automation_settings", {
   pausedBy: uuid("paused_by").references(() => users.id),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
 });
+
+/* ───────── Réputation (avis clients) ───────── */
+
+/** Avis client saisi ou importé (Google, Tripadvisor…) ; ALTAIR ne publie rien sur les plateformes. */
+export const reviews = pgTable("reviews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  source: text("source").notNull(),
+  reviewedOn: date("reviewed_on", { mode: "string" }).notNull(),
+  rating: integer("rating").notNull(),
+  author: text("author"),
+  text: text("text"),
+  url: text("url"),
+  fingerprint: text("fingerprint").notNull(),
+  replyText: text("reply_text"),
+  repliedAt: timestamp("replied_at", { withTimezone: true }),
+  repliedBy: uuid("replied_by").references(() => users.id),
+  internalNote: text("internal_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("reviews_fingerprint_uq").on(t.establishmentId, t.fingerprint),
+  index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
+  check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
+  check("reviews_source_ck", sql`${t.source} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'direct', 'autre')`),
+]);
+
+/** Lien « laisser un avis » de l'établissement (QR code à poser en salle) et signature des réponses. */
+export const reputationSettings = pgTable("reputation_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  reviewUrl: text("review_url"),
+  signature: text("signature"),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

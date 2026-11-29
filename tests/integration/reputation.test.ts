@@ -1,0 +1,68 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { ReviewError, addReview, deleteReview, getReview, getSettings, importReviews, listReviews, saveNote, saveReply, saveSettings } from "@/lib/services/reputation";
+import { listAlerts } from "@/lib/services/alerts";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { db, pool, schema } from "@/lib/db/pool";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const TODAY = "2026-11-29";
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Avis");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Avis SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("réputation", () => {
+  it("saisie : note, date, doublon refusé, droits", async () => {
+    const r = await addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 2, author: "Marie Test", text: "Service lent" }, TODAY);
+    expect(r).toMatchObject({ rating: 2, repliedAt: null });
+    await expect(addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 2, author: "Marie Test", text: "Service lent" }, TODAY)).rejects.toThrow(/déjà/);
+    await expect(addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-12-25", rating: 5 }, TODAY)).rejects.toThrow(/futur/);
+    await expect(addReview(A.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 6 }, TODAY)).rejects.toThrow(/Note/);
+    await expect(addReview(as("viewer"), { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 5 }, TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(addReview(B.ctx, { establishmentId: est, source: "google", reviewedOn: "2026-11-25", rating: 5 }, TODAY)).rejects.toThrow(PermissionDeniedError);
+    await expect(getReview(B.ctx, r.id)).rejects.toThrow(ReviewError);
+    expect((await listReviews(as("viewer"), { selection: est }, TODAY)).rows).toHaveLength(1);
+  });
+
+  it("avis négatif en attente : alerte, brouillon, réponse enregistrée", async () => {
+    const alerts = await listAlerts(A.ctx, [est], TODAY);
+    const a = alerts.find((x) => x.kind === "avis");
+    expect(a).toMatchObject({ severity: "warning", title: "Avis 2 ★ sans réponse (Marie Test)" });
+    const id = a!.href.split("/").pop()!;
+    await saveSettings(A.ctx, est, { reviewUrl: "https://g.page/r/exemple/review", signature: "Paul, le patron" });
+    await expect(saveSettings(A.ctx, est, { reviewUrl: "http://pas-sur" })).rejects.toThrow(/https/);
+    const g = await getReview(A.ctx, id);
+    expect(g.draft).toMatch(/^Bonjour Marie,/);
+    expect(g.draft).toMatch(/Paul, le patron$/);
+    await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"));
+    await saveNote(A.ctx, id, "Rappelée, offert un dessert");
+    expect((await listAlerts(A.ctx, [est], TODAY)).some((x) => x.kind === "avis")).toBe(false);
+    const { stats } = await listReviews(A.ctx, { selection: est, filter: "a_repondre" }, TODAY);
+    expect(stats).toMatchObject({ count: 1, responseRatePct: 100, lateNegative: 0 });
+    expect((await getSettings(A.ctx, est)).reviewUrl).toBe("https://g.page/r/exemple/review");
+  });
+
+  it("import CSV : lignes valides ajoutées, doublons ignorés, erreurs détaillées ; suppression journalisée", async () => {
+    const csv = "date;note;auteur;texte\n2026-11-20;5;Jean;Parfait\n2026-11-21;4;Léa;Très bien\n2026-11-22;9;X;Y\n";
+    expect(await importReviews(A.ctx, est, csv, "tripadvisor", TODAY)).toMatchObject({ added: 2, duplicates: 0 });
+    const again = await importReviews(A.ctx, est, csv, "tripadvisor", TODAY);
+    expect(again).toMatchObject({ added: 0, duplicates: 2 });
+    expect(again.errors).toEqual([{ line: 4, message: "Note invalide (1 à 5)" }]);
+    const { rows, stats } = await listReviews(A.ctx, { selection: est }, TODAY);
+    expect(stats).toMatchObject({ count: 3, average: "3.7" });
+    await deleteReview(A.ctx, rows[0]!.id);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId));
+    expect(audit.map((x) => x.action)).toEqual(expect.arrayContaining(["review.create", "review.reply", "review.note", "review.import", "review.delete", "review.settings"]));
+  });
+});

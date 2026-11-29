@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.40.0",
+    date: "2026-11-29",
+    title: "Réputation",
+    highlights: [
+      { text: "Vos avis Google, Tripadvisor ou TheFork au même endroit : note moyenne, tendance sur 90 jours, répartition par étoiles.", href: "/reputation" },
+      { text: "Un avis négatif sans réponse remonte dans les alertes. ALTAIR prépare une réponse au prénom du client : relisez, copiez, publiez." },
+      { text: "Importez vos avis d'un coup depuis un fichier, ou ajoutez-les en quelques secondes." },
+      { text: "Imprimez le QR code « Laissez-nous un avis » pour la salle ou l'addition.", href: "/reputation/lien" },
+    ],
+  },
+  {
     version: "0.39.0",
     date: "2026-11-29",
     title: "Feuille de route et Testeurs ALTAIR",

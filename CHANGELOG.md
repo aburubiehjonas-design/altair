@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.40.0] — 29/11/2026 — Réputation
+### Ajouté
+- **Avis clients** (`/reputation`, permissions `reviews.view` : direction, gérant, comptable, lecture seule ; `reviews.manage` : direction, gérant) : Google, Tripadvisor, TheFork, Facebook, en direct, autre ; saisie en quelques secondes ou import CSV (date, note, auteur, texte, plateforme), doublons ignorés, erreurs ligne par ligne.
+- **Indicateurs** : note moyenne exacte (décimal), moyenne des 90 derniers jours et évolution, répartition par étoiles, moyenne par plateforme, taux de réponse, avis négatifs sans réponse depuis plus de 2 jours (aussi dans les alertes et comme déclencheur d'automatisation).
+- **Réponse** : brouillon préparé selon la note, au prénom de l'auteur et signé, à relire, copier puis publier soi-même ; enregistrée avec sa date ; note interne (cause, geste commercial).
+- **Lien et QR code** « laisser un avis » (`/reputation/lien`) à imprimer pour la salle.
+- ALTAIR ne lit ni ne publie rien sur Google : l'accès à l'API Business Profile doit être accordé par Google (registre des intégrations mis à jour).
+- Migration `0037_reputation` : tables `reviews` (unicité par empreinte) et `reputation_settings`. Démo : cinq avis fictifs.
+### Tests
+- Règles (moyennes, réponses, retard, brouillon, import) ; intégration (saisie, doublon, droits, cloisonnement, alerte, réponse, import, journal) ; e2e sur téléphone.
+
 ## [0.39.0] — 29/11/2026 — Feuille de route et Testeurs ALTAIR (boîte à idées, lot 2)
 ### Ajouté
 - **Feuille de route** (`/idees/feuille-de-route`, droit `feedback.use`) : colonnes Prévu, En cours, Livré récemment (90 jours, avec la version), triées par soutien ; vote possible sur ce qui n'est pas livré ; jamais les problèmes signalés. Interne à l'organisation (pas de page publique : ALTAIR reste sans inscription publique).
