@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.105.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
+### Ajouté
+- **Menus prédéfinis** (`/commercial/menus`, aussi accessibles depuis Menus › « Mes menus et événements ») en trois catégories : **Mes menus** (formules de la carte), **Menus de groupe**, **Menus d'événement** (Noël, Nouvel An, Saint-Valentin, Pâques, fêtes des mères et des pères, Beaujolais, autre). Lignes TTC par personne (menu, forfait boissons, accord vins, TVA par ligne), convives minimum et maximum, composition visible des clients, dates de début et de fin (obligatoires pour un menu d'événement, **proposées automatiquement** pour les occasions à date fixe), état calculé à la date : toute l'année, à venir, en cours, terminé, désactivé.
+- **Coût matière estimé** par menu depuis les fiches techniques liées (une portion par personne) et food cost rapporté au HT des lignes repas, pour qui voit les fiches ; « Donnée manquante » si une fiche n'a pas de coût.
+- **Demande de groupe** : carte « Menus proposés » choisis tout seuls selon la date, le nombre de personnes et le budget annoncé (événement du jour d'abord, puis dans le budget, puis prix le plus proche), avec total et raisons ; bouton « Retenir » (noté dans l'historique) et « Devis avec ce menu ».
+- **Devis pré-rempli** : `/devis/nouveau?lead=…&menu=…` reprend les lignes du menu, quantité = personnes de la demande ; « Créer le devis » reprend le menu retenu.
+- **Formulaire public de demande de groupe** : les menus de groupe et d'événement en cours ou à venir y sont présentés ; le client peut en choisir un (contrôlé : actif, servi à la date demandée, dans la fourchette de convives). La demande arrive avec le menu retenu et la relance « Envoyer le devis du menu choisi ».
+### Technique
+- Migration 0080 (`set_menus`, `leads.set_menu_id`). Règles pures `src/lib/set-menus/rules.ts` (montants en `Money`), service `set-menus.ts` (droits `quotes.view` / `quotes.manage`, audit `set_menu.*` et `lead.set_menu`). ADR-115, K-180.
+### Tests
+- `set-menu-rules.test.ts` (unitaires : dates d'occasion, disponibilité, correspondance, lignes de devis), `set-menus.test.ts` (intégration : droits, validation, isolement, coût matière, menus proposés, menu retenu, formulaire public), scénario e2e « menus prédéfinis ».
+
 ## [0.104.0] — 30/11/2026 — Référencement
 ### Ajouté
 - **Module Référencement** (`/referencement`, §10 « Référencement local et SEO ») : fiche par établissement (description, cuisines, gamme de prix, téléphone, e-mail, site, carte, réseaux, mots-clés) ; nom et adresse repris de l'établissement, **horaires déduits des services de réservation actifs**, lien de réservation en ligne ajouté s'il est actif.

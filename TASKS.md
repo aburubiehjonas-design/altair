@@ -331,7 +331,8 @@
 - [x] v0.102 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
 - [x] v0.103 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
 - [x] v0.104 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
-- [ ] Menus prédéfinis et menus d'événement reliés aux demandes de groupe
+- [x] v0.105 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
+- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-180)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)

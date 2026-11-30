@@ -1850,6 +1850,40 @@ await step("référencement : fiche reprise des données, balisage schema.org, a
   await shot(p, "44-referencement");
 });
 
+await step("menus prédéfinis : menu de groupe créé, proposé sur la demande, retenu puis repris dans le devis", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/commercial/nouveau");
+  const est = (await p.locator("#l-est").count()) ? await p.inputValue("#l-est") : null;
+  await p.goto(BASE + "/commercial/menus/nouveau" + (est ? `?e=${est}` : ""));
+  await p.fill("#m-name", "Menu groupe E2E");
+  await p.fill("#ml-0-price", "38,00");
+  await p.fill("#m-min", "10");
+  await p.locator("[data-menu-per-person]").getByText("38,00").waitFor();
+  await p.getByRole("button", { name: "Créer le menu" }).click();
+  await p.waitForURL(/\/commercial\/menus$/);
+  await p.locator('[data-menu-category="groupe"]').getByText("Menu groupe E2E").waitFor();
+  await p.goto(BASE + "/commercial/nouveau");
+  if (est) await p.selectOption("#l-est", est);
+  await p.fill("#l-title", "Groupe menus E2E");
+  await p.fill("#l-guests", "20");
+  await p.fill("#l-contact", "Contact Menus E2E");
+  await p.fill("#l-email", "menus.e2e@example.com");
+  await p.getByRole("button", { name: "Enregistrer la demande" }).click();
+  await p.waitForURL(/\/commercial\/[0-9a-f-]{36}$/);
+  const card = p.locator("[data-lead-menus]");
+  const row = card.locator("li").filter({ hasText: "Menu groupe E2E" });
+  await row.getByText(/760,00/).waitFor();
+  await row.getByRole("button", { name: "Retenir" }).click();
+  // Le menu passe dans l'encadré « retenu » (la ligne proposée disparaît avec son message).
+  await p.locator("[data-lead-chosen-menu]").getByText("Menu retenu : Menu groupe E2E").waitFor();
+  await shot(p, "45b-menus-proposes");
+  await p.getByRole("link", { name: "Créer le devis" }).click();
+  await p.waitForURL(/\/devis\/nouveau/);
+  assert.match(await p.inputValue("#l-0-label"), /^Menu groupe E2E : /);
+  assert.equal(await p.inputValue("#l-0-qty"), "20");
+  assert.equal(await p.inputValue("#l-0-price"), "38,00");
+});
+
 await step("assistant IA : désactivé sans clé, jamais relié en démonstration ; recommandations sans clé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");

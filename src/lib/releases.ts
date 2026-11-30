@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.105.0",
+    date: "2026-11-30",
+    title: "Menus prédéfinis et menus d'événement",
+    highlights: [
+      { text: "Créez vos menus une fois pour toutes dans Commercial › Menus prédéfinis : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin, Nouvel An…), avec prix par personne, nombre de convives et dates. Les dates des grandes occasions sont proposées toutes seules.", href: "/commercial/menus" },
+      { text: "Sur chaque demande de groupe, ALTAIR propose les menus qui correspondent à la date, au nombre de personnes et au budget. Un clic pour retenir un menu, un clic pour le devis déjà rempli." },
+      { text: "Vos clients voient vos menus de groupe et d'événement sur le formulaire de demande en ligne et peuvent en choisir un : la demande arrive avec le menu retenu." },
+    ],
+  },
+  {
     version: "0.104.0",
     date: "2026-11-30",
     title: "Référencement",

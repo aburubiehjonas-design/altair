@@ -2449,6 +2449,8 @@ export const leads = pgTable("leads", {
   nextAction: text("next_action"),
   ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Menu prédéfini choisi par le client (formulaire en ligne) ou retenu par l'équipe. */
+  setMenuId: uuid("set_menu_id").references((): AnyPgColumn => setMenus.id, { onDelete: "set null" }),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -3281,4 +3283,34 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/**
+ * Menus prédéfinis (v0.105) : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin…)
+ * avec leurs dates. Lignes par personne (prix TTC et taux de TVA), reprises telles quelles dans un devis.
+ */
+export const setMenus = pgTable("set_menus", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  occasion: text("occasion"),
+  description: text("description"),
+  lines: jsonb("lines").$type<{ label: string; description: string | null; unitPriceTtc: string; vatRate: string }[]>().notNull(),
+  minGuests: integer("min_guests"),
+  maxGuests: integer("max_guests"),
+  availableFrom: date("available_from", { mode: "string" }),
+  availableTo: date("available_to", { mode: "string" }),
+  /** Fiches techniques du menu (une portion par personne) : coût matière estimé. */
+  recipeIds: uuid("recipe_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("set_menus_est_idx").on(t.organizationId, t.establishmentId, t.category),
+  check("set_menus_category_ck", sql`${t.category} IN ('carte', 'groupe', 'evenement')`),
+  check("set_menus_guests_ck", sql`(${t.minGuests} IS NULL OR ${t.minGuests} > 0) AND (${t.maxGuests} IS NULL OR ${t.maxGuests} > 0) AND (${t.minGuests} IS NULL OR ${t.maxGuests} IS NULL OR ${t.minGuests} <= ${t.maxGuests})`),
+  check("set_menus_dates_ck", sql`${t.availableFrom} IS NULL OR ${t.availableTo} IS NULL OR ${t.availableFrom} <= ${t.availableTo}`),
 ]);
