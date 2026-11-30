@@ -17,6 +17,7 @@ import { periodLabel } from "@/lib/reports/period";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
 import { managementReport, ReportError } from "./reports";
 import { listAlerts } from "./alerts";
+import { alertsForAssistant } from "./compliance";
 import { dayAgenda } from "./reservations";
 import { listQuotes } from "./quotes";
 import { stockLevels, type StockRow } from "./products";
@@ -183,7 +184,8 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
       }
       case "alertes": {
         const ids = await resolveEstablishmentScope(ctx, sel, dbx);
-        const a = await listAlerts(ctx, ids, today, dbx);
+        // ADR-095 : les alertes RH de conformité (titres de travail, visites médicales, DPAE) ne sont jamais envoyées au service d'IA.
+        const a = alertsForAssistant(await listAlerts(ctx, ids, today, dbx));
         return ok({ nombre: a.length, alertes: a.slice(0, 40).map((x) => ({ gravite: x.severity === "danger" ? "urgent" : "à surveiller", titre: x.title, detail: x.detail, date: x.date })) });
       }
       case "reservations_du_jour": {

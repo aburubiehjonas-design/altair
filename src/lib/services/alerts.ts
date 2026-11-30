@@ -27,11 +27,12 @@ import { lateNegativeReviews } from "./reputation";
 import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { RESPONSE_DAYS } from "@/lib/feedback/rules";
 import { belowSmicEmployees } from "./team";
+import { hrComplianceAlerts } from "./compliance";
 import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale" | "surstock";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -185,6 +186,9 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
     for (const x of await belowSmicEmployees(ctx, establishmentIds, today, dbx))
       out.push({ kind: "equipe", severity: "danger", title: `${x.name} : taux horaire sous le SMIC`, detail: `${x.rate.replace(".", ",")} € brut de l'heure pour un SMIC à ${x.smic.replace(".", ",")} € : à vérifier avec l'expert-comptable.`, href: `/equipe/${x.id}?onglet=contrats`, date: null });
   }
+  // Conformité RH (ADR-095) : dates saisies dans les fiches (fin de validité du titre de travail, prochaine visite médicale) et DPAE
+  // enregistrée ou non. Réservé à team.sensitive ; jamais transmis à l'assistant IA ; aucun délai légal affiché sans validation.
+  if (can("team.view") && can("team.sensitive")) out.push(...await hrComplianceAlerts(ctx, establishmentIds, today, dbx));
   // Masse salariale / CA (FIN-PAYROLL-004) : mois en cours jusqu'à aujourd'hui, par établissement, seuil paramétré ou objectif du budget.
   if (can("finance.view")) {
     const thresholds = await laborAlertThresholds(ctx, establishmentIds, today, dbx);

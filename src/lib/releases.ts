@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.86.0",
+    date: "2026-11-30",
+    title: "Conformité : un point de départ honnête",
+    highlights: [
+      { text: "Nouvelle page Conformité : les obligations de votre établissement, chacune « non vérifiable » tant que vous n'avez pas déposé le justificatif. Rien n'est présenté comme obligatoire sans validation par un professionnel.", href: "/conformite" },
+      { text: "Suivi des titres de travail, des visites médicales et des DPAE à partir des dates que vous saisissez, avec une alerte quand une date est dépassée.", href: "/conformite/rh" },
+    ],
+    fixes: ["Les titres de travail et les visites médicales ne sont plus visibles des responsables et chefs : seuls la direction et le comptable les voient."],
+  },
+  {
     version: "0.85.0",
     date: "2026-11-29",
     title: "Des achats plus rentables",

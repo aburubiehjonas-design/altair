@@ -21,6 +21,8 @@ import { cn } from "@/components/ui/cn";
 import { EmployeeForm } from "../employee-form";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
 import { AddContractForm, ArchiveEmployeeForm, EndContractForm } from "../contract-forms";
+import { recordDpaeAction } from "../actions";
+import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -109,7 +111,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Naissance">{e.birthDate ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}` : null}</Row>
               <Row label="Nationalité">{e.nationality}</Row>
               <Row label="Situation familiale">{e.familySituation}</Row>
-              {(e.workPermitType || e.workPermitExpiry) && <Row label="Titre de séjour">{[e.workPermitType, e.workPermitNumber, e.workPermitExpiry ? `valable jusqu'au ${day(e.workPermitExpiry)}` : null].filter(Boolean).join(" · ")}</Row>}
+              {data.canSeeSensitive && (e.workPermitType || e.workPermitExpiry) && <Row label="Titre de séjour">{[e.workPermitType, e.workPermitNumber, e.workPermitExpiry ? `valable jusqu'au ${day(e.workPermitExpiry)}` : null].filter(Boolean).join(" · ")}</Row>}
             </dl>
           </Card>
           <Card>
@@ -137,7 +139,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <dl>
               <Row label="Handicap (RQTH)">{e.disability ? "Oui" : "Non"}</Row>
               <Row label="Suivi médical">{e.reinforcedMedical ? "Renforcé" : "Simple"}</Row>
-              <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>
+              {data.canSeeSensitive && <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>}
+              {data.canSeeSensitive && <Row label="Prochaine visite (date saisie)">{e.medicalVisitNextDue ? day(e.medicalVisitNextDue) : null}</Row>}
               <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{e.emergencyPhone}</a></>}</> : null}</Row>
             </dl>
           </Card>
@@ -302,6 +305,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                 {chains.map(({ root, versions }) => (
                   <div key={root.id} className="overflow-x-auto">
                     <h3 className="mb-1 text-sm font-semibold">{contractKindLabel(root.kind)} du {day(root.startDate)}</h3>
+                    <DpaeBlock contract={root} canManage={canManage} today={today} />
                     <table className={tableClass}>
                       <thead><tr><th>Version</th><th>Période</th><th>Poste</th><th>Classification</th><th className="text-right">Durée</th><th className="text-right">Rémunération brute</th></tr></thead>
                       <tbody>
@@ -349,3 +353,37 @@ export default async function EmployeePage({ params, searchParams }: { params: P
     </>
   );
 }
+
+/** DPAE du contrat initial (ADR-094) : constat sur ce qui est enregistré dans ALTAIR, sans délai légal. */
+function DpaeBlock({ contract, canManage, today }: { contract: { id: string; startDate: string; dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null }; canManage: boolean; today: string }) {
+  const st = dpaeState(contract, today);
+  return (
+    <div className="mb-2 rounded-lg border border-border px-3 py-2 text-xs" data-dpae={st}>
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">DPAE</span>
+        <Badge tone={st === "enregistree" ? "success" : st === "non_concernee_declaree" ? "info" : st === "non_enregistree_contrat_commence" ? "warning" : "neutral"}>{DPAE_STATE_LABEL[st]}</Badge>
+        {contract.dpaeDeclaredOn && <span className="text-muted">le {day(contract.dpaeDeclaredOn)}</span>}
+        {contract.dpaeReference && <span className="text-muted">· n° {contract.dpaeReference}</span>}
+        {contract.dpaeNote && <span className="text-muted">· {contract.dpaeNote}</span>}
+      </p>
+      {canManage && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-accent">Enregistrer ou corriger</summary>
+          <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-medium text-white">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div><Label htmlFor={`dpae-s-${contract.id}`}>État</Label>
+                <Select id={`dpae-s-${contract.id}`} name="status" defaultValue={contract.dpaeStatus ?? ""}>
+                  <option value="">Non renseignée</option><option value="enregistree">DPAE enregistrée</option><option value="non_concernee_declaree">Non concerné (déclaration de l&apos;établissement)</option>
+                </Select></div>
+              <div><Label htmlFor={`dpae-d-${contract.id}`}>Date de la DPAE</Label><Input id={`dpae-d-${contract.id}`} name="declaredOn" type="date" max={today} defaultValue={contract.dpaeDeclaredOn ?? ""} /></div>
+              <div><Label htmlFor={`dpae-r-${contract.id}`}>N° d&apos;accusé (facultatif)</Label><Input id={`dpae-r-${contract.id}`} name="reference" maxLength={40} defaultValue={contract.dpaeReference ?? ""} /></div>
+              <div><Label htmlFor={`dpae-n-${contract.id}`}>Motif ou note</Label><Input id={`dpae-n-${contract.id}`} name="note" maxLength={300} defaultValue={contract.dpaeNote ?? ""} placeholder="Obligatoire pour « non concerné »" /></div>
+            </div>
+            <p className="text-[11px] text-muted">ALTAIR ne transmet aucune déclaration et n&apos;indique aucun délai : il garde la trace de ce que vous avez fait. Chaque correction est inscrite au journal.</p>
+          </ActionForm>
+        </details>
+      )}
+    </div>
+  );
+}
+

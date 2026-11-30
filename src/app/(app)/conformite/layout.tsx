@@ -1,0 +1,19 @@
+import type { ReactNode } from "react";
+import { SubNav } from "@/components/shell/sub-nav";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+
+export default async function ConformiteLayout({ children }: { children: ReactNode }) {
+  const s = await requirePage("compliance.view");
+  return (
+    <>
+      <SubNav label="Sections conformité" items={[
+        { href: "/conformite", label: "Obligations", exact: true },
+        { href: "/conformite/profil", label: "Profil réglementaire" },
+        // Données RH de conformité : team.sensitive seulement (ADR-095).
+        ...(hasPermission(s.ctx.role, "team.view") && hasPermission(s.ctx.role, "team.sensitive") ? [{ href: "/conformite/rh", label: "Suivi RH" }] : []),
+      ]} />
+      {children}
+    </>
+  );
+}

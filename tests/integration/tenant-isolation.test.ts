@@ -17,6 +17,9 @@ import { createProduct } from "@/lib/services/products";
 import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchase-settings";
 import { archiveOffer, listOffers, offerComparison, saveOffer } from "@/lib/services/supplier-offers";
 import { cancelTransfer, createTransfer, getTransfer, listTransfers } from "@/lib/services/stock-transfers";
+import { addDocument } from "@/lib/services/business-docs";
+import { complianceOverview, getRegulatoryProfile, hrComplianceAlerts, hrComplianceRows, saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance";
+import { recordDpae } from "@/lib/services/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. A : organisation malveillante ; B : vrai restaurant.
@@ -178,5 +181,35 @@ describe("achats rentables (v0.85) : seuils, offres et transferts d'une autre or
     for (const t of [schema.purchaseControlSettings, schema.supplierOffers, schema.stockTransfers, schema.stockTransferLines]) {
       expect(await db.select().from(t).where(eq(t.organizationId, A.org.id))).toHaveLength(0);
     }
+  });
+});
+
+describe("conformité (v0.86)", () => {
+  it("A ne lit ni ne modifie le profil, le suivi des obligations, les données RH ni la DPAE de B", async () => {
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    await saveRegulatoryProfile(B.ctx, estB, { terrace: "oui", headcountDeclared: "6" });
+    const docB = await addDocument(B.ctx, { establishmentId: estB, category: "controle", title: "Rapport B (fictif)" }, null);
+    await setComplianceItem(B.ctx, { establishmentId: estB, obligationCode: "SEC-VERIFICATIONS", status: "verifie", documentId: docB });
+    const empB = (await createEmployee(B.ctx, { establishmentId: estB, team: "Salle", firstName: "Zoé", birthName: "Fictive", workPermitType: "Titre (fictif)", workPermitExpiry: "2026-01-01",
+      contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "13" } })).id;
+    const contractB = (await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, empB)))[0]!.id;
+
+    await expect(getRegulatoryProfile(A.ctx, estB)).rejects.toThrow(PermissionDeniedError);
+    await expect(saveRegulatoryProfile(A.ctx, estB, { terrace: "non" })).rejects.toThrow(PermissionDeniedError);
+    await expect(complianceOverview(A.ctx, [estB], today)).rejects.toThrow(PermissionDeniedError);
+    await expect(setComplianceItem(A.ctx, { establishmentId: estB, obligationCode: "SEC-VERIFICATIONS", status: "non_verifiable" })).rejects.toThrow(PermissionDeniedError);
+    // Justificatif de B rattaché à un établissement de A : refusé.
+    await expect(setComplianceItem(A.ctx, { establishmentId: estA, obligationCode: "SEC-VERIFICATIONS", status: "verifie", documentId: docB })).rejects.toThrow(/introuvable/);
+    await expect(hrComplianceRows(A.ctx, [estB], today)).rejects.toThrow(PermissionDeniedError);
+    await expect(hrComplianceAlerts(A.ctx, [estB], today)).rejects.toThrow(PermissionDeniedError);
+    expect((await hrComplianceRows(A.ctx, [estA], today)).rows.map((r) => r.employee.id)).not.toContain(empB);
+    await expect(recordDpae(A.ctx, contractB, { status: "enregistree", declaredOn: "2026-01-05" })).rejects.toThrow(/introuvable/);
+
+    // Rien n'a bougé chez B.
+    expect((await getRegulatoryProfile(B.ctx, estB)).profile).toMatchObject({ terrace: true, headcountDeclared: 6 });
+    const [o] = await complianceOverview(B.ctx, [estB], today);
+    expect(o!.pending.find((r) => r.obligation.code === "SEC-VERIFICATIONS")!.state).toBe("verifie");
+    expect((await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractB)))[0]!.dpaeStatus).toBeNull();
+    for (const t of [schema.establishmentRegulatoryProfiles, schema.complianceItems]) expect(await db.select().from(t).where(eq(t.organizationId, A.org.id))).toHaveLength(0);
   });
 });

@@ -7,7 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "nationality" | "familySituation"
   | "workPermitType" | "workPermitNumber" | "workPermitExpiry" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "emergencyContact" | "emergencyPhone"
-  | "bic" | "accountHolder" | "medicalVisitDate" | "notes", string | null>> & { disability?: boolean; reinforcedMedical?: boolean };
+  | "bic" | "accountHolder" | "medicalVisitDate" | "medicalVisitNextDue" | "notes", string | null>> & { disability?: boolean; reinforcedMedical?: boolean };
 
 const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorcé(e)", "Veuf / veuve"];
 
@@ -71,9 +71,13 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
           <Label htmlFor="e-familySituation">Situation familiale</Label>
           <Select id="e-familySituation" name="familySituation" defaultValue={v("familySituation")}><option value="">Non renseignée</option>{FAMILY.map((x) => <option key={x}>{x}</option>)}</Select>
         </div>
-        {field("workPermitType", "Titre de séjour / autorisation de travail", { placeholder: "Si salarié hors UE" })}
-        {field("workPermitNumber", "N° du titre")}
-        {field("workPermitExpiry", "Fin de validité du titre", { type: "date" })}
+        {canSensitive ? (
+          <>
+            {field("workPermitType", "Titre de séjour / autorisation de travail", { placeholder: "Si salarié hors UE" })}
+            {field("workPermitNumber", "N° du titre")}
+            {field("workPermitExpiry", "Fin de validité du titre", { type: "date" })}
+          </>
+        ) : <p className="text-xs text-muted sm:col-span-2">Titre de séjour : réservé aux rôles direction et comptable.</p>}
       </Section>
       <Section title="Coordonnées">
         {field("email", "E-mail", { type: "email", autoComplete: "off" })}
@@ -103,8 +107,12 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
       <Section title="Santé et urgence">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="disability" defaultChecked={employee?.disability} /> Travailleur handicapé (RQTH)</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reinforcedMedical" defaultChecked={employee?.reinforcedMedical} /> Suivi médical renforcé</label>
-        {field("medicalVisitDate", "Dernière visite médicale", { type: "date" })}
-        <div />
+        {canSensitive ? (
+          <>
+            {field("medicalVisitDate", "Dernière visite médicale", { type: "date" })}
+            {field("medicalVisitNextDue", "Prochaine visite médicale prévue (date saisie)", { type: "date" })}
+          </>
+        ) : <p className="text-xs text-muted sm:col-span-2">Dates de visite médicale : réservées aux rôles direction et comptable.</p>}
         {field("emergencyContact", "Contact d'urgence (nom, lien)")}
         {field("emergencyPhone", "Téléphone du contact d'urgence", { type: "tel" })}
       </Section>

@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.86.0] — 30/11/2026 — Socle de conformité
+### Ajouté
+- **Catalogue d'obligations** (`regulatory_obligations`, `COMPLIANCE_REGISTER.md`) : 32 obligations, toutes « non validée » et inactives. 8 citent la source déjà documentée dans le dépôt, 24 sont « source à documenter ». Aucun délai, seuil ou sanction n'est inscrit. La base refuse d'activer une obligation sans validation professionnelle, source officielle et date de vérification.
+- **Page Conformité** (`/conformite`) : statut par établissement « non vérifiable » par défaut ; « vérifié » seulement avec un justificatif du module Documents ; « non applicable » déclaré avec motif. Profil réglementaire de l'établissement (`/conformite/profil`), champs facultatifs.
+- **Suivi RH** (`/conformite/rh`, alertes « Conformité RH ») : titres de travail, visites médicales et DPAE d'après les dates saisies, formulation neutre (« date saisie dépassée »). Réservé aux rôles qui ont le droit sensible de l'équipe.
+- DPAE sur la fiche du salarié (contrat initial), modifications tracées.
+### Sécurité
+- Titres de travail et visites médicales ne sont plus visibles des rôles sans droit sensible (fiche, liste, registre du personnel). Ces rôles ne peuvent plus les effacer en enregistrant la fiche (K-125).
+### Technique
+- Migration 0067. Droits `compliance.view` / `compliance.manage`. ADR-092 à ADR-095, K-125 à K-130.
+### Tests
+- Tests unitaires (`compliance-rules`) et d'intégration (`compliance`, isolation, suppression d'établissement, permissions).
+
 ## [0.85.0] — 29/11/2026 — Achats rentables
 ### Ajouté
 - **Seuil de hausse de prix unique et réglable** (`/achats/reglages`, FIN-PURCH-004) : établissement, sinon organisation, sinon valeur du cahier des charges (plus de 5 % sur 90 jours). Il remplace les anciens seuils fixes (20 % sur 60 jours) des prix, des alertes et de l'import de mercuriale.

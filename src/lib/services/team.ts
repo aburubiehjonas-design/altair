@@ -15,6 +15,18 @@ import { requireEstablishment } from "./scope";
 import { offboardEmployee, type ExitOutcome } from "./employee-exit";
 
 export class TeamError extends Error {}
+const NEXT_DUE_REFUSED = "Votre rôle ne permet pas de saisir la date de prochaine visite médicale.";
+const HR_SENSITIVE_REFUSED = "Votre rôle ne permet pas de saisir le titre de séjour ou la visite médicale.";
+/**
+ * ADR-095 : titre de séjour (type, n°, fin de validité) et visites médicales (dernière, prochaine) ne sont rendus qu'aux rôles
+ * qui ont team.sensitive ; les autres reçoivent null. En écriture, ces champs sont ignorés (valeurs conservées) pour ces rôles.
+ */
+const HR_SENSITIVE_FIELDS = ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate", "medicalVisitNextDue"] as const;
+type HrSensitive = Record<(typeof HR_SENSITIVE_FIELDS)[number], string | null>;
+const hideHrSensitive = <T extends HrSensitive>(ctx: AccessContext, e: T): T =>
+  hasPermission(ctx.role, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])) };
+const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
+  Object.fromEntries(Object.entries(fields).filter(([k]) => !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k))) as Omit<T, (typeof HR_SENSITIVE_FIELDS)[number]>;
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -56,6 +68,8 @@ export const employeeSchema = z.object({
   /** Non transmis = inchangé ; chaîne vide = effacé. */
   socialSecurity: z.string().optional(),
   iban: z.string().optional(),
+  /** Prochaine visite médicale (date saisie, ADR-095) : non transmis = inchangé ; chaîne vide = effacé ; réservé à team.sensitive. */
+  medicalVisitNextDue: z.string().optional().refine((v) => v === undefined || v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de prochaine visite invalide"),
 });
 export type EmployeeInput = z.input<typeof employeeSchema>;
 
@@ -110,14 +124,16 @@ export async function createEmployee(ctx: AccessContext, input: EmployeeInput & 
   const contract = input.contract ? contractSchema.parse(input.contract) : null;
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if ((data.socialSecurity || data.iban) && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
+  if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
+  if (!hasPermission(ctx.role, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
-  const { socialSecurity: _s, iban: _i, ...fields } = data;
+  const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...fields } = data;
   return dbx.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + ctx.organizationId}))`);
     const [m] = await tx.select({ n: max(schema.employees.registryNumber) }).from(schema.employees).where(eq(schema.employees.organizationId, ctx.organizationId));
     const [row] = await tx.insert(schema.employees).values({
       ...fields, lastName: fields.lastName ?? fields.birthName, organizationId: ctx.organizationId, registryNumber: (m?.n ?? 0) + 1,
-      socialSecurityEnc: nir ?? null, ibanEnc: iban ?? null,
+      socialSecurityEnc: nir ?? null, ibanEnc: iban ?? null, medicalVisitNextDue: nextDue || null,
     }).returning();
     if (contract) await tx.insert(schema.employeeContracts).values({ ...contract, organizationId: ctx.organizationId, employeeId: row!.id, createdBy: ctx.userId });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.create", entityType: "employee", entityId: row!.id,
@@ -134,12 +150,16 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const sensitive = hasPermission(ctx.role, "team.sensitive");
   if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined)) throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
+  if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
-  const { socialSecurity: _s, iban: _i, ...fields } = data;
+  const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...all } = data;
+  // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
+  const fields = sensitive ? all : withoutHrSensitive(all);
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.employees).set({
       ...fields, lastName: fields.lastName ?? fields.birthName, updatedAt: new Date(),
       ...(nir !== undefined ? { socialSecurityEnc: nir } : {}), ...(iban !== undefined ? { ibanEnc: iban } : {}),
+      ...(nextDue !== undefined ? { medicalVisitNextDue: nextDue || null } : {}),
     }).where(eq(schema.employees.id, id)).returning();
     const redact = (r: typeof before) => ({ ...r, socialSecurityEnc: r.socialSecurityEnc ? "[chiffré]" : null, ibanEnc: r.ibanEnc ? "[chiffré]" : null });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.update", entityType: "employee", entityId: id, before: redact(before), after: redact(row!) });
@@ -172,6 +192,44 @@ export async function addContract(ctx: AccessContext, employeeId: string, input:
     }
     const [row] = await tx.insert(schema.employeeContracts).values({ ...data, amendsId: amended?.id ?? null, organizationId: ctx.organizationId, employeeId, createdBy: ctx.userId }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: amended ? "contract.amend" : "contract.create", entityType: "employee_contract", entityId: row!.id, before: amended ?? null, after: row });
+    return row!;
+  });
+}
+
+export const DPAE_STATUSES = ["enregistree", "non_concernee_declaree"] as const;
+export type DpaeInput = { status: string | null; declaredOn?: string | null; reference?: string | null; note?: string | null };
+
+/**
+ * DPAE enregistrée dans ALTAIR (ADR-094) : sur le contrat initial seulement. ALTAIR ne déclare rien et n'indique aucun délai :
+ * il garde la date et le n° d'accusé saisis par le restaurateur, ou sa déclaration « non concerné » avec un motif.
+ * Statut vide : la saisie est effacée (correction tracée au journal d'audit, avant / après).
+ */
+export async function recordDpae(ctx: AccessContext, contractId: string, input: DpaeInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(contractId)) throw new TeamError("Contrat introuvable.");
+  const [c] = await dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId)));
+  const emp = c ? await loadEmployee(ctx, c.employeeId, dbx) : null;
+  if (!c || !emp) throw new TeamError("Contrat introuvable.");
+  if (c.amendsId) throw new TeamError("La DPAE se rattache au contrat initial, pas à un avenant.");
+  const status = input.status?.trim() || null;
+  const clean = (v: string | null | undefined, max: number) => (v?.trim() ? v.trim().slice(0, max) : null);
+  let values: { dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null };
+  if (status === null) values = { dpaeStatus: null, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: null };
+  else if (status === "enregistree") {
+    const declaredOn = input.declaredOn?.trim() || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(declaredOn)) throw new TeamError("Indiquez la date de la DPAE (AAAA-MM-JJ).");
+    if (declaredOn > today()) throw new TeamError("La date de la DPAE ne peut pas être dans le futur.");
+    values = { dpaeStatus: status, dpaeDeclaredOn: declaredOn, dpaeReference: clean(input.reference, 40), dpaeNote: clean(input.note, 300) };
+  } else if (status === "non_concernee_declaree") {
+    const note = clean(input.note, 300);
+    if (!note) throw new TeamError("Indiquez le motif : « non concerné » est une déclaration de l'établissement.");
+    values = { dpaeStatus: status, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: note };
+  } else throw new TeamError("Statut de DPAE invalide.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(schema.employeeContracts).set({ ...values, updatedAt: new Date() })
+      .where(and(eq(schema.employeeContracts.id, contractId), eq(schema.employeeContracts.organizationId, ctx.organizationId))).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.dpae", entityType: "employee_contract", entityId: contractId,
+      before: { dpaeStatus: c.dpaeStatus, dpaeDeclaredOn: c.dpaeDeclaredOn, dpaeReference: c.dpaeReference, dpaeNote: c.dpaeNote }, after: values });
     return row!;
   });
 }
@@ -244,7 +302,7 @@ export async function listEmployees(ctx: AccessContext, establishmentIds: string
     const current = own.find((c) => isActiveOn(c, t)) ?? own.find((c) => c.startDate > t) ?? own[0] ?? null;
     // Date d'embauche : début du contrat initial dont la version affichée est un avenant.
     const hiredOn = current ? contractChains(own).find((ch) => ch.versions.some((v) => v.id === current.id))?.root.startDate ?? current.startDate : null;
-    return { employee: r.e, establishmentName: r.establishmentName, contract: current, hiredOn, contractCount: own.length };
+    return { employee: hideHrSensitive(ctx, r.e), establishmentName: r.establishmentName, contract: current, hiredOn, contractCount: own.length };
   }).filter((r) => (!f.kind || r.contract?.kind === f.kind)
     && (!q || `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`.toLowerCase().includes(q)));
 }
@@ -265,7 +323,7 @@ export async function getEmployee(ctx: AccessContext, id: string, opts: { reveal
   const t = today();
   const { socialSecurityEnc: _n, ibanEnc: _i, ...rest } = e;
   return {
-    employee: rest, establishmentName: est?.name ?? "", contracts, current: contracts.find((c) => isActiveOn(c, t)) ?? null,
+    employee: hideHrSensitive(ctx, rest), establishmentName: est?.name ?? "", contracts, current: contracts.find((c) => isActiveOn(c, t)) ?? null,
     socialSecurity: read(e.socialSecurityEnc), iban: read(e.ibanEnc), canSeeSensitive: canSee,
   };
 }
@@ -292,7 +350,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
     .map(({ root, versions }) => {
       const last = versions[versions.length - 1]!;
-      return { e: root.e, c: root.c, establishmentName: root.establishmentName, lastEndDate: last.c.endDate, lastPosition: last.c.position };
+      return { e: hideHrSensitive(ctx, root.e), c: root.c, establishmentName: root.establishmentName, lastEndDate: last.c.endDate, lastPosition: last.c.position };
     })
     .sort((a, b) => a.c.startDate.localeCompare(b.c.startDate) || a.e.registryNumber - b.e.registryNumber);
 }
