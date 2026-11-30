@@ -16,6 +16,14 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
+## Terminé (30/11/2026, v0.102 « Ventes détaillées »)
+- [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
+- [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
+- [x] Import automatique des exports de caisse par profil de colonnes mémorisé
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
+- [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
+
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
@@ -343,14 +351,14 @@
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
 
-## Terminé (v0.102, 30/11/2026, documents RH sans papier)
+## Terminé (v0.103, 30/11/2026, documents RH sans papier)
 - [x] Signature de l'employeur tracée une fois et apposée sur les documents générés
 - [x] Signature tracée du salarié sur `/signer`, reproduite sur l'exemplaire scellé
 - [x] Reçu pour solde de tout compte (signable)
 - [x] Relevé d'heures mensuel par salarié (signable)
 - [x] Relances automatiques des signatures en attente
 - [x] Dossier salarié numérique (pièces présentes, manquantes, titre de travail)
-- [ ] Envoi automatique du relevé d'heures pour signature en fin de mois (K-181)
+- [ ] Envoi automatique du relevé d'heures pour signature en fin de mois (K-186)
 - [ ] Faire valider le modèle de solde de tout compte par l'expert-comptable
 
 ## Terminé (v0.101, 30/11/2026, centre des connexions)

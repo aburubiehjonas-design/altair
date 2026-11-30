@@ -9,7 +9,8 @@ import { SALES_V2_COLUMNS } from "@/lib/imports/sales-csv-v2";
 import { loadScope } from "../scope-data";
 import { ImportForm } from "./import-form";
 import { ActionForm } from "@/components/ui/action-form";
-import { revertImportAction } from "./actions";
+import { deleteImportProfileAction, revertImportAction } from "./actions";
+import { listImportProfiles } from "@/lib/services/sales-import-profiles";
 
 export const metadata: Metadata = { title: "Ventes" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -17,16 +18,16 @@ const day = (d: string) => d.split("-").reverse().join("/");
 export default async function SalesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("sales.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const batches = await listImportBatches(s.ctx, scope.establishmentIds);
+  const [batches, profiles] = await Promise.all([listImportBatches(s.ctx, scope.establishmentIds), listImportProfiles(s.ctx)]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const canImport = hasPermission(s.ctx.role, "sales.import");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Ventes" title="Import des ventes" description="Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données fiscales. En attendant un accès API vérifié, les ventes sont importées par fichier."
-        actions={<a href="/ventes/reglages" className={buttonClass("secondary", "sm")}>Réglages (familles, services)</a>} />
+        actions={<span className="flex flex-wrap gap-2"><a href="/ventes/analyse" className={buttonClass("secondary", "sm")}>Ventes détaillées</a><a href="/ventes/tickets" className={buttonClass("secondary", "sm")}>Tickets</a><a href="/ventes/reglages" className={buttonClass("secondary", "sm")}>Réglages (familles, services)</a></span>} />
       <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
         <Card>
-          <CardTitle hint="Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">Nouvel import</CardTitle>
+          <CardTitle hint="Format ALTAIR ou export de votre caisse tel quel (colonnes associées une seule fois). Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">Nouvel import</CardTitle>
           {!scope.establishments.length ? (
             <EmptyState title="Aucun établissement accessible" />
           ) : canImport ? (
@@ -77,6 +78,30 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           <p className="mt-3 text-xs text-warning">Formats pivots ALTAIR : le format d&apos;export natif Cashpad n&apos;a pas encore été analysé. Cashpad reste la caisse officielle, non modifiée.</p>
         </Card>
       </div>
+      <Card className="mt-6" data-section="import-profiles">
+        <CardTitle hint="Un export de caisse d'un autre format est associé une seule fois aux colonnes ALTAIR ; les fichiers suivants du même format sont ensuite importés automatiquement, avec tous les contrôles.">Formats de caisse mémorisés</CardTitle>
+        {profiles.length === 0 ? <p className="text-sm text-muted">Aucun pour le moment. Importez un export de votre caisse tel quel : ALTAIR vous proposera l&apos;association de ses colonnes.</p> : (
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>Profil</th><th>Colonnes associées</th><th className="text-right">Imports</th><th>Dernier usage</th>{canImport && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+              <tbody>
+                {profiles.map((p) => {
+                  const cols = Object.entries((p.mapping as { columns?: Record<string, string> }).columns ?? {});
+                  return (
+                    <tr key={p.id} data-profile={p.name}>
+                      <td className="font-medium">{p.name}</td>
+                      <td className="text-xs text-muted">{cols.map(([k, v]) => `${v} → ${k}`).join(" · ")}</td>
+                      <td className="num text-right">{p.useCount}</td>
+                      <td className="num text-xs">{p.lastUsedAt ? p.lastUsedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "—"}</td>
+                      {canImport && <td><ActionForm action={deleteImportProfileAction} hidden={{ id: p.id }} submit="Oublier" pending="…" confirm={`Oublier le profil « ${p.name} » ? Le prochain fichier de ce format demandera à nouveau l'association des colonnes.`} buttonClass="text-xs text-danger hover:underline" /></td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
       <Card className="mt-6">
         <CardTitle hint="50 derniers imports, horodatés et attribués.">Historique des imports</CardTitle>
         {batches.length === 0 ? <EmptyState title="Aucun import pour le moment" /> : (
