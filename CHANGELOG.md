@@ -10,7 +10,7 @@
 ### Sécurité
 - `purchases.manage` pour photographier et marquer traité, `purchases.view` pour lire ; organisation de démonstration non reliée au service d'IA ; fichiers servis en `no-store`, `nosniff` ; lecture et marquage audités.
 ### Technique
-- Migration 0078 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-107, K-167, K-168.
+- Migration 0078 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-109, K-167, K-168.
 ### Tests
 - `document-match.test.ts`, `supplier-control.test.ts` ; `pennylane.test.ts` mis à jour.
 
@@ -21,9 +21,21 @@
 ### Sécurité
 - Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
 ### Technique
-- Migration 0077 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-106, K-155 mis à jour.
+- Migration 0077 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-108, K-155 mis à jour.
 ### Tests
 - `stock-expiry-auto.test.ts`.
+
+## [0.96.0] — 30/11/2026 — Conformité plus automatique
+### Ajouté
+- **Affiches reliées à la carte** : « Prix des consommations » (prix TTC par rubrique) et « Allergènes » (nouveau champ « allergènes par plat », contient / traces possibles, sous-recettes comprises) calculés depuis les fiches techniques vendues non archivées. Un plat sans allergène renseigné est signalé « à vérifier », jamais « sans allergène ».
+- **Champs automatiques** : un champ enregistré à l'identique de la valeur tirée d'ALTAIR n'est pas figé et suit les données (prix, licence, IDCC…) ; seule une saisie différente le fige. État et validation se calculent sur les valeurs à jour.
+- **Justificatif proposé** sur `/conformite` : document déjà rangé qui ressemble à l'obligation (mots communs, catégorie liée au domaine, non échu), présélectionné et signalé « proposé » ; l'obligation ne passe « vérifiée » qu'après confirmation du responsable.
+### Corrigé
+- PDF des affiches : les retours à la ligne des champs longs s'imprimaient « ? ».
+### Technique
+- Aucune migration. ADR-106, K-165 ; K-163 mis à jour.
+### Tests
+- `compliance-postings.test.ts` (carte, champ automatique), `postings-rules.test.ts` (rapprochement des justificatifs, textes de la carte), e2e affichages.
 
 ## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
 ### Ajouté

@@ -646,3 +646,34 @@ export async function subRecipeOptions(ctx: AccessContext, dbx: DB = defaultDb) 
     allergens: r.allergens.contains, allergenTraces: r.allergens.traces,
   }));
 }
+
+/**
+ * Carte vendue (fiches non archivées avec un prix de vente, hors préparations de base) et allergènes calculés depuis les
+ * produits et sous-recettes. Sert au préremplissage des affiches clients (prix, allergènes).
+ * Ne vérifie aucun droit : l'appelant le fait (compliance.view).
+ */
+export async function soldMenuUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
+  const graph = await loadRecipeGraphUnchecked(ctx, dbx);
+  const itemIds = [...new Set(graph.flatMap((g) => g.lines.flatMap((l) => (l.itemId ? [l.itemId] : []))))];
+  const items = itemIds.length ? await dbx.select({ id: schema.purchaseItems.id, allergens: schema.purchaseItems.allergens, traces: schema.purchaseItems.allergenTraces })
+    .from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds))) : [];
+  const itemsById = new Map(items.map((i) => [i.id, i]));
+  const byId = new Map(graph.map((g) => [g.recipe.id, g]));
+  const memo = new Map<string, { contains: string[]; traces: string[] }>();
+  const allergensOf = (rid: string, seen: Set<string> = new Set()): { contains: string[]; traces: string[] } => {
+    const m = memo.get(rid);
+    if (m) return m;
+    const g = byId.get(rid);
+    if (!g || seen.has(rid)) return { contains: [], traces: [] };
+    const next = new Set(seen).add(rid);
+    const merged = mergeAllergens([{ contains: g.recipe.allergens, traces: g.recipe.allergenTraces },
+      ...g.lines.map((l) => (l.itemId ? { contains: itemsById.get(l.itemId)?.allergens ?? [], traces: itemsById.get(l.itemId)?.traces ?? [] } : l.subRecipeId ? allergensOf(l.subRecipeId, next) : { contains: [], traces: [] }))]);
+    memo.set(rid, merged);
+    return merged;
+  };
+  const order = new Map<string, number>(COURSES.map((c, i) => [c.code, i]));
+  return graph.filter((g) => !g.recipe.archivedAt && g.recipe.sellingPriceTtc !== null && g.recipe.course !== "preparation")
+    .map((g) => ({ name: g.recipe.name, course: g.recipe.course, courseLabel: COURSES.find((c) => c.code === g.recipe.course)?.label ?? g.recipe.course,
+      priceTtc: g.recipe.sellingPriceTtc!, allergens: allergensOf(g.recipe.id) }))
+    .sort((a, b) => (order.get(a.course) ?? 99) - (order.get(b.course) ?? 99) || a.name.localeCompare(b.name, "fr"));
+}
