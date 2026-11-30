@@ -17,7 +17,7 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canManage = hasPermission(s.ctx, "haccp.manage");
+  const canManage = hasPermission(s.ctx.role, "haccp.manage");
   const list = est ? await listEquipment(s.ctx, [est.id], { includeArchived: true }) : [];
   const editId = typeof sp.edit === "string" ? sp.edit : null;
   const editing = editId ? list.find((e) => e.id === editId) : undefined;

@@ -71,7 +71,7 @@ export async function closingReport(ctx: AccessContext, establishmentId: string,
   }
   const org = await getOrganization(ctx, dbx);
   const isDemo = org?.isDemo ?? false;
-  const can = (p: Permission) => hasPermission(ctx, p);
+  const can = (p: Permission) => hasPermission(ctx.role, p);
   const finance = can("finance.view");
   const opts = (d: string, o: Omit<FigureOpts, "period" | "isDemo">): FigureOpts => ({ ...o, period: dayPeriod(d), isDemo });
 

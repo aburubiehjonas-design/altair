@@ -9,17 +9,7 @@ const KINDS = [
   { code: "mariage", label: "Mariage / fête familiale" }, { code: "traiteur", label: "Traiteur / à emporter" }, { code: "autre", label: "Autre" },
 ];
 
-type PublicMenu = { id: string; name: string; category: string; description: string | null; perPerson: string; minGuests: number | null; maxGuests: number | null; availableFrom: string | null; availableTo: string | null };
-const fr = (d: string) => d.split("-").reverse().join("/");
-const euro = (v: string) => `${v.replace(".", ",")} €`;
-function menuHint(m: PublicMenu) {
-  const parts = [`${euro(m.perPerson)} TTC / pers.`];
-  if (m.availableFrom && m.availableTo) parts.push(m.availableFrom === m.availableTo ? `le ${fr(m.availableFrom)}` : `du ${fr(m.availableFrom)} au ${fr(m.availableTo)}`);
-  if (m.minGuests || m.maxGuests) parts.push(`${m.minGuests ?? 1} à ${m.maxGuests ?? "∞"} pers.`);
-  return parts.join(" · ");
-}
-
-export function GroupRequest({ token, info }: { token: string; info: { restaurant: string; firstDay: string; lastDay: string; menus: PublicMenu[] } }) {
+export function GroupRequest({ token, info }: { token: string; info: { restaurant: string; firstDay: string; lastDay: string } }) {
   const [state, action, pending] = useActionState<GroupState, FormData>(groupAction, { status: "idle", message: null });
   const actionSubmit = useKeptSubmit(state, action);
   if (state.status === "done") return (
@@ -47,18 +37,6 @@ export function GroupRequest({ token, info }: { token: string; info: { restauran
         <div><Label htmlFor="gr-email">E-mail</Label><Input id="gr-email" name="email" type="email" autoComplete="email" /></div>
       </div>
       <p className="text-[11px] text-muted">Un téléphone ou un e-mail suffit.</p>
-      {info.menus.length > 0 && (
-        <fieldset className="space-y-2" data-group-menus>
-          <legend className="mb-1 text-sm font-medium">Menu souhaité</legend>
-          <label className="flex items-start gap-2 rounded-xl border border-border p-2 text-sm"><input type="radio" name="menuId" value="" defaultChecked className="mt-1" />Sans préférence : le restaurant vous propose un menu</label>
-          {info.menus.map((m) => (
-            <label key={m.id} className="flex items-start gap-2 rounded-xl border border-border p-2 text-sm">
-              <input type="radio" name="menuId" value={m.id} className="mt-1" />
-              <span><span className="font-medium">{m.name}</span><span className="block text-xs text-muted">{menuHint(m)}</span>{m.description && <span className="block whitespace-pre-line text-xs">{m.description}</span>}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
       <div><Label htmlFor="gr-msg">Votre projet</Label>
         <textarea id="gr-msg" name="message" maxLength={2000} rows={4} placeholder="Horaire, budget par personne, menu, besoins particuliers…" className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm" /></div>
       <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à répondre à cette demande avec {info.restaurant}. Aucune publicité sans votre accord.</p>

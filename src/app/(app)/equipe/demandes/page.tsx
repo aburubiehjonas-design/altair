@@ -8,8 +8,6 @@ import { absenceLabel } from "@/lib/team/planning";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
-import { leaveBalancesFor, type LeaveRow } from "@/lib/services/leave";
-import { fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 
 export const metadata: Metadata = { title: "Demandes d'absence" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -20,12 +18,11 @@ export default async function AbsenceRequests() {
   const s = await requirePage("team.view");
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const { pending, decided } = await listAbsenceRequests(s.ctx, ests);
-  const canManage = hasPermission(s.ctx, "team.manage");
-  const balances = await leaveBalancesFor(s.ctx, pending.map((p) => p.r.employeeId));
+  const canManage = hasPermission(s.ctx.role, "team.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter pose l'absence au planning."
-        actions={<div className="flex items-center gap-3"><Link href="/equipe/conges" className="text-sm text-muted hover:text-fg">Compteurs de congés</Link><Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link></div>} />
+        actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
       {!pending.length ? <EmptyState title="Aucune demande en attente">Les nouvelles demandes apparaîtront ici et dans le menu Équipe.</EmptyState> : (
         <div className="grid gap-4 lg:grid-cols-2">
           {pending.map(({ r, firstName, lastName, team }) => (
@@ -33,7 +30,6 @@ export default async function AbsenceRequests() {
               <CardTitle hint={`${team} · demandé le ${r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}>{firstName} {lastName}</CardTitle>
               <p className="text-sm"><strong>{absenceLabel(r.kind)}</strong> {period(r)}</p>
               {r.comment && <p className="mt-1 text-sm text-muted">« {r.comment} »</p>}
-              <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
               {canManage && (
                 <div className="mt-3 flex flex-wrap items-start gap-2">
                   <ActionForm action={decideRequestAction} hidden={{ id: r.id, decision: "accept" }} submit="Accepter" className="space-y-1" />
@@ -63,17 +59,4 @@ export default async function AbsenceRequests() {
       )}
     </>
   );
-}
-
-/** Solde utile à la décision : CP (total et prévisionnel) pour un congé payé, repos compensateur pour une récupération. */
-function LeaveHint({ b, kind }: { b: LeaveRow | undefined; kind: string }) {
-  if (!b) return null;
-  if (kind === "conge_paye" && b.cp.eligible) {
-    const neg = isNegative(b.cp.projected);
-    return <p className={`mt-2 text-xs ${neg ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>Solde CP : {fmtDays(b.cp.total)}{b.cp.upcoming !== "0.00" && <> · {fmtDays(b.cp.projected)} après les CP déjà posés</>}{neg && " (négatif)"}</p>;
-  }
-  if (kind === "recuperation" && (b.rc.enabled || b.rc.adjustmentsMin || b.rc.takenMin)) {
-    return <p className={`mt-2 text-xs ${b.rc.balanceMin < 0 ? "font-semibold text-danger" : "text-muted"}`} data-request-balance>Solde repos compensateur : {fmtRestHours(b.rc.balanceMin)}</p>;
-  }
-  return null;
 }

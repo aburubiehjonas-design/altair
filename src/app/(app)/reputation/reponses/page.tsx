@@ -20,7 +20,7 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
-  const manage = hasPermission(s.ctx, "reviews.manage");
+  const manage = hasPermission(s.ctx.role, "reviews.manage");
   // Le réglage de l'organisation n'est proposé qu'à un accès à tous les établissements avec le droit de gérer les avis.
   const orgAllowed = manage && s.ctx.establishmentIds === null;
   const raw = typeof sp.c === "string" ? sp.c : "";

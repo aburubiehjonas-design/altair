@@ -20,7 +20,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   const s = await requirePage("finance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? null;
-  const canEdit = hasPermission(s.ctx, "budget.manage");
+  const canEdit = hasPermission(s.ctx.role, "budget.manage");
   const today = todayParis();
   const month = { from: `${today.slice(0, 7)}-01`, to: today };
   const [versions, r] = est ? await Promise.all([getPayrollParameters(s.ctx, est.id), getOperatingResult(s.ctx, [est.id], month)]) : [[], null];

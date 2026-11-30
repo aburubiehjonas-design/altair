@@ -22,9 +22,9 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const status = typeof sp.statut === "string" && REQUEST_STATUSES.some((x) => x.code === sp.statut) ? sp.statut : null;
   const type = typeof sp.type === "string" && REQUEST_TYPES.some((x) => x.code === sp.type) ? sp.type : null;
-  const manage = hasPermission(s.ctx, "privacy.manage");
-  const canEmployeeExport = manage && hasPermission(s.ctx, "team.sensitive");
-  const canCustomerExport = manage && hasPermission(s.ctx, "customers.manage") && s.ctx.establishmentIds === null;
+  const manage = hasPermission(s.ctx.role, "privacy.manage");
+  const canEmployeeExport = manage && hasPermission(s.ctx.role, "team.sensitive");
+  const canCustomerExport = manage && hasPermission(s.ctx.role, "customers.manage") && s.ctx.establishmentIds === null;
   const rows = await listPrivacyRequests(s.ctx, { status, type });
   const subjects = manage ? await privacySubjects(s.ctx) : { employees: [], customers: [] };
   const ests = manage ? (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name })) : [];

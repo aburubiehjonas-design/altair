@@ -5,7 +5,7 @@ import { QuoteError, quotePdf } from "@/lib/services/quotes";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "quotes.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "quotes.view")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;
   try {
     const { bytes, fileName } = await quotePdf(s.ctx, id);

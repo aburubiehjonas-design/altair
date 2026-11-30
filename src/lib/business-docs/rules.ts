@@ -1,5 +1,5 @@
 /** Documents et échéances (lot 8, étape 2) : catégories et état d'une échéance, fonctions pures. Lot 12 (v0.87) : sensibilité et préavis. */
-import { hasPermission, type PermissionSubject } from "@/lib/auth/permissions";
+import { hasPermission, type Role } from "@/lib/auth/permissions";
 
 /**
  * Niveaux de sensibilité (ADR-096) : « normal » (consultation libre pour documents.view), « confidentiel » (téléchargements tracés),
@@ -35,9 +35,9 @@ export function effectiveSensitivity(category: string, chosen?: string | null): 
   return chosen && isSensitivity(chosen) && sensitivityRank(chosen) > sensitivityRank(min) ? chosen : min;
 }
 /** « restreint » exige documents.sensitive ; les autres niveaux, documents.view. */
-export const canReadSensitivity = (role: PermissionSubject, s: string) => hasPermission(role, "documents.view") && (s !== "restreint" || hasPermission(role, "documents.sensitive"));
+export const canReadSensitivity = (role: Role, s: string) => hasPermission(role, "documents.view") && (s !== "restreint" || hasPermission(role, "documents.sensitive"));
 /** Niveaux lisibles par un rôle (filtre des listes, alertes, recherche). */
-export const readableLevels = (role: PermissionSubject): Sensitivity[] => SENSITIVITY.filter((s) => canReadSensitivity(role, s));
+export const readableLevels = (role: Role): Sensitivity[] => SENSITIVITY.filter((s) => canReadSensitivity(role, s));
 /** Seuls les téléchargements « confidentiel » et « restreint » sont tracés (file_downloads). */
 export const mustLogDownload = (s: string) => s !== "normal";
 

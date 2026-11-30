@@ -58,7 +58,7 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
             {c.correctiveAction && <div><dt className="text-muted">Action corrective</dt><dd>{c.correctiveAction}</dd></div>}
             {c.comment && <div><dt className="text-muted">Commentaire</dt><dd>{c.comment}</dd></div>}
           </dl>
-          {hasPermission(s.ctx, "haccp.manage") && !c.cancelledAt && <div className="mt-4 print:hidden"><CancelForm id={c.id} action={cancelReceptionAction} label="Annuler ce contrôle" /></div>}
+          {hasPermission(s.ctx.role, "haccp.manage") && !c.cancelledAt && <div className="mt-4 print:hidden"><CancelForm id={c.id} action={cancelReceptionAction} label="Annuler ce contrôle" /></div>}
         </Card>
       </div>
     </>

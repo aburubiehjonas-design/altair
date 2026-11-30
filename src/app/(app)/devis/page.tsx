@@ -22,7 +22,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const filter = QUOTE_FILTERS.find((f) => f === sp.f) ?? "en_cours";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
-  const manage = hasPermission(s.ctx, "quotes.manage");
+  const manage = hasPermission(s.ctx.role, "quotes.manage");
   const list = await listQuotes(s.ctx, { selection: scope.selection, filter, q }, today);
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   const link = (o: Record<string, string>) => `/devis?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(sp.e ? { e: String(sp.e) } : {}), ...o })}`;

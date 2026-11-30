@@ -183,12 +183,12 @@ export async function studioSources(ctx: AccessContext, establishmentId: string,
   assertPermission(ctx, "marketing.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const R = schema.recipes, RV = schema.reviews;
-  const recipes = hasPermission(ctx, "recipes.view")
+  const recipes = hasPermission(ctx.role, "recipes.view")
     ? await dbx.select({ id: R.id, name: R.name, course: R.course, priceTtc: R.sellingPriceTtc }).from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt))).orderBy(R.course, R.name).limit(300)
     : [];
   const since = new Date(`${today}T00:00:00Z`); since.setUTCFullYear(since.getUTCFullYear() - 2);
-  const reviews = hasPermission(ctx, "reviews.view")
+  const reviews = hasPermission(ctx.role, "reviews.view")
     ? (await dbx.select({ id: RV.id, rating: RV.rating, author: RV.author, text: RV.text, source: RV.source, reviewedOn: RV.reviewedOn }).from(RV)
       .where(and(eq(RV.organizationId, ctx.organizationId), eq(RV.establishmentId, establishmentId), gte(RV.rating, 4), isNotNull(RV.text), gte(RV.reviewedOn, since.toISOString().slice(0, 10))))
       .orderBy(desc(RV.rating), desc(RV.reviewedOn)).limit(50)).map((r) => ({ ...r, sourceLabel: sourceLabel(r.source) }))

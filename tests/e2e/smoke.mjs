@@ -547,7 +547,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.fill("#sh-tag", "Fermeture");
   await p.click("button:has-text('Ajouter le shift')");
   await p.waitForURL(/\/planning\?e=.*semaine=2026-11-23$/);
-  await p.getByText("10h00 - 23h30 (30mn)").first().waitFor();
+  await p.getByText("10:00–23:30").first().waitFor();
   await p.getByText(`${first} Testeur : 13h le 23/11 : 11h maximum par jour`).waitFor();
   await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 24/11` }).click();
   await p.fill("#sh-start", "08:00"); await p.fill("#sh-end", "12:00");
@@ -567,7 +567,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await shot(p, "24-planning-jour");
   // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
-  await row.getByRole("link", { name: /10h00 - 23h30/ }).click();
+  await row.getByRole("link", { name: /10:00–23:30/ }).click();
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.getByText("✓").waitFor();
@@ -579,86 +579,6 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByText("Prévu : 12 000,00 €").waitFor();
   await p.getByText("Par salarié").waitFor();
   await shot(p, "25-heures-budget");
-});
-
-await step("planning rapide : shift prédéfini, glisser-déposer, suppression en masse, impression, dépublier", async () => {
-  const p = owner.page;
-  await p.goto(BASE + "/planning?semaine=2026-11-23");
-  await p.getByRole("link", { name: "Shifts prédéfinis" }).click();
-  await p.waitForURL(/\/planning\/modeles/);
-  await p.waitForLoadState("networkidle");
-  await p.fill("#tp-new-name", "Matin e2e");
-  await p.fill("#tp-new-start", "07:00");
-  await p.fill("#tp-new-end", "15:00");
-  await p.fill("#tp-new-break", "30");
-  await p.getByLabel("Vert").check();
-  await p.click("button:has-text('Ajouter le shift prédéfini')");
-  await p.locator("[data-templates]").getByText("Matin e2e").waitFor();
-  await p.goto(BASE + "/planning?semaine=2026-11-23");
-  await p.waitForLoadState("networkidle");
-  await p.locator("[data-week-number]", { hasText: "S. 48" }).waitFor();
-  const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
-  // Glisser le shift prédéfini sur le jeudi 26/11.
-  const cell = row.locator("td[data-drop$='|2026-11-26']");
-  await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
-  await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
-  // Puis déplacer ce shift au vendredi 27/11.
-  await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
-  await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
-  assert.equal(await cell.getByText("7h00 - 15h00").count(), 0);
-  // Suppression en masse : seul le vendredi coché.
-  await p.getByRole("link", { name: "Supprimer plusieurs shifts" }).click();
-  const bulk = p.locator("[data-bulk-delete]");
-  await bulk.waitFor();
-  await p.waitForLoadState("networkidle");
-  await bulk.getByLabel(`${first} Testeur`).check();
-  for (const box of await bulk.locator("input[name=dates]").all()) if ((await box.getAttribute("value")) !== "2026-11-27") await box.uncheck();
-  p.once("dialog", (d) => d.accept());
-  await bulk.getByRole("button", { name: "Supprimer les shifts sélectionnés" }).click();
-  await bulk.getByText(/1 shift\(s\) supprimé\(s\)/).waitFor();
-  // Impression : PDF de la semaine, puis seulement la cuisine.
-  const href = await p.locator("[data-print]").getAttribute("href");
-  const pdf = await p.request.get(BASE + href);
-  assert.equal(pdf.status(), 200);
-  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
-  // Dépublier : le planning n'est plus visible des salariés.
-  await p.goto(BASE + "/planning?semaine=2026-11-23");
-  await p.waitForLoadState("networkidle");
-  await p.getByRole("button", { name: "Dépublier" }).click();
-  await p.getByText(/Planning dépublié/).waitFor();
-  await p.getByRole("button", { name: "Publier la semaine" }).click();
-  await p.getByText("Planning publié.").first().waitFor();
-  await shot(p, "25b-planning-rapide");
-});
-
-await step("équipe : masquer du planning, supprimer une fiche créée par erreur", async () => {
-  const p = owner.page;
-  // Masquer : le salarié de test disparaît du planning tant qu'il n'a rien de planifié la semaine affichée.
-  await p.goto(BASE + "/equipe?q=" + first);
-  await p.getByRole("link", { name: `${first} Testeur` }).click();
-  await p.waitForLoadState("networkidle");
-  await p.getByRole("button", { name: "Masquer du planning" }).click();
-  await p.getByText("Salarié masqué du planning.").waitFor();
-  await p.goto(BASE + "/planning?semaine=2026-12-07");
-  await p.locator("[data-hidden-employees]", { hasText: `${first} Testeur` }).waitFor();
-  await p.locator("[data-hidden-employees]").getByRole("link", { name: `${first} Testeur` }).click();
-  await p.waitForLoadState("networkidle");
-  await p.getByRole("button", { name: "Afficher au planning" }).click();
-  await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
-  // Supprimer : seulement une fiche sans contrat, pointage ni document.
-  await p.goto(BASE + "/equipe/nouveau");
-  await p.fill("#e-team", "Salle");
-  await p.fill("#e-firstName", "Doublon");
-  await p.fill("#e-birthName", "Erreur");
-  await p.getByLabel("Saisir le contrat maintenant").uncheck();
-  await p.click("button:has-text('Créer le salarié')");
-  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
-  await p.waitForLoadState("networkidle");
-  p.once("dialog", (d) => d.accept());
-  await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
-  await p.waitForURL(/\/equipe\?supprime=1/);
-  await p.getByText("Fiche salarié supprimée.").waitFor();
-  assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
 });
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
@@ -1114,7 +1034,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
-  await p.getByLabel(/HACCP seulement/).check();
+  await p.getByLabel("Cuisine : HACCP seulement").check();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
@@ -1899,105 +1819,6 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
-await step("fidélité et analyse : programme lancé, membres comptés sur les réservations honorées, récompense remise, analyse de la clientèle", async () => {
-  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-  const p = await ctx.newPage();
-  await p.goto(BASE + "/login");
-  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-  await p.waitForURL(BASE + "/");
-  await p.goto(BASE + "/clients/fidelite");
-  await p.fill("#l-n", "2");
-  await p.fill("#l-r", "Café offert E2E");
-  await p.fill("#l-d", "2020-01-01");
-  await p.getByRole("button", { name: /Lancer le programme|Enregistrer la règle/ }).click();
-  await p.getByText("Programme de fidélité enregistré.").waitFor();
-  await p.reload();
-  const members = Number((await p.locator('[data-loyalty-total="Membres"]').innerText()).replace(/\D/g, ""));
-  assert.ok(members >= 1, `au moins un membre (${members})`);
-  await shot(p, "42-fidelite");
-  const give = p.getByRole("button", { name: "Remettre" }).first();
-  if (await give.count()) {
-    p.once("dialog", (d) => void d.accept());
-    await give.click();
-    // La ligne se met à jour (le bouton disparaît quand il n'y a plus de récompense) : on vérifie le compteur des remises.
-    await p.waitForFunction(() => Number(document.querySelector('[data-loyalty-total="Remises en 30 jours"]')?.textContent?.replace(/\D/g, "") ?? 0) >= 1, null, { timeout: 15000 });
-  }
-  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
-  await p.goto(BASE + "/marketing/nouvelle");
-  await p.locator('[data-segment-count="recompense"]').waitFor();
-  await p.locator("#m-sms").waitFor();
-  await p.goto(BASE + "/marketing");
-  const sugg = p.locator("[data-suggestion]").first();
-  if (await sugg.count()) {
-    await sugg.click();
-    await p.waitForURL(/\/marketing\/nouvelle\?modele=/);
-    assert.ok((await p.inputValue("#m-title")).length > 2, "modèle pré-rempli");
-    assert.ok((await p.inputValue("#m-sms")).includes("{prénom}"), "version SMS pré-remplie");
-  }
-  await p.goto(BASE + "/clients/analyse");
-  await p.locator('[data-figure="clients.active"] [data-value]').waitFor();
-  await p.locator("[data-monthly] tbody tr").nth(11).waitFor();
-  await shot(p, "43-clients-analyse");
-  const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert.ok(overflow2 <= 1, `analyse : pas de défilement horizontal (${overflow2} px)`);
-  await ctx.close();
-});
-
-await step("référencement : fiche reprise des données, balisage schema.org, annuaire vérifié puis à corriger", async () => {
-  const p = owner.page;
-  await p.goto(BASE + "/referencement");
-  await p.locator('[data-figure="seo.score"] [data-value]').waitFor();
-  await p.fill("#s-cui", "française, brasserie");
-  await p.fill("#s-phone", "01 23 45 67 89");
-  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
-  await p.getByText(/Fiche enregistrée/).waitFor();
-  await p.reload();
-  assert.match(await p.locator("[data-jsonld]").inputValue(), /"@type": "Restaurant"/);
-  await p.locator('[data-directory="google"]').getByRole("button", { name: /En ligne et à jour|Corrigé/ }).click();
-  await p.locator('[data-directory="google"]').getByText("En ligne", { exact: true }).waitFor();
-  await p.fill("#s-phone", "01 98 76 54 32");
-  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
-  await p.getByText(/Fiche enregistrée/).waitFor();
-  await p.reload();
-  await p.locator('[data-directory="google"]').getByText("À corriger", { exact: true }).waitFor();
-  await shot(p, "44-referencement");
-});
-
-await step("menus prédéfinis : menu de groupe créé, proposé sur la demande, retenu puis repris dans le devis", async () => {
-  const p = owner.page;
-  await p.goto(BASE + "/commercial/nouveau");
-  const est = (await p.locator("#l-est").count()) ? await p.inputValue("#l-est") : null;
-  await p.goto(BASE + "/commercial/menus/nouveau" + (est ? `?e=${est}` : ""));
-  await p.fill("#m-name", "Menu groupe E2E");
-  await p.fill("#ml-0-price", "38,00");
-  await p.fill("#m-min", "10");
-  await p.locator("[data-menu-per-person]").getByText("38,00").waitFor();
-  await p.getByRole("button", { name: "Créer le menu" }).click();
-  await p.waitForURL(/\/commercial\/menus$/);
-  await p.locator('[data-menu-category="groupe"]').getByText("Menu groupe E2E").waitFor();
-  await p.goto(BASE + "/commercial/nouveau");
-  if (est) await p.selectOption("#l-est", est);
-  await p.fill("#l-title", "Groupe menus E2E");
-  await p.fill("#l-guests", "20");
-  await p.fill("#l-contact", "Contact Menus E2E");
-  await p.fill("#l-email", "menus.e2e@example.com");
-  await p.getByRole("button", { name: "Enregistrer la demande" }).click();
-  await p.waitForURL(/\/commercial\/[0-9a-f-]{36}$/);
-  const card = p.locator("[data-lead-menus]");
-  const row = card.locator("li").filter({ hasText: "Menu groupe E2E" });
-  await row.getByText(/760,00/).waitFor();
-  await row.getByRole("button", { name: "Retenir" }).click();
-  // Le menu passe dans l'encadré « retenu » (la ligne proposée disparaît avec son message).
-  await p.locator("[data-lead-chosen-menu]").getByText("Menu retenu : Menu groupe E2E").waitFor();
-  await shot(p, "45b-menus-proposes");
-  await p.getByRole("link", { name: "Créer le devis" }).click();
-  await p.waitForURL(/\/devis\/nouveau/);
-  assert.match(await p.inputValue("#l-0-label"), /^Menu groupe E2E : /);
-  assert.equal(await p.inputValue("#l-0-qty"), "20");
-  assert.equal(await p.inputValue("#l-0-price"), "38,00");
-});
-
 await step("assistant IA : désactivé sans clé, jamais relié en démonstration ; recommandations sans clé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");
@@ -2026,22 +1847,6 @@ await step("assistant IA : désactivé sans clé, jamais relié en démonstratio
     await p.getByRole("button", { name: "Écarter" }).click();
     // Après la décision, la page se recharge en lecture seule : le motif s'affiche.
     await p.getByText("Écartée : Test e2e").waitFor();
-  }
-  // Suivi : ignorer une recommandation (raison, durée), la retrouver dans « Ignorées », puis la rétablir.
-  {
-    await p.goto(BASE + "/intelligence/recommandations");
-    const first = p.locator("[data-reco]").first();
-    const id = await first.getAttribute("data-reco");
-    await first.locator("[data-reco-ignore] summary").click();
-    await first.locator('[data-reco-ignore] input[name="reason"]').fill("Test e2e suivi");
-    await first.locator("[data-reco-ignore]").getByRole("button", { name: "Ignorer", exact: true }).click();
-    // La liste se recalcule après l'enregistrement : la recommandation passe dans « Ignorées ».
-    const ignored = p.locator(`[data-reco-ignored-item="${id}"]`);
-    await ignored.getByText(/Raison : Test e2e suivi/).waitFor();
-    assert.equal(await p.locator(`[data-reco="${id}"]`).count(), 0, "la recommandation ignorée quitte la liste");
-    await shot(p, "41d-recommandations-ignorees");
-    await ignored.getByRole("button", { name: "Rétablir" }).click();
-    await p.locator(`[data-reco="${id}"]`).waitFor();
   }
 });
 
@@ -2283,42 +2088,6 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   await g.ctx.close();
 });
 
-await step("configuration guidée : 5 phases, prochaine étape, « pas concerné » puis annulation", async () => {
-  const g = await loginAs("demo.direction@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/configuration");
-  await g.page.getByRole("heading", { name: "Configuration guidée" }).waitFor();
-  assert.equal(await g.page.locator("[data-phase]").count(), 5);
-  assert.equal(await g.page.locator('[data-step="cashpad"]').getAttribute("data-status"), "awaiting_api", "Cashpad jamais coché");
-  assert.ok(await g.page.locator("[data-quick-setup]").count() >= 1, "réglage express par établissement");
-  await shot(g.page, "70-configuration-guidee");
-  const gmail = g.page.locator('[data-step="gmail"]');
-  if ((await gmail.getAttribute("data-status")) === "todo") {
-    await gmail.getByRole("button", { name: "Pas concerné" }).click();
-    await g.page.locator('[data-step="gmail"][data-status="skipped"]').waitFor();
-    await g.page.locator('[data-step="gmail"]').getByRole("button", { name: "Annuler" }).click();
-    await g.page.locator('[data-step="gmail"][data-status="todo"]').waitFor();
-  }
-  await g.ctx.close();
-});
-
-await step("configuration guidée : import de salariés par fichier (aperçu, puis import) et carte depuis les ventes", async () => {
-  const g = await loginAs("demo.direction@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/configuration/salaries");
-  const stamp = String(Date.now()).slice(-6);
-  await g.page.locator("#setup-file").setInputFiles({ name: "paie.csv", mimeType: "text/csv", buffer: Buffer.from(`Prénom;Nom;Service\nImport${stamp};Exemple;Cuisine\n`) });
-  await g.page.getByRole("button", { name: "Voir l'aperçu" }).click();
-  await g.page.getByText(/Aperçu : 1 salarié\(s\) à créer/).waitFor();
-  assert.equal(await g.page.locator('[data-import-line="new"]').count(), 1);
-  await g.page.getByRole("button", { name: /^Importer 1 ligne/ }).click();
-  await g.page.getByText("1 salarié(s) créé(s).").waitFor();
-  await g.page.goto(BASE + "/configuration/carte");
-  await g.page.getByRole("heading", { name: "Votre carte, depuis vos ventes" }).waitFor();
-  await shot(g.page, "71-carte-depuis-ventes");
-  await g.ctx.close();
-});
-
 await step("ventes détaillées : produits, grille jours × heures, services, tickets et fiche ticket", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
@@ -2470,90 +2239,6 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await p.getByText("Ce lien n'est plus valable").waitFor();
   await ctx.close();
   await g.ctx.close();
-});
-
-await step("rôles : le propriétaire ajoute puis retire la banque au gérant", async () => {
-  const g = await loginAs("demo.direction@altair.local");
-  await g.page.waitForURL(BASE + "/");
-  await g.page.goto(BASE + "/administration");
-  await g.page.locator('[data-member="demo.gerant@altair.local"] [data-custom-access]').click();
-  await g.page.waitForURL(/\/administration\/membres\//);
-  await g.page.waitForLoadState("networkidle");
-  const box = g.page.locator('[data-permission="bank.view"] input');
-  assert.equal(await box.isChecked(), false);
-  await box.check();
-  await g.page.getByRole("button", { name: "Enregistrer les accès" }).click();
-  await g.page.getByText(/1 ajouté/).waitFor();
-  const m = await loginAs("demo.gerant@altair.local");
-  await m.page.waitForURL(BASE + "/");
-  const r = await m.page.goto(BASE + "/banque");
-  assert.ok(r && r.status() < 400, `banque refusée : ${r?.status()}`);
-  await m.page.getByRole("heading", { name: "Trésorerie" }).first().waitFor();
-  await g.page.reload();
-  await g.page.waitForLoadState("networkidle");
-  g.page.once("dialog", (d) => d.accept());
-  await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
-  // Plus d'écart avec le rôle : le bouton disparaît de la page rechargée.
-  await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).waitFor({ state: "detached" });
-  // Le bouton peut disparaître pendant l'envoi : on attend que la page rechargée montre l'accès retiré.
-  for (let i = 0; i < 20; i++) {
-    await g.page.waitForLoadState("networkidle");
-    if (!(await g.page.locator('[data-permission="bank.view"] input').isChecked())) break;
-    await g.page.waitForTimeout(500);
-    await g.page.reload();
-  }
-  assert.equal(await g.page.locator('[data-permission="bank.view"] input').isChecked(), false);
-  await m.page.goto(BASE + "/banque");
-  await m.page.waitForURL(/\/acces-refuse/);
-  await m.ctx.close();
-  await g.ctx.close();
-});
-
-await step("tableau de bord groupe : établissements côte à côte, total, comparaison N-1, détail et résumé de la semaine non envoyé", async () => {
-  const { ctx, page: p } = await loginAs("demo.direction@altair.local");
-  await p.waitForURL(BASE + "/");
-  await p.goto(BASE + "/groupe");
-  const table = p.getByRole("table", { name: "Indicateurs par établissement" });
-  await table.waitFor();
-  assert.ok(await table.locator("tr[data-line=establishment]").count() >= 2, "au moins deux établissements");
-  await table.locator("tr[data-line=total]").getByText("Ensemble du groupe").waitFor();
-  await p.getByLabel("Comparer à").selectOption("n1");
-  await p.getByRole("button", { name: "Appliquer" }).click();
-  await p.waitForURL(/cmp=n1/);
-  await p.getByText(/à la même période un an avant/).waitFor();
-  await shot(p, "80-groupe");
-  await p.getByRole("link", { name: "Voir le résumé de la semaine dernière" }).click();
-  await p.waitForURL(/\/groupe\/resume/);
-  await p.getByText("Aperçu : cet e-mail n'est pas envoyé").waitFor();
-  await p.locator("[data-weekly-summary]").getByText(/Ensemble du groupe/).waitFor();
-  await p.goto(BASE + "/groupe");
-  await table.locator("tr[data-line=establishment] th a").first().click();
-  await p.waitForURL(/\/\?e=/);
-  await p.getByRole("heading", { name: "Centre de commande" }).waitFor();
-  await ctx.close();
-});
-
-await step("compteurs de congés : tableau, détail, reprise et export", async () => {
-  const { ctx, page: p } = await loginAs("demo.direction@altair.local");
-  await p.waitForURL(BASE + "/");
-  await p.goto(BASE + "/equipe/conges?c=tous");
-  const table = p.locator("[data-leave-table]");
-  await table.waitFor();
-  const row = table.locator("tr[data-leave-row]").filter({ hasNotText: "Non concerné" }).first();
-  await row.getByRole("link", { name: "Voir le détail" }).click();
-  await p.locator("[data-leave-detail]").waitFor();
-  await p.fill("#adj-a", "-40");
-  await p.fill("#adj-r", "Régularisation e2e");
-  await p.getByRole("button", { name: "Ajouter" }).click();
-  await p.getByText("Reprise enregistrée").waitFor();
-  await p.getByText("Solde négatif").waitFor();
-  await shot(p, "60-conges-detail");
-  await p.goto(BASE + "/equipe/conges?c=tous");
-  await p.locator("[data-leave-table] [data-negative]").first().waitFor();
-  const [dl] = await Promise.all([p.waitForEvent("download"), p.locator("[data-leave-export]").click()]);
-  const csv = await (await dl.createReadStream()).toArray();
-  assert.match(Buffer.concat(csv).toString("utf8"), /Acquis N-1;Pris N-1;Solde N-1/);
-  await ctx.close();
 });
 
 await step("mobile : navigation repliable", async () => {

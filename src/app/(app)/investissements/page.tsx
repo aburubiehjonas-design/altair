@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Investissements" };
 
 export default async function InvestmentsPage() {
   const s = await requirePage("investments.view");
-  const manage = hasPermission(s.ctx, "investments.manage");
+  const manage = hasPermission(s.ctx.role, "investments.manage");
   const rows = await listScenarios(s.ctx);
   return (
     <>

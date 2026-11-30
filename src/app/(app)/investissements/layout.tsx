@@ -9,7 +9,7 @@ export default async function InvestmentsLayout({ children }: { children: ReactN
     <>
       <SubNav label="Sections investissements" items={[
         { href: "/investissements", label: "Simulations", exact: true },
-        ...(hasPermission(s.ctx, "investments.manage") ? [{ href: "/investissements/nouveau", label: "Nouvelle simulation" }] : []),
+        ...(hasPermission(s.ctx.role, "investments.manage") ? [{ href: "/investissements/nouveau", label: "Nouvelle simulation" }] : []),
       ]} />
       {children}
     </>

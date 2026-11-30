@@ -146,7 +146,7 @@ export interface EstablishmentBaseline {
  */
 export async function establishmentBaselines(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<Record<string, EstablishmentBaseline>> {
   assertPermission(ctx, "investments.manage");
-  if (!hasPermission(ctx, "finance.view")) return {};
+  if (!hasPermission(ctx.role, "finance.view")) return {};
   const period = last12Months(today);
   const out: Record<string, EstablishmentBaseline> = {};
   for (const id of establishmentIds) {

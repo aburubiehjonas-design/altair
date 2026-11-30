@@ -108,7 +108,7 @@ export async function listCustomers(ctx: AccessContext, opts: { q?: string; filt
   return { rows: rows.map((r) => ({ ...r.c, bookings: r.bookings ?? 0, visits: r.visits ?? 0, noShows: r.noShows ?? 0, lastVisit: r.lastVisit, nextBooking: r.nextBooking })), total, page, pages: Math.max(1, Math.ceil(total / 50)) };
 }
 
-export async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
+async function loadCustomer(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new CustomerError("Client introuvable.");
   const c = schema.customers;
   const [row] = await dbx.select().from(c).where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
@@ -281,8 +281,6 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
     moved.reservations = (await tx.update(schema.reservations).set({ customerId: keepId }).where(and(eq(schema.reservations.organizationId, org), eq(schema.reservations.customerId, dropId))).returning({ id: schema.reservations.id })).length;
     moved.quotes = (await tx.update(schema.quotes).set({ customerId: keepId }).where(and(eq(schema.quotes.organizationId, org), eq(schema.quotes.customerId, dropId))).returning({ id: schema.quotes.id })).length;
     moved.leads = (await tx.update(schema.leads).set({ customerId: keepId }).where(and(eq(schema.leads.organizationId, org), eq(schema.leads.customerId, dropId))).returning({ id: schema.leads.id })).length;
-    // Fidélité : les mouvements suivent la fiche conservée (les visites suivent déjà les réservations).
-    await tx.update(schema.loyaltyEvents).set({ customerId: keepId }).where(and(eq(schema.loyaltyEvents.organizationId, org), eq(schema.loyaltyEvents.customerId, dropId)));
     // Un même envoi ne peut pas compter deux fois le client : on garde la ligne de la fiche conservée.
     const cr = schema.campaignRecipients;
     moved.campaigns = (await tx.update(cr).set({ customerId: keepId })

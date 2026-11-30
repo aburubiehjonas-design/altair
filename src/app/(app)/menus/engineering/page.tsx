@@ -33,7 +33,7 @@ function Method() {
 export default async function MenuEngineeringPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("recipes.view");
   const sp = await searchParams;
-  if (!hasPermission(s.ctx, "sales.view")) {
+  if (!hasPermission(s.ctx.role, "sales.view")) {
     return (
       <>
         <PageHeader eyebrow="ALTAIR Menus" title="Menu engineering" />

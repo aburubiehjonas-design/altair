@@ -29,7 +29,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     cid ? getConversation(s.ctx, cid).catch((e) => { if (e instanceof AssistantError) return null; throw e; }) : Promise.resolve(null),
   ]);
   const ready = settings.hasKey && settings.status === "connected";
-  const admin = hasPermission(s.ctx, "connect.manage");
+  const admin = hasPermission(s.ctx.role, "connect.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Intelligence" title="Assistant" description="Posez vos questions en français : l'assistant répond à partir des chiffres d'ALTAIR que vous pouvez déjà consulter, sans rien modifier." />
@@ -58,7 +58,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
               <span id="fin" />
             </div>
           ) : ready && (
-            <div className="grid gap-2 sm:grid-cols-2">{SUGGESTIONS.filter((x) => !x.perm || hasPermission(s.ctx, x.perm)).map(({ q }) => (
+            <div className="grid gap-2 sm:grid-cols-2">{SUGGESTIONS.filter((x) => !x.perm || hasPermission(s.ctx.role, x.perm)).map(({ q }) => (
               <ActionForm key={q} action={askAction} hidden={{ q }} submit={q} pending="L'assistant réfléchit…" className="space-y-1" buttonClass="h-auto min-h-11 w-full rounded-xl border border-border px-3 py-2 text-left text-sm hover:border-accent disabled:opacity-50" />
             ))}</div>
           )}

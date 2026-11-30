@@ -43,7 +43,7 @@ afterAll(async () => { await pool.end(); });
 
 describe("campagnes e-mail", () => {
   it("segments : uniquement les clients d'accord avec une adresse", async () => {
-    expect(await segmentCounts(A.ctx, est, TODAY)).toEqual({ accord: 3, vip: 1, habitues: 1, inactifs: 1, nouveaux: 0, anniversaire: 1, recompense: 0, presque: 0 });
+    expect(await segmentCounts(A.ctx, est, TODAY)).toEqual({ accord: 3, vip: 1, habitues: 1, inactifs: 1, nouveaux: 0, anniversaire: 1 });
     await expect(segmentCounts(B.ctx, est, TODAY)).rejects.toThrow(PermissionDeniedError);
   });
 

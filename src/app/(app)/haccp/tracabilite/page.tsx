@@ -22,7 +22,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
+  const canRecord = hasPermission(s.ctx.role, "haccp.record"), canManage = hasPermission(s.ctx.role, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };

@@ -100,7 +100,7 @@ async function resolveShare(token: string, now: Date, dbx: DB) {
   const [share] = await dbx.select().from(S).where(eq(S.tokenHash, hashToken(token)));
   if (!share || shareState(share, now) !== "actif" || !share.createdBy) throw new ShareUnavailableError();
   const ctx = await loadAccessContext(share.createdBy, share.organizationId, dbx);
-  if (!ctx || !hasPermission(ctx, "compliance.view") || !hasPermission(ctx, "documents.view")) throw new ShareUnavailableError();
+  if (!ctx || !hasPermission(ctx.role, "compliance.view") || !hasPermission(ctx.role, "documents.view")) throw new ShareUnavailableError();
   if (ctx.establishmentIds && !ctx.establishmentIds.includes(share.establishmentId)) throw new ShareUnavailableError();
   return { share, ctx };
 }

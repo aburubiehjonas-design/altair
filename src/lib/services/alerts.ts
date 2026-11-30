@@ -43,7 +43,7 @@ const pct = (d: D) => `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString
 
 export async function listAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<AlertItem[]> {
   const out: AlertItem[] = [];
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
 
   // HACCP : non-conformités des 7 derniers jours et relevés de température du jour non faits.
   if (can("haccp.view")) {

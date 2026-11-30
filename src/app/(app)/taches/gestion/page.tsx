@@ -18,7 +18,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
   const s = await requirePage("tasks.view");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canManage = hasPermission(s.ctx, "tasks.manage");
+  const canManage = hasPermission(s.ctx.role, "tasks.manage");
   const [rows, users] = est ? await Promise.all([listTasks(s.ctx, est.id, { includeArchived: true }), canManage ? assignableUsers(s.ctx) : []]) : [[], []];
   const editing = typeof sp.edit === "string" ? rows.find((r) => r.task.id === sp.edit)?.task : undefined;
   const initial: TaskInitial = editing ? { id: editing.id, title: editing.title, instructions: editing.instructions ?? "", category: editing.category, frequency: editing.frequency, weekdays: editing.weekdays ?? [],

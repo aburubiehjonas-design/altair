@@ -31,7 +31,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
           <Card>
             <CardTitle hint={data.updatedAt ? `Mis à jour le ${data.updatedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : "Pas encore renseigné"}>{data.establishment.name}</CardTitle>
-            <ProfileForm establishmentId={data.establishment.id} profile={data.profile} disabled={!hasPermission(s.ctx, "compliance.manage")} />
+            <ProfileForm establishmentId={data.establishment.id} profile={data.profile} disabled={!hasPermission(s.ctx.role, "compliance.manage")} />
           </Card>
           <div className="space-y-4">
             <Card>

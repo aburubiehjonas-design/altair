@@ -16,7 +16,7 @@ const T = schema.forumTopics;
 const R = schema.forumReplies;
 const A = schema.feedbackAmbassadors;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const canManage = (ctx: AccessContext) => hasPermission(ctx, "feedback.manage");
+const canManage = (ctx: AccessContext) => hasPermission(ctx.role, "feedback.manage");
 
 export async function isAmbassador(ctx: AccessContext, dbx: DB | Tx = defaultDb) {
   const [r] = await dbx.select({ u: A.userId }).from(A).where(and(eq(A.organizationId, ctx.organizationId), eq(A.userId, ctx.userId)));

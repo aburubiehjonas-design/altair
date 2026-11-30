@@ -13,7 +13,7 @@ const text = (body: string, status: number) => new Response(body, { status, head
 export async function GET(req: Request, { params }: { params: Promise<{ organisme: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return text("Non authentifié", 401);
-  if (!hasPermission(s.ctx, "compliance.view") || !hasPermission(s.ctx, "documents.view")) return text("Accès refusé", 403);
+  if (!hasPermission(s.ctx.role, "compliance.view") || !hasPermission(s.ctx.role, "documents.view")) return text("Accès refusé", 403);
   const { organisme } = await params;
   const sp = new URL(req.url).searchParams;
   const e = sp.get("e") ?? "", from = sp.get("from");

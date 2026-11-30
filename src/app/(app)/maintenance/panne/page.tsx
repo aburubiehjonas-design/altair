@@ -17,7 +17,7 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const reg = est ? await equipmentRegister(s.ctx, est.id) : [];
-  const canManage = hasPermission(s.ctx, "maintenance.manage");
+  const canManage = hasPermission(s.ctx.role, "maintenance.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title="Signaler une panne" description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin : la direction est prévenue sur la page Alertes."

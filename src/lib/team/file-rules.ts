@@ -3,7 +3,7 @@
  * « restreint » : la direction doit avoir team.sensitive (santé, en cohérence avec ADR-095).
  * « confidentiel » : accès inchangé, téléchargements tracés. Le salarié garde l'accès à ses propres fichiers visibles.
  */
-import { hasPermission, type PermissionSubject } from "@/lib/auth/permissions";
+import { hasPermission, type Role } from "@/lib/auth/permissions";
 import type { Sensitivity } from "@/lib/business-docs/rules";
 
 export const FILE_SENSITIVITY: Record<string, Sensitivity> = {
@@ -16,4 +16,4 @@ export const FILE_SENSITIVITY: Record<string, Sensitivity> = {
 };
 export const fileSensitivity = (category: string): Sensitivity => FILE_SENSITIVITY[category] ?? "normal";
 /** Accès de la direction (team.view déjà vérifié) à un fichier de cette catégorie. */
-export const managerCanReadFile = (role: PermissionSubject, category: string) => fileSensitivity(category) !== "restreint" || hasPermission(role, "team.sensitive");
+export const managerCanReadFile = (role: Role, category: string) => fileSensitivity(category) !== "restreint" || hasPermission(role, "team.sensitive");

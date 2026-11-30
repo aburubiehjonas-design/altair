@@ -19,7 +19,7 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
   const scope = await loadScope(s.ctx, sp);
-  const canManage = hasPermission(s.ctx, "haccp.manage");
+  const canManage = hasPermission(s.ctx.role, "haccp.manage");
   const equipmentId = one("eq") || null;
   const nc = one("nc") === "1";
   const [rows, eqs] = await Promise.all([

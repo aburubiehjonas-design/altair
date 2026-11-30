@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addContractAction, archiveEmployeeAction, deleteEmployeeAction, endContractAction, planningHiddenAction, type ActionState } from "./actions";
+import { addContractAction, archiveEmployeeAction, endContractAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -47,31 +47,6 @@ export function ArchiveEmployeeForm({ id, archived }: { id: string; archived: bo
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="archived" value={archived ? "0" : "1"} />
       <Button type="submit" size="sm" variant="secondary" disabled={p}>{archived ? "Réintégrer dans les effectifs" : "Sortir des effectifs"}</Button>
-      <Msg s={s} />
-    </form>
-  );
-}
-
-export function PlanningHiddenForm({ id, hidden }: { id: string; hidden: boolean }) {
-  const [s, a, p] = useActionState(planningHiddenAction, init);
-  const aSubmit = useKeptSubmit(s, a);
-  return (
-    <form action={a} onSubmit={aSubmit} className="space-y-2" data-planning-hidden={hidden ? "1" : "0"}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="hidden" value={hidden ? "0" : "1"} />
-      <Button type="submit" size="sm" variant="secondary" disabled={p}>{hidden ? "Afficher au planning" : "Masquer du planning"}</Button>
-      <Msg s={s} />
-    </form>
-  );
-}
-
-export function DeleteEmployeeForm({ id, name }: { id: string; name: string }) {
-  const [s, a, p] = useActionState(deleteEmployeeAction, init);
-  return (
-    <form action={a} className="space-y-2" data-delete-employee
-      onSubmit={(e) => { if (!window.confirm(`Supprimer définitivement la fiche de ${name} ? Ses shifts et absences planifiés seront aussi supprimés.`)) e.preventDefault(); }}>
-      <input type="hidden" name="id" value={id} />
-      <Button type="submit" size="sm" variant="danger" disabled={p}>{p ? "Suppression…" : "Supprimer la fiche"}</Button>
       <Msg s={s} />
     </form>
   );

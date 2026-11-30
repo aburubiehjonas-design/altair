@@ -22,7 +22,7 @@ export default async function RoadmapPage() {
         actions={<>
           <Link href="/idees/nouvelle?depuis=/idees/feuille-de-route" className={buttonClass()}>Proposer une idée</Link>
         </>} />
-      <IdeasNav current="/idees/feuille-de-route" manage={hasPermission(s.ctx, "feedback.manage")} />
+      <IdeasNav current="/idees/feuille-de-route" manage={hasPermission(s.ctx.role, "feedback.manage")} />
       <Card className="mb-5 flex flex-wrap items-start gap-4 p-4">
         <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
         <div className="min-w-56 flex-1">

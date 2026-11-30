@@ -42,7 +42,7 @@ describe("documents : sensibilité (v0.87)", () => {
   it("accès par rôle : restreint pour direction et comptable seulement ; journal hors « normal »", () => {
     for (const r of ROLES) {
       expect(canReadSensitivity(r, "restreint")).toBe(["owner", "admin", "director", "accountant"].includes(r));
-      expect(canReadSensitivity(r, "confidentiel")).toBe(["owner", "admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "viewer"].includes(r));
+      expect(canReadSensitivity(r, "confidentiel")).toBe(["owner", "admin", "director", "manager", "accountant", "viewer"].includes(r));
     }
     expect(readableLevels("manager")).toEqual(["normal", "confidentiel"]);
     expect(readableLevels("chef")).toEqual([]);

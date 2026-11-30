@@ -24,7 +24,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
   const today = serviceDay(new Date());
   const raw = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
   const day = raw > today ? today : raw;
-  const canManage = hasPermission(s.ctx, "clock.manage");
+  const canManage = hasPermission(s.ctx.role, "clock.manage");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
   const label = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00:00Z`));
   const q = (d: string) => `/pointeuse?e=${est?.id ?? ""}&d=${d}`;

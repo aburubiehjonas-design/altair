@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
-import { TeamError, addContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
+import { TeamError, addContract, createEmployee, endContract, recordDpae, setEmployeeArchived, updateEmployee } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
 
@@ -50,7 +50,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
   let id: string;
   try {
     const withContract = f.get("withContract") === "on";
-    id = (await createEmployee(s.ctx, { ...employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
+    id = (await createEmployee(s.ctx, { ...employeeValues(f, "", hasPermission(s.ctx.role, "team.sensitive")), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
   } catch (e) {
     const r = toError(e);
     // Les erreurs du contrat initial portent le préfixe « contract. » : on les rattache aux champs c_*.
@@ -64,7 +64,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
 export async function updateEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never);
+    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx.role, "team.sensitive")) as never);
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: "Fiche salarié enregistrée." };
   } catch (e) { return toError(e); }
@@ -108,27 +108,6 @@ export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promi
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: r.exited ? `Salarié sorti des effectifs. ${exitMessage(r.exited)}` : "Salarié réintégré. Son accès à ALTAIR et son code PIN ne sont pas rendus d'office." };
   } catch (e) { return toError(e); }
-}
-
-export async function planningHiddenAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  const s = await requirePage("team.manage");
-  const hidden = f.get("hidden") === "1";
-  try {
-    await setEmployeePlanningHidden(s.ctx, str(f, "id"), hidden);
-    revalidatePath("/equipe", "layout");
-    revalidatePath("/planning", "layout");
-    return { ...idle, status: "success", message: hidden ? "Salarié masqué du planning. Il reste dans les effectifs." : "Salarié de nouveau affiché au planning." };
-  } catch (e) { return toError(e); }
-}
-
-export async function deleteEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  const s = await requirePage("team.manage");
-  try {
-    await deleteEmployee(s.ctx, str(f, "id"));
-  } catch (e) { return toError(e); }
-  revalidatePath("/equipe", "layout");
-  revalidatePath("/planning", "layout");
-  redirect("/equipe?supprime=1");
 }
 
 /** DPAE enregistrée sur le contrat initial (ADR-094) : date et n° d'accusé, déclaration « non concerné » avec motif, ou effacement. */

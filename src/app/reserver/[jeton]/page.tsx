@@ -3,8 +3,6 @@ import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { publicBookingPage } from "@/lib/services/online-booking";
 import { PublicBooking } from "./booking";
-import { headers } from "next/headers";
-import { publicJsonLd } from "@/lib/services/seo";
 
 export const metadata: Metadata = { title: "Réserver une table", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -12,15 +10,8 @@ export const dynamic = "force-dynamic";
 export default async function ReservePage({ params }: { params: Promise<{ jeton: string }> }) {
   const { jeton } = await params;
   const info = await publicBookingPage(jeton);
-  let ld: Record<string, unknown> | null = null;
-  if (info) {
-    const h = await headers();
-    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-    ld = await publicJsonLd(info.establishmentId, info.organizationId, `${origin}/reserver/${jeton}`);
-  }
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
-      {ld && <script type="application/ld+json" data-jsonld dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
       <div className="relative w-full max-w-md">
         {!info ? (

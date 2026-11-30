@@ -21,7 +21,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const manage = hasPermission(s.ctx, "bank.manage");
+  const manage = hasPermission(s.ctx.role, "bank.manage");
   const items = await listPlanItems(s.ctx, est.id);
   return (
     <>

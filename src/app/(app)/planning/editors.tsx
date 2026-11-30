@@ -1,8 +1,8 @@
 "use client";
 import { useActionState } from "react";
-import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
+import { deleteShiftAction, duplicateWeekAction, publishWeekAction, removeAbsenceAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
-import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS } from "@/lib/team/planning";
+import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_TAGS } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -11,23 +11,21 @@ const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message &&
 type Ctx = { establishmentId: string; vue: string };
 const Hidden = ({ c }: { c: Ctx }) => <><input type="hidden" name="establishmentId" value={c.establishmentId} /><input type="hidden" name="vue" value={c.vue} /></>;
 
-export function ShiftEditor({ c, employees, teams, shift, defaults, templates = [] }: {
+export function ShiftEditor({ c, employees, teams, shift, defaults }: {
   c: Ctx;
   employees: { id: string; name: string; team: string }[];
   teams: string[];
-  shift?: { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; note: string | null; color: string | null };
+  shift?: { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null; note: string | null };
   defaults?: { employeeId?: string; team?: string; date: string };
-  templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
 }) {
   const [s, a, p] = useActionState(saveShiftAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const [ds, da, dp] = useActionState(deleteShiftAction, init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
-  const v = shift ?? { employeeId: defaults?.employeeId ?? null, team: defaults?.team ?? "", date: defaults?.date ?? "", startTime: "", endTime: "", breakMinutes: 0, tag: null, note: null, color: null };
+  const v = shift ?? { employeeId: defaults?.employeeId ?? null, team: defaults?.team ?? "", date: defaults?.date ?? "", startTime: "", endTime: "", breakMinutes: 0, tag: null, note: null };
   return (
     <div className="space-y-3">
-      {!shift && defaults && templates.length > 0 && <TemplateQuickAdd c={c} templates={templates} defaults={defaults} />}
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} />
         {shift && <input type="hidden" name="id" value={shift.id} />}
@@ -54,7 +52,6 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
             <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
           </div>
           <div><Label htmlFor="sh-note">Note</Label><Input id="sh-note" name="note" defaultValue={v.note ?? ""} /></div>
-          <ColorPicker name="color" value={v.color} />
         </div>
         <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : shift ? "Enregistrer le shift" : "Ajouter le shift"}</Button>
         <Msg s={s} />
@@ -119,7 +116,7 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
           <Button type="submit" size="sm" disabled={pp}>{published ? "Republier" : "Publier la semaine"}</Button>
         </form>
         {published && (
-          <form action={pa} onSubmit={paSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp}>Dépublier</Button></form>
+          <form action={pa} onSubmit={paSubmit}><Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="0" /><Button type="submit" size="sm" variant="ghost" disabled={pp}>Repasser en brouillon</Button></form>
         )}
       </div>
       <Msg s={ds.message ? ds : ps} />
@@ -183,112 +180,6 @@ export function BudgetForm({ c, week, salesForecastHt, hoursBudget }: { c: Ctx; 
         <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-9">Enregistrer le budget</Button>
       </div>
       <Msg s={s} />
-    </form>
-  );
-}
-
-/** Palette : « couleur de l'équipe » par défaut, ou une couleur choisie. */
-export function ColorPicker({ name, value }: { name: string; value: string | null }) {
-  return (
-    <fieldset className="sm:col-span-3">
-      <legend className="mb-1 text-xs font-medium">Couleur</legend>
-      <div className="flex flex-wrap gap-2 text-xs">
-        <label className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
-        {SHIFT_COLORS.map((c) => (
-          <label key={c.key} className={`flex items-center gap-1.5 rounded-md border px-2 py-1 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Ajout en un clic d'un shift prédéfini sur la case choisie. */
-function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id: string; name: string; startTime: string; endTime: string; team: string | null }[]; defaults: { employeeId?: string; team?: string; date: string } }) {
-  const [s, a, p] = useActionState(addFromTemplateAction, init);
-  const aSubmit = useKeptSubmit(s, a);
-  return (
-    <form action={a} onSubmit={aSubmit} className="space-y-2 rounded-lg border border-border p-3" data-template-quick>
-      <Hidden c={c} />
-      <input type="hidden" name="date" value={defaults.date} />
-      {defaults.employeeId ? <input type="hidden" name="employeeId" value={defaults.employeeId} /> : <input type="hidden" name="team" value={defaults.team ?? ""} />}
-      <p className="text-xs font-medium">Shifts prédéfinis : un clic suffit</p>
-      <div className="flex flex-wrap gap-1.5">
-        {templates.map((t) => (
-          <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-md border border-border px-2 py-1 text-xs hover:border-accent">
-            {t.name} <span className="num text-muted">{t.startTime}–{t.endTime}</span>
-          </button>
-        ))}
-      </div>
-      <Msg s={s} />
-    </form>
-  );
-}
-
-/** Suppression de shifts sur plusieurs salariés et plusieurs jours à la fois (les shifts validés restent). */
-export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id: string; name: string; team: string }[]; days: { date: string; label: string }[] }) {
-  const [s, a, p] = useActionState(bulkDeleteAction, init);
-  const aSubmit = useKeptSubmit(s, a);
-  const teams = [...new Set(employees.map((e) => e.team))];
-  return (
-    <form action={a} onSubmit={(e) => { if (!window.confirm("Supprimer les shifts sélectionnés ? Les shifts déjà validés sont conservés.")) { e.preventDefault(); return; } aSubmit(e); }} className="space-y-3" data-bulk-delete>
-      <Hidden c={c} />
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-        <fieldset className="space-y-2 text-sm">
-          <legend className="mb-1 text-xs font-medium">Salariés</legend>
-          {teams.map((t) => (
-            <div key={t}>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t}</p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {employees.filter((e) => e.team === t).map((e) => <label key={e.id} className="flex items-center gap-1.5"><input type="checkbox" name="employeeIds" value={e.id} /> {e.name}</label>)}
-              </div>
-            </div>
-          ))}
-          <label className="flex items-center gap-1.5"><input type="checkbox" name="unassigned" /> Shifts à pourvoir</label>
-        </fieldset>
-        <fieldset className="space-y-1 text-sm">
-          <legend className="mb-1 text-xs font-medium">Jours</legend>
-          {days.map((d) => <label key={d.date} className="flex items-center gap-1.5"><input type="checkbox" name="dates" value={d.date} defaultChecked /> {d.label}</label>)}
-        </fieldset>
-      </div>
-      <Button type="submit" size="sm" variant="danger" disabled={p}>{p ? "Suppression…" : "Supprimer les shifts sélectionnés"}</Button>
-      <Msg s={s} />
-    </form>
-  );
-}
-
-/** Création ou modification d'un shift prédéfini. */
-export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; template?: { id: string; name: string; team: string | null; startTime: string; endTime: string; breakMinutes: number; tag: string | null; color: string | null } }) {
-  const [s, a, p] = useActionState(saveTemplateAction, init);
-  const aSubmit = useKeptSubmit(s, a);
-  const pre = template ? `tp-${template.id.slice(0, 8)}` : "tp-new";
-  return (
-    <form action={a} onSubmit={aSubmit} className="space-y-3">
-      <Hidden c={c} />
-      {template && <input type="hidden" name="id" value={template.id} />}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div><Label htmlFor={`${pre}-name`} required>Nom</Label><Input id={`${pre}-name`} name="name" defaultValue={template?.name ?? ""} placeholder="Matin, Soir, Coupure…" /></div>
-        <div><Label htmlFor={`${pre}-team`}>Équipe</Label><Select id={`${pre}-team`} name="team" defaultValue={template?.team ?? ""}><option value="">Toutes</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</Select></div>
-        <div><Label htmlFor={`${pre}-tag`}>Étiquette</Label><Input id={`${pre}-tag`} name="tag" list="sh-tags" defaultValue={template?.tag ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-start`} required>Début</Label><Input id={`${pre}-start`} name="startTime" type="time" defaultValue={template?.startTime ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-end`} required>Fin</Label><Input id={`${pre}-end`} name="endTime" type="time" defaultValue={template?.endTime ?? ""} /></div>
-        <div><Label htmlFor={`${pre}-break`}>Pause (minutes)</Label><Input id={`${pre}-break`} name="breakMinutes" inputMode="numeric" defaultValue={String(template?.breakMinutes || "")} placeholder="0" /></div>
-        <ColorPicker name="color" value={template?.color ?? null} />
-      </div>
-      <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
-      <Button type="submit" size="sm" disabled={p}>{template ? "Enregistrer" : "Ajouter le shift prédéfini"}</Button>
-      <Msg s={s} />
-    </form>
-  );
-}
-
-export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
-  const [s, a, p] = useActionState(deleteTemplateAction, init);
-  const aSubmit = useKeptSubmit(s, a);
-  return (
-    <form action={a} onSubmit={aSubmit}>
-      <Hidden c={c} /><input type="hidden" name="id" value={id} />
-      <Button type="submit" size="sm" variant="ghost" disabled={p}>Supprimer</Button>
-      {s.status === "error" && <p className="text-[11px] text-danger">{s.message}</p>}
     </form>
   );
 }

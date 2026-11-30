@@ -16,7 +16,7 @@ export default async function TaskHistoryPage({ searchParams }: { searchParams: 
   const s = await requirePage("tasks.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canManage = hasPermission(s.ctx, "tasks.manage");
+  const canManage = hasPermission(s.ctx.role, "tasks.manage");
   const today = todayParis();
   const rows = est ? await listCompletions(s.ctx, est.id, { from: minus(today, 30), to: today }) : [];
   return (

@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { memberSubject, type AccessContext } from "@/lib/auth/permissions";
+import type { AccessContext, Role } from "@/lib/auth/permissions";
 
 /**
  * Construit le contexte d'accès d'un utilisateur dans une organisation, ou null s'il n'en est pas membre
@@ -18,8 +18,7 @@ export async function loadAccessContext(userId: string, organizationId: string, 
       .where(eq(schema.membershipEstablishments.membershipId, m.id));
     establishmentIds = rows.map((r) => r.id);
   }
-  const subject = memberSubject(m);
-  return { userId, organizationId, role: subject.role, permissions: subject.permissions, establishmentIds };
+  return { userId, organizationId, role: m.role as Role, establishmentIds };
 }
 
 /** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */

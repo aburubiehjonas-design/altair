@@ -1,8 +1,7 @@
 import { D, toDecimal } from "./decimal";
-import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
-import { fromTTC } from "./vat";
+import { fromTTC, vatByRate } from "./vat";
 import { allocate } from "./allocation";
 import { serviceAt, type ServicePeriod } from "./service-periods";
 import type { SaleInput } from "./operating-result";
@@ -141,15 +140,7 @@ export function computeSalesMetrics(input: {
   const vatWarning = "Contrôle de gestion recalculé ligne à ligne (TTC → HT) : ne remplace pas la déclaration de TVA ; Pennylane et Cashpad font foi.";
 
   // TVA collectée par taux
-  // Même regroupement que vatByRate (clé = taux normalisé), en sommes exactes rapides.
-  const rateAcc = new Map<string, { ht: ExactSum; vat: ExactSum; ttc: ExactSum }>();
-  for (const x of s) {
-    const key = toDecimal(x.vatRate, "taux de TVA").toString();
-    let cur = rateAcc.get(key);
-    if (!cur) { cur = { ht: new ExactSum(), vat: new ExactSum(), ttc: new ExactSum() }; rateAcc.set(key, cur); }
-    cur.ht.add(x.amountHt); cur.vat.add(x.vatAmount); cur.ttc.add(x.amountTtc);
-  }
-  const byRate = new Map([...rateAcc].map(([k, v]) => [k, { ht: v.ht.toMoney(), vat: v.vat.toMoney(), ttc: v.ttc.toMoney() }]));
+  const byRate = vatByRate(s.map((x) => ({ ht: Money.of(x.amountHt), vat: Money.of(x.vatAmount), ttc: Money.of(x.amountTtc), rate: toDecimal(x.vatRate, "taux de TVA") })));
   const rates = [...byRate.entries()].sort((a, b) => new D(b[0]).comparedTo(new D(a[0])));
   const vatRows = rates.map(([rate, v]) => {
     const label = pctLabel(new D(rate));
@@ -165,8 +156,8 @@ export function computeSalesMetrics(input: {
   // Tickets : (établissement, date, référence) distincts (FIN-SALES-005 : numéros réels en v2)
   const ticketKey = (x: { establishmentId: string; businessDate: string; ticketRef: string }) => `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`;
   const tickets = new Set(s.map(ticketKey)).size;
-  const ttc = s.reduce((a, x) => a.add(x.amountTtc), new ExactSum()).toMoney();
-  const ht = s.reduce((a, x) => a.add(x.amountHt), new ExactSum()).toMoney();
+  const ttc = Money.sum(s.map((x) => Money.of(x.amountTtc)));
+  const ht = Money.sum(s.map((x) => Money.of(x.amountHt)));
   const v1Lines = s.filter((x) => (x.formatVersion ?? 1) !== 2).length;
   const refWarning = "Suppose que la colonne « reference » du fichier est un numéro de ticket : si elle identifie chaque ligne, le nombre de tickets est surestimé.";
   const allV2 = !none && v1Lines === 0;
@@ -177,14 +168,14 @@ export function computeSalesMetrics(input: {
 
   // Modes de paiement (FIN-SALES-005 : les lignes de paiement font foi pour les tickets qui en ont)
   const paidTickets = new Set(pays.map(ticketKey));
-  const bucketAcc = new Map<string, { label: string; ttc: ExactSum; lines: number }>();
+  const buckets = new Map<string, { label: string; ttc: Money; lines: number }>();
   let withMethod = 0;
   const addBucket = (raw: string, amount: string) => {
     const key = raw ? raw.toLowerCase() : "";
-    let cur = bucketAcc.get(key);
-    if (!cur) { cur = { label: raw || NO_PAYMENT_METHOD, ttc: new ExactSum(), lines: 0 }; bucketAcc.set(key, cur); }
-    cur.ttc.add(amount);
+    const cur = buckets.get(key) ?? { label: raw || NO_PAYMENT_METHOD, ttc: Money.zero(), lines: 0 };
+    cur.ttc = cur.ttc.add(Money.of(amount));
     cur.lines++;
+    buckets.set(key, cur);
   };
   for (const x of s) {
     if (paidTickets.has(ticketKey(x))) { withMethod++; continue; }
@@ -194,7 +185,6 @@ export function computeSalesMetrics(input: {
   }
   const ticketsWithSales = new Set(s.map(ticketKey));
   for (const p of pays) if (ticketsWithSales.has(ticketKey(p))) addBucket(p.method.trim(), p.amountTtc);
-  const buckets = new Map([...bucketAcc].map(([k, v]) => [k, { label: v.label, ttc: v.ttc.toMoney(), lines: v.lines }]));
   const usedPaymentLines = pays.some((p) => ticketsWithSales.has(ticketKey(p)));
   const coverage = s.length ? new D(withMethod).div(s.length) : new D(0);
   const splitReliability: Reliability = reliabilityOf(coverage);
@@ -221,24 +211,21 @@ export function computeSalesMetrics(input: {
     formula: string; missing: string; unknownLabel?: string; order?: (a: string, b: string) => number; limit?: number; withQuantity?: boolean; extraWarnings?: string[];
   }): Breakdown => {
     const unknownLabel = opts.unknownLabel ?? NOT_PROVIDED;
-    // Sommes exactes en entier (ExactSum) : même résultat que Money/Decimal, sans le coût de decimal.js ligne à ligne.
-    const acc = new Map<string, { label: string; ht: ExactSum; ttc: ExactSum; qty: ExactSum; qtyLines: number; lines: number }>();
-    const knownAbsSum = new ExactSum(), allAbsSum = new ExactSum();
-    let knownLines = 0;
+    const map = new Map<string, { label: string; ht: Money; ttc: Money; qty: D; qtyLines: number; lines: number }>();
+    let knownAbs = new D(0), allAbs = new D(0), knownLines = 0;
     for (const x of s) {
       const k = keyFn(x);
       const id = k?.key ?? "";
-      let cur = acc.get(id);
-      if (!cur) { cur = { label: k?.label ?? unknownLabel, ht: new ExactSum(), ttc: new ExactSum(), qty: new ExactSum(), qtyLines: 0, lines: 0 }; acc.set(id, cur); }
-      cur.ht.add(x.amountHt);
-      cur.ttc.add(x.amountTtc);
+      const cur = map.get(id) ?? { label: k?.label ?? unknownLabel, ht: Money.zero(), ttc: Money.zero(), qty: new D(0), qtyLines: 0, lines: 0 };
+      cur.ht = cur.ht.add(Money.of(x.amountHt));
+      cur.ttc = cur.ttc.add(Money.of(x.amountTtc));
       cur.lines++;
-      if (x.quantity) { cur.qty.add(toDecimal(x.quantity, "quantité")); cur.qtyLines++; }
-      allAbsSum.addAbs(x.amountHt);
-      if (k) { knownAbsSum.addAbs(x.amountHt); knownLines++; }
+      if (x.quantity) { cur.qty = cur.qty.plus(toDecimal(x.quantity, "quantité")); cur.qtyLines++; }
+      map.set(id, cur);
+      const a = toDecimal(x.amountHt, "montant HT").abs();
+      allAbs = allAbs.plus(a);
+      if (k) { knownAbs = knownAbs.plus(a); knownLines++; }
     }
-    const map = new Map([...acc].map(([id, v]) => [id, { label: v.label, ht: v.ht.toMoney(), ttc: v.ttc.toMoney(), qty: v.qty.toDecimal(), qtyLines: v.qtyLines, lines: v.lines }]));
-    const knownAbs = knownAbsSum.toDecimal(), allAbs = allAbsSum.toDecimal();
     if (knownLines === 0) {
       return { rows: [], coverage: fig(`${prefix}_coverage`, `${title} — couverture`, null, "percent", "none", opts.formula, none ? noSales : [opts.missing]) };
     }

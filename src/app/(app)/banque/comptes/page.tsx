@@ -36,7 +36,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const manage = hasPermission(s.ctx, "bank.manage");
+  const manage = hasPermission(s.ctx.role, "bank.manage");
   const today = todayParis();
   const [accounts, rules] = await Promise.all([listAccounts(s.ctx, est.id, { includeArchived: true }), listRules(s.ctx)]);
   return (

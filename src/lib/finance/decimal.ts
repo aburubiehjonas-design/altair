@@ -47,18 +47,7 @@ export function toDecimal(value: DecimalInput, label = "montant"): D {
     }
     return new D(value);
   }
-  // Les montants lus en base se répètent beaucoup (prix de carte, taux) : une chaîne déjà lue renvoie le même Decimal,
-  // immuable, sans repasser par l'analyse de decimal.js (le plus coûteux sur 20 000 lignes de ventes par mois).
-  const hit = PARSED.get(value);
-  if (hit) return hit;
   const s = value.trim();
   if (!DECIMAL_STRING.test(s)) throw new FinancialInputError(`${label} : format décimal invalide « ${value} »`);
-  const d = new D(s);
-  if (PARSED.size >= PARSED_MAX) PARSED.clear();
-  PARSED.set(value, d);
-  return d;
+  return new D(s);
 }
-
-/** Mémoire bornée des chaînes décimales déjà analysées (les Decimal sont immuables : partage sans risque). */
-const PARSED = new Map<string, D>();
-const PARSED_MAX = 20_000;

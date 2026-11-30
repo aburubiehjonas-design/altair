@@ -24,7 +24,7 @@ export default async function CreditRequestsPage({ searchParams }: { searchParam
     listCreditRequests(s.ctx, scope.establishmentIds, { status: "ouvertes" }),
     listSuppliers(s.ctx, { includeArchived: true }),
   ]);
-  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
   const pending = pendingTotal(all);
   const toSend = all.filter((r) => r.req.status === "open").length;
   return (

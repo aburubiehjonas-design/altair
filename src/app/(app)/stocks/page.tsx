@@ -37,7 +37,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0];
-  const canManage = hasPermission(s.ctx, "stock.manage");
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
   if (!est) return <><PageHeader eyebrow="ALTAIR Stocks" title="Stock" /><EmptyState title="Aucun établissement accessible" /></>;
   const today = todayParis();
   const [all, vocab] = await Promise.all([stockLevels(s.ctx, est, { theoretical: true }), productVocabulary(s.ctx)]);

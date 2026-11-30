@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { MFA_REQUIRED_ROLES, PERMISSIONS, ROLE_LABEL, ROLE_PERMISSIONS, assertPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
+import { MFA_REQUIRED_ROLES, ROLE_LABEL, assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
@@ -23,7 +23,7 @@ export class MemberError extends Error {}
 const FOREIGN_ACCOUNT = "Ce compte a aussi accès à une autre organisation : pour sa sécurité, la personne passe elle-même par « mot de passe oublié » sur la page de connexion.";
 
 /** Rôles qu'on peut donner depuis l'administration (le Propriétaire reste celui qui a créé l'organisation). */
-export const GRANTABLE_ROLES = ["admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "chef", "viewer", "staff", "cuisine"] as const satisfies readonly Role[];
+export const GRANTABLE_ROLES = ["admin", "director", "manager", "accountant", "chef", "viewer", "staff", "cuisine"] as const satisfies readonly Role[];
 export type GrantableRole = (typeof GRANTABLE_ROLES)[number];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
@@ -66,7 +66,7 @@ function withinCallerScope(ctx: AccessContext, all: boolean, establishmentIds: r
 export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "members.manage");
   const m = schema.memberships, u = schema.users;
-  const rows = await dbx.select({ id: m.id, userId: u.id, name: u.displayName, email: u.email, role: m.role, permissionsAdded: m.permissionsAdded, permissionsRemoved: m.permissionsRemoved, all: m.allEstablishments, lastLoginAt: u.lastLoginAt, disabledAt: u.disabledAt, mfaAt: u.totpEnabledAt, createdBy: u.createdByOrganizationId })
+  const rows = await dbx.select({ id: m.id, userId: u.id, name: u.displayName, email: u.email, role: m.role, all: m.allEstablishments, lastLoginAt: u.lastLoginAt, disabledAt: u.disabledAt, mfaAt: u.totpEnabledAt, createdBy: u.createdByOrganizationId })
     .from(m).innerJoin(u, eq(u.id, m.userId)).where(eq(m.organizationId, ctx.organizationId)).orderBy(asc(u.displayName));
   const ids = rows.map((r) => r.id);
   const scopes = ids.length ? await dbx.select({ membershipId: schema.membershipEstablishments.membershipId, id: schema.establishments.id, name: schema.establishments.name })
@@ -88,8 +88,6 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null, self: r.userId === ctx.userId, mfa: !hidden && !!r.mfaAt, hidden,
       shared: shared.has(r.userId),
       editable: r.userId !== ctx.userId && r.role !== "owner" && (r.role !== "admin" || ctx.role === "owner") && withinCallerScope(ctx, r.all, establishments.map((e) => e.id)),
-      /** Seul le propriétaire ajoute ou retire des accès à une personne (jamais à un autre propriétaire ni à lui-même). */
-      customizable: ctx.role === "owner" && r.userId !== ctx.userId && r.role !== "owner",
     };
   });
 }
@@ -170,9 +168,7 @@ export async function updateMember(ctx: AccessContext, membershipId: string, inp
   const ests = await checkScope(ctx, d, dbx);
   await dbx.transaction(async (tx) => {
     const prev = await tx.select({ id: schema.membershipEstablishments.establishmentId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, membershipId));
-    // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
-    const custom = normalizeCustom(d.role, before.m.permissionsAdded, before.m.permissionsRemoved);
-    await tx.update(schema.memberships).set({ role: d.role, allEstablishments: d.allEstablishments, permissionsAdded: custom.added, permissionsRemoved: custom.removed }).where(eq(schema.memberships.id, membershipId));
+    await tx.update(schema.memberships).set({ role: d.role, allEstablishments: d.allEstablishments }).where(eq(schema.memberships.id, membershipId));
     await tx.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, membershipId));
     if (ests.length) await tx.insert(schema.membershipEstablishments).values(ests.map((id) => ({ membershipId, establishmentId: id })));
     // Les sessions ouvertes gardent l'ancien périmètre en cache : on les ferme pour appliquer les nouveaux droits.
@@ -250,53 +246,4 @@ export async function setRequireMfa(ctx: AccessContext, requireMfa: boolean, dbx
     await tx.update(schema.organizations).set({ requireMfa }).where(eq(schema.organizations.id, ctx.organizationId));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "org.require_mfa", entityType: "organization", entityId: ctx.organizationId, after: { requireMfa } });
   });
-}
-
-/* ── Accès personnalisés par personne (propriétaire seulement) ─────────── */
-
-const KNOWN = new Set<string>(PERMISSIONS);
-
-/** Ramène des ajouts et retraits au rôle : on n'ajoute que ce que le rôle n'a pas, on ne retire que ce qu'il a. */
-export function normalizeCustom(role: Role, added: readonly string[], removed: readonly string[]) {
-  const base = new Set<string>(ROLE_PERMISSIONS[role]);
-  return {
-    added: [...new Set(added)].filter((p) => KNOWN.has(p) && !base.has(p)).sort() as Permission[],
-    removed: [...new Set(removed)].filter((p) => KNOWN.has(p) && base.has(p)).sort() as Permission[],
-  };
-}
-
-/** Accès d'un membre : droits de son rôle et accès ajoutés ou retirés. */
-export async function getMemberAccess(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "members.manage");
-  if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
-  const m = await loadMember(ctx, membershipId, dbx);
-  const role = m.m.role as Role;
-  return { id: m.m.id, name: m.displayName, email: m.email, role, roleDefaults: [...ROLE_PERMISSIONS[role]] as Permission[], added: m.m.permissionsAdded as Permission[], removed: m.m.permissionsRemoved as Permission[] };
-}
-
-/**
- * Le propriétaire fixe les droits exacts d'une personne : `granted` = toutes les cases cochées.
- * On enregistre l'écart avec le rôle (ajouts, retraits) pour qu'un droit ajouté plus tard au rôle reste suivi.
- */
-export async function setMemberPermissions(ctx: AccessContext, membershipId: string, granted: readonly string[], dbx: DB = defaultDb) {
-  assertPermission(ctx, "members.manage");
-  if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
-  const before = await loadMember(ctx, membershipId, dbx);
-  const role = before.m.role as Role;
-  const want = new Set(granted.filter((p) => KNOWN.has(p)));
-  const base = ROLE_PERMISSIONS[role];
-  const custom = normalizeCustom(role, [...want], base.filter((p) => !want.has(p)));
-  await dbx.transaction(async (tx) => {
-    await tx.update(schema.memberships).set({ permissionsAdded: custom.added, permissionsRemoved: custom.removed }).where(eq(schema.memberships.id, membershipId));
-    // Les droits sont relus à chaque page : la personne n'a pas besoin de se reconnecter.
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.permissions", entityType: "membership", entityId: membershipId,
-      before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved }, after: custom });
-  });
-  return custom;
-}
-
-/** Revenir aux droits du rôle, sans accès personnalisé. */
-export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
-  const m = await getMemberAccess(ctx, membershipId, dbx);
-  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx);
 }

@@ -15,7 +15,7 @@ export interface BookingTile { count: number; covers: number; pending: number; w
 export interface ReviewTile { average: string | null; count: number; unanswered: number; lateNegative: number }
 
 export async function dashboardTiles(ctx: AccessContext, establishmentIds: string[], selection: string | "all", today: string, dbx: DB = defaultDb) {
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
 
   let bank: BankTile | null = null;
   if (can("bank.view") && establishmentIds.length) {

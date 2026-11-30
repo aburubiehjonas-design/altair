@@ -12,7 +12,7 @@ import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const ests = await listEstablishments(s.ctx);
   const scope = parseScope(sp, ests.map((e) => e.e.id));
