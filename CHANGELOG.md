@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
+### Ajouté
+- **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.
+- **Page publique `/controle`** (sans compte, non indexée) : établissement, organisme, échéance du lien, pièces transmises, téléchargement du dossier ZIP (même contenu que le mode S.O.S.).
+### Sécurité
+- Jeton de 32 octets aléatoires, **seule son empreinte SHA-256 est conservée** ; il voyage dans le fragment de l'adresse (`#jeton=`) et le ZIP se demande en POST (jamais dans une URL ni un journal serveur). Réponse identique pour un lien faux, expiré ou révoqué ; limitation par adresse IP des jetons invalides.
+- Droits de l'auteur relus à chaque consultation : auteur retiré de l'organisation, de l'établissement ou privé des droits Conformité/Documents = lien inopérant. 10 liens actifs au plus par établissement.
+- Sommaire transmis **sans suivi interne** (manques, référentiel à valider) ; registre du personnel sans données sensibles. Création, révocation et chaque consultation auditées (`compliance.share_*`), téléchargements des documents confidentiels inscrits au journal.
+### Technique
+- Migration 0076 (`inspection_shares`). ADR-105, K-164 ; K-158 mis à jour.
+### Tests
+- `compliance-share.test.ts`, scénario e2e « lien contrôleur » (téléphone sans compte, ZIP, révocation).
+
 ## [0.94.0] — 30/11/2026 — Affichages à imprimer
 ### Ajouté
 - **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).

@@ -76,7 +76,7 @@ export async function sosFile(ctx: AccessContext, establishmentId: string, code:
 const ninetyDaysBefore = (today: string) => new Date(Date.parse(`${today}T00:00:00Z`) - 89 * 86_400_000).toISOString().slice(0, 10);
 
 /** Sommaire du dossier (PDF) : organisme, établissement, pièces incluses, manques, rubriques à documenter. */
-async function summaryPdf(f: SosFile, included: { path: string; label: string }[], meta: { today: string; author: string; haccpPeriod: { from: string; to: string } | null }) {
+async function summaryPdf(f: SosFile, included: { path: string; label: string }[], meta: { today: string; author: string; haccpPeriod: { from: string; to: string } | null; external?: boolean }) {
   const blocks: Block[] = [
     { kind: "title", text: `Dossier de contrôle : ${f.inspector.label}` },
     { kind: "subtitle", text: `${f.establishment.name} · préparé le ${fr(meta.today)} par ${meta.author}` },
@@ -90,6 +90,10 @@ async function summaryPdf(f: SosFile, included: { path: string; label: string }[
       : { kind: "para", text: "Aucune pièce disponible dans ALTAIR pour cet organisme." },
   ];
   if (meta.haccpPeriod) blocks.push({ kind: "para", text: `Dossier HACCP : période du ${fr(meta.haccpPeriod.from)} au ${fr(meta.haccpPeriod.to)}.` });
+  if (meta.external) {
+    // Lien temporaire pour le contrôleur : le sommaire liste les pièces transmises, sans le suivi interne (manques, référentiel à valider).
+    return renderPdf(blocks, { title: `Dossier de contrôle ${f.inspector.label}`, author: "ALTAIR", subject: f.establishment.name, footer: "ALTAIR · pièces transmises par l'établissement" });
+  }
   blocks.push({ kind: "heading", text: "Obligations validées par un professionnel" });
   blocks.push(f.activated.length
     ? { kind: "table", columns: [{ label: "Code", width: 1.4 }, { label: "Obligation", width: 3 }, { label: "État", width: 2 }],
@@ -112,7 +116,7 @@ async function summaryPdf(f: SosFile, included: { path: string; label: string }[
  * Dossier ZIP du mode S.O.S. : 00-Sommaire.pdf, documents en cours des catégories de l'organisme, dossier HACCP (90 derniers
  * jours par défaut) et registre du personnel selon les droits. Le plan est calculé et tracé avant l'envoi du premier fichier.
  */
-export async function sosDossier(ctx: AccessContext, establishmentId: string, code: string, opts: { today: string; author: string; haccpFrom?: string | null; ip?: string | null }, dbx: DB = defaultDb) {
+export async function sosDossier(ctx: AccessContext, establishmentId: string, code: string, opts: { today: string; author: string; haccpFrom?: string | null; ip?: string | null; external?: boolean }, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.view");
   assertPermission(ctx, "documents.view");
   const f = await sosFile(ctx, establishmentId, code, opts.today, dbx);
@@ -147,11 +151,11 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
   if (f.register) {
     const rows = await personnelRegister(ctx, [f.establishment.id], dbx);
     const name = safeZipName(["Personnel", `registre-du-personnel-${opts.today}.csv`], used);
-    generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, !hasPermission(ctx.role, "team.sensitive"))), compress: true });
+    generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, opts.external || !hasPermission(ctx.role, "team.sensitive"))), compress: true });
     included.push({ path: name, label: `Registre unique du personnel (${rows.length} ligne${rows.length > 1 ? "s" : ""})` });
   }
   for (const p of planned) included.push({ path: p.path, label: `${docCategoryLabel(p.d.category)} · ${dueLabel(p.d.due.state, p.d.due.days)}` });
-  const summary = await summaryPdf(f, included, { today: opts.today, author: opts.author, haccpPeriod });
+  const summary = await summaryPdf(f, included, { today: opts.today, author: opts.author, haccpPeriod, external: opts.external });
 
   const logged = planned.filter((p) => mustLogDownload(p.d.sensitivity)).map((p) => ({
     organizationId: ctx.organizationId, userId: ctx.userId, source: "sos_zip", entityId: p.d.id, fileName: p.path.slice(-200), sha256: p.d.sha256,
@@ -160,7 +164,7 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
   await dbx.transaction(async (tx) => {
     if (logged.length) await tx.insert(schema.fileDownloads).values(logged);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "compliance.sos_dossier", entityType: "establishment", entityId: f.establishment.id,
-      after: { inspector: f.inspector.code, files: ["00-sommaire.pdf", ...included.map((i) => i.path)], haccpPeriod }, ip: opts.ip ?? null });
+      after: { inspector: f.inspector.code, files: ["00-sommaire.pdf", ...included.map((i) => i.path)], haccpPeriod, external: !!opts.external }, ip: opts.ip ?? null });
   });
   const B = schema.businessDocuments;
   async function* entries(): AsyncGenerator<ZipEntry> {

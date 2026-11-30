@@ -2069,6 +2069,39 @@ await step("affichages : licence préremplie, PDF A3, tous les affichages en A4"
   await g.ctx.close();
 });
 
+await step("lien contrôleur : création, consultation sans compte sur téléphone, ZIP, révocation", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/sos");
+  await g.page.locator("[data-testid=sos-inspectors] a", { hasText: "Commission de sécurité" }).click();
+  await g.page.waitForURL(/\/conformite\/sos\/commission_securite\?e=/);
+  await g.page.waitForLoadState("networkidle");
+  const card = g.page.locator("[data-testid=sos-share]");
+  await card.locator("#sh-hours").selectOption("1");
+  await card.locator("#sh-label").fill("Commission (e2e)");
+  await card.locator("button:has-text('Créer le lien')").click();
+  const link = await card.getByLabel("Lien à copier").inputValue();
+  assert.match(link, /\/controle#jeton=[A-Za-z0-9_-]{43}$/);
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + new URL(link).pathname + new URL(link).hash);
+  await p.locator("[data-testid=share-view]").getByText("Dossier de contrôle : Commission de sécurité").waitFor();
+  await shot(p, "72-lien-controleur");
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.click("button:has-text('Télécharger le dossier (ZIP)')")]);
+  assert.match(dl.suggestedFilename(), /^dossier-controle-commission_securite-.*\.zip$/);
+  await g.page.reload();
+  await g.page.waitForLoadState("networkidle");
+  const row = card.locator("li[data-share=actif]", { hasText: "Commission (e2e)" });
+  await row.getByText(/2 consultations/).waitFor();
+  g.page.once("dialog", (d) => d.accept());
+  await row.locator("button:has-text('Révoquer')").click();
+  await card.locator("li[data-share=revoque]", { hasText: "Commission (e2e)" }).waitFor();
+  await p.reload();
+  await p.getByText("Ce lien n'est plus valable").waitFor();
+  await ctx.close();
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
