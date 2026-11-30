@@ -16,7 +16,7 @@ import { lastSalesImport } from "./reporting";
  * (K-114). Aucune écriture, donc pas d'audit ; Cashpad reste la caisse officielle.
  */
 type SaleRow = Awaited<ReturnType<typeof listSales>>[number];
-const toLine = (s: SaleRow): DetailLineInput => ({
+export const toLine = (s: SaleRow): DetailLineInput => ({
   id: s.id, establishmentId: s.establishmentId, businessDate: s.businessDate, ticketRef: s.ticketRef, amountHt: s.amountHt, amountTtc: s.amountTtc,
   vatRate: s.vatRate, vatAmount: s.vatAmount, covers: s.covers, paymentMethod: s.paymentMethod, status: s.dataStatus as DataStatus, batchId: s.batchId,
   formatVersion: s.formatVersion, category: s.category, product: s.product, quantity: s.quantity, soldTime: s.soldTime, service: s.service,

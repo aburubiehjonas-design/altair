@@ -16,6 +16,7 @@ export * from "./cost-of-goods";
 export * from "./double-count";
 export * from "./sales-metrics";
 export * from "./sales-detail";
+export * from "./server-productivity";
 export * from "./payroll-cost";
 export * from "./service-periods";
 export * from "./theoretical-stock";

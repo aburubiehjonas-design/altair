@@ -199,6 +199,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
 
           <div className="mt-6 grid gap-6">
             <GroupTable title="Par service" hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)." g={d.services} first="Service" testId="services" daysLabel="Services" />
+            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="text-accent hover:underline" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
             {d.servers && <GroupTable title="Par serveur" hint="Chiffres de gestion à partir de la colonne « serveur » de la caisse ; un ticket partagé compte pour chaque serveur." g={d.servers} first="Serveur" testId="servers" extra="server" />}
             <Card data-section="tables">
               <CardTitle hint="Rotation = tickets de la table ÷ services où elle a servi (jour × service).">Par table</CardTitle>
