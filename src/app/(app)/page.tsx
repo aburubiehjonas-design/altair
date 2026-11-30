@@ -22,17 +22,17 @@ import { GettingStarted } from "@/components/onboarding/getting-started";
 const tile = "block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent";
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 export const metadata: Metadata = { title: "Centre de commande" };
-const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["reception", "écart(s) de réception"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"], ["masse_salariale", "masse salariale"], ["surstock", "surstock(s)"], ["peremption", "date(s) limite(s)"]];
+const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["reception", "écart(s) de réception"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"], ["masse_salariale", "masse salariale"], ["surstock", "surstock(s)"], ["peremption", "date(s) limite(s)"], ["ecart_fournisseur", "écart(s) fournisseur"]];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
   // Compte « Employé » : son espace remplace le centre de commande.
-  if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "self.view")) redirect("/moi");
-  if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "haccp.view")) redirect("/haccp");
+  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "self.view")) redirect("/moi");
+  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "haccp.view")) redirect("/haccp");
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const canFinance = hasPermission(s.ctx.role, "finance.view");
-  const start = hasPermission(s.ctx.role, "structure.manage") ? await gettingStarted(s.ctx) : null;
+  const canFinance = hasPermission(s.ctx, "finance.view");
+  const start = hasPermission(s.ctx, "structure.manage") ? await gettingStarted(s.ctx) : null;
   const startCard = start?.show ? <GettingStarted steps={start.steps} done={start.done} total={start.total} /> : null;
 
   if (!scope.establishments.length) {
@@ -40,23 +40,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <>
         <PageHeader eyebrow={s.org.name} title="Centre de commande" />
         {startCard}
-        <EmptyState title="Aucun établissement configuré" action={hasPermission(s.ctx.role, "structure.manage") ? <Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link> : undefined}>
+        <EmptyState title="Aucun établissement configuré" action={hasPermission(s.ctx, "structure.manage") ? <Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link> : undefined}>
           Les indicateurs s&apos;afficheront dès qu&apos;un établissement aura été créé et que des ventes auront été importées.
         </EmptyState>
       </>
     );
   }
-  const canSales = hasPermission(s.ctx.role, "sales.view");
-  const [r, n1, n2] = canFinance
-    ? await Promise.all([getOperatingResult(s.ctx, scope.establishmentIds, scope.period), getOperatingResult(s.ctx, scope.establishmentIds, sameLastYear(scope.period)), getOperatingResult(s.ctx, scope.establishmentIds, sameYearsBack(scope.period, 2))])
-    : [null, null, null];
-  const [m, m1, m2] = canFinance && canSales
-    ? await Promise.all([scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)].map((p) => getSalesMetrics(s.ctx, scope.establishmentIds, p)))
-    : [null, null, null];
+  const canSales = hasPermission(s.ctx, "sales.view");
   const today = todayParis();
   const social = hasPermission(s.ctx.role, "marketing.view") ? await socialTile(s.ctx, scope.establishmentIds) : null;
-  const [alerts, tiles, budget] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
-    canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null]);
+  const periods = [scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)] as const;
+  // Tout est lancé en même temps : les lectures en base se chevauchent au lieu de s'enchaîner.
+  const [results, metrics, alerts, tiles, budget] = await Promise.all([
+    canFinance ? Promise.all(periods.map((p) => getOperatingResult(s.ctx, scope.establishmentIds, p))) : [null, null, null],
+    canFinance && canSales ? Promise.all(periods.map((p) => getSalesMetrics(s.ctx, scope.establishmentIds, p))) : [null, null, null],
+    listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
+    canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null,
+  ]);
+  const [r, n1, n2] = results;
+  const [m, m1, m2] = metrics;
   const budgetRevenue = budget?.lines.find((l) => l.key === "revenueHt");
   const q = scope.selection === "all" ? "" : `?e=${scope.selection}`;
   // Lien « Détail » : même établissement et même période que le tableau de bord.

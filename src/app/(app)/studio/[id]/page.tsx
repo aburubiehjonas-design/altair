@@ -22,7 +22,7 @@ export default async function VisualPage({ params, searchParams }: { params: Pro
   const v = await getVisual(s.ctx, id).catch((e) => { if (e instanceof StudioError) notFound(); throw e; });
   if (!isTemplate(v.template) || !isFormat(v.format)) notFound();
   const today = todayParis();
-  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const manage = hasPermission(s.ctx, "marketing.manage");
   const [brand, sources] = await Promise.all([getBrand(s.ctx, v.establishmentId), studioSources(s.ctx, v.establishmentId, today)]);
   return (
     <>

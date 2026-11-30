@@ -22,7 +22,7 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
   const s = await requirePage("ai.use");
   const scope = await loadScope(s.ctx, await searchParams);
   const r = await listRecommendations(s.ctx, scope.establishmentIds, todayParis());
-  const canPrepare = hasPermission(s.ctx.role, "purchases.manage");
+  const canPrepare = hasPermission(s.ctx, "purchases.manage");
   /** Recommandation d'achat → e-mail de négociation (hausse ou offre), d'après son identifiant « achats.<type>.<produit> ». */
   const negotiation = (id: string) => { const m = /^achats\.(hausse|offre)\.([0-9a-f-]{36})$/.exec(id); return m ? { reason: m[1]!, item: m[2]! } : null; };
   const urgent = r.items.filter((x) => x.severity !== "conseil").length;

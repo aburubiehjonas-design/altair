@@ -2,7 +2,7 @@
  * Dessin côté serveur d'un visuel du Studio (même mise en page et même peinture que le navigateur), pour que les
  * publications préparées automatiquement aient leur image sans que personne n'ouvre ALTAIR.
  * Bibliothèque : @napi-rs/canvas (Skia, binaire précompilé, aucun service externe). Si elle ou les polices manquent
- * sur la machine, le rendu renvoie null et le navigateur reste le recours (K-185).
+ * sur la machine, le rendu renvoie null et le navigateur reste le recours (K-198).
  */
 import { existsSync } from "node:fs";
 import { layoutVisual, parseContent, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";

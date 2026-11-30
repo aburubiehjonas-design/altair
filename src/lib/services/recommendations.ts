@@ -67,7 +67,7 @@ export async function listRecommendations(ctx: AccessContext, establishmentIds: 
   const computedAt = new Date().toISOString();
   const items: Recommendation[] = [];
   const analysed: string[] = [], unavailable: string[] = [];
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
 
   const run = async (label: string, allowed: boolean, fn: () => Promise<void>) => {
     if (!allowed) { unavailable.push(`${label} (non accessible pour ce rôle)`); return; }

@@ -9,7 +9,7 @@ import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, type Permission, type PermissionSubject, type Role } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { EXPENSE_CATEGORIES, Money, toDecimal, type D } from "@/lib/finance";
 import { AI_MODEL, AiProviderError, checkKey, complete, costUsd, type AiParam, type AiTool } from "@/lib/ai/provider";
@@ -28,6 +28,7 @@ import { addDays, fmtHours } from "@/lib/team/planning";
 import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
+import { AI_DELETE_ACTION, aiConnection, aiMonthSpend, type AiBudgetConfig } from "./ai-budget";
 import { todayParis } from "@/lib/web/scope";
 import { listRecommendations } from "./recommendations";
 import { budgetVsActual } from "./budget";
@@ -42,31 +43,9 @@ const MAX_STEPS = 6;
 const HISTORY = 12;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-interface AiConfig { monthlyCapUsd: string }
-
-async function connection(organizationId: string, dbx: DB) {
-  const [c] = await dbx.select().from(schema.integrationConnections)
-    .where(and(eq(schema.integrationConnections.organizationId, organizationId), eq(schema.integrationConnections.provider, AI_PROVIDER), isNull(schema.integrationConnections.establishmentId)));
-  return c ?? null;
-}
-
-/** Début du mois en cours à Paris (et non en UTC), en instant. */
-const parisMonthStart = (now: Date) => sql`(date_trunc('month', ${now.toISOString()}::timestamptz AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris')`;
-const DELETE_ACTION = "ai.conversation_delete";
-
-/**
- * Dépense du mois (heure de Paris) : messages présents + coût des conversations supprimées ce mois-ci,
- * repris de leur trace d'audit (supprimer une conversation ne fait pas passer sous le plafond).
- */
-async function monthSpend(organizationId: string, now: Date, dbx: DB): Promise<string> {
-  const m = schema.aiMessages, a = schema.auditLog;
-  const from = parisMonthStart(now);
-  const month = todayParis(now).slice(0, 7);
-  const [r] = await dbx.select({ total: sql<string>`coalesce(sum(${m.costUsd}), 0)::text` }).from(m).where(and(eq(m.organizationId, organizationId), gte(m.createdAt, from)));
-  const [d] = await dbx.select({ total: sql<string>`coalesce(sum((${a.after} -> 'costByMonth' ->> ${month})::numeric), 0)::text` }).from(a)
-    .where(and(eq(a.organizationId, organizationId), eq(a.action, DELETE_ACTION), gte(a.createdAt, from)));
-  return toDecimal(r?.total ?? "0").plus(toDecimal(d?.total ?? "0")).toFixed(2);
-}
+type AiConfig = AiBudgetConfig;
+const connection = aiConnection;
+const monthSpend = aiMonthSpend;
 
 /** Réglages affichables (jamais la clé). */
 export async function getAiSettings(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
@@ -158,7 +137,7 @@ const TOOL_ACCESS: Record<string, { permission: Permission; refusal: string }> =
 };
 
 /** Outils proposés au modèle pour un rôle donné. */
-export function toolsFor(role: Role): AiTool[] {
+export function toolsFor(role: PermissionSubject): AiTool[] {
   return TOOLS.filter((t) => { const a = TOOL_ACCESS[t.name]; return !a || hasPermission(role, a.permission); });
 }
 
@@ -187,7 +166,7 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
   const err = (m: string) => ({ text: m, isError: true });
   const sel = typeof input.etablissement === "string" && input.etablissement !== "tous" ? input.etablissement : "all";
   const access = TOOL_ACCESS[name];
-  if (access && !hasPermission(ctx.role, access.permission)) return err(access.refusal);
+  if (access && !hasPermission(ctx, access.permission)) return err(access.refusal);
   try {
     switch (name) {
       case "rapport_de_gestion": {
@@ -249,7 +228,7 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
         // Coût d'équipe : avec un seul salarié planifié, coût ÷ heures donnerait son taux horaire. Sans team.sensitive,
         // on ne le communique qu'à partir de deux salariés ayant des shifts (pas de salaire individuel déductible).
         const staffed = w.rows.filter((r) => r.shifts.length > 0).length;
-        const costVisible = hasPermission(ctx.role, "team.sensitive") || staffed >= 2;
+        const costVisible = hasPermission(ctx, "team.sensitive") || staffed >= 2;
         const cost = (v: string) => (costVisible ? v : "Non communiqué (moins de deux salariés planifiés : le coût révélerait un salaire individuel)");
         return ok({
           semaine: `du ${frDate(w.monday)} au ${frDate(addDays(w.monday, 6))}`, lundi: w.monday,
@@ -330,7 +309,7 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
       case "carte": {
         const p = period(input, today);
         if (typeof p === "string") return err(p);
-        if (!hasPermission(ctx.role, "recipes.view")) return err("Accès aux fiches techniques non autorisé pour ce rôle.");
+        if (!hasPermission(ctx, "recipes.view")) return err("Accès aux fiches techniques non autorisé pour ce rôle.");
         if (sel !== "all" && !isUuid(sel)) return err("Indiquez un établissement de la liste, ou « tous ».");
         const ids = await resolveEstablishmentScope(ctx, sel, dbx);
         const me = await menuEngineering(ctx, ids, p, dbx);
@@ -403,7 +382,7 @@ export async function deleteConversation(ctx: AccessContext, id: string, dbx: DB
       .from(m).where(and(eq(m.conversationId, id), eq(m.organizationId, ctx.organizationId))).groupBy(sql`1`);
     const deleted = await tx.delete(schema.aiConversations).where(and(eq(schema.aiConversations.id, id), eq(schema.aiConversations.organizationId, ctx.organizationId), eq(schema.aiConversations.userId, ctx.userId))).returning({ id: schema.aiConversations.id });
     if (!deleted.length) throw new AssistantError("Conversation introuvable.");
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: DELETE_ACTION, entityType: "ai_conversation", entityId: id,
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: AI_DELETE_ACTION, entityType: "ai_conversation", entityId: id,
       after: { messages: costs.reduce((s, c) => s + Number(c.n), 0), costByMonth: Object.fromEntries(costs.map((c) => [c.month, c.total])) } });
   });
 }
@@ -435,7 +414,7 @@ export async function ask(ctx: AccessContext, input: { conversationId?: string |
   await dbx.insert(m).values({ organizationId: ctx.organizationId, conversationId: conv.id, role: "user", content: question });
 
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
-  const tools = toolsFor(ctx.role);
+  const tools = toolsFor(ctx);
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }, { type: "text", text: context(today, ests) }];
   const messages: AiParam[] = [...past.map((p) => ({ role: p.role as "user" | "assistant", content: p.content })), { role: "user", content: question }];
   const used: { name: string; input: unknown }[] = [];

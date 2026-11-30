@@ -16,7 +16,7 @@ function fail(e: unknown): FormState {
   console.error("[marketing]", e);
   return { status: "error", message: "Erreur technique : rien n'a été envoyé ni enregistré." };
 }
-const input = (f: FormData): CampaignInput => ({ establishmentId: str(f, "establishmentId"), title: str(f, "title"), segment: str(f, "segment"), subject: str(f, "subject"), body: str(f, "body") });
+const input = (f: FormData): CampaignInput => ({ establishmentId: str(f, "establishmentId"), title: str(f, "title"), segment: str(f, "segment"), subject: str(f, "subject"), body: str(f, "body"), smsText: str(f, "smsText") });
 
 export async function createCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("marketing.manage");

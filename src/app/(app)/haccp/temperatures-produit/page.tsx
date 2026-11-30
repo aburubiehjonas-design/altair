@@ -20,7 +20,7 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canRecord = hasPermission(s.ctx.role, "haccp.record"), canManage = hasPermission(s.ctx.role, "haccp.manage");
+  const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
   const period = { from: minus(today, 30), to: today };
   const [running, rows, recipes] = est ? await Promise.all([

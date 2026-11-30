@@ -107,14 +107,14 @@
 
 ## Studio de visuels (v0.79.0, 29/11/2026)
 - [x] Charte graphique par établissement, 4 modèles, 4 formats, export PNG et partage, légende proposée, reprise des fiches techniques et des avis
-- [x] Relier les visuels au module Réseaux sociaux (v0.103 : « Programmer la publication »)
-- [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.103
+- [x] Relier les visuels au module Réseaux sociaux (v0.117 : « Programmer la publication »)
+- [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.117
 
-## Réseaux sociaux (v0.103.0, 30/11/2026)
+## Réseaux sociaux (v0.117.0, 30/11/2026)
 - [x] Calendrier, programmation, validation, annulation, nouvel essai ; préparation automatique (menu du jour, événements, fermetures, avis) ; statistiques en Figures ; connexion Meta par jeton de page
-- [ ] Activer avec l'application Meta du porteur (K-184) : relier la page, publier une première fois en validation, dater la vérification
+- [ ] Activer avec l'application Meta du porteur (K-197) : relier la page, publier une première fois en validation, dater la vérification
 - [x] Rendu des images côté serveur, cloche « à valider », tuile de l'accueil
-- [ ] Stories et carrousels (K-185) ; parcours « Se connecter avec Facebook »
+- [ ] Stories et carrousels (K-198) ; parcours « Se connecter avec Facebook »
 
 ## Résultat estimé fiable (v0.81)
 - [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)
@@ -167,7 +167,7 @@
 - [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
 - [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
 - [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
-- [ ] Colonne « Attendu théorique » sur la page d'un inventaire (`/stocks/inventaires/[id]`)
+- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.106)
 - [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
@@ -301,7 +301,12 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
+- [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
+- [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
@@ -327,6 +332,12 @@
 - [x] Test unitaire des registres (`tests/unit/registries.test.ts`) : chaque module mène à une vraie page (ou à `/modules/[slug]` s'il n'est pas développé) avec l'un des 7 statuts ; chaque intégration a une source et une date de vérification (`source`, `checkedOn`)
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
+## Rôles, planning et équipe (30/11/2026, fil parallèle)
+- [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
+- [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
+- [x] v0.115 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
+- [ ] Compteurs de congés payés (acquis / pris / solde N-1 et N)
+- [ ] Salariés masqués ou supprimés, documents automatiques (planning PDF, relevé d'heures), SMS prêts à brancher
 - [x] Sortie d'un salarié : accès ALTAIR de l'organisation et code PIN retirés, avec audit ; planificateur pour les fins saisies à l'avance (`employee-exit.ts`, `employee-exit.test.ts`)
 - [x] Vue P0 à P5 dans ROADMAP.md
 - [x] e2e en CI (job `e2e` non bloquant pour le déploiement, ADR-080)
@@ -340,6 +351,18 @@
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## Configuration guidée §20 (30/11/2026, fil parallèle)
+- [x] v0.108 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
+- [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
+- [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
+
+## Marketing et fidélité (30/11/2026, fil parallèle)
+- [x] v0.109 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.110 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.111 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
+- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)

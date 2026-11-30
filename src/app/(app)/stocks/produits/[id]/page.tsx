@@ -25,12 +25,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const { item } = p;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0];
-  const canManage = hasPermission(s.ctx.role, "stock.manage");
+  const canManage = hasPermission(s.ctx, "stock.manage");
   const [levels, moves, vocab, suppliers] = await Promise.all([
     est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
     productMovements(s.ctx, id, scope.establishments.map((e) => e.id)),
     canManage ? productVocabulary(s.ctx) : { families: [], zones: [] },
-    canManage && hasPermission(s.ctx.role, "purchases.view") ? listSuppliers(s.ctx) : [],
+    canManage && hasPermission(s.ctx, "purchases.view") ? listSuppliers(s.ctx) : [],
   ]);
   const r = levels.find((x) => x.item.id === id);
   const estName = scope.establishments.find((e) => e.id === est)?.name ?? "";

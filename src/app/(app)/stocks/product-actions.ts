@@ -57,7 +57,9 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
   try {
     const l = await recordLoss(s.ctx, { establishmentId: str(f, "establishmentId"), itemId: str(f, "itemId"), lossDate: str(f, "lossDate"), quantity: str(f, "quantity"), unit: str(f, "unit"), reason: str(f, "reason"), comment: str(f, "comment") });
     revalidatePath("/stocks", "layout");
-    return { status: "success", message: l.value ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.` : "Perte enregistrée (sans prix connu : non valorisée)." };
+    const n = l.closedLots.length;
+    const lots = n ? ` ${n} lot${n > 1 ? "s" : ""} périmé${n > 1 ? "s" : ""} clos automatiquement (Dates limites).` : "";
+    return { status: "success", message: (l.value ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.` : "Perte enregistrée (sans prix connu : non valorisée).") + lots };
   } catch (e) { return toError(e, "pertes"); }
 }
 
