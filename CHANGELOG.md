@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.102.0] — 30/11/2026 — Réseaux sociaux : publication planifiée et automatique
+### Ajouté
+- **Réseaux sociaux** (`/reseaux-sociaux`, §25, module passé de « non développé » à « en attente d'accès API ») : calendrier de la semaine des publications Instagram et Facebook, à partir des visuels du Studio. Programmer un visuel (réseaux, date et heure de Paris, légende reprise du Studio avec les hashtags de l'établissement), modifier, valider, annuler, nouvel essai après un échec. Bouton « Programmer la publication » sur chaque visuel du Studio.
+- **Préparation automatique** par établissement (`/reseaux-sociaux/reglages`, tout désactivé au départ) : menu du jour enregistré dans le Studio publié à l'heure choisie ; nouveau visuel « Événement » publié au créneau du soir ; fermeture exceptionnelle d'une journée entière notée dans le calendrier des réservations annoncée N jours avant (visuel créé tout seul) ; beaux avis de Réputation (note minimale 4 ou 5 ★, texte d'au moins 20 caractères, prénom et initiale seulement, un par jour au plus). Mode « à valider » par défaut ou publication directe. Jamais deux publications pour la même origine.
+- **Images dessinées dans le navigateur** avec le moteur du Studio, aux couleurs de la charte, puis enregistrées (PNG à la taille exacte du format, vérifiée sur les octets) : à l'ouverture du calendrier ou de la publication.
+- **Statistiques** (`/reseaux-sociaux/statistiques`) : personnes touchées, réactions, commentaires, partages et enregistrements par réseau et par publication, en Figures (« Donnée manquante » tant que Meta n'a rien rendu, total partiel signalé).
+- **Connexion Meta** : identifiant de page et jeton de page collés dans l'application (chiffrés, 4 derniers caractères affichés), vérifiés aussitôt auprès de Meta ; retrait de la connexion. Fiche « Gérer la connexion » du centre des connexions vers ce réglage.
+### Sécurité
+- **Rien n'est publié sans accès Meta vérifié** : sans connexion, une publication due reste « planifiée, en attente d'accès ». Aucune publication pour une organisation de démonstration ou suspendue. Image servie à Meta par une adresse publique non devinable, seulement pour une publication planifiée ou publiée. Droits : `marketing.view`, `marketing.manage`, `connect.manage` (connexion). Programmation, modification, validation, annulation, image, publication et connexion tracées à l'audit.
+### Technique
+- Migration 0080 (`social_settings`, `social_posts`). `src/lib/social/rules.ts` (heure de Paris, légendes, contenus automatiques, Figures), `src/lib/social/meta.ts` (client Graph API v23.0 prêt à s'activer, transport fictif `ALTAIR_META_TRANSPORT=mock`), `src/lib/services/social.ts` ; génération, publication (3 essais au plus) et relecture des statistiques (toutes les 6 heures pendant 30 jours) dans le planificateur. ADR-113, K-179, K-180.
+### Tests
+- `social-rules.test.ts` (unitaires : heure d'été, créneaux, hashtags, limites Instagram, Figures, client Meta et ses erreurs) et `social.test.ts` (intégration : programmation, image, attente d'accès, publication simulée, statistiques, échecs et essais, génération automatique, validation, droits, isolation, démonstration) ; scénario e2e.
+
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.

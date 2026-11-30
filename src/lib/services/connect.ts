@@ -27,7 +27,7 @@ export const SYNCABLE_PROVIDERS = [PENNYLANE_PROVIDER] as const;
 /** Connecteurs dont un accès peut être enregistré dans ALTAIR (donc déconnecté). */
 export const DISCONNECTABLE_PROVIDERS = [PENNYLANE_PROVIDER, MAIL_PROVIDER, AI_PROVIDER] as const;
 /** Page où l'accès se saisit (jeton, mot de passe d'application, clé). */
-export const SETUP_HREF: Record<string, string> = { [PENNYLANE_PROVIDER]: "/banque/pennylane", [MAIL_PROVIDER]: "/equipe/emails", [AI_PROVIDER]: "/intelligence/reglages" };
+export const SETUP_HREF: Record<string, string> = { [PENNYLANE_PROVIDER]: "/banque/pennylane", [MAIL_PROVIDER]: "/equipe/emails", [AI_PROVIDER]: "/intelligence/reglages", meta: "/reseaux-sociaux/reglages" };
 const isSyncable = (p: string) => (SYNCABLE_PROVIDERS as readonly string[]).includes(p);
 const isPerEstablishment = isSyncable;
 

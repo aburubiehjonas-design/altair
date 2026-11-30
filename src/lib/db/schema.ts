@@ -3227,3 +3227,85 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);
+
+/* ──────────────── Réseaux sociaux (Instagram, Facebook) ──────────────── */
+
+/**
+ * Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour,
+ * événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans validation.
+ * Tout est désactivé par défaut. `updatedBy` signe les visuels générés automatiquement.
+ */
+export const socialSettings = pgTable("social_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  networks: text("networks").array().notNull().default(sql`ARRAY['instagram','facebook']::text[]`),
+  requireApproval: boolean("require_approval").notNull().default(true),
+  autoMenu: boolean("auto_menu").notNull().default(false),
+  menuTime: text("menu_time").notNull().default("11:00"),
+  autoEvents: boolean("auto_events").notNull().default(false),
+  eventTime: text("event_time").notNull().default("18:00"),
+  /** Fermetures exceptionnelles annoncées N jours avant. */
+  closureDaysBefore: integer("closure_days_before").notNull().default(3),
+  autoReviews: boolean("auto_reviews").notNull().default(false),
+  reviewMinRating: integer("review_min_rating").notNull().default(5),
+  reviewTime: text("review_time").notNull().default("17:30"),
+  hashtags: text("hashtags"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("social_settings_org_idx").on(t.organizationId),
+  check("social_settings_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
+  check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
+  check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
+]);
+
+/**
+ * Publication planifiée sur Instagram et/ou Facebook, à partir d'un visuel du Studio.
+ * `image` : PNG dessiné par le navigateur à partir du visuel (le serveur ne dessine pas). `publicToken` : adresse
+ * non devinable de l'image, que Meta lit au moment de la publication. Rien n'est publié tant que l'accès Meta
+ * n'est pas accordé et vérifié : la publication reste « planifiée, en attente d'accès ».
+ */
+export const socialPosts = pgTable("social_posts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
+  /** manuel, menu_du_jour, evenement, fermeture, avis */
+  source: text("source").notNull(),
+  /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
+  sourceKey: text("source_key"),
+  networks: text("networks").array().notNull(),
+  caption: text("caption").notNull(),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+  /** a_valider, planifie, publie, partiel, echec, annule */
+  status: text("status").notNull(),
+  imageMime: text("image_mime"),
+  image: bytea("image"),
+  imageFormat: text("image_format"),
+  publicToken: text("public_token").notNull(),
+  approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  /** Identifiants et liens rendus par Meta, par réseau. */
+  external: jsonb("external").$type<Record<string, { id: string; permalink?: string | null }>>().notNull().default({}),
+  /** Statistiques lues chez Meta, par réseau (chaînes d'entiers) ; vide tant que rien n'a été lu. */
+  stats: jsonb("stats").$type<Record<string, Record<string, string>>>().notNull().default({}),
+  statsAt: timestamp("stats_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("social_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledAt),
+  index("social_posts_due_idx").on(t.status, t.scheduledAt),
+  uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
+  uniqueIndex("social_posts_token_uq").on(t.publicToken),
+  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')`),
+  check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
+  check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
+  check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
+  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
+  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
+]);

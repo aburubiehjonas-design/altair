@@ -11,7 +11,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Google Calendar / Drive | 2 | 6 | API Google | D | OAuth 2.0 | — | Non configuré |
 | Google Business Profile | 1 | 8 | API sur demande d'accès | D | OAuth 2.0 | Avis saisis ou importés en CSV dans /reputation, réponses préparées par modèle et copiées à la main (v0.40.0), règles de réponse par note et alertes internes (v0.90) | Non configuré : accès API toujours à demander par le porteur, rien n'est lu ni publié automatiquement (vérifié le 30/11/2026) |
 | Google Analytics / Search Console | 3 | 8 | GA4 Data API / Search Console API | D | OAuth 2.0 | — | Non configuré |
-| Meta (Instagram, Facebook) | 2 | 8 | Graph API, revue d'application | D | OAuth 2.0 | Export manuel ; avis Facebook saisis ou importés dans /reputation | Non configuré : application Meta à créer par le porteur, toujours demandée (30/11/2026) |
+| Meta (Instagram, Facebook) | 2 | 8 | Graph API v23.0 (publication Instagram et page Facebook, statistiques), revue d'application | D | Jeton de page (OAuth 2.0) | Export PNG et partage depuis le Studio ; avis Facebook saisis ou importés dans /reputation | Connecteur prêt à s'activer (v0.102, `/reseaux-sociaux/reglages`) ; application Meta à créer par le porteur, toujours demandée (30/11/2026) : aucun appel réel, rien n'est publié (K-179) |
 | WhatsApp Business | 2 | 7 | Cloud API | D | Jeton système | — | Non configuré |
 | TikTok / YouTube | 3 | 8 | Content Posting API (audit) / Data API | D | OAuth 2.0 | Export manuel | Non configuré |
 | Stripe ou équivalent | 2 | 7 | API Stripe | D | Clés serveur | — | Non choisi |

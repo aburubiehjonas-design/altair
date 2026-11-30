@@ -2065,6 +2065,44 @@ await step("studio : charte graphique, plat à la une, export PNG au format Inst
   await g.ctx.close();
 });
 
+await step("réseaux sociaux : programmer un visuel du Studio, image dessinée, en attente d'accès Meta, réglages automatiques", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/studio");
+  await g.page.locator('[data-studio-new="plat"]').click();
+  await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
+  await g.page.locator("#st-name").fill("Burger social e2e");
+  await g.page.locator("#st-desc").fill("Pain brioché, cheddar affiné");
+  await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
+  await g.page.waitForURL(/\/studio\/[0-9a-f-]+\?ok=1/);
+  await g.page.locator("[data-schedule-visual]").click();
+  await g.page.waitForURL(/\/reseaux-sociaux\/nouveau\?visual=/);
+  assert.match(await g.page.getByLabel("Légende").inputValue(), /Burger social e2e/);
+  const when = await g.page.locator("#scheduledAt").inputValue();
+  await g.page.getByRole("button", { name: "Programmer", exact: true }).click();
+  await g.page.waitForURL(/\/reseaux-sociaux\?ok=1/);
+  await g.page.goto(`${BASE}/reseaux-sociaux?w=${when.slice(0, 10)}`);
+  await g.page.locator("[data-meta-awaiting]").waitFor();
+  const card = g.page.locator('[data-post="Burger social e2e"]');
+  await card.waitFor();
+  assert.equal(await card.getAttribute("data-post-status"), "planifie");
+  // L'image est dessinée par le navigateur puis enregistrée : la carte affiche alors la miniature.
+  await card.locator("img").waitFor({ timeout: 20_000 });
+  await card.locator("a").first().click();
+  await g.page.waitForURL(/\/reseaux-sociaux\/[0-9a-f-]+$/);
+  const size = await g.page.locator("[data-post-image]").evaluate(async (img) => { await img.decode(); return `${img.naturalWidth}x${img.naturalHeight}`; });
+  assert.equal(size, "1080x1080");
+  await shot(g.page, "69-reseaux-sociaux-publication");
+  await g.page.goto(BASE + "/reseaux-sociaux/reglages");
+  await g.page.locator("[data-meta-connection]").getByText("En attente d'accès Meta").waitFor();
+  await g.page.locator('input[name="autoMenu"]').check();
+  await g.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await g.page.getByText("Réglages enregistrés.").waitFor();
+  await g.page.goto(BASE + "/reseaux-sociaux/statistiques");
+  await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();
+  await g.ctx.close();
+});
+
 await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de la commission de sécurité", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");

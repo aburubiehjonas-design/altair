@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isPostableFormat } from "@/lib/social/rules";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isFormat, isTemplate, templateLabel } from "@/lib/studio/rules";
@@ -27,6 +29,7 @@ export default async function VisualPage({ params, searchParams }: { params: Pro
       <PageHeader eyebrow={`Studio · ${templateLabel(v.template)}`} title={v.title}
         actions={manage ? (
           <div className="flex gap-2">
+            {isPostableFormat(v.format) && <Link href={`/reseaux-sociaux/nouveau?visual=${v.id}`} className={small} data-schedule-visual>Programmer la publication</Link>}
             <ActionForm action={duplicateVisualAction} hidden={{ id: v.id }} submit="Dupliquer" pending="Copie…" buttonClass={small} className="space-y-0" />
             <ActionForm action={deleteVisualAction} hidden={{ id: v.id }} submit="Supprimer" pending="Suppression…" confirm="Supprimer ce visuel ? Les images déjà téléchargées ne sont pas concernées." buttonClass={`${small} text-danger`} className="space-y-0" />
           </div>
