@@ -162,9 +162,9 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
         </Card>
         <Card>
           <CardTitle>Résumé de la semaine par e-mail</CardTitle>
-          <p className="text-sm text-muted">Chaque lundi, le résumé de la semaine écoulée pour tout le groupe : ventes, marges, food cost, masse salariale, avis, conformité et alertes, comparés à la semaine d&apos;avant.</p>
-          <p className="mt-2 text-sm text-muted">Pour l&apos;instant ALTAIR prépare l&apos;e-mail sans l&apos;envoyer : vous pouvez le lire ici.</p>
-          <Link href="/groupe/resume" className={buttonClass("secondary", "sm") + " mt-3"}>Voir le résumé de la semaine dernière</Link>
+          <p className="text-sm text-muted">Le résumé de la période écoulée pour tout le groupe : ventes, marges, food cost, masse salariale, avis, conformité et alertes, comparés à la semaine d&apos;avant.</p>
+          <p className="mt-2 text-sm text-muted">Choisissez la fréquence, le jour, l&apos;heure et les destinataires : ALTAIR l&apos;envoie tout seul.</p>
+          <Link href="/groupe/resume" className={buttonClass("secondary", "sm") + " mt-3"}>Programmer et voir le résumé</Link>
         </Card>
       </div>
     </>

@@ -2337,7 +2337,8 @@ export const reportSchedules = pgTable("report_schedules", {
   frequency: text("frequency").notNull(),
   /**
    * Type de rapport (v0.89) : « gestion » (rapport de gestion d'une période) ou « fermeture » (rapport journalier de fermeture
-   * de la veille : quotidien et un seul établissement, contrainte report_schedules_closing_ck).
+   * de la veille : quotidien et un seul établissement, contrainte report_schedules_closing_ck) ; v0.119 : « groupe » (résumé du
+   * tableau de bord groupe, tous les établissements accessibles ; l'hebdomadaire garde le jour d'envoi choisi dans `weekdays`).
    */
   kind: text("kind").notNull().default("gestion"),
   /** Nom du rapport (objet de l'e-mail). */
@@ -2360,7 +2361,7 @@ export const reportSchedules = pgTable("report_schedules", {
   check("report_schedules_freq_ck", sql`${t.frequency} IN ('daily', 'weekly', 'monthly')`),
   check("report_schedules_time_ck", sql`${t.sendTime} ~ '^(0[5-9]|1[0-9]|2[0-2]):(00|15|30|45)$'`),
   check("report_schedules_days_ck", sql`${t.frequency} <> 'daily' OR (CASE WHEN jsonb_typeof(${t.weekdays}) = 'array' THEN jsonb_array_length(${t.weekdays}) >= 1 ELSE false END)`),
-  check("report_schedules_kind_ck", sql`${t.kind} IN ('gestion', 'fermeture')`),
+  check("report_schedules_kind_ck", sql`${t.kind} IN ('gestion', 'fermeture', 'groupe')`),
   check("report_schedules_closing_ck", sql`${t.kind} <> 'fermeture' OR (${t.frequency} = 'daily' AND ${t.establishmentId} IS NOT NULL)`),
 ]);
 
