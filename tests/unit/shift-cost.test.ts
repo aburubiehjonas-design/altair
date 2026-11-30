@@ -73,3 +73,27 @@ describe("FIN-PAYROLL-010 : heures max, productivité et % des ventes", () => {
     expect(r.days[0]!.cost).toBe("134.40");
   });
 });
+
+describe("FIN-PAYROLL-012 : salaire mensuel ⇄ taux horaire", () => {
+  it("heures payées 35 h, 39 h et 42 h ; conversion dans les deux sens", async () => {
+    const { paidMonthlyHours, monthlyFromHourly, hourlyFromMonthly } = await import("@/lib/team/salary");
+    expect(paidMonthlyHours("35")!.toDecimalPlaces(2).toFixed(2)).toBe("151.67");
+    expect(paidMonthlyHours("39")!.toDecimalPlaces(2).toFixed(2)).toBe("170.73");
+    expect(paidMonthlyHours("42")!.toDecimalPlaces(2).toFixed(2)).toBe("186.33");
+    expect(paidMonthlyHours("24")!.toDecimalPlaces(2).toFixed(2)).toBe("104.00");
+    expect(monthlyFromHourly("12", "35")).toBe("1820.00");
+    expect(monthlyFromHourly("12", "39")).toBe("2048.80"); // 12 × 170,7333
+    expect(hourlyFromMonthly("2048.80", "39")).toBe("12.0000");
+    expect(hourlyFromMonthly("1801.80", "35")).toBe("11.8800");
+    expect(paidMonthlyHours("0")).toBeNull();
+    expect(monthlyFromHourly("abc", "35")).toBeNull();
+  });
+
+  it("contrat 39 h : les 4 heures au-delà de 35 h sont majorées mais ne sont pas des heures supp.", () => {
+    const r = run(days.slice(0, 4).map((d, i) => sh(i, "k39", d, 585)), { employees: [{ id: "k39", rate: "12", weeklyMinutes: 39 * 60 }] });
+    // 39 h : 35 × 12 + 4 × 13,2 = 472,80 brut ; × 1,4 = 661,92.
+    expect(r.week.cost).toBe("661.92");
+    expect(r.week.extraMinutes).toBe(0);
+    expect(r.week.extraCost).toBeNull();
+  });
+});

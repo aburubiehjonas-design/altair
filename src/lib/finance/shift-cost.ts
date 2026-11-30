@@ -3,10 +3,11 @@
  * ventes budgétées HT, heures planifiées / heures max, heures au-delà du contrat, productivité, coût estimé des shifts
  * (contrat de chaque salarié, majorations, charges patronales) et coût en % des ventes. Moteur pur, testé, sans flottant.
  *
- * Majorations (à valider par l'expert-comptable, K-167) : seules les minutes **au-delà de la durée du contrat** sont
- * majorées. Temps partiel : heures complémentaires +10 % jusqu'au dixième de la durée du contrat, +25 % au-delà
- * (jusqu'à 35 h). Au-delà de 35 h, tranches de la convention HCR (IDCC 1979) selon la position dans la semaine :
- * 36e à 39e heure +10 %, 40e à 43e +20 %, 44e et suivantes +50 %. Extra (sans durée) : mêmes tranches au-delà de 35 h.
+ * Majorations (à valider par l'expert-comptable) : temps partiel, heures complémentaires +10 % jusqu'au dixième de
+ * la durée du contrat, +25 % au-delà (jusqu'à 35 h). Au-delà de 35 h, tranches de la convention HCR (IDCC 1979) selon
+ * la position dans la semaine : 36e à 39e heure +10 %, 40e à 43e +20 %, 44e et suivantes +50 % ; elles s'appliquent
+ * aussi aux heures prévues au contrat (39 h, 42 h : heures supplémentaires structurelles, comprises dans le salaire
+ * mensuel, FIN-PAYROLL-012). « Heures supp. » = minutes au-delà de la durée du contrat (35 h pour un extra).
  * Les minutes sont rattachées aux jours dans l'ordre chronologique des shifts de la semaine (les dernières heures
  * de la semaine portent la majoration).
  */
@@ -67,9 +68,11 @@ export const SHIFT_COST_NOTE = "Estimation de gestion : contrat de chaque salari
 const H = (n: number) => n * 60;
 /** Bandes de majoration d'une minute située à la position `pos` (0 = première minute de la semaine). */
 function premiumAt(pos: number, contract: number | null): string {
-  const c = contract ?? H(35);
-  if (pos < c) return "0";
-  if (contract !== null && contract < H(35) && pos < H(35)) return pos < contract + Math.floor(contract / 10) ? "10" : "25";
+  if (contract !== null && contract < H(35)) {
+    if (pos < contract) return "0";
+    if (pos < H(35)) return pos < contract + Math.floor(contract / 10) ? "10" : "25";
+  }
+  if (pos < H(35)) return "0";
   if (pos < H(39)) return "10";
   if (pos < H(43)) return "20";
   return "50";
