@@ -31,16 +31,19 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
     const items = await listItems(s.ctx);
     const [prices, levels] = await Promise.all([
       lastPrices(s.ctx, [inv.establishmentId], inv.countDate, items.map((i) => i.id)),
-      stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate }),
+      stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true }),
     ]);
     late = await lateOrders(s.ctx, [inv.establishmentId]);
     const theo = new Map(levels.map((l) => [l.item.id, l.quantity]));
+    // Attendu selon les ventes (stock compté − consommation théorique des ventes × fiches), seulement pour un produit couvert.
+    const expected = new Map(levels.map((l) => [l.item.id, l.theoretical?.covered && l.theoretical.quantity !== null ? l.theoretical.quantity : null]));
     const counted = new Map(lines.map((l) => [l.line.itemId, l.line.quantity]));
     rows = items.map((i) => ({
       itemId: i.id, name: i.name, unit: i.unit, category: i.category, categoryLabel: SHORT[i.category] ?? catLabel(i.category),
       family: i.family, zone: i.storageZone, packLabel: i.packLabel, packSize: i.packSize,
       quantity: counted.get(i.id) ?? "",
       theoretical: theo.get(i.id)?.toString() ?? null,
+      expected: expected.get(i.id)?.toString() ?? null,
       lastPrice: prices.has(i.id) ? `${formatUnitPrice(prices.get(i.id)!.price)} / ${i.unit}` : null,
       barcode: i.barcode,
     }));
@@ -58,7 +61,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
                 Si la marchandise est déjà arrivée, <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">réceptionnez-la</Link> avant de compter, sinon le stock théorique sera faux.
               </Alert>
             )}
-            <p className="text-xs text-muted">Comptez de préférence à la fermeture, avant les livraisons du lendemain. Le stock théorique = dernier inventaire validé + achats − pertes.</p>
+            <p className="text-xs text-muted">Comptez de préférence à la fermeture, avant les livraisons du lendemain. Le stock théorique = dernier inventaire validé + achats − pertes ; « attendu selon les ventes » retire en plus ce que les ventes de caisse ont consommé d&apos;après les fiches (estimation, produits associés à une fiche seulement).</p>
           </div>
           {!rows.length ? <EmptyState title="Aucun produit à compter" action={<Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link>}>Créez vos produits (ou saisissez une facture d&apos;achat) pour pouvoir les compter.</EmptyState> : <CountForm id={inv.id} rows={rows} />}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">

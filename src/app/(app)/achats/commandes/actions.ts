@@ -5,13 +5,14 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
+import { SupplierControlError, acknowledgeSupplierGaps, scanDeliveryNote } from "@/lib/services/supplier-control";
 import { OrderError, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
 
 function toError(e: unknown): OrderState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof OrderError || e instanceof SupplierControlError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[commandes]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -89,4 +90,24 @@ export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderS
   try { id = (await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate"))).id; } catch (e) { return toError(e); }
   revalidatePath("/achats", "layout");
   redirect(`/achats/commandes/${id}?ok=recommande`);
+}
+
+/** Photo (réduite dans le navigateur) ou PDF du bon de livraison : lecture automatique et comparaison avec la commande. */
+export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.manage");
+  const id = str(f, "id");
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez ou prenez une photo du bon de livraison." };
+  let r: Awaited<ReturnType<typeof scanDeliveryNote>>;
+  try { r = await scanDeliveryNote(s.ctx, id, new Uint8Array(await file.arrayBuffer())); } catch (e) { return toError(e); }
+  revalidatePath(`/achats/commandes/${id}`);
+  if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };
+  const m = r.control?.match;
+  return { status: "success", message: !m ? "Bon de livraison lu." : m.status === "ok" ? "Bon de livraison lu : conforme à la commande, au détail près." : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).` };
+}
+
+export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> {
+  const s = await requirePage("purchases.manage");
+  await acknowledgeSupplierGaps(s.ctx, str(f, "id"));
+  revalidatePath("/", "layout");
 }

@@ -13,6 +13,7 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { lastPrices } from "./stock";
 import { receptionControlUnchecked } from "./orders";
+import { pennylaneInvoiceUnchecked } from "./supplier-control";
 import { sniffMime } from "./employee-space";
 
 export class CreditRequestError extends Error {}
@@ -328,7 +329,27 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     if (received.gt(0) && rprice.gt(price)) out.push({ ...base, reason: "erreur_prix", quantity: received.toString(), unitPriceHt: rprice.minus(price).toString(), note: `Prix commandé ${price.toString().replace(".", ",")} €` });
     if (received.gt(0)) all.push({ ...base, reason: "abime", quantity: received.toString(), unitPriceHt: rprice.toString() });
   }
-  return { order: o, suggestions: out, received: all };
+  // Facture Pennylane rapprochée (v0.99) : prix facturé au-dessus du prix commandé, quantité facturée au-delà du reçu,
+  // seulement pour un produit qui n'a pas déjà la même proposition (jamais deux fois le même écart).
+  const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx);
+  const fromPennylane: CreditSuggestion[] = [];
+  if (pl.match) {
+    const ref = `Facture Pennylane ${pl.invoice!.number ?? ""}`.trim();
+    for (const m of pl.match.lines) {
+      if (!m.expected || !m.doc) continue;
+      const l = lines.find((x) => x.line.id === m.expected!.lineId)!;
+      const base = { itemId: l.line.itemId, label: l.name, unit: l.unit, category: l.category };
+      const has = (reason: CreditReason) => out.some((x) => x.itemId === base.itemId && x.reason === reason);
+      const ordered = new D(l.line.unitPriceHt);
+      if (m.docUnitPrice !== null && m.docQuantity !== null && m.docQuantity.gt(0) && m.priceGap !== null && m.priceGap.gt(0) && !has("erreur_prix"))
+        fromPennylane.push({ ...base, reason: "erreur_prix", quantity: m.docQuantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(), unitPriceHt: m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(ordered.toDecimalPlaces(2, D.ROUND_HALF_UP)).toString(),
+          note: `${ref} : ${m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} € au lieu de ${ordered.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} € commandé` });
+      if (m.quantityGap !== null && m.quantityGap.gt(0) && !has("erreur_quantite"))
+        fromPennylane.push({ ...base, reason: "erreur_quantite", quantity: m.quantityGap.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(), unitPriceHt: (m.docUnitPrice ?? ordered).toDecimalPlaces(6, D.ROUND_HALF_UP).toString(),
+          note: `${ref} : facturé ${fmt(m.docQuantity!)} ${l.unit}, reçu ${fmt(new D(l.line.receivedQuantity ?? "0"))} ${l.unit}` });
+    }
+  }
+  return { order: o, suggestions: [...out, ...fromPennylane], received: all, pennylane: pl.invoice ? { number: pl.invoice.number, added: fromPennylane.length } : null };
 }
 
 /** Lignes d'une facture, proposées pour une demande d'avoir (l'utilisateur garde celles concernées). */
