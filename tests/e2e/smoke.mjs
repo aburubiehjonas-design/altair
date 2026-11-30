@@ -2021,7 +2021,8 @@ await step("DUERP : modèle restaurant, cotation, version publiée en PDF", asyn
   await g.page.waitForLoadState("networkidle");
   await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
   await g.page.click("button:has-text('Charger le modèle restaurant')");
-  await g.page.getByText(/Modèle chargé : \d+ unités/).waitFor();
+  // La carte « Démarrer » disparaît dès que la page se met à jour : on attend les unités chargées, pas le message.
+  await g.page.locator("[data-unit='Cuisine']").waitFor();
   await g.page.reload();
   await g.page.waitForLoadState("networkidle");
   const risk = g.page.locator("[data-unit='Cuisine'] li[data-risk]").first();
