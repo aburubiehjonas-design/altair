@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.102.0] — 30/11/2026 — Compteurs de congés payés et repos compensateur
+### Ajouté
+- **Compteurs de congés payés** (`/equipe/conges`) : par salarié, Acquis / Pris / Solde N-1 et N, solde total, CP posés à venir et solde prévisionnel, repos compensateur ; filtres établissement, contrats en cours / terminés / tous, recherche ; soldes négatifs en rouge avec alerte ; export CSV (journal des fichiers générés).
+- **Détail** (`/equipe/conges/[id]`) : périodes d'acquisition mois par mois (jours retenus, jours réduits), arrondi légal, report, congés et absences comptés, semaines créditées en repos, reprises et corrections (secours, motif obligatoire, audit).
+- **Calcul automatique** (`src/lib/team/leave.ts`) : période du 1er juin au 31 mai, 2,5 jours ouvrables par mois terminé (30 max) ou 25/12 en jours ouvrés (25 max) selon le réglage de l'établissement, prorata des jours sous contrat, extras / stagiaires / dirigeants exclus, sans solde non acquis, maladie à 2 jours ouvrables par mois, arrondi à l'entier supérieur à la clôture, CP pris imputés sur N-1 puis N (dimanche, ou samedi et dimanche en ouvrés, non décomptés).
+- **Repos compensateur** : réglage « heures supplémentaires converties en repos » ; chaque semaine terminée crédite les heures au-delà de 35 h majorées (+10/+20/+50 %, HCR) d'après les shifts validés ou la pointeuse ; un jour « Repos compensateur » décompte 1/5 des heures hebdomadaires du contrat.
+- Solde CP ou RC affiché sur chaque demande d'absence en attente ; carte « Mon solde de congés » dans l'espace salarié (`myLeaveBalance`).
+### Technique
+- Migration 0080 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-113, K-179 et K-180.
+### Tests
+- `tests/unit/leave.test.ts` (règles d'acquisition, imputation, négatif, maladie, sans solde, plafond, RC) et `tests/integration/leave.test.ts` (droits, cloisonnement, filtres, réglages, reprises auditées, RC sur heures validées, demande acceptée, solde du salarié). Scénario e2e « compteurs de congés ».
+
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.

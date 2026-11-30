@@ -350,3 +350,10 @@
 - [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
+
+## Terminé (v0.102, 30/11/2026, compteurs de congés)
+- [x] Compteurs CP N-1 / N, total, posés à venir, filtres, détail, export CSV, soldes négatifs en rouge
+- [x] Repos compensateur (heures sup converties en repos, jours de récupération décomptés)
+- [x] Solde sur les demandes d'absence et dans l'espace salarié
+- [ ] Faire valider les règles de calcul par l'expert-comptable (K-179)
+- [ ] Jours de fractionnement ; import des soldes depuis le logiciel de paie (K-180)

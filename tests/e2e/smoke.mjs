@@ -2174,6 +2174,27 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await g.ctx.close();
 });
 
+await step("compteurs de congés : tableau, détail, reprise et export", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/equipe/conges?c=tous");
+  const table = p.locator("[data-leave-table]");
+  await table.waitFor();
+  const row = table.locator("tr[data-leave-row]").filter({ hasNotText: "Non concerné" }).first();
+  await row.getByRole("link", { name: "Voir le détail" }).click();
+  await p.locator("[data-leave-detail]").waitFor();
+  await p.fill("#adj-a", "-40");
+  await p.fill("#adj-r", "Régularisation e2e");
+  await p.getByRole("button", { name: "Ajouter" }).click();
+  await p.getByText("Reprise enregistrée").waitFor();
+  await p.getByText("Solde négatif").waitFor();
+  await shot(p, "60-conges-detail");
+  await p.goto(BASE + "/equipe/conges?c=tous");
+  await p.locator("[data-leave-table] [data-negative]").first().waitFor();
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.locator("[data-leave-export]").click()]);
+  const csv = await (await dl.createReadStream()).toArray();
+  assert.match(Buffer.concat(csv).toString("utf8"), /Acquis N-1;Pris N-1;Solde N-1/);
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
