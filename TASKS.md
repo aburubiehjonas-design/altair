@@ -323,14 +323,19 @@
 - [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
 - [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
+## Intelligence §16 (30/11/2026, fil parallèle)
+- [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
+- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
 
-## Terminé (v0.98, 30/11/2026, centre des connexions)
+## Terminé (v0.99, 30/11/2026, centre des connexions)
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
 - [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
 - [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
 - [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
-- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-172)
-- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-170)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-174)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-172)

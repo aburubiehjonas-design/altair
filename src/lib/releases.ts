@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.98.0",
+    version: "0.99.0",
     date: "2026-11-30",
     title: "Centre des connexions",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
       { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
       { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
+    ],
+  },
+  {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Recommandations ALTAIR",
+    highlights: [
+      { text: "Nouvel onglet Recommandations dans Intelligence : ALTAIR relit vos achats, ventes, fiches techniques et objectifs et vous propose quoi faire (négocier une hausse, changer de fournisseur, revoir le prix d'un plat, vérifier un jour de ventes anormal), avec le gain estimé et le calcul. Fonctionne sans clé d'IA.", href: "/intelligence/recommandations" },
+      { text: "Chaque recommandation indique ses hypothèses et son niveau de confiance : ce sont des estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans vous." },
+      { text: "Une fois la clé ajoutée, l'assistant saura aussi répondre sur votre objectif du mois, la rentabilité de chaque plat et les économies possibles.", href: "/intelligence" },
     ],
   },
   {
