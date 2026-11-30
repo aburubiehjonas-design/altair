@@ -11,7 +11,7 @@ import { normalizeHeader, type ImportIssue } from "@/lib/imports/sales-csv";
 import type { SalesFormatChoice } from "@/lib/imports/sales-format";
 
 /**
- * Import automatique des fichiers de caisse (v0.101) : un fichier au format ALTAIR passe directement ; un autre export
+ * Import automatique des fichiers de caisse (v0.102) : un fichier au format ALTAIR passe directement ; un autre export
  * est reconnu par la signature de ses en-têtes et converti avec le profil enregistré, sans aucune saisie ; un export
  * inconnu demande une seule fois l'association des colonnes, qui est ensuite mémorisée. Droit « sales.import ».
  */
