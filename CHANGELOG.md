@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
+### Ajouté
+- **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.
+- **Code couleur** vert / orange / rouge / gris / bleu sur les obligations activées, et nouvel état **« en cours de traitement »** (note obligatoire).
+- **Mode S.O.S. contrôle** (`/conformite/sos`, §15.2) : bouton « Un contrôleur est dans mon établissement », 18 organismes, fiche par organisme (documents disponibles, pièces manquantes parmi les obligations validées, pièces susceptibles d'être demandées reprises du cahier des charges et marquées « à valider »), droits, délais et sanctions laissés « à documenter par un professionnel ».
+- **Dossier ZIP** avec `00-sommaire.pdf`, documents en cours des seules catégories de l'organisme, dossier HACCP (90 derniers jours par défaut) et registre du personnel selon les droits.
+### Sécurité
+- Le dossier respecte la sensibilité des documents et les droits (documents.view, haccp.view, team.view, team.sensitive). Préparation tracée au journal d'audit (liste des pièces) et chaque pièce confidentielle ou restreinte inscrite au journal des téléchargements (`sos_zip`) avant l'envoi.
+### Technique
+- Migration 0073 (`compliance_items` : état `en_cours` et contrainte de note ; `file_downloads.source` : `sos_zip`). Registre du personnel CSV extrait dans `src/lib/team/register-csv.ts`. ADR-102, K-157 à K-159.
+### Tests
+- `compliance-sos.test.ts` (score, couleurs, S.O.S., dossier, droits, sensibilité) et extension de `compliance-rules.test.ts`.
+
 ## [0.91.0] — 30/11/2026 — Stocks et fiches : versions, code article, dates limites
 ### Ajouté
 - **Fiches techniques versionnées** (K-115) : changer les ingrédients, les quantités, les portions ou le rendement crée une version datée (« Nouvelle composition à partir du », aujourd'hui par défaut, jamais dans le futur ni avant la version précédente). Historique « Versions de la composition » sur la fiche. Stock théorique, écart théorique / réel et menu engineering appliquent à chaque jour de vente la version en vigueur.

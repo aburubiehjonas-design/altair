@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  APPLICABILITY_LABEL, DPAE_STATE_LABEL, DATE_STATE_LABEL, HR_REMINDER_DAYS, ITEM_STATE_LABEL, dpaeState, evaluateApplicability, hrAlertText, itemState,
+  READINESS_COLOR, READINESS_COLOR_LABEL, READINESS_FORMULA, readinessScore, APPLICABILITY_LABEL, DPAE_STATE_LABEL, DATE_STATE_LABEL, HR_REMINDER_DAYS, ITEM_STATE_LABEL, dpaeState, evaluateApplicability, hrAlertText, itemState,
   medicalDueState, obligationDisplay, profileFlags, workPermitState, type ObligationLike, type RegulatoryProfile,
 } from "@/lib/compliance/rules";
 
@@ -143,5 +143,23 @@ describe("suivi RH sur les dates saisies", () => {
     const s = workPermitState(plus(T, 10), T);
     expect(hrAlertText("work_permit", s, { ...validated, active: false })).not.toContain("Délai indiqué");
     expect(hrAlertText("work_permit", s, validated)).toBe("Titre de travail : date de fin de validité saisie dans 10 jours. Délai indiqué par Me Exemple le 21/11/2026 : délai saisi par le professionnel");
+  });
+});
+
+describe("score de préparation (§15.1, v0.90)", () => {
+  it("non calculé sans obligation retenue (jamais 0 ni 100)", () => {
+    expect(readinessScore([])).toMatchObject({ computable: false, retained: 0 });
+    expect(readinessScore(["non_applicable_declare"])).toMatchObject({ computable: false });
+  });
+  it("vert 1, orange 1/2, rouge et bleu 0, gris hors total ; arrondi à l'entier inférieur", () => {
+    expect(readinessScore(["verifie", "verifie"])).toMatchObject({ computable: true, score: 100 });
+    expect(readinessScore(["verifie", "echeance_proche", "non_verifiable", "non_applicable_declare"])).toMatchObject({ score: 50, retained: 3 });
+    expect(readinessScore(["verifie", "en_cours", "echu"])).toMatchObject({ score: 33 });
+    expect(readinessScore(["justificatif_archive"])).toMatchObject({ score: 50, tally: { orange: 1 } });
+  });
+  it("code couleur du cahier des charges, sans le mot « conforme »", () => {
+    expect(READINESS_COLOR).toMatchObject({ verifie: "vert", echeance_proche: "orange", echu: "rouge", non_verifiable: "rouge", non_applicable_declare: "gris", en_cours: "bleu" });
+    expect(Object.values(READINESS_COLOR_LABEL).join(" ").toLowerCase()).not.toContain("conforme");
+    expect(READINESS_FORMULA).toMatch(/validées par un professionnel/);
   });
 });

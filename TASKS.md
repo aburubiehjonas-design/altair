@@ -244,7 +244,7 @@
 - [x] Figures `percentFigure` et `averageDaysFigure` ; « Donnée manquante » sans avis, jamais 0
 - [x] Tests : unitaires `reputation-rules`, `automation-rules` ; intégration `reputation-rules` (nouveau)
 - [ ] Lecture automatique des avis Google après accord de l'API Business Profile (accès à demander par le porteur)
-- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-152)
+- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-156)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
 ## En cours / prochain
@@ -308,6 +308,12 @@
 - [x] e2e en CI (job `e2e` non bloquant pour le déploiement, ADR-080)
 - [ ] E-mail lors d'une connexion depuis un nouvel appareil
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
+
+## Conformité §15, suite (30/11/2026, fil parallèle)
+- [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
+- [ ] Modèle de DUERP versionné (à valider par un professionnel)
+- [ ] Générateur d'affichages obligatoires (modèles à valider)
+- [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

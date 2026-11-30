@@ -1,0 +1,5 @@
+ALTER TABLE "compliance_items" DROP CONSTRAINT "compliance_items_status_ck";--> statement-breakpoint
+ALTER TABLE "file_downloads" DROP CONSTRAINT "file_downloads_source_ck";--> statement-breakpoint
+ALTER TABLE "compliance_items" ADD CONSTRAINT "compliance_items_in_progress_ck" CHECK ("compliance_items"."status" <> 'en_cours' OR "compliance_items"."note" IS NOT NULL);--> statement-breakpoint
+ALTER TABLE "compliance_items" ADD CONSTRAINT "compliance_items_status_ck" CHECK ("compliance_items"."status" IN ('verifie', 'non_applicable_declare', 'en_cours'));--> statement-breakpoint
+ALTER TABLE "file_downloads" ADD CONSTRAINT "file_downloads_source_ck" CHECK ("file_downloads"."source" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip'));

@@ -1995,6 +1995,25 @@ await step("studio : charte graphique, plat à la une, export PNG au format Inst
   await g.ctx.close();
 });
 
+await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de la commission de sécurité", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite");
+  await g.page.locator("[data-testid=readiness]").first().getByText("Non vérifiable", { exact: true }).waitFor();
+  await g.page.locator("[data-testid=sos-button]").click();
+  await g.page.waitForURL(/\/conformite\/sos/);
+  await g.page.locator("[data-testid=sos-inspectors] a", { hasText: "Commission de sécurité" }).click();
+  await g.page.waitForURL(/\/conformite\/sos\/commission_securite\?e=/);
+  await g.page.getByText("À documenter et à valider par un professionnel").first().waitFor();
+  await shot(g.page, "69-sos-controle");
+  const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.click("button:has-text('Télécharger le dossier (ZIP)')")]);
+  assert.match(dl.suggestedFilename(), /^altair-dossier-controle-commission_securite-.*\.zip$/);
+  const zip = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
+  assert.equal(zip.subarray(0, 2).toString(), "PK");
+  assert.ok(zip.includes(Buffer.from("00-sommaire.pdf")), "sommaire présent");
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
