@@ -373,7 +373,7 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
     const estOpts = (formula: string) => opts(d, { status: "estimated", reliability: "medium", formula, sources: [...src, "Ventes importées (modes de paiement espèces)"], warnings: c.warnings,
       missingReason: c.closing ? (c.warnings[0] ?? "Attendu inconnu.") : missing });
     figures.push(eurFigure("service.cash_withdrawals", "Sorties d'espèces du jour", c.withdrawals.total.toFixed(), opts(d, { status: "real_unvalidated", reliability: "high", formula: "Σ sorties d'espèces non annulées notées ce jour (fournisseur, banque, pourboires…)", sources: src })));
-    figures.push(eurFigure("service.cash_expected", "Espèces attendues (fond + ventes − sorties)", c.expected, estOpts("Fond de caisse du début + Σ ventes TTC payées en espèces (ventes importées) − Σ sorties d'espèces du jour")));
+    figures.push(eurFigure("service.cash_expected", "Espèces attendues (ventes − sorties)", c.expected, estOpts("Σ ventes TTC payées en espèces (ventes importées) − Σ sorties d'espèces du jour (pas de fond de caisse)")));
     figures.push(eurFigure("service.cash_gap", "Écart de caisse (compté − attendu)", c.gap, estOpts("Caisse comptée − espèces attendues")));
     if (main) notes.push("Écart de caisse : contrôle de gestion, pas un résultat comptable ; la caisse officielle (Cashpad ou fichier de caisse) n'est jamais modifiée.");
   } else if (can("cash.count")) {

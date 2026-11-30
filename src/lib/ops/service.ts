@@ -1,7 +1,7 @@
 /**
  * Service du jour (v0.120) : règles pures, sans base de données.
  * - Attribution automatique depuis le planning : qui ouvre, qui ferme, qui est de service dans une équipe.
- * - Comptage de caisse en décimal (jamais de flottant) : billets et pièces, fond de caisse, écart avec les espèces encaissées.
+ * - Comptage de caisse en décimal (jamais de flottant) : billets et pièces, écart avec les espèces encaissées (pas de fond de caisse).
  * - Libellés du cahier de liaison et du registre des incidents.
  */
 import { Money, toDecimal } from "@/lib/finance";
@@ -120,10 +120,6 @@ export function parseEuro(input: string | null | undefined, label: string): stri
 /** Mode de paiement « espèces » dans les ventes importées (libellés libres de la caisse). */
 export const isCashMethod = (label: string) => /esp[eè]ce|cash|liquide|num[eé]raire/i.test(label);
 
-/**
- * Écart de caisse : compté − (fond de caisse du début + espèces encaissées).
- * Sans espèces connues ou sans fond de caisse, l'attendu est inconnu : null (« Donnée manquante »), jamais 0.
- */
 export const CASH_WITHDRAWAL_KINDS = [
   { code: "fournisseur", label: "Fournisseur payé en espèces" },
   { code: "banque", label: "Dépôt en banque" },
@@ -134,10 +130,14 @@ export const CASH_WITHDRAWAL_KINDS = [
 export type CashWithdrawalKind = (typeof CASH_WITHDRAWAL_KINDS)[number]["code"];
 export const withdrawalKindLabel = (code: string) => CASH_WITHDRAWAL_KINDS.find((k) => k.code === code)?.label ?? code;
 
-/** Attendu = fond de caisse du début + espèces encaissées − sorties d'espèces du jour ; inconnu si le fond ou les ventes manquent. */
-export function cashGap(counted: Money, openingFloat: Money | null, cashSales: Money | null, withdrawals: Money = Money.zero()) {
-  if (openingFloat === null || cashSales === null) return { expected: null, gap: null };
-  const expected = openingFloat.add(cashSales).sub(withdrawals);
+/**
+ * Écart de caisse (pas de fond de caisse : la caisse part de zéro chaque jour) :
+ * attendu = espèces encaissées − sorties d'espèces du jour ; écart = compté − attendu.
+ * Sans espèces encaissées connues, l'attendu est inconnu : null (« Donnée manquante »), jamais 0.
+ */
+export function cashGap(counted: Money, cashSales: Money | null, withdrawals: Money = Money.zero()) {
+  if (cashSales === null) return { expected: null, gap: null };
+  const expected = cashSales.sub(withdrawals);
   return { expected, gap: counted.sub(expected) };
 }
 

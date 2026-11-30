@@ -42,7 +42,7 @@ export function LogbookDoneForm({ id }: { id: string }) {
 }
 
 /** Comptage de caisse : nombre de billets et de pièces, total calculé en centimes entiers (affichage seulement ; le serveur recalcule en décimal). */
-export function CashCountForm({ establishmentId, denominations, previousFloat }: { establishmentId: string; denominations: readonly { code: string; label: string; kind: string }[]; previousFloat: string | null }) {
+export function CashCountForm({ establishmentId, denominations }: { establishmentId: string; denominations: readonly { code: string; label: string; kind: string }[] }) {
   const [counts, setCounts] = useState<Record<string, string>>({});
   const totalCents = useMemo(() => denominations.reduce((t, d) => {
     const n = /^\d+$/.test(counts[d.code] ?? "") ? BigInt(counts[d.code]!) : 0n;
@@ -68,14 +68,6 @@ export function CashCountForm({ establishmentId, denominations, previousFloat }:
         </fieldset>
       ))}
       <p className="text-lg font-semibold" aria-live="polite">Total compté : {total}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="cc-open">Fond de caisse au début</Label>
-          <Input id="cc-open" name="openingFloat" inputMode="decimal" placeholder={previousFloat ? previousFloat.replace(".", ",") : "ex. 150,00"} />
-          <p className="mt-1 text-xs text-muted">{previousFloat ? `Repris tout seul du comptage précédent (${previousFloat.replace(".", ",")} €) si vous laissez vide.` : "Aucun comptage précédent : indiquez le fond de caisse du matin."}</p>
-        </div>
-        <div><Label htmlFor="cc-kept">Fond de caisse laissé pour demain</Label><Input id="cc-kept" name="floatKept" inputMode="decimal" placeholder="ex. 150,00" /></div>
-      </div>
       <div><Label htmlFor="cc-com">Commentaire</Label><Input id="cc-com" name="comment" maxLength={1000} placeholder="Ex. 2 € de pièces étrangères mises de côté" /></div>
       <PhotoField label="Photo du ticket Z ou de l'enveloppe (facultative)" />
     </ActionForm>

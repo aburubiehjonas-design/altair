@@ -73,7 +73,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
                 {cashTodo && (
                   <li className="flex items-center gap-3 rounded-xl border border-border p-3">
                     <Coins className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-                    <div className="min-w-0 flex-1"><p className="font-medium">Comptage de caisse de fermeture</p><p className="text-xs text-muted">Billets et pièces, fond de caisse repris tout seul.</p></div>
+                    <div className="min-w-0 flex-1"><p className="font-medium">Comptage de caisse de fermeture</p><p className="text-xs text-muted">Billets et pièces, le total se fait tout seul.</p></div>
                     <Link href={`/service/caisse?e=${est.id}`} className={buttonClass("primary")}>Compter</Link>
                   </li>
                 )}

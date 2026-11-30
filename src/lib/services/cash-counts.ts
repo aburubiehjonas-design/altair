@@ -1,13 +1,13 @@
 /**
  * Comptage de caisse (v0.120) : à la fermeture (ou à l'ouverture), billets et pièces comptés sur la tablette.
- * - Total en décimal exact (Money), jamais de flottant ; fond de caisse repris automatiquement du comptage précédent.
- * - L'écart compare au fond de caisse + espèces encaissées lues dans les ventes de la caisse officielle (fichier importé ;
+ * - Total en décimal exact (Money), jamais de flottant. Pas de fond de caisse : la caisse part de zéro chaque jour.
+ * - L'écart compare aux espèces encaissées (moins les sorties) lues dans les ventes de la caisse officielle (fichier importé ;
  *   Cashpad n'est jamais appelé ni modifié). Sans ventes en espèces connues : « Donnée manquante », jamais 0.
  * - Comptage « à l'aveugle » : la personne qui compte sans le droit finance.view ne voit pas l'attendu ni l'écart.
  * - Un comptage ne se modifie pas : il s'annule avec un motif (finance.view) et se refait.
  * - Sorties d'espèces de la journée (fournisseur payé en liquide, dépôt en banque, pourboires…) : notées par l'équipe, déduites de l'attendu.
  */
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -28,21 +28,8 @@ export const cashCountSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   kind: z.enum(["fermeture", "ouverture"]).default("fermeture"),
   counts: z.record(z.string(), z.coerce.number().int("Nombre entier attendu").min(0, "Nombre positif attendu")),
-  openingFloat: z.string().optional().nullable(),
-  floatKept: z.string().optional().nullable(),
   comment: z.string().trim().max(1000).optional().nullable().transform((v) => v || null),
 });
-
-/** Fond de caisse laissé au dernier comptage de fermeture avant ce jour (reprise automatique), ou null. */
-export async function previousFloat(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb): Promise<string | null> {
-  assertPermission(ctx, "cash.count");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const c = schema.cashCounts;
-  const [r] = await dbx.select({ floatKept: c.floatKept }).from(c)
-    .where(and(eq(c.organizationId, ctx.organizationId), eq(c.establishmentId, establishmentId), eq(c.kind, "fermeture"), isNull(c.cancelledAt), lt(c.businessDay, day), sql`${c.floatKept} IS NOT NULL`))
-    .orderBy(desc(c.businessDay), desc(c.countedAt)).limit(1);
-  return r?.floatKept ?? null;
-}
 
 /** Enregistre un comptage pour la journée de service en cours (jamais antidaté). */
 export async function recordCashCount(ctx: AccessContext, input: z.input<typeof cashCountSchema>, photo: Uint8Array | null = null, now: Date = new Date(), dbx: DB = defaultDb) {
@@ -54,23 +41,17 @@ export async function recordCashCount(ctx: AccessContext, input: z.input<typeof 
   if (unknown) throw new CashError(`Valeur inconnue : ${unknown} €.`);
   const counts: Record<string, number> = {};
   for (const den of CASH_DENOMINATIONS) { const n = d.counts[den.code]; if (n) counts[den.code] = n; }
-  let total: Money, openingFloat: string | null, floatKept: string | null;
-  try {
-    total = cashTotal(counts);
-    openingFloat = parseEuro(d.openingFloat, "Fond de caisse du début");
-    floatKept = parseEuro(d.floatKept, "Fond de caisse laissé");
-  } catch (e) { throw new CashError((e as Error).message); }
-  if (floatKept !== null && Money.of(floatKept).compare(total) > 0) throw new CashError("Le fond de caisse laissé dépasse le total compté.");
+  let total: Money;
+  try { total = cashTotal(counts); } catch (e) { throw new CashError((e as Error).message); }
   const day = parisDay(now);
-  if (openingFloat === null) openingFloat = await previousFloat(ctx, d.establishmentId, day, dbx);
   const p = proofPhoto(photo, "La photo du ticket");
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.cashCounts).values({
       organizationId: ctx.organizationId, establishmentId: d.establishmentId, businessDay: day, kind: d.kind, denominations: counts,
-      countedTotal: total.round().toFixed(), openingFloat, floatKept, comment: d.comment, photo: p?.data ?? null, photoMime: p?.mime ?? null, countedBy: ctx.userId, countedAt: now,
+      countedTotal: total.round().toFixed(), comment: d.comment, photo: p?.data ?? null, photoMime: p?.mime ?? null, countedBy: ctx.userId, countedAt: now,
     }).returning({ id: schema.cashCounts.id, businessDay: schema.cashCounts.businessDay, countedTotal: schema.cashCounts.countedTotal });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cash_count.record", entityType: "cash_count", entityId: row!.id,
-      after: { day, kind: d.kind, counts, countedTotal: row!.countedTotal, openingFloat, floatKept, photo: !!p } });
+      after: { day, kind: d.kind, counts, countedTotal: row!.countedTotal, photo: !!p } });
     return row!;
   });
 }
@@ -170,7 +151,7 @@ export async function cashSalesOn(ctx: AccessContext, establishmentId: string, d
 
 const cols = {
   id: schema.cashCounts.id, establishmentId: schema.cashCounts.establishmentId, businessDay: schema.cashCounts.businessDay, kind: schema.cashCounts.kind,
-  denominations: schema.cashCounts.denominations, countedTotal: schema.cashCounts.countedTotal, openingFloat: schema.cashCounts.openingFloat, floatKept: schema.cashCounts.floatKept,
+  denominations: schema.cashCounts.denominations, countedTotal: schema.cashCounts.countedTotal,
   comment: schema.cashCounts.comment, countedAt: schema.cashCounts.countedAt, cancelledAt: schema.cashCounts.cancelledAt, cancelReason: schema.cashCounts.cancelReason,
   hasPhoto: sql<boolean>`${schema.cashCounts.photo} IS NOT NULL`, countedBy: schema.cashCounts.countedBy,
 };
@@ -193,9 +174,8 @@ export async function cashDay(ctx: AccessContext, establishmentId: string, day: 
   if (finance && closing && hasPermission(ctx, "sales.view")) {
     const s = await cashSalesOn(ctx, establishmentId, day, dbx);
     cashSales = s.amount; warnings = s.warnings;
-    const g = cashGap(Money.of(closing.countedTotal), closing.openingFloat === null ? null : Money.of(closing.openingFloat), cashSales, withdrawals.total);
+    const g = cashGap(Money.of(closing.countedTotal), cashSales, withdrawals.total);
     expected = g.expected; gap = g.gap;
-    if (closing.openingFloat === null) warnings.unshift("Fond de caisse du début inconnu : saisissez-le au prochain comptage (il sera ensuite repris tout seul).");
   }
   return { day, rows, closing, finance, cashSales, withdrawals, expected, gap, warnings };
 }

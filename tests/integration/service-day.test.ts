@@ -9,7 +9,7 @@ import { importSalesFile } from "@/lib/services/sales";
 import { getChecklistTemplate, readChecklistPhoto, saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp-routines";
 import { completeTask, dayTasks, readTaskPhoto, saveTask } from "@/lib/services/tasks";
 import { checklistDuties, myServiceDay } from "@/lib/services/service-day";
-import { cancelCashCount, cancelCashWithdrawal, cashDay, previousFloat, readWithdrawalPhoto, recordCashCount, recordCashWithdrawal } from "@/lib/services/cash-counts";
+import { cancelCashCount, cancelCashWithdrawal, cashDay, readWithdrawalPhoto, recordCashCount, recordCashWithdrawal } from "@/lib/services/cash-counts";
 import { listLogbook, markLogbookDone, markLogbookRead, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, listIncidents, reportIncident } from "@/lib/services/incidents";
 import { closingReport } from "@/lib/services/closing-report";
@@ -93,23 +93,21 @@ describe("tâches d'équipe et photo de preuve", () => {
 });
 
 describe("comptage de caisse", () => {
-  it("total en décimal, fond de caisse repris du jour précédent, écart avec les espèces des ventes", async () => {
+  it("total en décimal, sans fond de caisse, écart avec les espèces des ventes du jour", async () => {
     const yesterday = new Date(Date.now() - 86_400_000);
-    await recordCashCount(A.ctx, { establishmentId: est, counts: { "50": 3 }, openingFloat: "100", floatKept: "150,00" }, null, yesterday);
-    expect(await previousFloat(waiter, est, today)).toBe("150.00");
+    await recordCashCount(A.ctx, { establishmentId: est, counts: { "50": 3 } }, null, yesterday);
     const csv = ["type_ligne;date;heure;reference;ligne;service;canal;serveur;table;categorie;produit;quantite;montant_ttc;taux_tva;montant_ht;remise_ttc;offert_ttc;couverts;mode_paiement",
       `article;${today};12:30;T-1;1;Midi;sur place;Julie;1;Cuisine;Plat;2;44,00;10;40,00;0;0;2;CB`,
       `article;${today};20:00;T-2;1;Soir;sur place;Julie;2;Cuisine;Menu;3;66,00;10;60,00;0;0;3;Espèces`].join("\n");
     expect((await importSalesFile(A.ctx, { establishmentId: est, fileName: "v2.csv", content: csv, today })).ok).toBe(true);
-    const r = await recordCashCount(waiter, { establishmentId: est, counts: { "50": 4, "10": 1, "0.50": 3, "0.20": 1 }, floatKept: "150" }, PNG);
+    const r = await recordCashCount(waiter, { establishmentId: est, counts: { "50": 4, "10": 1, "0.50": 3, "0.20": 1 } }, PNG);
     expect(r.countedTotal).toBe("211.70");
     const blind = await cashDay(waiter, est, today);
     expect([blind.finance, blind.expected, blind.gap]).toEqual([false, null, null]);
     const boss = await cashDay(A.ctx, est, today);
-    expect(boss.closing!.openingFloat).toBe("150.00");
-    expect([boss.cashSales!.toFixed(), boss.expected!.toFixed(), boss.gap!.toFixed()]).toEqual(["66.00", "216.00", "-4.30"]);
+    expect(boss.closing!.countedTotal).toBe("211.70");
+    expect([boss.cashSales!.toFixed(), boss.expected!.toFixed(), boss.gap!.toFixed()]).toEqual(["66.00", "66.00", "145.70"]);
     await expect(recordCashCount(waiter, { establishmentId: est, counts: { "3": 1 } })).rejects.toThrow(/inconnue/);
-    await expect(recordCashCount(waiter, { establishmentId: est, counts: { "10": 1 }, floatKept: "50" })).rejects.toThrow(/dépasse/);
     await expect(recordCashCount(opener, { establishmentId: est, counts: { "10": 1 } })).rejects.toThrow(PermissionDeniedError);
     await expect(cancelCashCount(waiter, r.id, "Erreur de saisie")).rejects.toThrow(PermissionDeniedError);
     await expect(db.execute(sql`update cash_counts set counted_total = 1 where id = ${r.id}`)).rejects.toThrow();
@@ -124,7 +122,7 @@ describe("comptage de caisse", () => {
     await cancelCashWithdrawal(A.ctx, typo.id, "Erreur de saisie");
     await expect(cancelCashWithdrawal(A.ctx, typo.id, "Encore")).rejects.toThrow(/déjà annulée/);
     const boss = await cashDay(A.ctx, est, today);
-    expect([boss.withdrawals.total.toFixed(), boss.expected!.toFixed(), boss.gap!.toFixed()]).toEqual(["20.00", "196.00", "15.70"]);
+    expect([boss.withdrawals.total.toFixed(), boss.expected!.toFixed(), boss.gap!.toFixed()]).toEqual(["20.00", "46.00", "165.70"]);
     const blind = await cashDay(waiter, est, today);
     expect([blind.withdrawals.rows.length, blind.expected]).toEqual([2, null]);
     await expect(recordCashWithdrawal(waiter, { establishmentId: est, kind: "banque", amount: "0", label: "Dépôt" })).rejects.toThrow(/supérieur à 0/);
@@ -170,7 +168,7 @@ describe("rapport de fermeture", () => {
     expect(v("service.incidents")!.value).toBe("1");
     expect(v("service.logbook")!.value).toBe("1");
     expect(v("service.photos")!.value).toBe("5"); // 2 check-list + 1 tâche + 1 message + 1 ticket de caisse
-    expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "15.70", "estimated"]);
+    expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "165.70", "estimated"]);
     expect(v("service.cash_withdrawals")!.value).toBe("20.00");
     expect(sec.tables.map((t) => t.title)).toEqual(["Ouverture et fermeture", "Incidents", "Cahier de liaison"]);
     const j1 = sec.lines.find((l) => l.figure.key === "service.cash_counted")!;

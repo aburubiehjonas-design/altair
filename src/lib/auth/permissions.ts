@@ -67,7 +67,7 @@ export const PERMISSIONS = [
   "maintenance.manage",
   /** Cahier de liaison entre services : lire, écrire, marquer lu ou traité (toute l'équipe, v0.120). */
   "logbook.use",
-  /** Comptage de caisse à la fermeture : billets et pièces, fond de caisse (l'écart avec les ventes exige finance.view). */
+  /** Comptage de caisse à la fermeture : billets et pièces (l'écart avec les ventes exige finance.view). */
   "cash.count",
   /** Plan de salle : consulter les salles et les tables. */
   "floor.view",

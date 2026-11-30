@@ -2500,8 +2500,6 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.getByLabel("Nombre de 50 €").fill("3");
   await p.getByLabel("Nombre de 50 c").fill("4");
   await p.getByText("Total compté : 152,00 €").waitFor();
-  await p.fill("#cc-open", "100");
-  await p.fill("#cc-kept", "100");
   await p.click("button:has-text('Enregistrer le comptage')");
   await p.getByText("Comptage enregistré : 152,00 €.").waitFor();
   await p.getByText("Comptage de fermeture du jour").waitFor();

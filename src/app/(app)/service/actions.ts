@@ -42,7 +42,7 @@ export async function cashCountAction(_p: FormState, f: FormData): Promise<FormS
     const counts: Record<string, number> = {};
     for (const d of CASH_DENOMINATIONS) { const v = str(f, `n:${d.code}`).trim(); if (v) counts[d.code] = /^\d+$/.test(v) ? Number(v) : -1; }
     if (Object.values(counts).some((n) => n < 0)) throw new HaccpError("Saisissez des nombres entiers de billets et de pièces.");
-    const r = await recordCashCount(ctx, { establishmentId: str(f, "establishmentId"), kind: (str(f, "kind") || "fermeture") as "fermeture", counts, openingFloat: str(f, "openingFloat"), floatKept: str(f, "floatKept"), comment: str(f, "comment") }, await photoOf(f));
+    const r = await recordCashCount(ctx, { establishmentId: str(f, "establishmentId"), kind: (str(f, "kind") || "fermeture") as "fermeture", counts, comment: str(f, "comment") }, await photoOf(f));
     return `Comptage enregistré : ${r.countedTotal.replace(".", ",")} €.`;
   });
 }

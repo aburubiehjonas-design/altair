@@ -376,7 +376,7 @@
 - [x] v0.120 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
 - [ ] Rappel par e-mail d'une check-list en retard (K-200)
-- [ ] Sorties d'espèces dans le comptage de caisse (K-201)
+- [x] Sorties d'espèces dans le comptage de caisse ; fond de caisse retiré (le restaurant n'en a pas)
 
 ## Tableau de bord groupe
 - [x] v0.119 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu

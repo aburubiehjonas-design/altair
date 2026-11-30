@@ -47,11 +47,10 @@ describe("comptage de caisse en décimal", () => {
     expect(() => parseEuro("12,345", "Fond")).toThrow(/invalide/);
     expect(() => parseEuro("-3", "Fond")).toThrow(/invalide/);
   });
-  it("écart : inconnu sans fond de caisse ou sans espèces connues, jamais 0", () => {
-    expect(cashGap(Money.of("250"), null, Money.of("100"))).toEqual({ expected: null, gap: null });
-    expect(cashGap(Money.of("250"), Money.of("150"), null)).toEqual({ expected: null, gap: null });
-    const g = cashGap(Money.of("245.50"), Money.of("150"), Money.of("100"));
-    expect([g.expected!.toFixed(), g.gap!.toFixed()]).toEqual(["250.00", "-4.50"]);
+  it("écart sans fond de caisse : inconnu sans espèces connues, jamais 0", () => {
+    expect(cashGap(Money.of("250"), null)).toEqual({ expected: null, gap: null });
+    const g = cashGap(Money.of("95.50"), Money.of("100"));
+    expect([g.expected!.toFixed(), g.gap!.toFixed()]).toEqual(["100.00", "-4.50"]);
   });
   it("reconnaît les espèces dans les libellés de caisse", () => {
     expect(["Espèces", "ESPECES", "Cash", "liquide"].every(isCashMethod)).toBe(true);
@@ -73,10 +72,10 @@ describe("rappel des check-lists en retard", () => {
 });
 
 describe("sorties d'espèces", () => {
-  it("déduites de l'attendu ; sans fond ou sans ventes, l'attendu reste inconnu", () => {
-    const g = cashGap(Money.of("200"), Money.of("150"), Money.of("100"), Money.of("45.50"));
-    expect([g.expected!.toFixed(), g.gap!.toFixed()]).toEqual(["204.50", "-4.50"]);
-    expect(cashGap(Money.of("200"), null, Money.of("100"), Money.of("10")).expected).toBeNull();
-    expect(cashGap(Money.of("250"), Money.of("150"), Money.of("100")).gap!.toFixed()).toBe("0.00");
+  it("déduites de l'attendu ; sans ventes connues, l'attendu reste inconnu", () => {
+    const g = cashGap(Money.of("50"), Money.of("100"), Money.of("45.50"));
+    expect([g.expected!.toFixed(), g.gap!.toFixed()]).toEqual(["54.50", "-4.50"]);
+    expect(cashGap(Money.of("200"), null, Money.of("10")).expected).toBeNull();
+    expect(cashGap(Money.of("100"), Money.of("100")).gap!.toFixed()).toBe("0.00");
   });
 });

@@ -165,7 +165,7 @@ export const CHECKLIST_PRESETS: readonly { name: string; moment: "ouverture" | "
     "Toilettes propres et approvisionnées (savon, papier)",
     "Terrasse installée (si ouverte)",
     "Ardoise et menu du jour à jour, allergènes affichés",
-    "Terminal de paiement et caisse allumés, fond de caisse vérifié",
+    "Terminal de paiement et caisse allumés",
   ] },
   { name: "Fermeture salle", moment: "fermeture", team: "Salle", photoItems: [5], items: [
     "Tables débarrassées et nettoyées",

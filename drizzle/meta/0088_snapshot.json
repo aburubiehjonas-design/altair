@@ -1,5 +1,5 @@
 {
-  "id": "17b09bf3-ad1b-4b9a-ace8-c15bbc475ea7",
+  "id": "a40a2d67-56e3-40f1-8395-bbf921e8bf6d",
   "prevId": "55277e05-c4c8-4031-a338-3bd432863cab",
   "version": "7",
   "dialect": "postgresql",
@@ -3271,18 +3271,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "opening_float": {
-          "name": "opening_float",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "float_kept": {
-          "name": "float_kept",
-          "type": "numeric(12, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "comment": {
           "name": "comment",
           "type": "text",
@@ -3433,7 +3421,7 @@
         },
         "cash_counts_amounts_ck": {
           "name": "cash_counts_amounts_ck",
-          "value": "\"cash_counts\".\"counted_total\" >= 0 AND (\"cash_counts\".\"opening_float\" IS NULL OR \"cash_counts\".\"opening_float\" >= 0) AND (\"cash_counts\".\"float_kept\" IS NULL OR \"cash_counts\".\"float_kept\" >= 0)"
+          "value": "\"cash_counts\".\"counted_total\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -3597,6 +3585,202 @@
         "cash_plan_end_ck": {
           "name": "cash_plan_end_ck",
           "value": "\"cash_plan_items\".\"end_date\" IS NULL OR \"cash_plan_items\".\"end_date\" >= \"cash_plan_items\".\"start_date\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cash_withdrawals": {
+      "name": "cash_withdrawals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "business_day": {
+          "name": "business_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "photo": {
+          "name": "photo",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "photo_mime": {
+          "name": "photo_mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by": {
+          "name": "cancelled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cash_withdrawals_est_idx": {
+          "name": "cash_withdrawals_est_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "business_day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cash_withdrawals_organization_id_organizations_id_fk": {
+          "name": "cash_withdrawals_organization_id_organizations_id_fk",
+          "tableFrom": "cash_withdrawals",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cash_withdrawals_establishment_id_establishments_id_fk": {
+          "name": "cash_withdrawals_establishment_id_establishments_id_fk",
+          "tableFrom": "cash_withdrawals",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "cash_withdrawals_recorded_by_users_id_fk": {
+          "name": "cash_withdrawals_recorded_by_users_id_fk",
+          "tableFrom": "cash_withdrawals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cash_withdrawals_cancelled_by_users_id_fk": {
+          "name": "cash_withdrawals_cancelled_by_users_id_fk",
+          "tableFrom": "cash_withdrawals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "cancelled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cash_withdrawals_kind_ck": {
+          "name": "cash_withdrawals_kind_ck",
+          "value": "\"cash_withdrawals\".\"kind\" IN ('fournisseur', 'banque', 'pourboires', 'avance', 'autre')"
+        },
+        "cash_withdrawals_amount_ck": {
+          "name": "cash_withdrawals_amount_ck",
+          "value": "\"cash_withdrawals\".\"amount\" > 0"
         }
       },
       "isRLSEnabled": false

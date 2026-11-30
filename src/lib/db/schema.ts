@@ -3482,7 +3482,7 @@ export const aiActions = pgTable("ai_actions", {
 /* ──────────────── Service du jour (v0.120) : caisse, cahier de liaison, incidents ──────────────── */
 
 /**
- * Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal, fond de caisse.
+ * Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal (pas de fond de caisse).
  * Les ventes restent celles de la caisse officielle (Cashpad ou fichier importé) : rien n'y est modifié.
  * Jamais modifié ni supprimé, annulable avec motif.
  */
@@ -3497,10 +3497,6 @@ export const cashCounts = pgTable("cash_counts", {
   /** Nombre de billets et pièces par valeur (« 50 », « 0.20 »…). */
   denominations: jsonb("denominations").$type<Record<string, number>>().notNull(),
   countedTotal: numeric("counted_total", { precision: 12, scale: 2 }).notNull(),
-  /** Fond de caisse au début de la journée (repris du comptage précédent, modifiable). */
-  openingFloat: numeric("opening_float", { precision: 12, scale: 2 }),
-  /** Fond de caisse laissé pour le lendemain (fermeture). */
-  floatKept: numeric("float_kept", { precision: 12, scale: 2 }),
   comment: text("comment"),
   /** Photo du ticket Z ou de l'enveloppe (facultative). */
   photo: bytea("photo"),
@@ -3514,7 +3510,7 @@ export const cashCounts = pgTable("cash_counts", {
 }, (t) => [
   index("cash_counts_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
   check("cash_counts_kind_ck", sql`${t.kind} IN ('fermeture', 'ouverture')`),
-  check("cash_counts_amounts_ck", sql`${t.countedTotal} >= 0 AND (${t.openingFloat} IS NULL OR ${t.openingFloat} >= 0) AND (${t.floatKept} IS NULL OR ${t.floatKept} >= 0)`),
+  check("cash_counts_amounts_ck", sql`${t.countedTotal} >= 0`),
 ]);
 
 /**
