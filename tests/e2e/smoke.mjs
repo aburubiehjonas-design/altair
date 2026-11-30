@@ -2108,7 +2108,7 @@ await step("masse salariale : prévu, réel, ratio et détail par jour", async (
   await row.locator("input[name=reason]").fill("Test e2e");
   g.page.once("dialog", (d) => d.accept());
   await row.locator("button:has-text('Supprimer')").click();
-  await g.page.getByText("Prime supprimée.").waitFor();
+  await row.waitFor({ state: "detached" });
   await g.ctx.close();
 });
 
