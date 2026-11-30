@@ -1,15 +1,28 @@
 # Journal des modifications
 
-## [0.99.0] — 30/11/2026 — HACCP automatique
+## [0.100.0] — 30/11/2026 — HACCP automatique
 ### Ajouté
 - **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).
 - **Registre des actions correctives** (`/haccp/actions-correctives`) : ouvert automatiquement par le planificateur (sonde muette depuis 2 h, relevés de température et nettoyage quotidien de la veille incomplets, lot à DLC dépassée encore ouvert sur 60 jours) et par les sondes (une action par épisode hors plage), ou signalé par l'équipe ; clos avec l'action menée (`haccp.record`, donc aussi le rôle « Cuisine »). Jamais supprimé ; repris dans les alertes HACCP (et donc les automatisations) et dans le dossier HACCP en PDF.
 - **Planning** : un jour sans personne au planning (alors que l'établissement en a un dans les 7 jours autour) n'ouvre pas d'écart ; le nettoyage dû du jour est réparti entre les personnes de cuisine ou de plonge présentes (tour de rôle, heure limite respectée), « mes postes » sur `/haccp`.
 - **Traçabilité reliée au stock** : un contrôle à réception avec produit, DLC et quantité crée le lot à date limite (Stocks › Dates limites) ; pour une commande, le lot déjà créé par la réception de la commande est repris ; ligne non conforme ou livraison refusée : aucun lot. Recherche **« Retrouver un lot »** (`/haccp/tracabilite/lot`) : livraisons, étiquettes et lots du stock par n° de lot ou produit.
 ### Technique
-- Migration 0077 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-109, K-172 à K-174.
+- Migration 0078 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-111, K-175 à K-177.
 ### Tests
 - `haccp-auto.test.ts` (intégration : sondes, point d'entrée HTTPS, registre, détection, planning, lots), `haccp-automation.test.ts` (règles).
+## [0.99.0] — 30/11/2026 — Qualité continue
+### Ajouté
+- **Suppression d'un plan de salle** (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés définitivement, audit conservé ; refusée si une réservation a utilisé ses tables (archiver le plan dans ce cas).
+- **Pastille des brouillons** (K-144) : l'entrée Automatisations du menu affiche le nombre de brouillons à valider (selon les droits et les établissements, 99+) et mène à `/automatisations/brouillons`.
+### Corrigé
+- **Transfert avant inventaire refusé** (K-123) : un transfert daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée est refusé, avec la première date possible.
+- **Prix des offres dans les bons de commande** (K-122, FIN-PURCH-006) : prix prérempli à l'offre active du fournisseur de la commande (par unité de stock), sinon dernier prix connu ; aussi pour « Commander à nouveau ».
+- **Rattrapage d'un rapport quotidien manqué** (K-142) : la dernière occurrence manquée des 7 derniers jours est envoyée une fois, à partir de 5 h, marquée « (envoi rattrapé) ».
+- **Journal des fichiers générés** (K-135, en partie) : rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients inscrits au journal des téléchargements avant leur remise (empreinte SHA-256) ; carte « Fichiers générés téléchargés » dans Administration.
+### Technique
+- Migration 0077 (`0077_qualite` : nouvelles sources de `file_downloads`). ADR-109, ADR-110 ; K-172, K-173, K-174.
+### Tests
+- Unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`, `floor-plan`.
 ## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
 ### Ajouté
 - **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.

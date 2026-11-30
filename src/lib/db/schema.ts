@@ -1277,7 +1277,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
   comment: text("comment"),
   /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
   recordedBy: uuid("recorded_by").references(() => users.id),
-  /** Sonde connectée à l'origine du relevé (v0.99) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  /** Sonde connectée à l'origine du relevé (v0.100) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
   sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
@@ -1292,7 +1292,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
 ]);
 
 /**
- * Sondes de température connectées (v0.99) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * Sondes de température connectées (v0.100) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
  * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
  * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
  */
@@ -1319,7 +1319,7 @@ export const temperatureSensors = pgTable("temperature_sensors", {
 ]);
 
 /**
- * Registre des actions correctives HACCP (v0.99) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * Registre des actions correctives HACCP (v0.100) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
  * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
  * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
  */
@@ -1387,7 +1387,7 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
-  /** Quantité reçue en unité de stock (v0.99, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  /** Quantité reçue en unité de stock (v0.100, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
   quantity: numeric("quantity", { precision: 19, scale: 4 }),
   stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
@@ -2145,7 +2145,11 @@ export const businessDocumentVersions = pgTable("business_document_versions", {
   check("business_document_versions_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
-/** Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul. */
+/**
+ * Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul.
+ * Depuis v0.99 (ADR-110) : aussi les fichiers générés confidentiels (rapports PDF, documents RH, exports CSV/Excel) avec l'empreinte
+ * SHA-256 des octets remis.
+ */
 export const fileDownloads = pgTable("file_downloads", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2161,7 +2165,8 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')`),
+  // Fichiers générés à la demande (v0.100, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
+  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
 

@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listRooms } from "@/lib/services/floor-plan";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, Input, Label, PageHeader, Alert } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "../haccp/ui";
 import { archiveRoomAction, createRoomAction } from "./actions";
@@ -16,7 +16,8 @@ export const metadata: Metadata = { title: "Plan de salle" };
 
 export default async function FloorPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("floor.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canManage = hasPermission(s.ctx.role, "floor.manage");
   const all = est ? await listRooms(s.ctx, est.id, { includeArchived: canManage }) : [];
@@ -29,6 +30,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
         actions={<EstablishmentPicker action="/salle" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
+          {sp.supprime === "1" && <Alert tone="success" title="Salle supprimée avec tout son plan." />}
           {rooms.length === 0 && <EmptyState title="Aucune salle pour l'instant">{canManage ? "Créez votre première salle ci-dessous (salle principale, terrasse, étage…), puis dessinez-la." : "La direction n'a pas encore dessiné le plan de salle."}</EmptyState>}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {rooms.map((r) => (

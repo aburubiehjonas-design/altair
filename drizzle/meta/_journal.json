@@ -544,8 +544,15 @@
     {
       "idx": 77,
       "version": "7",
-      "when": 1796042883575,
-      "tag": "0077_haccp_automatique",
+      "when": 1796042854389,
+      "tag": "0077_qualite",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796045508075,
+      "tag": "0078_haccp_automatique",
       "breakpoints": true
     }
   ]
