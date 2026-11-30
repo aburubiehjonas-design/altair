@@ -1,0 +1,428 @@
+/**
+ * Données personnelles (RGPD) — lot 12, v0.87 (ADR-097).
+ * - Registre des demandes (accès, rectification, effacement, opposition) : dates saisies, statut, qui a traité. ALTAIR ne calcule
+ *   aucun délai légal de réponse (K-132) : la « date visée » est celle que le restaurateur se fixe, facultative.
+ * - Export individuel (ZIP de JSON/CSV et des fichiers) d'un salarié ou d'un client, limité à SES données dans l'organisation ;
+ *   les données de tiers sont exclues (messages des autres, contenu avant/après du journal d'audit).
+ * - Modèles (registre des traitements, mentions d'information) : brouillons « à valider par un professionnel ».
+ * Chaque fonction : permission, filtrage organisation, établissement, audit des écritures et des exports.
+ */
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, PermissionDeniedError, ROLE_LABEL, type AccessContext } from "@/lib/auth/permissions";
+import { open } from "@/lib/auth/secret-box";
+import { csvTable } from "@/lib/web/csv";
+import { safeZipName, type ZipEntry } from "@/lib/files/zip";
+import { fileCategoryLabel } from "./employee-space";
+import {
+  REQUEST_CHANNELS, REQUEST_STATUSES, REQUEST_TYPES, SUBJECT_KINDS, TEMPLATES, requestStatusLabel, requestTypeLabel, type TemplateFacts, type TemplateSlug,
+} from "@/lib/privacy/templates";
+import { writeAudit } from "./audit";
+import { requireEstablishment, resolveEstablishmentScope } from "./scope";
+import { listEstablishments } from "./structure";
+import { MAX_ZIP_BYTES } from "./business-docs";
+import { todayParis } from "@/lib/web/scope";
+
+export class PrivacyError extends Error {}
+/** Export individuel au-delà du plafond (K-133) : rien n'est préparé ni tracé. */
+export class PrivacyExportTooLargeError extends PrivacyError {}
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const optDate = isoDate.optional().nullable().or(z.literal("")).transform((v) => v || null);
+const optUuid = z.string().uuid().optional().nullable().or(z.literal("")).transform((v) => v || null);
+const codes = <T extends readonly { code: string }[]>(l: T) => l.map((x) => x.code) as [T[number]["code"], ...T[number]["code"][]];
+
+export const privacyRequestSchema = z.object({
+  subjectKind: z.enum(codes(SUBJECT_KINDS), "Personne concernée : salarié, client ou autre"),
+  employeeId: optUuid,
+  customerId: optUuid,
+  subjectLabel: z.string().trim().max(160).optional().nullable().transform((v) => v || null),
+  establishmentId: optUuid,
+  requestType: z.enum(codes(REQUEST_TYPES), "Type de demande obligatoire"),
+  channel: z.enum(codes(REQUEST_CHANNELS), "Canal de réception obligatoire"),
+  receivedOn: isoDate,
+  targetOn: optDate,
+}).refine((v) => !v.targetOn || v.targetOn >= v.receivedOn, { message: "La date visée ne peut pas précéder la date de réception." });
+
+export const privacyUpdateSchema = z.object({
+  status: z.enum(codes(REQUEST_STATUSES), "Statut invalide"),
+  respondedOn: optDate,
+  outcome: z.string().trim().max(2000).optional().nullable().transform((v) => v || null),
+  /** Absent : date visée inchangée ; "" ou null : date visée effacée. */
+  targetOn: isoDate.optional().nullable().or(z.literal("")).transform((v) => (v === undefined ? undefined : v || null)),
+});
+const CLOSED = ["traitee", "refusee", "sans_suite"] as const;
+const isClosed = (s: string) => (CLOSED as readonly string[]).includes(s);
+
+const P = schema.privacyRequests;
+
+/** Demandes visibles : celles des établissements accessibles ; les demandes sans établissement, seulement pour un accès à toute l'organisation. */
+function visibility(ctx: AccessContext, ids: string[]) {
+  const est = ids.length ? inArray(P.establishmentId, ids) : sql`false`;
+  return ctx.establishmentIds === null ? or(est, isNull(P.establishmentId)) : est;
+}
+
+export async function listPrivacyRequests(ctx: AccessContext, opts: { status?: string | null; type?: string | null; selection?: string | "all" } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.view");
+  const ids = await resolveEstablishmentScope(ctx, opts.selection ?? "all", dbx);
+  const handler = schema.users;
+  const rows = await dbx.select({ r: P, handledByName: handler.displayName, establishment: schema.establishments.name }).from(P)
+    .leftJoin(handler, eq(handler.id, P.handledBy)).leftJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+    .where(and(eq(P.organizationId, ctx.organizationId), visibility(ctx, ids),
+      opts.status && REQUEST_STATUSES.some((s) => s.code === opts.status) ? eq(P.status, opts.status) : undefined,
+      opts.type && REQUEST_TYPES.some((s) => s.code === opts.type) ? eq(P.requestType, opts.type) : undefined))
+    .orderBy(desc(P.receivedOn), desc(P.createdAt)).limit(500);
+  return rows.map((x) => ({ ...x.r, handledByName: x.handledByName, establishment: x.establishment }));
+}
+
+async function loadRequest(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new PrivacyError("Demande introuvable.");
+  const [r] = await dbx.select().from(P).where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  if (!r) throw new PrivacyError("Demande introuvable.");
+  if (r.establishmentId) await requireEstablishment(ctx, r.establishmentId, dbx);
+  else if (ctx.establishmentIds !== null) throw new PrivacyError("Demande introuvable.");
+  return r;
+}
+
+export async function getPrivacyRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.view");
+  return loadRequest(ctx, id, dbx);
+}
+
+export async function createPrivacyRequest(ctx: AccessContext, input: z.input<typeof privacyRequestSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.manage");
+  const v = privacyRequestSchema.parse(input);
+  let establishmentId: string | null = v.establishmentId, label = v.subjectLabel, employeeId: string | null = null, customerId: string | null = null;
+  if (establishmentId) await requireEstablishment(ctx, establishmentId, dbx);
+  if (v.subjectKind === "salarie") {
+    if (!v.employeeId) throw new PrivacyError("Choisissez le salarié concerné.");
+    const [e] = await dbx.select({ id: schema.employees.id, est: schema.employees.establishmentId, firstName: schema.employees.firstName, lastName: schema.employees.lastName })
+      .from(schema.employees).where(and(eq(schema.employees.id, v.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+    if (!e) throw new PrivacyError("Salarié introuvable.");
+    await requireEstablishment(ctx, e.est, dbx);
+    // Toujours l'établissement du salarié (le choix du formulaire est ignoré) : même périmètre que sa fiche et que son export.
+    employeeId = e.id; establishmentId = e.est; label ??= `${e.firstName} ${e.lastName}`.trim();
+  } else if (v.subjectKind === "client" && v.customerId) {
+    const [c] = await dbx.select({ id: schema.customers.id, firstName: schema.customers.firstName, lastName: schema.customers.lastName })
+      .from(schema.customers).where(and(eq(schema.customers.id, v.customerId), eq(schema.customers.organizationId, ctx.organizationId)));
+    if (!c) throw new PrivacyError("Client introuvable.");
+    customerId = c.id; label ??= [c.firstName, c.lastName].filter(Boolean).join(" ");
+  }
+  if (!label) throw new PrivacyError("Indiquez le nom de la personne.");
+  if (!establishmentId && ctx.establishmentIds !== null) throw new PrivacyError("Choisissez l'établissement concerné.");
+  return dbx.transaction(async (tx) => {
+    const [r] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId, subjectKind: v.subjectKind, employeeId, customerId, subjectLabel: label,
+      requestType: v.requestType, channel: v.channel, receivedOn: v.receivedOn, targetOn: v.targetOn, createdBy: ctx.userId }).returning({ id: P.id });
+    // Aucune donnée personnelle dans l'audit : identifiants, type et dates seulement.
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "privacy_request.create", entityType: "privacy_request", entityId: r!.id,
+      after: { type: v.requestType, subjectKind: v.subjectKind, employeeId, customerId, receivedOn: v.receivedOn, targetOn: v.targetOn } });
+    return r!.id;
+  });
+}
+
+export async function updatePrivacyRequest(ctx: AccessContext, id: string, input: z.input<typeof privacyUpdateSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.manage");
+  const before = await loadRequest(ctx, id, dbx);
+  const v = privacyUpdateSchema.parse(input);
+  const closing = v.status === "traitee" || v.status === "refusee";
+  if (closing && !v.respondedOn) throw new PrivacyError("Indiquez la date de la réponse.");
+  if (v.status === "refusee" && !v.outcome) throw new PrivacyError("Indiquez le motif du refus.");
+  if (v.respondedOn && v.respondedOn < before.receivedOn) throw new PrivacyError("La date de réponse ne peut pas précéder la date de réception.");
+  if (v.respondedOn && v.respondedOn > todayParis()) throw new PrivacyError("La date de réponse ne peut pas être dans le futur.");
+  if (v.targetOn && v.targetOn < before.receivedOn) throw new PrivacyError("La date visée ne peut pas précéder la date de réception.");
+  const closed = isClosed(v.status);
+  // Statut, date de réponse et « traitée par » restent cohérents : une demande rouverte (reçue, en cours) n'a ni date de réponse
+  // ni auteur ; une demande déjà close qui reste close garde son auteur d'origine (on ne remplace pas qui a répondu).
+  const set = {
+    status: v.status, respondedOn: closed ? v.respondedOn : null, outcome: v.outcome ?? before.outcome, targetOn: v.targetOn === undefined ? before.targetOn : v.targetOn,
+    handledBy: !closed ? null : isClosed(before.status) && before.handledBy ? before.handledBy : ctx.userId, updatedAt: new Date(),
+  };
+  await dbx.transaction(async (tx) => {
+    await tx.update(P).set(set).where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "privacy_request.update", entityType: "privacy_request", entityId: id,
+      before: { status: before.status, respondedOn: before.respondedOn, targetOn: before.targetOn, handledBy: before.handledBy },
+      after: { status: set.status, respondedOn: set.respondedOn, targetOn: set.targetOn, handledBy: set.handledBy } });
+  });
+}
+
+/* ───────────── Exports individuels ───────────── */
+
+/**
+ * Tables qui pointent vers un salarié (employee_id) ou un client (customer_id) : incluses dans l'export, ou exclues avec un motif.
+ * Un test vérifie sur le schéma que toute nouvelle table de ce genre est classée ici (protection des lots futurs).
+ */
+export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: string } | { included: false; reason: string }> = {
+  employees: { included: true, file: "fiche.json" },
+  employee_contracts: { included: true, file: "contrats.json, contrats.csv" },
+  shifts: { included: true, file: "planning.csv (sans les commentaires libres du planning)" },
+  planning_absences: { included: true, file: "absences.csv (sans les commentaires libres du planning)" },
+  absence_requests: { included: true, file: "absences.csv" },
+  clock_events: { included: true, file: "pointages.csv" },
+  clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
+  employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
+  signature_requests: { included: true, file: "signatures/ et signatures.csv (sans les empreintes de jetons et de codes)" },
+  privacy_requests: { included: true, file: "demandes_rgpd.csv" },
+};
+export const CUSTOMER_EXPORT_TABLES: Record<string, { included: true; file: string } | { included: false; reason: string }> = {
+  customers: { included: true, file: "fiche.json" },
+  reservations: { included: true, file: "reservations.csv" },
+  quotes: { included: true, file: "devis.csv" },
+  leads: { included: true, file: "demandes_commerciales.csv" },
+  campaign_recipients: { included: true, file: "campagnes.csv (sans les jetons de désabonnement)" },
+  privacy_requests: { included: true, file: "demandes_rgpd.csv" },
+};
+
+/** entries : tableau (petits exports) ou flux lu fichier par fichier (fichiers et PDF du salarié, jamais tous en mémoire). */
+export type PersonalExport = { fileName: string; entries: ZipEntry[] | AsyncIterable<ZipEntry>; count: number };
+const enc = new TextEncoder();
+const json = (name: string, v: unknown): ZipEntry => ({ name, bytes: enc.encode(JSON.stringify(v, null, 2)), compress: true });
+const csvEntry = (name: string, head: string[], rows: (string | number | null | undefined)[][]): ZipEntry => ({ name, bytes: enc.encode(csvTable(head, rows)), compress: true });
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : "");
+const unseal = (v: string | null) => { if (!v) return null; try { return open(v); } catch { return "Illisible (clé de chiffrement)"; } };
+const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40) || "personne";
+
+async function readme(ctx: AccessContext, dbx: DB, about: string, tables: typeof EMPLOYEE_EXPORT_TABLES, extra: string[]) {
+  const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  const [me] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+  const lines = [
+    `Export des données personnelles : ${about}`, `Organisation : ${org?.name ?? ""}`, `Généré le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} (heure de Paris) par ${me?.name ?? "un utilisateur"}`, "",
+    "Contenu :", ...Object.entries(tables).map(([t, x]) => `- ${t} : ${x.included ? x.file : `exclu (${x.reason})`}`), ...extra.map((e) => `- ${e}`), "",
+    "Format : JSON (UTF-8) et CSV (séparateur « ; », ouvrable dans Excel).",
+    "Export préparé par ALTAIR ; à vérifier avant transmission. ALTAIR ne transmet rien à la personne : la remise est faite par vos soins.",
+  ];
+  return { name: "LISEZMOI.txt", bytes: enc.encode(lines.join("\r\n")), compress: true } satisfies ZipEntry;
+}
+
+async function checkRequest(ctx: AccessContext, requestId: string | null | undefined, match: { employeeId?: string; customerId?: string }, dbx: DB) {
+  if (!requestId) return null;
+  const r = await loadRequest(ctx, requestId, dbx);
+  if ((match.employeeId && r.employeeId !== match.employeeId) || (match.customerId && r.customerId !== match.customerId)) throw new PrivacyError("Cette demande ne concerne pas cette personne.");
+  return r.id;
+}
+
+async function requestsCsv(ctx: AccessContext, where: ReturnType<typeof eq>, dbx: DB) {
+  const rows = await dbx.select().from(P).where(and(eq(P.organizationId, ctx.organizationId), where)).orderBy(asc(P.receivedOn));
+  return csvEntry("demandes_rgpd.csv", ["Reçue le", "Type", "Canal", "Statut", "Date visée (saisie)", "Traitée le", "Suite donnée"],
+    rows.map((r) => [r.receivedOn, requestTypeLabel(r.requestType), r.channel, requestStatusLabel(r.status), r.targetOn, r.respondedOn, r.outcome]));
+}
+
+/**
+ * Export RGPD d'un salarié : toutes SES données dans l'organisation (fiche avec NIR et IBAN déchiffrés, contrats, planning,
+ * absences, pointages, fichiers, signatures, compte, messages qu'il a écrits, journal de ses actions). Réservé à privacy.manage
+ * ET team.sensitive ; tracé (audit + file_downloads). Jamais d'empreinte de mot de passe, de code PIN ou de jeton.
+ */
+export async function exportEmployeeData(ctx: AccessContext, employeeId: string, opts: { requestId?: string | null; ip?: string | null } = {}, dbx: DB = defaultDb): Promise<PersonalExport> {
+  assertPermission(ctx, "privacy.manage");
+  assertPermission(ctx, "team.sensitive");
+  if (!isUuid(employeeId)) throw new PrivacyError("Salarié introuvable.");
+  const org = ctx.organizationId;
+  const E = schema.employees;
+  const [e] = await dbx.select().from(E).where(and(eq(E.id, employeeId), eq(E.organizationId, org)));
+  if (!e) throw new PrivacyError("Salarié introuvable.");
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  const requestId = await checkRequest(ctx, opts.requestId, { employeeId: e.id }, dbx);
+  const mine = <T extends { organizationId: unknown; employeeId: unknown }>(t: T) => and(eq(t.organizationId as never, org), eq(t.employeeId as never, e.id));
+  const entries: ZipEntry[] = [];
+
+  const { socialSecurityEnc, ibanEnc, ...fiche } = e;
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(and(eq(schema.establishments.id, e.establishmentId), eq(schema.establishments.organizationId, org)));
+  entries.push(json("fiche.json", { ...fiche, establishment: est?.name ?? null, socialSecurityNumber: unseal(socialSecurityEnc), iban: unseal(ibanEnc) }));
+
+  const C = schema.employeeContracts;
+  const contracts = await dbx.select().from(C).where(mine(C)).orderBy(asc(C.startDate));
+  entries.push(json("contrats.json", contracts));
+  entries.push(csvEntry("contrats.csv", ["Début", "Fin", "Type", "Poste", "Niveau", "Échelon", "Statut", "Heures hebdo", "Taux horaire brut", "Brut mensuel", "Fin de période d'essai", "Motif de fin", "DPAE", "DPAE le", "N° DPAE"],
+    contracts.map((c) => [c.startDate, c.endDate, c.kind, c.position, c.level, c.step, c.category, c.weeklyHours, c.hourlyRateGross, c.monthlyGross, c.trialEndDate, c.endReason, c.dpaeStatus, c.dpaeDeclaredOn, c.dpaeReference])));
+
+  const S = schema.shifts;
+  const shifts = await dbx.select().from(S).where(mine(S)).orderBy(asc(S.date), asc(S.startTime));
+  entries.push(csvEntry("planning.csv", ["Date", "Équipe", "Début", "Fin", "Pause (min)", "Étiquette", "Début réel", "Fin réelle", "Pause réelle (min)", "Repas", "Absent", "Validé le"],
+    shifts.map((s) => [s.date, s.team, s.startTime, s.endTime, s.breakMinutes, s.tag, s.actualStart, s.actualEnd, s.actualBreakMinutes, s.meals, s.noShow ? "oui" : "non", iso(s.validatedAt)])));
+
+  const A = schema.planningAbsences, R = schema.absenceRequests;
+  const abs = await dbx.select().from(A).where(mine(A)).orderBy(asc(A.date));
+  const reqs = await dbx.select().from(R).where(mine(R)).orderBy(asc(R.startDate));
+  entries.push(csvEntry("absences.csv", ["Origine", "Du", "Au", "Type", "Partie", "Statut", "Commentaire du salarié", "Réponse", "Créée le"], [
+    ...abs.map((a) => ["planning", a.date, a.date, a.kind, a.part, "", "", "", iso(a.createdAt)]),
+    ...reqs.map((r) => ["demande", r.startDate, r.endDate, r.kind, r.part, r.status, r.comment, r.decisionNote, iso(r.createdAt)]),
+  ]));
+
+  const K = schema.clockEvents;
+  const clocks = await dbx.select().from(K).where(mine(K)).orderBy(asc(K.at));
+  entries.push(csvEntry("pointages.csv", ["Journée", "Heure", "Type", "Source", "Statut", "Motif", "Motif d'annulation"], clocks.map((k) => [k.day, iso(k.at), k.kind, k.source, k.status, k.reason, k.cancelReason])));
+
+  const [pin] = await dbx.select({ updatedAt: schema.clockPins.updatedAt }).from(schema.clockPins).where(mine(schema.clockPins));
+  entries.push(json("code_pin.json", { codePinDefini: !!pin, modifieLe: pin?.updatedAt ?? null, note: "Le code lui-même n'est jamais exporté (seule son empreinte est conservée)." }));
+
+  // Fichiers et PDF : métadonnées seulement ici (taille comprise) ; le contenu est lu un par un pendant l'envoi.
+  const F = schema.employeeFiles;
+  const files = await dbx.select({ id: F.id, category: F.category, title: F.title, period: F.period, fileName: F.fileName, size: F.size, visibleToEmployee: F.visibleToEmployee, createdAt: F.createdAt, sha256: F.sha256 })
+    .from(F).where(mine(F)).orderBy(asc(F.createdAt));
+  const G = schema.signatureRequests;
+  const sigs = await dbx.select({ id: G.id, title: G.title, kind: G.kind, status: G.status, signerEmail: G.signerEmail, createdAt: G.createdAt, signedAt: G.signedAt, signedName: G.signedName,
+    documentSha256: G.documentSha256, signedSha256: G.signedSha256, events: G.events, docSize: sql<number>`octet_length(${G.documentPdf})`.mapWith(Number), signedSize: sql<number | null>`octet_length(${G.signedPdf})`.mapWith(Number) })
+    .from(G).where(mine(G)).orderBy(asc(G.createdAt));
+  const total = files.reduce((a, f) => a + f.size, 0) + sigs.reduce((a, g) => a + g.docSize + (g.signedSize ?? 0), 0);
+  if (total > MAX_ZIP_BYTES) throw new PrivacyExportTooLargeError("Export trop volumineux (plus de 200 Mo de fichiers) : il n'a pas été préparé. Voir les problèmes connus (K-133).");
+  type Blob = { name: string; kind: "file" | "doc" | "signed"; id: string };
+  const blobs: Blob[] = [];
+  const used = new Set<string>();
+  const fileRows: (string | number | null)[][] = [];
+  for (const f of files) {
+    const path = safeZipName(["fichiers", `${todayParis(f.createdAt)} ${f.title}${/\.[a-z0-9]{1,5}$/i.exec(f.fileName)?.[0] ?? ""}`], used);
+    blobs.push({ name: path, kind: "file", id: f.id });
+    fileRows.push([path, fileCategoryLabel(f.category), f.title, f.period, f.size, f.visibleToEmployee ? "oui" : "non", iso(f.createdAt), f.sha256]);
+  }
+  entries.push(csvEntry("fichiers.csv", ["Fichier", "Catégorie", "Titre", "Mois", "Taille (octets)", "Visible par le salarié", "Déposé le", "SHA-256"], fileRows));
+
+  const sigRows: (string | number | null)[][] = [];
+  for (const g of sigs) {
+    const base = `${todayParis(g.createdAt)} ${g.title}`;
+    const doc = safeZipName(["signatures", `${base} (envoyé).pdf`], used);
+    blobs.push({ name: doc, kind: "doc", id: g.id });
+    let signed: string | null = null;
+    if (g.signedSize !== null) { signed = safeZipName(["signatures", `${base} (signé).pdf`], used); blobs.push({ name: signed, kind: "signed", id: g.id }); }
+    sigRows.push([g.title, g.kind, g.status, g.signerEmail, iso(g.createdAt), iso(g.signedAt), g.signedName, g.documentSha256, g.signedSha256, doc, signed, JSON.stringify(g.events)]);
+  }
+  entries.push(csvEntry("signatures.csv", ["Titre", "Type", "Statut", "E-mail du signataire", "Envoyé le", "Signé le", "Nom saisi", "SHA-256 envoyé", "SHA-256 signé", "Fichier envoyé", "Fichier signé", "Journal de preuve"], sigRows));
+
+  const extra: string[] = [];
+  if (e.userId) {
+    const [u] = await dbx.select({ email: schema.users.email, name: schema.users.displayName, createdAt: schema.users.createdAt, lastLoginAt: schema.users.lastLoginAt, totp: schema.users.totpEnabledAt })
+      .from(schema.users).where(eq(schema.users.id, e.userId));
+    const [m] = await dbx.select({ role: schema.memberships.role, createdAt: schema.memberships.createdAt }).from(schema.memberships)
+      .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, org)));
+    entries.push(json("compte.json", u ? { email: u.email, nom: u.name, creeLe: u.createdAt, derniereConnexion: u.lastLoginAt, doubleAuthentification: !!u.totp, roleDansOrganisation: m ? ROLE_LABEL[m.role] : null, membreDepuis: m?.createdAt ?? null } : null));
+    // Seulement les messages ÉCRITS par la personne, dans les conversations de cette organisation.
+    const msgs = await dbx.select({ at: schema.messages.createdAt, body: schema.messages.body, title: schema.conversations.title, isGroup: schema.conversations.isGroup }).from(schema.messages)
+      .innerJoin(schema.conversations, and(eq(schema.conversations.id, schema.messages.conversationId), eq(schema.conversations.organizationId, org)))
+      .where(and(eq(schema.messages.organizationId, org), eq(schema.messages.userId, e.userId))).orderBy(asc(schema.messages.createdAt));
+    entries.push(csvEntry("messages.csv", ["Date", "Conversation", "Message"], msgs.map((x) => [iso(x.at), x.isGroup ? x.title ?? "Groupe" : "Conversation à deux", x.body])));
+    // Journal : actions de la personne et actions sur sa fiche, SANS le contenu avant/après (données de tiers possibles).
+    const L = schema.auditLog;
+    const logs = await dbx.select({ at: L.createdAt, action: L.action, entityType: L.entityType, userId: L.userId }).from(L)
+      .where(and(eq(L.organizationId, org), or(eq(L.userId, e.userId), and(eq(L.entityType, "employee"), eq(L.entityId, e.id))))).orderBy(asc(L.createdAt)).limit(10_000);
+    entries.push(csvEntry("journal.csv", ["Date", "Action", "Objet", "Faite par la personne"], logs.map((l) => [iso(l.at), l.action, l.entityType, l.userId === e.userId ? "oui" : "non"])));
+  } else {
+    extra.push("compte, messages : aucun compte ALTAIR relié à cette fiche");
+    const L = schema.auditLog;
+    const logs = await dbx.select({ at: L.createdAt, action: L.action, entityType: L.entityType }).from(L)
+      .where(and(eq(L.organizationId, org), eq(L.entityType, "employee"), eq(L.entityId, e.id))).orderBy(asc(L.createdAt)).limit(10_000);
+    entries.push(csvEntry("journal.csv", ["Date", "Action", "Objet", "Faite par la personne"], logs.map((l) => [iso(l.at), l.action, l.entityType, "non"])));
+  }
+  entries.push(await requestsCsv(ctx, eq(P.employeeId, e.id), dbx));
+  extra.push("compte.json : e-mail, nom, rôle dans cette organisation (jamais le mot de passe ni le secret de double authentification)",
+    "messages.csv : messages écrits par la personne uniquement (les messages des autres sont exclus)",
+    "journal.csv : date, action et type d'objet (le contenu avant/après est exclu : il peut concerner des tiers)");
+  entries.unshift(await readme(ctx, dbx, `salarié ${e.firstName} ${e.lastName}`.trim(), EMPLOYEE_EXPORT_TABLES, extra));
+
+  const fileName = `rgpd-salarie-${slug(`${e.firstName}-${e.lastName}`)}-${todayParis()}.zip`;
+  const count = entries.length + blobs.length;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(schema.fileDownloads).values({ organizationId: org, userId: ctx.userId, source: "privacy_export", entityId: e.id, fileName, sensitivity: "restreint", disposition: "zip", ip: opts.ip ?? null });
+    await writeAudit(tx, { organizationId: org, userId: ctx.userId, action: "privacy.export_employee", entityType: "employee", entityId: e.id, after: { employeeId: e.id, requestId, files: count, bytes: total }, ip: opts.ip ?? null });
+  });
+  async function* stream(): AsyncGenerator<ZipEntry> {
+    yield* entries;
+    for (const b of blobs) {
+      // Relu avec l'organisation ET le salarié : un identifiant ne sort jamais d'un autre dossier.
+      let data: Buffer | null | undefined;
+      if (b.kind === "file") data = (await dbx.select({ data: F.data }).from(F).where(and(eq(F.id, b.id), mine(F))))[0]?.data;
+      else {
+        const [g] = await dbx.select({ doc: G.documentPdf, signed: G.signedPdf }).from(G).where(and(eq(G.id, b.id), mine(G)));
+        data = b.kind === "doc" ? g?.doc : g?.signed;
+      }
+      if (!data) continue;
+      yield { name: b.name, bytes: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
+    }
+  }
+  return { fileName, entries: stream(), count };
+}
+
+/**
+ * Export RGPD d'un client : fiche (consentements, anonymisation), réservations, devis, demandes commerciales, campagnes reçues.
+ * privacy.manage ET customers.manage, et accès à toute l'organisation (un export complet est impossible pour un périmètre limité, K-137).
+ * Montants repris tels qu'en base (texte), sans conversion en nombre à virgule flottante.
+ */
+export async function exportCustomerData(ctx: AccessContext, customerId: string, opts: { requestId?: string | null; ip?: string | null } = {}, dbx: DB = defaultDb): Promise<PersonalExport> {
+  assertPermission(ctx, "privacy.manage");
+  assertPermission(ctx, "customers.manage");
+  if (ctx.establishmentIds !== null) throw new PermissionDeniedError("establishment");
+  if (!isUuid(customerId)) throw new PrivacyError("Client introuvable.");
+  const org = ctx.organizationId;
+  const [c] = await dbx.select().from(schema.customers).where(and(eq(schema.customers.id, customerId), eq(schema.customers.organizationId, org)));
+  if (!c) throw new PrivacyError("Client introuvable.");
+  const requestId = await checkRequest(ctx, opts.requestId, { customerId: c.id }, dbx);
+  const entries: ZipEntry[] = [json("fiche.json", c)];
+  const estName = new Map((await dbx.select({ id: schema.establishments.id, name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.organizationId, org))).map((x) => [x.id, x.name]));
+
+  const R = schema.reservations;
+  const res = await dbx.select().from(R).where(and(eq(R.organizationId, org), eq(R.customerId, c.id))).orderBy(asc(R.day), asc(R.time));
+  entries.push(csvEntry("reservations.csv", ["Établissement", "Date", "Heure", "Couverts", "Statut", "Origine", "Nom", "Téléphone", "E-mail", "Demande du client", "Créée le", "Annulée le", "Motif d'annulation"],
+    res.map((r) => [estName.get(r.establishmentId) ?? "", r.day, r.time, r.covers, r.status, r.source, r.name, r.phone, r.email, r.request, iso(r.createdAt), iso(r.cancelledAt), r.cancelReason])));
+
+  const Q = schema.quotes;
+  const quotes = await dbx.select().from(Q).where(and(eq(Q.organizationId, org), eq(Q.customerId, c.id))).orderBy(asc(Q.issuedOn));
+  entries.push(csvEntry("devis.csv", ["Numéro", "Établissement", "Intitulé", "Événement le", "Invités", "Statut", "Émis le", "Valable jusqu'au", "Nom", "Société", "E-mail", "Téléphone", "Adresse", "Total HT", "TVA", "Total TTC", "Acompte"],
+    quotes.map((q) => [q.number, estName.get(q.establishmentId) ?? "", q.title, q.eventDate, q.guests, q.status, q.issuedOn, q.validUntil, q.clientName, q.clientCompany, q.clientEmail, q.clientPhone, q.clientAddress, q.totalHt, q.totalVat, q.totalTtc, q.depositAmount])));
+  entries.push(json("devis.json", quotes));
+
+  const L = schema.leads;
+  const leads = await dbx.select().from(L).where(and(eq(L.organizationId, org), eq(L.customerId, c.id))).orderBy(asc(L.createdAt));
+  entries.push(csvEntry("demandes_commerciales.csv", ["Établissement", "Intitulé", "Événement le", "Invités", "Budget annoncé TTC", "Contact", "Société", "E-mail", "Téléphone", "Étape", "Créée le"],
+    leads.map((l) => [estName.get(l.establishmentId) ?? "", l.title, l.eventDate, l.guests, l.budgetTtc, l.contactName, l.company, l.email, l.phone, l.stage, iso(l.createdAt)])));
+
+  const CR = schema.campaignRecipients, MC = schema.marketingCampaigns;
+  const camp = await dbx.select({ email: CR.email, at: CR.createdAt, unsub: CR.unsubscribedAt, title: MC.title, subject: MC.subject, sentAt: MC.sentAt }).from(CR)
+    .innerJoin(MC, and(eq(MC.id, CR.campaignId), eq(MC.organizationId, org))).where(and(eq(CR.organizationId, org), eq(CR.customerId, c.id))).orderBy(asc(CR.createdAt));
+  entries.push(csvEntry("campagnes.csv", ["Campagne", "Objet", "Envoyée le", "Adresse", "Désabonné le"], camp.map((x) => [x.title, x.subject, iso(x.sentAt), x.email, iso(x.unsub)])));
+
+  entries.push(await requestsCsv(ctx, eq(P.customerId, c.id), dbx));
+  entries.unshift(await readme(ctx, dbx, c.anonymizedAt ? "client anonymisé" : `client ${[c.firstName, c.lastName].filter(Boolean).join(" ")}`, CUSTOMER_EXPORT_TABLES,
+    c.anonymizedAt ? [`fiche anonymisée le ${c.anonymizedAt.toISOString()} : seules les données restantes figurent dans l'export`] : []));
+
+  const fileName = `rgpd-client-${slug(c.anonymizedAt ? "anonymise" : `${c.firstName ?? ""}-${c.lastName}`)}-${todayParis()}.zip`;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(schema.fileDownloads).values({ organizationId: org, userId: ctx.userId, source: "privacy_export", entityId: c.id, fileName, sensitivity: "confidentiel", disposition: "zip", ip: opts.ip ?? null });
+    await writeAudit(tx, { organizationId: org, userId: ctx.userId, action: "privacy.export_customer", entityType: "customer", entityId: c.id, after: { customerId: c.id, requestId, files: entries.length }, ip: opts.ip ?? null });
+  });
+  return { fileName, entries, count: entries.length };
+}
+
+/* ───────────── Modèles à valider ───────────── */
+
+async function facts(ctx: AccessContext, dbx: DB): Promise<TemplateFacts> {
+  const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  const ests = await listEstablishments(ctx, dbx);
+  return { organization: org?.name ?? "", establishments: ests.map((r) => r.e.name), generatedOn: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) };
+}
+
+export async function privacyTemplate(ctx: AccessContext, slugName: string, dbx: DB = defaultDb): Promise<{ slug: TemplateSlug; label: string; text: string }> {
+  assertPermission(ctx, "privacy.view");
+  const t = TEMPLATES.find((x) => x.slug === slugName);
+  if (!t) throw new PrivacyError("Modèle introuvable.");
+  return { slug: t.slug, label: t.label, text: t.build(await facts(ctx, dbx)) };
+}
+
+export async function processingRegisterTemplate(ctx: AccessContext, dbx: DB = defaultDb) {
+  return (await privacyTemplate(ctx, "registre", dbx)).text;
+}
+
+export async function privacyNoticeTemplate(ctx: AccessContext, audience: "client" | "salarie", dbx: DB = defaultDb) {
+  return (await privacyTemplate(ctx, audience === "client" ? "mention-clients" : "mention-salaries", dbx)).text;
+}
+
+/** Personnes proposées dans le formulaire du registre (salariés des établissements accessibles, clients non anonymisés). */
+export async function privacySubjects(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.manage");
+  const ids = await resolveEstablishmentScope(ctx, "all", dbx);
+  const E = schema.employees;
+  const employees = ids.length ? await dbx.select({ id: E.id, firstName: E.firstName, lastName: E.lastName, archivedAt: E.archivedAt }).from(E)
+    .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.establishmentId, ids))).orderBy(asc(E.lastName), asc(E.firstName)).limit(1000) : [];
+  const Cu = schema.customers;
+  const customers = await dbx.select({ id: Cu.id, firstName: Cu.firstName, lastName: Cu.lastName }).from(Cu)
+    .where(and(eq(Cu.organizationId, ctx.organizationId), isNull(Cu.anonymizedAt))).orderBy(asc(Cu.lastName)).limit(1000);
+  return { employees, customers };
+}

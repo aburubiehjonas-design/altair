@@ -60,4 +60,11 @@ describe("RBAC", () => {
     }
     for (const r of ["owner", "admin", "director", "manager"] as const) expect(hasPermission(r, "compliance.manage")).toBe(true);
   });
+  it("coffre et RGPD (v0.87) : accès restreint pour direction et comptable, registre RGPD pour la direction seulement", () => {
+    for (const r of ROLES) {
+      expect(hasPermission(r, "documents.sensitive")).toBe(["owner", "admin", "director", "accountant"].includes(r));
+      expect(hasPermission(r, "privacy.view")).toBe(["owner", "admin", "director"].includes(r));
+      expect(hasPermission(r, "privacy.manage")).toBe(["owner", "admin", "director"].includes(r));
+    }
+  });
 });

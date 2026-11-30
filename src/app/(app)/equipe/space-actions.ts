@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFile } from "@/lib/services/employee-space";
+import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -58,12 +58,15 @@ export async function uploadFileAction(_p: FormState, f: FormData): Promise<Form
   const id = str(f, "employeeId");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez un fichier." };
+  let dup: Awaited<ReturnType<typeof uploadEmployeeFileDetailed>>["duplicate"];
   try {
-    await uploadEmployeeFile(s.ctx, id, { category: str(f, "category"), title: str(f, "title"), period: str(f, "period"), fileName: file.name,
-      bytes: new Uint8Array(await file.arrayBuffer()), visibleToEmployee: f.get("hidden") !== "on" });
+    dup = (await uploadEmployeeFileDetailed(s.ctx, id, { category: str(f, "category"), title: str(f, "title"), period: str(f, "period"), fileName: file.name,
+      bytes: new Uint8Array(await file.arrayBuffer()), visibleToEmployee: f.get("hidden") !== "on" })).duplicate;
   } catch (e) { return fail(e); }
   revalidatePath(`/equipe/${id}`);
-  return { status: "success", message: "Fichier déposé." };
+  // Doublon exact : signalé, jamais bloquant.
+  const note = !dup ? "" : "hidden" in dup ? " Ce fichier est identique à un fichier déjà déposé que vous ne pouvez pas consulter." : ` Ce fichier est identique à « ${dup.title} », déjà déposé.`;
+  return { status: "success", message: `Fichier déposé.${note}` };
 }
 
 export async function deleteFileAction(_p: FormState, f: FormData): Promise<FormState> {

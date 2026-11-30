@@ -162,6 +162,11 @@ describe("Signature électronique", () => {
     await expect(signDocument({ token }, { code, typedName: "Léa Fictive", consent: true }, META)).rejects.toThrow(/déjà signé/);
     const mine = await signatureDocument({ token }, META);
     expect(mine.fileName).toMatch(/-signe\.pdf$/);
+    // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = confidentiel), comme par /fichiers/[id].
+    const pdf = await signaturePdfForManager(A.ctx, reqId, { ip: "203.0.113.4" });
+    expect(Buffer.from(pdf.bytes).equals(Buffer.from(row!.signedPdf!))).toBe(true);
+    const [dl] = await db.select().from(schema.fileDownloads).where(and(eq(schema.fileDownloads.source, "signature_request"), eq(schema.fileDownloads.entityId, reqId)));
+    expect(dl).toMatchObject({ userId: A.userId, sensitivity: "confidentiel", sha256: row!.signedSha256, ip: "203.0.113.4" });
     expect((await mySignatures(empCtx)).find((x) => x.id === reqId)?.status).toBe("signe");
     const delivered = await deliverOutbox(A.org.id);
     expect(delivered.failed).toBe(0);

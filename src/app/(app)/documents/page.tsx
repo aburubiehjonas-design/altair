@@ -4,10 +4,10 @@ import { FileText, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { DOC_CATEGORIES, docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
+import { DOC_CATEGORIES, docCategoryLabel, dueLabel, noticeLabel, sensitivityLabel } from "@/lib/business-docs/rules";
 import { listDocuments } from "@/lib/services/business-docs";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 
 export const metadata: Metadata = { title: "Documents et échéances" };
@@ -34,6 +34,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader eyebrow="ALTAIR Documents" title="Documents et échéances" description="Assurances, bail, licences, contrôles réglementaires, contrats : tout est rangé, et ALTAIR vous prévient avant chaque échéance."
         actions={manage ? <Link href="/documents/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Ajouter un document</Link> : undefined} />
+      {list.hidden > 0 && <p className="mb-3 text-xs text-muted" data-hidden-docs>{list.hidden} document(s) à accès restreint non affiché(s) (banque, impôts…) : réservés à la direction et au comptable.</p>}
       {!archived && (list.counts.expired > 0 || list.counts.soon > 0) && (
         <div className="mb-4"><Alert tone={list.counts.expired ? "danger" : "warning"} title={[list.counts.expired ? `${list.counts.expired} échéance(s) dépassée(s)` : null, list.counts.soon ? `${list.counts.soon} échéance(s) proche(s)` : null].filter(Boolean).join(" · ")}>
           Renouvelez le document (nouvelle échéance et nouveau fichier) depuis sa fiche : l&apos;ancienne version reste dans l&apos;historique.
@@ -57,6 +58,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block font-medium">{d.title}</span>
                   <span className="block text-xs text-muted">{docCategoryLabel(d.category)}{d.party ? ` · ${d.party}` : ""}{scope.selection === "all" ? ` · ${d.establishment}` : ""}{d.expiresOn ? ` · échéance le ${fr(d.expiresOn)}` : ""}</span>
+                  {(d.sensitivity !== "normal" || d.duplicateOfId || (!archived && (d.notice.state === "soon" || d.notice.state === "passed"))) && (
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {d.sensitivity !== "normal" && <Badge tone={d.sensitivity === "restreint" ? "danger" : "neutral"}>{sensitivityLabel(d.sensitivity)}</Badge>}
+                      {d.duplicateOfId && <Badge tone="warning">Doublon</Badge>}
+                      {!archived && (d.notice.state === "soon" || d.notice.state === "passed") && <Badge tone="warning" title={noticeLabel(d.notice.state, d.notice.days)}>Préavis</Badge>}
+                    </span>
+                  )}
                   {!archived && <span className="mt-1 block sm:hidden"><Badge tone={TONE[d.due.state]}>{dueLabel(d.due.state, d.due.days)}</Badge></span>}
                 </span>
                 {!archived && <span className="hidden sm:inline-flex"><Badge tone={TONE[d.due.state]}>{dueLabel(d.due.state, d.due.days)}</Badge></span>}
@@ -64,6 +72,22 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             </li>
           ))}</ul>
           {!annual.isZero() && <p className="border-t border-border px-4 py-2 text-xs text-muted">Coût annuel des documents affichés (renseigné) : {formatEUR(annual)} TTC</p>}
+        </Card>
+      )}
+      {manage && (
+        <Card className="mt-6">
+          <form method="get" action="/documents/export" className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="e" value={scope.selection} />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-semibold">Exporter le coffre (ZIP)</h2>
+              <p className="text-xs text-muted">Les documents que vous pouvez consulter{scope.selection === "all" ? ", tous établissements" : ""}, rangés par établissement et catégorie, avec un index. L&apos;export est enregistré dans le journal.</p>
+              <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="checkbox" name="archives" value="1" /> Inclure les archives</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="versions" value="1" /> Inclure les fichiers remplacés</label>
+              </div>
+            </div>
+            <button className={buttonClass("secondary", "md")}>Exporter (ZIP)</button>
+          </form>
         </Card>
       )}
     </>

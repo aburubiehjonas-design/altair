@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -19,7 +20,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
       <PageHeader eyebrow="ALTAIR Documents" title="Ajouter un document" description="Photographiez le document ou joignez le PDF, indiquez son échéance : ALTAIR vous prévient avant qu'elle n'arrive." />
       <Card className="max-w-3xl">
         <ActionForm action={addDocumentAction} submit="Enregistrer le document" pending="Envoi…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50">
-          <DocFields establishments={ests} category={typeof sp.c === "string" ? sp.c : undefined} />
+          <DocFields establishments={ests} category={typeof sp.c === "string" ? sp.c : undefined} canRestricted={hasPermission(s.ctx.role, "documents.sensitive")} />
         </ActionForm>
       </Card>
     </>

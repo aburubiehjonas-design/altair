@@ -86,7 +86,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   }
 
   if (can("documents.view")) {
-    const due = await dueDocuments(ctx, ids, today, dbx);
+    const due = (await dueDocuments(ctx, ids, today, dbx)).filter((d) => d.due.state === "expired" || d.due.state === "soon");
     if (due.length) sections.push({ title: "Échéances à surveiller", lines: [], table: { columns: ["Document", "Échéance"], rows: due.map((d) => [`${d.title} (${docCategoryLabel(d.category)})`, `${frDate(d.expiresOn)} · ${dueLabel(d.due.state, d.due.days)}`]) } });
   }
 

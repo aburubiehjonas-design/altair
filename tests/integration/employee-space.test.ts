@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee, updateEmployee } from "@/lib/services/team";
@@ -10,7 +11,7 @@ import { login } from "@/lib/services/auth";
 import {
   SpaceError, acceptInvite, cancelAbsenceRequest, decideAbsenceRequest, deleteEmployeeFile, directory, employeeAccess, grantEmployeeAccess, inviteInfo,
   listAbsenceRequests, myAbsenceRequests, myFiles, myProfile, pendingRequestCount, publishedWeek, readEmployeeFile, requestAbsence, revokeEmployeeAccess,
-  sniffMime, updateMyContact, uploadEmployeeFile,
+  sniffMime, updateMyContact, uploadEmployeeFile, uploadEmployeeFileDetailed, listEmployeeFilesDetailed,
 } from "@/lib/services/employee-space";
 import { MessagingError, contacts, getConversation, leaveConversation, listConversations, sendMessage, startConversation, unreadTotal } from "@/lib/services/messaging";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -180,6 +181,60 @@ describe("Profil, fichiers, attestation", () => {
     expect(Buffer.from(r.bytes.slice(0, 5)).toString()).toBe("%PDF-");
     expect(r.fileName).toMatch(/^attestation-employeur-ines-/);
     await expect(generateOwnDocument(cookCtx, "certificat")).rejects.toThrow(/fin du contrat/);
+  });
+});
+
+describe("Fichiers salariés : empreinte, doublons, santé, journal (v0.87)", () => {
+  const bytesOf = (tag: string) => new Uint8Array([...PDF, ...new TextEncoder().encode(tag)]);
+  const logsOf = (fileId: string) => db.select().from(schema.fileDownloads).where(eq(schema.fileDownloads.entityId, fileId));
+  it("SHA-256 renseigné ; doublon exact signalé (même organisation), jamais bloquant", async () => {
+    const b = bytesOf("attestation-unique");
+    const first = await uploadEmployeeFileDetailed(A.ctx, cook, { category: "attestation", fileName: "att.pdf", bytes: b });
+    expect(first.duplicate).toBeNull();
+    const [row] = await db.select().from(schema.employeeFiles).where(eq(schema.employeeFiles.id, first.id));
+    expect(row!.sha256).toBe(createHash("sha256").update(b).digest("hex"));
+    const again = await uploadEmployeeFileDetailed(A.ctx, waiter, { category: "attestation", title: "Copie", fileName: "att2.pdf", bytes: b });
+    expect(again.duplicate).toEqual({ id: first.id, title: "Attestation", employeeId: cook });
+    // Gérant limité à l'autre établissement : le doublon existe mais n'est pas nommé.
+    const lyon: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [est2] };
+    expect((await uploadEmployeeFileDetailed(lyon, other, { category: "attestation", fileName: "z.pdf", bytes: b })).duplicate).toEqual({ hidden: true });
+  });
+
+  it("santé : refusée au gérant (lecture, liste, dépôt), permise au directeur et au salarié lui-même", async () => {
+    const sante = await uploadEmployeeFile(A.ctx, cook, { category: "sante", title: "Visite d'information", fileName: "vip.pdf", bytes: bytesOf("sante") });
+    const manager: AccessContext = { ...A.ctx, role: "manager" };
+    await expect(readEmployeeFile(manager, sante)).rejects.toThrow(SpaceError);
+    const seen = await listEmployeeFilesDetailed(manager, cook);
+    expect(seen.files.some((f) => f.id === sante)).toBe(false);
+    expect(seen.hiddenCount).toBe(1);
+    await expect(uploadEmployeeFile(manager, cook, { category: "sante", fileName: "x.pdf", bytes: bytesOf("sante-2") })).rejects.toThrow(/santé/);
+    expect((await readEmployeeFile({ ...A.ctx, role: "director" }, sante)).mime).toBe("application/pdf");
+    expect((await readEmployeeFile(cookCtx, sante)).mime).toBe("application/pdf");
+    expect((await listEmployeeFilesDetailed({ ...A.ctx, role: "director" }, cook)).hiddenCount).toBe(0);
+    expect((await logsOf(sante)).map((l) => l.sensitivity)).toEqual(["restreint", "restreint"]);
+    // « restreint » : aussi au journal d'audit (ADR-096), sans le titre du fichier.
+    const audits = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "file.download"), eq(schema.auditLog.entityId, cook)));
+    expect(audits.filter((x) => (x.after as { fileId?: string }).fileId === sante)).toHaveLength(2);
+    expect(JSON.stringify(audits.map((x) => x.after))).not.toContain("Visite");
+    // Le gérant ne peut pas non plus supprimer un fichier de santé qu'il ne voit pas.
+    await expect(deleteEmployeeFile(manager, sante)).rejects.toThrow(SpaceError);
+    expect((await readEmployeeFile({ ...A.ctx, role: "director" }, sante)).mime).toBe("application/pdf");
+  });
+
+  it("bulletin : téléchargement tracé pour la direction et pour le salarié ; attestation non tracée", async () => {
+    const bul = await uploadEmployeeFile(A.ctx, cook, { category: "bulletin", period: "2026-09", fileName: "bulletin-septembre.pdf", bytes: bytesOf("bulletin-09") });
+    await readEmployeeFile(A.ctx, bul, { disposition: "attachment", ip: "203.0.113.1" });
+    await readEmployeeFile(cookCtx, bul);
+    expect((await logsOf(bul)).map((l) => [l.userId, l.disposition, l.source, l.fileName])).toEqual([
+      [A.userId, "attachment", "employee_file", "bulletin-septembre.pdf"], [cookCtx.userId, "inline", "employee_file", "bulletin-septembre.pdf"],
+    ]);
+    const att = await uploadEmployeeFile(A.ctx, cook, { category: "attestation", fileName: "a.pdf", bytes: bytesOf("attestation-2") });
+    await readEmployeeFile(cookCtx, att);
+    expect(await logsOf(att)).toHaveLength(0);
+    // Suppression inchangée : physique, avec ses garde-fous.
+    await expect(deleteEmployeeFile({ ...A.ctx, role: "viewer" }, att)).rejects.toThrow(PermissionDeniedError);
+    await deleteEmployeeFile(A.ctx, att);
+    await expect(readEmployeeFile(A.ctx, att)).rejects.toThrow(SpaceError);
   });
 });
 

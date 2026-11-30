@@ -3,12 +3,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { consentSourceLabel, exportCustomers } from "@/lib/services/customers";
 import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
+import { csvCell as cell } from "@/lib/web/csv";
 
-const cell = (v: string | number | null | undefined) => {
-  const s = v === null || v === undefined ? "" : String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
 const stamp = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" }).format(d) : "");
 

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { DocError, addDocument, renewDocument, setDocumentArchived, updateDocument, type DocFile, type DocInput } from "@/lib/services/business-docs";
+import { DocError, addDocumentDetailed, renewDocumentDetailed, setDocumentArchived, updateDocumentDetailed, type DocFile, type DocInput, type DuplicateInfo } from "@/lib/services/business-docs";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -21,28 +21,35 @@ async function fileOf(f: FormData): Promise<DocFile | null> {
 const input = (f: FormData): DocInput => ({
   establishmentId: str(f, "establishmentId"), category: str(f, "category"), title: str(f, "title"), party: str(f, "party"), reference: str(f, "reference"),
   issuedOn: str(f, "issuedOn"), expiresOn: str(f, "expiresOn"), reminderDays: str(f, "reminderDays") || undefined, annualCost: str(f, "annualCost"), notes: str(f, "notes"),
+  noticeOn: str(f, "noticeOn"), // "" = « Selon la catégorie » (le niveau de la catégorie s'applique, y compris en modification).
+  sensitivity: str(f, "sensitivity") as DocInput["sensitivity"],
 });
+/** Message du doublon exact (jamais bloquant). L'adresse de redirection ne change pas : la fiche relit le doublon en base. */
+const dupNote = (d: DuplicateInfo) => (!d ? "" : "hidden" in d ? " Ce fichier est identique à un document que vous ne pouvez pas consulter." : ` Ce fichier est identique à « ${d.title} ».`);
 const refresh = () => { revalidatePath("/documents", "layout"); revalidatePath("/alertes"); };
 
 export async function addDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("documents.manage");
   let id: string;
-  try { id = await addDocument(s.ctx, input(f), await fileOf(f)); } catch (e) { return fail(e); }
+  try { id = (await addDocumentDetailed(s.ctx, input(f), await fileOf(f))).id; } catch (e) { return fail(e); }
   refresh();
   redirect(`/documents/${id}?ok=1`);
 }
 
 export async function updateDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("documents.manage");
-  try { await updateDocument(s.ctx, str(f, "id"), input(f), await fileOf(f)); } catch (e) { return fail(e); }
+  let r: Awaited<ReturnType<typeof updateDocumentDetailed>>;
+  try { r = await updateDocumentDetailed(s.ctx, str(f, "id"), input(f), await fileOf(f)); } catch (e) { return fail(e); }
   refresh();
-  return { status: "success", message: "Document enregistré." };
+  return { status: "success", message: `Document enregistré.${r.versionId ? " L'ancien fichier est gardé dans « Fichiers remplacés »." : ""}${dupNote(r.duplicate)}` };
 }
 
 export async function renewDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("documents.manage");
   let id: string;
-  try { id = await renewDocument(s.ctx, str(f, "id"), { issuedOn: str(f, "issuedOn") || null, expiresOn: str(f, "expiresOn"), annualCost: str(f, "annualCost") || null, reference: str(f, "reference") || null }, await fileOf(f)); } catch (e) { return fail(e); }
+  try {
+    id = (await renewDocumentDetailed(s.ctx, str(f, "id"), { issuedOn: str(f, "issuedOn") || null, expiresOn: str(f, "expiresOn"), annualCost: str(f, "annualCost") || null, reference: str(f, "reference") || null, noticeOn: str(f, "noticeOn") || null }, await fileOf(f))).id;
+  } catch (e) { return fail(e); }
   refresh();
   redirect(`/documents/${id}?renouvele=1`);
 }

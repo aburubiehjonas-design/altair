@@ -51,6 +51,7 @@ export const situationKey = (s: Pick<Situation, "kind" | "href">) => `${s.kind}|
 
 /** Situations retenues par une règle (type et gravité). */
 export function matches(rule: { trigger: string; minSeverity: string }, s: Situation): boolean {
-  if (s.kind !== rule.trigger) return false;
+  // Le déclencheur « document » couvre aussi les dates de préavis saisies (alerte document_preavis).
+  if (s.kind !== rule.trigger && !(rule.trigger === "document" && s.kind === "document_preavis")) return false;
   return rule.minSeverity === "warning" || s.severity === "danger";
 }

@@ -4,11 +4,12 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
 import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
@@ -171,8 +172,11 @@ async function loadEmployeeFor(ctx: AccessContext, employeeId: string, dbx: DB) 
   return e;
 }
 
-export async function uploadEmployeeFile(ctx: AccessContext, employeeId: string,
-  input: { category: string; title?: string | null; period?: string | null; fileName: string; bytes: Uint8Array; visibleToEmployee?: boolean }, dbx: DB = defaultDb) {
+/** Doublon exact d'un fichier salarié (même SHA-256, même organisation) : nommé si l'appelant voit ce salarié, sinon masqué. */
+export type FileDuplicate = { id: string; title: string; employeeId: string } | { hidden: true } | null;
+
+export async function uploadEmployeeFileDetailed(ctx: AccessContext, employeeId: string,
+  input: { category: string; title?: string | null; period?: string | null; fileName: string; bytes: Uint8Array; visibleToEmployee?: boolean }, dbx: DB = defaultDb): Promise<{ id: string; duplicate: FileDuplicate }> {
   assertPermission(ctx, "team.manage");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!FILE_CATEGORIES.some((c) => c.code === input.category)) throw new SpaceError("Catégorie obligatoire.");
@@ -183,27 +187,49 @@ export async function uploadEmployeeFile(ctx: AccessContext, employeeId: string,
   const period = input.period?.trim() || null;
   if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
   if (input.category === "bulletin" && !period) throw new SpaceError("Indiquez le mois du bulletin.");
+  // Un fichier de santé ne se dépose que si on peut le relire (team.sensitive, ADR-095/096).
+  if (!managerCanReadFile(ctx.role, input.category)) throw new SpaceError("Documents de santé : réservés aux rôles qui voient les données sensibles.");
   const title = (input.title?.trim() || (input.category === "bulletin" && period ? `Bulletin de paie ${period.split("-").reverse().join("/")}` : fileCategoryLabel(input.category))).slice(0, 120);
   const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
+  const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.insert(schema.employeeFiles).values({
+    const F = schema.employeeFiles;
+    const [d] = await tx.select({ id: F.id, title: F.title, employeeId: F.employeeId, category: F.category, est: schema.employees.establishmentId }).from(F)
+      .innerJoin(schema.employees, eq(schema.employees.id, F.employeeId))
+      .where(and(eq(F.organizationId, ctx.organizationId), eq(F.sha256, sha256))).orderBy(asc(F.createdAt)).limit(1);
+    const duplicate: FileDuplicate = !d ? null
+      : canAccessEstablishment(ctx, d.est) && managerCanReadFile(ctx.role, d.category) ? { id: d.id, title: d.title, employeeId: d.employeeId } : { hidden: true };
+    const [row] = await tx.insert(F).values({
       organizationId: ctx.organizationId, employeeId: e.id, category: input.category, title, period, fileName, mime, size: input.bytes.length,
-      data: Buffer.from(input.bytes), visibleToEmployee: input.visibleToEmployee ?? true, uploadedBy: ctx.userId,
-    }).returning({ id: schema.employeeFiles.id });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.upload", entityType: "employee", entityId: e.id, after: { fileId: row!.id, category: input.category, title, size: input.bytes.length } });
-    return row!.id;
+      data: Buffer.from(input.bytes), sha256, duplicateOfId: d?.id ?? null, visibleToEmployee: input.visibleToEmployee ?? true, uploadedBy: ctx.userId,
+    }).returning({ id: F.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.upload", entityType: "employee", entityId: e.id,
+      after: { fileId: row!.id, category: input.category, title, size: input.bytes.length, sha256, duplicateOf: d?.id ?? null } });
+    return { id: row!.id, duplicate };
   });
+}
+
+export async function uploadEmployeeFile(ctx: AccessContext, employeeId: string,
+  input: { category: string; title?: string | null; period?: string | null; fileName: string; bytes: Uint8Array; visibleToEmployee?: boolean }, dbx: DB = defaultDb): Promise<string> {
+  return (await uploadEmployeeFileDetailed(ctx, employeeId, input, dbx)).id;
 }
 
 const fileColumns = { id: schema.employeeFiles.id, employeeId: schema.employeeFiles.employeeId, category: schema.employeeFiles.category, title: schema.employeeFiles.title,
   period: schema.employeeFiles.period, fileName: schema.employeeFiles.fileName, mime: schema.employeeFiles.mime, size: schema.employeeFiles.size,
-  visibleToEmployee: schema.employeeFiles.visibleToEmployee, createdAt: schema.employeeFiles.createdAt };
+  visibleToEmployee: schema.employeeFiles.visibleToEmployee, duplicateOfId: schema.employeeFiles.duplicateOfId, createdAt: schema.employeeFiles.createdAt };
 
-export async function listEmployeeFiles(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+/** Fichiers d'un salarié vus par la direction ; les documents de santé sont masqués sans team.sensitive (on dit combien). */
+export async function listEmployeeFilesDetailed(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
-  return dbx.select(fileColumns).from(schema.employeeFiles).where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId), eq(schema.employeeFiles.employeeId, e.id)))
+  const rows = await dbx.select(fileColumns).from(schema.employeeFiles).where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId), eq(schema.employeeFiles.employeeId, e.id)))
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
+  const files = rows.filter((f) => managerCanReadFile(ctx.role, f.category)).map((f) => ({ ...f, sensitivity: fileSensitivity(f.category) }));
+  return { files, hiddenCount: rows.length - files.length };
+}
+
+export async function listEmployeeFiles(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  return (await listEmployeeFilesDetailed(ctx, employeeId, dbx)).files;
 }
 
 export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
@@ -214,19 +240,33 @@ export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
 }
 
-/** Téléchargement : la direction (team.view, établissement accessible) ou le salarié lui-même si le fichier lui est visible. */
-export async function readEmployeeFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+/**
+ * Téléchargement : la direction (team.view, établissement accessible ; team.sensitive en plus pour la santé) ou le salarié lui-même
+ * si le fichier lui est visible. Les niveaux « confidentiel » et « restreint » sont inscrits dans file_downloads (ADR-096).
+ */
+export async function readEmployeeFile(ctx: AccessContext, fileId: string, opts: { disposition?: "inline" | "attachment"; ip?: string | null } = {}, dbx: DB = defaultDb) {
   if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
   const [f] = await dbx.select({ f: schema.employeeFiles, est: schema.employees.establishmentId, userId: schema.employees.userId }).from(schema.employeeFiles)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
   if (!f) throw new SpaceError("Fichier introuvable.");
-  const manager = (() => { try { assertPermission(ctx, "team.view"); return canAccessEstablishment(ctx, f.est); } catch { return false; } })();
+  const manager = hasPermission(ctx.role, "team.view") && canAccessEstablishment(ctx, f.est) && managerCanReadFile(ctx.role, f.f.category);
   const self = f.userId === ctx.userId && f.f.visibleToEmployee;
   if (!manager && !self) throw new SpaceError("Fichier introuvable.");
+  const sensitivity = fileSensitivity(f.f.category);
+  if (sensitivity !== "normal") {
+    await dbx.transaction(async (tx) => {
+      await tx.insert(schema.fileDownloads).values({ organizationId: ctx.organizationId, userId: ctx.userId, source: "employee_file", entityId: f.f.id, fileName: f.f.fileName,
+        sha256: f.f.sha256, sensitivity, disposition: opts.disposition ?? "inline", ip: opts.ip ?? null });
+      // « restreint » (santé) : aussi au journal d'audit, comme les documents d'entreprise restreints (ADR-096). Sans le titre ni le nom du fichier.
+      if (sensitivity === "restreint") await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.download", entityType: "employee", entityId: f.f.employeeId,
+        after: { fileId: f.f.id, category: f.f.category, disposition: opts.disposition ?? "inline", self: !manager }, ip: opts.ip ?? null });
+    });
+  }
   return { fileName: f.f.fileName, mime: f.f.mime, data: f.f.data };
 }
 
+/** Suppression physique (garde-fous : team.manage, organisation, établissement, team.sensitive pour la santé, audit). Pas d'historique de versions (K-134). */
 export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(fileId)) throw new SpaceError("Fichier introuvable.");
@@ -235,6 +275,8 @@ export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
   if (!f) throw new SpaceError("Fichier introuvable.");
   await requireEstablishment(ctx, f.est, dbx);
+  // Même règle que la lecture : un fichier de santé sans team.sensitive n'existe pas pour l'appelant.
+  if (!managerCanReadFile(ctx.role, f.category)) throw new SpaceError("Fichier introuvable.");
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, fileId));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.delete", entityType: "employee", entityId: f.employeeId, before: { fileId, category: f.category, title: f.title } });

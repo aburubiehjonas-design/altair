@@ -349,3 +349,18 @@ describe("isolement", () => {
     expect((n.rows[0] as { n: number }).n).toBe(0);
   });
 });
+
+describe("justificatif à accès restreint (v0.87)", () => {
+  it("refusé au gérant comme justificatif ; intitulé masqué dans l'état de conformité", async () => {
+    const cfe = await addDocument(A.ctx, { establishmentId: paris, category: "fiscal", title: "Avis de CFE 2026 (fictif)" }, null);
+    const manager = { ...A.ctx, role: "manager" as const };
+    await expect(setComplianceItem(manager, { establishmentId: paris, obligationCode: "FIS-CFE", status: "verifie", documentId: cfe })).rejects.toThrow(/Justificatif introuvable/);
+    await setComplianceItem(A.ctx, { establishmentId: paris, obligationCode: "FIS-CFE", status: "verifie", documentId: cfe });
+    const row = (o: Awaited<ReturnType<typeof complianceOverview>>[number]) => [...o.activated, ...o.pending].find((r) => r.obligation.code === "FIS-CFE")!;
+    const [seenByManager] = await complianceOverview(manager, [paris], T);
+    expect(row(seenByManager!).state).toBe("verifie");
+    expect(row(seenByManager!).document!.title).toBe("Justificatif à accès restreint");
+    const [seenByOwner] = await complianceOverview(A.ctx, [paris], T);
+    expect(row(seenByOwner!).document!.title).toBe("Avis de CFE 2026 (fictif)");
+  });
+});

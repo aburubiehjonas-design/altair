@@ -1,0 +1,19 @@
+/**
+ * Fichiers du salarié (lot 12, v0.87) : niveau de sensibilité par catégorie, fonctions pures (ADR-096).
+ * « restreint » : la direction doit avoir team.sensitive (santé, en cohérence avec ADR-095).
+ * « confidentiel » : accès inchangé, téléchargements tracés. Le salarié garde l'accès à ses propres fichiers visibles.
+ */
+import { hasPermission, type Role } from "@/lib/auth/permissions";
+import type { Sensitivity } from "@/lib/business-docs/rules";
+
+export const FILE_SENSITIVITY: Record<string, Sensitivity> = {
+  sante: "restreint",
+  identite: "confidentiel",
+  bulletin: "confidentiel",
+  contrat: "confidentiel",
+  attestation: "normal",
+  autre: "normal",
+};
+export const fileSensitivity = (category: string): Sensitivity => FILE_SENSITIVITY[category] ?? "normal";
+/** Accès de la direction (team.view déjà vérifié) à un fichier de cette catégorie. */
+export const managerCanReadFile = (role: Role, category: string) => fileSensitivity(category) !== "restreint" || hasPermission(role, "team.sensitive");

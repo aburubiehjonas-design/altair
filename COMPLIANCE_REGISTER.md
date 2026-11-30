@@ -59,3 +59,4 @@ Source applicative : table `regulatory_obligations` (référentiel global de la 
 | Date | Événement |
 |---|---|
 | 29/11/2026 | Catalogue initial (v0.86, lot 11) : 32 lignes, 8 références reprises du dépôt, 24 « source à documenter » ; aucune validée, aucune active, aucune URL ni date de vérification. |
+| 30/11/2026 | Lot 12 (documentation v0.87) : aucune obligation ajoutée ni modifiée. Les modèles RGPD de `/conformite/rgpd` (registre des traitements, mentions clients et salariés) sont des brouillons « à valider par un professionnel » sans base légale, durée de conservation ni délai de réponse (K-131, K-132) ; ils ne valident pas la ligne RGPD-VIDEOSURVEILLANCE. |
