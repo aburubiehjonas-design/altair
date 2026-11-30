@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
     highlights: [
@@ -30,6 +30,20 @@ export const RELEASES = [
       { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
       { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
       { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

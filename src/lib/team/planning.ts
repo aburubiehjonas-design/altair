@@ -111,7 +111,7 @@ export type RateMethod = "hourly" | "monthly_converted";
 export function hourlyRateWithMethod(c: { hourlyRateGross: string | null; monthlyGross: string | null; weeklyHours: string | null } | null): { rate: D; method: RateMethod } | null {
   if (!c) return null;
   if (c.hourlyRateGross) return { rate: new D(c.hourlyRateGross), method: "hourly" };
-  // Heures payées par mois (v0.99, FIN-PAYROLL-012) : au-delà de 35 h, heures majorées HCR comprises dans le salaire.
+  // Heures payées par mois (v0.100, FIN-PAYROLL-012) : au-delà de 35 h, heures majorées HCR comprises dans le salaire.
   const paid = c.monthlyGross && c.weeklyHours ? paidMonthlyHours(new D(c.weeklyHours).toFixed()) : null;
   if (c.monthlyGross && paid) return { rate: new D(c.monthlyGross).div(paid), method: "monthly_converted" };
   return null;

@@ -34,6 +34,17 @@ export function normalizedOfferPrice(offer: OfferInput, base: ComparisonBase | s
   return { value: toDecimal(offer.priceHt, "prix de l'offre").div(content), reason: null };
 }
 
+/**
+ * Prix HT d'une offre par unité de stock du produit (préremplissage des bons de commande et des brouillons, K-122) :
+ * prix ÷ contenu converti dans l'unité de stock, 6 décimales (arrondi au plus proche). null si l'unité est incompatible,
+ * le contenu nul ou le prix nul : on retombe alors sur le dernier prix connu, jamais sur 0.
+ */
+export function offerUnitPrice(offer: OfferInput, itemUnit: string): D | null {
+  const { value } = normalizedOfferPrice(offer, itemUnit);
+  if (value === null || !value.gt(0)) return null;
+  return value.toDecimalPlaces(6, D.ROUND_HALF_UP);
+}
+
 export interface ComparedOffer<T> { offer: T; normalized: D | null; reason: string | null; best: boolean; gapPct: D | null }
 
 /** Compare les offres : meilleure = plus petit prix normalisé parmi les comparables ; écart en % de chaque offre à la meilleure (0,1). */

@@ -13,6 +13,8 @@ import { insertReceptionLotsUnchecked, receptionExpirySchema } from "./stock-exp
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { purchaseControlFor } from "./purchase-settings";
+import { offerPricesFor } from "./supplier-offers";
+import type { PriceSource } from "./stock";
 
 export class OrderError extends Error {}
 export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
@@ -258,9 +260,20 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
   return { order: o, supplier: sup!, establishmentName: est?.name ?? "", lines, invoice: invoice ?? null, belowMinimum, late: (o.status === "sent" || o.status === "confirmed") && o.expectedDate < today() };
 }
 
+/** Source du prix prérempli d'une ligne de commande : offre du fournisseur (K-122), sinon dernier prix connu. */
+export type OrderPriceSource = PriceSource | "offre";
+export interface OrderLinePrice {
+  price: string; date: string | null; supplier: string; source: OrderPriceSource; supplierId?: string | null;
+  /** Offre retenue (source « offre ») : libellé, référence, nombre d'offres actives du fournisseur pour ce produit. */
+  offer?: { id: string; label: string | null; supplierRef: string | null; count: number };
+}
+
 /**
- * Produits proposés pour une commande : ceux dont ce fournisseur est le fournisseur habituel ou déjà acheté chez lui,
- * avec stock, quantité en cours de livraison (autres commandes ouvertes) et quantité recommandée (stock cible − stock − en cours, en colis).
+ * Produits proposés pour une commande : ceux dont ce fournisseur est le fournisseur habituel, déjà acheté chez lui ou qui ont
+ * une offre active chez lui, avec stock, quantité en cours de livraison (autres commandes ouvertes) et quantité recommandée
+ * (stock cible − stock − en cours, en colis).
+ * Prix prérempli (K-122, FIN-PURCH-006) : offre active de CE fournisseur convertie par unité de stock, sinon dernier prix connu
+ * (facture, réception, transfert, tous fournisseurs), sinon prix catalogue. `lastPrice` garde le dernier prix connu à part.
  */
 export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -275,15 +288,21 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, o.establishmentId), inArray(schema.purchaseOrders.status, ["sent", "confirmed"]), ne(schema.purchaseOrders.id, orderId)));
   const incoming = new Map<string, D>();
   for (const r of open) incoming.set(r.itemId, (incoming.get(r.itemId) ?? new D(0)).plus(r.quantity));
+  const [sup] = await dbx.select({ name: schema.suppliers.name }).from(schema.suppliers).where(and(eq(schema.suppliers.id, o.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  const offers = await offerPricesFor(ctx, o.supplierId, levels.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef })), dbx);
   return levels
-    .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id))
+    .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id) || offers.has(r.item.id))
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
       const packSize = r.item.packSize ? new D(r.item.packSize) : null;
       const need = r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
+      const off = offers.get(r.item.id);
+      const price: OrderLinePrice | null = off?.price
+        ? { price: off.price, date: off.priceDate, supplier: sup?.name ?? "", source: "offre", supplierId: o.supplierId, offer: { id: off.offerId, label: off.label, supplierRef: off.supplierRef, count: off.count } }
+        : r.price;
       return {
         itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: r.item.packLabel, packSize,
-        stock: r.quantity, incoming: inc, status: r.status, price: r.price,
+        stock: r.quantity, incoming: inc, status: r.status, price, lastPrice: r.price,
         /** Recommandation en colis (ou en unité de stock sans conditionnement). */
         suggested: need && need.gt(0) ? packsFor(need, packSize) : null,
       };
@@ -292,7 +311,8 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
 
 /**
  * « Commander à nouveau » : nouveau brouillon chez le même fournisseur avec les produits et quantités commandés
- * d'une commande précédente, aux derniers prix connus (sinon au prix de la commande d'origine). Produits archivés ignorés.
+ * d'une commande précédente, au prix de l'offre active du fournisseur, sinon aux derniers prix connus (sinon au prix de la
+ * commande d'origine). Produits archivés ignorés.
  */
 export async function reorderOrder(ctx: AccessContext, sourceId: string, expectedDate: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -320,13 +340,24 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
   });
 }
 
-/** Produits de l'organisation qui ne sont pas dans le catalogue du fournisseur (ajout manuel à une commande). */
-export async function otherOrderableItems(ctx: AccessContext, exclude: string[], dbx: DB = defaultDb) {
+/**
+ * Produits de l'organisation qui ne sont pas dans le catalogue du fournisseur (ajout manuel à une commande).
+ * Avec `supplierId`, le prix de l'offre active de ce fournisseur l'emporte sur le prix catalogue (K-122) ; les produits ayant
+ * une offre chez lui sont déjà dans `orderCatalog`, ce cas reste donc rare.
+ */
+export async function otherOrderableItems(ctx: AccessContext, exclude: string[], dbx: DB = defaultDb, supplierId?: string) {
   assertPermission(ctx, "purchases.manage");
-  return dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, packSize: schema.purchaseItems.packSize, packLabel: schema.purchaseItems.packLabel, catalogPriceHt: schema.purchaseItems.catalogPriceHt })
+  const rows = await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, packSize: schema.purchaseItems.packSize, packLabel: schema.purchaseItems.packLabel, catalogPriceHt: schema.purchaseItems.catalogPriceHt, supplierRef: schema.purchaseItems.supplierRef })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt), exclude.length ? sql`${schema.purchaseItems.id} NOT IN (${sql.join(exclude.map((e) => sql`${e}`), sql`, `)})` : undefined))
     .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
+  const offers = supplierId ? await offerPricesFor(ctx, supplierId, rows, dbx) : new Map();
+  return rows.map((r) => {
+    const off = offers.get(r.id);
+    return off?.price
+      ? { ...r, price: off.price as string, priceSource: "offre" as const, priceDate: off.priceDate as string | null }
+      : { ...r, price: r.catalogPriceHt, priceSource: r.catalogPriceHt ? ("catalogue" as const) : null, priceDate: null };
+  });
 }
 
 /** Commandes en retard de réception (accueil, alertes). */

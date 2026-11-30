@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.99.0] — 30/11/2026 — Masse salariale : prévu et réel, bandeau du planning, salaire calculé
+## [0.100.0] — 30/11/2026 — Masse salariale : prévu et réel, bandeau du planning, salaire calculé
 ### Ajouté
 - **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).
 - **Ventes budgétées sans saisie** : jour saisi, sinon CA prévu de la semaine réparti selon les ventes N-1 du même jour de semaine (à parts égales à défaut), sinon prévision ALTAIR du jour (module Prévisions), sinon budget du mois ÷ jours, sinon ventes N-1 ; saisie par jour facultative dans le bandeau.
@@ -9,7 +9,7 @@
 ### Sécurité
 - Bandeau sous « team.view », ventes N-1 seulement avec « sales.view », saisie des ventes du jour sous « team.manage » avec audit `planning.day_budgets` ; organisation et établissement filtrés.
 ### Technique
-- Migration 0077 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-110, K-174, K-175.
+- Migration 0078 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-112, K-177, K-178.
 ### Tests
 - `shift-cost.test.ts` (majorations, temps partiel, 39 h, heures max, productivité, % des ventes, conversions), `planning-strip.test.ts` (intégration : ventes budgétées, audit, droits, isolation) et un scénario e2e.
 
@@ -20,10 +20,23 @@
 ### Sécurité
 - Droit « finance.view » ; le détail par jour, semaine et équipe exige en plus « team.view » (un montant journalier pourrait révéler un salaire, K-109). Organisation et établissement filtrés (`requireEstablishment`). Lecture seule, aucune écriture.
 ### Technique
-- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-109, K-172, K-173.
+- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-111, K-175, K-176.
 ### Tests
 - `payroll-tracking.test.ts` (unitaires : prévu, réel, écart, projection, coefficient versionné, taux manquant, brouillon, ratio, seuil, équipes, semaines ; intégration : lecture en base, droits, isolation, coût chargé du planning) et un scénario e2e.
 
+## [0.99.0] — 30/11/2026 — Qualité continue
+### Ajouté
+- **Suppression d'un plan de salle** (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés définitivement, audit conservé ; refusée si une réservation a utilisé ses tables (archiver le plan dans ce cas).
+- **Pastille des brouillons** (K-144) : l'entrée Automatisations du menu affiche le nombre de brouillons à valider (selon les droits et les établissements, 99+) et mène à `/automatisations/brouillons`.
+### Corrigé
+- **Transfert avant inventaire refusé** (K-123) : un transfert daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée est refusé, avec la première date possible.
+- **Prix des offres dans les bons de commande** (K-122, FIN-PURCH-006) : prix prérempli à l'offre active du fournisseur de la commande (par unité de stock), sinon dernier prix connu ; aussi pour « Commander à nouveau ».
+- **Rattrapage d'un rapport quotidien manqué** (K-142) : la dernière occurrence manquée des 7 derniers jours est envoyée une fois, à partir de 5 h, marquée « (envoi rattrapé) ».
+- **Journal des fichiers générés** (K-135, en partie) : rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients inscrits au journal des téléchargements avant leur remise (empreinte SHA-256) ; carte « Fichiers générés téléchargés » dans Administration.
+### Technique
+- Migration 0077 (`0077_qualite` : nouvelles sources de `file_downloads`). ADR-109, ADR-110 ; K-172, K-173, K-174.
+### Tests
+- Unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`, `floor-plan`.
 ## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
 ### Ajouté
 - **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.

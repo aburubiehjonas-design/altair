@@ -880,7 +880,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   const add = p.getByRole("button", { name: "Ajouter 1 — Quantité Tomates E2E" });
   await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await add.click();
-  await p.getByText("12,35 €").first().waitFor(); // 1 × 12,345
+  await p.getByText("15,90 €").first().waitFor(); // 1 × 15,90 : prix de l'offre du fournisseur (mercuriale importée plus haut, K-122)
   await shot(p, "18-commande-telephone");
   const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow2 <= 1, `commande : pas de défilement horizontal (${overflow2} px)`);

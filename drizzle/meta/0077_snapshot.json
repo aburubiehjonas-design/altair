@@ -1,5 +1,5 @@
 {
-  "id": "a33862f3-48b8-4755-a699-17fff57748a5",
+  "id": "cd49d518-a8e3-46da-b70c-83d8862dee33",
   "prevId": "5294ecbd-86f8-489a-9fb2-247475e2e6cf",
   "version": "7",
   "dialect": "postgresql",
@@ -9181,7 +9181,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -12954,12 +12954,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "min_productivity_ht": {
-          "name": "min_productivity_ht",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -13060,10 +13054,6 @@
         "payroll_parameters_pct_ck": {
           "name": "payroll_parameters_pct_ck",
           "value": "(\"payroll_parameters\".\"employer_charge_pct\" IS NULL OR \"payroll_parameters\".\"employer_charge_pct\" BETWEEN 0 AND 100) AND (\"payroll_parameters\".\"labor_alert_pct\" IS NULL OR \"payroll_parameters\".\"labor_alert_pct\" BETWEEN 0 AND 100)"
-        },
-        "payroll_parameters_prod_ck": {
-          "name": "payroll_parameters_prod_ck",
-          "value": "\"payroll_parameters\".\"min_productivity_ht\" IS NULL OR \"payroll_parameters\".\"min_productivity_ht\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -13413,151 +13403,6 @@
         "planning_absences_part_ck": {
           "name": "planning_absences_part_ck",
           "value": "\"planning_absences\".\"part\" IN ('journee', 'matin', 'apres_midi')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.planning_day_budgets": {
-      "name": "planning_day_budgets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_ht": {
-          "name": "sales_ht",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "planning_day_budgets_uq": {
-          "name": "planning_day_budgets_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "planning_day_budgets_org_idx": {
-          "name": "planning_day_budgets_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "planning_day_budgets_organization_id_organizations_id_fk": {
-          "name": "planning_day_budgets_organization_id_organizations_id_fk",
-          "tableFrom": "planning_day_budgets",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_budgets_establishment_id_establishments_id_fk": {
-          "name": "planning_day_budgets_establishment_id_establishments_id_fk",
-          "tableFrom": "planning_day_budgets",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_budgets_updated_by_users_id_fk": {
-          "name": "planning_day_budgets_updated_by_users_id_fk",
-          "tableFrom": "planning_day_budgets",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "planning_day_budgets_ck": {
-          "name": "planning_day_budgets_ck",
-          "value": "\"planning_day_budgets\".\"sales_ht\" >= 0"
         }
       },
       "isRLSEnabled": false

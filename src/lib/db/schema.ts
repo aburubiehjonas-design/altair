@@ -2081,7 +2081,11 @@ export const businessDocumentVersions = pgTable("business_document_versions", {
   check("business_document_versions_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
-/** Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul. */
+/**
+ * Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul.
+ * Depuis v0.99 (ADR-110) : aussi les fichiers générés confidentiels (rapports PDF, documents RH, exports CSV/Excel) avec l'empreinte
+ * SHA-256 des octets remis.
+ */
 export const fileDownloads = pgTable("file_downloads", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2097,7 +2101,8 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')`),
+  // Fichiers générés à la demande (v0.99, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
+  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
 
@@ -2831,7 +2836,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   laborAlertPct: numeric("labor_alert_pct", { precision: 5, scale: 2 }),
   /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
   sourceNote: text("source_note"),
-  /** Productivité minimale visée (CA HT par heure planifiée, v0.99) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
+  /** Productivité minimale visée (CA HT par heure planifiée, v0.100) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
   minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -2842,7 +2847,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
 ]);
 
-/** Ventes budgétées HT d'un jour (bandeau du planning, v0.99) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
+/** Ventes budgétées HT d'un jour (bandeau du planning, v0.100) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
 export const planningDayBudgets = pgTable("planning_day_budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

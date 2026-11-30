@@ -544,8 +544,15 @@
     {
       "idx": 77,
       "version": "7",
-      "when": 1796043118118,
-      "tag": "0077_bandeau_planning",
+      "when": 1796042854389,
+      "tag": "0077_qualite",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796045514665,
+      "tag": "0078_bandeau_planning",
       "breakpoints": true
     }
   ]
