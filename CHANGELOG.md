@@ -24,7 +24,7 @@
 ### Sécurité
 - Toutes les écritures : `team.manage`, établissement vérifié, audit (`shift.bulk_delete`, `shift_template.*`, `shift.update` pour un déplacement).
 ### Technique
-- Migration 0080 (`shift_templates`, `shifts.color`). ADR-114, K-180.
+- Migration 0080 (`shift_templates`, `shifts.color`). ADR-115, K-180.
 ### Tests
 - `planning-rapide.test.ts` ; scénario e2e « planning rapide ».
 
@@ -39,7 +39,7 @@
 - Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
 - Chaque changement d'accès est audité (`member.permissions`).
 ### Technique
-- Migration 0080 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-113, K-179.
+- Migration 0080 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-114, K-179.
 ### Tests
 - `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
 
