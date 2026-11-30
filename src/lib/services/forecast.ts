@@ -1,0 +1,101 @@
+/**
+ * Prévisions (cahier des charges §18) : CA prévu jour par jour, seuil de rentabilité et simulateur « et si ».
+ * Lecture seule (aucune écriture, donc aucun journal d'audit) ; droit « finance.view », filtrage par organisation et
+ * contrôle de chaque établissement. Les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client).
+ * Règles FIN-FORECAST-001 à 004 (FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
+ */
+import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  FORECAST_MAX_DAYS, computeBreakEven, computeRevenueForecast, daysInPeriod, historyWindow, simulate,
+  type DailyActual, type DataStatus, type Period, type ReservedDay, type SimulationLevers,
+} from "@/lib/finance";
+import { getOperatingResult } from "./reporting";
+import { getOrganization } from "./structure";
+import { requireEstablishment } from "./scope";
+
+export class ForecastError extends Error {}
+
+/** Statuts de réservation qui comptent pour la prévision (annulées et non-venues exclues). */
+export const FORECAST_RESERVATION_STATUSES = ["en_attente", "confirmee", "arrivee", "terminee"] as const;
+
+async function checkScope(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+  assertPermission(ctx, "finance.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+}
+
+/** CA HT et couverts par établissement et par jour (couverts null si une ligne du jour n'en a pas). */
+export async function dailyActuals(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<DailyActual[]> {
+  await checkScope(ctx, establishmentIds, dbx);
+  if (!establishmentIds.length) return [];
+  const s = schema.salesEntries;
+  const rows = await dbx.select({
+    establishmentId: s.establishmentId, date: s.businessDate,
+    amountHt: sql<string>`sum(${s.amountHt})::text`,
+    covers: sql<string>`sum(${s.covers})::text`,
+    missingCovers: sql<string>`count(*) filter (where ${s.covers} is null)::text`,
+    statuses: sql<string[]>`array_agg(distinct ${s.dataStatus}::text)`,
+  }).from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), gte(s.businessDate, period.from), lte(s.businessDate, period.to)))
+    .groupBy(s.establishmentId, s.businessDate);
+  const statusRank = ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"];
+  return rows.map((r) => ({
+    establishmentId: r.establishmentId, date: String(r.date), amountHt: r.amountHt,
+    covers: r.missingCovers !== "0" || r.covers === null ? null : Number(r.covers),
+    status: (r.statuses.sort((a, b) => statusRank.indexOf(b) - statusRank.indexOf(a))[0] ?? "missing") as DataStatus,
+  }));
+}
+
+/**
+ * Prévision du CA HT jour par jour sur une période (au plus 92 jours) pour un ou plusieurs établissements
+ * (FIN-FORECAST-001). Les jours passés sont aussi « prévus » : la page ne propose que des jours à venir.
+ */
+export async function revenueForecast(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
+  await checkScope(ctx, establishmentIds, dbx);
+  if (daysInPeriod(period) > FORECAST_MAX_DAYS) throw new ForecastError(`La prévision couvre au plus ${FORECAST_MAX_DAYS} jours.`);
+  const r = schema.reservations, x = schema.reservationExceptions, b = schema.salesImportBatches;
+  const [org, history, reserved, closures, last] = await Promise.all([
+    getOrganization(ctx, dbx),
+    dailyActuals(ctx, establishmentIds, historyWindow(period), dbx),
+    establishmentIds.length
+      ? dbx.select({ establishmentId: r.establishmentId, date: r.day, covers: sql<string>`sum(${r.covers})::text`, bookings: sql<string>`count(*)::text` }).from(r)
+          .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds), gte(r.day, period.from), lte(r.day, period.to), inArray(r.status, [...FORECAST_RESERVATION_STATUSES])))
+          .groupBy(r.establishmentId, r.day)
+      : [],
+    establishmentIds.length
+      ? dbx.select({ establishmentId: x.establishmentId, date: x.day }).from(x)
+          .where(and(eq(x.organizationId, ctx.organizationId), inArray(x.establishmentId, establishmentIds), gte(x.day, period.from), lte(x.day, period.to), eq(x.closed, true), isNull(x.serviceId)))
+      : [],
+    establishmentIds.length
+      ? dbx.select({ at: max(b.createdAt) }).from(b).where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds)))
+      : [],
+  ]);
+  const reservations: ReservedDay[] = reserved.map((row) => ({ establishmentId: row.establishmentId, date: String(row.date), covers: Number(row.covers), bookings: Number(row.bookings) }));
+  return computeRevenueForecast({
+    period, establishmentIds, history, reservations,
+    closures: closures.map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) })),
+    lastSyncAt: last[0]?.at ? new Date(last[0].at).toISOString() : null,
+    isDemo: org?.isDemo ?? false,
+  });
+}
+
+/**
+ * Seuil de rentabilité et point mort (FIN-FORECAST-002) et simulateur « et si » (FIN-FORECAST-003) sur une période de référence,
+ * depuis un seul calcul du résultat opérationnel estimé. Aucune donnée n'est enregistrée.
+ */
+export async function profitability(ctx: AccessContext, establishmentIds: string[], period: Period, levers: SimulationLevers, dbx: DB = defaultDb) {
+  await checkScope(ctx, establishmentIds, dbx);
+  const [org, r] = await Promise.all([getOrganization(ctx, dbx), getOperatingResult(ctx, establishmentIds, period, dbx)]);
+  const isDemo = org?.isDemo ?? false;
+  return {
+    result: r,
+    breakEven: computeBreakEven({
+      period, revenueHt: r.revenueHt.value, revenueStatus: r.revenueHt.status, chargesByCategory: r.chargesByCategory, lastSyncAt: r.revenueHt.lastSyncAt, isDemo,
+      inheritedWarnings: r.operatingResult.warnings.filter((w) => !w.startsWith("Estimation de gestion")), inheritedReliability: r.operatingResult.reliability,
+    }),
+    simulation: simulate({
+      period, revenueHt: r.revenueHt.value, covers: r.covers.value === null ? null : Number(r.covers.value), revenueStatus: r.revenueHt.status,
+      chargesByCategory: r.chargesByCategory, lastSyncAt: r.revenueHt.lastSyncAt, isDemo,
+    }, levers),
+  };
+}

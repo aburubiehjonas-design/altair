@@ -1,5 +1,5 @@
 /**
- * Recommandations et anomalies ALTAIR (v0.97, IA niveau 1 « analyse et recommandations », ADR à jour dans DECISIONS.md).
+ * Recommandations et anomalies ALTAIR (v0.98, IA niveau 1 « analyse et recommandations », ADR à jour dans DECISIONS.md).
  * Règles déterministes, sans service d'IA : elles fonctionnent sans clé Anthropic et l'assistant les relit par un outil.
  * Chaque recommandation porte son constat, l'action proposée, l'impact estimé (Figure), les hypothèses, la confiance,
  * les sources et l'écran où agir. Une estimation n'est jamais un résultat comptable (Pennylane reste la comptabilité officielle).
