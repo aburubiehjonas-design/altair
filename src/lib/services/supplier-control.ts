@@ -1,0 +1,273 @@
+/**
+ * Contrôle fournisseur au détail près (sans saisie) :
+ * - bon de livraison photographié à la réception, lu automatiquement (clé Anthropic de l'organisation, même plafond que
+ *   l'assistant), comparé ligne à ligne à la commande : manquants, quantités, prix ; la réception se préremplit avec ce qui a
+ *   été lu ;
+ * - facture fournisseur lue dans Pennylane (lecture seule), comparée ligne à ligne aux prix commandés et aux quantités reçues.
+ * La comparaison est recalculée à chaque affichage (rien n'est figé) ; chaque écart alimente le centre d'alertes, le
+ * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
+ * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
+ */
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { open } from "@/lib/auth/secret-box";
+import { D, Money, addDays, labelSimilarity, matchDocument, normalizeLabel, type DocumentLine, type DocumentMatch, type ExpectedLine } from "@/lib/finance";
+import { AiProviderError, readDeliveryNote, type DeliveryNoteMime } from "@/lib/ai/provider";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { sniffMime } from "./employee-space";
+import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "./ai-budget";
+import { notify } from "./feedback";
+import { membersWithAccess } from "./reputation-policy";
+
+export class SupplierControlError extends Error {}
+/** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
+export const MAX_NOTE_BYTES = 4_500_000;
+/** Fenêtre des alertes « écart fournisseur » (jours). */
+export const SUPPLIER_ALERT_DAYS = 30;
+/** Une facture Pennylane est cherchée de 7 jours avant à 45 jours après la livraison. */
+const INVOICE_WINDOW = { before: 7, after: 45 } as const;
+
+type Order = typeof schema.purchaseOrders.$inferSelect;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+async function loadOrder(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) return null;
+  const [o] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+  if (!o) return null;
+  await requireEstablishment(ctx, o.establishmentId, dbx);
+  return o;
+}
+
+/**
+ * Lignes attendues d'une commande. `basis` « commande » : quantités et prix commandés (bon de livraison) ; « facture » :
+ * quantités reçues si la commande est reçue, prix commandés (facture). Libellés déjà vus sur les factures du produit et
+ * références fournisseur servent d'alias. Sans contrôle de droits.
+ */
+async function expectedLines(ctx: AccessContext, o: Order, basis: "commande" | "facture", dbx: DB): Promise<ExpectedLine[]> {
+  const L = schema.purchaseOrderLines, I = schema.purchaseItems;
+  const lines = await dbx.select({ line: L, name: I.name, unit: I.unit, barcode: I.barcode, supplierRef: I.supplierRef, packSize: I.packSize })
+    .from(L).innerJoin(I, eq(I.id, L.itemId)).where(and(eq(L.orderId, o.id), eq(L.organizationId, ctx.organizationId))).orderBy(L.position);
+  const ids = lines.map((l) => l.line.itemId);
+  const aliases = ids.length ? await dbx.selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label }).from(schema.purchaseInvoiceLines)
+    .where(and(eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId), inArray(schema.purchaseInvoiceLines.itemId, ids))).limit(500) : [];
+  const offers = ids.length ? await dbx.select({ itemId: schema.supplierOffers.itemId, ref: schema.supplierOffers.supplierRef, label: schema.supplierOffers.label }).from(schema.supplierOffers)
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.supplierId, o.supplierId), inArray(schema.supplierOffers.itemId, ids), isNull(schema.supplierOffers.archivedAt))) : [];
+  const received = basis === "facture" && o.status === "received";
+  return lines.map(({ line: l, name, unit, barcode, supplierRef, packSize }) => ({
+    lineId: l.id, itemId: l.itemId, name, unit,
+    aliases: [...aliases.filter((a) => a.itemId === l.itemId).map((a) => a.label), ...offers.filter((x) => x.itemId === l.itemId && x.label).map((x) => x.label!)],
+    references: [barcode, supplierRef, ...offers.filter((x) => x.itemId === l.itemId).map((x) => x.ref)].filter((x): x is string => !!x),
+    packSize: l.packSize ?? packSize,
+    quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
+    unitPriceHt: l.unitPriceHt,
+  }));
+}
+
+/* ───────── Bon de livraison photographié ───────── */
+
+/**
+ * Enregistre la photo (ou le PDF) du bon de livraison d'une commande et la fait lire automatiquement. Sans clé Anthropic,
+ * plafond atteint ou organisation de démonstration (hors transport simulé) : refus clair, rien n'est envoyé.
+ * Une lecture qui échoue est conservée (statut « echec ») avec son motif.
+ */
+export async function scanDeliveryNote(ctx: AccessContext, orderId: string, bytes: Uint8Array, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  if (o.status === "draft" || o.status === "cancelled") throw new SupplierControlError("Le bon de livraison se lit sur une commande envoyée, confirmée ou reçue.");
+  if (!bytes.length) throw new SupplierControlError("Fichier vide.");
+  if (bytes.length > MAX_NOTE_BYTES) throw new SupplierControlError("Fichier trop lourd : 4,5 Mo au maximum (PDF) ; une photo est réduite automatiquement.");
+  const mime = sniffMime(bytes) as DeliveryNoteMime | null;
+  if (!mime) throw new SupplierControlError("Photo au format JPEG, PNG ou WebP, ou PDF, seulement.");
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  if (org?.isDemo && process.env.ALTAIR_AI_TRANSPORT !== "mock") throw new SupplierControlError("Organisation de démonstration : la lecture automatique n'est pas reliée à un service d'IA.");
+  const c = await aiConnection(ctx.organizationId, dbx);
+  if (!c?.secretEnc || c.status !== "connected") throw new SupplierControlError("Lecture automatique non activée : la direction doit ajouter une clé Anthropic dans les réglages de l'assistant (Intelligence › Réglages). En attendant, saisissez la réception à la main.");
+  const cap = new D(((c.publicConfig ?? {}) as Partial<AiBudgetConfig>).monthlyCapUsd ?? "20");
+  if (new D(await aiMonthSpend(ctx.organizationId, now, dbx)).gte(cap)) throw new SupplierControlError(`Plafond mensuel du service d'IA atteint (${cap.toFixed(2)} $) : la direction peut le relever dans les réglages de l'assistant.`);
+
+  let status: "lu" | "echec" = "lu", error: string | null = null, extracted = null as Awaited<ReturnType<typeof readDeliveryNote>>["note"] | null, cost = "0";
+  try {
+    const r = await readDeliveryNote(open(c.secretEnc), { bytes, mime });
+    extracted = r.note; cost = r.costUsd;
+    if (!r.note.lines.length) { status = "echec"; error = "Aucune ligne de produit lue : reprenez la photo bien à plat, en entier et nette."; }
+  } catch (e) {
+    status = "echec"; error = e instanceof AiProviderError ? e.message : "Erreur technique pendant la lecture.";
+    if (!(e instanceof AiProviderError)) console.error("[bon de livraison]", e);
+    if (e instanceof AiProviderError && e.code === "auth") await dbx.update(schema.integrationConnections).set({ status: "error", lastError: e.message }).where(eq(schema.integrationConnections.id, c.id));
+  }
+  const scan = await dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.deliveryNoteScans).values({
+      organizationId: ctx.organizationId, establishmentId: o.establishmentId, orderId: o.id, content: Buffer.from(bytes), mime, size: bytes.length,
+      status, extracted, error, costUsd: cost, createdBy: ctx.userId,
+    }).returning({ id: schema.deliveryNoteScans.id, createdAt: schema.deliveryNoteScans.createdAt });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.delivery_note_scan", entityType: "purchase_order", entityId: o.id,
+      after: { scanId: row!.id, status, lines: extracted?.lines.length ?? 0, number: extracted?.number ?? null, costUsd: cost, mime, size: bytes.length } });
+    return row!;
+  });
+  const control = status === "lu" ? await deliveryNoteControlUnchecked(ctx, o, dbx) : null;
+  // Écart à la lecture : notification immédiate aux personnes qui gèrent les achats de l'établissement.
+  if (control?.match && control.match.status === "ecart") {
+    const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter((m) => m.access && hasPermission(m.role, "purchases.manage") && m.id !== ctx.userId);
+    const [sup] = await dbx.select({ name: schema.suppliers.name }).from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+    await notify(dbx, ctx.organizationId, people.map((p) => p.id), {
+      kind: "ecart_fournisseur", title: `Bon de livraison ${sup?.name ?? ""} : ${control.match.gapCount} écart${control.match.gapCount > 1 ? "s" : ""}`.replace(/\s+/g, " "),
+      body: gapSummary(control.match), href: `/achats/commandes/${o.id}`,
+    });
+  }
+  return { scanId: scan.id, status, error, control };
+}
+
+/** Résumé en une ligne : « 1 manquant, 2 prix différents · incidence +12,40 € HT ». */
+export function gapSummary(m: DocumentMatch): string {
+  const count = (k: string) => m.lines.filter((l) => l.gaps.includes(k as never)).length;
+  const parts = [[count("manquant"), "manquant", "manquants"], [count("quantite"), "quantité différente", "quantités différentes"], [count("prix"), "prix différent", "prix différents"],
+    [count("en_plus"), "produit non commandé", "produits non commandés"], [count("a_verifier"), "ligne à vérifier", "lignes à vérifier"]] as const;
+  const txt = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n > 1 ? many : one}`).join(", ");
+  const impact = m.impactHt.isZero() ? "" : ` · incidence ${m.impactHt.isNegative() ? "−" : "+"}${m.impactHt.amount.abs().toFixed(2).replace(".", ",")} € HT`;
+  return (txt || "aucun écart") + impact;
+}
+
+async function latestScan(ctx: AccessContext, orderId: string, dbx: DB) {
+  const S = schema.deliveryNoteScans;
+  const [s] = await dbx.select({ id: S.id, status: S.status, extracted: S.extracted, error: S.error, mime: S.mime, size: S.size, createdAt: S.createdAt, createdBy: S.createdBy })
+    .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.orderId, orderId))).orderBy(desc(S.createdAt)).limit(1);
+  return s ?? null;
+}
+
+async function deliveryNoteControlUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
+  const scan = await latestScan(ctx, o.id, dbx);
+  if (!scan) return { scan: null, match: null, prefill: null };
+  if (scan.status !== "lu" || !scan.extracted) return { scan, match: null, prefill: null };
+  const expected = await expectedLines(ctx, o, "commande", dbx);
+  const match = matchDocument(expected, scan.extracted.lines as DocumentLine[]);
+  // Préremplissage de la réception : quantité et prix lus, ligne par ligne (0 pour un manquant).
+  const prefill: Record<string, { quantity: string; unitPriceHt: string | null }> = {};
+  for (const l of match.lines) {
+    if (!l.expected) continue;
+    if (!l.doc) { prefill[l.expected.lineId] = { quantity: "0", unitPriceHt: null }; continue; }
+    if (l.docQuantity !== null) prefill[l.expected.lineId] = { quantity: l.docQuantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(), unitPriceHt: l.docUnitPrice?.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed() ?? null };
+  }
+  return { scan, match, prefill, number: scan.extracted.number };
+}
+
+/** Dernier bon de livraison lu d'une commande, comparé à la commande (quantités et prix commandés). */
+export async function deliveryNoteControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  return deliveryNoteControlUnchecked(ctx, o, dbx);
+}
+
+/** Fichier du dernier bon de livraison (ou d'un scan précis) d'une commande. */
+export async function readDeliveryNoteFile(ctx: AccessContext, orderId: string, scanId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o || !isUuid(scanId)) return null;
+  const S = schema.deliveryNoteScans;
+  const [s] = await dbx.select({ content: S.content, mime: S.mime }).from(S).where(and(eq(S.id, scanId), eq(S.orderId, o.id), eq(S.organizationId, ctx.organizationId)));
+  return s ? { bytes: new Uint8Array(s.content), mime: s.mime } : null;
+}
+
+/* ───────── Facture Pennylane ───────── */
+
+export type PennylaneInvoiceState = "non_connecte" | "aucune_facture" | "lignes_absentes" | "compare";
+
+/**
+ * Facture fournisseur Pennylane de la commande : d'abord par numéro (facture ALTAIR liée à la commande), sinon même
+ * fournisseur (nom ressemblant) et date proche de la livraison, en retenant celle dont les lignes collent le mieux.
+ */
+async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
+  const R = schema.pennylaneRecords;
+  const [conn] = await dbx.select({ id: schema.integrationConnections.id, status: schema.integrationConnections.status }).from(schema.integrationConnections)
+    .where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId), eq(schema.integrationConnections.provider, "pennylane"), eq(schema.integrationConnections.establishmentId, o.establishmentId)));
+  const ref = o.receivedDate ?? o.expectedDate;
+  const records = await dbx.select({ id: R.id, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, label: R.label }).from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, o.establishmentId), eq(R.kind, "supplier_invoice"),
+      gte(R.date, addDays(ref, -INVOICE_WINDOW.before)), lte(R.date, addDays(ref, INVOICE_WINDOW.after))));
+  if (!conn && !records.length) return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };
+  const numbers = (await dbx.select({ n: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
+    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.purchaseOrderId, o.id), isNull(schema.purchaseInvoices.cancelledAt))))
+    .map((x) => normalizeLabel(x.n ?? "").replace(/ /g, "")).filter(Boolean);
+  const [sup] = await dbx.select({ name: schema.suppliers.name }).from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+  const expected = await expectedLines(ctx, o, "facture", dbx);
+  const byNumber = records.find((r) => r.number && numbers.includes(normalizeLabel(r.number).replace(/ /g, "")));
+  type Rec = (typeof records)[number];
+  let chosen: { r: Rec; how: string } | null = byNumber ? { r: byNumber, how: "numéro de facture" } : null;
+  if (!chosen && sup) {
+    const candidates = records.filter((r) => (r.thirdParty && labelSimilarity(sup.name, r.thirdParty) >= 0.6) || (!r.thirdParty && r.label && normalizeLabel(r.label).includes(normalizeLabel(sup.name))));
+    let best: { r: Rec; score: number; dist: number } | null = null;
+    for (const r of candidates) {
+      const m = r.lines?.length ? matchDocument(expected, r.lines) : null;
+      const score = m ? m.lines.filter((l) => l.expected && l.doc).length : -1;
+      const dist = Math.abs(Date.parse(r.date ?? ref) - Date.parse(ref));
+      if (!best || score > best.score || (score === best.score && dist < best.dist)) best = { r, score, dist };
+    }
+    // Sans aucune ligne en commun, une facture du même fournisseur n'est retenue que si elle est la seule de la fenêtre.
+    if (best && (best.score > 0 || candidates.length === 1)) chosen = { r: best.r, how: "fournisseur et date" };
+  }
+  if (!chosen) return { state: "aucune_facture" as PennylaneInvoiceState, invoice: null, match: null, how: null };
+  const invoice = { id: chosen.r.id, number: chosen.r.number, date: chosen.r.date, amount: chosen.r.amount, thirdParty: chosen.r.thirdParty };
+  if (!chosen.r.lines) return { state: "lignes_absentes" as PennylaneInvoiceState, invoice, match: null, how: chosen.how };
+  return { state: "compare" as PennylaneInvoiceState, invoice, match: matchDocument(expected, chosen.r.lines), how: chosen.how };
+}
+
+/** Facture Pennylane de la commande comparée aux prix commandés et aux quantités reçues. */
+export async function pennylaneInvoiceControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  return pennylaneInvoiceUnchecked(ctx, o, dbx);
+}
+
+/* ───────── Écarts traités, alertes ───────── */
+
+/** Marque les écarts de la commande comme vus et traités (avoir demandé, accord du fournisseur…). */
+export async function acknowledgeSupplierGaps(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o) throw new SupplierControlError("Bon de commande introuvable.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.purchaseOrders).set({ supplierGapsAckAt: new Date(), supplierGapsAckBy: ctx.userId }).where(and(eq(schema.purchaseOrders.id, o.id), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.supplier_gaps_ack", entityType: "purchase_order", entityId: o.id, before: { ackAt: o.supplierGapsAckAt } });
+  });
+}
+
+export interface SupplierGap {
+  orderId: string; orderNumber: string | null; establishmentId: string; establishmentName: string; supplierName: string;
+  source: "bon_de_livraison" | "pennylane"; date: string; summary: string; gapCount: number; impactHt: Money;
+}
+
+/**
+ * Commandes des `days` derniers jours avec un écart non traité : bon de livraison lu (dernier scan postérieur au dernier
+ * « vu et traité ») ou facture Pennylane rapprochée (tant que la commande n'est pas marquée traitée). Centre d'alertes.
+ */
+export async function supplierGaps(ctx: AccessContext, establishmentIds: string[], asOf: string = today(), dbx: DB = defaultDb, days = SUPPLIER_ALERT_DAYS): Promise<SupplierGap[]> {
+  assertPermission(ctx, "purchases.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return [];
+  const O = schema.purchaseOrders;
+  const since = addDays(asOf, -days);
+  const orders = await dbx.select({ order: O, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name }).from(O)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId)).innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
+    .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, scope), inArray(O.status, ["sent", "confirmed", "received"]),
+      sql`coalesce(${O.receivedDate}, ${O.expectedDate}) >= ${since}`,
+      sql`(EXISTS (SELECT 1 FROM delivery_note_scans s WHERE s.order_id = ${O.id} AND s.status = 'lu') OR EXISTS (SELECT 1 FROM pennylane_records p WHERE p.establishment_id = ${O.establishmentId} AND p.kind = 'supplier_invoice' AND p.lines IS NOT NULL))`));
+  const out: SupplierGap[] = [];
+  for (const r of orders) {
+    const o = r.order;
+    const base = { orderId: o.id, orderNumber: o.number, establishmentId: o.establishmentId, establishmentName: r.establishmentName, supplierName: r.supplierName };
+    const bl = await deliveryNoteControlUnchecked(ctx, o, dbx);
+    if (bl.match && bl.match.status === "ecart" && (!o.supplierGapsAckAt || bl.scan!.createdAt > o.supplierGapsAckAt))
+      out.push({ ...base, source: "bon_de_livraison", date: bl.scan!.createdAt.toISOString().slice(0, 10), summary: gapSummary(bl.match), gapCount: bl.match.gapCount, impactHt: bl.match.impactHt });
+    if (o.status === "received" && !o.supplierGapsAckAt) {
+      const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx);
+      if (pl.match && pl.match.status === "ecart")
+        out.push({ ...base, source: "pennylane", date: pl.invoice!.date ?? asOf, summary: `Facture ${pl.invoice!.number ?? ""} : ${gapSummary(pl.match)}`.replace(/\s+/g, " "), gapCount: pl.match.gapCount, impactHt: pl.match.impactHt });
+    }
+  }
+  return out;
+}

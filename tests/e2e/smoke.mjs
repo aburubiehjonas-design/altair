@@ -330,6 +330,10 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText(/enregistrée comme envoyée/).waitFor();
   await p.reload();
   await p.getByText("Réceptionner la livraison").waitFor();
+  // Bon de livraison photographié : sans clé d'IA (démonstration), refus clair et réception manuelle possible.
+  await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
+  await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) });
+  await p.getByText(/Lecture automatique non activée/).waitFor();
   await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
   await p.fill("#r-bl", "BL-E2E");
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);

@@ -547,6 +547,13 @@
       "when": 1796042612538,
       "tag": "0077_lots_cloture_auto",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796042678172,
+      "tag": "0078_controle_fournisseur",
+      "breakpoints": true
     }
   ]
 }

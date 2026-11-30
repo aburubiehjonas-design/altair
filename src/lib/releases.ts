@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Contrôle fournisseur au centime près",
+    highlights: [
+      { text: "À la livraison, photographiez le bon de livraison depuis la commande : ALTAIR le lit tout seul et compare chaque ligne à votre commande. Produit manquant, quantité différente, prix différent au centime, produit non commandé : tout est signalé immédiatement.", href: "/achats/commandes" },
+      { text: "La réception se remplit toute seule avec ce qui est écrit sur le bon : vous vérifiez et validez." },
+      { text: "Dès que Pennylane est connecté, la facture du fournisseur est retrouvée et comparée ligne à ligne aux prix de votre commande, sans rien saisir." },
+      { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
+    ],
+  },
+  {
     version: "0.97.0",
     date: "2026-11-30",
     title: "Dates limites : les lots se ferment tout seuls",

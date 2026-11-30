@@ -762,6 +762,9 @@ export const purchaseOrders = pgTable("purchase_orders", {
   receivedDate: date("received_date"),
   receivedTime: text("received_time"),
   deliveryNoteNumber: text("delivery_note_number"),
+  /** Écarts fournisseur (bon de livraison lu, facture Pennylane) vus et traités : l'alerte s'éteint jusqu'au prochain document. */
+  supplierGapsAckAt: timestamp("supplier_gaps_ack_at", { withTimezone: true }),
+  supplierGapsAckBy: uuid("supplier_gaps_ack_by").references((): AnyPgColumn => users.id),
   receivedHt: money("received_ht"),
   receptionComment: text("reception_comment"),
   receivedBy: uuid("received_by").references(() => users.id),
@@ -1936,6 +1939,8 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   paymentStatus: text("payment_status").notNull().default("unknown"),
   currency: text("currency"),
   raw: jsonb("raw").notNull().default({}),
+  /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
+  lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
@@ -3155,4 +3160,30 @@ export const duerpVersions = pgTable("duerp_versions", {
 }, (t) => [
   uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
   index("duerp_versions_org_idx").on(t.organizationId),
+]);
+
+/**
+ * Photo (ou PDF) d'un bon de livraison, lue automatiquement par le service d'IA de l'organisation (clé Anthropic) :
+ * lignes extraites conservées telles que lues ; la comparaison avec la commande est recalculée à chaque affichage.
+ */
+export const deliveryNoteScans = pgTable("delivery_note_scans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").notNull().references(() => purchaseOrders.id, { onDelete: "cascade" }),
+  content: bytea("content").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  /** lu (lignes extraites), echec (lecture impossible : voir error). */
+  status: text("status").notNull(),
+  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[] }>(),
+  error: text("error"),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("delivery_note_scans_order_idx").on(t.orderId, t.createdAt),
+  index("delivery_note_scans_org_idx").on(t.organizationId, t.createdAt),
+  check("delivery_note_scans_status_ck", sql`${t.status} IN ('lu', 'echec')`),
+  check("delivery_note_scans_size_ck", sql`${t.size} > 0 AND ${t.size} <= 10485760`),
 ]);

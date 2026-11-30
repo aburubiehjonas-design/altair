@@ -28,6 +28,7 @@ import { addDays, fmtHours } from "@/lib/team/planning";
 import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
+import { AI_DELETE_ACTION, aiConnection, aiMonthSpend, type AiBudgetConfig } from "./ai-budget";
 import { todayParis } from "@/lib/web/scope";
 
 export class AssistantError extends Error {}
@@ -38,31 +39,9 @@ const MAX_STEPS = 6;
 const HISTORY = 12;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
-interface AiConfig { monthlyCapUsd: string }
-
-async function connection(organizationId: string, dbx: DB) {
-  const [c] = await dbx.select().from(schema.integrationConnections)
-    .where(and(eq(schema.integrationConnections.organizationId, organizationId), eq(schema.integrationConnections.provider, AI_PROVIDER), isNull(schema.integrationConnections.establishmentId)));
-  return c ?? null;
-}
-
-/** Début du mois en cours à Paris (et non en UTC), en instant. */
-const parisMonthStart = (now: Date) => sql`(date_trunc('month', ${now.toISOString()}::timestamptz AT TIME ZONE 'Europe/Paris') AT TIME ZONE 'Europe/Paris')`;
-const DELETE_ACTION = "ai.conversation_delete";
-
-/**
- * Dépense du mois (heure de Paris) : messages présents + coût des conversations supprimées ce mois-ci,
- * repris de leur trace d'audit (supprimer une conversation ne fait pas passer sous le plafond).
- */
-async function monthSpend(organizationId: string, now: Date, dbx: DB): Promise<string> {
-  const m = schema.aiMessages, a = schema.auditLog;
-  const from = parisMonthStart(now);
-  const month = todayParis(now).slice(0, 7);
-  const [r] = await dbx.select({ total: sql<string>`coalesce(sum(${m.costUsd}), 0)::text` }).from(m).where(and(eq(m.organizationId, organizationId), gte(m.createdAt, from)));
-  const [d] = await dbx.select({ total: sql<string>`coalesce(sum((${a.after} -> 'costByMonth' ->> ${month})::numeric), 0)::text` }).from(a)
-    .where(and(eq(a.organizationId, organizationId), eq(a.action, DELETE_ACTION), gte(a.createdAt, from)));
-  return toDecimal(r?.total ?? "0").plus(toDecimal(d?.total ?? "0")).toFixed(2);
-}
+type AiConfig = AiBudgetConfig;
+const connection = aiConnection;
+const monthSpend = aiMonthSpend;
 
 /** Réglages affichables (jamais la clé). */
 export async function getAiSettings(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
@@ -350,7 +329,7 @@ export async function deleteConversation(ctx: AccessContext, id: string, dbx: DB
       .from(m).where(and(eq(m.conversationId, id), eq(m.organizationId, ctx.organizationId))).groupBy(sql`1`);
     const deleted = await tx.delete(schema.aiConversations).where(and(eq(schema.aiConversations.id, id), eq(schema.aiConversations.organizationId, ctx.organizationId), eq(schema.aiConversations.userId, ctx.userId))).returning({ id: schema.aiConversations.id });
     if (!deleted.length) throw new AssistantError("Conversation introuvable.");
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: DELETE_ACTION, entityType: "ai_conversation", entityId: id,
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: AI_DELETE_ACTION, entityType: "ai_conversation", entityId: id,
       after: { messages: costs.reduce((s, c) => s + Number(c.n), 0), costByMonth: Object.fromEntries(costs.map((c) => [c.month, c.total])) } });
   });
 }

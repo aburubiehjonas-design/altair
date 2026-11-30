@@ -278,6 +278,8 @@
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.97) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.98) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-168)
 - [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)

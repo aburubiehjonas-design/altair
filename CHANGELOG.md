@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.98.0] — 30/11/2026 — Contrôle fournisseur au détail près
+### Ajouté
+- **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
+- **Comparaison ligne à ligne** (`matchDocument`) : appariement par référence (code-barres, référence fournisseur) puis par libellé (nom du produit, libellés déjà vus sur ses factures, offres fournisseur) ; quantité exacte en unité de stock (g→kg, cl→L, colis × conditionnement), prix unitaire HT au centime ; états manquant, quantité différente, prix différent, produit non commandé, à vérifier ; incidence HT.
+- **Réception préremplie** avec les quantités, prix et n° du bon lu.
+- **Facture Pennylane** retrouvée pour une commande reçue (numéro d'une facture ALTAIR liée, sinon même fournisseur et date de −7 à +45 jours, meilleure correspondance des lignes) et comparée aux prix commandés et aux quantités reçues. Lignes des factures des 120 derniers jours lues à chaque synchronisation (`pennylane_records.lines`).
+- **Alerte immédiate** : notification aux personnes qui gèrent les achats de l'établissement dès la lecture d'un bon en écart ; alerte « Écarts fournisseur » (30 jours) ; déclencheur d'automatisation `ecart_fournisseur` ; bouton « Écarts vus et traités ».
+### Sécurité
+- `purchases.manage` pour photographier et marquer traité, `purchases.view` pour lire ; organisation de démonstration non reliée au service d'IA ; fichiers servis en `no-store`, `nosniff` ; lecture et marquage audités.
+### Technique
+- Migration 0078 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-107, K-167, K-168.
+### Tests
+- `document-match.test.ts`, `supplier-control.test.ts` ; `pennylane.test.ts` mis à jour.
+
 ## [0.97.0] — 30/11/2026 — Clôture automatique des lots à date limite
 ### Ajouté
 - **Perte « péremption »** : les lots ouverts du produit déjà périmés à la date de la perte (DLC atteinte ou dépassée, DDM dépassée) sont clos « perte » d'eux-mêmes, du plus ancien au plus récent, jusqu'à épuisement de la quantité jetée ; lien `stock_expiry_lots.loss_id`. Annuler la perte rouvre ces lots. Aucun lot périmé : rien n'est clos.
