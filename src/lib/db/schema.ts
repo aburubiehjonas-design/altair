@@ -2190,7 +2190,7 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
-  /** Version SMS facultative (v0.102) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  /** Version SMS facultative (v0.103) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
   smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
@@ -3162,7 +3162,7 @@ export const duerpVersions = pgTable("duerp_versions", {
 ]);
 
 /**
- * Programme de fidélité d'un établissement (v0.100) : une récompense toutes les N visites honorées
+ * Programme de fidélité d'un établissement (v0.101) : une récompense toutes les N visites honorées
  * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
  * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
  */
@@ -3206,7 +3206,7 @@ export const loyaltyEvents = pgTable("loyalty_events", {
 ]);
 
 /**
- * Référencement (v0.103) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * Référencement (v0.104) : fiche publique d'un établissement, source unique des informations à reprendre partout
  * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
  */
 export const seoProfiles = pgTable("seo_profiles", {
@@ -3250,4 +3250,35 @@ export const seoListings = pgTable("seo_listings", {
   uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
   index("seo_listings_org_idx").on(t.organizationId),
   check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+]);
+
+/**
+ * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
+ * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
+ */
+export const aiActions = pgTable("ai_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** negotiation_email */
+  kind: text("kind").notNull(),
+  /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
+  sourceKey: text("source_key").notNull(),
+  title: text("title").notNull(),
+  /** Contenu préparé (destinataire, objet, texte, chiffres utilisés en chaînes décimales). */
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  sourceHref: text("source_href"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  discardReason: text("discard_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
+  uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
+  check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);

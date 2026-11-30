@@ -1,5 +1,5 @@
 /**
- * Référencement (v0.103) : règles pures. Une seule fiche (nom, adresse, téléphone, site : « NAP ») reprise à l'identique
+ * Référencement (v0.104) : règles pures. Une seule fiche (nom, adresse, téléphone, site : « NAP ») reprise à l'identique
  * partout, balisage schema.org pour les moteurs et les assistants IA, contrôle de complétude.
  * Aucune promesse de position : ALTAIR ne lit aucun classement (Search Console et Google Business Profile non reliés).
  */

@@ -327,10 +327,10 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Marketing et fidélité (30/11/2026, fil parallèle)
-- [x] v0.100 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
-- [x] v0.101 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
-- [x] v0.102 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
-- [x] v0.103 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.101 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.102 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.103 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.104 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [ ] Menus prédéfinis et menus d'événement reliés aux demandes de groupe
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
@@ -341,7 +341,8 @@
 
 ## Intelligence §16 (30/11/2026, fil parallèle)
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
-- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
+- [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Bloqué

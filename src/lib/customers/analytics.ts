@@ -1,5 +1,5 @@
 /**
- * Analyse de la clientèle (v0.101), calculée uniquement sur les réservations rattachées à une fiche client.
+ * Analyse de la clientèle (v0.102), calculée uniquement sur les réservations rattachées à une fiche client.
  * Fonctions pures : entiers seulement (les moyennes et pourcentages sont faits en décimal par les Figures).
  */
 import { INACTIVE_DAYS, daysBetween } from "@/lib/marketing/rules";
