@@ -22,7 +22,9 @@ export async function addGroupSummaryAction(_p: FormState, f: FormData): Promise
     await addSchedule(s.ctx, {
       kind: "groupe", name: str(f, "name"), frequency, sendTime: str(f, "sendTime") || "07:00",
       weekdays: frequency === "weekly" ? [str(f, "weekday") || "1"] : f.getAll("weekdays").map(String),
-      attachPdf: false, notifyInApp: f.get("notifyInApp") === "on", recipients: str(f, "recipients"),
+      attachPdf: false, notifyInApp: f.get("notifyInApp") === "on",
+      // Membres cochés + adresses saisies (facultatives), dédoublonnés par le schéma.
+      recipients: [...f.getAll("members").map(String), str(f, "recipients")].filter(Boolean).join(", "),
     });
   } catch (e) { return fail(e); }
   revalidatePath("/groupe/resume");

@@ -9,7 +9,7 @@
  * Droits : « dashboard.view » pour la page, puis chaque bloc selon le droit de son module (finance, avis, conformité).
  * Lecture seule : aucune écriture, donc aucun journal d'audit.
  */
-import { eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure, OperatingResult, Period } from "@/lib/finance";
@@ -183,3 +183,18 @@ export async function groupSummary(ctx: AccessContext, organizationName: string,
 /** Résumé de la semaine écoulée (lundi → dimanche), comparée à la précédente : aperçu affiché dans /groupe/resume. */
 export const weeklyGroupSummary = (ctx: AccessContext, organizationName: string, today: string, appUrl: string, dbx: DB = defaultDb) =>
   groupSummary(ctx, organizationName, lastWeek(today), today, appUrl, dbx);
+
+/** Rôles proposés comme destinataires du résumé du groupe (personnes qui pilotent les chiffres). */
+export const SUMMARY_RECIPIENT_ROLES = ["owner", "admin", "director", "manager", "accountant"] as const;
+
+/**
+ * Membres actifs de l'organisation à cocher comme destinataires du résumé (sans retaper les adresses). Réservé à qui peut
+ * programmer le résumé ; filtré par organisation ; comptes désactivés exclus.
+ */
+export async function summaryRecipientCandidates(ctx: AccessContext, dbx: DB = defaultDb) {
+  const { canScheduleGroupSummary } = await import("./reports");
+  if (!canScheduleGroupSummary(ctx)) return [];
+  const m = schema.memberships, u = schema.users;
+  return dbx.select({ name: u.displayName, email: u.email, role: m.role }).from(m).innerJoin(u, eq(u.id, m.userId))
+    .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt), inArray(m.role, [...SUMMARY_RECIPIENT_ROLES]))).orderBy(asc(u.displayName));
+}

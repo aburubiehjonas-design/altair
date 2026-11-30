@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { weeklyGroupSummary } from "@/lib/services/group-dashboard";
+import { summaryRecipientCandidates, weeklyGroupSummary } from "@/lib/services/group-dashboard";
+import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { FREQUENCIES, GROUP_SUMMARY_NAME, SEND_TIMES, WEEKDAYS, canScheduleGroupSummary, listSchedules, scheduleLabel } from "@/lib/services/reports";
 import { activeMailConfig } from "@/lib/services/mail";
 import { publicAppUrl } from "@/lib/scheduler";
@@ -17,10 +18,11 @@ const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris",
 export default async function GroupSummaryPage() {
   const s = await requirePage("dashboard.view");
   const manage = canScheduleGroupSummary(s.ctx);
-  const [{ summary, dashboard }, schedules, mail] = await Promise.all([
+  const [{ summary, dashboard }, schedules, mail, people] = await Promise.all([
     weeklyGroupSummary(s.ctx, s.org.name, todayParis(), publicAppUrl() ?? "https://altair.klencio.fr"),
     manage ? listSchedules(s.ctx, undefined, { kind: "groupe" }) : [],
     manage ? activeMailConfig(s.ctx.organizationId) : null,
+    summaryRecipientCandidates(s.ctx),
   ]);
   return (
     <>
@@ -62,8 +64,18 @@ export default async function GroupSummaryPage() {
               ))}</div>
             </fieldset>
             <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="notifyInApp" defaultChecked className="h-4 w-4" />Notification dans ALTAIR</label>
-            <div><Label htmlFor="gs-r" required>Destinataires</Label><Input id="gs-r" name="recipients" placeholder="vous@exemple.fr, associe@exemple.fr" required maxLength={800} />
-              <p className="mt-1 text-xs text-muted">Jusqu&apos;à 10 adresses, séparées par des virgules. Le résumé part à l&apos;heure choisie (à 15 minutes près) par la boîte Gmail de l&apos;organisation, avec les droits de la personne qui le programme. L&apos;arrêt d&apos;urgence des automatisations le suspend aussi. Envoi par SMS : dès que le centre de notifications sera en ligne.</p></div>
+            {people.length > 0 && (
+              <fieldset className="min-w-0" data-recipient-members>
+                <legend className="mb-1.5 text-xs font-medium text-muted">Destinataires de l&apos;équipe</legend>
+                <div className="flex flex-wrap gap-1">{people.map((m) => (
+                  <label key={m.email} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                    <input type="checkbox" name="members" value={m.email} defaultChecked={m.email === s.user.email} className="h-4 w-4" />{m.name}<span className="text-xs text-muted">({ROLE_LABEL[m.role as keyof typeof ROLE_LABEL] ?? m.role})</span>
+                  </label>
+                ))}</div>
+              </fieldset>
+            )}
+            <div><Label htmlFor="gs-r">Autres adresses</Label><Input id="gs-r" name="recipients" placeholder="associe@exemple.fr, expert-comptable@exemple.fr" maxLength={800} />
+              <p className="mt-1 text-xs text-muted">Cochez les membres et ajoutez d&apos;autres adresses si besoin (10 au total, séparées par des virgules). Le résumé part à l&apos;heure choisie (à 15 minutes près) par la boîte Gmail de l&apos;organisation, avec les droits de la personne qui le programme. L&apos;arrêt d&apos;urgence des automatisations le suspend aussi. Envoi par SMS : dès que le centre de notifications sera en ligne.</p></div>
           </ActionForm>
         </Card>
       )}

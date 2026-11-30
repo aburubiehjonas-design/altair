@@ -10,7 +10,7 @@ import { addReview } from "@/lib/services/reputation";
 import { saveAccount } from "@/lib/services/bank";
 import { saveBudget } from "@/lib/services/budget";
 import { getOperatingResult } from "@/lib/services/reporting";
-import { groupDashboard, weeklyGroupSummary } from "@/lib/services/group-dashboard";
+import { groupDashboard, summaryRecipientCandidates, weeklyGroupSummary } from "@/lib/services/group-dashboard";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -131,6 +131,10 @@ describe("tableau de bord groupe", () => {
     await expect(addSchedule({ ...A.ctx, role: "chef" }, { kind: "groupe", frequency: "weekly", weekdays: [3], recipients: "a@example.com" })).rejects.toThrow(PermissionDeniedError);
     await expect(addSchedule(A.ctx, { kind: "groupe", frequency: "weekly", weekdays: [], recipients: "a@example.com" })).rejects.toThrow(/jour d'envoi/);
     const manager = { ...A.ctx, role: "manager" as const };
+    const people = await summaryRecipientCandidates(manager);
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every((x) => x.email.includes("@"))).toBe(true);
+    expect(await summaryRecipientCandidates({ ...A.ctx, role: "chef" })).toEqual([]);
     const sc = await addSchedule(manager, { kind: "groupe", frequency: "weekly", weekdays: [3], sendTime: "08:30", attachPdf: true, recipients: "associe@example.com" });
     expect(sc).toMatchObject({ kind: "groupe", name: "Résumé du groupe", establishmentId: null, attachPdf: false, weekdays: [3], sendTime: "08:30" });
     expect((await listSchedules(manager, db, { kind: "groupe" })).map((x) => x.s.id)).toEqual([sc.id]);

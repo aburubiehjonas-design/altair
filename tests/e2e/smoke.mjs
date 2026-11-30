@@ -2529,7 +2529,7 @@ await step("tableau de bord groupe : établissements côte à côte, total, comp
   await box.getByLabel("Fréquence").selectOption("weekly");
   await box.getByLabel("Jour (chaque semaine)").selectOption("3");
   await box.getByLabel("Heure").selectOption("08:30");
-  await box.getByLabel("Destinataires").fill("direction-e2e@altair.local");
+  await box.getByLabel("Autres adresses").fill("direction-e2e@altair.local");
   await box.getByRole("button", { name: "Programmer l'envoi" }).click();
   const row = box.locator("li[data-schedule]", { hasText: "chaque mercredi (semaine écoulée) à 08:30" });
   await row.waitFor();
