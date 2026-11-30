@@ -313,10 +313,11 @@
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
 - [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
 - [x] v0.94 : générateur d'affichages (modèles à valider)
+- [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Masse salariale (30/11/2026, fil parallèle)
-- [x] v0.96 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [x] v0.97 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
 - [ ] Majorations des heures complémentaires et supplémentaires, provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
 - [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
 

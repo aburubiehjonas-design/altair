@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.96.0",
+    version: "0.97.0",
     date: "2026-11-30",
     title: "Suivi de la masse salariale : prévu, réel et ratio",
     highlights: [
@@ -26,6 +26,16 @@ export const RELEASES = [
       { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
       { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
       { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
+    version: "0.96.0",
+    date: "2026-11-30",
+    title: "Conformité plus automatique",
+    highlights: [
+      { text: "Les affiches « Prix des consommations » et « Allergènes » se remplissent toutes seules depuis vos fiches techniques, et se mettent à jour quand un prix ou un ingrédient change.", href: "/conformite/affichages" },
+      { text: "Sur la page Conformité, ALTAIR propose le document déjà rangé qui correspond à chaque obligation : il ne reste qu'à confirmer.", href: "/conformite" },
+      { text: "Les champs longs des affiches gardent leurs retours à la ligne à l'impression." },
     ],
   },
   {
