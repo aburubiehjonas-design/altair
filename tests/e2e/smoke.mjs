@@ -2146,7 +2146,8 @@ await step("rôles : le propriétaire ajoute puis retire la banque au gérant", 
   await g.page.waitForLoadState("networkidle");
   g.page.once("dialog", (d) => d.accept());
   await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
-  await g.page.getByText("Accès ramenés à ceux du rôle.").waitFor();
+  // Plus d'écart avec le rôle : le bouton disparaît de la page rechargée.
+  await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).waitFor({ state: "detached" });
   await m.page.goto(BASE + "/banque");
   await m.page.waitForURL(/\/acces-refuse/);
   await m.ctx.close();

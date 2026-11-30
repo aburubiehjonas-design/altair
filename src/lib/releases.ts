@@ -24,6 +24,9 @@ export const RELEASES = [
       { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
       { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
       { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    ],
+  },
+  {
     version: "0.97.0",
     date: "2026-11-30",
     title: "Prévisions et simulateur",
