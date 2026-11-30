@@ -420,6 +420,16 @@
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
 
+## Terminé (v0.129, 30/11/2026, documents RH sans papier)
+- [x] Signature de l'employeur tracée une fois et apposée sur les documents générés
+- [x] Signature tracée du salarié sur `/signer`, reproduite sur l'exemplaire scellé
+- [x] Reçu pour solde de tout compte (signable)
+- [x] Relevé d'heures mensuel par salarié (signable)
+- [x] Relances automatiques des signatures en attente
+- [x] Dossier salarié numérique (pièces présentes, manquantes, titre de travail)
+- [ ] Envoi automatique du relevé d'heures pour signature en fin de mois (K-217)
+- [ ] Faire valider le modèle de solde de tout compte par l'expert-comptable
+
 ## Terminé (v0.101, 30/11/2026, centre des connexions)
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
 - [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)

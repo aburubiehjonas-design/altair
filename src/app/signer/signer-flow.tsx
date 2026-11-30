@@ -3,6 +3,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { refuseAction, sendCodeAction, signAction, signatureInfoAction, type ClientLocator, type SignState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { SignaturePad } from "@/components/ui/signature-pad";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
 const IDLE: SignState = { status: "idle", message: null };
@@ -72,6 +73,7 @@ export function SignerFlow({ id }: { id?: string }) {
           <form action={sign} onSubmit={signSubmit} className="space-y-3">
             <p className="text-sm font-medium">3. Signez</p>
             <div><Label htmlFor="sg-code" required>Code reçu (6 chiffres)</Label><Input id="sg-code" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoComplete="one-time-code" /></div>
+            <SignaturePad name="drawing" label="Tracez votre signature (recommandé)" />
             <div><Label htmlFor="sg-name" required>Vos prénom et nom</Label><Input id="sg-name" name="typedName" required placeholder={info.fullName} autoComplete="name" /></div>
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" required className="mt-1" />
               <span>J&apos;ai lu le document. Lu et approuvé : je le signe électroniquement et j&apos;accepte que cette signature ait la même valeur qu&apos;une signature manuscrite.</span></label>

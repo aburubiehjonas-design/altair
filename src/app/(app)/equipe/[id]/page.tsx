@@ -5,8 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/structure";
 import { END_REASONS, employeeDeletionBlockers, getEmployee, teamNames } from "@/lib/services/team";
-import { availableDocuments } from "@/lib/services/hr-documents";
-import { WARNING_KINDS } from "@/lib/team/templates";
+import { availableDocuments, employeeDossier } from "@/lib/services/hr-documents";
+import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
 import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
@@ -47,9 +47,14 @@ function DocInputForm({ employeeId, kind, contractId, today, canSign }: { employ
         <label className="min-w-[14rem] flex-1 text-[11px] text-muted">Faits (durée du retard, description)<input name="detail" maxLength={1500} className={`${small} block w-full`} /></label>
       </>)}
       {kind === "fin_essai" && <label className="text-[11px] text-muted">Fin de l&apos;essai le<input type="date" name="endDate" min={today} required className={`${small} block`} /></label>}
+      {kind === "releve_heures" && <label className="text-[11px] text-muted">Mois<input type="month" name="month" max={today.slice(0, 7)} defaultValue={today.slice(0, 7)} required className={`${small} block`} /></label>}
       {kind === "acompte" && (<>
         <label className="text-[11px] text-muted">Montant (€)<input name="amount" inputMode="decimal" className={`${small} block w-24`} /></label>
         <label className="text-[11px] text-muted">Mois<input type="month" name="month" className={`${small} block`} /></label>
+      </>)}
+      {kind === "solde_tout_compte" && (<>
+        {SETTLEMENT_LINES.map((l) => <label key={l.code} className="text-[11px] text-muted">{l.label} (€)<input name={`stc_${l.code}`} inputMode="decimal" className={`${small} block w-28`} /></label>)}
+        <p className="w-full text-[11px] text-muted">Montants bruts du dernier bulletin de paie (logiciel de paie). Sans montant, le reçu sort en projet à compléter.</p>
       </>)}
       <button type="submit" className="h-8 rounded-md border border-border px-2.5 text-xs hover:border-accent">Générer le PDF</button>
       {canSign && <button type="submit" formAction={sendForSignatureAction} formTarget="_self" className="h-8 rounded-md bg-accent px-2.5 text-xs font-medium text-white hover:bg-accent-strong">Envoyer pour signature</button>}
@@ -77,6 +82,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const latest = contracts[0];
   const chains = contractChains(contracts);
   const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
+  const dossier = tab === "documents" ? await employeeDossier(s.ctx, e.id) : null;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const fileList = tab === "documents" ? await listEmployeeFilesDetailed(s.ctx, e.id) : { files: [], hiddenCount: 0 };
   const files = fileList.files;
@@ -214,6 +220,31 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </div>
       ))}
 
+      {tab === "documents" && dossier && (
+        <Card className="mb-6 max-w-3xl" id="dossier">
+          <CardTitle hint="Calculé à partir de la fiche, des fichiers et des signatures : liste indicative ALTAIR, à valider par un professionnel">Dossier salarié numérique</CardTitle>
+          <div className="mb-3 flex items-center gap-3">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={dossier.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Dossier complet">
+              <div className={`h-full ${dossier.pct === 100 ? "bg-success" : "bg-accent"}`} style={{ width: `${dossier.pct}%` }} />
+            </div>
+            <span className="text-sm font-medium">{dossier.done} / {dossier.total} pièces</span>
+          </div>
+          <ul className="divide-y divide-border">
+            {dossier.items.map((it) => (
+              <li key={it.code} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span><span className="font-medium">{it.label}</span><span className="block text-xs text-muted">{it.detail}</span></span>
+                <span className="flex items-center gap-2">
+                  {canManage && it.action === "fiche" && <Link href={`/equipe/${e.id}?modifier=1`} className="text-xs text-accent hover:underline">Compléter la fiche</Link>}
+                  {canManage && it.action === "fichier" && <a href="#fichiers" className="text-xs text-accent hover:underline">Déposer</a>}
+                  <Badge tone={it.status === "ok" ? "success" : it.status === "alerte" ? "warning" : it.status === "manquant" ? "danger" : "neutral"}>
+                    {it.status === "ok" ? "Présent" : it.status === "alerte" ? "À surveiller" : it.status === "manquant" ? "Manquant" : "Réservé"}</Badge>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {tab === "documents" && (
         <Card className="max-w-3xl">
           <CardTitle hint="Générés à partir de la fiche et du contrat, sans ressaisie">Documents RH</CardTitle>
@@ -293,7 +324,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       )}
 
       {tab === "documents" && (
-        <Card className="mt-6 max-w-3xl">
+        <Card className="mt-6 max-w-3xl" id="fichiers">
           <CardTitle hint="Bulletins de paie, contrats signés, pièces : PDF ou image, 5 Mo maximum">Fichiers du salarié</CardTitle>
           {files.length ? (
             <ul className="mb-4 divide-y divide-border">

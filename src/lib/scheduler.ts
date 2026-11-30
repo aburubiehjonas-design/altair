@@ -11,6 +11,7 @@ import { runClockAutoApply } from "@/lib/services/clock";
 import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runChecklistReminders } from "@/lib/services/service-reminders";
+import { runSignatureReminders } from "@/lib/services/signatures";
 import { todayParis } from "@/lib/web/scope";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
@@ -75,6 +76,9 @@ export async function tick(now = new Date()) {
       const ss = await refreshSocialStats(now);
       if (sg || sp.published || sp.failed || ss) console.info(`[planificateur] réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
     } catch (e) { console.error("[planificateur] réseaux sociaux", e); }
+    // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
+    const sig = await runSignatureReminders(now, parisHour(now));
+    if (sig.sent) console.info(`[planificateur] relances de signature : ${sig.sent}`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
