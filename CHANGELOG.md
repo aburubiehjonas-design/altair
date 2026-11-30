@@ -11,7 +11,7 @@
 ### Corrigé
 - Une facture client Pennylane en brouillon, annulée, en devis ou en bon de commande n'est plus comptée comme une somme à encaisser.
 ### Technique
-- Migration 0080 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-113, K-179, K-180.
+- Migration 0080 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-114, K-179, K-180.
 ### Tests
 - `cash-rules.test.ts` (unitaires), `cash-position.test.ts` (intégration : solde, classement, rapprochements, échéancier, TVA, prévision, alertes, droits, déconnexion).
 
