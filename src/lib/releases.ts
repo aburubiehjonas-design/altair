@@ -17,13 +17,30 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.96.0",
+    version: "0.98.0",
     date: "2026-11-30",
     title: "Rôles et accès sur mesure",
     highlights: [
       { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
       { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
       { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    version: "0.97.0",
+    date: "2026-11-30",
+    title: "Prévisions et simulateur",
+    highlights: [
+      { text: "Nouvelle page Prévisions : le chiffre d'affaires attendu jour par jour, calculé sur le même jour de la semaine l'an dernier et relevé par les couverts déjà réservés, avec une fourchette basse et haute.", href: "/finance/previsions" },
+      { text: "Le seuil de rentabilité du mois : le chiffre d'affaires à faire pour couvrir vos charges, et le jour où vous l'avez atteint (point mort)." },
+      { text: "Un simulateur « et si » : changez vos prix, vos couverts, votre food cost, la masse salariale ou une charge, et voyez l'effet sur le résultat. Rien n'est enregistré, et ce n'est jamais un résultat comptable." },
+    ],
+  },
+  {
+    version: "0.96.0",
+    date: "2026-11-30",
+    title: "Conformité plus automatique",
+    highlights: [
+      { text: "Les affiches « Prix des consommations » et « Allergènes » se remplissent toutes seules depuis vos fiches techniques, et se mettent à jour quand un prix ou un ingrédient change.", href: "/conformite/affichages" },
+      { text: "Sur la page Conformité, ALTAIR propose le document déjà rangé qui correspond à chaque obligation : il ne reste qu'à confirmer.", href: "/conformite" },
+      { text: "Les champs longs des affiches gardent leurs retours à la ligne à l'impression." },
     ],
   },
   {

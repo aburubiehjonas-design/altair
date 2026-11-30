@@ -2,9 +2,10 @@
 
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
-- **Date de l'état des lieux** : 29/11/2026.
-- **Version en production** : **0.96.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
-- **Livré en v0.96** : rôles RH et planning, contrôleur de gestion et achats ; accès ajoutés ou retirés par personne par le propriétaire (`/administration/membres/[id]`) ; accès salarié HACCP seulement ou RH (migration 0077, ADR-106).
+- **Date de l'état des lieux** : 30/11/2026.
+- **Version en production** : **0.98.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.98** : rôles RH et planning, contrôleur de gestion et achats ; accès ajoutés ou retirés par personne par le propriétaire (`/administration/membres/[id]`) ; accès salarié HACCP seulement ou RH (migration 0077, ADR-108).
+- **Livré en v0.96** : conformité plus automatique (affiches prix et allergènes calculées depuis les fiches techniques, champs préremplis qui suivent les données, justificatif proposé pour chaque obligation ; ADR-106).
 - **Livré en v0.95** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
 - **Livré en v0.94** : générateur d'affichages salariés et clients (`/conformite/affichages` : 22 modèles à valider, champs préremplis depuis ALTAIR, PDF A4/A3 unitaire ou complet, photo de l'installation, validation par le responsable ; migration 0075, ADR-104).
 - **Livré en v0.93** : DUERP versionné (`/conformite/duerp` : unités de travail, risques cotés gravité × probabilité, actions de prévention, modèle restaurant sans cotation, versions publiées figées en PDF, dernière version dans le dossier S.O.S. de l'inspection du travail ; migration 0074, ADR-103).
@@ -17,6 +18,7 @@ Ce fichier sert de **point de reprise** pour toute nouvelle conversation de dév
 - **Livré en v0.85** : seuil de hausse unique et réglable, impact annuel des hausses, comparatif des offres fournisseurs au kg ou au litre, contrôle à réception, transferts de stock entre établissements.
 - **Livré en v0.86** : socle de conformité (catalogue de 32 obligations non validées et inactives, page /conformite « non vérifiable » par défaut, suivi RH des titres de travail, visites médicales et DPAE).
 - **Livré en v0.87** : coffre documentaire (sensibilité, versions, doublons SHA-256, préavis, journal des téléchargements, export ZIP) et RGPD (registre des demandes, export individuel, modèles à valider).
+- **Livré en v0.97** : prévisions (`/finance/previsions`) : CA prévu jour par jour avec fourchette et réservations, seuil de rentabilité et point mort, simulateur « et si » (sans migration, ADR-107).
 - **Livré en v0.92** : score de préparation administrative sur 100 (obligations validées seulement, sinon « non vérifiable ») avec code couleur et état « en cours », mode S.O.S. contrôle (`/conformite/sos`, 18 organismes, dossier ZIP avec sommaire limité à l'organisme, tracé ; migration 0073, ADR-102).
 - **Livré en v0.89** : rapport journalier de fermeture (`/rapports/fermeture`, PDF, envoi quotidien de la veille, comparaisons J-1 / N-1 et objectif du jour, migration 0070, ADR-099).
 - **Livré en v0.88** : automatisations qui préparent : brouillons de bon de commande, de demande d'avoir et de demande d'intervention validés par une personne habilitée, déclencheurs financiers (masse salariale, food cost, écart de stock) et de pointage, rapports quotidiens avec nom, heure, jours, PDF joint et notification dans ALTAIR.
@@ -45,12 +47,12 @@ Le registre compte 434 fonctionnalités. Répartition par priorité et par statu
 | Priorité | Opérationnelle en production | Testée | Développée | En développement | En attente d'accès API | En attente de validation réglementaire | Non développée | Total |
 |---|---|---|---|---|---|---|---|---|
 | P0 Fondations | 18 | 1 | 1 | 13 | 1 | 0 | 0 | 34 |
-| P1 Rentabilité et données réelles | 39 | 0 | 10 | 41 | 14 | 0 | 23 | 127 |
-| P2 Administration et conformité | 33 | 0 | 3 | 47 | 5 | 16 | 37 | 141 |
+| P1 Rentabilité et données réelles | 39 | 0 | 11 | 41 | 14 | 0 | 22 | 127 |
+| P2 Administration et conformité | 34 | 0 | 3 | 47 | 5 | 16 | 36 | 141 |
 | P3 Automatisations | 11 | 0 | 10 | 19 | 6 | 2 | 24 | 72 |
 | P4 Marketing | 3 | 0 | 2 | 5 | 7 | 0 | 11 | 28 |
-| P5 Intelligence avancée | 1 | 0 | 1 | 10 | 4 | 2 | 14 | 32 |
-| **Total** | **105** | **1** | **27** | **135** | **37** | **20** | **109** | **434** |
+| P5 Intelligence avancée | 1 | 0 | 4 | 8 | 4 | 2 | 13 | 32 |
+| **Total** | **106** | **1** | **31** | **133** | **37** | **20** | **106** | **434** |
 
 Manques principaux :
 
@@ -171,7 +173,7 @@ Manques principaux :
 | §3 Indicateurs | EBE, EBITDA, résultat d'exploitation | En développement | Résultat opérationnel estimé utilisé comme approximation ; EBE seulement dans les simulations | Registre des emprunts | Structurer le compte de résultat de gestion | M |
 | §3 Indicateurs | Résultat avant et après impôt, depuis l'ouverture | En développement | Résultat estimé avec avertissement Pennylane. Ni intérêts, ni amortissements, ni IS, ni vue cumulée | Règles d'IS validées | Résultat avant impôt, IS paramétrable, raccourci « depuis l'ouverture » | M |
 | §3 Indicateurs | Trésorerie disponible et BFR | En développement | Trésorerie depuis des relevés importés (`treasury`), pas de BFR (K-072) | Agrégateur bancaire | Calculer le BFR | M |
-| §3 Indicateurs | Seuil de rentabilité, point mort, capacité de remboursement, CAF | En développement | Couverture de la dette seulement simulée ; rien sur le réel | — | Fixe / variable, puis seuil, point mort et CAF | M |
+| §3 Indicateurs | Seuil de rentabilité, point mort, capacité de remboursement, CAF | En développement | v0.97 : seuil de rentabilité, marge de sécurité et point mort sur le résultat estimé (`forecast.ts`, FIN-FORECAST-002, `forecast.test.ts`), classement fixe / variable à valider (K-166) ; capacité de remboursement seulement simulée, pas de CAF | Registre des emprunts | CAF et capacité de remboursement sur le réel | M |
 | §3 Indicateurs | Rentabilité par heure d'ouverture, par service, par établissement | En développement | Filtre par établissement ou consolidé, sans comparaison côte à côte ; CA par heure et par service depuis v0.83 pour les ventes v2 (`sales-metrics.ts` `byHour`, `byService`, horaires de `/ventes/reglages`), pas encore de coût ni de résultat par service | Ventes au format v2 | Coût de la main-d'œuvre par service, tableau comparatif par établissement | M |
 | §3 Temps réel | Tableau de bord du jour « à 16h32 » et courbe du résultat | En développement | Accueil avec CA, charges, résultat, ratios, courbe par jour. Aucune donnée intrajournalière | Caisse en temps réel | Résultat cumulé par heure | L |
 | §3 Temps réel | Objectifs de CA et de bénéfice, reste à réaliser, prévision de clôture | En développement | `budgetVsActual` au prorata (`budget.test.ts`). Pas d'objectif de résultat ni d'objectif journalier | Ventes horodatées | Objectif de résultat et projections | M |
@@ -248,7 +250,7 @@ Manques principaux :
 | §15.6 Sanitaire | Traçabilité produit → fournisseur, facture, lot, préparations | En développement | `trace_labels` en texte libre, `reception_controls` lié à la commande. Pas de lien facture ou fiche, pas de recherche par lot | — | Liens et page de recherche par lot | M |
 | §15.6 Sanitaire | Alertes : température anormale, produit expiré, contrôle non fait | Développée | Alertes HACCP et automatisations ; alerte « Dates limites » (DLC / DDM dépassée ou dans le préavis) et déclencheur `peremption` depuis v0.91 (K-155, K-156) | — | Relier les DLC des contrôles à réception HACCP aux lots du stock | S |
 | §18 Prévisions | Prévision de trésorerie (7/30/90/365 jours, seuil) | Opérationnelle en production | `treasury()`, Figures « forecast », `bank.test.ts` l.81. Relevés importés | Agrégateur DSP2 | Marge d'incertitude, encaissements issus de la prévision | S |
-| §18 Prévisions | Prévision du résultat et du seuil de rentabilité | Non développée | Résultat sur le réalisé uniquement ; pas de seuil | — | Seuil de rentabilité en Decimal et projection | M |
+| §18 Prévisions | Prévision du résultat et du seuil de rentabilité | Développée | v0.97 : seuil et point mort (FIN-FORECAST-002), résultat simulé (FIN-FORECAST-003) sur `/finance/previsions` ; `forecast.test.ts` unitaire et d'intégration | — | Projection du résultat du mois en cours depuis le CA prévu | M |
 | §20 Inscription | Parcours guidé pas à pas, informations manquantes | En développement | Liste « Bien démarrer » calculée sur les vraies données (`getting-started.ts`, v0.78) ; imports en masse et étapes connecteurs à compléter | Connecteurs | Page « Mise en route » qui lit l'état réel | L |
 | §20 Inscription | Connexion de Cashpad (étape 6) | En attente d'accès API | Registry « unknown » ; CSV seulement (K-008) | Compte Cashpad | Garder le CSV comme étape de remplacement | L |
 | §20 Inscription | Connexion de Pennylane (étape 7) | En attente d'accès API | Connecteur prêt, tests simulés (K-074) | Jeton réel | Premier essai, puis lecture quotidienne | S |
@@ -363,8 +365,8 @@ Manques principaux :
 | 15.9 ERP | Formations incendie, exercices d'évacuation | Non développée | Aucune table | — | Enregistrer avec échéance | S |
 | 15.9 ERP | Attestations d'accessibilité, mises en conformité | En développement | Dépôt générique ; interventions | — | Types au référentiel ERP | S |
 | 15.10 Affichages | Catalogue des affichages pour les salariés | En attente de validation réglementaire | v0.94 : 12 modèles (`postings.ts`), champs préremplis, PDF A4/A3, photo, validation ; `compliance-postings.test.ts` (K-162) | Validation juridique | Textes sourcés | M |
-| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie depuis le profil ; prix et allergènes saisis à la main (K-163) | Validation réglementaire | Liaison carte et allergènes | M |
-| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Non développée | `pdf.ts` en A4 seulement | Catalogues | A3, table des affiches installées, ZIP | M |
+| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie ; v0.96 : prix et allergènes calculés depuis les fiches techniques (K-165) | Validation réglementaire | Carte par établissement | S |
+| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Opérationnelle en production | v0.94 : `posting-pdf.ts` A4/A3, photo, validation, « Tout en A4 » ; v0.96 : champs automatiques | — | — | S |
 | 15.11 Environnement | Déchets, biodéchets, huiles usagées, bac à graisse, rejets, acoustique | En développement | Documents génériques ; `/haccp/huiles` concerne la qualité de l'huile | — | Catégorie « Environnement » et bordereaux | M |
 | 15.11 Environnement | Emballages, vaisselle réemployable, gaspillage (AGEC) | Non développée | Rien | Validation AGEC, profil | Indicateurs depuis achats et pertes | L |
 | 15.12 Juridique | Coffre juridique et assurances | Opérationnelle en production | `business-docs.ts` (v0.30), `business-docs.test.ts` (4 cas). Catégories génériques | — | Sous-types précis | S |
@@ -549,12 +551,12 @@ Manques principaux :
 | §16 IA | Trois niveaux d'autonomie | En développement | Niveau 1 seulement | Clé | File d'actions à valider | XL |
 | §16 IA | Contrôles renforcés des actions sensibles | Non développée | Sans objet tant que l'IA n'agit pas | Niveaux 2 et 3 | Matrice des actions sensibles | M |
 | §18 Prévisions | Moteur prédictif (météo, vacances, événements) | Non développée | Aucune source | Historique réel, API météo | Modèle simple et explicable | XL |
-| §18 Prévisions | Prévision du CA (jour, semaine, mois, année) | En développement | Saisies manuelles seulement (`setWeekBudget`, budget) | Historique réel | Prévision calculée (forecast) | L |
+| §18 Prévisions | Prévision du CA (jour, semaine, mois, année) | Développée | v0.97 : CA HT prévu jour par jour sur 7 à 92 jours (même jour de semaine N-1 ± 3 semaines, plancher des réservations, fermetures), statut « prévisionnel » (FIN-FORECAST-001, `forecast.test.ts`) ; pas de vue annuelle | Historique réel | Vue mois et année, non-venues (K-167) | L |
 | §18 Prévisions | Prévision des achats et des stocks | En développement | Quantités à commander ; pas de projection | Cashpad, prévision de CA | Fiches × couverts prévus | L |
 | §18 Prévisions | Besoins en personnel | En développement | Budget d'heures saisi | Prévision de CA | Effectif recommandé | L |
 | §18 Prévisions | Simulateur (rachat, ouverture, investissement, emprunt) | Opérationnelle en production | `investments/rules.ts`, `investment-rules.test.ts`, `investments.test.ts` (préremplissage livré malgré `registry.ts` l.56) | — | Corriger le résumé, emprunt seul | S |
-| §18 Prévisions | Simulateur opérationnel (prix, horaires, loyer) | Non développée | Rien | — | Simulateur « et si » en Decimal | L |
-| §18 Prévisions | Hypothèses et marges d'incertitude | En développement | Figures « forecast », scénarios dégradés ; pas de fourchettes | — | Fourchettes basse et haute | M |
+| §18 Prévisions | Simulateur opérationnel (prix, horaires, loyer) | Développée | v0.97 : simulateur « et si » prix, couverts, food cost visé, masse salariale, autres charges (FIN-FORECAST-003) ; pas encore d'horaires d'ouverture | — | Levier horaires d'ouverture | L |
+| §18 Prévisions | Hypothèses et marges d'incertitude | Développée | v0.97 : fourchette basse et haute par jour et sur la période (moyenne ± écart type, FIN-FORECAST-001), hypothèses affichées sur chaque Figure | — | Fourchettes sur le simulateur | M |
 | §20 Inscription | Assistant de configuration IA | Non développée | Aucun outil de configuration (K-079) | Clé, parcours guidé | Outil qui lit l'état de configuration | M |
 
 ## Prochains lots proposés
@@ -578,7 +580,7 @@ L'ordre suit les priorités P0 à P5. Durées indicatives : S ≈ 30 min, M ≈ 
 14. ✓ ~~**v0.89 : rapport journalier de fermeture.**~~ Livré (documentation v0.89) : migration 0070 (`rapport_fermeture`), page `/rapports/fermeture` (établissement et jour, PDF), type « fermeture » des envois programmés (la veille, un établissement, PDF joint, notification), sections selon les droits et montants en euros réservés à « finance.view », FIN-CLOSE-001 à 003, ADR-099, K-145 à K-150. Plan d'origine : Assemble ventes, stock, HACCP, tâches, pointage, réputation et documents en Figures, avec « Donnée manquante », comparaison J-1, N-1 et objectif. Durée : L.
 15. ✓ ~~**v0.90 : réputation (P4).**~~ Livré (documentation v0.90) : migration 0071 (`reputation`), règles de réponse à 5 niveaux par organisation et établissement (`/reputation/reponses`), alerte immédiate 1 ★ et transmission 2 ★ dans la transaction de saisie ou d'import, « Je m'en occupe » / « Transmettre à… », ton, langue, mots interdits bloquants, brouillons par modèle sans IA, comparatif entre établissements et courbe mensuelle en Figures (`/reputation/analyse`), déclencheur d'automatisation `avis_negatif`, ADR-100, K-151 à K-154. Google Business Profile et l'application Meta restent à demander par le porteur. Plan d'origine : Règles de réponse à 5 niveaux, alerte immédiate pour 1 étoile et transmission pour 2 étoiles, réglages de ton, de langue et de mots interdits, comparatif entre établissements, courbe mensuelle de la note. Durée : M.
 16. **v0.91 : assistant IA réel (P5)** (dès réception de la clé Anthropic). Premier appel vérifié, outils budget du mois, fiches techniques, documents et trésorerie multi-établissements, puis une file d'actions proposées à valider (niveau 2). Durée : L.
-17. **v0.92 : prévisions.** Prévision de CA calculée (moyenne par jour de semaine N-1 et réservations, statut forecast), seuil de rentabilité, simulateur opérationnel « et si », fourchettes d'incertitude. Durée : L.
+17. ✓ ~~**v0.97 : prévisions.**~~ Livré (v0.97, ADR-107, FIN-FORECAST-001 à 004, K-166 à K-169) : `/finance/previsions`. Plan d'origine : Prévision de CA calculée (moyenne par jour de semaine N-1 et réservations, statut forecast), seuil de rentabilité, simulateur opérationnel « et si », fourchettes d'incertitude. Durée : L.
 
 ## Migrations, tests et anomalies
 

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.96.0] — 30/11/2026 — Rôles et accès personnalisés
+## [0.98.0] — 30/11/2026 — Rôles et accès personnalisés
 ### Ajouté
 - **Trois nouveaux rôles** : `rh` (« RH et planning » : équipe y compris données sensibles, planning, pointeuse, documents RH ; ni finances ni achats), `controller` (« Contrôleur de gestion » : ventes, achats, stocks, banque, budget et rapports en lecture, sans gérer l'équipe ni les achats) et `purchasing` (« Achats » : commandes, réceptions, fournisseurs, stocks et fiches techniques). Libellés revus : `manager` = « Responsable », `staff` = « Salarié ».
 - **Accès personnalisés par personne** (`/administration/membres/[id]`, propriétaire seulement) : chaque droit coché ou décoché, regroupé par module, avec l'écart au rôle signalé (« ajouté », « retiré »). Retour aux droits du rôle en un clic. Pastille « accès personnalisés +n −n » dans la liste des membres.
@@ -11,9 +11,32 @@
 - Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
 - Chaque changement d'accès est audité (`member.permissions`).
 ### Technique
-- Migration 0077 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-106, K-165.
+- Migration 0077 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-108, K-170.
 ### Tests
 - `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
+## [0.97.0] — 30/11/2026 — Prévisions et simulateur
+### Ajouté
+- **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».
+- **Seuil de rentabilité et point mort** du mois choisi, depuis le résultat opérationnel estimé : charges fixes ÷ taux de marge sur coûts variables (achats alimentaires, boissons et commissions bancaires variables ; le reste fixe, hypothèse à valider), marge de sécurité, jour où le seuil est atteint au rythme moyen (FIN-FORECAST-002).
+- **Simulateur « et si »** : prix, couverts, food cost visé, masse salariale, autres charges ; actuel, simulé et écart pour le CA, les achats, le food cost, la masse salariale, le résultat, la marge et le seuil (FIN-FORECAST-003). Rien n'est enregistré.
+### Sécurité
+- Droit `finance.view`, organisation et établissements contrôlés ; les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client). Lecture seule, sans écriture ni journal d'audit.
+### Technique
+- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-107, FIN-FORECAST-001 à 004, K-166 à K-169.
+### Tests
+- Tests unitaires `forecast` et d'intégration `forecast`, scénario e2e « prévisions ».
+
+## [0.96.0] — 30/11/2026 — Conformité plus automatique
+### Ajouté
+- **Affiches reliées à la carte** : « Prix des consommations » (prix TTC par rubrique) et « Allergènes » (nouveau champ « allergènes par plat », contient / traces possibles, sous-recettes comprises) calculés depuis les fiches techniques vendues non archivées. Un plat sans allergène renseigné est signalé « à vérifier », jamais « sans allergène ».
+- **Champs automatiques** : un champ enregistré à l'identique de la valeur tirée d'ALTAIR n'est pas figé et suit les données (prix, licence, IDCC…) ; seule une saisie différente le fige. État et validation se calculent sur les valeurs à jour.
+- **Justificatif proposé** sur `/conformite` : document déjà rangé qui ressemble à l'obligation (mots communs, catégorie liée au domaine, non échu), présélectionné et signalé « proposé » ; l'obligation ne passe « vérifiée » qu'après confirmation du responsable.
+### Corrigé
+- PDF des affiches : les retours à la ligne des champs longs s'imprimaient « ? ».
+### Technique
+- Aucune migration. ADR-106, K-165 ; K-163 mis à jour.
+### Tests
+- `compliance-postings.test.ts` (carte, champ automatique), `postings-rules.test.ts` (rapprochement des justificatifs, textes de la carte), e2e affichages.
 
 ## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
 ### Ajouté

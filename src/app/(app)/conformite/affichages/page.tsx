@@ -73,9 +73,9 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
                           <div className="mt-2 grid gap-3 lg:grid-cols-[2fr_1fr]">
                             <ActionForm action={savePostingAction} hidden={{ establishmentId: l.establishment.id, code: p.model.code }} submit="Enregistrer" className="rounded-lg border border-border p-3" buttonClass={small}>
                               {p.model.fields.map((f) => (
-                                <div key={f.key}><Label htmlFor={`${k}-${f.key}`}>{f.label}{f.prefill ? " (prérempli depuis ALTAIR)" : ""}</Label>
-                                  {f.long ? <textarea id={`${k}-${f.key}`} name={`v_${f.key}`} rows={3} maxLength={2000} className={area} defaultValue={p.values[f.key] ?? ""} placeholder={f.placeholder} />
-                                    : <Input id={`${k}-${f.key}`} name={`v_${f.key}`} maxLength={2000} defaultValue={p.values[f.key] ?? ""} placeholder={f.placeholder} />}</div>
+                                <div key={f.key}><Label htmlFor={`${k}-${f.key}`}>{f.label}{f.prefill ? " (automatique depuis ALTAIR, modifiable)" : ""}</Label>
+                                  {f.long ? <textarea id={`${k}-${f.key}`} name={`v_${f.key}`} rows={3} maxLength={4000} className={area} defaultValue={p.values[f.key] ?? ""} placeholder={f.placeholder} />
+                                    : <Input id={`${k}-${f.key}`} name={`v_${f.key}`} maxLength={4000} defaultValue={p.values[f.key] ?? ""} placeholder={f.placeholder} />}</div>
                               ))}
                               <div className="grid gap-2 sm:grid-cols-2">
                                 <div><Label htmlFor={`${k}-loc`}>Emplacement</Label><Input id={`${k}-loc`} name="location" maxLength={200} defaultValue={p.record?.location ?? ""} placeholder="Ex. : vestiaire, entrée, comptoir" /></div>

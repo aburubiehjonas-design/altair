@@ -189,6 +189,27 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await ro.ctx.close();
 });
 
+await step("prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/finance/previsions?h=7");
+  await p.locator("[data-forecast]").getByText(/Chiffre d'affaires prévu/).waitFor();
+  assert.equal(await p.locator("[data-forecast-day]").count(), 7);
+  await p.locator("[data-break-even]").getByText(/Seuil de rentabilité/).first().waitFor();
+  const sim = p.locator("[data-simulator]");
+  await sim.getByLabel("Prix de vente (%)").fill("5");
+  await sim.getByRole("button", { name: "Simuler" }).click();
+  await p.waitForURL(/[?&]p=5/);
+  await p.locator('[data-sim-line="revenue"]').waitFor();
+  await shot(p, "70-previsions");
+  await p.goto(BASE + "/finance/previsions?f=abc");
+  await p.getByText(/Food cost visé : nombre invalide/).waitFor();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/finance/previsions");
+  await ro.page.locator("[data-simulator]").waitFor();
+  await ro.ctx.close();
+});
+
 await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
   const p = owner.page;
   const violations = [];
@@ -2044,12 +2065,14 @@ await step("DUERP : modèle restaurant, cotation, version publiée en PDF", asyn
   await g.ctx.close();
 });
 
-await step("affichages : licence préremplie, PDF A3, tous les affichages en A4", async () => {
+await step("affichages : licence et prix de la carte préremplis, PDF A3, tous les affichages en A4", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/conformite/affichages");
   await g.page.waitForLoadState("networkidle");
   await g.page.getByText("Modèles à valider par un professionnel").first().waitFor();
+  // Prix tirés automatiquement des fiches techniques (fiche créée dans le scénario « menus »).
+  await g.page.locator("li[data-posting=prix]").getByText(/Salade E2E \d+ : 11,00/).first().waitFor();
   const item = g.page.locator("li[data-posting=mediation]");
   await item.locator("summary").click();
   await item.locator("[name=v_mediateur]").fill("Médiateur (e2e)");
