@@ -575,6 +575,13 @@
       "when": 1796048541967,
       "tag": "0081_controle_fournisseur",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796049433753,
+      "tag": "0082_configuration_guidee",
+      "breakpoints": true
     }
   ]
 }
