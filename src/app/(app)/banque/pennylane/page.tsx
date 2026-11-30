@@ -37,8 +37,8 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
-  const configure = hasPermission(s.ctx.role, "connect.manage");
-  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const configure = hasPermission(s.ctx, "connect.manage");
+  const manage = hasPermission(s.ctx, "bank.manage");
   const o = await pennylaneOverview(s.ctx, est.id, today);
   const st = STATUS[o.settings.status] ?? STATUS.not_configured!;
   const connected = o.settings.hasToken && o.settings.status !== "disabled";

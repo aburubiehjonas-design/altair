@@ -7,7 +7,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { KIND_CODES, PULSE_GAP_HOURS, RESPONSE_DAYS, ROADMAP_DELIVERED_DAYS, STATUS_CODES, moduleForPath, moduleLabel, moduleOptions, pulseModuleFor, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
 import { feedbackStatusMail } from "@/lib/mail/messages";
@@ -23,7 +23,7 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
 const F = schema.feedbackItems;
 
-const canManage = (ctx: AccessContext) => hasPermission(ctx.role, "feedback.manage");
+const canManage = (ctx: AccessContext) => hasPermission(ctx, "feedback.manage");
 /** Ce que la personne peut voir : tout pour la direction, sinon tout sauf les problèmes des autres. */
 const visibleTo = (ctx: AccessContext) => canManage(ctx) ? sql`true` : sql`(${F.kind} <> 'probleme' OR ${F.authorId} = ${ctx.userId})`;
 
@@ -298,8 +298,8 @@ export async function deliveredIdeas(ctx: AccessContext, limit = 30, dbx: DB = d
 /* ──────────────── Notifications ──────────────── */
 
 export async function managerIds(dbx: DB | Tx, organizationId: string) {
-  const rows = await dbx.select({ u: schema.memberships.userId, role: schema.memberships.role }).from(schema.memberships).where(eq(schema.memberships.organizationId, organizationId));
-  return rows.filter((r) => hasPermission(r.role, "feedback.manage")).map((r) => r.u);
+  const rows = await dbx.select({ u: schema.memberships.userId, role: schema.memberships.role, permissionsAdded: schema.memberships.permissionsAdded, permissionsRemoved: schema.memberships.permissionsRemoved }).from(schema.memberships).where(eq(schema.memberships.organizationId, organizationId));
+  return rows.filter((r) => hasPermission(memberSubject(r), "feedback.manage")).map((r) => r.u);
 }
 
 export async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null }) {
@@ -385,7 +385,7 @@ const P = schema.feedbackPulses;
 
 /** Faut-il poser la micro-question sur cette page ? Une fois par partie et par version, et au plus une fois toutes les PULSE_GAP_HOURS heures. */
 export async function pulseDue(ctx: AccessContext, pagePath: string, now: Date = new Date(), dbx: DB = defaultDb) {
-  if (!hasPermission(ctx.role, "feedback.use")) return null;
+  if (!hasPermission(ctx, "feedback.use")) return null;
   const module = pulseModuleFor(pagePath);
   if (!module) return null;
   const [r] = await dbx.select({

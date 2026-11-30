@@ -21,7 +21,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     purchasesSummary(s.ctx, scope.establishmentIds, scope.period),
     listInvoices(s.ctx, scope.establishmentIds, scope.period),
   ]);
-  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const canManage = hasPermission(s.ctx, "purchases.manage");
   const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to }).toString();
   const base = { period: scope.period, lastSyncAt: null, computedAt: new Date().toISOString(), isDemo: s.org.isDemo, validation: "not_validated" as const, sources: ["Factures et avoirs d'achat saisis — module ALTAIR Achats"], evidence: invoices.map((i) => `achat:${i.inv.id}`) };
   const has = summary.invoiceCount > 0;

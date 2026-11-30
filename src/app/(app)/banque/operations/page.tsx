@@ -20,7 +20,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const manage = hasPermission(s.ctx, "bank.manage");
   const f = { a: one(sp.a), c: one(sp.c), q: one(sp.q).slice(0, 60), from: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.from)) ? one(sp.from) : "", to: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.to)) ? one(sp.to) : "" };
   const page = Math.max(1, Number(sp.p) || 1);
   const [accounts, list] = await Promise.all([

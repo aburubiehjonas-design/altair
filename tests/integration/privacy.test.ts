@@ -147,7 +147,7 @@ describe("export RGPD d'un salarié", () => {
     expect(Object.keys(z).filter((k) => k.startsWith("fichiers/"))).toHaveLength(1);
     expect(strFromU8(z["messages.csv"]!)).toContain("Message de Xavière");
     expect(JSON.parse(strFromU8(z["code_pin.json"]!)).codePinDefini).toBe(true);
-    expect(JSON.parse(strFromU8(z["compte.json"]!))).toMatchObject({ email: "xaviere@test.local", roleDansOrganisation: "Employé" });
+    expect(JSON.parse(strFromU8(z["compte.json"]!))).toMatchObject({ email: "xaviere@test.local", roleDansOrganisation: "Salarié" });
     expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("à vérifier avant transmission");
     const text = allText(z);
     for (const forbidden of ["Yannick", "Ysecond", Y, yCtx.userId, "Réponse secrète", "Zélie", Z, "Bertrand", "Bautreorga", B.org.id, "$argon2", "pinHash", "passwordHash", "pin_hash", "password_hash", "note planning"]) {
@@ -191,7 +191,7 @@ describe("export RGPD d'un client", () => {
     ]);
     const out = await exportCustomerData(A.ctx, c1);
     const z = await unzip(out.entries);
-    expect(Object.keys(z).sort()).toEqual(["LISEZMOI.txt", "campagnes.csv", "demandes_commerciales.csv", "demandes_rgpd.csv", "devis.csv", "devis.json", "fiche.json", "reservations.csv"]);
+    expect(Object.keys(z).sort()).toEqual(["LISEZMOI.txt", "campagnes.csv", "demandes_commerciales.csv", "demandes_rgpd.csv", "devis.csv", "devis.json", "fiche.json", "fidelite.csv", "reservations.csv"]);
     const text = allText(z);
     for (const s of ["Camille Clientun", "DEV-2026-0001", "Menu de fêtes", "camille@test.local"]) expect(text).toContain(s);
     for (const s of ["Dominique", "Autreclient", "DEV-2026-0002", c2, "h1-secret-token", "dominique@test.local"]) expect(text, s).not.toContain(s);

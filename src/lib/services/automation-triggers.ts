@@ -38,7 +38,7 @@ async function each<T>(ests: string[], f: (id: string) => Promise<T[]>): Promise
 
 /** Masse salariale / CA du mois en cours au-delà du seuil de la règle (même masquage K-109 que l'alerte). */
 async function laborAbove(ctx: AccessContext, ests: string[], thresholdPct: string, today: string, dbx: DB): Promise<Situation[]> {
-  if (!hasPermission(ctx.role, "finance.view")) return [];
+  if (!hasPermission(ctx, "finance.view")) return [];
   const N = await names(ctx, ests, dbx);
   const from = `${today.slice(0, 7)}-01`;
   return each(ests, async (id) => {
@@ -63,7 +63,7 @@ async function laborAbove(ctx: AccessContext, ests: string[], thresholdPct: stri
 /** Food cost du mois en cours au-delà de l'objectif (seuil de la règle, sinon objectif food cost du budget du mois). */
 async function foodCostAbove(ctx: AccessContext, ests: string[], params: RuleParams, today: string, dbx: DB): Promise<ComputedResult> {
   const notes: string[] = [];
-  if (!hasPermission(ctx.role, "finance.view") || !hasPermission(ctx.role, "sales.view")) return { items: [], notes };
+  if (!hasPermission(ctx, "finance.view") || !hasPermission(ctx, "sales.view")) return { items: [], notes };
   const N = await names(ctx, ests, dbx);
   const from = `${today.slice(0, 7)}-01`;
   const budgets = params.thresholdPct ? [] : await dbx.select({ est: schema.monthlyBudgets.establishmentId, pct: schema.monthlyBudgets.foodCostPct }).from(schema.monthlyBudgets)
@@ -88,7 +88,7 @@ async function foodCostAbove(ctx: AccessContext, ests: string[], params: RulePar
 /** Écart de stock inexpliqué entre les deux derniers inventaires validés, au-delà du montant de la règle (en valeur absolue). */
 async function stockGapAbove(ctx: AccessContext, ests: string[], minAmountEur: string | undefined, dbx: DB): Promise<ComputedResult> {
   const notes: string[] = [];
-  if (!hasPermission(ctx.role, "stock.view")) return { items: [], notes };
+  if (!hasPermission(ctx, "stock.view")) return { items: [], notes };
   if (!minAmountEur) return { items: [], notes: ["Montant minimal non renseigné : Donnée manquante."] };
   const N = await names(ctx, ests, dbx);
   const min = Money.of(minAmountEur);
@@ -116,7 +116,7 @@ type ClockTrigger = "retard" | "sortie_manquante" | "heures_sup";
 
 /** Pointage : retard (journée en cours), départ non pointé (veille et journée en cours), heures au-delà du planning (veille). */
 async function clockGaps(ctx: AccessContext, trigger: ClockTrigger, ests: string[], params: RuleParams, now: Date, dbx: DB): Promise<Situation[]> {
-  if (!hasPermission(ctx.role, "clock.view")) return [];
+  if (!hasPermission(ctx, "clock.view")) return [];
   const N = await names(ctx, ests, dbx);
   const minutes = ruleMinutes(trigger, params);
   const today = serviceDay(now), yesterday = plusDays(today, -1);

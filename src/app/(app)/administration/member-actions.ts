@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, setRequireMfa, updateMember } from "@/lib/services/members";
+import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, setMemberPermissions, setRequireMfa, updateMember } from "@/lib/services/members";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -74,4 +74,22 @@ export async function requireMfaAction(_p: FormState, f: FormData): Promise<Form
   try { await setRequireMfa(s.ctx, on); } catch (e) { return fail(e); }
   revalidatePath("/", "layout");
   return { status: "success", message: on ? "Double authentification imposée à la direction. Les comptes concernés qui ne l'ont pas encore devront l'activer à leur prochaine page." : "La double authentification n'est plus imposée (elle reste conseillée)." };
+}
+
+export async function setMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try {
+    const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
+    revalidatePath("/administration");
+    revalidatePath(`/administration/membres/${str(f, "id")}`);
+    return { status: "success", message: !r.added.length && !r.removed.length ? "Accès enregistrés : identiques à ceux du rôle." : `Accès enregistrés : ${r.added.length} ajouté(s), ${r.removed.length} retiré(s) par rapport au rôle.` };
+  } catch (e) { return fail(e); }
+}
+
+export async function resetMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try { await resetMemberPermissions(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/administration");
+  revalidatePath(`/administration/membres/${str(f, "id")}`);
+  return { status: "success", message: "Accès ramenés à ceux du rôle." };
 }
