@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Référencement",
+    highlights: [
+      { text: "Nouveau module Référencement : une seule fiche de votre restaurant, remplie automatiquement avec vos données (adresse, horaires de réservation, réservation en ligne, avis), à reprendre à l'identique sur Google, Apple Plans, Bing, TheFork, Tripadvisor et votre site.", href: "/referencement" },
+      { text: "Un score de visibilité vous dit quoi faire pour être mieux trouvé : description, mots-clés locaux, horaires, réponses aux avis, présence sur les annuaires." },
+      { text: "Le balisage pour Google et les assistants IA est généré tout seul, à coller sur votre site. Si votre téléphone ou votre adresse change, ALTAIR signale les annuaires à corriger." },
+    ],
+  },
+  {
     version: "0.98.0",
     date: "2026-11-30",
     title: "Campagnes suggérées et version SMS",

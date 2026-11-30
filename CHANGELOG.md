@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.99.0] — 30/11/2026 — Référencement
+### Ajouté
+- **Module Référencement** (`/referencement`, §10 « Référencement local et SEO ») : fiche par établissement (description, cuisines, gamme de prix, téléphone, e-mail, site, carte, réseaux, mots-clés) ; nom et adresse repris de l'établissement, **horaires déduits des services de réservation actifs**, lien de réservation en ligne ajouté s'il est actif.
+- **Balisage schema.org `Restaurant`** (JSON-LD) à coller sur le site, aussi inséré dans la page publique de réservation (non indexée) ; **aucune note d'avis** (auto-attribution interdite par Google).
+- **Fiche texte** identique pour chaque annuaire et lisible par les assistants IA ; **description et mots-clés locaux proposés** à partir de la ville et des cuisines (à relire).
+- **Score de visibilité** (Figure estimée) sur 16 critères pondérés, avec conseil et lien pour chacun (complétude, horaires, réservation en ligne, avis récents et taux de réponse issus de Réputation, annuaires).
+- **Annuaires** (Google, Apple Plans, Bing Places, Tripadvisor, TheFork, PagesJaunes, Facebook, Instagram) : vérification par l'équipe, empreinte nom/adresse/téléphone/site, passage automatique « À corriger » quand une information change.
+### Technique
+- Migration 0079 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-108, K-168.
+### Tests
+- `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
+
+
 ## [0.98.0] — 30/11/2026 — Campagnes suggérées et version SMS
 ### Ajouté
 - **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.

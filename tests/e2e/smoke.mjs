@@ -1809,6 +1809,26 @@ await step("fidélité et analyse : programme lancé, membres comptés sur les r
   await ctx.close();
 });
 
+await step("référencement : fiche reprise des données, balisage schema.org, annuaire vérifié puis à corriger", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/referencement");
+  await p.locator('[data-figure="seo.score"] [data-value]').waitFor();
+  await p.fill("#s-cui", "française, brasserie");
+  await p.fill("#s-phone", "01 23 45 67 89");
+  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await p.getByText(/Fiche enregistrée/).waitFor();
+  await p.reload();
+  assert.match(await p.locator("[data-jsonld]").inputValue(), /"@type": "Restaurant"/);
+  await p.locator('[data-directory="google"]').getByRole("button", { name: /En ligne et à jour|Corrigé/ }).click();
+  await p.locator('[data-directory="google"]').getByText("En ligne", { exact: true }).waitFor();
+  await p.fill("#s-phone", "01 98 76 54 32");
+  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await p.getByText(/Fiche enregistrée/).waitFor();
+  await p.reload();
+  await p.locator('[data-directory="google"]').getByText("À corriger", { exact: true }).waitFor();
+  await shot(p, "44-referencement");
+});
+
 await step("assistant IA : désactivé sans clé, jamais relié en démonstration", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");

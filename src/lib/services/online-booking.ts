@@ -91,7 +91,7 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
   const today = todayParis(now);
   const address = [p.e.addressLine, [p.e.postalCode, p.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm,
-    groups: p.s.onlineGroups && hasPermission(p.ctx.role, "quotes.manage") };
+    groups: p.s.onlineGroups && hasPermission(p.ctx.role, "quotes.manage"), establishmentId: p.e.id, organizationId: p.e.organizationId };
 }
 
 /** Heures proposées au public : créneau ouvert, places suffisantes, une table (ou des tables à rapprocher) libre si un plan existe, délai respecté. */

@@ -511,7 +511,7 @@ Manques principaux :
 | §10 Studio | Vidéos courtes | Non développée | Rien | Service vidéo payant | Étudier un service | XL |
 | §10 Studio | Médiathèque intelligente, représentation fidèle des produits | Non développée | Aucune table | — | Médiathèque et règle de retouche | L |
 | §10 Profils | Modification des profils (horaires, liens, photos, menus) | En attente d'accès API | Aucune écriture vers Google ou Meta | Google, Meta | Synchroniser les horaires | L |
-| §10 Profils | Référencement local et SEO | Non développée | Search Console non vérifiée | Google | Liste de contrôle SEO local | M |
+| §10 Profils | Référencement local et SEO | Développée | v0.99 : `/referencement`, fiche unique reprise des autres modules, balisage schema.org, fiche texte pour annuaires et assistants IA, score de visibilité (16 critères), annuaires à corriger automatiquement (`seo.ts`, `seo.test.ts`, migration 0079, K-168) ; Search Console non vérifiée | Google Business Profile, Search Console | Lecture des positions dès l'accès accordé | M |
 | §10 Analyse | Statistiques d'audience | En attente d'accès API | Aucune donnée lue | Google, Meta, TikTok, YouTube, GA | Tableau de bord en Figure | L |
 | §10 Analyse | Réservations générées et ROI marketing | Développée | Résultats des campagnes à 30 jours et, depuis v0.98, chiffre estimé généré (couverts honorés des destinataires × panier moyen, `campaignReturn`, `marketing-sms.test.ts`) ; campagnes suggérées pré-remplies ; version SMS exportable sans envoi (K-167) | Prestataire SMS | Coût des actions | M |
 | §10 Analyse | Évolution de la note moyenne | En développement | 90 derniers jours contre les 90 précédents seulement | — | Courbe sur 12 mois | S |

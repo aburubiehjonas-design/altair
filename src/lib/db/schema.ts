@@ -3199,3 +3199,50 @@ export const loyaltyEvents = pgTable("loyalty_events", {
   check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
   check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
 ]);
+
+/**
+ * Référencement (v0.99) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
+ */
+export const seoProfiles = pgTable("seo_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  description: text("description"),
+  cuisines: text("cuisines").array().notNull().default(sql`'{}'::text[]`),
+  priceRange: text("price_range"),
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  menuUrl: text("menu_url"),
+  /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
+  links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
+  keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_profiles_est_uq").on(t.establishmentId),
+  index("seo_profiles_org_idx").on(t.organizationId),
+  check("seo_profiles_price_ck", sql`${t.priceRange} IS NULL OR ${t.priceRange} IN ('€', '€€', '€€€', '€€€€')`),
+]);
+
+/**
+ * Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). L'empreinte des informations
+ * (nom, adresse, téléphone, site) au moment de la vérification permet de signaler tout seul une fiche à corriger.
+ */
+export const seoListings = pgTable("seo_listings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  directory: text("directory").notNull(),
+  url: text("url"),
+  status: text("status").notNull(),
+  napHash: text("nap_hash"),
+  checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
+  index("seo_listings_org_idx").on(t.organizationId),
+  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+]);

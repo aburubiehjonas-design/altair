@@ -319,7 +319,7 @@
 - [x] v0.96 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
 - [x] v0.97 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
 - [x] v0.98 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
-- [ ] Référencement (fiche, balisage, audit)
+- [x] v0.99 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [ ] Menus prédéfinis et menus d'événement reliés aux demandes de groupe
 
 ## Bloqué
