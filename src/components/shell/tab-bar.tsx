@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeftRight, ShieldCheck, Boxes, CalendarDays, ClipboardList, LayoutDashboard, ListChecks, Menu, MessageSquare, Thermometer, Timer, Truck, UserRound, Users, Wrench } from "lucide-react";
+import { ShieldCheck, Boxes, CalendarDays, ClipboardCheck, ClipboardList, LayoutDashboard, ListChecks, Menu, MessageSquare, Thermometer, Timer, Truck, UserRound, Users, Wrench } from "lucide-react";
 
 /** Barre d'onglets en bas de l'écran sur téléphone : les écrans du quotidien à portée de pouce. */
 const TABS = [
@@ -16,7 +16,7 @@ const TABS = [
 const STAFF_TABS = [
   { href: "/moi", label: "Planning", icon: CalendarDays, match: (p: string) => p === "/moi" },
   { href: "/moi/pointer", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/moi/pointer") },
-  { href: "/moi/echanges", label: "Échanges", icon: ArrowLeftRight, match: (p: string) => p.startsWith("/moi/echanges") },
+  { href: "/service", label: "Service", icon: ClipboardCheck, match: (p: string) => p.startsWith("/service") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
   { href: "/moi/profil", label: "Profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") || p.startsWith("/profil") },
 ];
@@ -25,7 +25,7 @@ const STAFF_TABS = [
 const KITCHEN_TABS = [
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") && !p.startsWith("/haccp/releves") },
   { href: "/haccp/releves", label: "Relevés", icon: Thermometer, match: (p: string) => p.startsWith("/haccp/releves") },
-  { href: "/taches", label: "Tâches", icon: ListChecks, match: (p: string) => p.startsWith("/taches") },
+  { href: "/service", label: "Service", icon: ClipboardCheck, match: (p: string) => p.startsWith("/service") || p.startsWith("/taches") },
   { href: "/maintenance/panne", label: "Panne", icon: Wrench, match: (p: string) => p.startsWith("/maintenance") },
   { href: "/pointeuse/borne", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/pointeuse") },
 ];

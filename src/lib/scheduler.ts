@@ -9,6 +9,7 @@ import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
+import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { todayParis } from "@/lib/web/scope";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
@@ -54,6 +55,9 @@ export async function tick(now = new Date()) {
     // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
     const mr = await runMessageReminders(now, parisHour(now));
     if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
+    // Check-lists du jour en retard : rappel aux personnes désignées par le planning, relance aux responsables 30 minutes après.
+    const cl = await runChecklistReminders(now);
+    if (cl.reminded || cl.escalated) console.info(`[planificateur] check-lists en retard : ${cl.reminded} rappel(s), ${cl.escalated} relance(s)`);
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
     const sy = await runAutoSyncs(now);
     if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);

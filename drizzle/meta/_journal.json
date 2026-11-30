@@ -659,6 +659,13 @@
       "when": 1796054214367,
       "tag": "0093_bouton_reserver",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1796061003336,
+      "tag": "0094_service_du_jour",
+      "breakpoints": true
     }
   ]
 }

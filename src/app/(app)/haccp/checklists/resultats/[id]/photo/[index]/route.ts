@@ -1,0 +1,17 @@
+import { currentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { readChecklistPhoto } from "@/lib/services/haccp-routines";
+import { photoHeaders } from "@/lib/services/photo-proof";
+
+/** Photo de preuve d'un point de check-list : servie seulement aux personnes qui ont accès à l'établissement. */
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string; index: string }> }) {
+  const s = await currentSession();
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
+  const { id, index } = await params;
+  if (!/^\d{1,2}$/.test(index)) return new Response("Photo introuvable", { status: 404 });
+  try {
+    const { data, mime } = await readChecklistPhoto(s.ctx, id, Number(index));
+    return new Response(new Uint8Array(data), { headers: photoHeaders(mime) });
+  } catch { return new Response("Photo introuvable", { status: 404 }); }
+}

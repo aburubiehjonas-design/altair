@@ -19,6 +19,7 @@ const PERSONAL = [
   { href: "/moi/pointer", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/moi/pointer") },
   { href: "/moi/echanges", label: "Échanges de shift", icon: ArrowLeftRight, match: (p: string) => p.startsWith("/moi/echanges") },
   { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
+  { href: "/service", label: "Mon service", icon: ClipboardCheck, match: (p: string) => p.startsWith("/service") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
   { href: "/taches", label: "Tâches du jour", icon: ListChecks, match: (p: string) => p.startsWith("/taches") },
@@ -26,9 +27,9 @@ const PERSONAL = [
   { href: "/idees", label: "Idées et suggestions", icon: Lightbulb, match: (p: string) => p.startsWith("/idees") },
   { href: "/moi/profil", label: "Mon profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") },
 ];
-/** Compte « Cuisine » : l'HACCP, les tâches, les pannes et la borne de pointage. */
-const HACCP_ONLY = ["/haccp", "/taches", "/maintenance/panne", "/idees"];
-const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
+/** Compte « Cuisine » : son service du jour, l'HACCP, les tâches, les pannes et la borne de pointage. */
+const HACCP_ONLY = ["/service", "/haccp", "/taches", "/maintenance/panne", "/idees"];
+const LIMITED_ONLY = ["/service", "/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
 /**
  * `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus.

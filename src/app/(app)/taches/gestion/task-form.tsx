@@ -6,11 +6,11 @@ import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
-export type TaskInitial = { id?: string; title: string; instructions: string; category: string; frequency: string; weekdays: number[]; monthDay: string; onceDate: string; dueTime: string; assigneeUserId: string };
+export type TaskInitial = { id?: string; title: string; instructions: string; category: string; frequency: string; weekdays: number[]; monthDay: string; onceDate: string; dueTime: string; assigneeUserId: string; team: string; photoRequired: boolean };
 type Opt = { code: string; label: string };
 
-export function TaskForm({ establishmentId, initial, frequencies, categories, weekdays, users }: {
-  establishmentId: string; initial: TaskInitial; frequencies: readonly Opt[]; categories: readonly Opt[]; weekdays: readonly { n: number; short: string }[]; users: { id: string; name: string }[];
+export function TaskForm({ establishmentId, initial, frequencies, categories, weekdays, users, teams = [] }: {
+  establishmentId: string; initial: TaskInitial; frequencies: readonly Opt[]; categories: readonly Opt[]; weekdays: readonly { n: number; short: string }[]; users: { id: string; name: string }[]; teams?: string[];
 }) {
   const [s, action, pending] = useActionState(saveTaskAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
@@ -40,7 +40,16 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
         <div><Label htmlFor="t-due">Avant (heure)</Label><Input id="t-due" name="dueTime" type="time" defaultValue={initial.dueTime} /></div>
         <div><Label htmlFor="t-cat">Catégorie</Label><Select id="t-cat" name="category" defaultValue={initial.category}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
       </div>
-      <div><Label htmlFor="t-who">Pour</Label><Select id="t-who" name="assigneeUserId" defaultValue={initial.assigneeUserId}><option value="">Toute l&apos;équipe</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></div>
+      <div>
+        <Label htmlFor="t-who">Pour</Label>
+        <Select id="t-who" name="assigneeUserId" defaultValue={initial.assigneeUserId || (initial.team ? `team:${initial.team}` : "")}>
+          <option value="">Toute l&apos;équipe</option>
+          <optgroup label="Une équipe, selon le planning du jour">{[...new Set([...(initial.team ? [initial.team] : []), ...teams])].map((t) => <option key={t} value={`team:${t}`}>Équipe {t}</option>)}</optgroup>
+          <optgroup label="Une personne">{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</optgroup>
+        </Select>
+        <p className="mt-1 text-xs text-muted">Une équipe : la tâche revient chaque jour à qui y travaille au planning (à l&apos;heure limite si elle est fixée).</p>
+      </div>
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="photoRequired" defaultChecked={initial.photoRequired} className="h-5 w-5" />Photo de preuve exigée pour cocher la tâche</label>
       <div><Label htmlFor="t-ins">Consignes (procédure)</Label><textarea id="t-ins" name="instructions" maxLength={2000} rows={3} defaultValue={initial.instructions} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" /></div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : initial.id ? "Enregistrer" : "Ajouter la tâche"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
