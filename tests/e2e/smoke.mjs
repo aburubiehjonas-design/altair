@@ -189,6 +189,27 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await ro.ctx.close();
 });
 
+await step("prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/finance/previsions?h=7");
+  await p.locator("[data-forecast]").getByText(/Chiffre d'affaires prévu/).waitFor();
+  assert.equal(await p.locator("[data-forecast-day]").count(), 7);
+  await p.locator("[data-break-even]").getByText(/Seuil de rentabilité/).first().waitFor();
+  const sim = p.locator("[data-simulator]");
+  await sim.getByLabel("Prix de vente (%)").fill("5");
+  await sim.getByRole("button", { name: "Simuler" }).click();
+  await p.waitForURL(/[?&]p=5/);
+  await p.locator('[data-sim-line="revenue"]').waitFor();
+  await shot(p, "70-previsions");
+  await p.goto(BASE + "/finance/previsions?f=abc");
+  await p.getByText(/Food cost visé : nombre invalide/).waitFor();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/finance/previsions");
+  await ro.page.locator("[data-simulator]").waitFor();
+  await ro.ctx.close();
+});
+
 await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
   const p = owner.page;
   const violations = [];
@@ -1764,7 +1785,7 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
-await step("assistant IA : désactivé sans clé, jamais relié en démonstration", async () => {
+await step("assistant IA : désactivé sans clé, jamais relié en démonstration ; recommandations sans clé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");
   await p.getByText("Assistant non activé").waitFor();
@@ -1774,6 +1795,11 @@ await step("assistant IA : désactivé sans clé, jamais relié en démonstratio
   await p.goto(BASE + "/intelligence/reglages");
   await p.getByText("Non activé", { exact: true }).waitFor();
   await p.getByText(/aucune clé ne s.ajoute ici/).waitFor();
+  // Recommandations : calculées sans clé, avec la mention « estimation, pas un résultat comptable ».
+  await p.goto(BASE + "/intelligence/recommandations");
+  await p.getByRole("heading", { name: "Recommandations" }).waitFor();
+  await p.getByText(/Estimation de gestion calculée par ALTAIR, pas un résultat comptable/).waitFor();
+  await shot(p, "41b-recommandations");
 });
 
 await step("thème clair", async () => {
