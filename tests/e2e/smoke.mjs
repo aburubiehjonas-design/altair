@@ -604,6 +604,9 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   const cell = row.locator("td[data-drop$='|2026-11-26']");
   await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
   await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
+  // Laisser la page se rafraîchir et le message du dépôt s'effacer : un nouveau rendu pendant le glisser l'annulerait.
+  await p.waitForLoadState("networkidle");
+  await cell.getByRole("status").waitFor({ state: "detached" }).catch(() => {});
   // Puis déplacer ce shift au vendredi 27/11.
   await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
   await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
@@ -626,7 +629,7 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   // Dépublier : le planning n'est plus visible des salariés.
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  await p.getByRole("button", { name: "Dépublier" }).click();
+  await p.getByRole("button", { name: "Dépublier", exact: true }).click();
   await p.getByText(/Planning dépublié/).waitFor();
   await p.getByRole("button", { name: "Publier la semaine" }).click();
   await p.getByText("Planning publié.").first().waitFor();
