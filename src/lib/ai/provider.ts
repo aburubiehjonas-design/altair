@@ -73,3 +73,86 @@ function mockComplete(messages: AiParam[]): AiMessage {
   const text = typeof result.content === "string" ? result.content : JSON.stringify(result.content);
   return { ...base, stop_reason: "end_turn", content: [{ type: "text", text: `Réponse simulée d'après l'outil alertes : ${text.slice(0, 160)}`, citations: null }] } as unknown as AiMessage;
 }
+
+/* ───────── Lecture d'un bon de livraison (photo ou PDF) ───────── */
+
+export interface DeliveryNoteRead {
+  supplierName: string | null; number: string | null; date: string | null;
+  lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[];
+}
+export type DeliveryNoteMime = "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+
+const NOTE_TOOL: AiTool = {
+  name: "bon_de_livraison",
+  description: "Enregistre le contenu lu sur le bon de livraison, exactement tel qu'il est écrit.",
+  input_schema: {
+    type: "object",
+    properties: {
+      fournisseur: { type: ["string", "null"] }, numero: { type: ["string", "null"], description: "Numéro du bon de livraison" },
+      date: { type: ["string", "null"], description: "Date du bon au format AAAA-MM-JJ" },
+      lignes: { type: "array", items: { type: "object", properties: {
+        libelle: { type: "string" }, reference: { type: ["string", "null"] },
+        quantite: { type: ["string", "null"], description: "Quantité livrée telle qu'écrite (ex. 12,5) ; null si illisible" },
+        unite: { type: ["string", "null"], description: "kg, g, L, pièce, colis… tel qu'écrit" },
+        prix_unitaire_ht: { type: ["string", "null"] }, montant_ht: { type: ["string", "null"] },
+      }, required: ["libelle", "quantite"] } },
+    },
+    required: ["lignes"],
+  },
+};
+
+const NOTE_PROMPT = "Lis ce bon de livraison de fournisseur de restaurant. Recopie chaque ligne de produit livré : libellé, référence, quantité livrée, unité, prix unitaire HT et montant HT, "
+  + "exactement comme écrits (pas de calcul, pas de correction). Une valeur illisible ou absente vaut null. Ignore les totaux, la TVA, les consignes et les frais de port. Appelle l'outil bon_de_livraison.";
+
+const decStr = (v: unknown) => {
+  if (typeof v !== "string" && typeof v !== "number") return null;
+  const s = String(v).replace(/[\s €]/g, "").replace(",", ".");
+  return /^-?\d{1,13}(\.\d{1,6})?$/.test(s) ? s : null;
+};
+const txt = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+
+/** Convertit la réponse de l'outil en lignes vérifiées (nombres décimaux en chaîne, jamais en flottant). */
+export function parseDeliveryNote(input: unknown): DeliveryNoteRead {
+  const o = (input ?? {}) as Record<string, unknown>;
+  const rows = Array.isArray(o.lignes) ? o.lignes : [];
+  const date = txt(o.date, 10);
+  return {
+    supplierName: txt(o.fournisseur, 150), number: txt(o.numero, 60), date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    lines: rows.slice(0, 200).flatMap((r) => {
+      const x = (r ?? {}) as Record<string, unknown>;
+      const label = txt(x.libelle, 300);
+      return label ? [{ label, reference: txt(x.reference, 60), quantity: decStr(x.quantite), unit: txt(x.unite, 30), unitPriceHt: decStr(x.prix_unitaire_ht), lineHt: decStr(x.montant_ht) }] : [];
+    }),
+  };
+}
+
+/**
+ * Lit un bon de livraison avec le modèle (image ou PDF). Transport simulé : le contenu JSON placé après le marqueur
+ * « ALTAIR-BL: » dans le fichier est renvoyé tel quel (tests et e2e), sinon un bon vide.
+ */
+export async function readDeliveryNote(apiKey: string, file: { bytes: Uint8Array; mime: DeliveryNoteMime }): Promise<{ note: DeliveryNoteRead; costUsd: string }> {
+  if (mock()) {
+    const s = Buffer.from(file.bytes).toString("latin1");
+    const i = s.indexOf("ALTAIR-BL:");
+    let input: unknown = { lignes: [] };
+    if (i >= 0) try { input = JSON.parse(Buffer.from(s.slice(i + 10), "latin1").toString("utf8")); } catch { throw new AiProviderError("Lecture simulée : contenu illisible.", "other"); }
+    return { note: parseDeliveryNote(input), costUsd: costUsd({ input_tokens: 1500, output_tokens: 300 }) };
+  }
+  const data = Buffer.from(file.bytes).toString("base64");
+  const block: Anthropic.Beta.BetaContentBlockParam = file.mime === "application/pdf"
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data } }
+    : { type: "image", source: { type: "base64", media_type: file.mime, data } };
+  let r: AiMessage;
+  try {
+    r = await new Anthropic({ apiKey, maxRetries: 2, timeout: 120_000 }).beta.messages.create({
+      model: AI_MODEL, max_tokens: 8000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      tools: [NOTE_TOOL], tool_choice: { type: "tool", name: NOTE_TOOL.name },
+      messages: [{ role: "user", content: [block, { type: "text", text: NOTE_PROMPT }] }],
+    });
+  } catch (e) { throw explain(e); }
+  const cost = costUsd(r.usage);
+  if (r.stop_reason === "refusal") throw new AiProviderError("Le service d'IA a refusé de lire ce document.", "refusal");
+  const call = r.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+  if (!call) throw new AiProviderError("Le bon de livraison n'a pas pu être lu : reprenez une photo plus nette.", "other");
+  return { note: parseDeliveryNote(call.input), costUsd: cost };
+}

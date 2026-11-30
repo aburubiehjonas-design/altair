@@ -1,8 +1,8 @@
 "use client";
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useRef, useState } from "react";
 import { Printer } from "lucide-react";
-import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, type OrderState } from "./actions";
-import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, scanDeliveryNoteAction, type OrderState } from "./actions";
+import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
@@ -179,10 +179,12 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
   );
 }
 
-export function ReceptionForm({ orderId, lines, today }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null }[] }) {
+export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumber }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null }[];
+  /** Quantités et prix lus sur le bon de livraison photographié (null : valeurs de la commande). */
+  prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null; deliveryNoteNumber?: string | null }) {
   const [s, a, p] = useActionState(receiveOrderAction, idle);
   const aSubmit = useKeptSubmit(s, a);
-  const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => [l.id, { q: fmtQ(l.quantity), p: fmtQ(l.unitPriceHt) }])));
+  const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => [l.id, { q: fmtQ(prefill?.[l.id]?.quantity ?? l.quantity), p: fmtQ(prefill?.[l.id]?.unitPriceHt ?? l.unitPriceHt) }])));
   const total = Money.sum(lines.map((l) => { const v = vals[l.id]!; return okNum(v.q) && okNum(v.p) ? Money.of(new D(norm(v.q)).times(norm(v.p))).round() : Money.zero(); }));
   const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
   const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date());
@@ -193,9 +195,10 @@ export function ReceptionForm({ orderId, lines, today }: { orderId: string; toda
       <div className="grid gap-4 sm:grid-cols-4">
         <div><Label htmlFor="r-date" required>Date de réception</Label><Input id="r-date" type="date" name="receivedDate" defaultValue={today} max={today} required /></div>
         <div><Label htmlFor="r-time">Heure</Label><Input id="r-time" type="time" name="receivedTime" step={900} defaultValue={quarter} /></div>
-        <div><Label htmlFor="r-bl">N° de bon de livraison</Label><Input id="r-bl" name="deliveryNoteNumber" /></div>
+        <div><Label htmlFor="r-bl">N° de bon de livraison</Label><Input id="r-bl" name="deliveryNoteNumber" defaultValue={deliveryNoteNumber ?? undefined} maxLength={60} /></div>
         <div><Label htmlFor="r-comment">Commentaire</Label><Input id="r-comment" name="comment" /></div>
       </div>
+      {prefill && <Alert tone="info" title="Quantités et prix préremplis depuis le bon de livraison lu.">Vérifiez d&apos;un coup d&apos;œil puis validez : un produit absent du bon est à 0.</Alert>}
       <ul className="divide-y divide-border/60 rounded-xl border border-border">
         {lines.map((l) => {
           const v = vals[l.id]!;
@@ -269,5 +272,48 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>{pending ? "Préparation…" : "Commander à nouveau"}</Button>
       <Result s={s} />
     </form>
+  );
+}
+
+/** Réduit une photo dans le navigateur (2 000 px, JPEG) : envoi rapide, sous la limite de 5 Mo, lecture moins coûteuse. */
+async function shrink(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise<Blob>((ok) => c.toBlob((b) => ok(b ?? file), "image/jpeg", 0.85));
+  } catch { return file; }
+}
+
+export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
+  const [s, a, p] = useActionState(scanDeliveryNoteAction, idle);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    const blob = await shrink(f);
+    const fd = new FormData();
+    fd.set("id", orderId);
+    fd.set("file", new File([blob], blob === f ? f.name : "bon-de-livraison.jpg", { type: blob.type || f.type }));
+    startTransition(() => a(fd));
+    setBusy(false);
+    if (input.current) input.current.value = "";
+  };
+  return (
+    <div className="space-y-2" data-delivery-note-form>
+      <label className="inline-flex cursor-pointer">
+        <span className={`${buttonClass(p || busy ? "secondary" : "primary", "sm")} ${p || busy ? "opacity-70" : ""}`}>
+          {p || busy ? "Lecture en cours…" : hasScan ? "Reprendre une photo du bon" : "Photographier le bon de livraison"}
+        </span>
+        <input ref={input} type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" className="sr-only" disabled={p || busy}
+          aria-label="Photo ou PDF du bon de livraison" onChange={(e) => void onFile(e.target.files?.[0])} />
+      </label>
+      <p className="text-[11px] text-muted">Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants, quantités et prix au centime.</p>
+      <Result s={s} />
+    </div>
   );
 }

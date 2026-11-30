@@ -161,7 +161,7 @@
 - [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
 - [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
 - [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
-- [ ] Colonne « Attendu théorique » sur la page d'un inventaire (`/stocks/inventaires/[id]`)
+- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.106)
 - [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
@@ -295,7 +295,12 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
+- [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
+- [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
@@ -359,9 +364,9 @@
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
 
-## Terminé (v0.103, 30/11/2026, compteurs de congés)
+## Terminé (v0.107, 30/11/2026, compteurs de congés)
 - [x] Compteurs CP N-1 / N, total, posés à venir, filtres, détail, export CSV, soldes négatifs en rouge
 - [x] Repos compensateur (heures sup converties en repos, jours de récupération décomptés)
 - [x] Solde sur les demandes d'absence et dans l'espace salarié
-- [ ] Faire valider les règles de calcul par l'expert-comptable (K-184)
-- [ ] Jours de fractionnement ; import des soldes depuis le logiciel de paie (K-185)
+- [ ] Faire valider les règles de calcul par l'expert-comptable (K-186)
+- [ ] Jours de fractionnement ; import des soldes depuis le logiciel de paie (K-187)

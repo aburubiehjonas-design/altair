@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.103.0",
+    version: "0.107.0",
     date: "2026-11-30",
     title: "Compteurs de congés payés et repos compensateur",
     highlights: [
@@ -26,6 +26,44 @@ export const RELEASES = [
       { text: "Détail par salarié : mois par mois, congés comptés, reprise d'un ancien solde si besoin (motif obligatoire, journalisée)." },
       { text: "Repos compensateur : si vous convertissez les heures supplémentaires en repos, chaque semaine terminée crédite ses heures sup majorées d'après les heures validées ou pointées ; un jour de récupération au planning est décompté." },
       { text: "Les demandes d'absence affichent le solde du salarié avant d'accepter, et chaque salarié voit son solde dans son espace.", href: "/equipe/demandes" },
+    ],
+  },
+  {
+    version: "0.106.0",
+    date: "2026-11-30",
+    title: "Inventaire : stock attendu selon les ventes",
+    highlights: [
+      { text: "Pendant un inventaire, chaque produit associé à une fiche affiche aussi le stock attendu d'après les ventes de caisse, pour repérer tout de suite un écart.", href: "/stocks/inventaires" },
+    ],
+  },
+  {
+    version: "0.105.0",
+    date: "2026-11-30",
+    title: "Associations ventes ↔ fiches datées",
+    highlights: [
+      { text: "Quand vous changez la fiche associée à un produit vendu, le changement s'applique à partir d'aujourd'hui : les ventes d'avant gardent l'ancienne fiche, et votre stock théorique passé ne bouge plus.", href: "/menus/correspondances" },
+      { text: "Pour corriger une erreur, choisissez « Toutes les ventes (correction) » : l'association s'applique alors aussi au passé." },
+    ],
+  },
+  {
+    version: "0.104.0",
+    date: "2026-11-30",
+    title: "Demande d'avoir préremplie depuis Pennylane",
+    highlights: [
+      { text: "Quand la facture Pennylane d'une commande affiche un prix plus élevé que celui commandé, ou une quantité supérieure à ce qui a été reçu, la demande d'avoir reprend ces lignes toute seule, avec le détail de l'écart.", href: "/achats/avoirs" },
+    ],
+  },
+  {
+    version: "0.103.0",
+    date: "2026-11-30",
+    title: "Contrôle fournisseur au centime près, dates limites automatiques",
+    highlights: [
+      { text: "À la livraison, photographiez le bon de livraison depuis la commande : ALTAIR le lit tout seul et compare chaque ligne à votre commande. Produit manquant, quantité différente, prix différent au centime, produit non commandé : tout est signalé immédiatement.", href: "/achats/commandes" },
+      { text: "La réception se remplit toute seule avec ce qui est écrit sur le bon : vous vérifiez et validez." },
+      { text: "Dès que Pennylane est connecté, la facture du fournisseur est retrouvée et comparée ligne à ligne aux prix de votre commande, sans rien saisir." },
+      { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
+      { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
+      { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
     ],
   },
   {
