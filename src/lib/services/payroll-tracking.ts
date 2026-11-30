@@ -9,7 +9,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { computePayrollTracking, D, assertPeriod, type ActualRow, type Period, type PlannedRow } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { addDays, hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { laborAlertThresholds } from "./payroll-cost";
 import { requireEstablishment } from "./scope";
 
@@ -32,11 +32,14 @@ export async function getPayrollTracking(ctx: AccessContext, establishmentId: st
   const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters, se = schema.salesEntries;
   const canSales = hasPermission(ctx.role, "sales.view");
   const withDetail = hasPermission(ctx.role, "team.view");
+  // Semaines entamées complètes : la position des heures dans la semaine fixe les majorations (FIN-PAYROLL-013).
+  const wFrom = mondayOf(period.from), wTo = addDays(mondayOf(period.to), 6);
+  const inPeriod = (d: string) => d >= period.from && d <= period.to;
 
   const [shifts, weeks, events, params, sales, orgRow] = await Promise.all([
-    dbx.select().from(s).where(and(eq(s.organizationId, org), eq(s.establishmentId, establishmentId), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
+    dbx.select().from(s).where(and(eq(s.organizationId, org), eq(s.establishmentId, establishmentId), isNotNull(s.employeeId), gte(s.date, wFrom), lte(s.date, wTo))),
     dbx.select({ weekStart: w.weekStart, publishedAt: w.publishedAt }).from(w).where(and(eq(w.organizationId, org), eq(w.establishmentId, establishmentId), gte(w.weekStart, mondayOf(period.from)), lte(w.weekStart, period.to))),
-    dbx.select().from(c).where(and(eq(c.organizationId, org), eq(c.establishmentId, establishmentId), gte(c.day, period.from), lte(c.day, period.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
+    dbx.select().from(c).where(and(eq(c.organizationId, org), eq(c.establishmentId, establishmentId), gte(c.day, wFrom), lte(c.day, wTo), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
     dbx.select().from(p).where(and(eq(p.organizationId, org), eq(p.establishmentId, establishmentId), lte(p.effectiveFrom, period.to))),
     canSales
       ? dbx.select({ date: se.businessDate, ht: sql<string>`sum(${se.amountHt})` }).from(se)
@@ -46,21 +49,25 @@ export async function getPayrollTracking(ctx: AccessContext, establishmentId: st
   ]);
   const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId)])];
   const [contracts, people] = ids.length ? await Promise.all([
-    dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, ids), lte(schema.employeeContracts.startDate, period.to)))
+    dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, ids), lte(schema.employeeContracts.startDate, wTo)))
       .orderBy(asc(schema.employeeContracts.startDate)),
     dbx.select({ id: schema.employees.id, team: schema.employees.team }).from(schema.employees).where(and(eq(schema.employees.organizationId, org), inArray(schema.employees.id, ids))),
   ]) : [[], []];
 
   const published = new Set(weeks.filter((x) => x.publishedAt).map((x) => x.weekStart));
   const teamOf = new Map(people.map((x) => [x.id, x.team]));
-  const rateOn = (emp: string, day: string) => {
-    const k = contracts.filter((x) => x.employeeId === emp && isActiveOn(x, day)).at(-1) ?? null;
-    return hourlyRateWithMethod(k)?.rate.toFixed() ?? null;
+  const contractOn = (emp: string, day: string) => contracts.filter((x) => x.employeeId === emp && isActiveOn(x, day)).at(-1) ?? null;
+  const rateOn = (emp: string, day: string) => hourlyRateWithMethod(contractOn(emp, day))?.rate.toFixed() ?? null;
+  // Durée hebdomadaire du contrat (null : extra ou inconnue → majoré au-delà de 35 h), comme le bandeau du planning.
+  const weeklyOn = (emp: string, day: string) => {
+    const k = contractOn(emp, day);
+    return k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null;
   };
 
   // Prévu : chaque shift planifié (publié ou non), à l'équipe du shift.
   const planned: PlannedRow[] = shifts.map((x) => ({
-    establishmentId, employeeId: x.employeeId!, team: x.team, date: x.date, minutes: workedMinutes(x), rate: rateOn(x.employeeId!, x.date), published: published.has(mondayOf(x.date)),
+    establishmentId, employeeId: x.employeeId!, team: x.team, date: x.date, minutes: workedMinutes(x), rate: rateOn(x.employeeId!, x.date),
+    contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date), startTime: x.startTime, published: published.has(mondayOf(x.date)),
   }));
 
   // Réel : par salarié et par jour, heures validées sinon pointées (jamais le planning).
@@ -72,11 +79,12 @@ export async function getPayrollTracking(ctx: AccessContext, establishmentId: st
   let pendingClock = 0;
   for (const v of groups.values()) {
     const h = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
-    pendingClock += h.pendingClock;
+    if (inPeriod(v.day)) pendingClock += h.pendingClock;
     if (h.method !== "validated" && h.method !== "clock") continue;
     // Équipe : celle du (premier) shift du jour, sinon l'équipe de la fiche (pointage sans shift).
     const team = v.shifts[0]?.team ?? teamOf.get(v.emp) ?? "Sans équipe";
-    actual.push({ establishmentId, employeeId: v.emp, team, date: v.day, minutes: h.minutes, rate: rateOn(v.emp, v.day), method: h.method });
+    actual.push({ establishmentId, employeeId: v.emp, team, date: v.day, minutes: h.minutes, rate: rateOn(v.emp, v.day), method: h.method,
+      contractWeeklyMinutes: weeklyOn(v.emp, v.day) });
   }
 
   const thresholds = await laborAlertThresholds(ctx, [establishmentId], today, dbx);

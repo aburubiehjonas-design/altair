@@ -16,6 +16,7 @@ import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
 import { eachDay } from "./period";
+import { premiumSegments } from "./shift-cost";
 import { chargeRateAt, type ChargeRateVersion, PAYROLL_ESTIMATE_DISCLAIMER, PAYROLL_SOURCES, CHARGE_RATE_SOURCE, fmtPayrollHours } from "./payroll-cost";
 
 export interface TrackingRow {
@@ -26,6 +27,13 @@ export interface TrackingRow {
   minutes: number;
   /** Taux horaire brut du contrat ce jour-là (chaîne décimale), null = Donnée manquante. */
   rate: string | null;
+  /**
+   * Durée hebdomadaire du contrat en minutes (null : extra). Renseignée (même null), elle active les majorations
+   * (FIN-PAYROLL-013, mêmes règles que le bandeau du planning) ; absente (undefined) : heures au taux normal.
+   */
+  contractWeeklyMinutes?: number | null;
+  /** Heure de début (ordre des heures dans la semaine pour les majorations). */
+  startTime?: string;
 }
 export interface PlannedRow extends TrackingRow { published: boolean }
 export interface ActualRow extends TrackingRow { method: "validated" | "clock" }
@@ -96,7 +104,8 @@ export interface PayrollTracking {
   warnings: string[];
 }
 
-export const TRACKING_NOT_INCLUDED = "Non inclus : majorations des heures supplémentaires et complémentaires, congés payés et absences rémunérées, primes, avantages en nature (repas), intérimaires.";
+export const TRACKING_NOT_INCLUDED = "Non inclus : congés payés et absences rémunérées, primes, avantages en nature (repas), intérimaires.";
+export const PREMIUM_NOTE = "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 
 interface Acc { minutes: number; missing: number; gross: D; loaded: D; valued: number; noCoef: number }
 const acc = (): Acc => ({ minutes: 0, missing: 0, gross: new D(0), loaded: new D(0), valued: 0, noCoef: 0 });
@@ -123,10 +132,36 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   // Le réel s'arrête aujourd'hui ; une journée validée « non venu » (0 minute) compte comme réel connu.
   const actual = input.actual.filter((r) => inWin(r.date) && r.date <= today);
 
+  // Majorations (FIN-PAYROLL-013) : facteur moyen de chaque ligne selon sa position dans la semaine du salarié,
+  // calculé séparément pour le prévu et pour le réel (ordre : date, puis heure de début). Les lignes hors période des
+  // semaines entamées (fournies par le service) servent seulement à situer les heures dans la semaine.
+  const factor = new Map<TrackingRow, D>();
+  let premiumMinutes = 0;
+  const fullPlanned = input.planned.filter((r) => r.minutes > 0), fullActual = input.actual.filter((r) => r.date <= today);
+  for (const set of [fullPlanned, fullActual] as readonly TrackingRow[][]) {
+    const groups = new Map<string, TrackingRow[]>();
+    for (const r of set) if (r.contractWeeklyMinutes !== undefined && r.minutes > 0) {
+      const k = `${r.employeeId}|${mondayKey(r.date)}`;
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+    for (const rows of groups.values()) {
+      rows.sort((a, b) => (a.date === b.date ? ((a.startTime ?? "") < (b.startTime ?? "") ? -1 : 1) : a.date < b.date ? -1 : 1));
+      let pos = 0;
+      for (const r of rows) {
+        let weighted = new D(0);
+        for (const seg of premiumSegments(pos, pos + r.minutes, r.contractWeeklyMinutes ?? null)) {
+          weighted = weighted.plus(new D(seg.minutes).times(new D(1).plus(new D(seg.pct).div(100))));
+          if (seg.pct !== "0" && set === fullActual && inWin(r.date)) premiumMinutes += seg.minutes;
+        }
+        factor.set(r, weighted.div(r.minutes));
+        pos += r.minutes;
+      }
+    }
+  }
   const add = (a: Acc, r: TrackingRow) => {
     a.minutes += r.minutes;
     if (r.rate === null) { a.missing += r.minutes; return; }
-    const g = toDecimal(r.rate, "taux horaire").times(r.minutes).div(60);
+    const g = toDecimal(r.rate, "taux horaire").times(r.minutes).div(60).times(factor.get(r) ?? 1);
     a.gross = a.gross.plus(g);
     a.valued += r.minutes;
     const v = chargeRateAt(input.versions, r.establishmentId, r.date);
@@ -188,6 +223,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   if (P.noCoef + A.noCoef > 0) warnings.push("Coefficient de charges patronales non renseigné pour une partie des jours : masse salariale chargée « Donnée manquante » sur ces jours, seul le brut est affiché.");
   if (draftMinutes > 0) warnings.push(`${fmtPayrollHours(draftMinutes)} planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.`);
   if (unconfirmed > 0) warnings.push(`${fmtPayrollHours(unconfirmed)} planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).`);
+  if (premiumMinutes > 0) warnings.push(`${fmtPayrollHours(premiumMinutes)} réalisées avec majoration. ${PREMIUM_NOTE}`);
   if (input.pendingClock > 0) warnings.push(`${input.pendingClock} pointage(s) à valider ignoré(s).`);
   if (!sales) warnings.push("Ventes non visibles avec votre rôle : ratios « Donnée manquante ».");
 

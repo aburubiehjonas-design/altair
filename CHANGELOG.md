@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.102.0] — 30/11/2026 — Masse salariale : heures majorées comptées
+### Modifié
+- **Majorations dans le suivi prévu / réel** (`/finance/masse-salariale`, FIN-PAYROLL-013) : le coût prévu et le coût réel appliquent désormais les majorations des heures au-delà du contrat, comme le bandeau du planning (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles 39 h et 42 h), selon la position de chaque heure dans la semaine du salarié. Avertissement avec le nombre d'heures majorées, taux à valider par l'expert-comptable. K-107 réduit.
+### Technique
+- `premiumSegments` partagé entre `shift-cost.ts` et `payroll-tracking.ts` ; le service lit les semaines entamées en entier. Aucune migration.
+### Tests
+- `payroll-tracking.test.ts` : 35 h avec 45 h travaillées, période commencée en milieu de semaine, temps partiel et extra.
+
 ## [0.101.0] — 30/11/2026 — Masse salariale : prévu et réel, bandeau du planning, salaire calculé
 ### Ajouté
 - **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).

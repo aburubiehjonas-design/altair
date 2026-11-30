@@ -107,3 +107,39 @@ describe("FIN-PAYROLL-007 : équipes et semaines", () => {
     expect(t.weeks[0]).toMatchObject({ key: "2026-11-02", from: "2026-11-02", to: "2026-11-08" });
   });
 });
+
+describe("FIN-PAYROLL-013 : majorations dans le prévu et le réel", () => {
+  const week = ["02", "03", "04", "05", "06"].map((d) => `2026-11-${d}`);
+  it("35 h au contrat, 45 h travaillées : 4 h à +10 %, 4 h à +20 %, 2 h à +50 %, comme le bandeau du planning", () => {
+    const planned = week.map((d) => pl(d, 540, { contractWeeklyMinutes: 2100, startTime: "10:00" }));
+    const actual = week.map((d) => ac(d, 540, { contractWeeklyMinutes: 2100 }));
+    const t = run(planned, actual, { today: "2026-11-09" });
+    // 35 × 12 + 4 × 13,2 + 4 × 14,4 + 2 × 18 = 566,40 brut ; × 1,4 = 792,96.
+    expect(t.plannedGross.value).toBe("566.40");
+    expect(t.plannedLoaded.value).toBe("792.96");
+    expect(t.actualLoaded.value).toBe("792.96");
+    expect(t.variance.value).toBe("0.00");
+    // Les majorations portent sur les derniers jours de la semaine.
+    expect(t.days.find((d) => d.date === "2026-11-02")!.actual!.gross).toBe("108.00");
+    expect(t.warnings.join(" ")).toMatch(/10 h réalisées avec majoration/);
+    expect(t.warnings.join(" ")).toMatch(/à valider par l'expert-comptable/);
+  });
+
+  it("période commencée en milieu de semaine : les heures d'avant situent la position dans la semaine", () => {
+    const planned = week.map((d) => pl(d, 540, { contractWeeklyMinutes: 2100 }));
+    const t = run(planned, [], { period: { from: "2026-11-04", to: "2026-11-08" }, today: "2026-11-01" });
+    // Mercredi à vendredi : 27 h × 12 = 324 + majorations 4,80 + 9,60 + 12 = 350,40.
+    expect(t.plannedGross.value).toBe("350.40");
+    // Sans durée de contrat transmise : taux normal.
+    const flat = run(week.map((d) => pl(d, 540)), [], { period: { from: "2026-11-04", to: "2026-11-08" }, today: "2026-11-01" });
+    expect(flat.plannedGross.value).toBe("324.00");
+  });
+
+  it("temps partiel 24 h et extra : complémentaires +10 % / +25 %, extra majoré seulement au-delà de 35 h", () => {
+    const tom = [pl("2026-11-02", 900, { employeeId: "tom", contractWeeklyMinutes: 1440 }), pl("2026-11-03", 900, { employeeId: "tom", contractWeeklyMinutes: 1440 })];
+    // 24 × 12 + 2,4 × 13,2 + 3,6 × 15 = 373,68.
+    expect(run(tom, [], { today: "2026-11-01" }).plannedGross.value).toBe("373.68");
+    const xtra = [pl("2026-11-02", 900, { employeeId: "x", contractWeeklyMinutes: null }), pl("2026-11-03", 900, { employeeId: "x", contractWeeklyMinutes: null })];
+    expect(run(xtra, [], { today: "2026-11-01" }).plannedGross.value).toBe("360.00");
+  });
+});

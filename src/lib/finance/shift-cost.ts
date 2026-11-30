@@ -78,7 +78,7 @@ function premiumAt(pos: number, contract: number | null): string {
   return "50";
 }
 /** Coupe un intervalle [from, to[ de minutes de la semaine en segments de même majoration. */
-function segments(from: number, to: number, contract: number | null): { minutes: number; pct: string; extra: boolean }[] {
+export function premiumSegments(from: number, to: number, contract: number | null): { minutes: number; pct: string; extra: boolean }[] {
   const cuts = new Set([from, to]);
   const c = contract ?? H(35);
   for (const b of [c, contract !== null && contract < H(35) ? contract + Math.floor(contract / 10) : -1, H(35), H(39), H(43)]) if (b > from && b < to) cuts.add(b);
@@ -106,7 +106,7 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
     let pos = 0;
     for (const s of list) {
       const day = perDay.get(s.date)!;
-      for (const seg of segments(pos, pos + s.minutes, e.weeklyMinutes)) {
+      for (const seg of premiumSegments(pos, pos + s.minutes, e.weeklyMinutes)) {
         for (const a of [day, week]) { a.minutes += seg.minutes; if (seg.extra) a.extra += seg.minutes; }
         if (e.rate === null) { day.missing += seg.minutes; week.missing += seg.minutes; continue; }
         const g = toDecimal(e.rate, "taux horaire").times(seg.minutes).div(60).times(new D(1).plus(new D(seg.pct).div(100)));

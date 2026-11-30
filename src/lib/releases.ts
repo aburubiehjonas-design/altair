@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Masse salariale : heures majorées comptées",
+    highlights: [
+      { text: "Le coût prévu et le coût réel de la masse salariale comptent maintenant les heures majorées (heures complémentaires, heures supplémentaires HCR, heures des contrats 39 h et 42 h), comme le bandeau du planning. Taux à valider par votre expert-comptable.", href: "/finance/masse-salariale" },
+    ],
+  },
+  {
     version: "0.101.0",
     date: "2026-11-30",
     title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
