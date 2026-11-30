@@ -317,7 +317,7 @@
 
 ## Configuration guidée §20 (30/11/2026, fil parallèle)
 - [x] v0.96 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
-- [ ] Import en masse des salariés, de la carte et des fournisseurs (CSV / Excel, aperçu, dédoublonnage)
+- [x] v0.97 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
 - [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
 
 ## Bloqué

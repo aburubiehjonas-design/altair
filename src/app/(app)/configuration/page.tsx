@@ -7,6 +7,7 @@ import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { quickSetupAction, skipStepAction } from "./actions";
+import { menuCandidates, supplierCandidates } from "@/lib/services/setup-autofill";
 
 export const metadata: Metadata = { title: "Configuration guidée" };
 const DAYS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Jeu"], [5, "Ven"], [6, "Sam"], [7, "Dim"]] as const;
@@ -57,6 +58,11 @@ export default async function ConfigurationPage() {
   const g = await setupGuide(s.ctx);
   const canHours = hasPermission(s.ctx.role, "reservations.settings");
   const all = g.done === g.total;
+  // Remplissage automatique : ce qu'ALTAIR a déjà trouvé dans les données reçues (ventes importées, Pennylane).
+  const [menu, suppliers] = await Promise.all([
+    hasPermission(s.ctx.role, "recipes.manage") && s.ctx.establishmentIds === null ? menuCandidates(s.ctx) : Promise.resolve([]),
+    hasPermission(s.ctx.role, "purchases.manage") ? supplierCandidates(s.ctx) : Promise.resolve([]),
+  ]);
   return (
     <>
       <PageHeader eyebrow={s.org.name} title="Configuration guidée"
@@ -82,6 +88,16 @@ export default async function ConfigurationPage() {
           </div>
         )}
       </Card>
+
+      {(menu.length > 0 || suppliers.length > 0) && (
+        <Card className="mb-6" data-autofill>
+          <CardTitle hint="Trouvé dans les données déjà reçues : vous cochez et validez, rien n'est créé sans vous.">Remplissage automatique</CardTitle>
+          <ul className="space-y-2 text-sm">
+            {menu.length > 0 && <li className="flex flex-wrap items-center justify-between gap-2"><span><b className="num">{menu.length}</b> produit(s) vendu(s) dans vos ventes importées peuvent former votre carte.</span><Link href="/configuration/carte" className={buttonClass("primary", "sm")}>Créer la carte</Link></li>}
+            {suppliers.length > 0 && <li className="flex flex-wrap items-center justify-between gap-2"><span><b className="num">{suppliers.length}</b> fournisseur(s) trouvé(s) dans vos factures Pennylane.</span><Link href="/configuration/fournisseurs" className={buttonClass("primary", "sm")}>Créer les fournisseurs</Link></li>}
+          </ul>
+        </Card>
+      )}
 
       {g.establishments.length === 0 ? (
         <div className="mb-6"><EmptyState title="Aucun établissement" action={<Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link>}>Commencez par votre société et votre établissement : les autres étapes en dépendent.</EmptyState></div>

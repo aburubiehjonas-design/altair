@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.97.0",
+    date: "2026-11-30",
+    title: "Configuration sans saisie",
+    highlights: [
+      { text: "Votre carte se crée toute seule à partir des ventes déjà importées : chaque produit vendu devient une fiche à son dernier prix, déjà reliée aux ventes. Vous cochez et validez.", href: "/configuration/carte" },
+      { text: "Vos fournisseurs sont repris des factures Pennylane, ou d'un fichier exporté de votre comptabilité.", href: "/configuration/fournisseurs" },
+      { text: "Importez tous vos salariés d'un coup depuis un fichier de votre logiciel de paie ou d'un tableur, avec un aperçu avant de valider.", href: "/configuration/salaries" },
+    ],
+  },
+  {
     version: "0.96.0",
     date: "2026-11-30",
     title: "Configuration guidée",

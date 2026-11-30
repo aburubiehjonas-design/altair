@@ -2033,6 +2033,23 @@ await step("configuration guidée : 5 phases, prochaine étape, « pas concerné
   await g.ctx.close();
 });
 
+await step("configuration guidée : import de salariés par fichier (aperçu, puis import) et carte depuis les ventes", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/configuration/salaries");
+  const stamp = String(Date.now()).slice(-6);
+  await g.page.locator("#setup-file").setInputFiles({ name: "paie.csv", mimeType: "text/csv", buffer: Buffer.from(`Prénom;Nom;Service\nImport${stamp};Exemple;Cuisine\n`) });
+  await g.page.getByRole("button", { name: "Voir l'aperçu" }).click();
+  await g.page.getByText(/Aperçu : 1 salarié\(s\) à créer/).waitFor();
+  assert.equal(await g.page.locator('[data-import-line="new"]').count(), 1);
+  await g.page.getByRole("button", { name: /^Importer 1 ligne/ }).click();
+  await g.page.getByText("1 salarié(s) créé(s).").waitFor();
+  await g.page.goto(BASE + "/configuration/carte");
+  await g.page.getByRole("heading", { name: "Votre carte, depuis vos ventes" }).waitFor();
+  await shot(g.page, "71-carte-depuis-ventes");
+  await g.ctx.close();
+});
+
 await step("DUERP : modèle restaurant, cotation, version publiée en PDF", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
