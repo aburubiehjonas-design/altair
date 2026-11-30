@@ -11,6 +11,7 @@ import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
 import { requireMfaAction } from "./member-actions";
 import { MembersCard } from "./members";
+import { GENERATED_SOURCE_LABEL, recentGeneratedDownloads, type GeneratedSource } from "@/lib/services/file-downloads";
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -28,6 +29,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     ? await db.select({ a: schema.auditLog, who: schema.users.displayName }).from(schema.auditLog).leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId))
         .where(eq(schema.auditLog.organizationId, s.ctx.organizationId)).orderBy(desc(schema.auditLog.createdAt)).limit(30)
     : null;
+  // Fichiers générés téléchargés (ADR-110) : rapports PDF, documents RH, exports confidentiels.
+  const generated = audit ? await recentGeneratedDownloads(s.ctx, 30) : null;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Groupe" title="Structure et administration" description="Organisation → sociétés (et participations) → établissements. Toutes les données métier sont isolées par organisation." />
@@ -98,6 +101,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <tbody>{audit.map(({ a, who }) => <tr key={a.id}><td className="num whitespace-nowrap text-xs">{a.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{who ?? "—"}</td><td><code className="text-xs">{a.action}</code></td><td className="text-xs text-muted">{a.entityType}</td></tr>)}</tbody>
             </table>
           </div>
+        </Card>
+      )}
+      {generated && (
+        <Card className="mt-6" data-generated-downloads>
+          <CardTitle hint="Rapports PDF, documents RH et exports confidentiels ouverts ou téléchargés (empreinte SHA-256 du fichier remis). Les documents du coffre ont leur propre journal sur chaque document.">Fichiers générés téléchargés — 30 derniers</CardTitle>
+          {generated.length === 0 ? <EmptyState title="Aucun fichier généré téléchargé pour l'instant." /> : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}><thead><tr><th>Date</th><th>Personne</th><th>Type</th><th>Fichier</th><th>Mode</th></tr></thead>
+                <tbody>{generated.map(({ d, userName }) => <tr key={d.id}><td className="num whitespace-nowrap text-xs">{d.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{userName ?? "—"}</td><td className="text-xs">{GENERATED_SOURCE_LABEL[d.source as GeneratedSource] ?? d.source}</td><td className="text-xs"><span title={d.sha256 ? `SHA-256 ${d.sha256}` : undefined}>{d.fileName}</span></td><td className="text-xs text-muted">{d.disposition === "attachment" ? "téléchargé" : "ouvert"}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
     </>

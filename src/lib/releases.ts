@@ -17,13 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Rôles et accès sur mesure",
     highlights: [
       { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
       { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
       { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

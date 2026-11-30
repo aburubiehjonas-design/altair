@@ -401,11 +401,13 @@ export async function closingReportPdf(r: ClosingReport, organization: string, t
 }
 
 /** E-mail du rapport de fermeture (même forme que le rapport de gestion : 6 lignes par section au plus, lien, état du PDF). */
-export function closingMail(r: ClosingReport, link: string | null, sender: string, name = "Rapport de fermeture", pdf: "joint" | "trop_lourd" | "non" = "non") {
+export function closingMail(r: ClosingReport, link: string | null, sender: string, name = "Rapport de fermeture", pdf: "joint" | "trop_lourd" | "non" = "non", catchUp: { occurrence: string; sendTime: string } | null = null) {
   const lines = r.sections.flatMap((s) => [`\n${s.title}`, ...s.lines.slice(0, 6).map(mailLine)]);
+  // Envoi rattrapé (K-142) : même mention que le rapport de gestion.
+  const late = catchUp ? `Envoi rattrapé : ALTAIR était indisponible à l'heure prévue (${catchUp.occurrence.slice(8, 10)}/${catchUp.occurrence.slice(5, 7)} ${catchUp.sendTime}).\n\n` : "";
   return {
-    subject: `${name} : ${r.label}`,
-    text: `Bonjour,\n\nVoici le rapport de fermeture de ${r.establishment.name} (${r.label.replace(/^Fermeture du /, "")}). ${ESTIMATE_DISCLAIMER}\n${lines.join("\n")}\n\n${pdf === "joint" ? "Le rapport complet est joint en PDF. " : pdf === "trop_lourd" ? "Le PDF dépasse 5 Mo : il n'est pas joint, ouvrez-le dans ALTAIR. " : ""}Le rapport complet : ${link ?? "ALTAIR › Rapports › Rapport de fermeture"}\n\n${sender}\n— Envoyé avec ALTAIR.`,
+    subject: `${name} : ${r.label}${catchUp ? " (envoi rattrapé)" : ""}`,
+    text: `Bonjour,\n\n${late}Voici le rapport de fermeture de ${r.establishment.name} (${r.label.replace(/^Fermeture du /, "")}). ${ESTIMATE_DISCLAIMER}\n${lines.join("\n")}\n\n${pdf === "joint" ? "Le rapport complet est joint en PDF. " : pdf === "trop_lourd" ? "Le PDF dépasse 5 Mo : il n'est pas joint, ouvrez-le dans ALTAIR. " : ""}Le rapport complet : ${link ?? "ALTAIR › Rapports › Rapport de fermeture"}\n\n${sender}\n— Envoyé avec ALTAIR.`,
   };
 }
 

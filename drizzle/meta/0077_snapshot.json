@@ -1,5 +1,5 @@
 {
-  "id": "9be7c3d4-d758-4807-9f55-6ac808b92960",
+  "id": "cd49d518-a8e3-46da-b70c-83d8862dee33",
   "prevId": "5294ecbd-86f8-489a-9fb2-247475e2e6cf",
   "version": "7",
   "dialect": "postgresql",
@@ -9181,7 +9181,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -12008,20 +12008,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "permissions_added": {
-          "name": "permissions_added",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "permissions_removed": {
-          "name": "permissions_removed",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
         },
         "created_at": {
           "name": "created_at",
@@ -23981,10 +23967,7 @@
         "chef",
         "staff",
         "cuisine",
-        "viewer",
-        "rh",
-        "controller",
-        "purchasing"
+        "viewer"
       ]
     }
   },

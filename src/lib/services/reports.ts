@@ -17,7 +17,7 @@ import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { SALES_CHANNEL_LABEL, type SalesChannel } from "@/lib/imports/sales-csv-v2";
-import { addDaysIso, csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
+import { addDaysIso, csvAmount, csvDoc, dailyOccurrence, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
 import { closingMail, closingReport, closingReportPdf } from "./closing-report";
 import { treasury } from "./bank";
@@ -279,14 +279,28 @@ export function duePeriod(frequency: string, today: string): Period {
   return frequency === "weekly" ? lastWeek(today) : lastMonth(today);
 }
 
+/** Heure de Paris à partir de laquelle un envoi quotidien manqué peut être rattrapé (borne basse des heures d'envoi). */
+export const CATCH_UP_FROM = "05:00";
+/** Instant en heure de Paris, « AAAA-MM-JJ HH:MM » (comparable à une occurrence « jour heure »). */
+function parisStamp(d: Date): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
 /** PDF joint au plus : au-delà, l'e-mail garde le lien et le dit (contrainte email_attachments_size_ck). */
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
-function reportMail(r: ManagementReport, link: string | null, sender: string, name = DEFAULT_REPORT_NAME, pdf: "joint" | "trop_lourd" | "non" = "non") {
+/** Rattrapage d'un envoi quotidien manqué (K-142) : occurrence (jour et heure de Paris) qui n'a pas pu partir. */
+export type CatchUpInfo = { occurrence: string; sendTime: string } | null;
+/** Suffixe d'objet et ligne d'explication d'un envoi rattrapé (rapport de gestion et rapport de fermeture). */
+const catchUpSubject = (c: CatchUpInfo) => (c ? " (envoi rattrapé)" : "");
+const catchUpLine = (c: CatchUpInfo) => (c ? `Envoi rattrapé : ALTAIR était indisponible à l'heure prévue (${c.occurrence.slice(8, 10)}/${c.occurrence.slice(5, 7)} ${c.sendTime}).\n\n` : "");
+
+function reportMail(r: ManagementReport, link: string | null, sender: string, name = DEFAULT_REPORT_NAME, pdf: "joint" | "trop_lourd" | "non" = "non", catchUp: CatchUpInfo = null) {
   const lines = r.sections.flatMap((s) => [`\n${s.title}`, ...s.lines.slice(0, 6).map((l) => `- ${l.label} : ${l.value}${l.previous ? ` (avant : ${l.previous})` : ""}${l.lastYear ? ` (N-1 : ${l.lastYear})` : ""}`), ...(s.table && !s.lines.length ? s.table.rows.slice(0, 5).map((row) => `- ${row.join(" : ")}`) : [])]);
   return {
-    subject: `${name} : ${r.label}`,
-    text: `Bonjour,\n\nVoici l'essentiel de ${r.label} (${r.establishments.join(", ")}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle.\n${lines.join("\n")}\n\n${pdf === "joint" ? "Le rapport complet est joint en PDF. " : pdf === "trop_lourd" ? "Le PDF dépasse 5 Mo : il n'est pas joint, ouvrez-le dans ALTAIR. " : ""}Le rapport complet (PDF) et les exports pour Excel : ${link ?? "ALTAIR › Rapports"}\n\n${sender}\n— Envoyé avec ALTAIR.`,
+    subject: `${name} : ${r.label}${catchUpSubject(catchUp)}`,
+    text: `Bonjour,\n\n${catchUpLine(catchUp)}Voici l'essentiel de ${r.label} (${r.establishments.join(", ")}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle.\n${lines.join("\n")}\n\n${pdf === "joint" ? "Le rapport complet est joint en PDF. " : pdf === "trop_lourd" ? "Le PDF dépasse 5 Mo : il n'est pas joint, ouvrez-le dans ALTAIR. " : ""}Le rapport complet (PDF) et les exports pour Excel : ${link ?? "ALTAIR › Rapports"}\n\n${sender}\n— Envoyé avec ALTAIR.`,
   };
 }
 
@@ -297,6 +311,11 @@ function reportMail(r: ManagementReport, link: string | null, sender: string, na
  * `opts` (planificateur) : heure et jour de Paris ; un envoi ne part qu'à partir de son heure, et pour « daily » les jours cochés.
  * Sans `opts` : pas de contrôle d'heure ni de jour (compatibilité). Arrêt d'urgence des automatisations : rien n'est envoyé
  * ni réservé (l'envoi part après la reprise si la période est encore due).
+ * Rattrapage du quotidien (K-142, ADR-109, seulement avec `opts.hhmm`) : si l'occurrence la plus récente déjà passée est un
+ * jour antérieur (serveur arrêté à l'heure prévue), sa période (veille de l'occurrence) part une seule fois, à partir de 5 h,
+ * marquée « envoi rattrapé » ; jamais pour une occurrence antérieure à la création de l'envoi, ni si l'arrêt d'urgence a été
+ * levé après l'occurrence (un rapport retenu par l'arrêt n'est pas rattrapé). Hebdomadaire et mensuel : inchangés (déjà dus
+ * tant que la période n'est pas envoyée).
  */
 export async function runDueSchedules(today: string, appUrl: string | null, dbx: DB = defaultDb, opts?: { hhmm?: string; isoWeekday?: number; /** Tests : appelé juste avant la transaction de réservation (simule un arrêt d'urgence pendant la préparation). */ beforeClaim?: () => Promise<void> }): Promise<{ sent: number; skipped: number }> {
   let sent = 0, skipped = 0;
@@ -306,11 +325,36 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
     .where(eq(schema.reportSchedules.active, true));
   const orgs = new Set<string>();
   const paused = new Map<string, boolean>();
+  const resumedAt = new Map<string, string | null>();
   for (const { s, disabledAt, isDemo, orgName } of due) {
-    if (opts?.hhmm && s.sendTime > opts.hhmm) continue;
-    if (s.frequency === "daily" && opts?.isoWeekday && !(s.weekdays ?? []).includes(opts.isoWeekday)) continue;
-    const period = duePeriod(s.frequency, today);
+    let period: Period, catchUp: CatchUpInfo = null;
+    if (s.frequency === "daily" && opts?.hhmm) {
+      const occ = dailyOccurrence(today, opts.hhmm, s.sendTime, s.weekdays ?? []);
+      if (!occ) continue;
+      period = occ.period;
+      if (occ.catchUp) {
+        if (opts.hhmm < CATCH_UP_FROM) continue; // pas d'envoi rattrapé la nuit
+        catchUp = { occurrence: occ.occurrence, sendTime: s.sendTime };
+      }
+    } else {
+      if (opts?.hhmm && s.sendTime > opts.hhmm) continue;
+      if (s.frequency === "daily" && opts?.isoWeekday && !(s.weekdays ?? []).includes(opts.isoWeekday)) continue;
+      period = duePeriod(s.frequency, today);
+    }
     if (s.lastPeriodFrom && s.lastPeriodFrom >= period.from) continue;
+    if (catchUp) {
+      const at = `${catchUp.occurrence} ${catchUp.sendTime}`;
+      // Occurrence antérieure à la création de l'envoi : rien à rattraper.
+      if (parisStamp(s.createdAt) > at) continue;
+      // Arrêt d'urgence levé après l'occurrence : le rapport a été retenu par l'arrêt, il n'est pas rattrapé.
+      if (!resumedAt.has(s.organizationId)) {
+        const [r] = await dbx.select({ at: sql<Date | null>`max(${schema.auditLog.createdAt})` }).from(schema.auditLog)
+          .where(and(eq(schema.auditLog.organizationId, s.organizationId), eq(schema.auditLog.action, "automation.resume")));
+        resumedAt.set(s.organizationId, r?.at ? parisStamp(new Date(r.at)) : null);
+      }
+      const resumed = resumedAt.get(s.organizationId);
+      if (resumed && resumed >= at) { skipped++; continue; }
+    }
     // Lecture rapide (évite de construire un rapport inutile) ; une fois l'arrêt vu, il vaut pour tout le passage. Relu dans la réservation.
     if (!paused.get(s.organizationId)) {
       const [st] = await dbx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, s.organizationId));
@@ -333,13 +377,13 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
           const now = todayParis() === today ? new Date() : new Date(`${today}T12:00:00Z`);
           const c = await closingReport(ctx, s.establishmentId!, period.from, now, dbx);
           return { label: c.label, path: `/rapports/fermeture?${new URLSearchParams({ e: s.establishmentId!, jour: period.from })}`, pdf: () => closingReportPdf(c, orgName, s.name),
-            mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => closingMail(c, link, cfg.senderName, s.name, pdfState) };
+            mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => closingMail(c, link, cfg.senderName, s.name, pdfState, catchUp) };
         })()
         : await (async () => {
           const r = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
           const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}) });
           return { label: r.label, path: `/rapports?${q}`, pdf: () => reportPdf(r, orgName, s.name),
-            mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => reportMail(r, link, cfg.senderName, s.name, pdfState) };
+            mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => reportMail(r, link, cfg.senderName, s.name, pdfState, catchUp) };
         })();
       const pdf = s.attachPdf ? Buffer.from(await built.pdf()) : null;
       const pdfState = !pdf ? "non" as const : pdf.length > MAX_ATTACHMENT_BYTES ? "trop_lourd" as const : "joint" as const;
@@ -361,10 +405,10 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
           const people = await tx.select({ id: schema.users.id }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
             .where(and(eq(schema.memberships.organizationId, s.organizationId), isNull(schema.users.disabledAt),
               sql`(${schema.users.id} = ${s.createdBy} OR lower(${schema.users.email}) IN (${sql.join(s.recipients.map((x) => sql`${x}`), sql`, `)}))`));
-          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${built.label}`.slice(0, 200), body: `Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path })));
+          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${built.label}`.slice(0, 200), body: `${catchUp ? "Envoi rattrapé (ALTAIR était indisponible à l'heure prévue). " : ""}Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path })));
           notified = people.length;
         }
-        await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { kind: s.kind, period, recipients: s.recipients.length, attached: pdfState === "joint", notified } });
+        await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { kind: s.kind, period, recipients: s.recipients.length, attached: pdfState === "joint", notified, ...(catchUp ? { catchUp: true, occurrence: catchUp.occurrence } : {}) } });
         sent++; orgs.add(s.organizationId);
       });
     } catch (e) {

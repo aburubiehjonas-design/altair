@@ -8,7 +8,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, compatibleUnits, convertQuantity, exitUnitCost, type Period } from "@/lib/finance";
+import { D, Money, addDays, compatibleUnits, convertQuantity, exitUnitCost, type Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
@@ -21,6 +21,27 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const fmtQ = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
 const inScope = (ctx: AccessContext, id: string) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id);
+const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/** Date du dernier inventaire validé d'un établissement (null s'il n'y en a pas). */
+async function lastValidatedCountDate(ctx: AccessContext, establishmentId: string, dbx: Pick<DB, "select">): Promise<string | null> {
+  const [r] = await dbx.select({ last: sql<string | null>`max(${schema.inventories.countDate})::text` }).from(schema.inventories)
+    .where(and(eq(schema.inventories.organizationId, ctx.organizationId), eq(schema.inventories.establishmentId, establishmentId), eq(schema.inventories.status, "validated")));
+  return r?.last ?? null;
+}
+
+/**
+ * K-123 (v0.99) : un transfert ne peut pas être daté du jour ou d'avant le dernier inventaire validé de l'établissement
+ * de départ ou d'arrivée (il modifierait la consommation et l'écart théorique / réel déjà calculés). FIN-STOCK-008.
+ */
+async function assertAfterValidatedInventories(ctx: AccessContext, ests: { id: string; name: string }[], transferDate: string, dbx: Pick<DB, "select">) {
+  for (const est of ests) {
+    const last = await lastValidatedCountDate(ctx, est.id, dbx);
+    if (last && transferDate <= last) {
+      throw new StockTransferError(`Un inventaire de ${est.name} a déjà été validé le ${frDate(last)} : un transfert ne peut pas être daté de ce jour ou d'avant (il modifierait la consommation et l'écart déjà calculés). Datez-le au plus tôt le ${frDate(addDays(last, 1))}.`);
+    }
+  }
+}
 
 export const transferSchema = z.object({
   fromEstablishmentId: z.string().uuid("Établissement de départ obligatoire"),
@@ -45,6 +66,7 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
   const from = await requireEstablishment(ctx, data.fromEstablishmentId, dbx);
   const to = await requireEstablishment(ctx, data.toEstablishmentId, dbx);
   if (data.transferDate > today()) throw new StockTransferError("La date du transfert ne peut pas être dans le futur.");
+  await assertAfterValidatedInventories(ctx, [from, to], data.transferDate, dbx);
   const ids = [...new Set(data.lines.map((l) => l.itemId))];
   if (ids.length !== data.lines.length) throw new StockTransferError("Un produit apparaît deux fois.");
   const items = new Map((await dbx.select().from(schema.purchaseItems)
@@ -77,6 +99,8 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
     const number = `TR-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
     try {
       return await dbx.transaction(async (tx) => {
+        // Relecture dans la transaction : réduit la course avec une validation d'inventaire simultanée (K-172).
+        await assertAfterValidatedInventories(ctx, [from, to], data.transferDate, tx);
         const [row] = await tx.insert(schema.stockTransfers).values({
           organizationId: ctx.organizationId, fromEstablishmentId: from.id, toEstablishmentId: to.id, number, transferDate: data.transferDate,
           comment: data.comment, totalValue: total.toFixed(), createdBy: ctx.userId,

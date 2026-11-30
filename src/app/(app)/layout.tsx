@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { unreadTotal } from "@/lib/services/messaging";
 import { unreadNotificationCount } from "@/lib/services/feedback";
+import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { FeedbackHeaderButtons } from "@/components/feedback/header-buttons";
 import { PulsePrompt } from "@/components/feedback/pulse";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -20,12 +21,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const s = await requirePage();
   const limited = !hasPermission(s.ctx, "dashboard.view");
   const haccpOnly = limited && !hasPermission(s.ctx, "self.view");
-  const [unread, notes, seen] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId)]);
+  // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
+  const [unread, notes, seen, drafts] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId), limited ? 0 : countPendingDrafts(s.ctx)]);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-hidden />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
-        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
+        <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">

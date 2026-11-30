@@ -3,6 +3,8 @@ import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { ReportError, closingReport, closingReportPdf } from "@/lib/services/closing-report";
 import { getOrganization } from "@/lib/services/structure";
 import { closingQuery, spOf } from "../query";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 
 export async function GET(req: Request) {
   const s = await currentSession();
@@ -14,7 +16,10 @@ export async function GET(req: Request) {
     const r = await closingReport(s.ctx, q.establishmentId, q.day);
     const bytes = await closingReportPdf(r, (await getOrganization(s.ctx))?.name ?? "ALTAIR");
     const dl = new URL(req.url).searchParams.get("dl") === "1";
-    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${dl ? "attachment" : "inline"}; filename="altair-fermeture-${q.day}.pdf"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    const fileName = `altair-fermeture-${q.day}.pdf`;
+    // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier.
+    await logGeneratedDownload(s.ctx, { permission: "dashboard.view", source: "generated_report", fileName, disposition: dl ? "attachment" : "inline", bytes, ip: requestIp(req) });
+    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${dl ? "attachment" : "inline"}; filename="${fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
   } catch (e) {
     if (e instanceof ReportError) return new Response(e.message, { status: 404 });
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
