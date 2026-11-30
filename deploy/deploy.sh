@@ -86,7 +86,7 @@ for i in $(seq 1 30); do
     if [ "$MODE" = "shared" ] && ! ./check-coexistence.sh; then
       echo "Cohabitation non respectée : arrêt d'ALTAIR par précaution" >&2; $COMPOSE stop app; exit 1
     fi
-    echo "Déploiement réussi : $APP_IMAGE"; docker image prune -f >/dev/null; exit 0
+    echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; exit 0
   fi
   sleep 2
 done
