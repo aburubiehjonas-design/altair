@@ -1,5 +1,6 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
+import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
 import { runAllAutomations } from "@/lib/services/automations";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
@@ -81,6 +82,11 @@ export async function tick(now = new Date()) {
     if (sig.sent) console.info(`[planificateur] relances de signature : ${sig.sent}`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
+    // Notifications push restées en file (nouvel essai après une erreur du service de notification).
+    const pp = await deliverPendingPush(undefined, now);
+    if (pp.sent || pp.failed) console.info(`[planificateur] notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
+    const pd = await purgeOldDeliveries(now);
+    if (pd) console.info(`[planificateur] historique des notifications de plus de 180 jours effacé : ${pd}`);
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
     const pu = await purgeUnverifiedSignups(now);
     if (pu) console.info(`[planificateur] inscriptions non confirmées supprimées : ${pu}`);

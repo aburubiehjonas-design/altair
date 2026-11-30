@@ -2777,6 +2777,33 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await d.ctx.close();
 });
 
+await step("centre de notifications : préférence, essai, historique, modèles", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/notifications/preferences");
+  await g.page.waitForLoadState("networkidle");
+  const box = g.page.getByLabel("Planning : SMS");
+  assert.equal(await box.isChecked(), false);
+  await box.check();
+  await g.page.waitForLoadState("networkidle");
+  await g.page.locator("#phone").fill("06 12 34 56 78");
+  await g.page.locator("button:has-text('Enregistrer le numéro')").click();
+  await g.page.getByText("Numéro enregistré : +33612345678.").waitFor();
+  await g.page.locator("button:has-text(\"M'envoyer une notification d'essai\")").click();
+  await g.page.getByText(/Essai envoyé : cloche/).waitFor();
+  await g.page.reload();
+  assert.equal(await g.page.getByLabel("Planning : SMS").isChecked(), true);
+  await shot(g.page, "73-notifications-preferences");
+  await g.page.goto(BASE + "/notifications/historique");
+  await g.page.getByRole("cell", { name: "Notification d'essai" }).first().waitFor();
+  await g.page.goto(BASE + "/notifications");
+  await g.page.getByText("Notification d'essai").first().waitFor();
+  await g.page.goto(BASE + "/notifications/modeles");
+  await g.page.getByRole("heading", { name: "Modèles de notification" }).waitFor();
+  await shot(g.page, "74-notifications-modeles");
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

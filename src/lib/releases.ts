@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.130.0",
+    date: "2026-11-30",
+    title: "Toutes vos notifications au même endroit",
+    highlights: [
+      { text: "Choisissez, sujet par sujet, où ALTAIR vous prévient : dans ALTAIR, par e-mail, sur votre téléphone ou ordinateur (notification de l'application), ou par SMS.", href: "/notifications/preferences" },
+      { text: "Activez les notifications sur votre téléphone en un bouton : planning publié, absence acceptée, réservation en ligne, avis à traiter arrivent tout de suite.", href: "/notifications/preferences" },
+      { text: "L'historique des envois montre ce qui est parti, sur quel canal, et pourquoi quelque chose n'est pas parti.", href: "/notifications/historique" },
+      { text: "La direction peut personnaliser le texte des e-mails, notifications et SMS.", href: "/notifications/modeles" },
+    ],
+    fixes: ["Les SMS sont simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé."],
+  },
+  {
     version: "0.129.0",
     date: "2026-11-30",
     title: "Documents RH sans papier",

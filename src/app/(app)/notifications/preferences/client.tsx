@@ -1,0 +1,75 @@
+"use client";
+import { useEffect, useState, useTransition } from "react";
+import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
+
+/** Interrupteur d'un canal pour un sujet (enregistré tout de suite). */
+export function PrefToggle({ category, channel, enabled, label }: { category: string; channel: string; enabled: boolean; label: string }) {
+  const [on, setOn] = useState(enabled);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+      <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={on} disabled={pending} aria-label={label}
+        onChange={(e) => {
+          const next = e.currentTarget.checked;
+          setOn(next); setErr(null);
+          start(async () => { const r = await togglePreferenceAction(category, channel, next); if (r.status === "error") { setOn(!next); setErr(r.message); } });
+        }} />
+      <span className="sr-only">{label}</span>
+      {err && <span role="alert" className="text-xs text-danger">{err}</span>}
+    </label>
+  );
+}
+
+function b64ToBytes(b64: string) {
+  const s = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const b = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navigateur";
+  const o = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "appareil";
+  return `${b} sur ${o}`;
+}
+
+/** Activer les notifications push sur ce navigateur (service worker + abonnement Web Push). */
+export function PushActivate() {
+  const [state, setState] = useState<"checking" | "unsupported" | "denied" | "ready" | "on">("checking");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setState("unsupported"); return; }
+    if (Notification.permission === "denied") { setState("denied"); return; }
+    navigator.serviceWorker.getRegistration("/").then(async (reg) => setState(reg && (await reg.pushManager.getSubscription()) ? "on" : "ready")).catch(() => setState("ready"));
+  }, []);
+  const activate = () => start(async () => {
+    setMsg(null);
+    try {
+      const key = await pushPublicKeyAction();
+      if (!key) { setMsg("Notifications push indisponibles sur ce serveur (clé de chiffrement absente)."); return; }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "ready"); setMsg("Autorisation refusée par le navigateur."); return; }
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+      const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+      const r = await savePushAction({ endpoint: j.endpoint, keys: j.keys, label: deviceLabel() });
+      setMsg(r.message); if (r.status === "success") setState("on");
+    } catch (e) {
+      setMsg(`Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`);
+    }
+  });
+  if (state === "checking") return null;
+  return (
+    <div className="space-y-2 text-sm">
+      {state === "unsupported" && <p className="text-muted">Ce navigateur ne reçoit pas de notifications push. Sur iPhone, ajoutez d&apos;abord ALTAIR à l&apos;écran d&apos;accueil (Partager › Sur l&apos;écran d&apos;accueil), puis ouvrez-le depuis l&apos;icône.</p>}
+      {state === "denied" && <p className="text-muted">Les notifications sont bloquées pour ALTAIR dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.</p>}
+      {(state === "ready" || state === "on") && (
+        <button type="button" onClick={activate} disabled={pending} className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">
+          {pending ? "Activation…" : state === "on" ? "Réenregistrer cet appareil" : "Activer sur cet appareil"}
+        </button>
+      )}
+      {msg && <p role="status" className="text-xs text-muted">{msg}</p>}
+    </div>
+  );
+}
