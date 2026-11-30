@@ -277,10 +277,10 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [x] Clôture automatique des lots à date limite (v0.97) : perte « péremption » et inventaire validé
+- [x] Clôture automatique des lots à date limite (v0.98) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.98) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.99)
-- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-168)
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-171)
 - [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
@@ -319,6 +319,13 @@
 - [x] v0.94 : générateur d'affichages (modèles à valider)
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
+
+## Prévisions et simulateur (30/11/2026, livré en v0.97)
+- [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
+- [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
+- [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
+- [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
+- [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
