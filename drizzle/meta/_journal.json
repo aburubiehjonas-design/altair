@@ -547,6 +547,13 @@
       "when": 1796042166937,
       "tag": "0077_fidelite",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796042277109,
+      "tag": "0078_campagnes_sms",
+      "breakpoints": true
     }
   ]
 }

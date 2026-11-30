@@ -4,8 +4,9 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { MAX_PER_CAMPAIGN, RESULT_DAYS, personalize, segmentLabel } from "@/lib/marketing/rules";
-import { CampaignError, getCampaign } from "@/lib/services/marketing";
+import { MAX_PER_CAMPAIGN, RESULT_DAYS, personalize, segmentLabel, smsParts } from "@/lib/marketing/rules";
+import { FigureCard } from "@/components/finance/figure";
+import { CampaignError, campaignReturn, getCampaign } from "@/lib/services/marketing";
 import { activeMailConfig } from "@/lib/services/mail";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -24,6 +25,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const manage = hasPermission(s.ctx.role, "marketing.manage");
   const draft = c.status === "brouillon";
   const mail = manage ? await activeMailConfig(s.ctx.organizationId) : null;
+  const ret = await campaignReturn(s.ctx, c, todayParis());
   const hid = { id: c.id };
   return (
     <>
@@ -35,8 +37,20 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Aperçu (pour une cliente prénommée Camille)</h2>
           <p className="mb-3 font-medium" data-preview-subject>{personalize(c.subject, "Camille")}</p>
           <p className="whitespace-pre-line text-sm" data-preview>{c.preview}</p>
+          {c.smsText && (
+            <div className="mt-4 border-t border-border pt-3" data-sms>
+              <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">Version SMS ({[...c.smsText].length} caractères, {smsParts(personalize(c.smsText, "Camille"))} SMS)</h2>
+              <p className="whitespace-pre-line text-sm" data-sms-preview>{personalize(c.smsText, "Camille")}</p>
+              {manage && (
+                <p className="mt-2 text-sm"><span className="num font-semibold" data-sms-audience>{c.smsAudienceCount}</span> client(s) d&apos;accord SMS avec un numéro dans ce segment.{" "}
+                  {c.smsAudienceCount ? <a href={`/marketing/${c.id}/sms`} className="text-accent hover:underline">Exporter les numéros et messages (CSV)</a> : null}</p>
+              )}
+              <p className="mt-1 text-xs text-muted">ALTAIR n&apos;envoie aucun SMS : l&apos;export sert à votre outil d&apos;envoi. Il est tracé dans le journal.</p>
+            </div>
+          )}
         </Card>
         <div className="min-w-0 space-y-6">
+          {ret && <FigureCard figure={ret} />}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm">
               <h2 className="font-semibold">Résultats</h2>

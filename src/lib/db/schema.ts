@@ -2185,6 +2185,8 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
+  /** Version SMS facultative (v0.97) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
   sentAt: timestamp("sent_at", { withTimezone: true }),

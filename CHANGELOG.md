@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.98.0] — 30/11/2026 — Campagnes suggérées et version SMS
+### Ajouté
+- **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
+- **Version SMS** facultative (306 caractères au plus, nombre de SMS affiché) : **aucun envoi par ALTAIR** ; export CSV (`/marketing/[id]/sms`) des numéros des clients d'accord SMS du segment avec le message personnalisé, tracé `campaign.sms_export`.
+- **Chiffre estimé généré** par une campagne envoyée (droit finance) : couverts des réservations honorées des destinataires dans les 30 jours × panier moyen TTC par couvert de la fenêtre, Figure estimée de fiabilité faible ; « Donnée manquante » sans ventes.
+### Technique
+- Migration 0078 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-107, K-167.
+### Tests
+- `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
+
+
 ## [0.97.0] — 30/11/2026 — Analyse de la clientèle
 ### Ajouté
 - **`/clients/analyse`** (§13 « Historique des visites », §10 « Analyse ») sur 365 jours, un ou tous les établissements, en Figures (statut estimé, formule, sources) : clients venus, nouveaux clients, taux de retour (≥ 2 visites ÷ clients venus), visites par client, jours moyens entre deux visites, taux de non-venue.

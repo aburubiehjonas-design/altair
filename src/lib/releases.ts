@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Campagnes suggérées et version SMS",
+    highlights: [
+      { text: "Marketing propose chaque jour les campagnes utiles d'après vos clients : habitués à faire revenir, anniversaires, récompenses de fidélité, nouveaux clients. Un clic ouvre la campagne déjà rédigée, à relire.", href: "/marketing" },
+      { text: "Ajoutez une version SMS à une campagne : ALTAIR n'envoie pas de SMS, mais exporte les numéros des clients d'accord SMS avec le message personnalisé pour votre outil d'envoi." },
+      { text: "Une campagne envoyée affiche le chiffre estimé qu'elle a généré : couverts réservés par les destinataires dans les 30 jours × votre panier moyen (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
     version: "0.97.0",
     date: "2026-11-30",
     title: "Analyse de la clientèle",

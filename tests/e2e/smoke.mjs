@@ -1791,6 +1791,15 @@ await step("fidélité et analyse : programme lancé, membres comptés sur les r
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await p.goto(BASE + "/marketing/nouvelle");
   await p.locator('[data-segment-count="recompense"]').waitFor();
+  await p.locator("#m-sms").waitFor();
+  await p.goto(BASE + "/marketing");
+  const sugg = p.locator("[data-suggestion]").first();
+  if (await sugg.count()) {
+    await sugg.click();
+    await p.waitForURL(/\/marketing\/nouvelle\?modele=/);
+    assert.ok((await p.inputValue("#m-title")).length > 2, "modèle pré-rempli");
+    assert.ok((await p.inputValue("#m-sms")).includes("{prénom}"), "version SMS pré-remplie");
+  }
   await p.goto(BASE + "/clients/analyse");
   await p.locator('[data-figure="clients.active"] [data-value]').waitFor();
   await p.locator("[data-monthly] tbody tr").nth(11).waitFor();
