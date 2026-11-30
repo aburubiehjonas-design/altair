@@ -1277,7 +1277,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
   comment: text("comment"),
   /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
   recordedBy: uuid("recorded_by").references(() => users.id),
-  /** Sonde connectée à l'origine du relevé (v0.97) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  /** Sonde connectée à l'origine du relevé (v0.98) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
   sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
@@ -1292,7 +1292,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
 ]);
 
 /**
- * Sondes de température connectées (v0.97) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * Sondes de température connectées (v0.98) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
  * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
  * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
  */
@@ -1319,7 +1319,7 @@ export const temperatureSensors = pgTable("temperature_sensors", {
 ]);
 
 /**
- * Registre des actions correctives HACCP (v0.97) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * Registre des actions correctives HACCP (v0.98) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
  * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
  * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
  */
@@ -1387,7 +1387,7 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
-  /** Quantité reçue en unité de stock (v0.97, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  /** Quantité reçue en unité de stock (v0.98, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
   quantity: numeric("quantity", { precision: 19, scale: 4 }),
   stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
