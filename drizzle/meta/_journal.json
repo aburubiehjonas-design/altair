@@ -533,6 +533,20 @@
       "when": 1796039374124,
       "tag": "0075_affichages",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796040178521,
+      "tag": "0076_lien_controleur",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796042481961,
+      "tag": "0077_roles_acces",
+      "breakpoints": true
     }
   ]
 }

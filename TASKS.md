@@ -313,7 +313,12 @@
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
 - [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
 - [x] v0.94 : générateur d'affichages (modèles à valider)
-- [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
+- [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
+
+## Rôles, planning et équipe (30/11/2026, fil parallèle)
+- [x] v0.96 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
+- [ ] Planning : dépublier et e-mail au staff, suppression en masse, glisser-déposer, shifts prédéfinis, couleurs, séparation salle / cuisine, impression, heures pointées réelles pour les responsables
+- [ ] Salariés masqués ou supprimés, documents automatiques (planning PDF, relevé d'heures), SMS prêts à brancher
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

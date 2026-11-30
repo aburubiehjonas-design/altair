@@ -1,5 +1,33 @@
 # Journal des modifications
 
+## [0.96.0] — 30/11/2026 — Rôles et accès personnalisés
+### Ajouté
+- **Trois nouveaux rôles** : `rh` (« RH et planning » : équipe y compris données sensibles, planning, pointeuse, documents RH ; ni finances ni achats), `controller` (« Contrôleur de gestion » : ventes, achats, stocks, banque, budget et rapports en lecture, sans gérer l'équipe ni les achats) et `purchasing` (« Achats » : commandes, réceptions, fournisseurs, stocks et fiches techniques). Libellés revus : `manager` = « Responsable », `staff` = « Salarié ».
+- **Accès personnalisés par personne** (`/administration/membres/[id]`, propriétaire seulement) : chaque droit coché ou décoché, regroupé par module, avec l'écart au rôle signalé (« ajouté », « retiré »). Retour aux droits du rôle en un clic. Pastille « accès personnalisés +n −n » dans la liste des membres.
+- **Accès salarié** : trois types sur la fiche (espace salarié complet, HACCP seulement, RH et planning), avec un sélecteur pour changer le type.
+### Sécurité
+- Les droits effectifs (rôle + ajouts − retraits) sont relus à chaque requête et vérifiés côté serveur (`assertPermission`, `hasPermission(ctx, …)`) ; le propriétaire garde toujours tous les droits ; personne ne personnalise ses propres accès ni ceux d'un propriétaire.
+- Un responsable ne donne, ne change ni ne retire un accès salarié qui porte des droits qu'il n'a pas lui-même (ex. RH sans `team.sensitive`).
+- Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
+- Chaque changement d'accès est audité (`member.permissions`).
+### Technique
+- Migration 0077 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-106, K-165.
+### Tests
+- `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
+
+## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
+### Ajouté
+- **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.
+- **Page publique `/controle`** (sans compte, non indexée) : établissement, organisme, échéance du lien, pièces transmises, téléchargement du dossier ZIP (même contenu que le mode S.O.S.).
+### Sécurité
+- Jeton de 32 octets aléatoires, **seule son empreinte SHA-256 est conservée** ; il voyage dans le fragment de l'adresse (`#jeton=`) et le ZIP se demande en POST (jamais dans une URL ni un journal serveur). Réponse identique pour un lien faux, expiré ou révoqué ; limitation par adresse IP des jetons invalides.
+- Droits de l'auteur relus à chaque consultation : auteur retiré de l'organisation, de l'établissement ou privé des droits Conformité/Documents = lien inopérant. 10 liens actifs au plus par établissement.
+- Sommaire transmis **sans suivi interne** (manques, référentiel à valider) ; registre du personnel sans données sensibles. Création, révocation et chaque consultation auditées (`compliance.share_*`), téléchargements des documents confidentiels inscrits au journal.
+### Technique
+- Migration 0076 (`inspection_shares`). ADR-105, K-164 ; K-158 mis à jour.
+### Tests
+- `compliance-share.test.ts`, scénario e2e « lien contrôleur » (téléphone sans compte, ZIP, révocation).
+
 ## [0.94.0] — 30/11/2026 — Affichages à imprimer
 ### Ajouté
 - **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).

@@ -17,6 +17,26 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.96.0",
+    date: "2026-11-30",
+    title: "Rôles et accès sur mesure",
+    highlights: [
+      { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
+      { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
+      { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    ],
+  },
+  {
+    version: "0.95.0",
+    date: "2026-11-30",
+    title: "Lien temporaire pour le contrôleur",
+    highlights: [
+      { text: "Depuis le mode S.O.S. contrôle, créez un lien en lecture seule à donner au contrôleur : il voit les pièces de son organisme et télécharge le dossier, sans compte ALTAIR.", href: "/conformite/sos" },
+      { text: "Le lien dure 1 heure, 4 heures, 24 heures ou 3 jours, et vous pouvez le révoquer à tout moment. Chaque consultation est comptée et inscrite au journal." },
+      { text: "Le contrôleur ne voit pas votre suivi interne (pièces manquantes, référentiel à valider) et le registre du personnel lui est transmis sans données sensibles." },
+    ],
+  },
+  {
     version: "0.94.0",
     date: "2026-11-30",
     title: "Affichages à imprimer",
