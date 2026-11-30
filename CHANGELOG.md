@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.99.0] — 30/11/2026 — Référencement
+## [0.100.0] — 30/11/2026 — Référencement
 ### Ajouté
 - **Module Référencement** (`/referencement`, §10 « Référencement local et SEO ») : fiche par établissement (description, cuisines, gamme de prix, téléphone, e-mail, site, carte, réseaux, mots-clés) ; nom et adresse repris de l'établissement, **horaires déduits des services de réservation actifs**, lien de réservation en ligne ajouté s'il est actif.
 - **Balisage schema.org `Restaurant`** (JSON-LD) à coller sur le site, aussi inséré dans la page publique de réservation (non indexée) ; **aucune note d'avis** (auto-attribution interdite par Google).
@@ -8,33 +8,33 @@
 - **Score de visibilité** (Figure estimée) sur 16 critères pondérés, avec conseil et lien pour chacun (complétude, horaires, réservation en ligne, avis récents et taux de réponse issus de Réputation, annuaires).
 - **Annuaires** (Google, Apple Plans, Bing Places, Tripadvisor, TheFork, PagesJaunes, Facebook, Instagram) : vérification par l'équipe, empreinte nom/adresse/téléphone/site, passage automatique « À corriger » quand une information change.
 ### Technique
-- Migration 0079 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-108, K-168.
+- Migration 0079 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-109, K-169.
 ### Tests
 - `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
 
 
-## [0.98.0] — 30/11/2026 — Campagnes suggérées et version SMS
+## [0.99.0] — 30/11/2026 — Campagnes suggérées et version SMS
 ### Ajouté
 - **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
 - **Version SMS** facultative (306 caractères au plus, nombre de SMS affiché) : **aucun envoi par ALTAIR** ; export CSV (`/marketing/[id]/sms`) des numéros des clients d'accord SMS du segment avec le message personnalisé, tracé `campaign.sms_export`.
 - **Chiffre estimé généré** par une campagne envoyée (droit finance) : couverts des réservations honorées des destinataires dans les 30 jours × panier moyen TTC par couvert de la fenêtre, Figure estimée de fiabilité faible ; « Donnée manquante » sans ventes.
 ### Technique
-- Migration 0078 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-107, K-167.
+- Migration 0078 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-108, K-168.
 ### Tests
 - `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
 
 
-## [0.97.0] — 30/11/2026 — Analyse de la clientèle
+## [0.98.0] — 30/11/2026 — Analyse de la clientèle
 ### Ajouté
 - **`/clients/analyse`** (§13 « Historique des visites », §10 « Analyse ») sur 365 jours, un ou tous les établissements, en Figures (statut estimé, formule, sources) : clients venus, nouveaux clients, taux de retour (≥ 2 visites ÷ clients venus), visites par client, jours moyens entre deux visites, taux de non-venue.
 - **Croisement avec les ventes** (droit `finance.view` seulement) : part des couverts identifiés (couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées, plafonné à 100 %) et chiffre estimé des clients identifiés (couverts × panier moyen TTC par couvert du résultat estimé). Sans ventes ni couverts : « Donnée manquante ».
 - Tableau mensuel sur 12 mois (nouveaux, revenus, visites), **habitués à faire revenir** (≥ 3 visites, absents depuis plus de 90 jours, joignables ou non par e-mail) et **meilleurs clients**.
 ### Technique
-- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-166.
+- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-167.
 ### Tests
 - `customer-analytics.test.ts` (unitaires et intégration : Figures, périmètre, droits finance, isolement), scénario e2e étendu.
 
-## [0.96.0] — 30/11/2026 — Programme de fidélité
+## [0.97.0] — 30/11/2026 — Programme de fidélité
 ### Ajouté
 - **Programme de fidélité** (`/clients/fidelite`, §13 « Fidélisation ») par établissement : une récompense (libellé, jamais un montant) toutes les N visites (2 à 50), visites comptées **automatiquement** sur les réservations « arrivée » ou « terminée » depuis la date de départ (date passée = reprise de l'historique), jamais les non-venues, annulations ni réservations futures. Pause possible.
 - Tableau des membres (visites, progression, récompenses à offrir, remise en un geste) et totaux : membres, récompenses à offrir, à une visite, remises sur 30 jours.
@@ -44,9 +44,21 @@
 - Droits `customers.view` / `customers.manage`, périmètre d'établissement, filtrage par organisation ; remise sous verrou du programme (deux remises simultanées ne consomment pas la même récompense) ; audit `loyalty.program.*`, `loyalty.redeem`, `loyalty.adjust`.
 - RGPD : `fidelite.csv` dans l'export d'un client ; fiche anonymisée sortie du programme ; mouvements repris lors d'une fusion de fiches ; tables effacées avec l'établissement.
 ### Technique
-- Migration 0077 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-106, K-165.
+- Migration 0077 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-107, K-166.
 ### Tests
 - `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
+
+## [0.96.0] — 30/11/2026 — Conformité plus automatique
+### Ajouté
+- **Affiches reliées à la carte** : « Prix des consommations » (prix TTC par rubrique) et « Allergènes » (nouveau champ « allergènes par plat », contient / traces possibles, sous-recettes comprises) calculés depuis les fiches techniques vendues non archivées. Un plat sans allergène renseigné est signalé « à vérifier », jamais « sans allergène ».
+- **Champs automatiques** : un champ enregistré à l'identique de la valeur tirée d'ALTAIR n'est pas figé et suit les données (prix, licence, IDCC…) ; seule une saisie différente le fige. État et validation se calculent sur les valeurs à jour.
+- **Justificatif proposé** sur `/conformite` : document déjà rangé qui ressemble à l'obligation (mots communs, catégorie liée au domaine, non échu), présélectionné et signalé « proposé » ; l'obligation ne passe « vérifiée » qu'après confirmation du responsable.
+### Corrigé
+- PDF des affiches : les retours à la ligne des champs longs s'imprimaient « ? ».
+### Technique
+- Aucune migration. ADR-106, K-165 ; K-163 mis à jour.
+### Tests
+- `compliance-postings.test.ts` (carte, champ automatique), `postings-rules.test.ts` (rapprochement des justificatifs, textes de la carte), e2e affichages.
 
 ## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
 ### Ajouté

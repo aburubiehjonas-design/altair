@@ -75,7 +75,7 @@ export function campaignText(body: string, firstName: string | null, footer: { e
   return `${personalize(body, firstName).trim()}\n\n—\n${footer.establishment}\nVous recevez cet e-mail parce que vous avez accepté de recevoir nos nouvelles. Pour ne plus en recevoir : ${footer.unsubscribe}`;
 }
 
-/* ───────────── v0.97 : campagnes suggérées et version SMS ───────────── */
+/* ───────────── v0.99 : campagnes suggérées et version SMS ───────────── */
 
 /** Longueur maximale de la version SMS (deux SMS concaténés de 153 caractères). */
 export const MAX_SMS_LENGTH = 306;

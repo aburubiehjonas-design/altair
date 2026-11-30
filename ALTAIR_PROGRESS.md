@@ -3,7 +3,8 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 29/11/2026.
-- **Version en production** : **0.95.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Version en production** : **0.96.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.96** : conformité plus automatique (affiches prix et allergènes calculées depuis les fiches techniques, champs préremplis qui suivent les données, justificatif proposé pour chaque obligation ; ADR-106).
 - **Livré en v0.95** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
 - **Livré en v0.94** : générateur d'affichages salariés et clients (`/conformite/affichages` : 22 modèles à valider, champs préremplis depuis ALTAIR, PDF A4/A3 unitaire ou complet, photo de l'installation, validation par le responsable ; migration 0075, ADR-104).
 - **Livré en v0.93** : DUERP versionné (`/conformite/duerp` : unités de travail, risques cotés gravité × probabilité, actions de prévention, modèle restaurant sans cotation, versions publiées figées en PDF, dernière version dans le dossier S.O.S. de l'inspection du travail ; migration 0074, ADR-103).
@@ -45,11 +46,11 @@ Le registre compte 434 fonctionnalités. Répartition par priorité et par statu
 |---|---|---|---|---|---|---|---|---|
 | P0 Fondations | 18 | 1 | 1 | 13 | 1 | 0 | 0 | 34 |
 | P1 Rentabilité et données réelles | 39 | 0 | 10 | 41 | 14 | 0 | 23 | 127 |
-| P2 Administration et conformité | 33 | 0 | 3 | 47 | 5 | 16 | 37 | 141 |
+| P2 Administration et conformité | 34 | 0 | 3 | 47 | 5 | 16 | 36 | 141 |
 | P3 Automatisations | 11 | 0 | 10 | 19 | 6 | 2 | 24 | 72 |
 | P4 Marketing | 3 | 0 | 2 | 5 | 7 | 0 | 11 | 28 |
 | P5 Intelligence avancée | 1 | 0 | 1 | 10 | 4 | 2 | 14 | 32 |
-| **Total** | **105** | **1** | **27** | **135** | **37** | **20** | **109** | **434** |
+| **Total** | **106** | **1** | **27** | **135** | **37** | **20** | **108** | **434** |
 
 Manques principaux :
 
@@ -362,8 +363,8 @@ Manques principaux :
 | 15.9 ERP | Formations incendie, exercices d'évacuation | Non développée | Aucune table | — | Enregistrer avec échéance | S |
 | 15.9 ERP | Attestations d'accessibilité, mises en conformité | En développement | Dépôt générique ; interventions | — | Types au référentiel ERP | S |
 | 15.10 Affichages | Catalogue des affichages pour les salariés | En attente de validation réglementaire | v0.94 : 12 modèles (`postings.ts`), champs préremplis, PDF A4/A3, photo, validation ; `compliance-postings.test.ts` (K-162) | Validation juridique | Textes sourcés | M |
-| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie depuis le profil ; prix et allergènes saisis à la main (K-163) | Validation réglementaire | Liaison carte et allergènes | M |
-| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Non développée | `pdf.ts` en A4 seulement | Catalogues | A3, table des affiches installées, ZIP | M |
+| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie ; v0.96 : prix et allergènes calculés depuis les fiches techniques (K-165) | Validation réglementaire | Carte par établissement | S |
+| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Opérationnelle en production | v0.94 : `posting-pdf.ts` A4/A3, photo, validation, « Tout en A4 » ; v0.96 : champs automatiques | — | — | S |
 | 15.11 Environnement | Déchets, biodéchets, huiles usagées, bac à graisse, rejets, acoustique | En développement | Documents génériques ; `/haccp/huiles` concerne la qualité de l'huile | — | Catégorie « Environnement » et bordereaux | M |
 | 15.11 Environnement | Emballages, vaisselle réemployable, gaspillage (AGEC) | Non développée | Rien | Validation AGEC, profil | Indicateurs depuis achats et pertes | L |
 | 15.12 Juridique | Coffre juridique et assurances | Opérationnelle en production | `business-docs.ts` (v0.30), `business-docs.test.ts` (4 cas). Catégories génériques | — | Sous-types précis | S |
@@ -511,12 +512,12 @@ Manques principaux :
 | §10 Studio | Vidéos courtes | Non développée | Rien | Service vidéo payant | Étudier un service | XL |
 | §10 Studio | Médiathèque intelligente, représentation fidèle des produits | Non développée | Aucune table | — | Médiathèque et règle de retouche | L |
 | §10 Profils | Modification des profils (horaires, liens, photos, menus) | En attente d'accès API | Aucune écriture vers Google ou Meta | Google, Meta | Synchroniser les horaires | L |
-| §10 Profils | Référencement local et SEO | Développée | v0.99 : `/referencement`, fiche unique reprise des autres modules, balisage schema.org, fiche texte pour annuaires et assistants IA, score de visibilité (16 critères), annuaires à corriger automatiquement (`seo.ts`, `seo.test.ts`, migration 0079, K-168) ; Search Console non vérifiée | Google Business Profile, Search Console | Lecture des positions dès l'accès accordé | M |
+| §10 Profils | Référencement local et SEO | Développée | v0.100 : `/referencement`, fiche unique reprise des autres modules, balisage schema.org, fiche texte pour annuaires et assistants IA, score de visibilité (16 critères), annuaires à corriger automatiquement (`seo.ts`, `seo.test.ts`, migration 0079, K-169) ; Search Console non vérifiée | Google Business Profile, Search Console | Lecture des positions dès l'accès accordé | M |
 | §10 Analyse | Statistiques d'audience | En attente d'accès API | Aucune donnée lue | Google, Meta, TikTok, YouTube, GA | Tableau de bord en Figure | L |
-| §10 Analyse | Réservations générées et ROI marketing | Développée | Résultats des campagnes à 30 jours et, depuis v0.98, chiffre estimé généré (couverts honorés des destinataires × panier moyen, `campaignReturn`, `marketing-sms.test.ts`) ; campagnes suggérées pré-remplies ; version SMS exportable sans envoi (K-167) | Prestataire SMS | Coût des actions | M |
+| §10 Analyse | Réservations générées et ROI marketing | Développée | Résultats des campagnes à 30 jours et, depuis v0.99, chiffre estimé généré (couverts honorés des destinataires × panier moyen, `campaignReturn`, `marketing-sms.test.ts`) ; campagnes suggérées pré-remplies ; version SMS exportable sans envoi (K-168) | Prestataire SMS | Coût des actions | M |
 | §10 Analyse | Évolution de la note moyenne | En développement | 90 derniers jours contre les 90 précédents seulement | — | Courbe sur 12 mois | S |
-| §13 Réservations | Fidélisation | Développée | v0.96 : programme par établissement, une récompense toutes les N visites comptées automatiquement sur les réservations honorées, remise et ajustements tracés, carte sur la fiche client, segments « récompense à offrir » et « à une visite » (`loyalty.ts`, `loyalty.test.ts`, migration 0077, K-165) | Lien ticket de caisse ↔ client (Cashpad) | Compter les visites sans réservation depuis la caisse | M |
-| §13 Réservations | Analyse de la clientèle (historique, fidélisation, clients à risque) | Développée | v0.97 : `/clients/analyse`, Figures sur 365 jours (clients venus, nouveaux, taux de retour, fréquence, délai entre visites, non-venues), habitués à faire revenir, meilleurs clients, couverts identifiés et chiffre estimé croisés avec les ventes (`customer-analytics.ts`, `customer-analytics.test.ts`, K-166) | Lien ticket de caisse ↔ client (Cashpad) | Période réglable | M |
+| §13 Réservations | Fidélisation | Développée | v0.97 : programme par établissement, une récompense toutes les N visites comptées automatiquement sur les réservations honorées, remise et ajustements tracés, carte sur la fiche client, segments « récompense à offrir » et « à une visite » (`loyalty.ts`, `loyalty.test.ts`, migration 0077, K-166) | Lien ticket de caisse ↔ client (Cashpad) | Compter les visites sans réservation depuis la caisse | M |
+| §13 Réservations | Analyse de la clientèle (historique, fidélisation, clients à risque) | Développée | v0.98 : `/clients/analyse`, Figures sur 365 jours (clients venus, nouveaux, taux de retour, fréquence, délai entre visites, non-venues), habitués à faire revenir, meilleurs clients, couverts identifiés et chiffre estimé croisés avec les ventes (`customer-analytics.ts`, `customer-analytics.test.ts`, K-167) | Lien ticket de caisse ↔ client (Cashpad) | Période réglable | M |
 | §20 Inscription | Connexion des réseaux sociaux (étape 9) | En attente d'accès API | Modules not_started ; Meta et Google en attente | Meta, Google | Application Meta | XL |
 | §21 Tableau de bord | Publications programmées et recommandations IA | Non développée | Rien | Meta, clé Anthropic | Après Réseaux sociaux et IA | M |
 
