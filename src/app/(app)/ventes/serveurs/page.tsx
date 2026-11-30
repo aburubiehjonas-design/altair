@@ -71,7 +71,7 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
                           {canManage && (
                             <ActionForm action={setServerLinkAction} hidden={{ establishmentId: r.establishmentId, serverLabel: r.serverLabel }} submit="Enregistrer" pending="…" className="mt-1 flex items-center gap-1 space-y-0"
                               buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-accent">
-                              <Select name="employeeId" aria-label={`Salarié pour ${r.serverLabel}`} defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"} className="h-8 text-xs">
+                              <Select name="employeeId" aria-label={`Salarié pour ${r.serverLabel}`} defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"} className="h-8 min-w-48 text-xs">
                                 <option value="auto">Automatique{r.source === "auto" && r.employeeName ? ` (${r.employeeName})` : ""}</option>
                                 {d.employees.filter((e) => e.establishmentId === r.establishmentId).map((e) => (
                                   <option key={e.id} value={e.id}>{e.firstName} {e.lastName}{r.candidates.includes(e.id) ? " ★" : ""}</option>

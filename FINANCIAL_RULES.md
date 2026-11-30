@@ -129,6 +129,13 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Taux de remise d'un groupe = remises TTC ÷ (CA TTC + remises TTC) × 100.
 - Table : rotation = tickets de la table ÷ services occupés (jour × service) ; rotation moyenne = tickets avec table ÷ (table × jour × service) occupés.
 
+### FIN-SALES-010 — serveurs reliés aux salariés et CA par heure travaillée (v0.99, `src/lib/finance/server-productivity.ts`)
+- Clé d'un serveur : établissement + nom de caisse normalisé (casse, accents et espaces ignorés).
+- Association : celle enregistrée par la direction prime (y compris « pas un salarié ») ; sinon automatique quand **un seul** salarié de l'établissement correspond, au premier niveau non vide parmi : prénom + nom (dans les deux ordres), « Prénom N. », prénom seul. Plusieurs candidats : « à choisir », jamais deviné. Les associations automatiques ne sont pas stockées.
+- Heures : minutes retenues par jour pour ce salarié **dans le même établissement** sur la période (validées, sinon pointées, sinon planning publié ; même règle que FIN-PAYROLL-001).
+- CA HT par heure = CA HT du serveur × 60 ÷ minutes, arrondi au centime ; tickets par heure = tickets × 60 ÷ minutes, deux décimales. Statut « estimé ». Fiabilité haute si aucune minute ne vient du planning, moyenne si une partie, basse si toutes.
+- Sans association ou sans heures : « Donnée manquante » avec la raison, jamais 0. Classement par CA HT par heure ; les serveurs sans heures sont listés sans rang.
+
 ### FIN-COMPARE-002 — N-2
 - Même période deux ans avant (`sameYearsBack(p, 2)`), même règle que N-1 : un mois entier reste un mois entier, un 29 février devient le 28. « Donnée manquante » si les ventes N-2 ne sont pas importées.
 

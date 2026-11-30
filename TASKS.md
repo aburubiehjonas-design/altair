@@ -20,7 +20,8 @@
 - [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
 - [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
 - [x] Import automatique des exports de caisse par profil de colonnes mémorisé
-- [ ] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (K-173, §12 Challenges)
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.99, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-174)
 - [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
 
 ## Terminé (28/11/2026)
