@@ -5,7 +5,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AssistantError, ask, deleteConversation, removeAiKey, saveAiSettings } from "@/lib/services/assistant";
-import { AiActionError, discardAiAction, markActionDone, prepareNegotiation, validateNegotiation } from "@/lib/services/ai-actions";
+import { AiActionError, applyPriceChange, discardAiAction, markActionDone, prepareNegotiation, preparePriceChange, validateNegotiation } from "@/lib/services/ai-actions";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -77,4 +77,20 @@ export async function discardAiActionAction(_p: FormState, f: FormData): Promise
   try { await discardAiAction(s.ctx, str(f, "id"), { reason: str(f, "reason") }); } catch (e) { return fail(e); }
   revalidatePath("/intelligence/actions", "layout");
   return { status: "success", message: "Action écartée." };
+}
+
+export async function preparePriceChangeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("ai.use");
+  let id: string;
+  try { id = (await preparePriceChange(s.ctx, { matchKey: str(f, "key") }, todayParis())).id; } catch (e) { return fail(e); }
+  revalidatePath("/intelligence/actions");
+  redirect(`/intelligence/actions/${id}`);
+}
+
+export async function applyPriceChangeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("ai.use");
+  try { await applyPriceChange(s.ctx, str(f, "id"), { priceTtc: str(f, "price") }); } catch (e) { return fail(e); }
+  revalidatePath("/intelligence/actions", "layout");
+  revalidatePath("/menus", "layout");
+  return { status: "success", message: "Prix appliqué à la fiche technique. Pensez à le changer aussi dans la caisse." };
 }

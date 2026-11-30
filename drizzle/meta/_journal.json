@@ -554,6 +554,13 @@
       "when": 1796045532036,
       "tag": "0078_ia_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796045620648,
+      "tag": "0079_ia_prix_plat",
+      "breakpoints": true
     }
   ]
 }

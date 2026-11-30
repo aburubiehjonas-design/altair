@@ -3166,7 +3166,7 @@ export const duerpVersions = pgTable("duerp_versions", {
 export const aiActions = pgTable("ai_actions", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  /** negotiation_email */
+  /** negotiation_email, price_change (v0.101) */
   kind: text("kind").notNull(),
   /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
   sourceKey: text("source_key").notNull(),
@@ -3175,7 +3175,7 @@ export const aiActions = pgTable("ai_actions", {
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   sourceHref: text("source_href"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  /** pending, sent (mis en file d'envoi Gmail), applied (appliqué dans ALTAIR), done_manual (traité hors ALTAIR), discarded */
   status: text("status").notNull().default("pending"),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -3184,8 +3184,8 @@ export const aiActions = pgTable("ai_actions", {
 }, (t) => [
   index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
   uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
-  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
-  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email', 'price_change')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'applied', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);

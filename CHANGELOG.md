@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.101.0] — 30/11/2026 — Nouveau prix d'un plat proposé par ALTAIR
+### Ajouté
+- **« Préparer le nouveau prix »** sur une recommandation de carte « très vendu mais peu rentable » (cheval de labour, 90 derniers jours) : ALTAIR recalcule côté serveur le prix moyen HT qui rejoint la marge moyenne du groupe, le convertit en TTC avec la TVA de la fiche et l'arrondit aux 10 centimes supérieurs.
+- Dans **Actions à valider** : chiffres utilisés (vendus, prix moyen encaissé, coût matière, marge du groupe, prix actuel et proposé), prix modifiable, « Appliquer à la fiche », « Traité hors ALTAIR » ou « Écarter ». Rappel : la caisse n'est pas modifiée, le prix est à changer aussi dans Cashpad.
+### Sécurité
+- Préparer et appliquer demandent « ai.use », « recipes.manage » et « sales.view » (les marges révèlent le chiffre d'affaires) ; la liste des actions n'affiche que les types que le rôle peut voir. Seulement quand une vente correspond à une portion de fiche. Ancien et nouveau prix tracés à l'audit (`recipe.price_update`).
+### Technique
+- Migration 0079 (types et états de `ai_actions` : `price_change`, `applied`). ADR-112, K-176.
+### Tests
+- `ai-price-change.test.ts` (intégration : recommandation, calcul serveur, refus, droits, application, audit) et `intelligence-actions.test.ts` (arrondi, saisie du prix).
+
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.

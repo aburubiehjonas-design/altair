@@ -5,12 +5,16 @@
  * « purchases.manage » le relit, le corrige et le valide. La validation met l'e-mail dans la file Gmail de
  * l'organisation (ou le marque traité hors ALTAIR) ; rien n'est envoyé sans elle. Chaque étape est tracée à l'audit.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, toDecimal } from "@/lib/finance";
-import { discardActionSchema, negotiationEmail, validateActionSchema, type AiActionStatus, type NegotiationReason } from "@/lib/intelligence/actions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
+import { D, Money, toDecimal } from "@/lib/finance";
+import { addDays } from "@/lib/finance/recurrence";
+import { discardActionSchema, negotiationEmail, priceChangeSchema, proposedPriceTtc, validateActionSchema, type AiActionKind, type AiActionStatus, type NegotiationReason } from "@/lib/intelligence/actions";
+import { priceToGroupMargin } from "@/lib/intelligence/rules";
+import { menuEngineering } from "./menu-engineering";
+import { MENU_WINDOW_DAYS } from "./recommendations";
 import { organizationPriceRises } from "./price-rises";
 import { offerComparison } from "./supplier-offers";
 import { lastPrices } from "./stock";
@@ -83,33 +87,44 @@ export async function prepareNegotiation(ctx: AccessContext, input: z.input<type
 export type AiActionRow = typeof schema.aiActions.$inferSelect;
 export interface NegotiationPayload { to: string; supplierId: string; supplierName: string; itemId: string; reason: NegotiationReason; subject: string; text: string; figures: Record<string, string | null> }
 
+/** Droits de lecture et de décision par type d'action (les mêmes que les écrans concernés). */
+const KIND_ACCESS: Record<AiActionKind, { view: Permission[]; decide: Permission[] }> = {
+  negotiation_email: { view: ["purchases.view"], decide: ["purchases.manage"] },
+  price_change: { view: ["recipes.view", "sales.view"], decide: ["recipes.manage", "sales.view"] },
+};
+const visibleKinds = (ctx: AccessContext) => (Object.keys(KIND_ACCESS) as AiActionKind[]).filter((k) => KIND_ACCESS[k].view.every((p) => hasPermission(ctx.role, p)));
+export const canDecideKind = (ctx: AccessContext, kind: string) => kind in KIND_ACCESS && KIND_ACCESS[kind as AiActionKind].decide.every((p) => hasPermission(ctx.role, p));
+
 export async function listAiActions(ctx: AccessContext, opts: { status?: AiActionStatus | "all" } = {}, dbx: DB = defaultDb): Promise<AiActionRow[]> {
   assertPermission(ctx, "ai.use");
-  assertPermission(ctx, "purchases.view");
-  const where = opts.status && opts.status !== "all" ? and(eq(A.organizationId, ctx.organizationId), eq(A.status, opts.status)) : eq(A.organizationId, ctx.organizationId);
+  const kinds = visibleKinds(ctx);
+  if (!kinds.length) return [];
+  const base = and(eq(A.organizationId, ctx.organizationId), inArray(A.kind, kinds));
+  const where = opts.status && opts.status !== "all" ? and(base, eq(A.status, opts.status)) : base;
   return dbx.select().from(A).where(where).orderBy(desc(A.createdAt)).limit(100);
 }
 
 export async function getAiAction(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<AiActionRow> {
   assertPermission(ctx, "ai.use");
-  assertPermission(ctx, "purchases.view");
   if (!isUuid(id)) throw new AiActionError("Action introuvable.");
   const [row] = await dbx.select().from(A).where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
   if (!row) throw new AiActionError("Action introuvable.");
+  if (!visibleKinds(ctx).includes(row.kind as AiActionKind)) throw new PermissionDeniedError(KIND_ACCESS[row.kind as AiActionKind]?.view[0] ?? "ai.use");
   return row;
 }
 
-async function pending(ctx: AccessContext, id: string, dbx: DB) {
+async function pending(ctx: AccessContext, id: string, dbx: DB, kind?: AiActionKind) {
   assertPermission(ctx, "ai.use");
-  assertPermission(ctx, "purchases.manage");
   const row = await getAiAction(ctx, id, dbx);
+  if (kind && row.kind !== kind) throw new AiActionError("Action introuvable.");
+  for (const p of KIND_ACCESS[row.kind as AiActionKind].decide) assertPermission(ctx, p);
   if (row.status !== "pending") throw new AiActionError("Cette action a déjà été traitée.");
   return row;
 }
 
 /** Valide l'e-mail (texte éventuellement corrigé) et le met dans la file Gmail de l'organisation. */
 export async function validateNegotiation(ctx: AccessContext, id: string, input: z.input<typeof validateActionSchema>, dbx: DB = defaultDb) {
-  const row = await pending(ctx, id, dbx);
+  const row = await pending(ctx, id, dbx, "negotiation_email");
   const v = validateActionSchema.parse(input);
   await dbx.transaction(async (tx) => {
     const queued = await enqueueMail(tx, ctx.organizationId, { kind: "negociation_fournisseur", to: v.to, subject: v.subject, text: v.text });
@@ -136,5 +151,82 @@ export async function discardAiAction(ctx: AccessContext, id: string, input: z.i
   await dbx.transaction(async (tx) => {
     await tx.update(A).set({ status: "discarded", decidedBy: ctx.userId, decidedAt: new Date(), discardReason: v.reason }).where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId), eq(A.status, "pending")));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "ai.action_discard", entityType: "ai_action", entityId: id, after: { reason: v.reason } });
+  });
+}
+
+/* ───────── Nouveau prix de vente d'un plat (v0.101) ───────── */
+
+export interface PriceChangePayload {
+  recipeId: string; recipeName: string; matchLabel: string; vatRate: string;
+  currentPriceTtc: string | null; averagePriceHt: string; unitCost: string; groupMargin: string; targetPriceHt: string; proposedPriceTtc: string;
+  quantity: string; periodFrom: string; periodTo: string;
+}
+
+/**
+ * Prépare un nouveau prix pour un plat « cheval de labour » (très vendu, marge sous la moyenne de son groupe),
+ * recalculé côté serveur sur les 90 derniers jours (aucun chiffre repris du navigateur).
+ * Seulement quand la vente correspond à une portion de fiche (sinon le prix de la fiche n'est pas celui de la vente).
+ */
+export async function preparePriceChange(ctx: AccessContext, input: { matchKey: string }, today: string, dbx: DB = defaultDb): Promise<{ id: string; created: boolean }> {
+  assertPermission(ctx, "ai.use");
+  for (const p of KIND_ACCESS.price_change.decide) assertPermission(ctx, p);
+  assertPermission(ctx, "recipes.view");
+  const matchKey = String(input.matchKey ?? "").slice(0, 300);
+  if (!matchKey) throw new AiActionError("Plat inconnu.");
+  const sourceKey = `carte.prix.${matchKey}`;
+  const [existing] = await dbx.select({ id: A.id }).from(A).where(and(eq(A.organizationId, ctx.organizationId), eq(A.sourceKey, sourceKey), eq(A.status, "pending")));
+  if (existing) return { id: existing.id, created: false };
+
+  const M = schema.salesProductRecipes;
+  const [map] = await dbx.select().from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, matchKey)));
+  if (!map?.recipeId) throw new AiActionError("Ce produit vendu n'est relié à aucune fiche technique.");
+  if (!toDecimal(map.portionsPerSale ?? "1").eq(1)) throw new AiActionError("Une vente correspond à plusieurs portions de la fiche : changez le prix directement sur la fiche.");
+  const [recipe] = await dbx.select().from(schema.recipes).where(and(eq(schema.recipes.id, map.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
+  if (!recipe || recipe.archivedAt) throw new AiActionError("Fiche technique introuvable ou archivée.");
+
+  const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
+  const period = { from: addDays(today, -MENU_WINDOW_DAYS), to: addDays(today, -1) };
+  const me = await menuEngineering(ctx, ests, period, dbx);
+  const group = me.groups.find((g) => g.items.some((i) => i.key === matchKey));
+  const item = group?.items.find((i) => i.key === matchKey);
+  if (!group?.marginThreshold || !item || item.quadrant !== "plowhorse" || !item.unitCost) throw new AiActionError("Ce plat n'est plus signalé comme très vendu et peu rentable sur les 90 derniers jours.");
+  const p = priceToGroupMargin({ unitPriceHt: item.unitPrice, unitCost: item.unitCost, groupMargin: group.marginThreshold });
+  if (!p) throw new AiActionError("Le prix moyen actuel atteint déjà la marge moyenne du groupe.");
+  const ttc = proposedPriceTtc(p.priceHt.amount, recipe.vatRate);
+  const payload: PriceChangePayload = {
+    recipeId: recipe.id, recipeName: recipe.name, matchLabel: map.matchLabel, vatRate: recipe.vatRate, currentPriceTtc: recipe.sellingPriceTtc === null ? null : Money.of(recipe.sellingPriceTtc).toFixed(),
+    averagePriceHt: item.unitPrice.round().toFixed(), unitCost: item.unitCost.round().toFixed(), groupMargin: group.marginThreshold.round().toFixed(),
+    targetPriceHt: p.priceHt.toFixed(), proposedPriceTtc: ttc.toFixed(), quantity: item.quantity.toDecimalPlaces(0).toFixed(0), periodFrom: period.from, periodTo: period.to,
+  };
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(A).values({
+      organizationId: ctx.organizationId, kind: "price_change", sourceKey, payload: payload as unknown as Record<string, unknown>, createdBy: ctx.userId,
+      title: `Nouveau prix : ${recipe.name} (${ttc.toFixed().replace(".", ",")} € TTC proposé)`, sourceHref: `/menus/${recipe.id}`,
+    }).onConflictDoNothing().returning({ id: A.id });
+    if (!row) {
+      const [again] = await tx.select({ id: A.id }).from(A).where(and(eq(A.organizationId, ctx.organizationId), eq(A.sourceKey, sourceKey), eq(A.status, "pending")));
+      return { id: again!.id, created: false };
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "ai.action_prepare", entityType: "ai_action", entityId: row.id, after: { kind: "price_change", sourceKey, recipeId: recipe.id, proposedPriceTtc: payload.proposedPriceTtc } });
+    return { id: row.id, created: true };
+  });
+}
+
+/** Applique le prix (éventuellement corrigé) à la fiche technique. La caisse n'est jamais modifiée : à changer dans Cashpad. */
+export async function applyPriceChange(ctx: AccessContext, id: string, input: z.input<typeof priceChangeSchema>, dbx: DB = defaultDb) {
+  const row = await pending(ctx, id, dbx, "price_change");
+  const v = priceChangeSchema.parse(input);
+  const p = row.payload as unknown as PriceChangePayload;
+  const price = Money.of(v.priceTtc).toFixed();
+  await dbx.transaction(async (tx) => {
+    const R = schema.recipes;
+    const [before] = await tx.select({ price: R.sellingPriceTtc }).from(R).where(and(eq(R.id, p.recipeId), eq(R.organizationId, ctx.organizationId)));
+    if (!before) throw new AiActionError("Fiche technique introuvable.");
+    await tx.update(R).set({ sellingPriceTtc: price, updatedAt: new Date() }).where(and(eq(R.id, p.recipeId), eq(R.organizationId, ctx.organizationId)));
+    const done = await tx.update(A).set({ status: "applied", decidedBy: ctx.userId, decidedAt: new Date(), payload: { ...row.payload, appliedPriceTtc: price } })
+      .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId), eq(A.status, "pending"))).returning({ id: A.id });
+    if (!done.length) throw new AiActionError("Cette action a déjà été traitée.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.price_update", entityType: "recipe", entityId: p.recipeId, before: { sellingPriceTtc: before.price }, after: { sellingPriceTtc: price, aiActionId: id } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "ai.action_apply", entityType: "ai_action", entityId: id, after: { priceTtc: price, proposed: p.proposedPriceTtc } });
   });
 }

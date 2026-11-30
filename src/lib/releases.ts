@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Nouveau prix d'un plat proposé par ALTAIR",
+    highlights: [
+      { text: "Pour un plat très vendu mais peu rentable, cliquez sur « Préparer le nouveau prix » : ALTAIR propose un prix TTC qui rejoint la marge moyenne de vos plats, avec le calcul.", href: "/intelligence/recommandations" },
+      { text: "Ajustez le prix puis appliquez-le à la fiche technique en un clic. La caisse n'est pas modifiée : changez aussi le prix dans Cashpad.", href: "/intelligence/actions" },
+    ],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",

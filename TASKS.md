@@ -336,7 +336,8 @@
 ## Intelligence §16 (30/11/2026, fil parallèle)
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
 - [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
-- [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
+- [x] v0.101 : nouveau prix d'un plat proposé puis appliqué à la fiche
+- [ ] Autres actions de niveau 2 : bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Bloqué

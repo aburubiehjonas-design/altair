@@ -11,7 +11,8 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonCl
 import { hasPermission } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
-import { prepareNegotiationAction } from "../actions";
+import { prepareNegotiationAction, preparePriceChangeAction } from "../actions";
+import { canDecideKind } from "@/lib/services/ai-actions";
 
 export const metadata: Metadata = { title: "Recommandations" };
 
@@ -23,6 +24,7 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
   const scope = await loadScope(s.ctx, await searchParams);
   const r = await listRecommendations(s.ctx, scope.establishmentIds, todayParis());
   const canPrepare = hasPermission(s.ctx.role, "purchases.manage");
+  const canPrice = canDecideKind(s.ctx, "price_change");
   /** Recommandation d'achat → e-mail de négociation (hausse ou offre), d'après son identifiant « achats.<type>.<produit> ». */
   const negotiation = (id: string) => { const m = /^achats\.(hausse|offre)\.([0-9a-f-]{36})$/.exec(id); return m ? { reason: m[1]!, item: m[2]! } : null; };
   const urgent = r.items.filter((x) => x.severity !== "conseil").length;
@@ -85,6 +87,9 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
                       </details>
                       <div className="mt-1 flex flex-wrap items-center gap-3">
                         <Link href={x.href} className="inline-flex items-center text-xs text-accent hover:underline">Ouvrir l&apos;écran concerné<ChevronRight className="h-3 w-3" aria-hidden /></Link>
+                        {canPrice && x.proposal?.kind === "price_change" && (
+                          <ActionForm action={preparePriceChangeAction} hidden={{ key: x.proposal.matchKey }} submit="Préparer le nouveau prix" pending="Préparation…" className="space-y-1" buttonClass={buttonClass("secondary", "sm")} />
+                        )}
                         {canPrepare && negotiation(x.id) && (
                           <ActionForm action={prepareNegotiationAction} hidden={negotiation(x.id)!} submit="Préparer l'e-mail au fournisseur" pending="Préparation…" className="space-y-1" buttonClass={buttonClass("secondary", "sm")} />
                         )}

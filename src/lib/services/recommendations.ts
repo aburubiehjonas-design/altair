@@ -137,6 +137,7 @@ export async function listRecommendations(ctx: AccessContext, establishmentIds: 
               warnings: ["Une hausse de prix peut réduire les ventes : volume supposé constant."] }),
             hypotheses: ["Volumes des 90 derniers jours maintenus sur 12 mois.", "Coût matière au prix d'achat actuel."],
             confidence: "moyenne", sources: ["Menu engineering (ventes × fiches techniques)"], href: "/menus/engineering", establishment: null,
+            proposal: { kind: "price_change", matchKey: i.key },
           });
         } else if (i.quadrant === "dog") {
           items.push({
