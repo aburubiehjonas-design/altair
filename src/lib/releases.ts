@@ -19,24 +19,27 @@ export const RELEASES = [
   {
     version: "0.99.0",
     date: "2026-11-30",
-    title: "Bandeau de coût du planning et salaire calculé automatiquement",
+    title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
     highlights: [
       { text: "Au-dessus du planning, un bandeau donne pour chaque jour et pour la semaine : ventes budgétées, heures planifiées face aux heures max, heures supplémentaires, productivité (€ par heure), coût des shifts selon le contrat de chaque salarié (majorations et charges comprises) et coût en % des ventes. Il se recalcule à chaque modification.", href: "/planning" },
       { text: "Les ventes budgétées se remplissent toutes seules : CA prévu de la semaine réparti selon l'an dernier, sinon la prévision ALTAIR, sinon budget du mois, sinon ventes N-1. Vous pouvez corriger un jour si besoin." },
       { text: "Renseignez une fois votre productivité minimale (€ HT par heure) dans Finance › Masse salariale : ALTAIR en déduit les heures max de chaque jour.", href: "/finance/masse-salariale" },
       { text: "Dans un contrat, saisissez le taux horaire brut ou le salaire mensuel brut : l'autre se calcule aussitôt (35 h = 151,67 h ; 39 h et 42 h avec les heures majorées de la convention HCR).", href: "/equipe" },
-    ],
-  },
-  {
-    version: "0.98.0",
-    date: "2026-11-30",
-    title: "Suivi de la masse salariale : prévu, réel et ratio",
-    highlights: [
       { text: "La page Masse salariale compare le coût prévu par le planning au coût réel (heures validées ou pointées), charges patronales comprises, avec l'écart et une projection jusqu'à la fin de la période.", href: "/finance/masse-salariale" },
       { text: "Le ratio masse salariale / chiffre d'affaires est calculé jour par jour : les jours au-dessus de votre seuil sont signalés.", href: "/finance/masse-salariale?p=mois" },
       { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
       { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
       { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Recommandations ALTAIR",
+    highlights: [
+      { text: "Nouvel onglet Recommandations dans Intelligence : ALTAIR relit vos achats, ventes, fiches techniques et objectifs et vous propose quoi faire (négocier une hausse, changer de fournisseur, revoir le prix d'un plat, vérifier un jour de ventes anormal), avec le gain estimé et le calcul. Fonctionne sans clé d'IA.", href: "/intelligence/recommandations" },
+      { text: "Chaque recommandation indique ses hypothèses et son niveau de confiance : ce sont des estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans vous." },
+      { text: "Une fois la clé ajoutée, l'assistant saura aussi répondre sur votre objectif du mois, la rentabilité de chaque plat et les économies possibles.", href: "/intelligence" },
     ],
   },
   {
