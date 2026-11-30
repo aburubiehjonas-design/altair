@@ -1049,7 +1049,10 @@ await step("HACCP automatique : sonde de démonstration hors plage, action corre
   const card = p.locator("section", { hasText: "Mesure de la sonde « Sonde e2e »" });
   await card.getByLabel("Action menée").fill("Porte refermée, produits contrôlés à cœur (e2e)");
   await card.locator("button:has-text('Clore avec cette action')").click();
-  await card.getByText("Action corrective close et tracée.").waitFor();
+  // Close : elle quitte la liste « À traiter » et apparaît dans « Closes » avec l'action menée.
+  await card.waitFor({ state: "detached" });
+  await p.goto(p.url().replace(/#.*$/, "") + (p.url().includes("?") ? "&" : "?") + "vue=closes");
+  await p.getByText("Porte refermée, produits contrôlés à cœur (e2e)").first().waitFor();
   scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `actions correctives : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "47-haccp-actions-correctives-mobile");
