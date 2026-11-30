@@ -540,6 +540,13 @@
       "when": 1796040178521,
       "tag": "0076_lien_controleur",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796042854389,
+      "tag": "0077_qualite",
+      "breakpoints": true
     }
   ]
 }

@@ -2,8 +2,12 @@ import { currentSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HrDocumentError, generateHrDocument } from "@/lib/services/hr-documents";
 import type { HrDocKind } from "@/lib/team/documents";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 
 const KINDS: HrDocKind[] = ["contrat", "avenant", "attestation", "certificat", "avertissement", "fin_essai", "renouvellement_essai", "acompte"];
+/** Documents RH journalisés (ADR-110) : confidentiels ; attestation et certificat de travail exclus, comme pour les fichiers salariés. */
+const LOGGED: HrDocKind[] = ["contrat", "avenant", "avertissement", "fin_essai", "renouvellement_essai", "acompte"];
 const OPTION_KEYS = ["warningKind", "rank", "date", "detail", "endDate", "amount", "month", "vacationHours"] as const;
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +20,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const options = Object.fromEntries(OPTION_KEYS.map((k) => [k, url.searchParams.get(k) ?? undefined]));
     const { bytes, fileName } = await generateHrDocument(s.ctx, id, kind, url.searchParams.get("c"), undefined, options);
-    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${url.searchParams.get("dl") === "1" ? "attachment" : "inline"}; filename="${fileName}"`, "Cache-Control": "no-store" } });
+    const dl = url.searchParams.get("dl") === "1";
+    if (LOGGED.includes(kind)) await logGeneratedDownload(s.ctx, { permission: "team.manage", source: "generated_hr_document", entityId: id, fileName, disposition: dl ? "attachment" : "inline", bytes, ip: requestIp(req) });
+    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${dl ? "attachment" : "inline"}; filename="${fileName}"`, "Cache-Control": "no-store" } });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
     if (e instanceof HrDocumentError) return new Response(e.message, { status: 422, headers: { "Content-Type": "text/plain; charset=utf-8" } });

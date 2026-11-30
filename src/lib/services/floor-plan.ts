@@ -183,6 +183,29 @@ export async function setRoomArchived(ctx: AccessContext, id: string, archived: 
   });
 }
 
+/**
+ * Suppression définitive d'une salle (plan de salle) et de tous ses éléments.
+ * Refusée si une réservation, même passée, a utilisé l'une de ses tables : l'historique des réservations
+ * doit rester rattaché à sa table. Dans ce cas, la salle peut être archivée.
+ */
+export async function deleteRoom(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "floor.manage");
+  const room = await loadRoom(ctx, id, dbx);
+  return dbx.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM floor_rooms WHERE id = ${room.id} FOR UPDATE`);
+    const items = await tx.select({ id: schema.floorItems.id }).from(schema.floorItems).where(and(eq(schema.floorItems.roomId, room.id), eq(schema.floorItems.organizationId, ctx.organizationId)));
+    const itemIds = items.map((i) => i.id);
+    if (itemIds.length) {
+      const used = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.reservationTables).where(inArray(schema.reservationTables.tableId, itemIds));
+      if ((used[0]?.n ?? 0) > 0) throw new FloorError("Des réservations ont déjà utilisé les tables de cette salle : elle ne peut pas être supprimée, pour garder leur historique. Archivez-la à la place.");
+      await tx.delete(schema.floorItems).where(and(eq(schema.floorItems.roomId, room.id), eq(schema.floorItems.organizationId, ctx.organizationId)));
+    }
+    await tx.delete(schema.floorRooms).where(and(eq(schema.floorRooms.id, room.id), eq(schema.floorRooms.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "floor_room.delete", entityType: "floor_room", entityId: room.id, before: { name: room.name, establishmentId: room.establishmentId, items: itemIds.length } });
+    return { items: itemIds.length };
+  });
+}
+
 /** Ordre des salles (onglets) : la liste complète des identifiants, dans l'ordre voulu. */
 export async function reorderRooms(ctx: AccessContext, establishmentId: string, ids: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "floor.manage");

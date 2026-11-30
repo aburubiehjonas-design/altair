@@ -30,9 +30,11 @@ const LIMITED_ONLY = ["/moi/equipe", "/haccp", "/taches", "/maintenance/panne"];
 
 /**
  * `limited` : compte « Employé », seul l'espace personnel est proposé ; `haccpOnly` : compte « Cuisine ». `unread` : messages non lus.
+ * `drafts` : brouillons d'automatisation à valider (K-144) ; s'il y en a, l'entrée « Automatisations » mène à `/automatisations/brouillons`
+ * (page ouverte à toute personne pouvant valider un brouillon) et porte une pastille.
  * `platformAdmin` : lien vers la console de la plateforme (le droit est revérifié côté serveur sur la page) ; `testOrganization` : pastille « Société de test ».
  */
-export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
+export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col">
       <Link href="/" className="flex h-16 items-center px-5"><AltairWordmark /></Link>
@@ -81,16 +83,18 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
               {MODULES.filter((m) => m.group === g).map((m) => {
                 const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href);
                 const started = isModuleStarted(m);
+                const draftBadge = m.slug === "automatisations" && drafts > 0;
                 return (
                   <li key={m.slug}>
                     <Link
-                      href={m.href}
+                      href={draftBadge ? "/automatisations/brouillons" : m.href}
                       aria-current={active ? "page" : undefined}
                       className={`group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${active ? "bg-accent-soft text-fg" : started ? "text-fg/85 hover:bg-surface-2" : "text-muted hover:bg-surface-2 hover:text-fg/80"}`}
                     >
                       <span className={active ? "text-accent" : ""}><Icon name={m.icon} /></span>
                       <span className="flex-1 truncate">{m.label}</span>
                       {!started && <span className="text-[9px] font-medium text-muted/60" title={`Prévu en phase ${m.phase}`}>P{m.phase}</span>}
+                      {draftBadge && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-semibold text-white" aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
                     </Link>
                   </li>
                 );
