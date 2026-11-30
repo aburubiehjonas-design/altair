@@ -323,8 +323,46 @@ export const integrationConnections = pgTable("integration_connections", {
   publicConfig: jsonb("public_config").notNull().default({}),
   /** Identifiant saisi par le porteur (ex. mot de passe d'application Gmail), chiffré AES-256-GCM (secret-box). Jamais renvoyé à l'écran. */
   secretEnc: text("secret_enc"),
+  /** Synchronisation automatique (planificateur interne) : désactivée par défaut, activée par la personne. */
+  autoSync: boolean("auto_sync").notNull().default(false),
+  /** Intervalle entre deux lectures automatiques, en heures (1 à 168). */
+  syncIntervalHours: integer("sync_interval_hours").notNull().default(24),
+  /** Prochaine lecture automatique prévue (null = aucune). Repoussée après une erreur (reprise progressive). */
+  nextSyncAt: timestamp("next_sync_at", { withTimezone: true }),
+  /** Échecs consécutifs de la lecture automatique (remis à 0 au premier succès). */
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("integration_conn_uq").on(t.organizationId, t.provider, t.establishmentId)]);
+}, (t) => [
+  uniqueIndex("integration_conn_uq").on(t.organizationId, t.provider, t.establishmentId),
+  check("integration_conn_interval_ck", sql`${t.syncIntervalHours} BETWEEN 1 AND 168`),
+  check("integration_conn_failures_ck", sql`${t.consecutiveFailures} >= 0`),
+]);
+
+/**
+ * Historique des synchronisations d'un connecteur (ALTAIR Connect) : une ligne par lecture, manuelle ou automatique.
+ * Ne contient que des compteurs et des messages d'erreur, jamais de donnée lue chez l'éditeur. Effacé à la déconnexion.
+ */
+export const integrationSyncRuns = pgTable("integration_sync_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  /** manual = lancée par une personne ; auto = planificateur interne. */
+  trigger: text("trigger").notNull(),
+  /** success = tout lu ; partial = une partie lue ; error = rien lu. */
+  outcome: text("outcome").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }).notNull(),
+  /** Nombre d'éléments lus par catégorie (ex. { supplier_invoice: 12 }). */
+  counts: jsonb("counts").notNull().default({}),
+  /** Erreurs par catégorie, en français (ex. { transaction: "Droit manquant" }). */
+  errors: jsonb("errors").notNull().default({}),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [
+  index("integration_sync_runs_idx").on(t.organizationId, t.provider, t.establishmentId, t.startedAt),
+  check("integration_sync_runs_trigger_ck", sql`${t.trigger} IN ('manual', 'auto')`),
+  check("integration_sync_runs_outcome_ck", sql`${t.outcome} IN ('success', 'partial', 'error')`),
+]);
 
 /** Journal d'audit append-only (aucune mise à jour/suppression applicative). */
 export const auditLog = pgTable("audit_log", {
@@ -2190,7 +2228,7 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
-  /** Version SMS facultative (v0.103) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  /** Version SMS facultative (v0.104) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
   smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
@@ -3164,7 +3202,7 @@ export const duerpVersions = pgTable("duerp_versions", {
 ]);
 
 /**
- * Programme de fidélité d'un établissement (v0.101) : une récompense toutes les N visites honorées
+ * Programme de fidélité d'un établissement (v0.102) : une récompense toutes les N visites honorées
  * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
  * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
  */
@@ -3208,7 +3246,7 @@ export const loyaltyEvents = pgTable("loyalty_events", {
 ]);
 
 /**
- * Référencement (v0.104) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * Référencement (v0.105) : fiche publique d'un établissement, source unique des informations à reprendre partout
  * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
  */
 export const seoProfiles = pgTable("seo_profiles", {
@@ -3286,7 +3324,7 @@ export const aiActions = pgTable("ai_actions", {
 ]);
 
 /**
- * Menus prédéfinis (v0.105) : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin…)
+ * Menus prédéfinis (v0.106) : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin…)
  * avec leurs dates. Lignes par personne (prix TTC et taux de TVA), reprises telles quelles dans un devis.
  */
 export const setMenus = pgTable("set_menus", {

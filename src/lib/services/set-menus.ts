@@ -1,5 +1,5 @@
 /**
- * Menus prédéfinis (v0.105) : formules de la carte, menus de groupe et d'événement datés, proposés automatiquement
+ * Menus prédéfinis (v0.106) : formules de la carte, menus de groupe et d'événement datés, proposés automatiquement
  * aux demandes de groupe et repris ligne à ligne dans le devis ; coût matière estimé depuis les fiches techniques liées.
  */
 import { and, asc, eq, inArray } from "drizzle-orm";

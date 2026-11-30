@@ -1,5 +1,5 @@
 /**
- * Menus prédéfinis (v0.105) : catégories, occasions, disponibilité par date et correspondance automatique
+ * Menus prédéfinis (v0.106) : catégories, occasions, disponibilité par date et correspondance automatique
  * avec une demande de groupe (date, convives, budget). Montants en décimal exact (Money), jamais en flottant.
  */
 import { Money } from "@/lib/finance";

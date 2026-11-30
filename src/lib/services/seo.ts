@@ -1,5 +1,5 @@
 /**
- * Référencement (v0.104) : fiche unique par établissement, reprise automatiquement des données d'ALTAIR
+ * Référencement (v0.105) : fiche unique par établissement, reprise automatiquement des données d'ALTAIR
  * (établissement, services de réservation, réservation en ligne, avis), balisage schema.org, fiche texte pour les annuaires
  * et les assistants IA, contrôle de visibilité et suivi des annuaires (signalés « à corriger » quand une information change).
  * Aucune API d'annuaire ni de moteur n'est reliée : rien n'est publié, aucun classement n'est inventé.

@@ -327,12 +327,12 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Marketing et fidélité (30/11/2026, fil parallèle)
-- [x] v0.101 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
-- [x] v0.102 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
-- [x] v0.103 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
-- [x] v0.104 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
-- [x] v0.105 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
-- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-180)
+- [x] v0.102 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.103 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.104 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.105 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.106 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
+- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-183)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
@@ -349,3 +349,11 @@
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.101, 30/11/2026, centre des connexions)
+- [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
+- [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
+- [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
+- [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)

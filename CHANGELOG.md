@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.105.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
+## [0.106.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
 ### Ajouté
 - **Menus prédéfinis** (`/commercial/menus`, aussi accessibles depuis Menus › « Mes menus et événements ») en trois catégories : **Mes menus** (formules de la carte), **Menus de groupe**, **Menus d'événement** (Noël, Nouvel An, Saint-Valentin, Pâques, fêtes des mères et des pères, Beaujolais, autre). Lignes TTC par personne (menu, forfait boissons, accord vins, TVA par ligne), convives minimum et maximum, composition visible des clients, dates de début et de fin (obligatoires pour un menu d'événement, **proposées automatiquement** pour les occasions à date fixe), état calculé à la date : toute l'année, à venir, en cours, terminé, désactivé.
 - **Coût matière estimé** par menu depuis les fiches techniques liées (une portion par personne) et food cost rapporté au HT des lignes repas, pour qui voit les fiches ; « Donnée manquante » si une fiche n'a pas de coût.
@@ -8,11 +8,11 @@
 - **Devis pré-rempli** : `/devis/nouveau?lead=…&menu=…` reprend les lignes du menu, quantité = personnes de la demande ; « Créer le devis » reprend le menu retenu.
 - **Formulaire public de demande de groupe** : les menus de groupe et d'événement en cours ou à venir y sont présentés ; le client peut en choisir un (contrôlé : actif, servi à la date demandée, dans la fourchette de convives). La demande arrive avec le menu retenu et la relance « Envoyer le devis du menu choisi ».
 ### Technique
-- Migration 0080 (`set_menus`, `leads.set_menu_id`). Règles pures `src/lib/set-menus/rules.ts` (montants en `Money`), service `set-menus.ts` (droits `quotes.view` / `quotes.manage`, audit `set_menu.*` et `lead.set_menu`). ADR-115, K-180.
+- Migration 0080 (`set_menus`, `leads.set_menu_id`). Règles pures `src/lib/set-menus/rules.ts` (montants en `Money`), service `set-menus.ts` (droits `quotes.view` / `quotes.manage`, audit `set_menu.*` et `lead.set_menu`). ADR-116, K-183.
 ### Tests
 - `set-menu-rules.test.ts` (unitaires : dates d'occasion, disponibilité, correspondance, lignes de devis), `set-menus.test.ts` (intégration : droits, validation, isolement, coût matière, menus proposés, menu retenu, formulaire public), scénario e2e « menus prédéfinis ».
 
-## [0.104.0] — 30/11/2026 — Référencement
+## [0.105.0] — 30/11/2026 — Référencement
 ### Ajouté
 - **Module Référencement** (`/referencement`, §10 « Référencement local et SEO ») : fiche par établissement (description, cuisines, gamme de prix, téléphone, e-mail, site, carte, réseaux, mots-clés) ; nom et adresse repris de l'établissement, **horaires déduits des services de réservation actifs**, lien de réservation en ligne ajouté s'il est actif.
 - **Balisage schema.org `Restaurant`** (JSON-LD) à coller sur le site, aussi inséré dans la page publique de réservation (non indexée) ; **aucune note d'avis** (auto-attribution interdite par Google).
@@ -20,33 +20,33 @@
 - **Score de visibilité** (Figure estimée) sur 16 critères pondérés, avec conseil et lien pour chacun (complétude, horaires, réservation en ligne, avis récents et taux de réponse issus de Réputation, annuaires).
 - **Annuaires** (Google, Apple Plans, Bing Places, Tripadvisor, TheFork, PagesJaunes, Facebook, Instagram) : vérification par l'équipe, empreinte nom/adresse/téléphone/site, passage automatique « À corriger » quand une information change.
 ### Technique
-- Migration 0079 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-114, K-179.
+- Migration 0080 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-115, K-182.
 ### Tests
 - `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
 
 
-## [0.103.0] — 30/11/2026 — Campagnes suggérées et version SMS
+## [0.104.0] — 30/11/2026 — Campagnes suggérées et version SMS
 ### Ajouté
 - **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
 - **Version SMS** facultative (306 caractères au plus, nombre de SMS affiché) : **aucun envoi par ALTAIR** ; export CSV (`/marketing/[id]/sms`) des numéros des clients d'accord SMS du segment avec le message personnalisé, tracé `campaign.sms_export`.
 - **Chiffre estimé généré** par une campagne envoyée (droit finance) : couverts des réservations honorées des destinataires dans les 30 jours × panier moyen TTC par couvert de la fenêtre, Figure estimée de fiabilité faible ; « Donnée manquante » sans ventes.
 ### Technique
-- Migration 0079 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-113, K-178.
+- Migration 0080 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-114, K-181.
 ### Tests
 - `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
 
 
-## [0.102.0] — 30/11/2026 — Analyse de la clientèle
+## [0.103.0] — 30/11/2026 — Analyse de la clientèle
 ### Ajouté
 - **`/clients/analyse`** (§13 « Historique des visites », §10 « Analyse ») sur 365 jours, un ou tous les établissements, en Figures (statut estimé, formule, sources) : clients venus, nouveaux clients, taux de retour (≥ 2 visites ÷ clients venus), visites par client, jours moyens entre deux visites, taux de non-venue.
 - **Croisement avec les ventes** (droit `finance.view` seulement) : part des couverts identifiés (couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées, plafonné à 100 %) et chiffre estimé des clients identifiés (couverts × panier moyen TTC par couvert du résultat estimé). Sans ventes ni couverts : « Donnée manquante ».
 - Tableau mensuel sur 12 mois (nouveaux, revenus, visites), **habitués à faire revenir** (≥ 3 visites, absents depuis plus de 90 jours, joignables ou non par e-mail) et **meilleurs clients**.
 ### Technique
-- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-177.
+- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-180.
 ### Tests
 - `customer-analytics.test.ts` (unitaires et intégration : Figures, périmètre, droits finance, isolement), scénario e2e étendu.
 
-## [0.101.0] — 30/11/2026 — Programme de fidélité
+## [0.102.0] — 30/11/2026 — Programme de fidélité
 ### Ajouté
 - **Programme de fidélité** (`/clients/fidelite`, §13 « Fidélisation ») par établissement : une récompense (libellé, jamais un montant) toutes les N visites (2 à 50), visites comptées **automatiquement** sur les réservations « arrivée » ou « terminée » depuis la date de départ (date passée = reprise de l'historique), jamais les non-venues, annulations ni réservations futures. Pause possible.
 - Tableau des membres (visites, progression, récompenses à offrir, remise en un geste) et totaux : membres, récompenses à offrir, à une visite, remises sur 30 jours.
@@ -56,10 +56,23 @@
 - Droits `customers.view` / `customers.manage`, périmètre d'établissement, filtrage par organisation ; remise sous verrou du programme (deux remises simultanées ne consomment pas la même récompense) ; audit `loyalty.program.*`, `loyalty.redeem`, `loyalty.adjust`.
 - RGPD : `fidelite.csv` dans l'export d'un client ; fiche anonymisée sortie du programme ; mouvements repris lors d'une fusion de fiches ; tables effacées avec l'établissement.
 ### Technique
-- Migration 0079 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-112, K-176.
+- Migration 0080 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-113, K-179.
 ### Tests
 - `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
 
+
+## [0.101.0] — 30/11/2026 — Centre des connexions
+### Ajouté
+- **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
+- **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
+- **Synchronisation manuelle** depuis la fiche et **synchronisation automatique** réglable (1 h à 1 semaine) par le planificateur interne, avec **reprise automatique** après une erreur (15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle) puis suspension après 6 échecs consécutifs ; une lecture manuelle réussie ou une réactivation relance.
+- **Déconnexion avec effacement complet** depuis le centre : accès, données lues et historique des synchronisations de l'établissement effacés dans une seule transaction ; rien n'est supprimé chez l'éditeur. Gmail et la clé d'IA se déconnectent aussi depuis leur fiche.
+- **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
+- Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
+### Technique
+- Migration 0079 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-112, K-176 à K-178.
+### Tests
+- `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
