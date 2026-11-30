@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.102.0] — 30/11/2026 — Compteurs de congés payés et repos compensateur
+## [0.103.0] — 30/11/2026 — Compteurs de congés payés et repos compensateur
 ### Ajouté
 - **Compteurs de congés payés** (`/equipe/conges`) : par salarié, Acquis / Pris / Solde N-1 et N, solde total, CP posés à venir et solde prévisionnel, repos compensateur ; filtres établissement, contrats en cours / terminés / tous, recherche ; soldes négatifs en rouge avec alerte ; export CSV (journal des fichiers générés).
 - **Détail** (`/equipe/conges/[id]`) : périodes d'acquisition mois par mois (jours retenus, jours réduits), arrondi légal, report, congés et absences comptés, semaines créditées en repos, reprises et corrections (secours, motif obligatoire, audit).
@@ -8,9 +8,31 @@
 - **Repos compensateur** : réglage « heures supplémentaires converties en repos » ; chaque semaine terminée crédite les heures au-delà de 35 h majorées (+10/+20/+50 %, HCR) d'après les shifts validés ou la pointeuse ; un jour « Repos compensateur » décompte 1/5 des heures hebdomadaires du contrat.
 - Solde CP ou RC affiché sur chaque demande d'absence en attente ; carte « Mon solde de congés » dans l'espace salarié (`myLeaveBalance`).
 ### Technique
-- Migration 0080 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-114, K-179 et K-180.
+- Migration 0081 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-115, K-184 et K-185.
 ### Tests
 - `tests/unit/leave.test.ts` (règles d'acquisition, imputation, négatif, maladie, sans solde, plafond, RC) et `tests/integration/leave.test.ts` (droits, cloisonnement, filtres, réglages, reprises auditées, RC sur heures validées, demande acceptée, solde du salarié). Scénario e2e « compteurs de congés ».
+
+## [0.102.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
+### Ajouté — serveurs reliés aux salariés
+- **Serveurs et productivité** (`/ventes/serveurs`, FIN-SALES-010) : chaque nom de serveur de la caisse est relié à une fiche salarié de l'établissement, automatiquement si un seul salarié correspond (prénom + nom, « Prénom N. », ou prénom unique), sinon choisi une fois par la direction et mémorisé pour tous les imports suivants ; « pas un salarié » possible. Classement par CA HT par heure travaillée, avec CA HT, tickets, ticket moyen, heures et tickets par heure. Heures lues dans le module Équipe (validées, sinon pointées, sinon planning publié), sans saisie.
+- Lien depuis le tableau « Par serveur » de `/ventes/analyse`.
+### Sécurité — serveurs
+- Lecture : droits `sales.view` et `team.view` ; association : `team.manage`, auditée (`sales.server_link`, `sales.server_unlink`). Les noms de caisse associés figurent dans l'export RGPD du salarié (`noms_de_caisse.csv`). Organisation et établissement contrôlés ; un salarié d'un autre établissement est refusé.
+### Technique — serveurs
+- `src/lib/finance/server-productivity.ts`, `src/lib/services/server-productivity.ts`. Migration 0080 (`sales_server_links`). ADR-114, K-183 ; K-182 résolu.
+### Tests — serveurs
+- Unitaires et intégration `server-productivity`, étape e2e « serveurs reliés ».
+### Ajouté
+- **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
+- **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
+- **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
+- Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
+### Technique
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0080 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-113, K-179 à K-182.
+### Tests
+- `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+
+
 
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
