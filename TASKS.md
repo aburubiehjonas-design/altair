@@ -327,8 +327,8 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## HACCP automatique (30/11/2026, fil parallèle)
-- [x] v0.101 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
-- [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-178)
+- [x] v0.102 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
+- [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-181)
 - [ ] DLC des produits entamés et des préparations maison (étiquette d'ouverture → lot)
 - [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
@@ -347,3 +347,11 @@
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.101, 30/11/2026, centre des connexions)
+- [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
+- [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
+- [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
+- [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)

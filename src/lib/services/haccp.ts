@@ -93,7 +93,7 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
 
 /* ──────────────── Relevés de température ──────────────── */
 
-/** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.101). */
+/** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.102). */
 const readingAuthor = sql<string>`coalesce(${schema.users.displayName}, 'Sonde « ' || ${schema.temperatureSensors.name} || ' »')`;
 
 export const readingsSchema = z.object({
@@ -225,7 +225,7 @@ export const receptionSchema = z.object({
     temperature: optTemp,
     dlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
     lotNumber: optText(60),
-    /** Quantité reçue en unité de stock (facultative) : avec un produit et une DLC, crée le lot à date limite du stock (v0.101). */
+    /** Quantité reçue en unité de stock (facultative) : avec un produit et une DLC, crée le lot à date limite du stock (v0.102). */
     quantity: z.string().optional().nullable().transform((v) => (v ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".") || null)
       .refine((v) => v === null || (/^\d{1,13}(\.\d{1,4})?$/.test(v) && Number(v) > 0), "Quantité invalide (ex. 2,5)"),
     packagingOk: z.boolean().default(true),

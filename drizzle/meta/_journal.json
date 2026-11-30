@@ -558,8 +558,15 @@
     {
       "idx": 79,
       "version": "7",
-      "when": 1796046324259,
-      "tag": "0079_haccp_automatique",
+      "when": 1796046432124,
+      "tag": "0079_centre_connexions",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796048192636,
+      "tag": "0080_haccp_automatique",
       "breakpoints": true
     }
   ]

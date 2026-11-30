@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.101.0",
+    version: "0.102.0",
     date: "2026-11-30",
     title: "HACCP automatique",
     highlights: [
@@ -26,6 +26,17 @@ export const RELEASES = [
       { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
       { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
       { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Centre des connexions",
+    highlights: [
+      { text: "Chaque service a maintenant sa fiche dans ALTAIR Connect : état de santé, dernière et prochaine synchronisation, erreurs, données récupérées, données manquantes et historique des synchronisations.", href: "/connect" },
+      { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
+      { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
+      { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
     ],
   },
   {

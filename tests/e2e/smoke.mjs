@@ -1481,6 +1481,36 @@ await step("Pennylane en lecture seule : connexion par jeton (simulé), comparai
   await p.getByText("Déconnecté", { exact: true }).waitFor();
 });
 
+await step("centre des connexions : santé, historique, synchronisation automatique, déconnexion avec effacement", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/connect/cashpad");
+  await p.getByText("Connexion directe non disponible").waitFor();
+  await p.goto(BASE + "/banque/pennylane");
+  await p.fill("#pl-token", "jeton_e2e_centre_connexions_0123456789");
+  await p.getByRole("button", { name: "Connecter Pennylane" }).click();
+  await p.getByText(/Connecté à Société de démonstration/).waitFor();
+  await p.goto(BASE + "/connect");
+  await p.locator("[data-connect-summary]").waitFor();
+  assert.equal(await p.locator('[data-connector="pennylane"]').getAttribute("data-health"), "healthy");
+  await p.locator('[data-connector="pennylane"] [data-connector-link]').click();
+  await p.waitForURL(BASE + "/connect/pennylane");
+  const row = p.locator('li[data-health="healthy"]');
+  await row.waitFor();
+  await p.locator("[data-sync-history]").getByText("Partielle").first().waitFor();
+  await p.locator("[data-missing]").getByText(/Transactions bancaires non lues/).first().waitFor();
+  await row.locator('select[name="enabled"]').selectOption("1");
+  await row.locator('select[name="intervalHours"]').selectOption("6");
+  await row.getByRole("button", { name: "Enregistrer" }).click();
+  await p.getByText("Synchronisation automatique activée (toutes les 6 h).").waitFor();
+  await row.getByRole("button", { name: "Synchroniser maintenant" }).click();
+  await p.getByText(/Synchronisation terminée/).waitFor();
+  await shot(p, "35b-connect-pennylane");
+  p.once("dialog", (d) => d.accept());
+  await row.getByRole("button", { name: "Déconnecter et effacer les données lues" }).click();
+  await p.getByText(/Pennylane déconnecté\. Accès effacé, \d+ donnée\(s\) lue\(s\) effacée\(s\), \d+ ligne\(s\) d'historique effacée\(s\)/).waitFor();
+  assert.equal(await p.locator('li[data-health="healthy"]').count(), 0);
+});
+
 await step("devis sur téléphone : création en TTC, envoi, accord en ligne du client, acompte reçu", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();

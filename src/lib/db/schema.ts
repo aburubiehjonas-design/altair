@@ -323,8 +323,46 @@ export const integrationConnections = pgTable("integration_connections", {
   publicConfig: jsonb("public_config").notNull().default({}),
   /** Identifiant saisi par le porteur (ex. mot de passe d'application Gmail), chiffré AES-256-GCM (secret-box). Jamais renvoyé à l'écran. */
   secretEnc: text("secret_enc"),
+  /** Synchronisation automatique (planificateur interne) : désactivée par défaut, activée par la personne. */
+  autoSync: boolean("auto_sync").notNull().default(false),
+  /** Intervalle entre deux lectures automatiques, en heures (1 à 168). */
+  syncIntervalHours: integer("sync_interval_hours").notNull().default(24),
+  /** Prochaine lecture automatique prévue (null = aucune). Repoussée après une erreur (reprise progressive). */
+  nextSyncAt: timestamp("next_sync_at", { withTimezone: true }),
+  /** Échecs consécutifs de la lecture automatique (remis à 0 au premier succès). */
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("integration_conn_uq").on(t.organizationId, t.provider, t.establishmentId)]);
+}, (t) => [
+  uniqueIndex("integration_conn_uq").on(t.organizationId, t.provider, t.establishmentId),
+  check("integration_conn_interval_ck", sql`${t.syncIntervalHours} BETWEEN 1 AND 168`),
+  check("integration_conn_failures_ck", sql`${t.consecutiveFailures} >= 0`),
+]);
+
+/**
+ * Historique des synchronisations d'un connecteur (ALTAIR Connect) : une ligne par lecture, manuelle ou automatique.
+ * Ne contient que des compteurs et des messages d'erreur, jamais de donnée lue chez l'éditeur. Effacé à la déconnexion.
+ */
+export const integrationSyncRuns = pgTable("integration_sync_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  /** manual = lancée par une personne ; auto = planificateur interne. */
+  trigger: text("trigger").notNull(),
+  /** success = tout lu ; partial = une partie lue ; error = rien lu. */
+  outcome: text("outcome").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }).notNull(),
+  /** Nombre d'éléments lus par catégorie (ex. { supplier_invoice: 12 }). */
+  counts: jsonb("counts").notNull().default({}),
+  /** Erreurs par catégorie, en français (ex. { transaction: "Droit manquant" }). */
+  errors: jsonb("errors").notNull().default({}),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [
+  index("integration_sync_runs_idx").on(t.organizationId, t.provider, t.establishmentId, t.startedAt),
+  check("integration_sync_runs_trigger_ck", sql`${t.trigger} IN ('manual', 'auto')`),
+  check("integration_sync_runs_outcome_ck", sql`${t.outcome} IN ('success', 'partial', 'error')`),
+]);
 
 /** Journal d'audit append-only (aucune mise à jour/suppression applicative). */
 export const auditLog = pgTable("audit_log", {
@@ -1277,7 +1315,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
   comment: text("comment"),
   /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
   recordedBy: uuid("recorded_by").references(() => users.id),
-  /** Sonde connectée à l'origine du relevé (v0.101) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  /** Sonde connectée à l'origine du relevé (v0.102) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
   sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
@@ -1292,7 +1330,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
 ]);
 
 /**
- * Sondes de température connectées (v0.101) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * Sondes de température connectées (v0.102) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
  * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
  * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
  */
@@ -1319,7 +1357,7 @@ export const temperatureSensors = pgTable("temperature_sensors", {
 ]);
 
 /**
- * Registre des actions correctives HACCP (v0.101) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * Registre des actions correctives HACCP (v0.102) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
  * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
  * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
  */
@@ -1387,7 +1425,7 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
-  /** Quantité reçue en unité de stock (v0.101, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  /** Quantité reçue en unité de stock (v0.102, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
   quantity: numeric("quantity", { precision: 19, scale: 4 }),
   stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
@@ -2165,7 +2203,7 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  // Fichiers générés à la demande (v0.101, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
+  // Fichiers générés à la demande (v0.102, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
   check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
@@ -3224,7 +3262,7 @@ export const duerpVersions = pgTable("duerp_versions", {
 ]);
 
 /**
- * Actions préparées par ALTAIR Intelligence (v0.101, niveau 2 « préparation avec validation humaine », §16).
+ * Actions préparées par ALTAIR Intelligence (v0.102, niveau 2 « préparation avec validation humaine », §16).
  * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
  */
 export const aiActions = pgTable("ai_actions", {

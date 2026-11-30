@@ -7,6 +7,7 @@ import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
+import { runAutoSyncs } from "@/lib/services/connect";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -55,6 +56,9 @@ export async function tick(now = new Date()) {
     // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
     const mr = await runMessageReminders(now, parisHour(now));
     if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
+    // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
+    const sy = await runAutoSyncs(now);
+    if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
