@@ -4,6 +4,8 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { weekPerformance } from "@/lib/services/planning";
+import { planningCostStrip } from "@/lib/services/planning-strip";
+import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate, span, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -26,7 +28,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   const vue = sp.vue === "jour" ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
-  const perf = await weekPerformance(s.ctx, est.id, monday);
+  const [perf, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
   const w = perf.week;
   const canManage = hasPermission(s.ctx.role, "team.manage");
   const base = `/planning?e=${est.id}`;
@@ -94,6 +96,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
+      <CostStrip strip={strip} establishmentId={est.id} canManage={canManage} />
       <Card className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">

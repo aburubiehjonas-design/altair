@@ -17,6 +17,7 @@ export * from "./double-count";
 export * from "./sales-metrics";
 export * from "./payroll-cost";
 export * from "./payroll-tracking";
+export * from "./shift-cost";
 export * from "./service-periods";
 export * from "./theoretical-stock";
 export * from "./recipe-versions";

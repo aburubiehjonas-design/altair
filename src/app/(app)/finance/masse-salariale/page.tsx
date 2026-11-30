@@ -83,13 +83,14 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
             {versions.length === 0 ? <p className="text-sm text-muted">Aucune version enregistrée.</p> : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>À partir du</th><th className="text-right">Charges patronales</th><th className="text-right">Seuil d&apos;alerte</th><th>Origine du taux</th><th>Saisi par</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+                  <thead><tr><th>À partir du</th><th className="text-right">Charges patronales</th><th className="text-right">Seuil d&apos;alerte</th><th className="text-right">Productivité min.</th><th>Origine du taux</th><th>Saisi par</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
                   <tbody>
                     {versions.map((v) => (
                       <tr key={v.id} data-version={v.effectiveFrom}>
                         <td>{frDate(v.effectiveFrom)}</td>
                         <td className="num text-right">{v.employerChargePct !== null ? pct(v.employerChargePct) : <span className="text-muted">Version précédente</span>}</td>
                         <td className="num text-right">{v.laborAlertPct ? pct(v.laborAlertPct) : <span className="text-muted">Version précédente, sinon objectif du budget</span>}</td>
+                        <td className="num text-right">{v.minProductivityHt ? `${v.minProductivityHt.replace(".", ",")} €/h` : <span className="text-muted">Version précédente</span>}</td>
                         <td className="text-xs">{v.sourceNote ?? "—"}</td>
                         <td className="text-xs text-muted">{v.author}</td>
                         {canEdit && (
@@ -111,10 +112,11 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
             <Card className="mt-6" data-section="payroll-form">
               <CardTitle hint="Taux fourni par votre expert-comptable ou votre cabinet de paie. ALTAIR ne propose aucun taux par défaut. La même date d'effet remplace la version existante.">Nouvelle version</CardTitle>
               <ActionForm action={savePayrollParametersAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-4">
                   <div><Label htmlFor="ms-from" required>À partir du</Label><Input id="ms-from" name="effectiveFrom" type="date" required defaultValue={monthStart} /></div>
                   <div><Label htmlFor="ms-coef">Charges patronales (% du brut)</Label><Input id="ms-coef" name="employerChargePct" inputMode="decimal" placeholder="vide : version précédente" /></div>
                   <div><Label htmlFor="ms-seuil">Seuil d&apos;alerte (% du CA HT)</Label><Input id="ms-seuil" name="laborAlertPct" inputMode="decimal" placeholder="vide : version précédente, sinon budget" /></div>
+                  <div><Label htmlFor="ms-prod">Productivité minimale (€ HT / heure)</Label><Input id="ms-prod" name="minProductivityHt" inputMode="decimal" placeholder="ex. 60 ; vide : version précédente" /></div>
                 </div>
                 <div><Label htmlFor="ms-note">Origine du taux</Label><Input id="ms-note" name="sourceNote" maxLength={300} placeholder="ex. taux transmis par le cabinet le 12/11/2026" /></div>
                 <p className="text-[11px] text-muted">Le coefficient est affiché partout avec la mention « à valider par l&apos;expert-comptable ». Un champ laissé vide reprend la valeur de la version précédente (même date d&apos;effet : la valeur déjà saisie est gardée ; pour l&apos;effacer, supprimez la version). Sans seuil ni objectif labor cost au budget du mois, aucune alerte n&apos;est émise.</p>

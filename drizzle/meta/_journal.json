@@ -540,6 +540,13 @@
       "when": 1796040178521,
       "tag": "0076_lien_controleur",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796043118118,
+      "tag": "0077_bandeau_planning",
+      "breakpoints": true
     }
   ]
 }

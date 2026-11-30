@@ -2831,12 +2831,30 @@ export const payrollParameters = pgTable("payroll_parameters", {
   laborAlertPct: numeric("labor_alert_pct", { precision: 5, scale: 2 }),
   /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
   sourceNote: text("source_note"),
+  /** Productivité minimale visée (CA HT par heure planifiée, v0.97) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
+  minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("payroll_parameters_est_from_uq").on(t.establishmentId, t.effectiveFrom),
   index("payroll_parameters_org_idx").on(t.organizationId),
   check("payroll_parameters_pct_ck", sql`(${t.employerChargePct} IS NULL OR ${t.employerChargePct} BETWEEN 0 AND 100) AND (${t.laborAlertPct} IS NULL OR ${t.laborAlertPct} BETWEEN 0 AND 100)`),
+  check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
+]);
+
+/** Ventes budgétées HT d'un jour (bandeau du planning, v0.97) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
+export const planningDayBudgets = pgTable("planning_day_budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  salesHt: money("sales_ht").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("planning_day_budgets_uq").on(t.establishmentId, t.date),
+  index("planning_day_budgets_org_idx").on(t.organizationId, t.date),
+  check("planning_day_budgets_ck", sql`${t.salesHt} >= 0`),
 ]);
 
 /* ───────────── Achats rentables (v0.85, FIN-PURCH-004 à 007, FIN-STOCK-008, ADR-090 et 091) ───────────── */

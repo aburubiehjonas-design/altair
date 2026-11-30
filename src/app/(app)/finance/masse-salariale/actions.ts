@@ -20,7 +20,7 @@ function fail(e: unknown): FormState {
 export async function savePayrollParametersAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("budget.manage");
   try {
-    await savePayrollParameters(s.ctx, { establishmentId: str(f, "establishmentId"), effectiveFrom: str(f, "effectiveFrom"), employerChargePct: str(f, "employerChargePct"), laborAlertPct: str(f, "laborAlertPct"), sourceNote: str(f, "sourceNote") });
+    await savePayrollParameters(s.ctx, { establishmentId: str(f, "establishmentId"), effectiveFrom: str(f, "effectiveFrom"), employerChargePct: str(f, "employerChargePct"), laborAlertPct: str(f, "laborAlertPct"), sourceNote: str(f, "sourceNote"), minProductivityHt: str(f, "minProductivityHt") });
     revalidatePath("/", "layout");
     return { status: "success", message: "Paramètres enregistrés." };
   } catch (e) { return fail(e); }
