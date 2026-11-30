@@ -16,6 +16,14 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
+## Terminé (30/11/2026, v0.102 « Ventes détaillées »)
+- [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
+- [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
+- [x] Import automatique des exports de caisse par profil de colonnes mémorisé
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
+- [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
+
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
@@ -99,13 +107,13 @@
 
 ## Studio de visuels (v0.79.0, 29/11/2026)
 - [x] Charte graphique par établissement, 4 modèles, 4 formats, export PNG et partage, légende proposée, reprise des fiches techniques et des avis
-- [x] Relier les visuels au module Réseaux sociaux (v0.102 : « Programmer la publication »)
-- [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.102
+- [x] Relier les visuels au module Réseaux sociaux (v0.103 : « Programmer la publication »)
+- [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.103
 
-## Réseaux sociaux (v0.102.0, 30/11/2026)
+## Réseaux sociaux (v0.103.0, 30/11/2026)
 - [x] Calendrier, programmation, validation, annulation, nouvel essai ; préparation automatique (menu du jour, événements, fermetures, avis) ; statistiques en Figures ; connexion Meta par jeton de page
-- [ ] Activer avec l'application Meta du porteur (K-179) : relier la page, publier une première fois en validation, dater la vérification
-- [ ] Rendu des images côté serveur, stories et carrousels (K-180) ; parcours « Se connecter avec Facebook »
+- [ ] Activer avec l'application Meta du porteur (K-184) : relier la page, publier une première fois en validation, dater la vérification
+- [ ] Rendu des images côté serveur, stories et carrousels (K-185) ; parcours « Se connecter avec Facebook »
 
 ## Résultat estimé fiable (v0.81)
 - [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)

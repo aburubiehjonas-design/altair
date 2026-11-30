@@ -565,8 +565,15 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1796047499742,
-      "tag": "0080_reseaux_sociaux",
+      "when": 1796047230725,
+      "tag": "0080_ventes_detaillees",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796048566990,
+      "tag": "0081_reseaux_sociaux",
       "breakpoints": true
     }
   ]

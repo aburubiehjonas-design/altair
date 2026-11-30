@@ -17,13 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.102.0",
+    version: "0.103.0",
     date: "2026-11-30",
     title: "Instagram et Facebook : publications planifiées et automatiques",
     highlights: [
       { text: "Nouveau module Réseaux sociaux : programmez un visuel du Studio sur Instagram et Facebook au jour et à l'heure choisis, et suivez tout dans un calendrier.", href: "/reseaux-sociaux" },
       { text: "ALTAIR peut préparer tout seul vos publications : menu du jour, événements, fermetures exceptionnelles et beaux avis clients, à valider d'un geste ou publiés directement.", href: "/reseaux-sociaux/reglages" },
       { text: "Les statistiques de chaque publication (personnes touchées, réactions, commentaires) s'afficheront ici. La publication démarrera dès que l'accès Meta sera accordé : en attendant, rien n'est publié.", href: "/reseaux-sociaux/statistiques" },
+    ],
+  },
+  {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Ventes détaillées, import automatique et serveurs reliés à l'équipe",
+    highlights: [
+      { text: "Nouvelle page Ventes détaillées : produits les plus vendus (quantité, prix moyen, présence dans les tickets, évolution), affluence par jour et par heure, ventes par service, par serveur, par table (rotation) et par canal, comparées à la période précédente ou à l'an dernier.", href: "/ventes/analyse" },
+      { text: "Retrouvez chaque ticket avec ses articles, ses remises, ses offerts et ses paiements. Recherche par numéro, produit ou code article, et repérage des tickets à vérifier (annulations, remboursements, paiements différents du total).", href: "/ventes/tickets" },
+      { text: "Importez l'export de votre caisse tel quel : la première fois, ALTAIR vous propose l'association des colonnes ; ensuite, chaque fichier du même format s'importe sans rien saisir.", href: "/ventes" },
+      { text: "Les tickets se retrouvent aussi dans la recherche générale, et la page Résultat mène directement au détail des ventes." },
+      { text: "Chaque nom de serveur de votre caisse est relié tout seul à sa fiche salarié quand le prénom ou le nom suffit. Sinon, vous choisissez une seule fois et ALTAIR s'en souvient.", href: "/ventes/serveurs" },
+      { text: "Nouveau classement des serveurs : chiffre d'affaires, tickets, ticket moyen, heures travaillées et CA par heure, calculés avec les heures validées, pointées ou planifiées, sans rien saisir." },
+      { text: "Un nom de caisse partagé peut être marqué « pas un salarié ». Les chiffres restent des estimations de gestion, jamais une évaluation officielle." },
     ],
   },
   {
