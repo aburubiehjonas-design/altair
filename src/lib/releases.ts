@@ -17,6 +17,56 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.113.0",
+    date: "2026-11-30",
+    title: "Menus prédéfinis et menus d'événement",
+    highlights: [
+      { text: "Créez vos menus une fois pour toutes dans Commercial › Menus prédéfinis : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin, Nouvel An…), avec prix par personne, nombre de convives et dates. Les dates des grandes occasions sont proposées toutes seules.", href: "/commercial/menus" },
+      { text: "Sur chaque demande de groupe, ALTAIR propose les menus qui correspondent à la date, au nombre de personnes et au budget. Un clic pour retenir un menu, un clic pour le devis déjà rempli." },
+      { text: "Vos clients voient vos menus de groupe et d'événement sur le formulaire de demande en ligne et peuvent en choisir un : la demande arrive avec le menu retenu." },
+    ],
+  },
+  {
+    version: "0.112.0",
+    date: "2026-11-30",
+    title: "Référencement",
+    highlights: [
+      { text: "Nouveau module Référencement : une seule fiche de votre restaurant, remplie automatiquement avec vos données (adresse, horaires de réservation, réservation en ligne, avis), à reprendre à l'identique sur Google, Apple Plans, Bing, TheFork, Tripadvisor et votre site.", href: "/referencement" },
+      { text: "Un score de visibilité vous dit quoi faire pour être mieux trouvé : description, mots-clés locaux, horaires, réponses aux avis, présence sur les annuaires." },
+      { text: "Le balisage pour Google et les assistants IA est généré tout seul, à coller sur votre site. Si votre téléphone ou votre adresse change, ALTAIR signale les annuaires à corriger." },
+    ],
+  },
+  {
+    version: "0.111.0",
+    date: "2026-11-30",
+    title: "Campagnes suggérées et version SMS",
+    highlights: [
+      { text: "Marketing propose chaque jour les campagnes utiles d'après vos clients : habitués à faire revenir, anniversaires, récompenses de fidélité, nouveaux clients. Un clic ouvre la campagne déjà rédigée, à relire.", href: "/marketing" },
+      { text: "Ajoutez une version SMS à une campagne : ALTAIR n'envoie pas de SMS, mais exporte les numéros des clients d'accord SMS avec le message personnalisé pour votre outil d'envoi." },
+      { text: "Une campagne envoyée affiche le chiffre estimé qu'elle a généré : couverts réservés par les destinataires dans les 30 jours × votre panier moyen (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
+    version: "0.110.0",
+    date: "2026-11-30",
+    title: "Analyse de la clientèle",
+    highlights: [
+      { text: "Nouvelle page Clients › Analyse : clients venus sur 12 mois, nouveaux clients, taux de retour, visites par client, jours entre deux visites et taux de non-venue, calculés tout seuls à partir des réservations.", href: "/clients/analyse" },
+      { text: "La liste des habitués qui ne sont pas revenus depuis 90 jours, avec ceux que vous pouvez joindre par e-mail, et vos meilleurs clients de l'année." },
+      { text: "Croisement avec vos ventes importées : part des couverts servis à des clients connus et chiffre estimé qu'ils représentent (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
+    version: "0.109.0",
+    date: "2026-11-30",
+    title: "Programme de fidélité",
+    highlights: [
+      { text: "Lancez un programme de fidélité par établissement : une récompense (dessert offert, coupe de champagne…) toutes les N visites. Les visites se comptent toutes seules à partir des réservations honorées, sans rien saisir.", href: "/clients/fidelite" },
+      { text: "La fiche client affiche sa carte de fidélité : visites, récompense disponible, bouton « Remettre » et historique. Une visite sans réservation peut être ajoutée à la main, avec un motif." },
+      { text: "Deux nouveaux publics de campagne : « Récompense de fidélité à offrir » et « À une visite d'une récompense ».", href: "/marketing/nouvelle" },
+    ],
+  },
+  {
     version: "0.108.0",
     date: "2026-11-30",
     title: "Configuration guidée, sans saisie",

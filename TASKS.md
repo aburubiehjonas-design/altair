@@ -344,6 +344,13 @@
 - [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
 - [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
 
+## Marketing et fidélité (30/11/2026, fil parallèle)
+- [x] v0.109 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.110 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.111 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
+- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)

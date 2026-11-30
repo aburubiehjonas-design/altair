@@ -8,8 +8,9 @@ export default async function CommercialLayout({ children }: { children: ReactNo
   return (
     <>
       <SubNav label="Sections commercial" items={[
-        { href: "/commercial", label: "Demandes", exact: true },
+        { href: "/commercial", label: "Demandes", exact: true, exclude: ["/commercial/menus"] },
         ...(hasPermission(s.ctx.role, "quotes.manage") ? [{ href: "/commercial/nouveau", label: "Nouvelle demande" }] : []),
+        { href: "/commercial/menus", label: "Menus prédéfinis" },
         { href: "/devis", label: "Devis" },
       ]} />
       {children}

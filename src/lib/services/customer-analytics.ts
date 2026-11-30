@@ -1,0 +1,76 @@
+/**
+ * Analyse de la clientèle (v0.110) : fidélisation, fréquence, non-venues, habitués à faire revenir, meilleurs clients,
+ * calculés automatiquement sur les réservations rattachées aux fiches, croisés avec les ventes importées
+ * (part des couverts identifiés, valeur estimée) quand la personne a le droit de voir la finance.
+ */
+import { and, eq, inArray, isNull, isNotNull, lte } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { Money, type Figure } from "@/lib/finance";
+import { averageDaysFigure, countFigure, eurFigure, missingFigure, percentFigure, type FigureOpts } from "@/lib/reports/closing";
+import { ANALYSIS_DAYS, analyzeClients, type CustomerStats } from "@/lib/customers/analytics";
+import { getOperatingResult } from "./reporting";
+import { resolveEstablishmentScope } from "./scope";
+
+const lastDayOf = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+const RESA = "Réservations rattachées aux fiches clients — ALTAIR Réservations";
+const SALES = "Ventes importées (CSV) — module ALTAIR Ventes ; Cashpad reste la caisse officielle";
+
+export async function customerAnalysis(ctx: AccessContext, selection: string | "all", today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "customers.view");
+  const ids = await resolveEstablishmentScope(ctx, selection, dbx);
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  const r = schema.reservations, c = schema.customers;
+  const rows = ids.length ? await dbx.select({ customerId: r.customerId, day: r.day, status: r.status, covers: r.covers }).from(r)
+    .innerJoin(c, eq(c.id, r.customerId))
+    .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, ids), isNotNull(r.customerId), isNull(c.anonymizedAt), lte(r.day, today))) : [];
+  const a = analyzeClients(rows.map((x) => ({ customerId: x.customerId!, day: x.day, status: x.status, covers: x.covers })), today);
+  const period = { from: a.window.from, to: a.window.to };
+  const o = (formula: string, extra: Partial<FigureOpts> = {}): FigureOpts => ({ period, formula, sources: [RESA], isDemo: !!org?.isDemo, status: "estimated", reliability: "medium",
+    warnings: ["Seuls les clients dont la réservation est rattachée à une fiche sont comptés (clients sans réservation non identifiés)."], ...extra });
+
+  const figures: Record<string, Figure> = {
+    active: countFigure("clients.active", "Clients venus sur 12 mois", a.activeClients, o("clients distincts avec au moins une réservation honorée (arrivée ou terminée) sur 365 jours")),
+    new: countFigure("clients.new", "Nouveaux clients", a.newClients, o("clients dont la première visite honorée tombe dans les 365 derniers jours")),
+    returning: percentFigure("clients.returning_rate", "Taux de retour", a.returningClients, a.activeClients, o("clients venus au moins 2 fois ÷ clients venus × 100, sur 365 jours", { missingReason: "Aucun client venu sur la période." })),
+    frequency: averageDaysFigure("clients.visits_per_client", "Visites par client", a.visitsPerActive, o("moyenne des visites honorées par client venu, sur 365 jours", { missingReason: "Aucun client venu sur la période." })),
+    gap: averageDaysFigure("clients.days_between_visits", "Jours entre deux visites", a.gapsDays, o("moyenne des jours entre deux visites consécutives d'un même client, sur 365 jours", { missingReason: "Aucun client venu deux fois sur la période." })),
+    noShow: percentFigure("clients.no_show_rate", "Taux de non-venue", a.noShowsInWindow, a.noShowsInWindow + a.honoredInWindow, o("non-venues ÷ (non-venues + réservations honorées) × 100, clients identifiés, 365 jours", { missingReason: "Aucune réservation sur la période." })),
+  };
+
+  // Liaison avec les ventes : seulement pour qui voit la finance (le CA ne doit pas fuiter par cette page).
+  if (hasPermission(ctx.role, "finance.view") && ids.length) {
+    const res = await getOperatingResult(ctx, ids, period, dbx);
+    const salesCovers = res.covers.value === null ? null : Number(res.covers.value);
+    const both: Partial<FigureOpts> = { sources: [RESA, SALES], evidence: res.covers.evidence };
+    figures.identified = salesCovers === null || salesCovers === 0
+      ? missingFigure("clients.identified_covers", "Couverts identifiés", "percent", "Aucun couvert dans les ventes importées sur 12 mois.", o("couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées × 100", both))
+      : percentFigure("clients.identified_covers", "Couverts identifiés", Math.min(a.coversInWindow, salesCovers), salesCovers,
+        o("couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées × 100 (plafonné à 100)", { ...both, reliability: res.covers.reliability === "high" ? "medium" : "low" }));
+    figures.value = res.averageTicketTtc.value === null
+      ? missingFigure("clients.identified_value", "Chiffre estimé des clients identifiés", "EUR", "Panier moyen par couvert indisponible (ventes sans couverts sur la période).", o("couverts servis aux clients identifiés × panier moyen TTC par couvert", both))
+      : eurFigure("clients.identified_value", "Chiffre estimé des clients identifiés", Money.of(res.averageTicketTtc.value).mul(String(a.coversInWindow)),
+        o("couverts servis aux clients identifiés × panier moyen TTC par couvert de la période (estimation, pas un chiffre comptable)", { ...both, evidence: [...(res.averageTicketTtc.evidence ?? [])] }));
+  }
+
+  const people = async (list: CustomerStats[]) => {
+    if (!list.length) return [];
+    const found = await dbx.select({ id: c.id, firstName: c.firstName, lastName: c.lastName, vip: c.vip, consentEmail: c.consentEmail, email: c.email })
+      .from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.id, list.map((s) => s.customerId))));
+    const by = new Map(found.map((f) => [f.id, f]));
+    return list.filter((s) => by.has(s.customerId)).map((s) => {
+      const p = by.get(s.customerId)!;
+      return { ...s, name: [p.firstName, p.lastName].filter(Boolean).join(" "), vip: p.vip, reachable: p.consentEmail && !!p.email };
+    });
+  };
+  const [atRisk, top] = await Promise.all([people(a.atRisk), people(a.top)]);
+  const monthly = a.monthly.map((m) => {
+    const mp = { from: `${m.month}-01` < period.from ? period.from : `${m.month}-01`, to: m.month === today.slice(0, 7) ? today : lastDayOf(m.month) };
+    const mo = (formula: string): FigureOpts => ({ ...o(formula), period: mp });
+    return { month: m.month,
+      newClients: countFigure(`clients.month.new.${m.month}`, "Nouveaux", m.newClients, mo("clients dont la première visite honorée tombe dans le mois")),
+      returningClients: countFigure(`clients.month.returning.${m.month}`, "Revenus", m.returningClients, mo("clients venus dans le mois et déjà venus avant")),
+      visits: countFigure(`clients.month.visits.${m.month}`, "Visites", m.visits, mo("réservations honorées rattachées à une fiche dans le mois")) };
+  });
+  return { period, days: ANALYSIS_DAYS, figures, monthly, atRisk, top, isDemo: !!org?.isDemo };
+}
