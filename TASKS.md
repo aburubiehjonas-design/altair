@@ -217,6 +217,20 @@
 - [ ] Envoi de la demande d'intervention par la boîte connectée, après accord du porteur (K-143)
 - [ ] Rattrapage d'un rapport quotidien manqué (K-142)
 
+## Rapport journalier de fermeture (v0.89)
+- [x] Migration 0070 (`rapport_fermeture`) : `report_schedules.kind` (`gestion` par défaut, `fermeture` = quotidien et un établissement, contraintes `report_schedules_kind_ck` et `report_schedules_closing_ck`)
+- [x] Cœur pur `src/lib/reports/closing.ts` : J-1, J-364, même date N-1 (FIN-CLOSE-001), objectif du jour au prorata (FIN-CLOSE-002), journée en cours provisoire (FIN-CLOSE-003), Figures de comptes, de durées (unité `minutes`) et de notes en décimal, « Donnée manquante » partout
+- [x] Service `closing-report.ts` : ventes importées (CA, couverts, tickets, ticket moyen, par service et mode de paiement, remises, offerts), stocks (sous le minimum, pertes, écart inexpliqué, écarts de réception), HACCP (relevés faits / attendus, nettoyage dû, check-lists, non-conformités), tâches, pointage (présents, retards, absents, sorties non pointées, heures pointées / prévues), masse salariale estimée et labor cost, avis, échéances, brouillons ; aucun résultat du jour
+- [x] Droits : `dashboard.view` + établissement ; une section par droit ; euros seulement avec `finance.view` (ADR-099) ; aucun montant par salarié
+- [x] `cleaningDueOn` (postes dus un jour passé) et `pendingDraftsByKind` (brouillons par type, sans erreur sans droit)
+- [x] Page `/rapports/fermeture` (établissement, journée, veille / jour suivant, PDF à voir ou télécharger, « Programmer l'envoi quotidien » avec `reports.manage`) ; bouton « Rapport de fermeture » sur `/rapports`
+- [x] Envois programmés : « Type de rapport » (`#sc-k`), la veille, PDF joint, notification vers `/rapports/fermeture`, audit `report.sent` avec `kind`, mêmes garde-fous (arrêt d'urgence, démo, droits relus)
+- [x] Tests : unitaire `closing-report`, intégration `closing-report` et `reports` (type par défaut)
+- [ ] Historiser la configuration HACCP et les tâches pour les jours passés (K-145)
+- [ ] Objectif du jour pondéré par jour de la semaine et jours de fermeture (K-146)
+- [ ] Envoi le soir même après la fermeture (K-148)
+- [ ] Étape e2e du rapport de fermeture (page, PDF)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

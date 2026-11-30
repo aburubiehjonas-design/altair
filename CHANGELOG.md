@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.89.0] — 30/11/2026 — Rapport journalier de fermeture
+### Ajouté
+- **Rapport de fermeture** (`/rapports/fermeture`, PDF) par établissement et par jour : ventes importées, signaux de stock, HACCP, tâches, pointage, masse salariale estimée, avis, échéances de documents et brouillons d'automatisation en attente. Chaque valeur est une Figure ; une donnée extérieure absente s'affiche « Donnée manquante ».
+- **Comparaisons** J-1, même jour de semaine N-1 et même date N-1 (ventes), objectif du jour issu du budget mensuel réparti (prévision). Le jour en cours est marqué provisoire ; une date future est refusée.
+- **Envoi quotidien** : nouveau type « Rapport de fermeture » dans les rapports programmés, envoyé pour la veille avec PDF joint et notification.
+### Sécurité
+- Chaque section dépend du droit correspondant (euros masqués sans `finance.view`, pointage sans droit équipe). Établissements restreints respectés, y compris à l'envoi.
+### Technique
+- Migration 0070 (`report_schedules.kind`). ADR-099, FIN-CLOSE-001 à 003, K-145 à K-150.
+### Tests
+- Tests unitaires et d'intégration `closing-report`, extension de `reports`.
+
 ## [0.88.0] — 30/11/2026 — Automatisations qui préparent
 ### Ajouté
 - **Brouillons d'actions** (`/automatisations/brouillons`) : une règle peut préparer un bon de commande au seuil de stock, une demande d'avoir sur écart de réception ou une demande d'intervention. Rien n'est créé ni envoyé sans validation par un rôle autorisé (`purchases.manage`, `maintenance.manage`) ; le bon validé reste un brouillon de commande ; la demande d'intervention donne un texte à copier et un lien `mailto:`. Un brouillon non traité expire après 14 jours.

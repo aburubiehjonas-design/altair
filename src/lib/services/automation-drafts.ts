@@ -374,6 +374,23 @@ export async function countPendingDrafts(ctx: AccessContext, dbx: DB = defaultDb
   return Number(r?.n ?? 0);
 }
 
+/**
+ * Brouillons à valider d'un établissement, par type (rapport de fermeture, v0.89). Lecture seule ; types limités aux droits
+ * de la personne. Sans droit sur aucun type ou sans accès à l'établissement : liste vide, sans erreur (section masquée).
+ * État au moment de l'appel (non historisé, K-147).
+ */
+export async function pendingDraftsByKind(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<{ kind: DraftKind; label: string; count: number }[]> {
+  const kinds = allowedKinds(ctx);
+  if (!kinds.length || !isUuid(establishmentId) || !canAccessEstablishment(ctx, establishmentId)) return [];
+  const rows = await dbx.select({ kind: T.kind, n: sql<number>`count(*)::int` }).from(T)
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), eq(T.status, "pending"), inArray(T.kind, kinds))).groupBy(T.kind);
+  const n = new Map(rows.map((r) => [r.kind, Number(r.n)]));
+  return kinds.map((k) => ({ kind: k, label: DRAFT_KIND_LABEL[k], count: n.get(k) ?? 0 }));
+}
+
+/** Types de brouillons visibles avec ce rôle (vide = aucune section « brouillons »). */
+export const draftKindsFor = (ctx: AccessContext) => allowedKinds(ctx);
+
 async function loadDraft(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new AutomationError("Brouillon introuvable.");
   const [d] = await dbx.select().from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));

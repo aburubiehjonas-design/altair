@@ -13,6 +13,12 @@ export function figureChange(current: Figure, previous: Figure): FigureChange {
   const diff = cur.minus(prev);
   const direction = diff.isZero() ? "flat" as const : diff.isPositive() ? "up" as const : "down" as const;
   const sign = (d: ReturnType<typeof toDecimal>) => (d.isPositive() && !d.isZero() ? "+" : "");
+  if (current.unit === "minutes") {
+    // Durée : écart en heures et minutes (« +0 h 45 »), jamais en pourcentage.
+    const m = diff.abs().toDecimalPlaces(0);
+    const h = m.div(60).floor(), rest = m.minus(h.times(60));
+    return { text: `${diff.isNegative() && !diff.isZero() ? "−" : diff.isZero() ? "" : "+"}${h.toFixed(0)} h ${rest.toFixed(0).padStart(2, "0")}`, direction };
+  }
   if (current.unit === "percent") {
     const pts = diff.toDecimalPlaces(1);
     return { text: `${sign(pts)}${pts.toFixed(1).replace(".", ",")} pt`, direction };

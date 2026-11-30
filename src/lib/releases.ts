@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.89.0",
+    date: "2026-11-30",
+    title: "Rapport journalier de fermeture",
+    highlights: [
+      { text: "Un rapport de fermeture rassemble la journée sur une page : ventes, stock, HACCP, tâches, pointage, avis, documents et brouillons en attente, comparés à la veille, à l'an dernier et à l'objectif.", href: "/rapports/fermeture" },
+      { text: "Chaque chiffre absent est signalé « Donnée manquante » au lieu d'un zéro, et chaque section n'apparaît qu'aux rôles qui ont le droit de la voir." },
+      { text: "Recevez-le chaque matin pour la veille, avec le PDF joint, depuis les rapports programmés.", href: "/rapports" },
+    ],
+  },
+  {
     version: "0.88.0",
     date: "2026-11-30",
     title: "Automatisations qui préparent",

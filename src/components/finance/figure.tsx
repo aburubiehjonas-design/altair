@@ -1,6 +1,7 @@
 import { DATA_STATUS_LABEL, Money, figureChange, formatEUR, type DataStatus, type Figure, type Reliability } from "@/lib/finance";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { fmtMinutes } from "@/lib/team/clock";
 
 const STATUS_TONE: Record<DataStatus, "success" | "info" | "warning" | "accent" | "neutral" | "danger"> = {
   real_validated: "success",
@@ -26,6 +27,8 @@ export function formatFigure(f: Figure): string {
       return `${f.value.replace(".", ",")} %`;
     case "count":
       return Number(f.value).toLocaleString("fr-FR");
+    case "minutes":
+      return fmtMinutes(Number(f.value));
   }
 }
 

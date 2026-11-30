@@ -48,7 +48,8 @@ export interface Figure<T = string> {
   label: string;
   /** Valeur sérialisée (chaîne décimale) ou null si manquante */
   value: T | null;
-  unit: "EUR" | "percent" | "count" | "EUR_per_cover";
+  /** « minutes » : durée en minutes entières (heures pointées, rapport de fermeture v0.89). */
+  unit: "EUR" | "percent" | "count" | "EUR_per_cover" | "minutes";
   status: DataStatus;
   reliability: Reliability;
   formula: string;

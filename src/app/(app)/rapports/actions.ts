@@ -18,6 +18,7 @@ export async function addScheduleAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("reports.manage");
   try {
     await addSchedule(s.ctx, {
+      kind: (str(f, "kind") || "gestion") as "gestion",
       name: str(f, "name"), establishmentId: str(f, "establishmentId"), frequency: str(f, "frequency") as "weekly", sendTime: str(f, "sendTime") || "07:00",
       weekdays: f.getAll("weekdays").map(String), attachPdf: f.get("attachPdf") === "on", notifyInApp: f.get("notifyInApp") === "on", recipients: str(f, "recipients"),
     });
