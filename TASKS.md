@@ -315,6 +315,11 @@
 - [x] v0.94 : générateur d'affichages (modèles à valider)
 - [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
 
+## Marketing et fidélité (30/11/2026, fil parallèle)
+- [x] v0.95 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [ ] Analyse de la clientèle (fidélisation, clients à risque)
+- [ ] Campagnes suggérées et brouillons SMS, coût et retour estimé
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

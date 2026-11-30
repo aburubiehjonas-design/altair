@@ -514,7 +514,7 @@ Manques principaux :
 | §10 Analyse | Statistiques d'audience | En attente d'accès API | Aucune donnée lue | Google, Meta, TikTok, YouTube, GA | Tableau de bord en Figure | L |
 | §10 Analyse | Réservations générées et ROI marketing | En développement | Résultats des campagnes à 30 jours (`marketing.ts` l.104) ; pas de coût ni de ROI | — | Coût des actions et ROI estimé | M |
 | §10 Analyse | Évolution de la note moyenne | En développement | 90 derniers jours contre les 90 précédents seulement | — | Courbe sur 12 mois | S |
-| §13 Réservations | Fidélisation | En développement | Segments VIP et habitués ; pas de programme | — | Programme simple défini avec le porteur | M |
+| §13 Réservations | Fidélisation | Développée | v0.95 : programme par établissement, une récompense toutes les N visites comptées automatiquement sur les réservations honorées, remise et ajustements tracés, carte sur la fiche client, segments « récompense à offrir » et « à une visite » (`loyalty.ts`, `loyalty.test.ts`, migration 0076, K-164) | Lien ticket de caisse ↔ client (Cashpad) | Compter les visites sans réservation depuis la caisse | M |
 | §20 Inscription | Connexion des réseaux sociaux (étape 9) | En attente d'accès API | Modules not_started ; Meta et Google en attente | Meta, Google | Application Meta | XL |
 | §21 Tableau de bord | Publications programmées et recommandations IA | Non développée | Rien | Meta, clé Anthropic | Après Réseaux sociaux et IA | M |
 

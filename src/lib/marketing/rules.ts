@@ -8,6 +8,8 @@ export const SEGMENTS = [
   { code: "inactifs", label: "Clients à faire revenir", hint: "Déjà venus, mais pas depuis plus de 90 jours." },
   { code: "nouveaux", label: "Nouveaux clients", hint: "Première visite il y a moins de 60 jours." },
   { code: "anniversaire", label: "Anniversaires à venir", hint: "Anniversaire dans les 30 prochains jours." },
+  { code: "recompense", label: "Récompense de fidélité à offrir", hint: "Au moins une récompense disponible (programme de fidélité actif)." },
+  { code: "presque", label: "À une visite d'une récompense", hint: "Plus qu'une visite avant la prochaine récompense (programme actif)." },
 ] as const;
 export type Segment = (typeof SEGMENTS)[number]["code"];
 export const segmentLabel = (c: string) => {
@@ -41,7 +43,11 @@ export function daysToBirthday(birthday: string, today: string): number {
   return d >= 0 ? d : daysBetween(today, at(y + 1));
 }
 
-export interface AudienceStats { tags?: readonly string[]; vip: boolean; birthday: string | null; visits: number; firstVisit: string | null; lastVisit: string | null }
+export interface AudienceStats {
+  tags?: readonly string[]; vip: boolean; birthday: string | null; visits: number; firstVisit: string | null; lastVisit: string | null;
+  /** Programme de fidélité actif de l'établissement : récompenses disponibles et visites manquantes (absent = pas de programme). */
+  loyalty?: { available: number; toNext: number } | null;
+}
 
 export function inSegment(segment: string, c: AudienceStats, today: string): boolean {
   const tag = segmentTag(segment);
@@ -53,6 +59,8 @@ export function inSegment(segment: string, c: AudienceStats, today: string): boo
     case "inactifs": return !!c.lastVisit && daysBetween(c.lastVisit, today) > INACTIVE_DAYS;
     case "nouveaux": return !!c.firstVisit && daysBetween(c.firstVisit, today) < NEW_DAYS;
     case "anniversaire": return !!c.birthday && daysToBirthday(c.birthday, today) <= BIRTHDAY_DAYS;
+    case "recompense": return (c.loyalty?.available ?? 0) >= 1;
+    case "presque": return !!c.loyalty && c.loyalty.available === 0 && c.loyalty.toNext === 1;
     default: return false;
   }
 }

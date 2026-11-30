@@ -14,6 +14,7 @@ import { hashToken } from "./auth";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 import { tagSegment } from "@/lib/customers/tags";
+import { loyaltyStatesFor } from "./loyalty";
 
 export class CampaignError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -43,7 +44,10 @@ async function audience(ctx: AccessContext, establishmentId: string, segment: st
     .where(and(eq(c.organizationId, ctx.organizationId), eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`, isNull(c.anonymizedAt),
       ctx.establishmentIds === null ? sql`(${st.customerId} is not null or not ${anywhere})` : sql`${st.customerId} is not null`));
   const seen = new Set<string>();
-  return rows.map((x) => ({ ...x, email: x.email!.toLowerCase(), visits: x.visits ?? 0 }))
+  // Fidélité : seulement si l'établissement a un programme actif ; un client sans visite part de zéro.
+  const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx);
+  const loyaltyOf = (id: string) => (loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null);
+  return rows.map((x) => ({ ...x, email: x.email!.toLowerCase(), visits: x.visits ?? 0, loyalty: loyaltyOf(x.id) }))
     .filter((x) => inSegment(segment, x, today) && !seen.has(x.email) && seen.add(x.email));
 }
 

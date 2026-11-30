@@ -1764,6 +1764,35 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
+await step("fidélité : programme lancé, membres comptés sur les réservations honorées, récompense remise", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/clients/fidelite");
+  await p.fill("#l-n", "2");
+  await p.fill("#l-r", "Café offert E2E");
+  await p.fill("#l-d", "2020-01-01");
+  await p.getByRole("button", { name: /Lancer le programme|Enregistrer la règle/ }).click();
+  await p.getByText("Programme de fidélité enregistré.").waitFor();
+  await p.reload();
+  const members = Number((await p.locator('[data-loyalty-total="Membres"]').innerText()).replace(/\D/g, ""));
+  assert.ok(members >= 1, `au moins un membre (${members})`);
+  await shot(p, "42-fidelite");
+  const give = p.getByRole("button", { name: "Remettre" }).first();
+  if (await give.count()) {
+    p.once("dialog", (d) => void d.accept());
+    await give.click();
+    await p.getByText(/Récompense remise : « Café offert E2E »/).waitFor();
+  }
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await p.goto(BASE + "/marketing/nouvelle");
+  await p.locator('[data-segment-count="recompense"]').waitFor();
+  await ctx.close();
+});
+
 await step("assistant IA : désactivé sans clé, jamais relié en démonstration", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");

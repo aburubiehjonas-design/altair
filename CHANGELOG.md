@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.95.0] — 30/11/2026 — Programme de fidélité
+### Ajouté
+- **Programme de fidélité** (`/clients/fidelite`, §13 « Fidélisation ») par établissement : une récompense (libellé, jamais un montant) toutes les N visites (2 à 50), visites comptées **automatiquement** sur les réservations « arrivée » ou « terminée » depuis la date de départ (date passée = reprise de l'historique), jamais les non-venues, annulations ni réservations futures. Pause possible.
+- Tableau des membres (visites, progression, récompenses à offrir, remise en un geste) et totaux : membres, récompenses à offrir, à une visite, remises sur 30 jours.
+- **Carte de fidélité sur la fiche client** : progression, « Remettre », ajustement manuel borné (± 20 visites, motif obligatoire, jamais de solde négatif) en secours, historique des mouvements.
+- **Segments de campagne** « Récompense de fidélité à offrir » et « À une visite d'une récompense » (programme actif, clients d'accord e-mail seulement).
+### Sécurité
+- Droits `customers.view` / `customers.manage`, périmètre d'établissement, filtrage par organisation ; remise sous verrou du programme (deux remises simultanées ne consomment pas la même récompense) ; audit `loyalty.program.*`, `loyalty.redeem`, `loyalty.adjust`.
+- RGPD : `fidelite.csv` dans l'export d'un client ; fiche anonymisée sortie du programme ; mouvements repris lors d'une fusion de fiches ; tables effacées avec l'établissement.
+### Technique
+- Migration 0076 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-105, K-164.
+### Tests
+- `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
+
 ## [0.94.0] — 30/11/2026 — Affichages à imprimer
 ### Ajouté
 - **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).

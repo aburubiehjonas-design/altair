@@ -2,6 +2,7 @@
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-164 | Faible | Fidélité (v0.95) : seules les visites **réservées** sont comptées automatiquement ; un client venu sans réservation ou dont le ticket Cashpad n'est relié à aucune fiche n'est compté que par ajustement manuel (aucune donnée client dans l'import de ventes, Cashpad non connecté) ; pas de récompense au montant dépensé ni d'expiration ; rien n'est envoyé au client (pas de carte numérique) | Relier ticket de caisse et fiche client quand la caisse le permettra ; carte numérique à étudier |
 | K-162 | Moyenne | Affichages (v0.94) : liste issue du cahier des charges, **à valider par un professionnel** ; référence légale, emplacement imposé, mode d'information (affichage ou tout moyen) et seuils d'effectif non documentés ; aucun modèle officiel ni texte de loi fourni par ALTAIR | Validation juridique, puis textes sourcés |
 | K-163 | Faible | Affichages : polices standard du PDF (caractères hors Latin-1 remplacés par « ? ») ; pas de logo ni de pictogramme ; pas de rappel de mise à jour ; les prix et allergènes ne sont pas encore tirés automatiquement des fiches techniques | Pictogrammes, liaison carte et allergènes |
 | K-160 | Moyenne | DUERP (v0.93) : modèle et grille de cotation proposés par ALTAIR, **à valider par un professionnel** ; ALTAIR n'indique aucune périodicité de mise à jour, aucun seuil d'effectif ni aucune modalité de consultation | Relecture par un préventeur ou la médecine du travail |

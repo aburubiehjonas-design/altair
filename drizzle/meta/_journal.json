@@ -533,6 +533,13 @@
       "when": 1796039374124,
       "tag": "0075_affichages",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796041381396,
+      "tag": "0076_fidelite",
+      "breakpoints": true
     }
   ]
 }

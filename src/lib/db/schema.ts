@@ -3129,3 +3129,47 @@ export const duerpVersions = pgTable("duerp_versions", {
   uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
   index("duerp_versions_org_idx").on(t.organizationId),
 ]);
+
+/**
+ * Programme de fidélité d'un établissement (v0.95) : une récompense toutes les N visites honorées
+ * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
+ * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
+ */
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  active: boolean("active").notNull().default(true),
+  visitsPerReward: integer("visits_per_reward").notNull(),
+  rewardLabel: text("reward_label").notNull(),
+  /** Visites comptées à partir de ce jour (inclus). */
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  index("loyalty_programs_org_idx").on(t.organizationId),
+  check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
+]);
+
+/**
+ * Mouvements de fidélité : ajustement manuel (visite non réservée, geste commercial, correction) ou récompense remise.
+ * `visits` est signé : une récompense retire le nombre de visites exigé au moment de la remise.
+ */
+export const loyaltyEvents = pgTable("loyalty_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  visits: integer("visits").notNull(),
+  label: text("label").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("loyalty_events_customer_idx").on(t.customerId, t.establishmentId),
+  index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
+  check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
+  check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
