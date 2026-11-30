@@ -26,6 +26,10 @@ CMD ["node_modules/.bin/tsx", "scripts/migrate.ts"]
 
 FROM ${NODE_IMAGE} AS app
 ENV NODE_ENV=production ALTAIR_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Lecture des bons de livraison sur le serveur, gratuite et sans service externe : Tesseract (français) et Poppler (PDF).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static

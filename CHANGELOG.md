@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.107.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
+### Modifié
+- **Lecture locale et gratuite par défaut** : la photo ou le PDF du bon de livraison est lu par Tesseract 5 (français + anglais) installé dans l'image du serveur ; un PDF produit par un logiciel est lu directement (`pdftotext -layout`), un PDF scanné est converti en images (`pdftoppm`, 200 dpi, 3 pages au plus). Aucun service externe, aucun coût.
+- **Découpage par règles** (`src/lib/ocr/delivery-note-text.ts`) : numéro et date du bon, référence en tête de ligne, libellé (les « 82% » restent dans le nom), unité, et colonnes reconnues par cohérence quantité × prix unitaire = montant au centime ; sinon quantité seule et montant s'il a des centimes. Totaux, TVA, en-têtes et mentions légales écartés ; une ligne sans prix cohérent n'est gardée que si son libellé ressemble à un produit de la commande.
+- **Clé Anthropic facultative** : utilisée seulement si elle est active et sous son plafond mensuel ; démonstration, clé absente ou plafond atteint → lecture locale. Le moteur utilisé est enregistré (`extracted.engine`, audit) et affiché sur la commande.
+- Rapprochement des libellés : « Œ » et « Æ » ramenés à « oe » et « ae » (« Œufs » ↔ « Oeufs plein air »).
+### Technique
+- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-118 ; K-184 mis à jour.
+### Tests
+- `delivery-note-text.test.ts` (texte réel d'une photo lue par Tesseract), `delivery-note-ocr.test.ts` (vraie lecture d'une photo de test quand Tesseract est installé), `supplier-control.test.ts` (lecture sans clé), e2e (bon lu sans clé).
+
 ## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.

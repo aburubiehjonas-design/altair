@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.107.0",
+    date: "2026-11-30",
+    title: "Bons de livraison lus gratuitement, sans clé d'IA",
+    highlights: [
+      { text: "La photo (ou le PDF) du bon de livraison est maintenant lue directement sur le serveur ALTAIR, gratuitement et sans aucun service payant : les manquants, quantités et prix différents sont signalés comme avant.", href: "/achats/commandes" },
+      { text: "La clé d'IA devient une simple option : si vous en ajoutez une un jour, elle lira les bons difficiles (écriture à la main, photo très abîmée)." },
+      { text: "Pour une bonne lecture : bon à plat, en entier, bien éclairé, photo nette." },
+    ],
+  },
+  {
     version: "0.106.0",
     date: "2026-11-30",
     title: "Inventaire : stock attendu selon les ventes",

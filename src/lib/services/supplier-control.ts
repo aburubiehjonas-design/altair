@@ -1,8 +1,8 @@
 /**
  * Contrôle fournisseur au détail près (sans saisie) :
- * - bon de livraison photographié à la réception, lu automatiquement (clé Anthropic de l'organisation, même plafond que
- *   l'assistant), comparé ligne à ligne à la commande : manquants, quantités, prix ; la réception se préremplit avec ce qui a
- *   été lu ;
+ * - bon de livraison photographié à la réception, lu automatiquement et gratuitement sur le serveur (OCR Tesseract local,
+ *   puis règles) ; si la direction a ajouté une clé Anthropic (facultatif), le modèle Claude lit à la place, dans le plafond
+ *   de l'assistant. Comparé ligne à ligne à la commande : manquants, quantités, prix ; la réception se préremplit ;
  * - facture fournisseur lue dans Pennylane (lecture seule), comparée ligne à ligne aux prix commandés et aux quantités reçues.
  * La comparaison est recalculée à chaque affichage (rien n'est figé) ; chaque écart alimente le centre d'alertes, le
  * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
@@ -13,7 +13,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
 import { D, Money, addDays, labelSimilarity, matchDocument, normalizeLabel, type DocumentLine, type DocumentMatch, type ExpectedLine } from "@/lib/finance";
-import { AiProviderError, readDeliveryNote, type DeliveryNoteMime } from "@/lib/ai/provider";
+import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
+import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
+import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { sniffMime } from "./employee-space";
@@ -69,9 +71,9 @@ async function expectedLines(ctx: AccessContext, o: Order, basis: "commande" | "
 /* ───────── Bon de livraison photographié ───────── */
 
 /**
- * Enregistre la photo (ou le PDF) du bon de livraison d'une commande et la fait lire automatiquement. Sans clé Anthropic,
- * plafond atteint ou organisation de démonstration (hors transport simulé) : refus clair, rien n'est envoyé.
- * Une lecture qui échoue est conservée (statut « echec ») avec son motif.
+ * Enregistre la photo (ou le PDF) du bon de livraison d'une commande et la fait lire automatiquement : lecture locale et
+ * gratuite (OCR + règles) par défaut ; modèle Claude seulement si une clé Anthropic est active et sous son plafond mensuel
+ * (option facultative). Une lecture qui échoue est conservée (statut « echec ») avec son motif.
  */
 export async function scanDeliveryNote(ctx: AccessContext, orderId: string, bytes: Uint8Array, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -83,21 +85,26 @@ export async function scanDeliveryNote(ctx: AccessContext, orderId: string, byte
   const mime = sniffMime(bytes) as DeliveryNoteMime | null;
   if (!mime) throw new SupplierControlError("Photo au format JPEG, PNG ou WebP, ou PDF, seulement.");
   const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
-  if (org?.isDemo && process.env.ALTAIR_AI_TRANSPORT !== "mock") throw new SupplierControlError("Organisation de démonstration : la lecture automatique n'est pas reliée à un service d'IA.");
-  const c = await aiConnection(ctx.organizationId, dbx);
-  if (!c?.secretEnc || c.status !== "connected") throw new SupplierControlError("Lecture automatique non activée : la direction doit ajouter une clé Anthropic dans les réglages de l'assistant (Intelligence › Réglages). En attendant, saisissez la réception à la main.");
-  const cap = new D(((c.publicConfig ?? {}) as Partial<AiBudgetConfig>).monthlyCapUsd ?? "20");
-  if (new D(await aiMonthSpend(ctx.organizationId, now, dbx)).gte(cap)) throw new SupplierControlError(`Plafond mensuel du service d'IA atteint (${cap.toFixed(2)} $) : la direction peut le relever dans les réglages de l'assistant.`);
+  // Clé Anthropic : option facultative. Démonstration, clé absente, en erreur ou plafond atteint → lecture locale gratuite.
+  const c = org?.isDemo && process.env.ALTAIR_AI_TRANSPORT !== "mock" ? null : await aiConnection(ctx.organizationId, dbx);
+  const cap = new D(((c?.publicConfig ?? {}) as Partial<AiBudgetConfig>).monthlyCapUsd ?? "20");
+  const useAi = !!c?.secretEnc && c.status === "connected" && new D(await aiMonthSpend(ctx.organizationId, now, dbx)).lt(cap);
+  const engine: "ocr" | "ia" = useAi ? "ia" : "ocr";
 
-  let status: "lu" | "echec" = "lu", error: string | null = null, extracted = null as Awaited<ReturnType<typeof readDeliveryNote>>["note"] | null, cost = "0";
+  let status: "lu" | "echec" = "lu", error: string | null = null, extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia" }) | null, cost = "0";
   try {
-    const r = await readDeliveryNote(open(c.secretEnc), { bytes, mime });
-    extracted = r.note; cost = r.costUsd;
-    if (!r.note.lines.length) { status = "echec"; error = "Aucune ligne de produit lue : reprenez la photo bien à plat, en entier et nette."; }
+    if (useAi) {
+      const r = await readDeliveryNote(open(c!.secretEnc!), { bytes, mime });
+      extracted = { ...r.note, engine }; cost = r.costUsd;
+    } else {
+      const names = (await expectedLines(ctx, o, "commande", dbx)).flatMap((e) => [e.name, ...(e.aliases ?? [])]);
+      extracted = { ...parseDeliveryNoteText(await ocrDocument(bytes, mime), names), engine };
+    }
+    if (!extracted.lines.length) { status = "echec"; error = "Aucune ligne de produit lue : reprenez la photo bien à plat, en entier, nette et bien éclairée."; }
   } catch (e) {
-    status = "echec"; error = e instanceof AiProviderError ? e.message : "Erreur technique pendant la lecture.";
-    if (!(e instanceof AiProviderError)) console.error("[bon de livraison]", e);
-    if (e instanceof AiProviderError && e.code === "auth") await dbx.update(schema.integrationConnections).set({ status: "error", lastError: e.message }).where(eq(schema.integrationConnections.id, c.id));
+    status = "echec"; error = e instanceof AiProviderError || e instanceof OcrError ? e.message : "Erreur technique pendant la lecture.";
+    if (!(e instanceof AiProviderError) && !(e instanceof OcrError)) console.error("[bon de livraison]", e);
+    if (e instanceof AiProviderError && e.code === "auth") await dbx.update(schema.integrationConnections).set({ status: "error", lastError: e.message }).where(eq(schema.integrationConnections.id, c!.id));
   }
   const scan = await dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.deliveryNoteScans).values({
@@ -105,7 +112,7 @@ export async function scanDeliveryNote(ctx: AccessContext, orderId: string, byte
       status, extracted, error, costUsd: cost, createdBy: ctx.userId,
     }).returning({ id: schema.deliveryNoteScans.id, createdAt: schema.deliveryNoteScans.createdAt });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.delivery_note_scan", entityType: "purchase_order", entityId: o.id,
-      after: { scanId: row!.id, status, lines: extracted?.lines.length ?? 0, number: extracted?.number ?? null, costUsd: cost, mime, size: bytes.length } });
+      after: { scanId: row!.id, status, engine, lines: extracted?.lines.length ?? 0, number: extracted?.number ?? null, costUsd: cost, mime, size: bytes.length } });
     return row!;
   });
   const control = status === "lu" ? await deliveryNoteControlUnchecked(ctx, o, dbx) : null;

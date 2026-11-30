@@ -3261,7 +3261,7 @@ export const deliveryNoteScans = pgTable("delivery_note_scans", {
   size: integer("size").notNull(),
   /** lu (lignes extraites), echec (lecture impossible : voir error). */
   status: text("status").notNull(),
-  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[] }>(),
+  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[]; engine?: "ocr" | "ia" }>(),
   error: text("error"),
   costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
