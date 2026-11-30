@@ -7,6 +7,7 @@ import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runAutoSyncs } from "@/lib/services/connect";
+import { runSignatureReminders } from "@/lib/services/signatures";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -54,6 +55,9 @@ export async function tick(now = new Date()) {
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
     const sy = await runAutoSyncs(now);
     if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
+    // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
+    const sg = await runSignatureReminders(now, parisHour(now));
+    if (sg.sent) console.info(`[planificateur] relances de signature : ${sg.sent}`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.

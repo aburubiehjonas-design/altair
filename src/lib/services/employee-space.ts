@@ -149,6 +149,9 @@ export const FILE_CATEGORIES = [
   { code: "attestation", label: "Attestation" },
   { code: "identite", label: "Pièce d'identité, titre de séjour" },
   { code: "sante", label: "Santé, visite médicale" },
+  { code: "dpae", label: "Déclaration préalable à l'embauche (DPAE)" },
+  { code: "fin_contrat", label: "Documents de fin de contrat" },
+  { code: "releve_heures", label: "Relevé d'heures signé" },
   { code: "autre", label: "Autre document" },
 ] as const;
 export const fileCategoryLabel = (c: string) => FILE_CATEGORIES.find((x) => x.code === c)?.label ?? c;

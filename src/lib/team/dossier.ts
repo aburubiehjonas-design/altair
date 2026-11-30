@@ -1,0 +1,74 @@
+/**
+ * Dossier salarié numérique (v0.101) : pièces présentes, manquantes ou à surveiller, calculées à partir de la fiche,
+ * des fichiers déposés et des signatures. Fonction pure, testée. Liste indicative ALTAIR, à valider par un professionnel :
+ * aucune obligation, aucun délai légal n'est déduit ici.
+ */
+
+export type DossierStatus = "ok" | "manquant" | "alerte" | "reserve";
+export interface DossierItem { code: string; label: string; status: DossierStatus; detail: string; action?: "fiche" | "fichier" | "document" }
+
+export interface DossierInput {
+  today: string;
+  hasEmail: boolean; hasNir: boolean; hasIban: boolean; hasEmergency: boolean;
+  nationality: string | null; workPermitType: string | null; workPermitExpiry: string | null;
+  /** null : le lecteur n'a pas accès aux données de santé (team.sensitive). */
+  medicalVisitDate: string | null | undefined;
+  fileCategories: string[];
+  signedKinds: string[];
+  pendingKinds: string[];
+  hasContract: boolean;
+  contractEnd: string | null;
+}
+
+/** Rappel ALTAIR avant l'échéance du titre de travail (simple alerte d'organisation, pas un délai légal). */
+export const PERMIT_WARNING_DAYS = 60;
+
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+
+export function dossierItems(i: DossierInput): DossierItem[] {
+  const has = (c: string) => i.fileCategories.includes(c);
+  const signed = (k: string) => i.signedKinds.includes(k);
+  const pending = (k: string) => i.pendingKinds.includes(k);
+  const out: DossierItem[] = [];
+  if (i.hasContract) {
+    out.push(signed("contrat") || has("contrat")
+      ? { code: "contrat", label: "Contrat de travail signé", status: "ok", detail: signed("contrat") ? "Signé électroniquement, rangé dans les fichiers" : "Exemplaire signé déposé" }
+      : { code: "contrat", label: "Contrat de travail signé", status: pending("contrat") ? "alerte" : "manquant", detail: pending("contrat") ? "En attente de la signature du salarié" : "À générer et envoyer pour signature", action: "document" });
+  }
+  out.push(has("dpae")
+    ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Déposé" }
+    : { code: "dpae", label: "Accusé de réception de la DPAE", status: "manquant", detail: "À déposer (reçu de l'URSSAF ou du logiciel de paie)", action: "fichier" });
+  out.push(has("identite")
+    ? { code: "identite", label: "Pièce d'identité", status: "ok", detail: "Déposée" }
+    : { code: "identite", label: "Pièce d'identité", status: "manquant", detail: "À déposer (photo ou PDF)", action: "fichier" });
+  if (i.workPermitType) {
+    const exp = i.workPermitExpiry;
+    out.push(!exp ? { code: "titre", label: "Titre de travail", status: "manquant", detail: "Date d'échéance à renseigner", action: "fiche" }
+      : exp < i.today ? { code: "titre", label: "Titre de travail", status: "alerte", detail: `Expiré le ${fr(exp)}`, action: "fiche" }
+      : exp <= addDays(i.today, PERMIT_WARNING_DAYS) ? { code: "titre", label: "Titre de travail", status: "alerte", detail: `Expire le ${fr(exp)} : demander le renouvellement`, action: "fiche" }
+      : { code: "titre", label: "Titre de travail", status: "ok", detail: `Valable jusqu'au ${fr(exp)}` });
+  }
+  out.push({ code: "nir", label: "Numéro de sécurité sociale", status: i.hasNir ? "ok" : "manquant", detail: i.hasNir ? "Renseigné (chiffré)" : "À renseigner sur la fiche", ...(i.hasNir ? {} : { action: "fiche" as const }) });
+  out.push({ code: "iban", label: "Coordonnées bancaires", status: i.hasIban ? "ok" : "manquant", detail: i.hasIban ? "Renseignées (chiffrées)" : "À renseigner sur la fiche", ...(i.hasIban ? {} : { action: "fiche" as const }) });
+  out.push({ code: "email", label: "E-mail (signature et documents en ligne)", status: i.hasEmail ? "ok" : "manquant", detail: i.hasEmail ? "Renseigné" : "Sans e-mail, rien ne peut être signé en ligne", ...(i.hasEmail ? {} : { action: "fiche" as const }) });
+  out.push({ code: "urgence", label: "Contact en cas d'urgence", status: i.hasEmergency ? "ok" : "manquant", detail: i.hasEmergency ? "Renseigné" : "À renseigner sur la fiche", ...(i.hasEmergency ? {} : { action: "fiche" as const }) });
+  out.push(i.medicalVisitDate === undefined
+    ? { code: "visite", label: "Visite d'information et de prévention", status: "reserve", detail: "Réservé aux rôles qui voient les données de santé" }
+    : i.medicalVisitDate || has("sante")
+      ? { code: "visite", label: "Visite d'information et de prévention", status: "ok", detail: i.medicalVisitDate ? `Effectuée le ${fr(i.medicalVisitDate)}` : "Justificatif déposé" }
+      : { code: "visite", label: "Visite d'information et de prévention", status: "manquant", detail: "Date à renseigner ou justificatif à déposer", action: "fiche" });
+  if (i.contractEnd && i.contractEnd <= i.today) {
+    out.push(signed("solde_tout_compte") || has("fin_contrat")
+      ? { code: "stc", label: "Reçu pour solde de tout compte signé", status: "ok", detail: "Rangé dans les fichiers" }
+      : { code: "stc", label: "Reçu pour solde de tout compte signé", status: pending("solde_tout_compte") ? "alerte" : "manquant", detail: pending("solde_tout_compte") ? "En attente de la signature du salarié" : "À générer et envoyer pour signature", action: "document" });
+  }
+  return out;
+}
+
+/** Part des pièces présentes, en pourcentage entier (les pièces réservées ne comptent pas). */
+export function dossierCompletion(items: DossierItem[]): { done: number; total: number; pct: number } {
+  const counted = items.filter((x) => x.status !== "reserve");
+  const done = counted.filter((x) => x.status === "ok").length;
+  return { done, total: counted.length, pct: counted.length ? Math.floor((done * 100) / counted.length) : 100 };
+}

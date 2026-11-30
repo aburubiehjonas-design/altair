@@ -80,6 +80,14 @@ export function signatureRequestMail(o: { firstName: string; title: string; orga
   };
 }
 
+/** Relance automatique d'un document en attente de signature (v0.101) : nouveau lien, même échéance. */
+export function signatureReminderMail(o: { firstName: string; title: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: `Rappel : document à signer, ${o.title}`,
+    text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR (Mon profil). Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
+  };
+}
+
 export function signatureCodeMail(o: { code: string; title: string; sender: string }) {
   return {
     subject: `Votre code de signature : ${o.code}`,
