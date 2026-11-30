@@ -1277,7 +1277,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
   comment: text("comment"),
   /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
   recordedBy: uuid("recorded_by").references(() => users.id),
-  /** Sonde connectée à l'origine du relevé (v0.100) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  /** Sonde connectée à l'origine du relevé (v0.101) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
   sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
@@ -1292,7 +1292,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
 ]);
 
 /**
- * Sondes de température connectées (v0.100) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * Sondes de température connectées (v0.101) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
  * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
  * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
  */
@@ -1319,7 +1319,7 @@ export const temperatureSensors = pgTable("temperature_sensors", {
 ]);
 
 /**
- * Registre des actions correctives HACCP (v0.100) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * Registre des actions correctives HACCP (v0.101) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
  * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
  * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
  */
@@ -1387,7 +1387,7 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
-  /** Quantité reçue en unité de stock (v0.100, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  /** Quantité reçue en unité de stock (v0.101, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
   quantity: numeric("quantity", { precision: 19, scale: 4 }),
   stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
@@ -2165,7 +2165,7 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  // Fichiers générés à la demande (v0.100, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
+  // Fichiers générés à la demande (v0.101, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
   check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
@@ -3221,4 +3221,35 @@ export const duerpVersions = pgTable("duerp_versions", {
 }, (t) => [
   uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
   index("duerp_versions_org_idx").on(t.organizationId),
+]);
+
+/**
+ * Actions préparées par ALTAIR Intelligence (v0.101, niveau 2 « préparation avec validation humaine », §16).
+ * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
+ */
+export const aiActions = pgTable("ai_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** negotiation_email */
+  kind: text("kind").notNull(),
+  /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
+  sourceKey: text("source_key").notNull(),
+  title: text("title").notNull(),
+  /** Contenu préparé (destinataire, objet, texte, chiffres utilisés en chaînes décimales). */
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  sourceHref: text("source_href"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  discardReason: text("discard_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
+  uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
+  check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);

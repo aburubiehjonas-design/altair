@@ -1,5 +1,5 @@
 /**
- * HACCP automatique (v0.100) : règles pures, sans base de données.
+ * HACCP automatique (v0.101) : règles pures, sans base de données.
  * - Sondes : quelles mesures conserver (pas de doublon toutes les minutes, jamais d'écart perdu), sonde muette.
  * - Planning : répartition des postes de nettoyage du jour entre les personnes présentes au planning.
  * Aucun seuil réglementaire ici : les plages sont celles des équipements (à valider par un professionnel, K-060).

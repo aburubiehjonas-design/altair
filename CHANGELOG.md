@@ -1,15 +1,26 @@
 # Journal des modifications
 
-## [0.100.0] — 30/11/2026 — HACCP automatique
+## [0.101.0] — 30/11/2026 — HACCP automatique
 ### Ajouté
 - **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).
 - **Registre des actions correctives** (`/haccp/actions-correctives`) : ouvert automatiquement par le planificateur (sonde muette depuis 2 h, relevés de température et nettoyage quotidien de la veille incomplets, lot à DLC dépassée encore ouvert sur 60 jours) et par les sondes (une action par épisode hors plage), ou signalé par l'équipe ; clos avec l'action menée (`haccp.record`, donc aussi le rôle « Cuisine »). Jamais supprimé ; repris dans les alertes HACCP (et donc les automatisations) et dans le dossier HACCP en PDF.
 - **Planning** : un jour sans personne au planning (alors que l'établissement en a un dans les 7 jours autour) n'ouvre pas d'écart ; le nettoyage dû du jour est réparti entre les personnes de cuisine ou de plonge présentes (tour de rôle, heure limite respectée), « mes postes » sur `/haccp`.
 - **Traçabilité reliée au stock** : un contrôle à réception avec produit, DLC et quantité crée le lot à date limite (Stocks › Dates limites) ; pour une commande, le lot déjà créé par la réception de la commande est repris ; ligne non conforme ou livraison refusée : aucun lot. Recherche **« Retrouver un lot »** (`/haccp/tracabilite/lot`) : livraisons, étiquettes et lots du stock par n° de lot ou produit.
 ### Technique
-- Migration 0078 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-111, K-175 à K-177.
+- Migration 0079 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-112, K-176 à K-178.
 ### Tests
 - `haccp-auto.test.ts` (intégration : sondes, point d'entrée HTTPS, registre, détection, planning, lots), `haccp-automation.test.ts` (règles).
+## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
+### Ajouté
+- **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
+- Relecture : destinataire, objet et texte modifiables ; « Valider et envoyer » met l'e-mail dans la file Gmail de l'organisation, « Envoyé hors ALTAIR » ou « Écarter » (motif obligatoire). Chiffres utilisés affichés à côté. Une seule action en attente par recommandation ; historique des actions traitées.
+### Sécurité
+- Préparer et décider demandent « ai.use » et « purchases.manage » ; consulter « purchases.view ». Rien n'est envoyé sans validation ; refus si aucune hausse ou offre ne le justifie. Préparation, validation (texte corrigé ou non), traitement hors ALTAIR et rejet tracés à l'audit.
+### Technique
+- Migration 0078 (`ai_actions`, index unique partiel sur les actions en attente). `src/lib/intelligence/actions.ts` (modèle d'e-mail, validation), `src/lib/services/ai-actions.ts`. ADR-111, K-175.
+### Tests
+- `intelligence-actions.test.ts` (unitaires), `ai-actions.test.ts` (intégration : préparation, doublon, refus sans chiffre, file Gmail, décisions uniques, droits, isolation), scénario e2e (préparer puis écarter).
+
 ## [0.99.0] — 30/11/2026 — Qualité continue
 ### Ajouté
 - **Suppression d'un plan de salle** (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés définitivement, audit conservé ; refusée si une réservation a utilisé ses tables (archiver le plan dans ce cas).

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.100.0",
+    version: "0.101.0",
     date: "2026-11-30",
     title: "HACCP automatique",
     highlights: [
@@ -26,6 +26,15 @@ export const RELEASES = [
       { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
       { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
       { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
+    version: "0.100.0",
+    date: "2026-11-30",
+    title: "E-mails de négociation préparés pour vous",
+    highlights: [
+      { text: "Sur une recommandation d'achat (hausse de prix, offre moins chère), cliquez sur « Préparer l'e-mail au fournisseur » : ALTAIR rédige la demande avec vos prix et vos volumes.", href: "/intelligence/recommandations" },
+      { text: "Relisez et corrigez l'e-mail dans « Actions à valider », puis envoyez-le par votre Gmail connecté, ou écartez-le. Rien ne part sans vous.", href: "/intelligence/actions" },
     ],
   },
   {

@@ -7,7 +7,7 @@ const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosnif
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers });
 
 /**
- * Mesure d'une sonde de température connectée (v0.100, INTEGRATION_REGISTRY.md « Sondes de température »).
+ * Mesure d'une sonde de température connectée (v0.101, INTEGRATION_REGISTRY.md « Sondes de température »).
  * En-tête : Authorization: Bearer <jeton de la sonde> ; corps JSON : { "temperature": "3.4", "measuredAt"?: "2026-11-30T10:00:00Z" }.
  * Réponses : 201 relevé enregistré, 202 mesure reçue mais non conservée (intervalle), 400 mesure illisible, 401 jeton refusé.
  */
