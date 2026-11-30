@@ -69,7 +69,7 @@ async function load(ctx: AccessContext, id: string, dbx: Q) {
   if (!d) throw new DocError("Document introuvable.");
   await requireEstablishment(ctx, d.establishmentId, dbx as DB);
   // Même message qu'un document absent : on ne révèle pas l'existence d'un document à accès restreint.
-  if (!canReadSensitivity(ctx.role, d.sensitivity)) throw new DocError("Document introuvable.");
+  if (!canReadSensitivity(ctx, d.sensitivity)) throw new DocError("Document introuvable.");
   return d;
 }
 
@@ -81,7 +81,7 @@ const values = (v: z.output<typeof docSchema>, keepSensitivity?: string | null) 
 
 /** On n'écrit pas un document que l'on ne pourrait plus relire (ex. un gérant et la catégorie « Banque »). */
 function assertCanWriteLevel(ctx: AccessContext, level: string) {
-  if (!canReadSensitivity(ctx.role, level)) throw new DocError("Document à accès restreint (banque, impôts…) : seuls la direction et le comptable peuvent l'ajouter ou le modifier.");
+  if (!canReadSensitivity(ctx, level)) throw new DocError("Document à accès restreint (banque, impôts…) : seuls la direction et le comptable peuvent l'ajouter ou le modifier.");
 }
 
 /**
@@ -96,7 +96,7 @@ export async function findDuplicate(ctx: AccessContext, sha: string, excludeId: 
     .where(and(eq(V.organizationId, ctx.organizationId), eq(B.organizationId, ctx.organizationId), eq(V.sha256, sha), excludeId ? ne(B.id, excludeId) : undefined)).orderBy(asc(V.replacedAt)).limit(20);
   const all = [...direct, ...old];
   if (!all.length) return null;
-  const visible = all.find((d) => canAccessEstablishment(ctx, d.establishmentId) && canReadSensitivity(ctx.role, d.sensitivity));
+  const visible = all.find((d) => canAccessEstablishment(ctx, d.establishmentId) && canReadSensitivity(ctx, d.sensitivity));
   return visible ? { docId: visible.id, info: { id: visible.id, title: visible.title } } : { docId: all[0]!.id, info: { hidden: true } };
 }
 
@@ -230,7 +230,7 @@ export async function listDocuments(ctx: AccessContext, opts: { selection: strin
   const scope = and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids),
     opts.archived ? sql`${B.archivedAt} IS NOT NULL` : isNull(B.archivedAt),
     opts.category && isDocCategory(opts.category) ? eq(B.category, opts.category) : undefined);
-  const levels = readableLevels(ctx.role);
+  const levels = readableLevels(ctx);
   const rows = await dbx.select(listCols).from(B).innerJoin(schema.establishments, eq(schema.establishments.id, B.establishmentId))
     .where(and(scope, inArray(B.sensitivity, levels)))
     .orderBy(sql`${B.expiresOn} ASC NULLS LAST`, asc(B.title));
@@ -256,9 +256,9 @@ export async function getDocument(ctx: AccessContext, id: string, today: string,
   let duplicateOf: { id: string; title: string } | { hidden: true } | null = null;
   if (d.duplicateOfId) {
     const [o] = await dbx.select({ id: B.id, title: B.title, establishmentId: B.establishmentId, sensitivity: B.sensitivity }).from(B).where(and(eq(B.id, d.duplicateOfId), eq(B.organizationId, ctx.organizationId)));
-    if (o) duplicateOf = canAccessEstablishment(ctx, o.establishmentId) && canReadSensitivity(ctx.role, o.sensitivity) ? { id: o.id, title: o.title } : { hidden: true };
+    if (o) duplicateOf = canAccessEstablishment(ctx, o.establishmentId) && canReadSensitivity(ctx, o.sensitivity) ? { id: o.id, title: o.title } : { hidden: true };
   }
-  const downloads = hasPermission(ctx.role, "documents.manage")
+  const downloads = hasPermission(ctx, "documents.manage")
     ? await dbx.select({ id: F.id, at: F.createdAt, source: F.source, entityId: F.entityId, fileName: F.fileName, sha256: F.sha256, disposition: F.disposition, user: schema.users.displayName })
       .from(F).leftJoin(schema.users, eq(schema.users.id, F.userId))
       .where(and(eq(F.organizationId, ctx.organizationId), inArray(F.entityId, [id, ...fileVersions.map((v) => v.id)]))).orderBy(desc(F.createdAt)).limit(20)
@@ -323,7 +323,7 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
   if (!establishmentIds.length) return [];
   const B = schema.businessDocuments;
   const rows = await dbx.select(listCols).from(B).innerJoin(schema.establishments, eq(schema.establishments.id, B.establishmentId))
-    .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, establishmentIds), isNull(B.archivedAt), inArray(B.sensitivity, readableLevels(ctx.role)),
+    .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, establishmentIds), isNull(B.archivedAt), inArray(B.sensitivity, readableLevels(ctx)),
       or(sql`${B.expiresOn} IS NOT NULL`, sql`${B.noticeOn} IS NOT NULL`)))
     .orderBy(sql`${B.expiresOn} ASC NULLS LAST`, asc(B.noticeOn));
   return rows.map((r) => ({ ...r, due: dueState(r.expiresOn, r.reminderDays, today), notice: noticeState(r.noticeOn, r.reminderDays, today) }))
@@ -351,7 +351,7 @@ export async function planVaultExport(ctx: AccessContext, opts: { selection: str
   assertPermission(ctx, "documents.manage");
   const ids = await resolveEstablishmentScope(ctx, opts.selection, dbx);
   const B = schema.businessDocuments, V = schema.businessDocumentVersions;
-  const levels = readableLevels(ctx.role);
+  const levels = readableLevels(ctx);
   const docs = ids.length ? await dbx.select({ id: B.id, title: B.title, category: B.category, issuedOn: B.issuedOn, expiresOn: B.expiresOn, fileName: B.fileName, size: B.size, sha256: B.sha256,
     sensitivity: B.sensitivity, fileVersion: B.fileVersion, archivedAt: B.archivedAt, createdAt: B.createdAt, establishment: schema.establishments.name })
     .from(B).innerJoin(schema.establishments, eq(schema.establishments.id, B.establishmentId))
@@ -388,7 +388,7 @@ export async function planVaultExport(ctx: AccessContext, opts: { selection: str
 export async function* streamVault(ctx: AccessContext, plan: VaultPlan, opts: { ip?: string | null } = {}, dbx: DB = defaultDb): AsyncGenerator<ZipEntry> {
   assertPermission(ctx, "documents.manage");
   const B = schema.businessDocuments, V = schema.businessDocumentVersions;
-  const levels: string[] = readableLevels(ctx.role);
+  const levels: string[] = readableLevels(ctx);
   const docIds = [...new Set(plan.entries.map((e) => e.docId))];
   const meta = docIds.length ? await dbx.select({ id: B.id, establishmentId: B.establishmentId, sensitivity: B.sensitivity }).from(B).where(and(eq(B.organizationId, ctx.organizationId), inArray(B.id, docIds))) : [];
   const ok = new Map(meta.filter((d) => canAccessEstablishment(ctx, d.establishmentId) && levels.includes(d.sensitivity)).map((d) => [d.id, d]));

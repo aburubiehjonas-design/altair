@@ -147,7 +147,7 @@ describe("export RGPD d'un salarié", () => {
     expect(Object.keys(z).filter((k) => k.startsWith("fichiers/"))).toHaveLength(1);
     expect(strFromU8(z["messages.csv"]!)).toContain("Message de Xavière");
     expect(JSON.parse(strFromU8(z["code_pin.json"]!)).codePinDefini).toBe(true);
-    expect(JSON.parse(strFromU8(z["compte.json"]!))).toMatchObject({ email: "xaviere@test.local", roleDansOrganisation: "Employé" });
+    expect(JSON.parse(strFromU8(z["compte.json"]!))).toMatchObject({ email: "xaviere@test.local", roleDansOrganisation: "Salarié" });
     expect(strFromU8(z["LISEZMOI.txt"]!)).toContain("à vérifier avant transmission");
     const text = allText(z);
     for (const forbidden of ["Yannick", "Ysecond", Y, yCtx.userId, "Réponse secrète", "Zélie", Z, "Bertrand", "Bautreorga", B.org.id, "$argon2", "pinHash", "passwordHash", "pin_hash", "password_hash", "note planning"]) {

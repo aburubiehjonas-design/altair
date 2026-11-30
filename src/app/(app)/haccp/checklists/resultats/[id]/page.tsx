@@ -38,7 +38,7 @@ export default async function ChecklistResultPage({ params, searchParams }: { pa
           ))}
         </ol>
         {r.comment && <p className="mt-3 text-sm text-muted">{r.comment}</p>}
-        {hasPermission(s.ctx.role, "haccp.manage") && !r.cancelledAt && <div className="mt-4 print:hidden"><CancelForm id={r.id} action={cancelChecklistAction} label="Annuler cette check-list" /></div>}
+        {hasPermission(s.ctx, "haccp.manage") && !r.cancelledAt && <div className="mt-4 print:hidden"><CancelForm id={r.id} action={cancelChecklistAction} label="Annuler cette check-list" /></div>}
       </Card>
     </div>
   );

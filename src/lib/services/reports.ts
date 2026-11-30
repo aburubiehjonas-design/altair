@@ -47,7 +47,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
   const ids = await resolveEstablishmentScope(ctx, selection, dbx);
   if (!ids.length) throw new ReportError("Aucun établissement accessible.");
   const names = (await listEstablishments(ctx, dbx)).filter((r) => ids.includes(r.e.id)).map((r) => r.e.name);
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const sections: ReportSection[] = [];
 
   if (can("finance.view") && can("sales.view")) {
@@ -156,7 +156,7 @@ async function exportTable(ctx: AccessContext, code: string, selection: string |
   let head: string[];
   let rows: (string | number | null)[][];
   if (code === "ventes") {
-    const canTeam = hasPermission(ctx.role, "team.view");
+    const canTeam = hasPermission(ctx, "team.view");
     const s = schema.salesEntries;
     const data = await dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, ids), gte(s.businessDate, period.from), lte(s.businessDate, period.to))).orderBy(asc(s.businessDate), asc(s.ticketRef));
     // Colonnes du format v2 ajoutées EN FIN de ligne : l'ordre des colonnes historiques ne change pas.
@@ -323,7 +323,7 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
     try {
       // Droits réels de la personne (dont la restriction à certains établissements), jamais « tous les établissements » par défaut.
       const ctx = await loadAccessContext(s.createdBy, s.organizationId, dbx);
-      if (!ctx || !hasPermission(ctx.role, "reports.manage")) { skipped++; continue; }
+      if (!ctx || !hasPermission(ctx, "reports.manage")) { skipped++; continue; }
       // Rapport de fermeture (v0.89) : la veille (période quotidienne), un seul établissement (contrainte SQL), mêmes garde-fous.
       const closing = s.kind === "fermeture";
       if (closing && (!s.establishmentId || s.frequency !== "daily")) { skipped++; continue; }

@@ -374,7 +374,7 @@ export async function setWeekBudget(ctx: AccessContext, establishmentId: string,
  */
 export async function weekPerformance(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
   const w = await getWeek(ctx, establishmentId, anyDate, dbx);
-  const canSales = hasPermission(ctx.role, "sales.view");
+  const canSales = hasPermission(ctx, "sales.view");
   const sales = canSales ? await dbx.select({ date: schema.salesEntries.businessDate, ht: sql<string>`sum(${schema.salesEntries.amountHt})` }).from(schema.salesEntries)
     .where(and(eq(schema.salesEntries.organizationId, ctx.organizationId), eq(schema.salesEntries.establishmentId, establishmentId), gte(schema.salesEntries.businessDate, w.monday), lte(schema.salesEntries.businessDate, addDays(w.monday, 6))))
     .groupBy(schema.salesEntries.businessDate) : [];

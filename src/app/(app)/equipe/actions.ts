@@ -50,7 +50,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
   let id: string;
   try {
     const withContract = f.get("withContract") === "on";
-    id = (await createEmployee(s.ctx, { ...employeeValues(f, "", hasPermission(s.ctx.role, "team.sensitive")), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
+    id = (await createEmployee(s.ctx, { ...employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
   } catch (e) {
     const r = toError(e);
     // Les erreurs du contrat initial portent le préfixe « contract. » : on les rattache aux champs c_*.
@@ -64,7 +64,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
 export async function updateEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx.role, "team.sensitive")) as never);
+    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never);
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: "Fiche salarié enregistrée." };
   } catch (e) { return toError(e); }

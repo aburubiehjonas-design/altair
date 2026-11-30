@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
 import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
 import { eventKindLabel } from "@/lib/quotes/rules";
@@ -72,9 +72,9 @@ async function loadPublic(token: string, dbx: DB) {
     .where(eq(t.onlineToken, token)).limit(1);
   if (!r || !r.s.onlineEnabled || !r.s.onlineBy) return null;
   // Le compte qui a ouvert la page doit toujours pouvoir prendre des réservations, sinon la page se ferme d'elle-même.
-  const [m] = await dbx.select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+  const [m] = await dbx.select({ id: schema.memberships.id, role: schema.memberships.role, permissionsAdded: schema.memberships.permissionsAdded, permissionsRemoved: schema.memberships.permissionsRemoved, all: schema.memberships.allEstablishments }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.userId, r.s.onlineBy), eq(schema.memberships.organizationId, r.s.organizationId), sql`${schema.users.disabledAt} is null`));
-  if (!m || !hasPermission(m.role, "reservations.manage")) return null;
+  if (!m || !hasPermission(memberSubject(m), "reservations.manage")) return null;
   // …et avoir encore accès à cet établissement (périmètre restreint retiré ou modifié depuis : la page se ferme).
   if (!m.all) {
     const [scoped] = await dbx.select({ id: schema.membershipEstablishments.membershipId }).from(schema.membershipEstablishments)
@@ -91,7 +91,7 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
   const today = todayParis(now);
   const address = [p.e.addressLine, [p.e.postalCode, p.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm,
-    groups: p.s.onlineGroups && hasPermission(p.ctx.role, "quotes.manage") };
+    groups: p.s.onlineGroups && hasPermission(p.ctx, "quotes.manage") };
 }
 
 /** Heures proposées au public : créneau ouvert, places suffisantes, une table (ou des tables à rapprocher) libre si un plan existe, délai respecté. */
@@ -161,10 +161,10 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
 
 /** Membres ayant `permission` sur cet établissement (destinataires de la cloche). */
 async function managersOf(organizationId: string, establishmentId: string, permission: "reservations.manage" | "quotes.manage", dbx: DB) {
-  const members = await dbx.select({ userId: schema.memberships.userId, role: schema.memberships.role, all: schema.memberships.allEstablishments, id: schema.memberships.id })
+  const members = await dbx.select({ userId: schema.memberships.userId, role: schema.memberships.role, permissionsAdded: schema.memberships.permissionsAdded, permissionsRemoved: schema.memberships.permissionsRemoved, all: schema.memberships.allEstablishments, id: schema.memberships.id })
     .from(schema.memberships).where(eq(schema.memberships.organizationId, organizationId));
   const scoped = await dbx.select({ membershipId: schema.membershipEstablishments.membershipId }).from(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.establishmentId, establishmentId));
-  return members.filter((m) => hasPermission(m.role, permission) && (m.all || scoped.some((s) => s.membershipId === m.id))).map((m) => m.userId);
+  return members.filter((m) => hasPermission(memberSubject(m), permission) && (m.all || scoped.some((s) => s.membershipId === m.id))).map((m) => m.userId);
 }
 
 // ——— Demandes de groupe, privatisation, séminaire (vers le module Commercial) ———
@@ -184,7 +184,7 @@ export const publicGroupSchema = z.object({
 /** Ouverte si la page en ligne l'est, que l'établissement accepte les groupes et que le compte qui l'a ouverte peut gérer le commercial. */
 async function loadGroups(token: string, dbx: DB) {
   const p = await loadPublic(token, dbx);
-  if (!p || !p.s.onlineGroups || !hasPermission(p.ctx.role, "quotes.manage")) return null;
+  if (!p || !p.s.onlineGroups || !hasPermission(p.ctx, "quotes.manage")) return null;
   return p;
 }
 

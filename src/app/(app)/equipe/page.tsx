@@ -24,7 +24,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     teamNames(s.ctx),
     pendingRequestCount(s.ctx),
   ]);
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const canManage = hasPermission(s.ctx, "team.manage");
   const byTeam = new Map<string, typeof rows>();
   for (const r of rows) byTeam.set(r.employee.team, [...(byTeam.get(r.employee.team) ?? []), r]);
   const registerHref = `/equipe/registre${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;

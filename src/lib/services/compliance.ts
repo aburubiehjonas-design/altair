@@ -189,7 +189,7 @@ export async function complianceOverview(ctx: AccessContext, establishmentIds: s
     const rows = await dbx.select({ id: B.id, establishmentId: B.establishmentId, title: B.title, category: B.category, expiresOn: B.expiresOn, reminderDays: B.reminderDays, archivedAt: B.archivedAt, replacedById: B.replacedById, sensitivity: B.sensitivity })
       .from(B).where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids)));
     // Justificatif à accès restreint : l'état reste juste, mais son intitulé n'est pas montré aux rôles sans documents.sensitive (ADR-096).
-    for (const r of rows) docs.set(r.id, canReadSensitivity(ctx.role, r.sensitivity) ? r : { ...r, title: "Justificatif à accès restreint", masked: true });
+    for (const r of rows) docs.set(r.id, canReadSensitivity(ctx, r.sensitivity) ? r : { ...r, title: "Justificatif à accès restreint", masked: true });
   }
   const counts = await activeContractCounts(ctx, ids, today, dbx);
   const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
@@ -239,7 +239,7 @@ export async function setComplianceItem(ctx: AccessContext, input: ItemInput, db
     const B = schema.businessDocuments;
     const [d] = await dbx.select({ id: B.id, establishmentId: B.establishmentId, archivedAt: B.archivedAt, sensitivity: B.sensitivity }).from(B)
       .where(and(eq(B.id, input.documentId), eq(B.organizationId, ctx.organizationId)));
-    if (!d || d.establishmentId !== input.establishmentId || !canReadSensitivity(ctx.role, d.sensitivity)) throw new ComplianceError("Justificatif introuvable pour cet établissement.");
+    if (!d || d.establishmentId !== input.establishmentId || !canReadSensitivity(ctx, d.sensitivity)) throw new ComplianceError("Justificatif introuvable pour cet établissement.");
     if (d.archivedAt) throw new ComplianceError("Ce justificatif est archivé : choisissez sa version en cours.");
     documentId = d.id;
   }
@@ -418,4 +418,4 @@ export async function revokeValidation(userId: string, code: string, reason: str
 export const alertsForAssistant = <T extends { kind: string }>(alerts: T[]): T[] => alerts.filter((a) => a.kind !== "conformite_rh");
 
 /** Ce qui peut servir d'option de justificatif (sélecteur de la page) : hasPermission documents.view requis côté appelant. */
-export const canAttachProof = (ctx: AccessContext) => hasPermission(ctx.role, "compliance.manage") && hasPermission(ctx.role, "documents.view");
+export const canAttachProof = (ctx: AccessContext) => hasPermission(ctx, "compliance.manage") && hasPermission(ctx, "documents.view");

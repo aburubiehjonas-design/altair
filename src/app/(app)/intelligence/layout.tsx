@@ -9,7 +9,7 @@ export default async function IntelligenceLayout({ children }: { children: React
     <>
       <SubNav label="Sections assistant" items={[
         { href: "/intelligence", label: "Assistant", exact: true },
-        ...(hasPermission(s.ctx.role, "connect.manage") ? [{ href: "/intelligence/reglages", label: "Réglages" }] : []),
+        ...(hasPermission(s.ctx, "connect.manage") ? [{ href: "/intelligence/reglages", label: "Réglages" }] : []),
       ]} />
       {children}
     </>

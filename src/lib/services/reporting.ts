@@ -101,7 +101,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...purchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
   const dedup = detectDoubleCounting(expenses.filter((e) => !isPayrollCharge(e)), purchases, period);
-  const withDetail = hasPermission(ctx.role, "team.view");
+  const withDetail = hasPermission(ctx, "team.view");
   const payroll = computePayrollEstimate({
     period, establishmentIds, days: payrollInputs.days, versions: payrollInputs.versions, notes: payrollInputs.notes,
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
@@ -143,7 +143,7 @@ export async function getSalesMetrics(ctx: AccessContext, establishmentIds: stri
     payments: payments.map((p) => ({ establishmentId: p.establishmentId, businessDate: p.businessDate, ticketRef: p.ticketRef, method: p.method, amountTtc: p.amountTtc, status: p.dataStatus as DataStatus, batchId: p.batchId })),
     families,
     servicePeriods,
-    withServerDetail: hasPermission(ctx.role, "team.view"),
+    withServerDetail: hasPermission(ctx, "team.view"),
     lastSyncAt,
     isDemo: org?.isDemo ?? false,
   });

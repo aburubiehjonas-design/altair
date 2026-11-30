@@ -25,7 +25,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const today = todayParis();
   const q = await getQuote(s.ctx, id, today).catch((e) => { if (e instanceof QuoteError) notFound(); throw e; });
-  const manage = hasPermission(s.ctx.role, "quotes.manage");
+  const manage = hasPermission(s.ctx, "quotes.manage");
   const mail = manage ? await activeMailConfig(s.ctx.organizationId) : null;
   const status = q.expired ? "expire" : q.status;
   const hid = { id: q.id };
@@ -80,7 +80,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
             {q.clientEmail && <p><a href={`mailto:${q.clientEmail}`} className="text-accent hover:underline">{q.clientEmail}</a></p>}
             {q.clientPhone && <p><a href={`tel:${q.clientPhone.replace(/\s/g, "")}`} className="text-accent hover:underline">{q.clientPhone}</a></p>}
             {q.clientAddress && <p className="text-muted">{q.clientAddress}</p>}
-            {q.customerId && hasPermission(s.ctx.role, "customers.view") && <Link href={`/clients/${q.customerId}`} className="mt-2 inline-block text-xs text-accent hover:underline">Fiche client</Link>}
+            {q.customerId && hasPermission(s.ctx, "customers.view") && <Link href={`/clients/${q.customerId}`} className="mt-2 inline-block text-xs text-accent hover:underline">Fiche client</Link>}
           </Card>
 
           {manage && (
@@ -112,7 +112,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                       <Label htmlFor="dep-on">Reçu le</Label><Input id="dep-on" name="on" type="date" defaultValue={today} required />
                     </ActionForm>
               )}
-              {q.status === "accepte" && q.eventDate && q.eventDate >= today && hasPermission(s.ctx.role, "reservations.manage") && (
+              {q.status === "accepte" && q.eventDate && q.eventDate >= today && hasPermission(s.ctx, "reservations.manage") && (
                 <Link href={`/reservations/nouvelle?${new URLSearchParams({ e: q.establishmentId, d: q.eventDate, ...(q.customerId ? { client: q.customerId } : {}) })}`} className={btn}><CalendarPlus className="h-4 w-4" aria-hidden />Réserver la date</Link>
               )}
               <div className="flex flex-wrap gap-2 border-t border-border pt-4">

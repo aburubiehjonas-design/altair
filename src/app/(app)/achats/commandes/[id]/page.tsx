@@ -25,7 +25,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (!data) notFound();
   const { order: o, supplier, lines, invoice } = data;
   const status = o.status as OrderStatus;
-  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const canManage = hasPermission(s.ctx, "purchases.manage");
   let catalog: CatalogRow[] = [], others: CatalogRow[] = [];
   if (status === "draft" && canManage) {
     const cat = await orderCatalog(s.ctx, id);
@@ -137,7 +137,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 {invoice ? <p className="text-sm">Facture <Link href={`/achats/factures/${invoice.id}`} className="font-medium text-accent hover:underline">{invoice.number}</Link> enregistrée.</p> : (
                   <>
                     <p className="text-sm text-muted">Saisissez la facture du fournisseur : les lignes reçues sont préremplies et le stock n&apos;est pas compté deux fois.</p>
-                    {hasPermission(s.ctx.role, "purchases.manage") && <Link href={`/achats/factures/nouvelle?commande=${id}`} className={buttonClass("primary", "sm")}>Saisir la facture</Link>}
+                    {hasPermission(s.ctx, "purchases.manage") && <Link href={`/achats/factures/nouvelle?commande=${id}`} className={buttonClass("primary", "sm")}>Saisir la facture</Link>}
                   </>
                 )}
               </div>

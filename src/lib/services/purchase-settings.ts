@@ -36,7 +36,7 @@ export async function purchaseControlFor(ctx: AccessContext, establishmentIds: s
 
 /** Valeurs effectives (et leur origine) pour l'organisation (establishmentId null) ou un établissement. */
 export async function getPurchaseControl(ctx: AccessContext, establishmentId: string | null, dbx: DB = defaultDb) {
-  if (!hasPermission(ctx.role, "purchases.view") && !hasPermission(ctx.role, "stock.view")) throw new PermissionDeniedError("purchases.view");
+  if (!hasPermission(ctx, "purchases.view") && !hasPermission(ctx, "stock.view")) throw new PermissionDeniedError("purchases.view");
   if (establishmentId) await requireEstablishment(ctx, establishmentId, dbx);
   const { org, byEst } = await loadRows(ctx, establishmentId ? [establishmentId] : [], dbx);
   const own = establishmentId ? byEst.get(establishmentId) ?? null : org;

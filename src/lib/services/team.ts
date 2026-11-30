@@ -24,7 +24,7 @@ const HR_SENSITIVE_REFUSED = "Votre rôle ne permet pas de saisir le titre de s�
 const HR_SENSITIVE_FIELDS = ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate", "medicalVisitNextDue"] as const;
 type HrSensitive = Record<(typeof HR_SENSITIVE_FIELDS)[number], string | null>;
 const hideHrSensitive = <T extends HrSensitive>(ctx: AccessContext, e: T): T =>
-  hasPermission(ctx.role, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])) };
+  hasPermission(ctx, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])) };
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(Object.entries(fields).filter(([k]) => !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k))) as Omit<T, (typeof HR_SENSITIVE_FIELDS)[number]>;
 
@@ -123,9 +123,9 @@ export async function createEmployee(ctx: AccessContext, input: EmployeeInput & 
   const data = employeeSchema.parse(input);
   const contract = input.contract ? contractSchema.parse(input.contract) : null;
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  if ((data.socialSecurity || data.iban) && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
-  if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
-  if (!hasPermission(ctx.role, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
+  if ((data.socialSecurity || data.iban) && !hasPermission(ctx, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
+  if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
+  if (!hasPermission(ctx, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
   const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...fields } = data;
   return dbx.transaction(async (tx) => {
@@ -148,7 +148,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   if (!before) throw new TeamError("Salarié introuvable.");
   const data = employeeSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  const sensitive = hasPermission(ctx.role, "team.sensitive");
+  const sensitive = hasPermission(ctx, "team.sensitive");
   if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined)) throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
   if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
@@ -314,7 +314,7 @@ export async function getEmployee(ctx: AccessContext, id: string, opts: { reveal
   if (!e) return null;
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id)).orderBy(desc(schema.employeeContracts.startDate));
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, e.establishmentId));
-  const canSee = hasPermission(ctx.role, "team.sensitive");
+  const canSee = hasPermission(ctx, "team.sensitive");
   const read = (v: string | null) => {
     if (!v) return null;
     try { const plain = open(v); return opts.reveal && canSee ? plain : mask(plain); } catch { return "Illisible (clé de chiffrement)"; }

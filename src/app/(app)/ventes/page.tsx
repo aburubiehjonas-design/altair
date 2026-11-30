@@ -19,7 +19,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const scope = await loadScope(s.ctx, await searchParams);
   const batches = await listImportBatches(s.ctx, scope.establishmentIds);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
-  const canImport = hasPermission(s.ctx.role, "sales.import");
+  const canImport = hasPermission(s.ctx, "sales.import");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Ventes" title="Import des ventes" description="Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données fiscales. En attendant un accès API vérifié, les ventes sont importées par fichier."

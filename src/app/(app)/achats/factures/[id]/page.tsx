@@ -67,15 +67,15 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <p className="mt-3 text-[11px] text-muted">HT de ligne = quantité × prix unitaire, arrondi au centime ; TVA calculée par taux sur le total HT du taux.</p>
             {inv.notes && <p className="mt-3 text-sm">{inv.notes}</p>}
           </Card>
-          {!credit && !inv.cancelledAt && (requests.length > 0 || hasPermission(s.ctx.role, "purchases.manage")) && (
+          {!credit && !inv.cancelledAt && (requests.length > 0 || hasPermission(s.ctx, "purchases.manage")) && (
             <Card>
               <CardTitle hint="Produit manquant, abîmé ou mal facturé">Demande d&apos;avoir</CardTitle>
               {requests.map((r) => <p key={r.id} className="mb-1 text-sm"><Link href={`/achats/avoirs/${r.id}`} className="font-medium text-accent hover:underline">{r.number}</Link> · {formatEUR(Money.of(r.totalHt))} HT · {CREDIT_STATUS_LABELS[r.status as CreditStatus]}</p>)}
-              {hasPermission(s.ctx.role, "purchases.manage") && <Link href={`/achats/avoirs/nouvelle?facture=${inv.id}`} className={buttonClass("secondary", "sm") + " mt-2"}>Demander un avoir</Link>}
+              {hasPermission(s.ctx, "purchases.manage") && <Link href={`/achats/avoirs/nouvelle?facture=${inv.id}`} className={buttonClass("secondary", "sm") + " mt-2"}>Demander un avoir</Link>}
             </Card>
           )}
           {inv.creditRequestId && <Card><p className="text-sm">Cet avoir solde la <Link href={`/achats/avoirs/${inv.creditRequestId}`} className="font-medium text-accent hover:underline">demande d&apos;avoir</Link>.</p></Card>}
-          {!inv.cancelledAt && hasPermission(s.ctx.role, "purchases.cancel") && (
+          {!inv.cancelledAt && hasPermission(s.ctx, "purchases.cancel") && (
             <Card>
               <CardTitle hint="Une pièce n'est jamais modifiée ni effacée : annulez-la puis ressaisissez-la.">Annuler la pièce</CardTitle>
               <CancelInvoiceForm id={inv.id} />

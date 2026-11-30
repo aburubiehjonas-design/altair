@@ -28,7 +28,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
   const perf = await weekPerformance(s.ctx, est.id, monday);
   const w = perf.week;
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const canManage = hasPermission(s.ctx, "team.manage");
   const base = `/planning?e=${est.id}`;
   const weekHref = (m: string) => `${base}&semaine=${m}${vue === "jour" ? `&vue=jour&jour=${addDays(m, (Date.parse(jour) - Date.parse(monday)) / 86_400_000)}` : vue === "heures" ? "&vue=heures" : ""}`;
   const c = { establishmentId: est.id, vue };

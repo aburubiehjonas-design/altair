@@ -27,7 +27,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const today = todayParis();
   const g = await getLead(s.ctx, id, today).catch((e) => { if (e instanceof LeadError) notFound(); throw e; });
   const l = g.lead;
-  const manage = hasPermission(s.ctx.role, "quotes.manage");
+  const manage = hasPermission(s.ctx, "quotes.manage");
   const closed = l.stage === "gagne" || l.stage === "perdu";
   const ests = manage ? (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name })) : [];
   const hid = { id: l.id };

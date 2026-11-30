@@ -9,7 +9,7 @@ import { csvCell as cell } from "@/lib/web/csv";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "clock.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "clock.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const est = sp.get("e") ?? "", month = sp.get("m") ?? "";
   let p: Awaited<ReturnType<typeof payrollMonth>>;

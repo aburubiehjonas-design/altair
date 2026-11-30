@@ -17,7 +17,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const filter = (CUSTOMER_FILTERS.find((f) => f.code === sp.f)?.code ?? "tous") as CustomerFilter;
   const page = Math.max(1, Number(sp.p) || 1);
-  const canManage = hasPermission(s.ctx.role, "customers.manage");
+  const canManage = hasPermission(s.ctx, "customers.manage");
   const tag = typeof sp.tag === "string" ? sp.tag.trim().slice(0, 30) : "";
   const [list, tags] = await Promise.all([listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }), customerTags(s.ctx)]);
   const link = (o: Record<string, string>) => `/clients?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(tag ? { tag } : {}), ...o })}`;

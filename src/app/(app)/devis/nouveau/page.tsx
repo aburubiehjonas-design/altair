@@ -21,7 +21,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   const today = todayParis();
   const valid = new Date(Date.parse(`${today}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
   // Devis depuis une fiche client : coordonnées préremplies.
-  const c = typeof sp.client === "string" && hasPermission(s.ctx.role, "customers.view") ? await getCustomer(s.ctx, sp.client, today).then((g) => g.customer).catch(() => null) : null;
+  const c = typeof sp.client === "string" && hasPermission(s.ctx, "customers.view") ? await getCustomer(s.ctx, sp.client, today).then((g) => g.customer).catch(() => null) : null;
   const known = c && !c.anonymizedAt ? c : null;
   // Devis depuis une demande commerciale : objet, date, convives et contact repris de la demande.
   const lead = typeof sp.lead === "string" ? await getLead(s.ctx, sp.lead, today).then((g) => g.lead).catch(() => null) : null;

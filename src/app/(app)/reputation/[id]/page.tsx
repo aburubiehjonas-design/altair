@@ -21,7 +21,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const g = await getReview(s.ctx, id).catch((e) => { if (e instanceof ReviewError) notFound(); throw e; });
   const r = g.review;
-  const manage = hasPermission(s.ctx.role, "reviews.manage");
+  const manage = hasPermission(s.ctx, "reviews.manage");
   const sent = sentimentOf(r.rating);
   const people = manage ? await reviewAssignees(s.ctx, r.establishmentId) : [];
   return (

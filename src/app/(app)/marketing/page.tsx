@@ -15,7 +15,7 @@ const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris",
 export default async function MarketingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: true });
-  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const manage = hasPermission(s.ctx, "marketing.manage");
   const today = todayParis();
   const [rows, counts] = await Promise.all([
     listCampaigns(s.ctx, scope.selection),

@@ -16,7 +16,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
   const s = await requirePage("marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
-  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const manage = hasPermission(s.ctx, "marketing.manage");
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const rows = await listVisuals(s.ctx, scope.establishmentIds);
   const brand = est ? await getBrand(s.ctx, est.id) : null;

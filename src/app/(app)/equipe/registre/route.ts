@@ -10,13 +10,13 @@ import { todayParis } from "@/lib/web/scope";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "team.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
   const wanted = new URL(req.url).searchParams.get("e");
   const ests = await listEstablishments(s.ctx);
   let ids: string[];
   try { ids = await resolveEstablishmentScope(s.ctx, wanted && ests.some((e) => e.e.id === wanted) ? wanted : "all"); } catch { return new Response("Accès refusé", { status: 403 }); }
   const rows = await personnelRegister(s.ctx, ids);
   // Titre de travail (ADR-095) : colonnes présentes pour tous, renseignées seulement pour team.sensitive (le service rend null sinon).
-  const body = registerCsv(rows, !hasPermission(s.ctx.role, "team.sensitive"));
+  const body = registerCsv(rows, !hasPermission(s.ctx, "team.sensitive"));
   return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-registre-du-personnel-${todayParis()}.csv"`, "Cache-Control": "no-store" } });
 }
