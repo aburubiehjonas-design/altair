@@ -2175,7 +2175,8 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
 });
 
 await step("compteurs de congés : tableau, détail, reprise et export", async () => {
-  const p = owner.page;
+  const { ctx, page: p } = await loginAs("demo.direction@altair.local");
+  await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/equipe/conges?c=tous");
   const table = p.locator("[data-leave-table]");
   await table.waitFor();
@@ -2193,6 +2194,7 @@ await step("compteurs de congés : tableau, détail, reprise et export", async (
   const [dl] = await Promise.all([p.waitForEvent("download"), p.locator("[data-leave-export]").click()]);
   const csv = await (await dl.createReadStream()).toArray();
   assert.match(Buffer.concat(csv).toString("utf8"), /Acquis N-1;Pris N-1;Solde N-1/);
+  await ctx.close();
 });
 
 await step("mobile : navigation repliable", async () => {
