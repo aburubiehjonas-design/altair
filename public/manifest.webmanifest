@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ALTAIR — Restaurant Operating System",
   "short_name": "ALTAIR",
-  "description": "Pilotage du restaurant : stock, commandes, inventaires, résultat.",
+  "description": "Pilotage du restaurant et application salarié : planning, pointage, échanges de shift, stock, commandes, résultat.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
@@ -17,6 +17,8 @@
     { "src": "/brand/altair-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
+    { "name": "Pointer", "short_name": "Pointer", "url": "/moi/pointer", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Mon planning", "short_name": "Planning", "url": "/moi", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
     { "name": "Nouvelle commande", "short_name": "Commande", "url": "/achats/commandes/nouvelle", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
     { "name": "Stock", "short_name": "Stock", "url": "/stocks", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
     { "name": "Inventaires", "short_name": "Inventaire", "url": "/stocks/inventaires", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },

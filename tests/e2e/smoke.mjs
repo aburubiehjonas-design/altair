@@ -2144,6 +2144,46 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await g.ctx.close();
 });
 
+await step("application salarié : onglets, pointage par téléphone avec zone GPS, distance visible du responsable", async () => {
+  const p = owner.page;
+  // La direction active le pointage par téléphone avec une zone de 150 m (coordonnées fictives).
+  await p.goto(BASE + "/pointeuse/telephone");
+  await p.locator("[data-phone-settings]").getByRole("checkbox", { name: /Autoriser le pointage depuis le téléphone/ }).check();
+  await p.fill("#geo-lat", "48.856600");
+  await p.fill("#geo-lng", "2.352200");
+  await p.getByRole("button", { name: "Enregistrer" }).click();
+  await p.getByText("Réglages enregistrés.").waitFor();
+  // Le salarié créé plus haut, sur son téléphone, loin du restaurant.
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", permissions: ["geolocation"], geolocation: { latitude: 48.8666, longitude: 2.3522, accuracy: 15 } });
+  const m = await ctx.newPage();
+  await m.goto(BASE + "/login");
+  await m.fill("#email", `${first.toLowerCase()}@exemple.test`);
+  await m.fill("#password", "MotDePasseSalarie-2026");
+  await m.click("button[type=submit]");
+  await m.waitForURL(/\/moi$/);
+  const tabs = m.getByRole("navigation", { name: "Raccourcis" });
+  for (const t of ["Planning", "Pointer", "Échanges", "Messages", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
+  await tabs.getByRole("link", { name: "Pointer", exact: true }).click();
+  await m.waitForURL(/\/moi\/pointer$/);
+  const spot = m.locator("[data-phone-spot]").first();
+  await spot.getByText(/zone de 150 m/).waitFor();
+  const button = spot.locator("[data-phone-punch] button").first();
+  const kind = (await button.textContent())?.trim();
+  await button.click();
+  await spot.locator('[data-phone-result="error"]').getByText(/1,1 km de l'établissement/).waitFor();
+  // Sur place : accepté.
+  await ctx.setGeolocation({ latitude: 48.8567, longitude: 2.3523, accuracy: 12 });
+  await spot.getByRole("button", { name: kind }).click();
+  await spot.locator('[data-phone-result="ok"]').getByText(new RegExp(`« ${kind} » enregistrée`)).waitFor();
+  await shot(m, "29c-salarie-pointage-telephone");
+  await m.goto(BASE + "/moi/echanges");
+  await m.getByRole("heading", { name: "Échanges de shift" }).waitFor();
+  await ctx.close();
+  // Le responsable voit le pointage « Téléphone » et la distance, jamais la position.
+  await p.goto(BASE + "/pointeuse");
+  await p.getByText(/Téléphone · à 13 m/).first().waitFor();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

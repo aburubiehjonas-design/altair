@@ -77,7 +77,9 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
     const shifts = shiftRows.filter((s) => s.employeeId === e.id).map((s) => ({
       id: s.id, date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), breakMinutes: s.breakMinutes, team: s.team, tag: s.tag, note: s.note,
       minutes: workedMinutes(s), validated: !!s.validatedAt, noShow: s.noShow,
-      actualStart: s.actualStart?.slice(0, 5) ?? null, actualEnd: s.actualEnd?.slice(0, 5) ?? null, realMinutes: s.validatedAt ? realWorkedMinutes(s) : null,
+      // Heures réelles (pointées, validées) : seulement pour soi ; les collègues ne voient que le planning publié.
+      actualStart: e.id === me.id ? s.actualStart?.slice(0, 5) ?? null : null, actualEnd: e.id === me.id ? s.actualEnd?.slice(0, 5) ?? null : null,
+      realMinutes: e.id === me.id && s.validatedAt ? realWorkedMinutes(s) : null,
     }));
     return { id: e.id, name: `${e.firstName} ${e.lastName}`.trim(), firstName: e.firstName, team: e.team, isMe: e.id === me.id, shifts,
       absences: absences.filter((a) => a.employeeId === e.id).map((a) => ({ date: a.date, kind: a.kind, part: a.part })),

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
+import { ArrowLeftRight, Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
 import { MODULES, isModuleStarted, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -16,6 +16,8 @@ function Icon({ name }: { name: string }) {
 
 const PERSONAL = [
   { href: "/moi", label: "Mon planning", icon: CalendarDays, match: (p: string) => p === "/moi" },
+  { href: "/moi/pointer", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/moi/pointer") },
+  { href: "/moi/echanges", label: "Échanges de shift", icon: ArrowLeftRight, match: (p: string) => p.startsWith("/moi/echanges") },
   { href: "/moi/equipe", label: "L'équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },

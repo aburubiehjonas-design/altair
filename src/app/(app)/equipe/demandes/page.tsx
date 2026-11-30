@@ -7,9 +7,10 @@ import { listEstablishments } from "@/lib/services/structure";
 import { absenceLabel } from "@/lib/team/planning";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
-import { decideRequestAction } from "../space-actions";
+import { decideRequestAction, decideSwapAction } from "../space-actions";
+import { SWAP_STATUS_LABEL, listSwaps } from "@/lib/services/shift-swaps";
 
-export const metadata: Metadata = { title: "Demandes d'absence" };
+export const metadata: Metadata = { title: "Demandes d'absence et échanges" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const period = (r: { startDate: string; endDate: string; part: string }) =>
   `${r.startDate === r.endDate ? `le ${day(r.startDate)}` : `du ${day(r.startDate)} au ${day(r.endDate)}`}${r.part === "matin" ? " (matin)" : r.part === "apres_midi" ? " (après-midi)" : ""}`;
@@ -17,12 +18,50 @@ const period = (r: { startDate: string; endDate: string; part: string }) =>
 export default async function AbsenceRequests() {
   const s = await requirePage("team.view");
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
-  const { pending, decided } = await listAbsenceRequests(s.ctx, ests);
+  const [{ pending, decided }, swaps] = await Promise.all([listAbsenceRequests(s.ctx, ests), listSwaps(s.ctx, ests)]);
   const canManage = hasPermission(s.ctx.role, "team.manage");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter pose l'absence au planning."
+      <PageHeader eyebrow="ALTAIR Équipe" title="Demandes d'absence et échanges" description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning ; valider un échange de shift modifie le planning."
         actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
+      <section aria-labelledby="h-swaps" className="mb-8" data-swaps-manager>
+        <h2 id="h-swaps" className="mb-3 font-semibold">Échanges de shift{swaps.pending.length ? ` à valider (${swaps.pending.length})` : ""}</h2>
+        {!swaps.pending.length ? (
+          <p className="text-sm text-muted">Aucun échange à valider.{swaps.waiting.length ? ` ${swaps.waiting.length} proposition(s) attendent encore la réponse d'un collègue.` : ""}</p>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {swaps.pending.map((r) => (
+              <Card key={r.id}>
+                <CardTitle hint={`accepté par ${r.to}`}>{r.take ? `${r.from} ⇄ ${r.to}` : `${r.from} → ${r.to}`}</CardTitle>
+                <p className="text-sm">{r.take ? <>Shift du <strong>{r.give}</strong> contre le shift du <strong>{r.take}</strong></> : <>Cession du shift du <strong>{r.give}</strong></>}</p>
+                {r.message && <p className="mt-1 text-sm text-muted">« {r.message} »</p>}
+                {canManage && (
+                  <div className="mt-3 flex flex-wrap items-start gap-2">
+                    <ActionForm action={decideSwapAction} hidden={{ id: r.id, decision: "accept" }} submit="Valider l'échange" className="space-y-1" />
+                    <ActionForm action={decideSwapAction} hidden={{ id: r.id, decision: "refuse" }} submit="Refuser" className="flex flex-wrap items-start gap-2 space-y-0"
+                      buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger">
+                      <label htmlFor={`swap-note-${r.id}`} className="sr-only">Motif du refus</label>
+                      <Input id={`swap-note-${r.id}`} name="note" maxLength={500} placeholder="Motif du refus (facultatif)" className="h-9 w-56" />
+                    </ActionForm>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+        {swaps.decided.length > 0 && (
+          <details className="mt-3 max-w-3xl text-sm">
+            <summary className="cursor-pointer text-muted">Derniers échanges tranchés</summary>
+            <ul className="mt-2 divide-y divide-border">{swaps.decided.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{r.from} → {r.to} · {r.give}{r.take ? ` contre ${r.take}` : ""}{r.decisionNote && <span className="block text-xs text-muted">{r.decisionNote}</span>}</span>
+                <Badge tone={r.status === "acceptee" ? "success" : r.status === "refusee" ? "danger" : "neutral"}>{SWAP_STATUS_LABEL[r.status]}</Badge>
+              </li>
+            ))}</ul>
+          </details>
+        )}
+      </section>
+      <h2 className="mb-3 font-semibold">Demandes d&apos;absence</h2>
       {!pending.length ? <EmptyState title="Aucune demande en attente">Les nouvelles demandes apparaîtront ici et dans le menu Équipe.</EmptyState> : (
         <div className="grid gap-4 lg:grid-cols-2">
           {pending.map(({ r, firstName, lastName, team }) => (

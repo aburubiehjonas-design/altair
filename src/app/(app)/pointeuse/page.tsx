@@ -64,7 +64,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                     <td><ul className="space-y-1">{r.events.map((e) => (
                       <li key={e.id} className={`flex flex-wrap items-center gap-1.5 text-xs ${e.status === "annule" ? "text-muted line-through" : ""}`}>
                         <span className="font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
-                        {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}</Badge>}
+                        {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}{e.geoDistanceM !== null ? ` · à ${e.geoDistanceM} m` : ""}</Badge>}
                         {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                         {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
                         {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] hover:border-accent" />}

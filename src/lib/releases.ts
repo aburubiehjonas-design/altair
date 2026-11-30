@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Application salarié : pointer depuis son téléphone et échanger ses shifts",
+    highlights: [
+      { text: "Vos salariés pointent depuis leur téléphone (ALTAIR installé sur l'écran d'accueil). Posez une zone autour du restaurant : en dehors, le pointage est refusé. ALTAIR ne garde jamais leur position, seulement la distance.", href: "/pointeuse/telephone" },
+      { text: "Un salarié peut donner un de ses shifts à un collègue ou l'échanger contre un des siens : le collègue accepte, puis vous validez, et le planning se met à jour tout seul.", href: "/equipe/demandes" },
+      { text: "Chaque matin, ALTAIR peut reporter les heures pointées de la veille dans le planning : elles alimentent les compteurs et la masse salariale réelle sans saisie.", href: "/pointeuse/telephone" },
+      { text: "Côté salarié, la barre du bas devient : Planning, Pointer, Échanges, Messages, Profil.", href: "/moi" },
+    ],
+    fixes: ["Dans le planning publié vu par un salarié, les heures réellement pointées des collègues ne sont plus transmises : chacun ne voit que les siennes."],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",

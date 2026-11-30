@@ -339,6 +339,14 @@
 - [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
+## Application salarié et pointeuse (v0.101, 30/11/2026, fil parallèle)
+- [x] Pointage depuis le téléphone, zone GPS facultative (distance seulement), refus tracés
+- [x] Report automatique des heures pointées dans le planning chaque matin (droits de la personne qui l'active)
+- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration
+- [x] Barre d'onglets salarié (Planning, Pointer, Échanges, Messages, Profil), raccourcis de l'application
+- [ ] Solde de congés dans l'espace salarié (fil « congés payés », `myLeaveBalance`)
+- [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

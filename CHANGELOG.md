@@ -1,5 +1,22 @@
 # Journal des modifications
 
+## [0.101.0] — 30/11/2026 — Application salarié : pointage par téléphone, zone GPS, échanges de shift
+### Ajouté
+- **Pointage depuis le téléphone** (`/moi/pointer`) : le salarié connecté à son espace pointe arrivée, pauses et départ sans passer par la borne, heure du serveur, source « Téléphone ». Activation par établissement dans `/pointeuse/telephone` (clock.manage). La page garde le parcours QR (`?b=…&t=…`).
+- **Zone de pointage facultative** (géorepérage) : centre (bouton « Utiliser la position de cet appareil » ou saisie) et rayon de 30 m à 2 km (150 m par défaut). Hors zone, sans position ou avec une précision au-delà de 500 m : pointage refusé avec la distance, tentative tracée (`clock.phone_refused`). Seules la distance et la précision sont gardées avec le pointage, jamais la position ; le responsable voit « Téléphone · à N m » dans la pointeuse.
+- **Report automatique des heures pointées** : chaque matin à partir de 6 h, le planificateur valide les shifts de la veille avec les heures pointées (mêmes règles que « Reporter les heures pointées » : journées complètes et sans anomalie seulement), avec les droits de la personne qui l'a activé ; s'ils ont disparu, rien n'est reporté (`clock.auto_apply_skipped`). Les heures réelles alimentent ainsi les compteurs et la masse salariale sans saisie.
+- **Échanges de shift** (`/moi/echanges`, lien « Échanger » sous chaque shift à venir) : cession à un collègue ou échange contre un de ses shifts publiés (28 jours), message facultatif ; le collègue accepte ou refuse, puis un responsable valide dans `/equipe/demandes`. Le planning change seulement à la validation, après revérification (shifts inchangés depuis la demande, à venir, non validés, aucun chevauchement créé) ; la semaine publiée passe « modifiée ». E-mails au collègue, à la direction et aux deux salariés par la boîte Gmail de l'organisation si elle est connectée (type « Échange de shift »). Demandes ouvertes expirées par le planificateur si un shift a changé ou est passé.
+- **Application installable** : barre d'onglets salarié Planning, Pointer, Échanges, Messages, Profil (HACCP et équipe dans le menu) ; raccourcis « Pointer » et « Mon planning » sur l'icône de l'application.
+### Corrigé
+- `publishedWeek` ne renvoie plus les heures réelles (pointées, validées) des collègues : seulement celles du salarié connecté.
+### Sécurité
+- `Permissions-Policy` : `geolocation=(self)` (au lieu de `()`), nécessaire au contrôle de zone ; aucun site tiers.
+- Pointage par téléphone : fiche du compte connecté seulement (self.view), dans son établissement. Échanges : le salarié n'agit que sur ses shifts et ses demandes ; validation team.manage avec filtrage organisation et établissement ; tout est audité.
+### Technique
+- Migration 0079 (`shift_swaps` ; `clock_qr_settings` : `phone_enabled`, `geo_lat`, `geo_lng`, `geo_radius_m`, `auto_apply`, `auto_apply_by`, `auto_applied_day` ; `clock_events` : source `telephone`, `geo_distance_m`, `geo_accuracy_m`). `src/lib/team/geofence.ts`, `src/lib/team/swaps.ts`, `src/lib/services/shift-swaps.ts`. ADR-112, K-176, K-177.
+### Tests
+- Unitaires `geofence.test.ts` (distance, zone, précision, saisie, chevauchements) ; intégration `staff-app.test.ts` (pointage téléphone avec et sans zone, droits, report automatique et droits perdus, échanges : publication, compte du collègue, acceptation, validation, chevauchement, shift modifié et expiration, annulation) ; scénario e2e sur iPhone (onglets, refus hors zone, pointage sur place, distance vue du responsable).
+
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.

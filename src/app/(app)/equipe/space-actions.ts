@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
 import { SpaceError, decideAbsenceRequest, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { SwapError, decideSwap } from "@/lib/services/shift-swaps";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -84,4 +85,17 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/equipe/demandes");
   revalidatePath("/planning");
   return { status: "success", message: accept ? "Demande acceptée : l'absence est posée au planning." : "Demande refusée." };
+}
+
+export async function decideSwapAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const accept = str(f, "decision") === "accept";
+  try { await decideSwap(s.ctx, str(f, "id"), accept, str(f, "note")); } catch (e) {
+    if (e instanceof SwapError) return { status: "error", message: e.message };
+    return fail(e);
+  }
+  deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath("/equipe/demandes");
+  revalidatePath("/planning");
+  return { status: "success", message: accept ? "Échange validé : le planning est à jour et les deux salariés sont prévenus." : "Échange refusé." };
 }
