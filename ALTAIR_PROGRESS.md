@@ -3,7 +3,8 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 30/11/2026.
-- **Version en production** : **0.99.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Version en production** : **0.100.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.100** : actions à valider (`/intelligence/actions`, niveau 2) : e-mail de négociation fournisseur préparé depuis une recommandation d'achat, relu, corrigé, envoyé par la file Gmail ou écarté ; migration 0078, ADR-111, K-175.
 - **Livré en v0.99** : qualité continue (transfert refusé avant un inventaire validé, prix des offres fournisseur dans les bons de commande, rattrapage d'un rapport quotidien manqué, pastille des brouillons à valider dans le menu, journal des fichiers générés, suppression d'un plan de salle ; migration 0077, ADR-109, ADR-110).
 - **Livré en v0.96** : conformité plus automatique (affiches prix et allergènes calculées depuis les fiches techniques, champs préremplis qui suivent les données, justificatif proposé pour chaque obligation ; ADR-106).
 - **Livré en v0.95** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
@@ -527,7 +528,7 @@ Manques principaux :
 
 | Section | Fonctionnalité | Statut | Preuve / manque | Dépendance | Prochaine étape | Effort |
 |---|---|---|---|---|---|---|
-| §6 Achats | Négociation et e-mails préparés par l'IA | Non développée | Negotiator « à venir » (`registry.ts` l.33) | Clé Anthropic, Gmail | Action « préparer un e-mail de négociation » validée | M |
+| §6 Achats | Négociation et e-mails préparés par l'IA | Développée | v0.100 : e-mail préparé par modèle depuis une hausse ou une offre, validé par une personne (`ai-actions.test.ts`) ; Negotiator « à venir » (`registry.ts` l.33) | Clé Anthropic, Gmail | Action « préparer un e-mail de négociation » validée | M |
 | §7 Stock | Consommations anormales | Développée | `/stocks/ecarts` (v0.84, FIN-STOCK-006) : réel − pertes − théorique par produit entre deux inventaires, valorisé au coût figé de l'inventaire final, tri par écart valorisé ; `consumptionBetween` alimente le résultat estimé depuis v0.81 | — | Alerte sur écart inexpliqué au-delà d'un seuil réglé | S |
 | §7 Fiches techniques | Prix de vente recommandés par l'IA | En développement | `suggestedPrice()` est une formule déterministe et testée, pas une recommandation IA | Ventes par article | Recommandation par l'assistant | M |
 | §8 Équipe | Plannings optimisés par l'IA | Non développée | L'assistant lit le planning (v0.77) sans rien proposer ; pas de météo ni de calendrier | Sources externes, prévisions | Proposition validée et contrôlée HCR | XL |
@@ -549,7 +550,7 @@ Manques principaux :
 | §16 IA | Questions administratives (URSSAF, risques) | En attente de validation réglementaire | Alertes seulement | Professionnel, clé | Liste validée des pièces URSSAF | L |
 | §16 IA | « Fais-moi un rapport complet » | En attente d'accès API | Rapport testé ; IA jamais appelée (K-079) | Clé | Lien vers le PDF | S |
 | §16 IA | Compétences combinées (directeur, contrôleur, RH, marketing…) | En développement | 7 outils (l.111-129) ; manquent réputation, HACCP, documents, banque, paie (K-085) | Clé | Outils manquants | L |
-| §16 IA | Trois niveaux d'autonomie | En développement | Niveau 1 seulement | Clé | File d'actions à valider | XL |
+| §16 IA | Trois niveaux d'autonomie | En développement | Niveau 1 (recommandations, v0.98) et niveau 2 pour les e-mails de négociation (`ai-actions.test.ts`, v0.100) ; niveau 3 non développé | Clé | File d'actions à valider | XL |
 | §16 IA | Contrôles renforcés des actions sensibles | Non développée | Sans objet tant que l'IA n'agit pas | Niveaux 2 et 3 | Matrice des actions sensibles | M |
 | §18 Prévisions | Moteur prédictif (météo, vacances, événements) | Non développée | Aucune source | Historique réel, API météo | Modèle simple et explicable | XL |
 | §18 Prévisions | Prévision du CA (jour, semaine, mois, année) | Développée | v0.97 : CA HT prévu jour par jour sur 7 à 92 jours (même jour de semaine N-1 ± 3 semaines, plancher des réservations, fermetures), statut « prévisionnel » (FIN-FORECAST-001, `forecast.test.ts`) ; pas de vue annuelle | Historique réel | Vue mois et année, non-venues (K-167) | L |
