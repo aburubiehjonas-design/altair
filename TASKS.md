@@ -313,10 +313,11 @@
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
 - [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
 - [x] v0.94 : générateur d'affichages (modèles à valider)
+- [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Intelligence §16 (30/11/2026, fil parallèle)
-- [x] v0.96 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
+- [x] v0.97 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
 - [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 

@@ -3,9 +3,10 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 29/11/2026.
-- **Version en production** : **0.96.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
-- **Livré en v0.96** : recommandations ALTAIR sans clé (`/intelligence/recommandations` : hausses de prix, offres moins chères, plats à repositionner ou retirer, jours de ventes anormaux, rythme de l'objectif du mois, ratios au-dessus de l'objectif, impact estimé et hypothèses), trois outils de plus pour l'assistant (recommandations, budget du mois, carte), ADR-106, K-165, K-166.
-- **Livré en v0.94** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
+- **Version en production** : **0.97.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.97** : recommandations ALTAIR sans clé (`/intelligence/recommandations` : hausses de prix, offres moins chères, plats à repositionner ou retirer, jours de ventes anormaux, rythme de l'objectif du mois, ratios au-dessus de l'objectif, impact estimé et hypothèses), trois outils de plus pour l'assistant (recommandations, budget du mois, carte), ADR-107, K-166, K-167.
+- **Livré en v0.94** : conformité plus automatique (affiches prix et allergènes calculées depuis les fiches techniques, champs préremplis qui suivent les données, justificatif proposé pour chaque obligation ; ADR-106).
+- **Livré en v0.95** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
 - **Livré en v0.94** : générateur d'affichages salariés et clients (`/conformite/affichages` : 22 modèles à valider, champs préremplis depuis ALTAIR, PDF A4/A3 unitaire ou complet, photo de l'installation, validation par le responsable ; migration 0075, ADR-104).
 - **Livré en v0.93** : DUERP versionné (`/conformite/duerp` : unités de travail, risques cotés gravité × probabilité, actions de prévention, modèle restaurant sans cotation, versions publiées figées en PDF, dernière version dans le dossier S.O.S. de l'inspection du travail ; migration 0074, ADR-103).
 - **Livré en v0.78** : inscription publique avec confirmation de l'e-mail, protections contre les abus et liste « Bien démarrer », société TEST et console `/plateforme`, isolation entre restaurants revue (`tenant-isolation.test.ts`), suppression d'un établissement, effacement des données Pennylane à la déconnexion (migrations 0056 à 0059).
@@ -46,11 +47,11 @@ Le registre compte 434 fonctionnalités. Répartition par priorité et par statu
 |---|---|---|---|---|---|---|---|---|
 | P0 Fondations | 18 | 1 | 1 | 13 | 1 | 0 | 0 | 34 |
 | P1 Rentabilité et données réelles | 39 | 0 | 10 | 41 | 14 | 0 | 23 | 127 |
-| P2 Administration et conformité | 33 | 0 | 3 | 47 | 5 | 16 | 37 | 141 |
+| P2 Administration et conformité | 34 | 0 | 3 | 47 | 5 | 16 | 36 | 141 |
 | P3 Automatisations | 11 | 0 | 10 | 19 | 6 | 2 | 24 | 72 |
 | P4 Marketing | 3 | 0 | 2 | 5 | 7 | 0 | 11 | 28 |
 | P5 Intelligence avancée | 1 | 0 | 1 | 10 | 4 | 2 | 14 | 32 |
-| **Total** | **105** | **1** | **27** | **135** | **37** | **20** | **109** | **434** |
+| **Total** | **106** | **1** | **27** | **135** | **37** | **20** | **108** | **434** |
 
 Manques principaux :
 
@@ -363,8 +364,8 @@ Manques principaux :
 | 15.9 ERP | Formations incendie, exercices d'évacuation | Non développée | Aucune table | — | Enregistrer avec échéance | S |
 | 15.9 ERP | Attestations d'accessibilité, mises en conformité | En développement | Dépôt générique ; interventions | — | Types au référentiel ERP | S |
 | 15.10 Affichages | Catalogue des affichages pour les salariés | En attente de validation réglementaire | v0.94 : 12 modèles (`postings.ts`), champs préremplis, PDF A4/A3, photo, validation ; `compliance-postings.test.ts` (K-162) | Validation juridique | Textes sourcés | M |
-| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie depuis le profil ; prix et allergènes saisis à la main (K-163) | Validation réglementaire | Liaison carte et allergènes | M |
-| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Non développée | `pdf.ts` en A4 seulement | Catalogues | A3, table des affiches installées, ZIP | M |
+| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie ; v0.96 : prix et allergènes calculés depuis les fiches techniques (K-165) | Validation réglementaire | Carte par établissement | S |
+| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Opérationnelle en production | v0.94 : `posting-pdf.ts` A4/A3, photo, validation, « Tout en A4 » ; v0.96 : champs automatiques | — | — | S |
 | 15.11 Environnement | Déchets, biodéchets, huiles usagées, bac à graisse, rejets, acoustique | En développement | Documents génériques ; `/haccp/huiles` concerne la qualité de l'huile | — | Catégorie « Environnement » et bordereaux | M |
 | 15.11 Environnement | Emballages, vaisselle réemployable, gaspillage (AGEC) | Non développée | Rien | Validation AGEC, profil | Indicateurs depuis achats et pertes | L |
 | 15.12 Juridique | Coffre juridique et assurances | Opérationnelle en production | `business-docs.ts` (v0.30), `business-docs.test.ts` (4 cas). Catégories génériques | — | Sous-types précis | S |
@@ -538,9 +539,9 @@ Manques principaux :
 | 15.17 Veille | Moteur de veille réglementaire | Non développée | Aucune source au registre | Légifrance PISTE, juriste | Veille semi-manuelle validée | XL |
 | §16 IA | Assistant central (conversations, droits, plafond, audit) | En attente d'accès API | `assistant.ts`, `assistant.test.ts` (10 cas simulés), K-079 | Clé Anthropic | Premier essai réel, puis « verified » | S |
 | §16 IA | Réponses fondées sur les données réelles (statut, donnée manquante, actions) | En attente d'accès API | Prompt `SYSTEM` ; qualité jamais observée | Clé | Jeu de questions types | S |
-| §16 IA | Questions financières (gain du jour, objectif, trésorerie) | En développement | `rapport_de_gestion` ; outil `budget_du_mois` (v0.96, `recommendations.test.ts`) ; trésorerie mono-établissement | Clé, ventes réelles | Outil « budget_du_mois » | M |
-| §16 IA | Questions achats (fournisseur le plus cher, économies) | Développée | Outil achats ; hausses et offres moins chères via l'outil `recommandations` (v0.96) | Clé | Outil de comparaison de prix | M |
-| §16 IA | Questions sur la carte (menu engineering) | Développée | Outil `carte` (v0.96) sur le menu engineering ; recommandations prix / retrait | Ventes par article | Outil fiches techniques | M |
+| §16 IA | Questions financières (gain du jour, objectif, trésorerie) | En développement | `rapport_de_gestion` ; outil `budget_du_mois` (v0.97, `recommendations.test.ts`) ; trésorerie mono-établissement | Clé, ventes réelles | Outil « budget_du_mois » | M |
+| §16 IA | Questions achats (fournisseur le plus cher, économies) | Développée | Outil achats ; hausses et offres moins chères via l'outil `recommandations` (v0.97) | Clé | Outil de comparaison de prix | M |
+| §16 IA | Questions sur la carte (menu engineering) | Développée | Outil `carte` (v0.97) sur le menu engineering ; recommandations prix / retrait | Ventes par article | Outil fiches techniques | M |
 | §16 IA | Performance des serveurs | En attente d'accès API | Pas de ventes par serveur | Cashpad | Données, puis outil | L |
 | §16 IA | Questions stratégiques (embauche, 2e restaurant, +5 000 €/mois) | Non développée | Simulateur non exposé | Clé, prévisions | Outils de simulation | L |
 | §16 IA | Questions administratives (URSSAF, risques) | En attente de validation réglementaire | Alertes seulement | Professionnel, clé | Liste validée des pièces URSSAF | L |

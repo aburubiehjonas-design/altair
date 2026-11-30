@@ -1,5 +1,5 @@
 /**
- * Recommandations ALTAIR (v0.96) : assemble les moteurs déterministes existants (hausses de prix, offres fournisseurs,
+ * Recommandations ALTAIR (v0.97) : assemble les moteurs déterministes existants (hausses de prix, offres fournisseurs,
  * menu engineering, ventes importées, budget du mois) en actions concrètes classées par gravité et par impact estimé.
  * Fonctionne sans clé d'IA. Chaque source n'est lue que si le rôle peut ouvrir l'écran correspondant ; une source
  * en erreur n'empêche pas les autres (elle est signalée dans `unavailable`). Lecture seule : rien n'est écrit.

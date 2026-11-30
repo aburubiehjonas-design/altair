@@ -6,14 +6,19 @@
  *   requireEstablishment, writeAudit pour toute écriture.
  * - Catalogue « à valider par un professionnel » (src/lib/compliance/postings.ts) : aucune affiche n'est déclarée obligatoire,
  *   aucun modèle officiel ni texte de loi n'est reproduit, un champ vide s'imprime « À compléter ».
- * - Préremplissage seulement à partir de données déjà saisies (établissement, IDCC, service de santé au travail, licence).
+ * - Préremplissage seulement à partir de données déjà saisies (établissement, IDCC, service de santé au travail, licence,
+ *   et depuis v0.96 prix et allergènes de la carte calculés depuis les fiches techniques). Un champ égal à sa valeur
+ *   préremplie n'est pas enregistré : il suit automatiquement les données d'ALTAIR (seule une saisie différente le fige).
  * - Photo justificative : JPEG, PNG ou WebP vérifiés sur les premiers octets, 5 Mo au plus.
  */
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { alcoholLicenceLabel } from "@/lib/compliance/rules";
-import { OFFICIAL_MODEL_NOTE, POSTINGS, postingByCode, postingState, renderPostingBody, type Paper, type PostingModel, type Prefill } from "@/lib/compliance/postings";
+import { OFFICIAL_MODEL_NOTE, POSTINGS, menuAllergensText, menuPricesText, postingByCode, postingState, renderPostingBody, type Paper, type PostingModel, type Prefill } from "@/lib/compliance/postings";
+import { allergenLabel } from "@/lib/recipes/allergens";
+import { Money, formatEUR } from "@/lib/finance";
+import { soldMenuUnchecked } from "./stock";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
 import { sniffMime } from "./employee-space";
 import { ComplianceError } from "./compliance";
@@ -36,7 +41,10 @@ async function prefillValues(ctx: AccessContext, establishmentId: string, dbx: D
     .from(E).innerJoin(C, eq(C.id, E.companyId)).where(and(eq(E.id, establishmentId), eq(E.organizationId, ctx.organizationId)));
   const [profile] = await dbx.select({ licence: R.alcoholLicence }).from(R).where(and(eq(R.establishmentId, establishmentId), eq(R.organizationId, ctx.organizationId)));
   const licence = profile?.licence && profile.licence !== "inconnue" ? alcoholLicenceLabel(profile.licence) : null;
+  const menu = await soldMenuUnchecked(ctx, dbx);
   return {
+    menu_prices: menuPricesText(menu, (p) => formatEUR(Money.of(p))),
+    menu_allergens: menuAllergensText(menu, allergenLabel),
     establishment_name: row?.name ?? null,
     establishment_address: [row?.address, [row?.postal, row?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null,
     idcc: row?.idcc ?? null,
@@ -62,7 +70,7 @@ export async function listPostings(ctx: AccessContext, establishmentId: string, 
       const r = rows.find((x) => x.code === m.code) ?? null;
       const values = merged(m, r?.values ?? null, pre);
       return { model: m, record: r, values, hasPhoto: !!r?.photoMime,
-        state: postingState(m, r ? { values: r.values, hasPhoto: !!r.photoMime, validatedAt: r.validatedAt } : null) };
+        state: postingState(m, r ? { values, hasPhoto: !!r.photoMime, validatedAt: r.validatedAt } : null) };
     }),
   };
 }
@@ -74,11 +82,14 @@ export async function savePosting(ctx: AccessContext, input: PostingInput, dbx: 
   assertPermission(ctx, "compliance.manage");
   const m = modelOrThrow(input.code);
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
+  const pre = await prefillValues(ctx, est.id, dbx);
   const values: Record<string, string> = {};
+  const norm = (t: string) => t.replace(/\r\n?/g, "\n").trim();
   for (const f of m.fields) {
-    const v = String(input.values?.[f.key] ?? "").trim();
-    if (v.length > 2000) throw new ComplianceError(`${f.label} : 2000 caractères au maximum.`);
-    if (v) values[f.key] = v;
+    const v = norm(String(input.values?.[f.key] ?? ""));
+    if (v.length > 4000) throw new ComplianceError(`${f.label} : 4000 caractères au maximum.`);
+    // Identique à la valeur tirée d'ALTAIR : non enregistré, le champ reste automatique.
+    if (v && !(f.prefill && pre[f.prefill] && norm(pre[f.prefill]!) === v)) values[f.key] = v;
   }
   const location = input.location?.trim() ? input.location.trim().slice(0, 200) : null;
   const installedOn = input.installedOn?.trim() || null;
@@ -134,7 +145,8 @@ export async function validatePosting(ctx: AccessContext, establishmentId: strin
   assertPermission(ctx, "compliance.manage");
   const { m, r } = await loadRecord(ctx, establishmentId, code, dbx);
   if (!r.photoMime) throw new ComplianceError("Ajoutez d'abord la photo de l'affiche installée.");
-  const missing = m.fields.filter((f) => !r.values?.[f.key]?.trim()).map((f) => f.label);
+  const current = merged(m, r.values, await prefillValues(ctx, establishmentId, dbx));
+  const missing = m.fields.filter((f) => !current[f.key]?.trim()).map((f) => f.label);
   if (missing.length) throw new ComplianceError(`Champs à compléter avant validation : ${missing.join(", ")}.`);
   await dbx.transaction(async (tx) => {
     await tx.update(P).set({ validatedAt: new Date(), validatedBy: ctx.userId, validatedByName: (authorName || "Responsable").slice(0, 120) }).where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));

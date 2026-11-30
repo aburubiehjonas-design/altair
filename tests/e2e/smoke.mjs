@@ -2049,12 +2049,14 @@ await step("DUERP : modèle restaurant, cotation, version publiée en PDF", asyn
   await g.ctx.close();
 });
 
-await step("affichages : licence préremplie, PDF A3, tous les affichages en A4", async () => {
+await step("affichages : licence et prix de la carte préremplis, PDF A3, tous les affichages en A4", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/conformite/affichages");
   await g.page.waitForLoadState("networkidle");
   await g.page.getByText("Modèles à valider par un professionnel").first().waitFor();
+  // Prix tirés automatiquement des fiches techniques (fiche créée dans le scénario « menus »).
+  await g.page.locator("li[data-posting=prix]").getByText(/Salade E2E \d+ : 11,00/).first().waitFor();
   const item = g.page.locator("li[data-posting=mediation]");
   await item.locator("summary").click();
   await item.locator("[name=v_mediateur]").fill("Médiateur (e2e)");
