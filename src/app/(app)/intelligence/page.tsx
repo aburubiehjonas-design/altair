@@ -15,6 +15,7 @@ const SUGGESTIONS: { q: string; perm?: Permission }[] = [
   { q: "Combien de couverts réservés ce soir ?", perm: "reservations.view" }, { q: "Où en sont mes devis ?", perm: "quotes.view" },
   { q: "Quels produits sont sous le stock minimum ?", perm: "stock.view" }, { q: "Combien d'heures sont planifiées cette semaine ?", perm: "team.view" },
   { q: "Combien ai-je acheté ce mois-ci, et quelles commandes sont en retard ?", perm: "purchases.view" },
+  { q: "Comment puis-je améliorer mon bénéfice ce mois-ci ?" }, { q: "Où en suis-je par rapport à mon objectif du mois ?", perm: "finance.view" },
 ];
 const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
 const send = "inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50";
@@ -35,6 +36,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       {!ready && (
         <div className="mb-4"><Alert tone="info" title="Assistant non activé">
           {s.org.isDemo ? "Organisation de démonstration : l'assistant n'est pas relié à un service d'IA." : admin ? <>Ajoutez une clé Anthropic dans les <Link href="/intelligence/reglages" className="text-accent underline">réglages de l&apos;assistant</Link>.</> : "La direction doit ajouter une clé Anthropic dans les réglages de l'assistant."}
+          {" "}En attendant, les <Link href="/intelligence/recommandations" className="text-accent underline">recommandations</Link> fonctionnent sans clé.
         </Alert></div>
       )}
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">

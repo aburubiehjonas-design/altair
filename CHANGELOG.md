@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.98.0] — 30/11/2026 — Rôles et accès personnalisés
+## [0.99.0] — 30/11/2026 — Rôles et accès personnalisés
 ### Ajouté
 - **Trois nouveaux rôles** : `rh` (« RH et planning » : équipe y compris données sensibles, planning, pointeuse, documents RH ; ni finances ni achats), `controller` (« Contrôleur de gestion » : ventes, achats, stocks, banque, budget et rapports en lecture, sans gérer l'équipe ni les achats) et `purchasing` (« Achats » : commandes, réceptions, fournisseurs, stocks et fiches techniques). Libellés revus : `manager` = « Responsable », `staff` = « Salarié ».
 - **Accès personnalisés par personne** (`/administration/membres/[id]`, propriétaire seulement) : chaque droit coché ou décoché, regroupé par module, avec l'écart au rôle signalé (« ajouté », « retiré »). Retour aux droits du rôle en un clic. Pastille « accès personnalisés +n −n » dans la liste des membres.
@@ -11,9 +11,20 @@
 - Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
 - Chaque changement d'accès est audité (`member.permissions`).
 ### Technique
-- Migration 0077 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-108, K-170.
+- Migration 0077 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-109, K-172.
 ### Tests
 - `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
+## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
+### Ajouté
+- **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.
+- Sources : hausses de prix au-delà du seuil réglé (impact annuel à volume constant), offres moins chères que le dernier prix payé (économie sur 12 mois), « chevaux de labour » (prix moyen HT qui rejoint la marge moyenne du groupe, gain sur 12 mois) et « poids morts » sur 90 jours de ventes, jours de ventes ≥ 20 % sous la moyenne des 4 mêmes jours de semaine précédents ou sans vente importée, CA HT par jour nécessaire pour atteindre l'objectif du mois, food / beverage / labor cost à 2 points ou plus au-dessus de l'objectif.
+- Classement par gravité puis par impact ; total des gains estimés (achats et carte) ; filtre par établissement ; sources non accessibles au rôle listées sans être lues.
+- **Assistant** : trois outils de plus (`recommandations`, `budget_du_mois`, `carte`) ; consigne d'appeler d'abord les recommandations pour « comment gagner plus » ; deux nouvelles questions d'exemple. Sans clé, la page de l'assistant renvoie vers les recommandations.
+### Technique
+- `src/lib/intelligence/rules.ts` (règles pures, sans flottant), `src/lib/services/recommendations.ts` (lecture seule, droits par source, une source en erreur n'empêche pas les autres). Aucune migration. ADR-108, K-170, K-171.
+### Tests
+- `intelligence-rules.test.ts` (unitaires : anomalies de ventes, rythme, prix conseillé, annualisation, classement, Figures) et `recommendations.test.ts` (intégration : hausse, baisse, objectif, droits, isolation, outils de l'assistant) ; `assistant.test.ts` mis à jour.
+
 ## [0.97.0] — 30/11/2026 — Prévisions et simulateur
 ### Ajouté
 - **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».

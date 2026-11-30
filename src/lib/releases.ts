@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.98.0",
+    version: "0.99.0",
     date: "2026-11-30",
     title: "Rôles et accès sur mesure",
     highlights: [
       { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
       { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
       { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    ],
+  },
+  {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Recommandations ALTAIR",
+    highlights: [
+      { text: "Nouvel onglet Recommandations dans Intelligence : ALTAIR relit vos achats, ventes, fiches techniques et objectifs et vous propose quoi faire (négocier une hausse, changer de fournisseur, revoir le prix d'un plat, vérifier un jour de ventes anormal), avec le gain estimé et le calcul. Fonctionne sans clé d'IA.", href: "/intelligence/recommandations" },
+      { text: "Chaque recommandation indique ses hypothèses et son niveau de confiance : ce sont des estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans vous." },
+      { text: "Une fois la clé ajoutée, l'assistant saura aussi répondre sur votre objectif du mois, la rentabilité de chaque plat et les économies possibles.", href: "/intelligence" },
     ],
   },
   {

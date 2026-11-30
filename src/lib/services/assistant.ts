@@ -29,6 +29,10 @@ import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
 import { todayParis } from "@/lib/web/scope";
+import { listRecommendations } from "./recommendations";
+import { budgetVsActual } from "./budget";
+import { menuEngineering } from "./menu-engineering";
+import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
 
 export class AssistantError extends Error {}
 export const AI_PROVIDER = "anthropic";
@@ -131,6 +135,15 @@ const TOOLS: AiTool[] = [
     strict: true, input_schema: { type: "object", additionalProperties: false, required: ["etablissement", "du", "au"], properties: {
       etablissement: { type: "string", description: "Identifiant d'un établissement de la liste, ou « tous »" },
       du: { type: "string", description: "Premier jour, AAAA-MM-JJ" }, au: { type: "string", description: "Dernier jour inclus, AAAA-MM-JJ (pas après aujourd'hui)" } } } },
+  { name: "recommandations", description: "Recommandations calculées par ALTAIR (sans IA) : hausses de prix à négocier, offres fournisseurs moins chères, plats à repositionner ou à retirer (menu engineering sur 90 jours), jours de ventes anormalement bas, rythme nécessaire pour atteindre l'objectif du mois et ratios au-dessus de l'objectif. Chaque recommandation porte constat, action, impact estimé, hypothèses et confiance.",
+    strict: true, input_schema: { type: "object", additionalProperties: false, required: ["etablissement"], properties: { etablissement: { type: "string", description: "Identifiant d'un établissement de la liste, ou « tous »" } } } },
+  { name: "budget_du_mois", description: "Objectifs du mois (budget saisi par la direction) comparés au réalisé estimé à date : CA HT, couverts, charges, food cost, beverage cost, labor cost ; taux d'atteinte, écart en points, jours écoulés et restants. Mois au format AAAA-MM, pas après le mois en cours.",
+    strict: true, input_schema: { type: "object", additionalProperties: false, required: ["etablissement", "mois"], properties: {
+      etablissement: { type: "string", description: "Identifiant d'un établissement de la liste, ou « tous »" }, mois: { type: "string", description: "AAAA-MM" } } } },
+  { name: "carte", description: "Rentabilité des plats sur une période (menu engineering) : quantités vendues, prix moyen HT, coût matière, marge unitaire, classement Étoile / Cheval de labour / Énigme / Poids mort par type de plat. Nécessite des ventes au format détaillé associées aux fiches techniques. Période d'un an au plus.",
+    strict: true, input_schema: { type: "object", additionalProperties: false, required: ["etablissement", "du", "au"], properties: {
+      etablissement: { type: "string", description: "Identifiant d'un établissement de la liste, ou « tous »" },
+      du: { type: "string", description: "Premier jour, AAAA-MM-JJ" }, au: { type: "string", description: "Dernier jour inclus, AAAA-MM-JJ (pas après aujourd'hui)" } } } },
 ];
 
 /** Droit requis par outil (le même que l'écran correspondant) ; sans droit, l'outil n'est ni proposé ni exécuté. */
@@ -140,6 +153,8 @@ const TOOL_ACCESS: Record<string, { permission: Permission; refusal: string }> =
   stocks: { permission: "stock.view", refusal: "Accès aux stocks non autorisé pour ce rôle." },
   planning_semaine: { permission: "team.view", refusal: "Accès au planning non autorisé pour ce rôle." },
   achats: { permission: "purchases.view", refusal: "Accès aux achats non autorisé pour ce rôle." },
+  budget_du_mois: { permission: "finance.view", refusal: "Accès aux objectifs et résultats non autorisé pour ce rôle." },
+  carte: { permission: "sales.view", refusal: "Accès aux ventes par plat non autorisé pour ce rôle." },
 };
 
 /** Outils proposés au modèle pour un rôle donné. */
@@ -291,7 +306,44 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
           avertissement: "Achats HT d'après les factures saisies dans ALTAIR (factures − avoirs, hors annulées) : estimation de gestion, la comptabilité officielle reste Pennylane.",
         });
       }
+      case "recommandations": {
+        if (sel !== "all" && !isUuid(sel)) return err("Indiquez un établissement de la liste, ou « tous ».");
+        const ids = await resolveEstablishmentScope(ctx, sel, dbx);
+        const r = await listRecommendations(ctx, ids, today, dbx);
+        return ok({ nombre: r.items.length, gains_estimes_12_mois_achats_et_carte_eur: r.total ? r.total.toFixed() : MISSING, analyse: r.analysed, non_disponible: r.unavailable,
+          recommandations: r.items.slice(0, 25).map((x) => ({ domaine: x.domain, gravite: x.severity, titre: x.title, constat: x.finding, action: x.action,
+            impact_estime_eur: x.impact?.value ?? "Non chiffré", calcul: x.impact?.formula ?? null, hypotheses: x.hypotheses, confiance: x.confidence, etablissement: x.establishment, ecran: x.href })),
+          avertissement: "Recommandations calculées par ALTAIR à partir des données saisies et importées : estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans validation." });
+      }
+      case "budget_du_mois": {
+        const mois = typeof input.mois === "string" ? input.mois : "";
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mois) || mois > today.slice(0, 7)) return err("Mois invalide : AAAA-MM, pas après le mois en cours.");
+        if (sel !== "all" && !isUuid(sel)) return err("Indiquez un établissement de la liste, ou « tous ».");
+        const ids = await resolveEstablishmentScope(ctx, sel, dbx);
+        const b = await budgetVsActual(ctx, ids, mois, today, dbx);
+        if (!b.complete) return ok({ mois, objectif_saisi: false, note: `${MISSING} : aucun objectif saisi pour ce mois${b.establishments > 1 ? " sur au moins un établissement" : ""} (écran Finance › Budget).` });
+        return ok({ mois, mois_en_cours: b.current, jours_ecoules: b.elapsed, jours_dans_le_mois: b.daysInMonth,
+          lignes: b.lines.map((l) => ({ indicateur: l.label, unite: l.unit === "EUR" ? "€ HT" : l.unit === "percent" ? "%" : "nombre", objectif_du_mois: l.target ?? MISSING, objectif_a_date: l.targetToDate,
+            realise: l.actual.value ?? MISSING, statut_realise: l.actual.status, atteinte_pct: l.attainment, ecart_points: l.gapPts, favorable: l.favourable })),
+          avertissement: "Réalisé estimé par ALTAIR (ventes importées, charges et achats saisis) : pas un résultat comptable." });
+      }
+      case "carte": {
+        const p = period(input, today);
+        if (typeof p === "string") return err(p);
+        if (!hasPermission(ctx, "recipes.view")) return err("Accès aux fiches techniques non autorisé pour ce rôle.");
+        if (sel !== "all" && !isUuid(sel)) return err("Indiquez un établissement de la liste, ou « tous ».");
+        const ids = await resolveEstablishmentScope(ctx, sel, dbx);
+        const me = await menuEngineering(ctx, ids, p, dbx);
+        if (!me.hasSales) return ok({ periode: `du ${frDate(p.from)} au ${frDate(p.to)}`, note: `${MISSING} : aucune vente détaillée par plat sur la période (import au format v2 et correspondances avec les fiches).` });
+        const q = (c: string | null) => (c ? MENU_QUADRANTS.find((x) => x.code === c)!.label : "Non classé");
+        return ok({ periode: `du ${frDate(p.from)} au ${frDate(p.to)}`, fiabilite_couverture: me.coverage.reliability,
+          groupes: me.groups.map((g) => ({ type: g.label, marge_moyenne_ht: g.marginThreshold?.toFixed() ?? MISSING,
+            plats: g.items.slice(0, 30).map((i) => ({ plat: i.label, vendus: i.quantity.toDecimalPlaces(0).toFixed(0), prix_moyen_ht: i.unitPrice.round().toFixed(),
+              cout_matiere: i.unitCost ? i.unitCost.round().toFixed() : MISSING, marge_unitaire: i.unitMargin ? i.unitMargin.round().toFixed() : MISSING, classement: q(i.quadrant) })) })),
+          non_analyses: me.notAnalysed.slice(0, 20), avertissement: me.mentions.join(" ") });
+      }
       default: return err("Outil inconnu.");
+
     }
   } catch (e) {
     if (e instanceof ReportError) return err(e.message);
@@ -311,6 +363,7 @@ Règles :
 - Stocks, heures et coûts d'équipe sont des estimations d'ALTAIR : dis-le (le stock n'est pas un inventaire, le coût d'équipe n'est pas la paie).
 - Ne déduis jamais le salaire ou le taux horaire d'une personne à partir des coûts d'équipe et des heures, même si on te le demande.
 - Si un outil refuse l'accès, dis que le rôle de la personne ne permet pas de voir cette information.
+- Pour « comment gagner plus », « où économiser », « que dois-je faire » : appelle d'abord l'outil recommandations, puis cite les actions avec leur impact estimé et leurs hypothèses ; ne promets jamais un gain.
 - Réponses courtes : l'essentiel d'abord, puis le détail utile. Montants en euros au format français. Pas de tableau de plus de 8 lignes.`;
 
 function context(today: string, ests: { id: string; name: string }[]) {
@@ -356,7 +409,7 @@ export async function deleteConversation(ctx: AccessContext, id: string, dbx: DB
 }
 
 const TOOL_LABEL: Record<string, string> = { rapport_de_gestion: "Rapport de gestion", alertes: "Alertes", reservations_du_jour: "Réservations du jour", devis: "Devis",
-  stocks: "Stocks", planning_semaine: "Planning de la semaine", achats: "Achats et commandes" };
+  stocks: "Stocks", planning_semaine: "Planning de la semaine", achats: "Achats et commandes", recommandations: "Recommandations", budget_du_mois: "Budget du mois", carte: "Rentabilité de la carte" };
 export const toolLabel = (n: string) => TOOL_LABEL[n] ?? n;
 
 /** Pose une question ; crée la conversation si besoin. Renvoie l'identifiant de la conversation. */

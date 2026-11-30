@@ -327,6 +327,11 @@
 - [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
 - [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
+## Intelligence §16 (30/11/2026, fil parallèle)
+- [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
+- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
