@@ -2280,6 +2280,8 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
+  /** Version SMS facultative (v0.111) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
   sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -2537,6 +2539,8 @@ export const leads = pgTable("leads", {
   nextAction: text("next_action"),
   ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Menu prédéfini choisi par le client (formulaire en ligne) ou retenu par l'équipe. */
+  setMenuId: uuid("set_menu_id").references((): AnyPgColumn => setMenus.id, { onDelete: "set null" }),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -3295,6 +3299,97 @@ export const salesProductRecipeHistory = pgTable("sales_product_recipe_history",
 ]);
 
 /**
+ * Programme de fidélité d'un établissement (v0.109) : une récompense toutes les N visites honorées
+ * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
+ * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
+ */
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  active: boolean("active").notNull().default(true),
+  visitsPerReward: integer("visits_per_reward").notNull(),
+  rewardLabel: text("reward_label").notNull(),
+  /** Visites comptées à partir de ce jour (inclus). */
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  index("loyalty_programs_org_idx").on(t.organizationId),
+  check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
+]);
+
+/**
+ * Mouvements de fidélité : ajustement manuel (visite non réservée, geste commercial, correction) ou récompense remise.
+ * `visits` est signé : une récompense retire le nombre de visites exigé au moment de la remise.
+ */
+export const loyaltyEvents = pgTable("loyalty_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  visits: integer("visits").notNull(),
+  label: text("label").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("loyalty_events_customer_idx").on(t.customerId, t.establishmentId),
+  index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
+  check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
+  check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
+
+/**
+ * Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
+ */
+export const seoProfiles = pgTable("seo_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  description: text("description"),
+  cuisines: text("cuisines").array().notNull().default(sql`'{}'::text[]`),
+  priceRange: text("price_range"),
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  menuUrl: text("menu_url"),
+  /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
+  links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
+  keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_profiles_est_uq").on(t.establishmentId),
+  index("seo_profiles_org_idx").on(t.organizationId),
+  check("seo_profiles_price_ck", sql`${t.priceRange} IS NULL OR ${t.priceRange} IN ('€', '€€', '€€€', '€€€€')`),
+]);
+
+/**
+ * Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). L'empreinte des informations
+ * (nom, adresse, téléphone, site) au moment de la vérification permet de signaler tout seul une fiche à corriger.
+ */
+export const seoListings = pgTable("seo_listings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  directory: text("directory").notNull(),
+  url: text("url"),
+  status: text("status").notNull(),
+  napHash: text("nap_hash"),
+  checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
+  index("seo_listings_org_idx").on(t.organizationId),
+  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+]);
+
+/**
  * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
  * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
  */
@@ -3323,4 +3418,34 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/**
+ * Menus prédéfinis (v0.113) : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin…)
+ * avec leurs dates. Lignes par personne (prix TTC et taux de TVA), reprises telles quelles dans un devis.
+ */
+export const setMenus = pgTable("set_menus", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  occasion: text("occasion"),
+  description: text("description"),
+  lines: jsonb("lines").$type<{ label: string; description: string | null; unitPriceTtc: string; vatRate: string }[]>().notNull(),
+  minGuests: integer("min_guests"),
+  maxGuests: integer("max_guests"),
+  availableFrom: date("available_from", { mode: "string" }),
+  availableTo: date("available_to", { mode: "string" }),
+  /** Fiches techniques du menu (une portion par personne) : coût matière estimé. */
+  recipeIds: uuid("recipe_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("set_menus_est_idx").on(t.organizationId, t.establishmentId, t.category),
+  check("set_menus_category_ck", sql`${t.category} IN ('carte', 'groupe', 'evenement')`),
+  check("set_menus_guests_ck", sql`(${t.minGuests} IS NULL OR ${t.minGuests} > 0) AND (${t.maxGuests} IS NULL OR ${t.maxGuests} > 0) AND (${t.minGuests} IS NULL OR ${t.maxGuests} IS NULL OR ${t.minGuests} <= ${t.maxGuests})`),
+  check("set_menus_dates_ck", sql`${t.availableFrom} IS NULL OR ${t.availableTo} IS NULL OR ${t.availableFrom} <= ${t.availableTo}`),
 ]);

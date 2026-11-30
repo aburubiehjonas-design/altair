@@ -1,5 +1,66 @@
 # Journal des modifications
 
+## [0.113.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
+### Ajouté
+- **Menus prédéfinis** (`/commercial/menus`, aussi accessibles depuis Menus › « Mes menus et événements ») en trois catégories : **Mes menus** (formules de la carte), **Menus de groupe**, **Menus d'événement** (Noël, Nouvel An, Saint-Valentin, Pâques, fêtes des mères et des pères, Beaujolais, autre). Lignes TTC par personne (menu, forfait boissons, accord vins, TVA par ligne), convives minimum et maximum, composition visible des clients, dates de début et de fin (obligatoires pour un menu d'événement, **proposées automatiquement** pour les occasions à date fixe), état calculé à la date : toute l'année, à venir, en cours, terminé, désactivé.
+- **Coût matière estimé** par menu depuis les fiches techniques liées (une portion par personne) et food cost rapporté au HT des lignes repas, pour qui voit les fiches ; « Donnée manquante » si une fiche n'a pas de coût.
+- **Demande de groupe** : carte « Menus proposés » choisis tout seuls selon la date, le nombre de personnes et le budget annoncé (événement du jour d'abord, puis dans le budget, puis prix le plus proche), avec total et raisons ; bouton « Retenir » (noté dans l'historique) et « Devis avec ce menu ».
+- **Devis pré-rempli** : `/devis/nouveau?lead=…&menu=…` reprend les lignes du menu, quantité = personnes de la demande ; « Créer le devis » reprend le menu retenu.
+- **Formulaire public de demande de groupe** : les menus de groupe et d'événement en cours ou à venir y sont présentés ; le client peut en choisir un (contrôlé : actif, servi à la date demandée, dans la fourchette de convives). La demande arrive avec le menu retenu et la relance « Envoyer le devis du menu choisi ».
+### Technique
+- Migration 0083 (`set_menus`, `leads.set_menu_id`). Règles pures `src/lib/set-menus/rules.ts` (montants en `Money`), service `set-menus.ts` (droits `quotes.view` / `quotes.manage`, audit `set_menu.*` et `lead.set_menu`). ADR-123, K-193.
+### Tests
+- `set-menu-rules.test.ts` (unitaires : dates d'occasion, disponibilité, correspondance, lignes de devis), `set-menus.test.ts` (intégration : droits, validation, isolement, coût matière, menus proposés, menu retenu, formulaire public), scénario e2e « menus prédéfinis ».
+
+## [0.112.0] — 30/11/2026 — Référencement
+### Ajouté
+- **Module Référencement** (`/referencement`, §10 « Référencement local et SEO ») : fiche par établissement (description, cuisines, gamme de prix, téléphone, e-mail, site, carte, réseaux, mots-clés) ; nom et adresse repris de l'établissement, **horaires déduits des services de réservation actifs**, lien de réservation en ligne ajouté s'il est actif.
+- **Balisage schema.org `Restaurant`** (JSON-LD) à coller sur le site, aussi inséré dans la page publique de réservation (non indexée) ; **aucune note d'avis** (auto-attribution interdite par Google).
+- **Fiche texte** identique pour chaque annuaire et lisible par les assistants IA ; **description et mots-clés locaux proposés** à partir de la ville et des cuisines (à relire).
+- **Score de visibilité** (Figure estimée) sur 16 critères pondérés, avec conseil et lien pour chacun (complétude, horaires, réservation en ligne, avis récents et taux de réponse issus de Réputation, annuaires).
+- **Annuaires** (Google, Apple Plans, Bing Places, Tripadvisor, TheFork, PagesJaunes, Facebook, Instagram) : vérification par l'équipe, empreinte nom/adresse/téléphone/site, passage automatique « À corriger » quand une information change.
+### Technique
+- Migration 0083 (`seo_profiles`, `seo_listings`). Règles pures `src/lib/seo/rules.ts`, service `seo.ts`. Aucune API de moteur ni d'annuaire appelée (Google Business Profile et Search Console toujours en attente d'accès). ADR-122, K-192.
+### Tests
+- `seo-rules.test.ts` (unitaires), `seo.test.ts` (intégration : droits, validation, horaires, annuaire à corriger, balisage public, isolement), scénario e2e « référencement ».
+
+
+## [0.111.0] — 30/11/2026 — Campagnes suggérées et version SMS
+### Ajouté
+- **Campagnes suggérées** sur `/marketing` : modèles (`CAMPAIGN_TEMPLATES` : à faire revenir, anniversaire, récompense fidélité, à une visite, nouveaux clients) proposés quand leur segment compte au moins un client d'accord, le plus grand public d'abord ; `/marketing/nouvelle?modele=…` ouvre la campagne pré-remplie (titre, segment, objet, message, SMS). Rien ne part sans action humaine.
+- **Version SMS** facultative (306 caractères au plus, nombre de SMS affiché) : **aucun envoi par ALTAIR** ; export CSV (`/marketing/[id]/sms`) des numéros des clients d'accord SMS du segment avec le message personnalisé, tracé `campaign.sms_export`.
+- **Chiffre estimé généré** par une campagne envoyée (droit finance) : couverts des réservations honorées des destinataires dans les 30 jours × panier moyen TTC par couvert de la fenêtre, Figure estimée de fiabilité faible ; « Donnée manquante » sans ventes.
+### Technique
+- Migration 0083 (`marketing_campaigns.sms_text`). Audience par canal (e-mail ou SMS) dans `marketing.ts`. ADR-121, K-191.
+### Tests
+- `marketing-templates.test.ts` (unitaires), `marketing-sms.test.ts` (intégration : version SMS, export, droits, isolement, aucun e-mail mis en file, chiffre estimé), scénario e2e étendu.
+
+
+## [0.110.0] — 30/11/2026 — Analyse de la clientèle
+### Ajouté
+- **`/clients/analyse`** (§13 « Historique des visites », §10 « Analyse ») sur 365 jours, un ou tous les établissements, en Figures (statut estimé, formule, sources) : clients venus, nouveaux clients, taux de retour (≥ 2 visites ÷ clients venus), visites par client, jours moyens entre deux visites, taux de non-venue.
+- **Croisement avec les ventes** (droit `finance.view` seulement) : part des couverts identifiés (couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées, plafonné à 100 %) et chiffre estimé des clients identifiés (couverts × panier moyen TTC par couvert du résultat estimé). Sans ventes ni couverts : « Donnée manquante ».
+- Tableau mensuel sur 12 mois (nouveaux, revenus, visites), **habitués à faire revenir** (≥ 3 visites, absents depuis plus de 90 jours, joignables ou non par e-mail) et **meilleurs clients**.
+### Technique
+- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-190.
+### Tests
+- `customer-analytics.test.ts` (unitaires et intégration : Figures, périmètre, droits finance, isolement), scénario e2e étendu.
+
+## [0.109.0] — 30/11/2026 — Programme de fidélité
+### Ajouté
+- **Programme de fidélité** (`/clients/fidelite`, §13 « Fidélisation ») par établissement : une récompense (libellé, jamais un montant) toutes les N visites (2 à 50), visites comptées **automatiquement** sur les réservations « arrivée » ou « terminée » depuis la date de départ (date passée = reprise de l'historique), jamais les non-venues, annulations ni réservations futures. Pause possible.
+- Tableau des membres (visites, progression, récompenses à offrir, remise en un geste) et totaux : membres, récompenses à offrir, à une visite, remises sur 30 jours.
+- **Carte de fidélité sur la fiche client** : progression, « Remettre », ajustement manuel borné (± 20 visites, motif obligatoire, jamais de solde négatif) en secours, historique des mouvements.
+- **Segments de campagne** « Récompense de fidélité à offrir » et « À une visite d'une récompense » (programme actif, clients d'accord e-mail seulement).
+### Sécurité
+- Droits `customers.view` / `customers.manage`, périmètre d'établissement, filtrage par organisation ; remise sous verrou du programme (deux remises simultanées ne consomment pas la même récompense) ; audit `loyalty.program.*`, `loyalty.redeem`, `loyalty.adjust`.
+- RGPD : `fidelite.csv` dans l'export d'un client ; fiche anonymisée sortie du programme ; mouvements repris lors d'une fusion de fiches ; tables effacées avec l'établissement.
+### Technique
+- Migration 0083 (`loyalty_programs`, `loyalty_events`). Règles pures `src/lib/loyalty/rules.ts`, service `loyalty.ts`. ADR-120, K-189.
+### Tests
+- `loyalty-rules.test.ts` (unitaires), `loyalty.test.ts` (intégration : comptage, segments, remise, ajustements, pause, fusion, anonymisation, isolement), scénario e2e « fidélité ».
+
+
 ## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
 ### Ajouté
 - **Carte depuis les ventes** (`/configuration/carte`, §20 étape 13) : chaque produit vendu des fichiers de caisse déjà importés (format v2) est proposé avec son dernier prix TTC vendu (montant ÷ quantité, numérique PostgreSQL), son taux de TVA et un type deviné de la catégorie (boisson, dessert, entrée, accompagnement, plat, modifiable). Une case cochée crée la fiche **et** la correspondance produit vendu → fiche (stock théorique, menu engineering). Prix absent : vide, jamais 0. Fiches sans ingrédients : coût matière « Donnée manquante » jusqu'à complément.

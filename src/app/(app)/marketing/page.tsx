@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Megaphone, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { RESULT_DAYS, segmentLabel } from "@/lib/marketing/rules";
+import { RESULT_DAYS, segmentLabel, suggestCampaigns } from "@/lib/marketing/rules";
 import { listCampaigns, segmentCounts } from "@/lib/services/marketing";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -32,6 +32,18 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           <Card><p className="text-xs text-muted">Anniversaires à venir</p><p className="num text-xl font-semibold">{counts.anniversaire}</p><p className="text-xs text-muted">30 prochains jours</p></Card>
           <Card><p className="text-xs text-muted">Habitués</p><p className="num text-xl font-semibold">{counts.habitues}</p><p className="text-xs text-muted">3 visites et plus</p></Card>
         </div>
+      )}
+      {manage && counts && suggestCampaigns(counts).length > 0 && (
+        <Card className="mb-4" data-suggestions>
+          <h2 className="mb-1 font-semibold">Campagnes suggérées aujourd&apos;hui</h2>
+          <p className="mb-3 text-xs text-muted">Calculées automatiquement sur vos réservations, la fidélité et les anniversaires. Le message est pré-rempli : relisez-le, rien ne part sans vous.</p>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestCampaigns(counts).map(({ template: t, count }) => (
+            <li key={t.code}><Link href={`/marketing/nouvelle?modele=${t.code}${scope.selection !== "all" ? `&e=${scope.selection}` : ""}`} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm hover:border-accent" data-suggestion={t.code}>
+              <span className="min-w-0"><span className="block font-medium">{t.title}</span><span className="block text-xs text-muted">{segmentLabel(t.segment)}</span></span>
+              <span className="num shrink-0 text-right"><span className="block font-semibold">{count}</span><span className="block text-xs text-muted">client(s)</span></span>
+            </Link></li>
+          ))}</ul>
+        </Card>
       )}
       {rows.length === 0 ? (
         <EmptyState title="Aucune campagne pour l'instant" action={manage ? <Link href="/marketing/nouvelle" className="text-sm text-accent hover:underline">Préparer une campagne</Link> : undefined}>

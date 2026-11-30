@@ -1819,6 +1819,105 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
+await step("fidélité et analyse : programme lancé, membres comptés sur les réservations honorées, récompense remise, analyse de la clientèle", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/clients/fidelite");
+  await p.fill("#l-n", "2");
+  await p.fill("#l-r", "Café offert E2E");
+  await p.fill("#l-d", "2020-01-01");
+  await p.getByRole("button", { name: /Lancer le programme|Enregistrer la règle/ }).click();
+  await p.getByText("Programme de fidélité enregistré.").waitFor();
+  await p.reload();
+  const members = Number((await p.locator('[data-loyalty-total="Membres"]').innerText()).replace(/\D/g, ""));
+  assert.ok(members >= 1, `au moins un membre (${members})`);
+  await shot(p, "42-fidelite");
+  const give = p.getByRole("button", { name: "Remettre" }).first();
+  if (await give.count()) {
+    p.once("dialog", (d) => void d.accept());
+    await give.click();
+    // La ligne se met à jour (le bouton disparaît quand il n'y a plus de récompense) : on vérifie le compteur des remises.
+    await p.waitForFunction(() => Number(document.querySelector('[data-loyalty-total="Remises en 30 jours"]')?.textContent?.replace(/\D/g, "") ?? 0) >= 1, null, { timeout: 15000 });
+  }
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await p.goto(BASE + "/marketing/nouvelle");
+  await p.locator('[data-segment-count="recompense"]').waitFor();
+  await p.locator("#m-sms").waitFor();
+  await p.goto(BASE + "/marketing");
+  const sugg = p.locator("[data-suggestion]").first();
+  if (await sugg.count()) {
+    await sugg.click();
+    await p.waitForURL(/\/marketing\/nouvelle\?modele=/);
+    assert.ok((await p.inputValue("#m-title")).length > 2, "modèle pré-rempli");
+    assert.ok((await p.inputValue("#m-sms")).includes("{prénom}"), "version SMS pré-remplie");
+  }
+  await p.goto(BASE + "/clients/analyse");
+  await p.locator('[data-figure="clients.active"] [data-value]').waitFor();
+  await p.locator("[data-monthly] tbody tr").nth(11).waitFor();
+  await shot(p, "43-clients-analyse");
+  const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow2 <= 1, `analyse : pas de défilement horizontal (${overflow2} px)`);
+  await ctx.close();
+});
+
+await step("référencement : fiche reprise des données, balisage schema.org, annuaire vérifié puis à corriger", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/referencement");
+  await p.locator('[data-figure="seo.score"] [data-value]').waitFor();
+  await p.fill("#s-cui", "française, brasserie");
+  await p.fill("#s-phone", "01 23 45 67 89");
+  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await p.getByText(/Fiche enregistrée/).waitFor();
+  await p.reload();
+  assert.match(await p.locator("[data-jsonld]").inputValue(), /"@type": "Restaurant"/);
+  await p.locator('[data-directory="google"]').getByRole("button", { name: /En ligne et à jour|Corrigé/ }).click();
+  await p.locator('[data-directory="google"]').getByText("En ligne", { exact: true }).waitFor();
+  await p.fill("#s-phone", "01 98 76 54 32");
+  await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await p.getByText(/Fiche enregistrée/).waitFor();
+  await p.reload();
+  await p.locator('[data-directory="google"]').getByText("À corriger", { exact: true }).waitFor();
+  await shot(p, "44-referencement");
+});
+
+await step("menus prédéfinis : menu de groupe créé, proposé sur la demande, retenu puis repris dans le devis", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/commercial/nouveau");
+  const est = (await p.locator("#l-est").count()) ? await p.inputValue("#l-est") : null;
+  await p.goto(BASE + "/commercial/menus/nouveau" + (est ? `?e=${est}` : ""));
+  await p.fill("#m-name", "Menu groupe E2E");
+  await p.fill("#ml-0-price", "38,00");
+  await p.fill("#m-min", "10");
+  await p.locator("[data-menu-per-person]").getByText("38,00").waitFor();
+  await p.getByRole("button", { name: "Créer le menu" }).click();
+  await p.waitForURL(/\/commercial\/menus$/);
+  await p.locator('[data-menu-category="groupe"]').getByText("Menu groupe E2E").waitFor();
+  await p.goto(BASE + "/commercial/nouveau");
+  if (est) await p.selectOption("#l-est", est);
+  await p.fill("#l-title", "Groupe menus E2E");
+  await p.fill("#l-guests", "20");
+  await p.fill("#l-contact", "Contact Menus E2E");
+  await p.fill("#l-email", "menus.e2e@example.com");
+  await p.getByRole("button", { name: "Enregistrer la demande" }).click();
+  await p.waitForURL(/\/commercial\/[0-9a-f-]{36}$/);
+  const card = p.locator("[data-lead-menus]");
+  const row = card.locator("li").filter({ hasText: "Menu groupe E2E" });
+  await row.getByText(/760,00/).waitFor();
+  await row.getByRole("button", { name: "Retenir" }).click();
+  // Le menu passe dans l'encadré « retenu » (la ligne proposée disparaît avec son message).
+  await p.locator("[data-lead-chosen-menu]").getByText("Menu retenu : Menu groupe E2E").waitFor();
+  await shot(p, "45b-menus-proposes");
+  await p.getByRole("link", { name: "Créer le devis" }).click();
+  await p.waitForURL(/\/devis\/nouveau/);
+  assert.match(await p.inputValue("#l-0-label"), /^Menu groupe E2E : /);
+  assert.equal(await p.inputValue("#l-0-qty"), "20");
+  assert.equal(await p.inputValue("#l-0-price"), "38,00");
+});
+
 await step("assistant IA : désactivé sans clé, jamais relié en démonstration ; recommandations sans clé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");

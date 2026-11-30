@@ -3,6 +3,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getCustomer } from "@/lib/services/customers";
 import { getLead } from "@/lib/services/commercial";
+import { getSetMenu } from "@/lib/services/set-menus";
+import { quoteLinesFor } from "@/lib/set-menus/rules";
 import { DEFAULT_TERMS } from "@/lib/quotes/rules";
 import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
@@ -26,17 +28,20 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   // Devis depuis une demande commerciale : objet, date, convives et contact repris de la demande.
   const lead = typeof sp.lead === "string" ? await getLead(s.ctx, sp.lead, today).then((g) => g.lead).catch(() => null) : null;
   const from = lead && scope.establishments.some((e) => e.id === lead.establishmentId) ? lead : null;
+  // Menu prédéfini choisi : ses lignes deviennent celles du devis (quantité = personnes de la demande).
+  const menu = typeof sp.menu === "string" ? await getSetMenu(s.ctx, sp.menu).catch(() => null) : null;
+  const menuLines = menu && (!from || menu.establishmentId === from.establishmentId) ? quoteLinesFor(menu, from?.guests ?? null, menu.description) : null;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Nouveau devis" description="Prix TTC : la TVA est ventilée automatiquement par taux. Le devis reste un brouillon tant que vous ne l'envoyez pas." />
       <QuoteForm id={null} establishments={scope.establishments} leadId={from?.id ?? null} initial={from ? {
         establishmentId: from.establishmentId, title: from.title, eventKind: from.eventKind ?? "privatisation", eventDate: from.eventDate ?? "", eventTime: "", guests: from.guests ? String(from.guests) : "", customerId: from.customerId ?? "",
         clientName: from.contactName, clientCompany: from.company ?? "", clientEmail: from.email ?? "", clientPhone: from.phone ?? "", clientAddress: "",
-        validUntil: valid, depositPercent: "30", notes: "", terms: DEFAULT_TERMS, lines: [{ label: "Menu", description: "Entrée, plat, dessert", quantity: from.guests ? String(from.guests) : "1", unitPriceTtc: "", vatRate: "10" }],
+        validUntil: valid, depositPercent: "30", notes: "", terms: DEFAULT_TERMS, lines: menuLines ?? [{ label: "Menu", description: "Entrée, plat, dessert", quantity: from.guests ? String(from.guests) : "1", unitPriceTtc: "", vatRate: "10" }],
       } : {
-        establishmentId: est.id, title: "", eventKind: "privatisation", eventDate: "", eventTime: "", guests: "", customerId: known?.id ?? "",
+        establishmentId: menuLines && menu ? menu.establishmentId : est.id, title: menu ? menu.name : "", eventKind: "privatisation", eventDate: "", eventTime: "", guests: "", customerId: known?.id ?? "",
         clientName: known ? [known.firstName, known.lastName].filter(Boolean).join(" ") : "", clientCompany: "", clientEmail: known?.email ?? "", clientPhone: known ? formatPhone(known.phone) : "", clientAddress: "",
-        validUntil: valid, depositPercent: "30", notes: "", terms: DEFAULT_TERMS, lines: [{ label: "Menu", description: "Entrée, plat, dessert", quantity: "1", unitPriceTtc: "", vatRate: "10" }],
+        validUntil: valid, depositPercent: "30", notes: "", terms: DEFAULT_TERMS, lines: menuLines ?? [{ label: "Menu", description: "Entrée, plat, dessert", quantity: "1", unitPriceTtc: "", vatRate: "10" }],
       }} />
     </>
   );
