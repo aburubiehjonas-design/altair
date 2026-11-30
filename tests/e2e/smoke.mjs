@@ -2018,10 +2018,12 @@ await step("DUERP : modèle restaurant, cotation, version publiée en PDF", asyn
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/conformite/duerp");
+  await g.page.waitForLoadState("networkidle");
   await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
   await g.page.click("button:has-text('Charger le modèle restaurant')");
   await g.page.getByText(/Modèle chargé : \d+ unités/).waitFor();
   await g.page.reload();
+  await g.page.waitForLoadState("networkidle");
   const risk = g.page.locator("[data-unit='Cuisine'] li[data-risk]").first();
   await risk.locator("summary", { hasText: "Évaluer ou modifier" }).click();
   await risk.locator("select[name=gravity]").selectOption("3");
