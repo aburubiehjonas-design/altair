@@ -26,7 +26,7 @@ export default async function SosInspectorPage({ params, searchParams }: { param
   if (scope.selection === "all") notFound();
   const today = todayParis();
   const f = await sosFile(s.ctx, scope.selection, organisme, today);
-  const canShare = hasPermission(s.ctx.role, "compliance.manage") && f.canDownload;
+  const canShare = hasPermission(s.ctx, "compliance.manage") && f.canDownload;
   const shares = (await listInspectionShares(s.ctx, f.establishment.id)).filter((x) => x.inspectorCode === f.inspector.code);
   const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
   return (

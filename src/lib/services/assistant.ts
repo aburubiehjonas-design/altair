@@ -9,7 +9,7 @@ import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext, type Permission, type Role } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, type Permission, type PermissionSubject, type Role } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { EXPENSE_CATEGORIES, Money, toDecimal, type D } from "@/lib/finance";
 import { AI_MODEL, AiProviderError, checkKey, complete, costUsd, type AiParam, type AiTool } from "@/lib/ai/provider";
@@ -137,7 +137,7 @@ const TOOL_ACCESS: Record<string, { permission: Permission; refusal: string }> =
 };
 
 /** Outils proposés au modèle pour un rôle donné. */
-export function toolsFor(role: Role): AiTool[] {
+export function toolsFor(role: PermissionSubject): AiTool[] {
   return TOOLS.filter((t) => { const a = TOOL_ACCESS[t.name]; return !a || hasPermission(role, a.permission); });
 }
 
@@ -166,7 +166,7 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
   const err = (m: string) => ({ text: m, isError: true });
   const sel = typeof input.etablissement === "string" && input.etablissement !== "tous" ? input.etablissement : "all";
   const access = TOOL_ACCESS[name];
-  if (access && !hasPermission(ctx.role, access.permission)) return err(access.refusal);
+  if (access && !hasPermission(ctx, access.permission)) return err(access.refusal);
   try {
     switch (name) {
       case "rapport_de_gestion": {
@@ -228,7 +228,7 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
         // Coût d'équipe : avec un seul salarié planifié, coût ÷ heures donnerait son taux horaire. Sans team.sensitive,
         // on ne le communique qu'à partir de deux salariés ayant des shifts (pas de salaire individuel déductible).
         const staffed = w.rows.filter((r) => r.shifts.length > 0).length;
-        const costVisible = hasPermission(ctx.role, "team.sensitive") || staffed >= 2;
+        const costVisible = hasPermission(ctx, "team.sensitive") || staffed >= 2;
         const cost = (v: string) => (costVisible ? v : "Non communiqué (moins de deux salariés planifiés : le coût révélerait un salaire individuel)");
         return ok({
           semaine: `du ${frDate(w.monday)} au ${frDate(addDays(w.monday, 6))}`, lundi: w.monday,
@@ -291,7 +291,10 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
         const r = await listRecommendations(ctx, ids, today, dbx);
         return ok({ nombre: r.items.length, gains_estimes_12_mois_achats_et_carte_eur: r.total ? r.total.toFixed() : MISSING, analyse: r.analysed, non_disponible: r.unavailable,
           recommandations: r.items.slice(0, 25).map((x) => ({ domaine: x.domain, gravite: x.severity, titre: x.title, constat: x.finding, action: x.action,
-            impact_estime_eur: x.impact?.value ?? "Non chiffré", calcul: x.impact?.formula ?? null, hypotheses: x.hypotheses, confiance: x.confidence, etablissement: x.establishment, ecran: x.href })),
+            impact_estime_eur: x.impact?.value ?? "Non chiffré", calcul: x.impact?.formula ?? null, hypotheses: x.hypotheses, confiance: x.confidence, etablissement: x.establishment, ecran: x.href,
+            action_en_attente: x.follow ? `/intelligence/actions/${x.follow.actionId}` : null })),
+          traitees_recemment: r.treated.slice(0, 10).map((x) => ({ titre: x.title, statut: x.follow.status, le: x.follow.decidedAt?.slice(0, 10) ?? null })),
+          ignorees: r.ignored.slice(0, 10).map((x) => ({ titre: x.title, raison: x.reason, jusqu_au: x.until })),
           avertissement: "Recommandations calculées par ALTAIR à partir des données saisies et importées : estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans validation." });
       }
       case "budget_du_mois": {
@@ -309,7 +312,7 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
       case "carte": {
         const p = period(input, today);
         if (typeof p === "string") return err(p);
-        if (!hasPermission(ctx.role, "recipes.view")) return err("Accès aux fiches techniques non autorisé pour ce rôle.");
+        if (!hasPermission(ctx, "recipes.view")) return err("Accès aux fiches techniques non autorisé pour ce rôle.");
         if (sel !== "all" && !isUuid(sel)) return err("Indiquez un établissement de la liste, ou « tous ».");
         const ids = await resolveEstablishmentScope(ctx, sel, dbx);
         const me = await menuEngineering(ctx, ids, p, dbx);
@@ -414,7 +417,7 @@ export async function ask(ctx: AccessContext, input: { conversationId?: string |
   await dbx.insert(m).values({ organizationId: ctx.organizationId, conversationId: conv.id, role: "user", content: question });
 
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
-  const tools = toolsFor(ctx.role);
+  const tools = toolsFor(ctx);
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }, { type: "text", text: context(today, ests) }];
   const messages: AiParam[] = [...past.map((p) => ({ role: p.role as "user" | "assistant", content: p.content })), { role: "user", content: question }];
   const used: { name: string; input: unknown }[] = [];

@@ -6,7 +6,7 @@ import { readIssuePhoto } from "@/lib/services/maintenance";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "maintenance.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "maintenance.view")) return new Response("Accès refusé", { status: 403 });
   try {
     const { data, mime } = await readIssuePhoto(s.ctx, (await params).id);
     return new Response(new Uint8Array(data), { headers: { "Content-Type": mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });

@@ -23,7 +23,7 @@ export default async function NewReservationPage({ searchParams }: { searchParam
   const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d >= today ? sp.d : today;
   const [services, mail] = await Promise.all([listServices(s.ctx, est.id), activeMailConfig(s.ctx.organizationId)]);
   // Réservation depuis une fiche client : coordonnées préremplies.
-  const client = typeof sp.client === "string" && hasPermission(s.ctx.role, "customers.view") ? await getCustomer(s.ctx, sp.client, today).then((g) => g.customer).catch(() => null) : null;
+  const client = typeof sp.client === "string" && hasPermission(s.ctx, "customers.view") ? await getCustomer(s.ctx, sp.client, today).then((g) => g.customer).catch(() => null) : null;
   const known = client && !client.anonymizedAt ? client : null;
   const bounds = Object.fromEntries(services.map((x) => [x.id, { firstTime: x.firstTime, lastTime: x.lastTime }]));
   return (

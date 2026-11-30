@@ -28,7 +28,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const horizon = [7, 30, 90, 365].includes(Number(sp.h)) ? Number(sp.h) : 30;
   const sales = sp.ventes !== "0";
   const today = todayParis();
-  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const manage = hasPermission(s.ctx, "bank.manage");
   const t = await treasury(s.ctx, est.id, today, horizon, { includeSales: sales });
   const pill = (on: boolean) => `inline-flex h-11 items-center rounded-xl border px-3 text-sm lg:h-9 ${on ? "border-accent bg-accent-soft font-medium" : "border-border hover:border-accent"}`;
   const link = (o: Record<string, string>) => `/banque?${new URLSearchParams({ e: est.id, h: String(horizon), ventes: sales ? "1" : "0", ...o })}`;

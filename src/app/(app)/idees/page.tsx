@@ -18,7 +18,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const status = one(sp.statut) ?? "ouvertes";
   const filters = { status, kind: one(sp.type), module: one(sp.module) || undefined, sort: one(sp.tri), q: one(sp.q) || undefined, mine: one(sp.miennes) === "1" };
   const [items, counts] = await Promise.all([listFeedback(s.ctx, filters as Parameters<typeof listFeedback>[1]), feedbackCounts(s.ctx)]);
-  const manage = hasPermission(s.ctx.role, "feedback.manage");
+  const manage = hasPermission(s.ctx, "feedback.manage");
   const open = (["recue", "etude", "prevue", "en_cours"] as const).reduce((n, k) => n + (counts[k] ?? 0), 0);
   const tabs = [{ code: "ouvertes", label: "En cours de discussion", n: open }, ...FEEDBACK_STATUSES.map((x) => ({ code: x.code, label: x.label, n: counts[x.code] ?? 0 })), { code: "toutes", label: "Toutes", n: null }];
   const qs = (patch: Record<string, string | undefined>) => {

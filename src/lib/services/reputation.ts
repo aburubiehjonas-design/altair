@@ -342,11 +342,15 @@ export function comparisonPeriod(opts: { preset?: string | null; from?: string |
  * Comparatif entre établissements (et ligne « Ensemble ») sur une période : note moyenne, nombre d'avis, taux de réponse,
  * délai moyen de réponse. Chaque valeur est une Figure ; un établissement sans avis donne « Donnée manquante », jamais 0.
  */
-export async function reputationComparison(ctx: AccessContext, opts: { selection: string | "all"; preset?: string | null; from?: string | null; to?: string | null }, today: string, dbx: DB = defaultDb) {
+export async function reputationComparison(
+  ctx: AccessContext,
+  opts: { selection: string | "all"; preset?: string | null; from?: string | null; to?: string | null; /** Sous-totaux (tableau de bord groupe : une ligne par société). */ groups?: { key: string; name: string; establishmentIds: string[] }[] },
+  today: string, dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "reviews.view");
   const period = comparisonPeriod(opts, today);
   const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
-  if (!ests.length) return { period, rows: [], total: null };
+  if (!ests.length) return { period, rows: [], total: null, groups: [] };
   const names = await dbx.select({ id: schema.establishments.id, name: schema.establishments.name }).from(schema.establishments)
     .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, ests))).orderBy(schema.establishments.name);
   const all = await dbx.select({ establishmentId: V.establishmentId, rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt }).from(V)
@@ -368,7 +372,11 @@ export async function reputationComparison(ctx: AccessContext, opts: { selection
       }),
     };
   };
-  return { period, rows: names.map((e) => line(e.id, e.name, all.filter((r) => r.establishmentId === e.id))), total: names.length > 1 ? line(null, "Ensemble", all) : null };
+  return {
+    period, rows: names.map((e) => line(e.id, e.name, all.filter((r) => r.establishmentId === e.id))), total: names.length > 1 ? line(null, "Ensemble", all) : null,
+    // Un sous-total ne lit que les établissements du périmètre déjà vérifié (aucun identifiant extérieur n'est pris en compte).
+    groups: (opts.groups ?? []).map((g) => ({ key: g.key, ...line(null, g.name, all.filter((r) => g.establishmentIds.includes(r.establishmentId) && ests.includes(r.establishmentId))) })),
+  };
 }
 
 /** Note moyenne mois par mois (12 mois par défaut) : chaque point est une Figure ; un mois sans avis = « Donnée manquante ». */

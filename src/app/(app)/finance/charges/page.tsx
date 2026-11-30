@@ -20,8 +20,8 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
   const [rows, flags, payrollFlags] = await Promise.all([listExpenses(s.ctx, scope.establishmentIds, scope.period), doubleCountFlags(s.ctx, scope.establishmentIds, scope.period),
     payrollOverlapFlags(s.ctx, scope.establishmentIds, scope.period)]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
-  const canCreate = hasPermission(s.ctx.role, "expenses.create");
-  const canDelete = hasPermission(s.ctx.role, "expenses.delete");
+  const canCreate = hasPermission(s.ctx, "expenses.create");
+  const canDelete = hasPermission(s.ctx, "expenses.delete");
   const total = Money.sum(rows.map((r) => Money.of(r.amountHt)));
   return (
     <>
