@@ -526,6 +526,13 @@
       "when": 1796039294157,
       "tag": "0074_duerp",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796039374124,
+      "tag": "0075_affichages",
+      "breakpoints": true
     }
   ]
 }

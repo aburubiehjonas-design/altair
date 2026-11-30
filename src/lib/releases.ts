@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.94.0",
+    date: "2026-11-30",
+    title: "Affichages à imprimer",
+    highlights: [
+      { text: "Préparez les affiches pour vos salariés (inspection du travail, médecine du travail, horaires, consignes incendie, DUERP…) et pour vos clients (licence, prix, allergènes, médiation…), avec les informations déjà saisies dans ALTAIR.", href: "/conformite/affichages" },
+      { text: "Imprimez une affiche ou toutes d'un coup, en A4 ou en A3. Un champ vide s'imprime « À compléter » : rien n'est inventé." },
+      { text: "Photographiez l'affiche une fois posée et faites-la valider par le responsable. Modèles à valider par un professionnel ; ALTAIR ne reproduit aucun modèle officiel." },
+    ],
+  },
+  {
     version: "0.93.0",
     date: "2026-11-30",
     title: "Document unique (DUERP)",

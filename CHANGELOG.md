@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.94.0] — 30/11/2026 — Affichages à imprimer
+### Ajouté
+- **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).
+- **Champs personnalisables**, préremplis seulement depuis les données saisies (nom de l'établissement, IDCC, service de santé au travail, licence du profil réglementaire) ; un champ vide s'imprime « À compléter ». Aucun texte de loi ni modèle officiel reproduit : l'affiche le signale et laisse le texte validé à coller.
+- **PDF A4 ou A3**, une affiche ou toutes (« Télécharger tous mes affichages », ou par public), avec date de mise à jour, emplacement, photo de l'installation (JPEG, PNG, WebP vérifiés, 5 Mo) et validation par le responsable (photo et champs exigés ; toute modification la retire).
+### Sécurité
+- `compliance.view` pour lire et imprimer, `compliance.manage` pour écrire ; écritures auditées ; contrainte en base sur la photo et la validation.
+### Technique
+- Migration 0075 (`posting_records`). ADR-104, K-162 et K-163.
+### Tests
+- `compliance-postings.test.ts`, `postings-rules.test.ts`, scénario e2e affichages.
+
 ## [0.93.0] — 30/11/2026 — Document unique (DUERP)
 ### Ajouté
 - **DUERP** (`/conformite/duerp`, §15.4) par établissement : unités de travail, risques (famille de danger, situation, mesures existantes), cotation saisie gravité × probabilité de 1 à 4 (priorité faible / moyenne / élevée, méthode proposée par ALTAIR), actions de prévention (responsable, échéance, état).

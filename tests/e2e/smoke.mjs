@@ -2041,6 +2041,30 @@ await step("DUERP : modèle restaurant, cotation, version publiée en PDF", asyn
   await g.ctx.close();
 });
 
+await step("affichages : licence préremplie, PDF A3, tous les affichages en A4", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/affichages");
+  await g.page.getByText("Modèles à valider par un professionnel").first().waitFor();
+  const item = g.page.locator("li[data-posting=mediation]");
+  await item.locator("summary").click();
+  await item.locator("[name=v_mediateur]").fill("Médiateur (e2e)");
+  await item.locator("[name=v_coordonnees]").fill("exemple.invalid");
+  await item.locator("button:has-text('Enregistrer')").first().click();
+  await item.getByText("Affiche enregistrée.").waitFor();
+  await g.page.reload();
+  await g.page.locator("li[data-posting=mediation]").getByText("Prête à imprimer").waitFor();
+  await shot(g.page, "71-affichages");
+  const [one] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("li[data-posting=mediation] a", { hasText: "A3" }).click()]);
+  assert.match(one.suggestedFilename(), /^affiche-mediation-A3\.pdf$/);
+  const [all] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-testid=postings-download] a", { hasText: "Tout en A4" }).click()]);
+  const pdf = await import("node:fs").then((fs) => all.path().then((f) => fs.readFileSync(f)));
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  const doc = await PDFDocument.load(pdf);
+  assert.ok(doc.getPageCount() >= 20, `une affiche par page (${doc.getPageCount()})`);
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
