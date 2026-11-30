@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.95.0",
+    version: "0.96.0",
     date: "2026-11-30",
     title: "Configuration guidée",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
       { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
       { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+    ],
+  },
+  {
+    version: "0.95.0",
+    date: "2026-11-30",
+    title: "Lien temporaire pour le contrôleur",
+    highlights: [
+      { text: "Depuis le mode S.O.S. contrôle, créez un lien en lecture seule à donner au contrôleur : il voit les pièces de son organisme et télécharge le dossier, sans compte ALTAIR.", href: "/conformite/sos" },
+      { text: "Le lien dure 1 heure, 4 heures, 24 heures ou 3 jours, et vous pouvez le révoquer à tout moment. Chaque consultation est comptée et inscrite au journal." },
+      { text: "Le contrôleur ne voit pas votre suivi interne (pièces manquantes, référentiel à valider) et le registre du personnel lui est transmis sans données sensibles." },
     ],
   },
   {

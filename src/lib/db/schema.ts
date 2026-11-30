@@ -3114,6 +3114,30 @@ export const postingRecords = pgTable("posting_records", {
   check("posting_records_validation_ck", sql`(${t.validatedAt} IS NULL) = (${t.validatedByName} IS NULL)`),
 ]);
 
+/**
+ * Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). Seule l'empreinte SHA-256 du jeton est
+ * gardée. Le dossier est reconstruit à chaque accès avec les droits ACTUELS de son auteur (retrait d'accès = lien inutilisable).
+ */
+export const inspectionShares = pgTable("inspection_shares", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  inspectorCode: text("inspector_code").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  /** Destinataire indiqué par l'auteur (service, nom du contrôleur), facultatif. */
+  label: text("label"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdByName: text("created_by_name").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  accessCount: integer("access_count").notNull().default(0),
+  lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("inspection_shares_token_uq").on(t.tokenHash),
+  index("inspection_shares_est_idx").on(t.organizationId, t.establishmentId),
+]);
+
 /** Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid_mutation), numérotée par établissement. */
 export const duerpVersions = pgTable("duerp_versions", {
   id: uuid("id").primaryKey().defaultRandom(),
