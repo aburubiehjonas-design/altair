@@ -33,6 +33,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <PageHeader eyebrow="ALTAIR Équipe" title="Équipe"
         description="Fiches salariés, contrats et avenants selon la convention HCR, documents RH, registre unique du personnel, accès salarié et demandes d'absence."
         actions={<div className="flex flex-wrap gap-2">
+          <Link href="/equipe/conges" className={buttonClass("secondary", "sm") + " h-9"}>Compteurs de congés</Link>
           <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence{pending ? ` (${pending})` : ""}</Link>
           <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
           {canManage && <Link href="/equipe/employeur" className={buttonClass("secondary", "sm") + " h-9"}>Mentions employeur</Link>}

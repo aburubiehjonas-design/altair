@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getLeaveSettings, leaveCounters, type ContractFilter } from "@/lib/services/leave";
+import { LEAVE_RULES_NOTE, LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, CardTitle, EmptyState, Input, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { todayParis } from "@/lib/web/scope";
+import { loadScope } from "../../scope-data";
+import { saveLeaveSettingsAction } from "./actions";
+
+export const metadata: Metadata = { title: "Compteurs de congés payés" };
+const fr = (d: string) => d.split("-").reverse().join("/");
+const FILTERS: { code: ContractFilter; label: string }[] = [{ code: "en_cours", label: "Contrats en cours" }, { code: "sortis", label: "Contrats terminés" }, { code: "tous", label: "Tous les contrats" }];
+
+function Days({ v, strong }: { v: string; strong?: boolean }) {
+  return <span className={cn("tabular-nums whitespace-nowrap", isNegative(v) && "font-semibold text-danger", strong && "font-semibold")} data-negative={isNegative(v) ? "" : undefined}>{fmtDays(v)}</span>;
+}
+
+export default async function LeaveCountersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("team.view");
+  const sp = await searchParams;
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
+  const scope = await loadScope(s.ctx, sp);
+  const filter = (FILTERS.find((f) => f.code === one("c"))?.code ?? "en_cours") as ContractFilter;
+  const q = one("q").slice(0, 80);
+  const today = todayParis();
+  const rows = await leaveCounters(s.ctx, { establishmentIds: scope.establishmentIds, filter, search: q, today });
+  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const settingsEst = scope.selection !== "all" ? scope.establishments.find((e) => e.id === scope.selection) : scope.establishments.length === 1 ? scope.establishments[0] : undefined;
+  const settings = settingsEst ? await getLeaveSettings(s.ctx, settingsEst.id) : null;
+  const first = rows.find((r) => r.cp.eligible)?.cp;
+  const negatives = rows.filter((r) => isNegative(r.cp.total) || (r.rc.enabled && r.rc.balanceMin < 0)).length;
+  const anyRc = rows.some((r) => r.rc.enabled || r.rc.adjustmentsMin !== 0 || r.rc.takenMin > 0);
+  const exportHref = `/equipe/conges/export?${new URLSearchParams({ e: scope.selection, c: filter, ...(q ? { q } : {}) })}`;
+  const unitLabel = (u: string) => LEAVE_UNITS.find((x) => x.code === u)?.label.toLowerCase() ?? u;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Équipe" title="Compteurs de congés payés"
+        description={<>Compteurs au {fr(today)}. Période d&apos;acquisition du 1er juin N au 31 mai N+1{first ? <> (actuelle : du {fr(first.periodStart)} au {fr(first.periodEnd)}, mois crédités jusqu&apos;au {first.countedThrough ? fr(first.countedThrough) : "—"})</> : null}. Tout est calculé seul à partir des contrats, du planning et des demandes acceptées.</>}
+        actions={<div className="flex flex-wrap gap-2">
+          <Link href="/equipe/demandes" className={buttonClass("secondary", "sm") + " h-9"}>Demandes d&apos;absence</Link>
+          <a href={exportHref} className={buttonClass("secondary", "sm") + " h-9"} data-leave-export>Exporter (CSV)</a>
+        </div>} />
+      <form method="get" action="/equipe/conges" className="mb-4 flex flex-wrap items-end gap-2" role="search">
+        <div><label htmlFor="l-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+          <select id="l-e" name="e" defaultValue={scope.selection} className="h-9 rounded-lg border border-border bg-surface-2 px-3 text-sm">
+            {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
+            {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select></div>
+        <div><label htmlFor="l-c" className="mb-1 block text-[11px] text-muted">Contrats</label>
+          <select id="l-c" name="c" defaultValue={filter} className="h-9 rounded-lg border border-border bg-surface-2 px-3 text-sm">{FILTERS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</select></div>
+        <div className="min-w-48 flex-1"><label htmlFor="l-q" className="mb-1 block text-[11px] text-muted">Rechercher</label>
+          <Input id="l-q" name="q" defaultValue={q} placeholder="Nom, équipe…" className="h-9 w-full" /></div>
+        <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+      </form>
+      {negatives > 0 && <div className="mb-4"><Alert tone="warning" title={`${negatives} salarié(s) avec un solde négatif`}>Plus de jours pris que de jours acquis : à régulariser avec le cabinet de paie (en rouge ci-dessous).</Alert></div>}
+      {!rows.length ? <EmptyState title="Aucun salarié">Aucun salarié ne correspond à ces filtres. Les compteurs apparaissent dès qu&apos;un contrat est enregistré sur la fiche.</EmptyState> : (
+        <Card>
+          <div className="overflow-x-auto">
+            <table className={tableClass} data-leave-table>
+              <thead><tr>
+                <th>Collaborateur</th><th>Établissement</th><th>Équipe</th>
+                <th className="border-l border-border">Acquis N-1</th><th>Pris N-1</th><th>Solde N-1</th>
+                <th className="border-l border-border">Acquis N</th><th>Pris N</th><th>Solde N</th>
+                <th className="border-l border-border">Solde total</th><th>Posés à venir</th>
+                {anyRc && <th className="border-l border-border">Repos comp.</th>}
+                <th><span className="sr-only">Détail</span></th>
+              </tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.employee.id} data-leave-row={r.employee.id}>
+                    <td><Link href={`/equipe/${r.employee.id}`} className="text-accent underline-offset-2 hover:underline">{r.employee.name}</Link></td>
+                    <td>{r.employee.establishment}</td><td>{r.employee.team}</td>
+                    {!r.cp.eligible ? <td colSpan={8} className="border-l border-border text-xs text-muted">Non concerné ({r.contractKind === "extra" ? "extra : indemnité de 10 % versée avec chaque contrat" : r.contractKind ? "stage ou dirigeant" : "aucun contrat enregistré"})</td> : <>
+                      <td className="border-l border-border"><Days v={r.cp.acquiredPrev} /></td><td><Days v={r.cp.takenPrev} /></td><td><Days v={r.cp.balancePrev} /></td>
+                      <td className="border-l border-border"><Days v={r.cp.acquiredCur} /></td><td><Days v={r.cp.takenCur} /></td><td><Days v={r.cp.balanceCur} /></td>
+                      <td className="border-l border-border"><Days v={r.cp.total} strong /></td>
+                      <td>{r.cp.upcoming !== "0.00" ? <span className="text-muted"><Days v={r.cp.upcoming} /> → <Days v={r.cp.projected} /></span> : "—"}</td>
+                    </>}
+                    {anyRc && <td className="border-l border-border tabular-nums">{r.rc.enabled || r.rc.adjustmentsMin || r.rc.takenMin ? <span className={cn(r.rc.balanceMin < 0 && "font-semibold text-danger")}>{fmtRestHours(r.rc.balanceMin)}</span> : "—"}</td>}
+                    <td><Link href={`/equipe/conges/${r.employee.id}`} className={buttonClass("secondary", "sm") + " whitespace-nowrap"}>Voir le détail</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-muted">Unité : {[...new Set(rows.map((r) => unitLabel(r.settings.cpUnit)))].join(", ")}. Les CP pris s&apos;imputent d&apos;abord sur N-1, puis sur N. « Posés à venir » : CP au planning après aujourd&apos;hui, avec le solde prévisionnel. {LEAVE_RULES_NOTE}</p>
+        </Card>
+      )}
+      {canManage && (
+        <Card className="mt-6 max-w-2xl">
+          <CardTitle hint={settingsEst ? settingsEst.name : undefined}>Réglages du calcul</CardTitle>
+          {!settingsEst || !settings ? <p className="text-sm text-muted">Choisissez un établissement dans le filtre pour régler son calcul.</p> : (
+            <ActionForm action={saveLeaveSettingsAction} hidden={{ establishmentId: settingsEst.id }} submit="Enregistrer">
+              <fieldset className="space-y-1 text-sm"><legend className="mb-1 text-[13px] font-medium">Décompte des congés</legend>
+                {LEAVE_UNITS.map((u) => <label key={u.code} className="flex items-center gap-2"><input type="radio" name="cpUnit" value={u.code} defaultChecked={settings.cpUnit === u.code} /> {u.label} <span className="text-xs text-muted">({u.hint})</span></label>)}
+              </fieldset>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="overtimeAsRest" defaultChecked={settings.overtimeAsRest} className="mt-1" />
+                <span>Heures supplémentaires converties en repos compensateur (au lieu d&apos;être payées) : chaque semaine terminée crédite les heures au-delà de 35 h, majorées (+10 %, +20 %, +50 %), d&apos;après les shifts validés ou la pointeuse. Un jour « Repos compensateur » au planning retire 1/5 des heures hebdomadaires du contrat.</span></label>
+              <p className="text-xs text-muted">À valider avec votre expert-comptable ou cabinet de paie (accord d&apos;entreprise ou décision de l&apos;employeur).</p>
+            </ActionForm>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
