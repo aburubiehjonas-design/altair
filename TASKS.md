@@ -244,7 +244,7 @@
 - [x] Figures `percentFigure` et `averageDaysFigure` ; « Donnée manquante » sans avis, jamais 0
 - [x] Tests : unitaires `reputation-rules`, `automation-rules` ; intégration `reputation-rules` (nouveau)
 - [ ] Lecture automatique des avis Google après accord de l'API Business Profile (accès à demander par le porteur)
-- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-152)
+- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-156)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
 ## En cours / prochain
@@ -309,12 +309,18 @@
 - [ ] E-mail lors d'une connexion depuis un nouvel appareil
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
 
-## Prévisions et simulateur (30/11/2026, livré en v0.92)
+## Conformité §15, suite (30/11/2026, fil parallèle)
+- [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
+- [ ] Modèle de DUERP versionné (à valider par un professionnel)
+- [ ] Générateur d'affichages obligatoires (modèles à valider)
+- [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
+
+## Prévisions et simulateur (30/11/2026, livré en v0.93)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
 - [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
 - [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
-- [ ] Classement fixe / variable paramétrable (K-157), non-venues déduites (K-158), sources externes (K-160)
+- [ ] Classement fixe / variable paramétrable (K-160), non-venues déduites (K-161), sources externes (K-163)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

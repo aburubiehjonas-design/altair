@@ -24,7 +24,7 @@ import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
 import { contractChains } from "@/lib/team/hr";
 import {
   ALCOHOL_LICENCES, ERP_CATEGORIES, HR_REMINDER_DAYS, dpaeState, evaluateApplicability, hrAlertText, itemState, medicalDueState, obligationDisplay,
-  profileFlags, workPermitState, type ApplicabilityRule, type ItemState, type RegulatoryProfile,
+  profileFlags, readinessScore, READINESS_FORMULA, workPermitState, type ApplicabilityRule, type ItemState, type Readiness, type RegulatoryProfile,
 } from "@/lib/compliance/rules";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -153,9 +153,26 @@ export interface OverviewRow {
 }
 
 /**
+ * Score de préparation (§15.1) présenté en Figure : jamais une certification, jamais « conforme ». Valeur null (« Donnée
+ * manquante » / « non vérifiable ») tant qu'aucune obligation validée par un professionnel n'est retenue.
+ */
+export function readinessFigure(r: Readiness, today: string, isDemo: boolean): Figure {
+  return {
+    key: "compliance.readiness_score", label: "Score de préparation administrative (sur 100)", value: r.computable ? String(r.score) : null, unit: "count",
+    status: r.computable ? "real_unvalidated" : "missing", reliability: r.computable ? "medium" : "none", formula: READINESS_FORMULA,
+    sources: ["regulatory_obligations", "compliance_items", "business_documents"], period: { from: today, to: today }, lastSyncAt: null, computedAt: new Date().toISOString(),
+    validation: "not_validated", evidence: [], isDemo,
+    warnings: [
+      "Indicateur interne d'ALTAIR : ce n'est ni une certification officielle, ni un avis juridique, ni une preuve de conformité.",
+      ...(r.computable ? ["Il mesure la présence de justificatifs rangés dans ALTAIR pour les seules obligations validées par un professionnel."] : [r.reason]),
+    ],
+  };
+}
+
+/**
  * Pour chaque établissement : profil, drapeaux, et chaque obligation avec son état. `activated` = obligations validées par
- * un professionnel ET actives ; `pending` = tout le reste (référentiel à valider). Les compteurs ne portent que sur `activated` ;
- * aucun score n'est calculé.
+ * un professionnel ET actives ; `pending` = tout le reste (référentiel à valider). Les compteurs et le score de préparation
+ * ne portent que sur `activated`.
  */
 export async function complianceOverview(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.view");
@@ -175,6 +192,7 @@ export async function complianceOverview(ctx: AccessContext, establishmentIds: s
     for (const r of rows) docs.set(r.id, canReadSensitivity(ctx.role, r.sensitivity) ? r : { ...r, title: "Justificatif à accès restreint", masked: true });
   }
   const counts = await activeContractCounts(ctx, ids, today, dbx);
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   return ests.map((e) => {
     const profile = pickProfile(profiles.find((p) => p.establishmentId === e.id));
     const flags = profileFlags(profile, { activeContracts: counts.get(e.id) ?? 0 });
@@ -188,17 +206,22 @@ export async function complianceOverview(ctx: AccessContext, establishmentIds: s
     });
     const activated = rows.filter((r) => r.display.requirement), pending = rows.filter((r) => !r.display.requirement);
     const tally = (s: ItemState) => activated.filter((r) => r.state === s).length;
+    const readiness = readinessScore(activated.map((r) => r.state));
     return {
+      readiness, readinessFigure: readinessFigure(readiness, today, !!org?.isDemo),
       establishment: { id: e.id, name: e.name, kind: e.kind, idcc: e.idcc, apeCode: e.apeCode }, profile, flags, activeContracts: counts.get(e.id) ?? 0,
       activated, pending,
-      counts: { activated: activated.length, verifie: tally("verifie"), echeance_proche: tally("echeance_proche"), echu: tally("echu"), non_verifiable: tally("non_verifiable") + tally("justificatif_archive"), non_applicable_declare: tally("non_applicable_declare") },
+      counts: { activated: activated.length, verifie: tally("verifie"), echeance_proche: tally("echeance_proche"), echu: tally("echu"), non_verifiable: tally("non_verifiable") + tally("justificatif_archive"), non_applicable_declare: tally("non_applicable_declare"), en_cours: tally("en_cours") },
     };
   });
 }
 
-export type ItemInput = { establishmentId: string; obligationCode: string; status: "verifie" | "non_applicable_declare" | "non_verifiable" | string; documentId?: string | null; note?: string | null; reason?: string | null };
+export type ItemInput = { establishmentId: string; obligationCode: string; status: "verifie" | "non_applicable_declare" | "en_cours" | "non_verifiable" | string; documentId?: string | null; note?: string | null; reason?: string | null };
 
-/** Marque une obligation « vérifiée » (justificatif obligatoire), « non applicable » (motif obligatoire) ou la ramène à « non vérifiable ». */
+/**
+ * Marque une obligation « vérifiée » (justificatif obligatoire), « non applicable » (motif obligatoire), « en cours de
+ * traitement » (note obligatoire : ce qui est engagé) ou la ramène à « non vérifiable ».
+ */
 export async function setComplianceItem(ctx: AccessContext, input: ItemInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   if (!isUuid(input.establishmentId)) throw new PermissionDeniedError("establishment");
@@ -206,7 +229,7 @@ export async function setComplianceItem(ctx: AccessContext, input: ItemInput, db
   const [o] = await dbx.select().from(O).where(eq(O.code, String(input.obligationCode ?? "")));
   if (!o) throw new ComplianceError("Obligation introuvable dans le référentiel.");
   const status = input.status;
-  if (!["verifie", "non_applicable_declare", "non_verifiable"].includes(status)) throw new ComplianceError("État invalide.");
+  if (!["verifie", "non_applicable_declare", "en_cours", "non_verifiable"].includes(status)) throw new ComplianceError("État invalide.");
   const note = input.note?.trim() ? input.note.trim().slice(0, 500) : null;
   const reason = input.reason?.trim() ? input.reason.trim().slice(0, 500) : null;
   let documentId: string | null = null;
@@ -221,6 +244,7 @@ export async function setComplianceItem(ctx: AccessContext, input: ItemInput, db
     documentId = d.id;
   }
   if (status === "non_applicable_declare" && !reason) throw new ComplianceError("Indiquez le motif : « non applicable » est une déclaration de l'établissement.");
+  if (status === "en_cours" && !note) throw new ComplianceError("Indiquez ce qui est en cours (démarche engagée, rendez-vous, devis…).");
   const I = schema.complianceItems;
   return dbx.transaction(async (tx) => {
     const where = and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, input.establishmentId), eq(I.obligationId, o.id));

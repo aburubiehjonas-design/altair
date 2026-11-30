@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.92.0] — 30/11/2026 — Prévisions et simulateur
+## [0.93.0] — 30/11/2026 — Prévisions et simulateur
 ### Ajouté
 - **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».
 - **Seuil de rentabilité et point mort** du mois choisi, depuis le résultat opérationnel estimé : charges fixes ÷ taux de marge sur coûts variables (achats alimentaires, boissons et commissions bancaires variables ; le reste fixe, hypothèse à valider), marge de sécurité, jour où le seuil est atteint au rythme moyen (FIN-FORECAST-002).
@@ -8,9 +8,22 @@
 ### Sécurité
 - Droit `finance.view`, organisation et établissements contrôlés ; les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client). Lecture seule, sans écriture ni journal d'audit.
 ### Technique
-- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-102, FIN-FORECAST-001 à 004, K-157 à K-160.
+- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-103, FIN-FORECAST-001 à 004, K-160 à K-163.
 ### Tests
 - Tests unitaires `forecast` et d'intégration `forecast`, scénario e2e « prévisions ».
+
+## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
+### Ajouté
+- **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.
+- **Code couleur** vert / orange / rouge / gris / bleu sur les obligations activées, et nouvel état **« en cours de traitement »** (note obligatoire).
+- **Mode S.O.S. contrôle** (`/conformite/sos`, §15.2) : bouton « Un contrôleur est dans mon établissement », 18 organismes, fiche par organisme (documents disponibles, pièces manquantes parmi les obligations validées, pièces susceptibles d'être demandées reprises du cahier des charges et marquées « à valider »), droits, délais et sanctions laissés « à documenter par un professionnel ».
+- **Dossier ZIP** avec `00-sommaire.pdf`, documents en cours des seules catégories de l'organisme, dossier HACCP (90 derniers jours par défaut) et registre du personnel selon les droits.
+### Sécurité
+- Le dossier respecte la sensibilité des documents et les droits (documents.view, haccp.view, team.view, team.sensitive). Préparation tracée au journal d'audit (liste des pièces) et chaque pièce confidentielle ou restreinte inscrite au journal des téléchargements (`sos_zip`) avant l'envoi.
+### Technique
+- Migration 0073 (`compliance_items` : état `en_cours` et contrainte de note ; `file_downloads.source` : `sos_zip`). Registre du personnel CSV extrait dans `src/lib/team/register-csv.ts`. ADR-102, K-157 à K-159.
+### Tests
+- `compliance-sos.test.ts` (score, couleurs, S.O.S., dossier, droits, sensibilité) et extension de `compliance-rules.test.ts`.
 
 ## [0.91.0] — 30/11/2026 — Stocks et fiches : versions, code article, dates limites
 ### Ajouté

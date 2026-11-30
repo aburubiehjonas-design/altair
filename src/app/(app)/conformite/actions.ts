@@ -15,7 +15,7 @@ function fail(e: unknown): FormState {
 }
 const refresh = () => revalidatePath("/conformite", "layout");
 
-/** Vérifié (avec justificatif), non applicable (avec motif) ou retour à « non vérifiable ». Le bouton choisi porte l'état. */
+/** Vérifié (avec justificatif), non applicable (avec motif), en cours (avec note) ou retour à « non vérifiable ». Le bouton choisi porte l'état. */
 export async function setItemAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("compliance.manage");
   const status = str(f, "status");
@@ -23,7 +23,7 @@ export async function setItemAction(_p: FormState, f: FormData): Promise<FormSta
     await setComplianceItem(s.ctx, { establishmentId: str(f, "establishmentId"), obligationCode: str(f, "code"), status, documentId: str(f, "documentId") || null, note: str(f, "note"), reason: str(f, "reason") });
   } catch (e) { return fail(e); }
   refresh();
-  return { status: "success", message: status === "verifie" ? "Marqué vérifié avec son justificatif." : status === "non_applicable_declare" ? "Déclaré non applicable par l'établissement." : "Revenu à « non vérifiable »." };
+  return { status: "success", message: status === "verifie" ? "Marqué vérifié avec son justificatif." : status === "non_applicable_declare" ? "Déclaré non applicable par l'établissement." : status === "en_cours" ? "Marqué en cours de traitement." : "Revenu à « non vérifiable »." };
 }
 
 export async function saveProfileAction(_p: FormState, f: FormData): Promise<FormState> {

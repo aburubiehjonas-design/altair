@@ -91,7 +91,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             <p className="mb-2 text-xs text-muted">Document {sensitivityLabel(d.sensitivity).toLowerCase()} : chaque ouverture ou téléchargement est enregistré (20 derniers).</p>
             {d.downloads.length ? (
               <ul className="space-y-1 text-sm">{d.downloads.map((x) => (
-                <li key={x.id}>{stamp(x.at)} · {x.user ?? "Compte supprimé"} · {x.source === "vault_zip" ? "export ZIP" : x.disposition === "attachment" ? "téléchargé" : "ouvert"}
+                <li key={x.id}>{stamp(x.at)} · {x.user ?? "Compte supprimé"} · {x.source === "vault_zip" ? "export ZIP" : x.source === "sos_zip" ? "dossier S.O.S. contrôle" : x.disposition === "attachment" ? "téléchargé" : "ouvert"}
                   {x.file.kind === "version" ? ` · fichier remplacé v${x.file.versionNo}` : x.file.kind === "current" ? ` · fichier en cours${x.file.versionNo ? ` (v${x.file.versionNo})` : ""}` : " · version non identifiée"} · {x.fileName}</li>
               ))}</ul>
             ) : <p className="text-sm text-muted">Aucun téléchargement enregistré.</p>}
