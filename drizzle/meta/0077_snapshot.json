@@ -1,5 +1,5 @@
 {
-  "id": "ddd87e4d-6e49-4d0b-8837-6e531e5cfb68",
+  "id": "cd49d518-a8e3-46da-b70c-83d8862dee33",
   "prevId": "5294ecbd-86f8-489a-9fb2-247475e2e6cf",
   "version": "7",
   "dialect": "postgresql",
@@ -9181,7 +9181,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -12860,13 +12860,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "onboarding_skipped": {
-          "name": "onboarding_skipped",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "is_test": {
           "name": "is_test",

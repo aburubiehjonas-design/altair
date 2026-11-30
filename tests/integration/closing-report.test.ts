@@ -264,6 +264,8 @@ describe("rapport de fermeture : envoi programmé", () => {
     const ctx: AccessContext = { userId: restricted, organizationId: A.org.id, role: "director", establishmentIds: [est2] };
     await expect(addSchedule(ctx, { kind: "fermeture", establishmentId: est, frequency: "daily", weekdays: [1], recipients: "x@example.com" })).rejects.toThrow(PermissionDeniedError);
 
+    // Isole ce test : l'envoi du jeudi (test précédent, jeudis 03/12 et 10/12 non envoyés) serait rattrapé le vendredi (K-142).
+    await db.update(schema.reportSchedules).set({ active: false }).where(eq(schema.reportSchedules.organizationId, A.ctx.organizationId));
     // Envoi programmé sur son établissement (le vendredi), puis accès retiré : le run suivant n'envoie rien.
     const mails = async () => (await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId))).length;
     await addSchedule(ctx, { kind: "fermeture", establishmentId: est2, frequency: "daily", sendTime: "07:00", weekdays: [5], recipients: "annexe@example.com" });

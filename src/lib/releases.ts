@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Configuration guidée, sans saisie",
     highlights: [
@@ -28,6 +28,20 @@ export const RELEASES = [
       { text: "Votre carte se crée toute seule à partir des ventes déjà importées : chaque produit vendu devient une fiche à son dernier prix, déjà reliée aux ventes. Vous cochez et validez.", href: "/configuration/carte" },
       { text: "Vos fournisseurs sont repris des factures Pennylane, ou d'un fichier exporté de votre comptabilité.", href: "/configuration/fournisseurs" },
       { text: "Importez tous vos salariés d'un coup depuis un fichier de votre logiciel de paie ou d'un tableur, avec un aperçu avant de valider.", href: "/configuration/salaries" },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

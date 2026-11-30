@@ -231,3 +231,66 @@ describe("envoi programmé v0.88 : nom, heure, jours, PDF joint, notification, a
     expect(await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, C.ctx.userId), eq(schema.notifications.kind, "rapport")))).toHaveLength(0);
   });
 });
+
+describe("rattrapage d'un rapport quotidien manqué (K-142, ADR-109)", () => {
+  it("une seule occurrence, la plus récente, à partir de 5 h ; jamais avant la création, ni après un arrêt d'urgence ; démo exclue", async () => {
+    const { setPaused } = await import("@/lib/services/automations");
+    // Les envois des tests précédents (autres organisations) sont désactivés : les compteurs ne portent que sur ce test.
+    await db.update(schema.reportSchedules).set({ active: false });
+    const R = await makeTenant("Rattrapage");
+    const co = await createCompany(R.ctx, { legalName: "Rattrapage SAS" });
+    const estR = (await createEstablishment(R.ctx, { companyId: co.id, name: "Le Rattrapage" })).id;
+    await db.insert(schema.integrationConnections).values({ organizationId: R.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "rattrapage@example.com", senderName: "Le Rattrapage", appUrl: "http://localhost:3000" } });
+    const sc = await addSchedule(R.ctx, { name: "Point", establishmentId: estR, frequency: "daily", sendTime: "07:00", weekdays: ["1", "2", "3", "4", "5", "6", "7"], attachPdf: false, recipients: "point@example.com" });
+    // Programmé le 01/11 : toutes les occurrences de décembre sont postérieures à la création.
+    await db.update(schema.reportSchedules).set({ createdAt: new Date("2026-11-01T00:00:00Z") }).where(eq(schema.reportSchedules.id, sc.id));
+    const mails = () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, R.ctx.organizationId)).then((m) => m.map((x) => x.subject).sort());
+    const run = (day: string, hhmm: string) => runDueSchedules(day, null, db, { hhmm, isoWeekday: 3 });
+    const audits = () => db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, sc.id), eq(schema.auditLog.action, "report.sent")));
+
+    // Serveur arrêté le mardi 08/12 : le mercredi 09/12 à 4 h, rien (nuit) ; à 5 h, la période du 07/12 est rattrapée une fois.
+    expect((await run("2026-12-09", "04:45")).sent).toBe(0);
+    expect(await run("2026-12-09", "05:00")).toEqual({ sent: 1, skipped: 0 });
+    expect(await mails()).toEqual(["Point : le 07/12/2026 (envoi rattrapé)"]);
+    const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, R.ctx.organizationId));
+    expect(mail!.text).toContain("Envoi rattrapé : ALTAIR était indisponible à l'heure prévue (08/12 07:00).");
+    expect((await audits())[0]!.after).toMatchObject({ period: { from: "2026-12-07", to: "2026-12-07" }, catchUp: true, occurrence: "2026-12-08" });
+    const bell = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, R.ctx.userId), eq(schema.notifications.kind, "rapport")));
+    expect(bell[0]!.body).toMatch(/^Envoi rattrapé/);
+    // Seconde passe : rien ; à 7 h, l'envoi normal de la veille (08/12), sans mention.
+    expect((await run("2026-12-09", "05:15")).sent).toBe(0);
+    expect((await run("2026-12-09", "07:00")).sent).toBe(1);
+    expect((await audits()).map((a) => (a.after as { catchUp?: boolean }).catchUp ?? false).sort()).toEqual([false, true]);
+
+    // Panne de plusieurs jours (10/12 au 13/12) : un seul rattrapage, celui de la dernière occurrence (13/12 → période du 12/12).
+    expect((await run("2026-12-14", "06:00")).sent).toBe(1);
+    expect((await run("2026-12-14", "06:15")).sent).toBe(0);
+    expect((await mails()).filter((x) => x.includes("rattrapé"))).toEqual(["Point : le 07/12/2026 (envoi rattrapé)", "Point : le 12/12/2026 (envoi rattrapé)"]);
+    expect((await run("2026-12-14", "07:00")).sent).toBe(1); // normal : période du 13/12
+
+    // Arrêt d'urgence actif : rien. Levé APRÈS l'occurrence manquée (15/12 07:00) : le rapport retenu n'est pas rattrapé.
+    await setPaused(R.ctx, true, "Test");
+    expect(await run("2026-12-16", "05:00")).toEqual({ sent: 0, skipped: 1 });
+    // Levée simulée à date fixe (15/12 10 h, Paris) : setPaused écrirait un audit horodaté par l'horloge réelle de la base
+    // (journal en ajout seul, non modifiable), ce qui rendrait la suite du test dépendante de la date d'exécution.
+    await db.update(schema.automationSettings).set({ paused: false, pausedReason: null, pausedBy: null, pausedAt: null }).where(eq(schema.automationSettings.organizationId, R.ctx.organizationId));
+    await db.insert(schema.auditLog).values({ organizationId: R.ctx.organizationId, userId: R.ctx.userId, action: "automation.resume", entityType: "automation_settings", entityId: R.ctx.organizationId, createdAt: new Date("2026-12-15T09:00:00Z") });
+    expect(await run("2026-12-16", "05:00")).toEqual({ sent: 0, skipped: 1 });
+    expect((await run("2026-12-16", "07:00")).sent).toBe(1); // l'envoi normal reprend
+
+    // Organisation de démonstration : jamais d'envoi, rattrapage compris.
+    await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, R.ctx.organizationId));
+    expect(await run("2026-12-18", "05:00")).toEqual({ sent: 0, skipped: 1 });
+    await db.update(schema.organizations).set({ isDemo: false }).where(eq(schema.organizations.id, R.ctx.organizationId));
+
+    // Envoi créé après l'occurrence manquée (le 17/12 à 20 h, heure d'envoi 07:00) : rien à rattraper le 18/12 à 5 h.
+    await db.update(schema.reportSchedules).set({ active: false }).where(eq(schema.reportSchedules.id, sc.id));
+    const late = await addSchedule(R.ctx, { name: "Tardif", establishmentId: estR, frequency: "daily", sendTime: "07:00", weekdays: ["1", "2", "3", "4", "5", "6", "7"], attachPdf: false, recipients: "tardif@example.com" });
+    await db.update(schema.reportSchedules).set({ createdAt: new Date("2026-12-17T19:00:00Z") }).where(eq(schema.reportSchedules.id, late.id));
+    expect(await run("2026-12-18", "05:00")).toEqual({ sent: 0, skipped: 0 });
+    // À 7 h, son envoi normal (période du 17/12) part.
+    expect((await run("2026-12-18", "07:00")).sent).toBe(1);
+    expect((await mails()).filter((x) => x.startsWith("Tardif"))).toEqual(["Tardif : le 17/12/2026"]);
+  });
+});

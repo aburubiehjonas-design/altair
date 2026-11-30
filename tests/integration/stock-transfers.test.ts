@@ -107,6 +107,18 @@ describe("Transfert de Paris vers Lyon", () => {
     expect(row.actual!.toString()).toBe("2"); // 10 + 10 − 18
   });
 
+  it("K-123 : refusé le jour ou avant un inventaire validé (départ ou arrivée), accepté le lendemain, sans audit en cas de refus", async () => {
+    const auditBefore = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "stock_transfer.create"))).length;
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-20" }))).rejects.toThrow(/inventaire de Transfert Paris a déjà été validé le 20\/11\/2026.*au plus tôt le 21\/11\/2026/);
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-19" }))).rejects.toThrow(/inventaire .* validé/);
+    // Inventaire validé côté arrivée (Paris) : refuse aussi, même si Lyon (départ) est libre.
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-20", fromEstablishmentId: L, toEstablishmentId: P, allowBeyondStock: true }))).rejects.toThrow(/Transfert Paris a déjà été validé/);
+    expect((await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "stock_transfer.create"))).length).toBe(auditBefore);
+    const ok = await createTransfer(A.ctx, tr("1", { transferDate: "2026-11-21" }));
+    expect(ok.transferDate).toBe("2026-11-21");
+    await cancelTransfer(A.ctx, ok.id, "test K-123");
+  });
+
   it("le coût des marchandises du groupe ne change pas ; celui de chaque établissement si", async () => {
     const group = (await getOperatingResult(A.ctx, [P, L], nov)).costOfGoods.value;
     const paris = (await getOperatingResult(A.ctx, [P], nov)).costOfGoods.value;
@@ -135,10 +147,12 @@ describe("Transfert de Paris vers Lyon", () => {
 });
 
 describe("Refus", () => {
+  // Depuis K-123, les transferts sont datés après l'inventaire validé de Paris du 20/11 (stock compté : 18 kg).
+  const tr = (quantity: string, extra: Record<string, unknown> = {}) => ({ transferDate: "2026-11-25", fromEstablishmentId: P, toEstablishmentId: L, lines: [{ itemId: beurre, quantity, unit: "kg" }], ...extra });
   it("même établissement, date future, stock insuffisant ou inconnu, coût inconnu, doublon", async () => {
     await expect(createTransfer(A.ctx, tr("1", { toEstablishmentId: P }))).rejects.toThrow(/deux établissements différents/);
     await expect(createTransfer(A.ctx, tr("1", { transferDate: "2099-01-01" }))).rejects.toThrow(/futur/);
-    await expect(createTransfer(A.ctx, tr("1000"))).rejects.toThrow(/demandés pour 25/);
+    await expect(createTransfer(A.ctx, tr("1000"))).rejects.toThrow(/demandés pour 18/);
     await expect(createTransfer(A.ctx, tr("1", { fromEstablishmentId: L, toEstablishmentId: P }))).rejects.toThrow(/stock inconnu/);
     await expect(createTransfer(A.ctx, tr("1", { allowBeyondStock: true, lines: [{ itemId: sel, quantity: "1", unit: "kg" }] }))).rejects.toThrow(/coût inconnu/);
     await expect(createTransfer(A.ctx, tr("1", { lines: [{ itemId: beurre, quantity: "1", unit: "kg" }, { itemId: beurre, quantity: "2", unit: "kg" }] }))).rejects.toThrow(/deux fois/);
@@ -159,6 +173,21 @@ describe("Refus", () => {
     const viewer: AccessContext = { ...A.ctx, role: "viewer" };
     await expect(createTransfer(viewer, tr("1"))).rejects.toThrow(PermissionDeniedError);
     expect((await getTransfer(viewer, t.id))!.canCancel).toBe(false);
+  });
+
+  it("K-123 : un inventaire validé de l'établissement d'arrivée refuse un transfert antérieur", async () => {
+    const invL = (await createInventory(A.ctx, { establishmentId: L, countDate: "2026-11-26" })).id;
+    await saveInventoryCounts(A.ctx, invL, [{ itemId: beurre, quantity: "1" }]);
+    await validateInventory(A.ctx, invL);
+    await expect(createTransfer(A.ctx, tr("1", { transferDate: "2026-11-26" }))).rejects.toThrow(/inventaire de Transfert Lyon a déjà été validé le 26\/11\/2026/);
+    // Autre organisation : refusée dès l'accès aux établissements (avant tout contrôle d'inventaire).
+    await expect(createTransfer(B.ctx, tr("1", { transferDate: "2026-11-27" }))).rejects.toThrow(PermissionDeniedError);
+    // Isolation du contrôle K-123 : un inventaire validé rattaché à une autre organisation (ligne forcée en base,
+    // même établissement) ne bloque pas un transfert de l'organisation A daté du même jour.
+    await db.insert(schema.inventories).values({ organizationId: B.ctx.organizationId, establishmentId: L, countDate: "2026-11-28", status: "validated", createdBy: B.ctx.userId });
+    const ok = await createTransfer(A.ctx, tr("1", { transferDate: "2026-11-28" }));
+    expect(ok.transferDate).toBe("2026-11-28");
+    await cancelTransfer(A.ctx, ok.id, "test isolation K-123");
   });
 
   it("un établissement ayant des transferts ne peut pas être supprimé", async () => {

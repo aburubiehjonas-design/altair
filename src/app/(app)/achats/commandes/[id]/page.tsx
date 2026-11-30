@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, receptionControl, type OrderStatus } from "@/lib/services/orders";
+import { ORDER_STATUS_LABELS, feeRule, getOrder, orderCatalog, orderEmailText, otherOrderableItems, receptionControl, type OrderLinePrice, type OrderStatus } from "@/lib/services/orders";
 import { CONTROL_ORIGIN_LABEL, fmtThreshold, type D as Dec } from "@/lib/finance";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -30,9 +30,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (status === "draft" && canManage) {
     const cat = await orderCatalog(s.ctx, id);
     catalog = cat.map((c) => ({ itemId: c.itemId, name: c.name, unit: c.unit, family: c.family, supplierRef: c.supplierRef, packLabel: c.packLabel, packSize: c.packSize?.toString() ?? null,
-      stock: c.stock?.toString() ?? null, incoming: c.incoming.toString(), status: c.status, price: c.price?.price ?? null, priceSource: c.price?.source ?? null, suggested: c.suggested?.toString() ?? null }));
-    others = (await otherOrderableItems(s.ctx, catalog.map((c) => c.itemId))).map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, family: null, supplierRef: null, packLabel: i.packLabel, packSize: i.packSize,
-      stock: null, incoming: "0", status: "inconnu", price: i.catalogPriceHt, priceSource: i.catalogPriceHt ? "catalogue" : null, suggested: null }));
+      stock: c.stock?.toString() ?? null, incoming: c.incoming.toString(), status: c.status, price: c.price?.price ?? null, priceSource: c.price?.source ?? null, priceHint: priceHint(c.price, c.unit), suggested: c.suggested?.toString() ?? null }));
+    others = (await otherOrderableItems(s.ctx, catalog.map((c) => c.itemId), undefined, o.supplierId)).map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, family: null, supplierRef: null, packLabel: i.packLabel, packSize: i.packSize,
+      stock: null, incoming: "0", status: "inconnu", price: i.price, priceSource: i.priceSource, priceHint: i.priceSource === "offre" ? `Prix de l'offre ${supplier.name}${i.priceDate ? ` du ${frDate(i.priceDate)}` : ""}, par ${i.unit}` : i.priceSource ? "Prix catalogue de la fiche produit" : null, suggested: null }));
   }
   const mail = supplier.email && o.number ? orderEmailText(data, s.org.name) : null;
   const mailto = mail ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : null;
@@ -168,4 +168,17 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
     </>
   );
+}
+
+const frDate = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+/** Infobulle de la source du prix prérempli (K-122). */
+function priceHint(p: OrderLinePrice | null, unit: string): string | null {
+  if (!p) return null;
+  if (p.source === "offre") {
+    const o = p.offer;
+    return `Prix de l'offre ${p.supplier}${p.date ? ` du ${frDate(p.date)}` : ""}${o?.supplierRef ? ` (réf. ${o.supplierRef})` : ""}${o?.label ? ` — ${o.label}` : ""}, par ${unit}${o && o.count > 1 ? ` ; ${o.count} offres actives, retenue : référence de la fiche produit, sinon la plus récente` : ""}`;
+  }
+  if (p.source === "catalogue") return `Prix catalogue de la fiche produit${p.date ? ` (${frDate(p.date)})` : ""}`;
+  if (p.source === "transfert") return `Dernier prix connu : transfert entre établissements${p.date ? ` du ${frDate(p.date)}` : ""}`;
+  return `Dernier prix payé${p.date ? ` le ${frDate(p.date)}` : ""}${p.supplier ? `, fournisseur ${p.supplier}` : ""} (${p.source === "reception" ? "réception" : "facture"})`;
 }

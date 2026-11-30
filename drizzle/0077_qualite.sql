@@ -1,0 +1,2 @@
+ALTER TABLE "file_downloads" DROP CONSTRAINT "file_downloads_source_ck";--> statement-breakpoint
+ALTER TABLE "file_downloads" ADD CONSTRAINT "file_downloads_source_ck" CHECK ("file_downloads"."source" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export'));
