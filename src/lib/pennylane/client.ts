@@ -122,7 +122,7 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   if (!id) return null;
   if (kind === "bank_account") {
     return { kind, externalId: id, number: null, label: text(pick(o, ["name", "label"]), 150), thirdParty: null, date: null, dueDate: null,
-      amount: amount(pick(o, ["balance"])), remaining: null, paymentStatus: "unknown", currency: text(pick(o, ["currency"]), 3), tax: null, bankAccountRef: id, raw: o };
+      amount: amount(pick(o, ["balance"])), remaining: null, paymentStatus: "unknown", currency: text(pick(o, ["currency"]), 3), tax: null, bankAccountRef: id, lines: null, raw: o };
   }
   const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
   let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
