@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Recommandations ALTAIR",
+    highlights: [
+      { text: "Nouvel onglet Recommandations dans Intelligence : ALTAIR relit vos achats, ventes, fiches techniques et objectifs et vous propose quoi faire (négocier une hausse, changer de fournisseur, revoir le prix d'un plat, vérifier un jour de ventes anormal), avec le gain estimé et le calcul. Fonctionne sans clé d'IA.", href: "/intelligence/recommandations" },
+      { text: "Chaque recommandation indique ses hypothèses et son niveau de confiance : ce sont des estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans vous." },
+      { text: "Une fois la clé ajoutée, l'assistant saura aussi répondre sur votre objectif du mois, la rentabilité de chaque plat et les économies possibles.", href: "/intelligence" },
+    ],
+  },
+  {
     version: "0.97.0",
     date: "2026-11-30",
     title: "Prévisions et simulateur",

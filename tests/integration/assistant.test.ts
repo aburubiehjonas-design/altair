@@ -125,9 +125,9 @@ describe("assistant : outils stocks, planning et achats (lecture seule)", () => 
 
   it("outils proposés selon le rôle (mêmes droits que les écrans)", () => {
     const names = (r: AccessContext["role"]) => toolsFor(r).map((t) => t.name);
-    expect(names("owner")).toEqual(["rapport_de_gestion", "alertes", "reservations_du_jour", "devis", "stocks", "planning_semaine", "achats"]);
-    expect(names("accountant")).toEqual(["rapport_de_gestion", "alertes", "devis", "stocks", "planning_semaine", "achats"]);
-    expect(names("staff")).toEqual(["rapport_de_gestion", "alertes"]);
+    expect(names("owner")).toEqual(["rapport_de_gestion", "alertes", "reservations_du_jour", "devis", "stocks", "planning_semaine", "achats", "recommandations", "budget_du_mois", "carte"]);
+    expect(names("accountant")).toEqual(["rapport_de_gestion", "alertes", "devis", "stocks", "planning_semaine", "achats", "recommandations", "budget_du_mois", "carte"]);
+    expect(names("staff")).toEqual(["rapport_de_gestion", "alertes", "recommandations"]);
     for (const t of toolsFor("owner")) expect(t.input_schema).toMatchObject({ additionalProperties: false, required: Object.keys(t.input_schema.properties as object) });
   });
 
