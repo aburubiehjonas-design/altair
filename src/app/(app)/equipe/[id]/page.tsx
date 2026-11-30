@@ -24,7 +24,7 @@ import { AddContractForm, ArchiveEmployeeForm, EndContractForm } from "../contra
 import { recordDpaeAction } from "../actions";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 
-const ACCESS_KINDS = [{ code: "staff", label: "Espace salarié complet" }, { code: "cuisine", label: "HACCP seulement" }, { code: "rh", label: "RH et planning" }] as const;
+const ACCESS_KINDS = [{ code: "staff", label: "Espace salarié complet" }, { code: "cuisine", label: "HACCP seulement (cuisine)" }, { code: "rh", label: "RH et planning" }] as const;
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");

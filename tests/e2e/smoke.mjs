@@ -1009,7 +1009,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
-  await p.getByLabel("Cuisine : HACCP seulement").check();
+  await p.getByLabel("HACCP seulement (cuisine)").check();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
@@ -2115,16 +2115,17 @@ await step("rôles : le propriétaire ajoute puis retire la banque au gérant", 
   await g.page.getByRole("button", { name: "Enregistrer les accès" }).click();
   await g.page.getByText(/1 ajouté/).waitFor();
   const m = await loginAs("demo.gerant@altair.local");
+  await m.page.waitForURL(BASE + "/");
   const r = await m.page.goto(BASE + "/banque");
   assert.ok(r && r.status() < 400, `banque refusée : ${r?.status()}`);
-  await m.page.locator("h1", { hasText: /Banque/ }).first().waitFor();
+  await m.page.getByRole("heading", { name: "Trésorerie" }).first().waitFor();
   await g.page.reload();
   await g.page.waitForLoadState("networkidle");
   g.page.once("dialog", (d) => d.accept());
   await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
   await g.page.getByText("Accès ramenés à ceux du rôle.").waitFor();
   await m.page.goto(BASE + "/banque");
-  assert.equal(await m.page.locator("h1", { hasText: /^Banque/ }).count(), 0);
+  await m.page.waitForURL(/\/acces-refuse/);
   await m.ctx.close();
   await g.ctx.close();
 });
