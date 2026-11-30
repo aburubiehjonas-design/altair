@@ -1,4 +1,47 @@
 # Journal des modifications
+- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+## [0.116.0] — 30/11/2026 — Masquer ou supprimer un salarié
+### Ajouté
+- **Masquer du planning** (`setEmployeePlanningHidden`, colonne `employees.planning_hidden`) : un salarié qui reste dans les effectifs (direction non planifiée, absence longue) n'apparaît plus au planning, sauf s'il a un shift ou une absence la semaine affichée ; ligne « Masqués du planning » sous chaque équipe avec un lien vers la fiche, badge dans la liste de l'équipe, « Dupliquer la semaine » ne le replanifie pas.
+- **Supprimer une fiche créée par erreur** (`deleteEmployee`) : seulement sans contrat (registre du personnel), pointage, document, signature, demande RGPD ni accès ALTAIR relié ; la fiche affiche ce qui bloque. Sinon, la sortie des effectifs reste la voie normale (fiche conservée).
+### Sécurité
+- `team.manage`, établissement vérifié, audit `employee.planning_hide` / `employee.planning_show` / `employee.delete` (matricule et équipe seulement, sans nom).
+### Technique
+- Migration 0081 (`employees.planning_hidden`). K-196.
+### Tests
+- `employee-hide-delete.test.ts` ; scénario e2e « masquer du planning, supprimer une fiche créée par erreur ».
+
+## [0.115.0] — 30/11/2026 — Planning plus rapide
+### Ajouté
+- **Glisser-déposer** (`planning/dnd.tsx`) : un shift se dépose sur une autre case (salarié ou « à pourvoir », autre jour) ; Alt / Ctrl = copie ; vue Jour : la barre se décale par pas de 15 min, le bord droit change la fin. Chaque dépôt passe par `moveShift` (mêmes contrôles qu'une modification ; un shift validé ne bouge pas).
+- **Shifts prédéfinis** (`/planning/modeles`, table `shift_templates`) : nom, équipe, horaires, pause, étiquette, couleur ; palette à glisser au-dessus du planning et ajout en un clic dans le panneau « Nouveau shift ». Suggestions automatiques : horaires posés au moins 3 fois sur 8 semaines, gardés d'un clic.
+- **Couleurs** : palette de 8 couleurs par shift (`shifts.color`), sinon couleur de l'équipe (cuisine orange, salle bleu) ; bandeau d'équipe coloré qui sépare salle et cuisine dans la même vue, filtre par équipe.
+- **Colonne salarié** : heures planifiées, heures du contrat, écart de la semaine (pastille colorée) et cumul d'écart depuis la première semaine planifiée de l'année (`cumulativeBalances`, heures validées sinon planifiées ; un jour de congé, maladie, formation… posé au planning dispense d'1/5 de l'horaire hebdomadaire ; indicateur de gestion). Numéro de semaine ISO. Shifts affichés « Matin · 7h00 - 17h00 (30mn) ». Repos et congés en bandeaux continus (« Congé payé (5 jours) »).
+- **Suppression en masse** (`deleteShifts`) : plusieurs salariés et/ou shifts à pourvoir, jours cochés ; les shifts validés restent.
+- **Impression** (`/planning/pdf`) : planning de la semaine en PDF A4 paysage, toutes équipes ou une seule, équipes séparées et shifts colorés, sans coûts ni heures pointées.
+- **Dépublier** : bouton renommé ; les salariés qui avaient reçu le planning reçoivent « Planning retiré » ; à la publication, le message indique si aucun e-mail n'est parti.
+- **Heures pointées sous le planning** (`clockedTimesForWeek`) : horaires réels de la pointeuse sous chaque journée, vues Semaine et Jour, seulement avec `clock.view`.
+### Sécurité
+- Toutes les écritures : `team.manage`, établissement vérifié, audit (`shift.bulk_delete`, `shift_template.*`, `shift.update` pour un déplacement).
+### Technique
+- Migration 0080 (`shift_templates`, `shifts.color`). ADR-125, K-195.
+### Tests
+- `planning-rapide.test.ts` ; scénario e2e « planning rapide ».
+
+## [0.114.0] — 30/11/2026 — Rôles et accès personnalisés
+### Ajouté
+- **Trois nouveaux rôles** : `rh` (« RH et planning » : équipe y compris données sensibles, planning, pointeuse, documents RH ; ni finances ni achats), `controller` (« Contrôleur de gestion » : ventes, achats, stocks, banque, budget et rapports en lecture, sans gérer l'équipe ni les achats) et `purchasing` (« Achats » : commandes, réceptions, fournisseurs, stocks et fiches techniques). Libellés revus : `manager` = « Responsable », `staff` = « Salarié ».
+- **Accès personnalisés par personne** (`/administration/membres/[id]`, propriétaire seulement) : chaque droit coché ou décoché, regroupé par module, avec l'écart au rôle signalé (« ajouté », « retiré »). Retour aux droits du rôle en un clic. Pastille « accès personnalisés +n −n » dans la liste des membres.
+- **Accès salarié** : trois types sur la fiche (espace salarié complet, HACCP seulement, RH et planning), avec un sélecteur pour changer le type.
+### Sécurité
+- Les droits effectifs (rôle + ajouts − retraits) sont relus à chaque requête et vérifiés côté serveur (`assertPermission`, `hasPermission(ctx, …)`) ; le propriétaire garde toujours tous les droits ; personne ne personnalise ses propres accès ni ceux d'un propriétaire.
+- Un responsable ne donne, ne change ni ne retire un accès salarié qui porte des droits qu'il n'a pas lui-même (ex. RH sans `team.sensitive`).
+- Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
+- Chaque changement d'accès est audité (`member.permissions`).
+### Technique
+- Migration 0080 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+### Tests
+- `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
 
 ## [0.113.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
 ### Ajouté

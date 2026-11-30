@@ -19,7 +19,7 @@ export default async function CustomerAnalysisPage({ searchParams }: { searchPar
   const a = await customerAnalysis(s.ctx, scope.selection, todayParis());
   const f = a.figures;
   const order = ["active", "new", "returning", "frequency", "gap", "noShow", "identified", "value"].filter((k) => f[k]);
-  const canCampaign = hasPermission(s.ctx.role, "marketing.manage");
+  const canCampaign = hasPermission(s.ctx, "marketing.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Clientèle" title="Analyse de la clientèle"

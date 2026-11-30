@@ -87,7 +87,7 @@ export async function deleteSetMenu(ctx: AccessContext, id: string, dbx: DB = de
 /** Coût matière par personne (fiches liées, une portion chacune), seulement pour qui voit les fiches ; null si un coût manque. */
 async function costs(ctx: AccessContext, menus: SetMenu[], dbx: DB) {
   const out = new Map<string, { cost: Money | null; foodCostPct: string | null; missing: number }>();
-  if (!hasPermission(ctx.role, "recipes.view") || !menus.some((m) => m.recipeIds.length)) return out;
+  if (!hasPermission(ctx, "recipes.view") || !menus.some((m) => m.recipeIds.length)) return out;
   const recipes = await listRecipes(ctx, { includeArchived: true }, dbx);
   const byId = new Map(recipes.map((r) => [r.recipe.id, r.cost.costPerPortion]));
   for (const m of menus) {

@@ -40,7 +40,7 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
 export default async function DuerpPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("compliance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
-  const manage = hasPermission(s.ctx.role, "compliance.manage");
+  const manage = hasPermission(s.ctx, "compliance.manage");
   const est = scope.establishments.find((e) => e.id === scope.selection);
   const d = est ? await getDuerp(s.ctx, est.id) : null;
   return (

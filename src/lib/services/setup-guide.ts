@@ -197,7 +197,7 @@ export async function quickSetupEstablishment(ctx: AccessContext, input: z.input
   const d = quickSetupSchema.parse(input);
   const before = await requireEstablishment(ctx, d.establishmentId, dbx);
   const wantsHours = d.lunch || d.dinner;
-  if (wantsHours && !hasPermission(ctx.role, "reservations.settings")) throw new SetupGuideError("Votre rôle ne permet pas de régler les horaires.");
+  if (wantsHours && !hasPermission(ctx, "reservations.settings")) throw new SetupGuideError("Votre rôle ne permet pas de régler les horaires.");
   const existing = wantsHours ? await listServices(ctx, d.establishmentId, dbx) : [];
   if (wantsHours && existing.length) throw new SetupGuideError("Cet établissement a déjà des horaires : modifiez-les dans Réservations > Horaires.");
   return dbx.transaction(async (tx) => {

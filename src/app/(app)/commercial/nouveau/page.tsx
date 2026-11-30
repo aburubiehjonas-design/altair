@@ -18,7 +18,7 @@ export default async function NewLeadPage({ searchParams }: { searchParams: Prom
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const c = typeof sp.client === "string" && hasPermission(s.ctx.role, "customers.view") ? await getCustomer(s.ctx, sp.client, todayParis()).then((g) => g.customer).catch(() => null) : null;
+  const c = typeof sp.client === "string" && hasPermission(s.ctx, "customers.view") ? await getCustomer(s.ctx, sp.client, todayParis()).then((g) => g.customer).catch(() => null) : null;
   const known = c && !c.anonymizedAt ? c : null;
   return (
     <>

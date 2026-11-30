@@ -21,7 +21,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const today = todayParis();
-  const manage = hasPermission(s.ctx.role, "compliance.manage") && hasPermission(s.ctx.role, "documents.view");
+  const manage = hasPermission(s.ctx, "compliance.manage") && hasPermission(s.ctx, "documents.view");
   const overview = await complianceOverview(s.ctx, scope.establishmentIds, today);
   const docsByEst = new Map<string, ProofCandidate[]>();
   if (manage) for (const id of scope.establishmentIds) docsByEst.set(id, (await listDocuments(s.ctx, { selection: id }, today)).rows.map((d) => ({ id: d.id, title: d.title, category: d.category, dueState: d.due.state })));
@@ -39,7 +39,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
         className="mb-5 flex items-center justify-between gap-3 rounded-xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
         <span>UN CONTRÔLEUR EST DANS MON ÉTABLISSEMENT</span><span className="text-xs font-normal">Mode S.O.S. contrôle →</span>
       </Link>
-      {hasPermission(s.ctx.role, "privacy.view") && <p className="mb-3 text-sm"><Link href="/conformite/rgpd" className="text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
+      {hasPermission(s.ctx, "privacy.view") && <p className="mb-3 text-sm"><Link href="/conformite/rgpd" className="text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
       <div className="mb-6"><Alert tone="info" title="Aucune obligation n'est activée tant qu'un professionnel ne l'a pas validée.">
         Les éléments ci-dessous sont à valider par un professionnel : ils ne constituent ni une liste exhaustive ni un avis juridique. « Non vérifiable » est l&apos;état par défaut : ALTAIR ne dit jamais qu&apos;un établissement est en règle.
       </Alert></div>

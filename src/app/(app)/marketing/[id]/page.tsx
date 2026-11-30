@@ -22,7 +22,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const s = await requirePage("marketing.view");
   const { id } = await params;
   const c = await getCampaign(s.ctx, id, todayParis()).catch((e) => { if (e instanceof CampaignError) notFound(); throw e; });
-  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const manage = hasPermission(s.ctx, "marketing.manage");
   const draft = c.status === "brouillon";
   const mail = manage ? await activeMailConfig(s.ctx.organizationId) : null;
   const ret = await campaignReturn(s.ctx, c, todayParis());

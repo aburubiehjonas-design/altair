@@ -21,7 +21,7 @@ export default async function AiActionPage({ params }: { params: Promise<{ id: s
   const row = await getAiAction(s.ctx, id).catch((e) => { if (e instanceof AiActionError) return null; throw e; });
   if (!row) notFound();
   const p = row.payload as unknown as NegotiationPayload;
-  const canDecide = hasPermission(s.ctx.role, "purchases.manage") && row.status === "pending";
+  const canDecide = hasPermission(s.ctx, "purchases.manage") && row.status === "pending";
   const mail = await activeMailConfig(s.ctx.organizationId);
   return (
     <>

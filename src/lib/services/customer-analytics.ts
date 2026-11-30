@@ -39,7 +39,7 @@ export async function customerAnalysis(ctx: AccessContext, selection: string | "
   };
 
   // Liaison avec les ventes : seulement pour qui voit la finance (le CA ne doit pas fuiter par cette page).
-  if (hasPermission(ctx.role, "finance.view") && ids.length) {
+  if (hasPermission(ctx, "finance.view") && ids.length) {
     const res = await getOperatingResult(ctx, ids, period, dbx);
     const salesCovers = res.covers.value === null ? null : Number(res.covers.value);
     const both: Partial<FigureOpts> = { sources: [RESA, SALES], evidence: res.covers.evidence };

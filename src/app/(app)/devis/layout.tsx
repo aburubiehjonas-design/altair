@@ -9,7 +9,7 @@ export default async function QuotesLayout({ children }: { children: ReactNode }
     <>
       <SubNav label="Sections devis" items={[
         { href: "/devis", label: "Devis", exact: true },
-        ...(hasPermission(s.ctx.role, "quotes.manage") ? [{ href: "/devis/nouveau", label: "Nouveau devis" }] : []),
+        ...(hasPermission(s.ctx, "quotes.manage") ? [{ href: "/devis/nouveau", label: "Nouveau devis" }] : []),
       ]} />
       {children}
     </>

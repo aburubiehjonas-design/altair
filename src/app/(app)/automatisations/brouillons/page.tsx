@@ -26,7 +26,7 @@ export default async function DraftsPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader eyebrow="ALTAIR Système" title="Brouillons à valider"
         description="Préparés par les automatisations : bons de commande, demandes d'avoir et demandes d'intervention. Rien n'existe dans les modules, rien n'est commandé, envoyé ni payé tant qu'une personne qui en a le droit ne l'a pas validé."
-        actions={hasPermission(s.ctx.role, "automations.manage") ? <Link href="/automatisations" className={btn}>Règles</Link> : undefined} />
+        actions={hasPermission(s.ctx, "automations.manage") ? <Link href="/automatisations" className={btn}>Règles</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <nav aria-label="Statut" className="flex flex-wrap gap-1">{TABS.map(([k, label]) => (
           <Link key={k} href={q(k)} aria-current={k === status ? "page" : undefined} className={`${btn} ${k === status ? "border-accent bg-accent-soft" : ""}`}>{label}</Link>
