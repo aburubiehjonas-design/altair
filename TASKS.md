@@ -175,7 +175,7 @@
 - [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
 - [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
-- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.110)
+- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.115)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
 - [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
@@ -297,7 +297,7 @@
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.109)
+- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.114)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
 - [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
@@ -345,6 +345,13 @@
 - [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
 - [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
 
+## Marketing et fidélité (30/11/2026, fil parallèle)
+- [x] v0.109 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.110 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.111 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
+- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)

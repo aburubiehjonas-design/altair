@@ -191,7 +191,7 @@ describe("export RGPD d'un client", () => {
     ]);
     const out = await exportCustomerData(A.ctx, c1);
     const z = await unzip(out.entries);
-    expect(Object.keys(z).sort()).toEqual(["LISEZMOI.txt", "campagnes.csv", "demandes_commerciales.csv", "demandes_rgpd.csv", "devis.csv", "devis.json", "fiche.json", "reservations.csv"]);
+    expect(Object.keys(z).sort()).toEqual(["LISEZMOI.txt", "campagnes.csv", "demandes_commerciales.csv", "demandes_rgpd.csv", "devis.csv", "devis.json", "fiche.json", "fidelite.csv", "reservations.csv"]);
     const text = allText(z);
     for (const s of ["Camille Clientun", "DEV-2026-0001", "Menu de fêtes", "camille@test.local"]) expect(text).toContain(s);
     for (const s of ["Dominique", "Autreclient", "DEV-2026-0002", c2, "h1-secret-token", "dominique@test.local"]) expect(text, s).not.toContain(s);

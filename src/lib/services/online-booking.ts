@@ -5,6 +5,7 @@
  * et arrive « à confirmer » (ou confirmée si l'établissement l'a choisi). Aucune table n'est attribuée automatiquement.
  * Garde-fous : limite de couverts, délai minimal, horizon, limitation par adresse IP, champ piège anti-robots.
  */
+import { publicGroupMenus } from "./set-menus";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -91,7 +92,7 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
   const today = todayParis(now);
   const address = [p.e.addressLine, [p.e.postalCode, p.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
   return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm,
-    groups: p.s.onlineGroups && hasPermission(p.ctx.role, "quotes.manage") };
+    groups: p.s.onlineGroups && hasPermission(p.ctx.role, "quotes.manage"), establishmentId: p.e.id, organizationId: p.e.organizationId };
 }
 
 /** Heures proposées au public : créneau ouvert, places suffisantes, une table (ou des tables à rapprocher) libre si un plan existe, délai respecté. */
@@ -178,6 +179,7 @@ export const publicGroupSchema = z.object({
   phone: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
   email: z.string().trim().toLowerCase().max(200).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
   message: z.string().trim().max(2000).optional().nullable().transform((v) => v || null),
+  menuId: z.string().optional().nullable().transform((v) => v || null),
   website: z.string().optional().nullable(),
 }).refine((v) => v.phone || v.email, { message: "Indiquez un téléphone ou un e-mail pour que le restaurant vous réponde", path: ["phone"] });
 
@@ -192,7 +194,8 @@ export async function publicGroupPage(token: string, now = new Date(), dbx: DB =
   const p = await loadGroups(token, dbx);
   if (!p) return null;
   const today = todayParis(now);
-  return { restaurant: p.e.name, firstDay: today, lastDay: addDays(today, 730), message: p.s.onlineMessage };
+  const menus = await publicGroupMenus(p.s.organizationId, p.e.id, today, dbx);
+  return { restaurant: p.e.name, firstDay: today, lastDay: addDays(today, 730), message: p.s.onlineMessage, menus };
 }
 
 async function throttle(meta: Meta, dbx: DB) {
@@ -212,11 +215,18 @@ export async function publicGroupRequest(token: string, input: z.input<typeof pu
   const today = todayParis(now);
   if (d.eventDate && (d.eventDate < today || d.eventDate > addDays(today, 730))) throw new PublicBookingError("Choisissez une date à venir (jusqu'à deux ans).");
   const kind = eventKindLabel(d.eventKind);
+  // Menu choisi sur la page : seulement un menu de groupe ou d'événement montré au public, disponible à la date demandée.
+  const menu = d.menuId ? (await publicGroupMenus(p.s.organizationId, p.e.id, today, dbx)).find((m) => m.id === d.menuId) ?? null : null;
+  if (d.menuId && !menu) throw new PublicBookingError("Ce menu n'est plus proposé : choisissez-en un autre ou laissez « Sans préférence ».");
+  if (menu && d.eventDate && ((menu.availableFrom && d.eventDate < menu.availableFrom) || (menu.availableTo && d.eventDate > menu.availableTo))) throw new PublicBookingError(`Le menu « ${menu.name} » n'est pas servi à cette date.`);
+  if (menu && ((menu.minGuests && d.guests < menu.minGuests) || (menu.maxGuests && d.guests > menu.maxGuests))) throw new PublicBookingError(`Le menu « ${menu.name} » est prévu pour ${menu.minGuests ?? 1} à ${menu.maxGuests ?? "plus de"} personnes.`);
+  const menuNote = menu ? `Menu choisi en ligne : ${menu.name} (${menu.perPerson.replace(".", ",")} € TTC par personne).` : null;
   const lead = await createLead(p.ctx, {
     establishmentId: p.e.id, title: `${kind} : ${d.guests} pers.${d.company ? ` (${d.company})` : ""}`, eventKind: d.eventKind, eventDate: d.eventDate, guests: d.guests,
-    contactName: d.contactName, company: d.company, email: d.email, phone: d.phone, source: "site", nextActionOn: today, nextAction: "Répondre à la demande en ligne",
-    notes: d.message ? `Message du client (demande en ligne) :\n${d.message}` : "Demande en ligne, sans message.",
+    contactName: d.contactName, company: d.company, email: d.email, phone: d.phone, source: "site", nextActionOn: today, nextAction: menu ? "Envoyer le devis du menu choisi" : "Répondre à la demande en ligne",
+    notes: [menuNote, d.message ? `Message du client (demande en ligne) :\n${d.message}` : "Demande en ligne, sans message."].filter(Boolean).join("\n\n"),
   }, dbx);
+  if (menu) await dbx.update(schema.leads).set({ setMenuId: menu.id }).where(eq(schema.leads.id, lead.id));
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   if (d.email) {
     const cfg = await activeMailConfig(p.s.organizationId, dbx);
