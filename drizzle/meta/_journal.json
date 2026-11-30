@@ -561,6 +561,13 @@
       "when": 1796046432124,
       "tag": "0079_centre_connexions",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796047665369,
+      "tag": "0080_centre_notifications",
+      "breakpoints": true
     }
   ]
 }

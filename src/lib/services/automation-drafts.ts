@@ -23,6 +23,7 @@ import {
 import { AutomationError } from "@/lib/automations/errors";
 import { issueSeverityLabel } from "@/lib/ops/rules";
 import { loadAccessContext } from "./access";
+import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { activeMailConfig, enqueueMail, type MailConfig } from "./mail";
@@ -311,7 +312,7 @@ export async function prepareDrafts(rule: Rule, today: string, now: Date, dbx: D
         after: { ruleId: rule.id, kind, establishmentId: c.establishmentId, occurrenceKeys: [...kept], automated: true } });
       const href = `/automatisations/brouillons/${d!.id}`;
       const told = people.filter((p) => canAccessEstablishment(p.ctx, c.establishmentId));
-      if (told.length) await tx.insert(schema.notifications).values(told.map((p) => ({ organizationId: rule.organizationId, userId: p.id, kind: "automatisation", title: `${DRAFT_KIND_LABEL[kind]} préparé : à valider`.slice(0, 200), body: `${rule.name} · ${b.title}`.slice(0, 500), href })));
+      if (told.length) await dispatchNotification(tx, rule.organizationId, told.map((p) => p.id), { category: "automatisations", kind: "automatisation", title: `${DRAFT_KIND_LABEL[kind]} préparé : à valider`, body: `${rule.name} · ${b.title}`, href });
       res.notified += told.length;
       if (mailCfg) {
         for (const p of told) {

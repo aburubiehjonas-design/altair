@@ -19,6 +19,7 @@ import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "
 import { setAbsence } from "./planning";
 import { assertAttachable, hasMembershipOutside } from "./password-reset";
 import { activeMailConfig, enqueueMail } from "./mail";
+import { dispatchNotification, membersWith } from "./notification-center";
 import { absenceDecisionMail, absenceRequestMail, invitationMail } from "@/lib/mail/messages";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
@@ -310,8 +311,12 @@ export async function requestAbsence(ctx: AccessContext, input: z.input<typeof a
     const [row] = await tx.insert(schema.absenceRequests).values({ organizationId: ctx.organizationId, employeeId: me.id, kind: v.kind, part: v.part,
       startDate: v.startDate, endDate: end, comment: v.comment, createdBy: ctx.userId }).returning({ id: schema.absenceRequests.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence_request.create", entityType: "employee", entityId: me.id, after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part } });
+    // Responsables (droit équipe, même établissement) : cloche et push selon leurs préférences ; l'e-mail part toujours à la boîte de l'organisation.
+    const what = describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part });
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, { category: "absences", kind: "absence_demande", title: `Demande d'absence : ${me.firstName} ${me.lastName}`, body: what, href: "/equipe/demandes", email: false });
     const cfg = await activeMailConfig(ctx.organizationId, tx);
-    if (cfg) await enqueueMail(tx, ctx.organizationId, { kind: "absence_demande", to: cfg.address, ...absenceRequestMail({ employee: `${me.firstName} ${me.lastName}`, what: describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part }), comment: v.comment, link: `${cfg.appUrl}/equipe/demandes`, sender: cfg.senderName }) }, cfg);
+    if (cfg) await enqueueMail(tx, ctx.organizationId, { kind: "absence_demande", to: cfg.address, ...absenceRequestMail({ employee: `${me.firstName} ${me.lastName}`, what, comment: v.comment, link: `${cfg.appUrl}/equipe/demandes`, sender: cfg.senderName }) }, cfg);
     return row!.id;
   });
 }
@@ -379,7 +384,14 @@ export async function decideAbsenceRequest(ctx: AccessContext, id: string, accep
     if (accept) await setAbsence(ctx, { employeeId: r.r.employeeId, date: r.r.startDate, until: r.r.endDate, kind: r.r.kind, part: r.r.part, note: r.r.comment }, tx as unknown as DB);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "absence_request.accept" : "absence_request.refuse", entityType: "employee", entityId: r.r.employeeId, after: { id, note: decisionNote } });
     const cfg = await activeMailConfig(ctx.organizationId, tx);
-    const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
+    const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName, userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
+    if (e?.userId) {
+      // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
+      const d = await dispatchNotification(tx, ctx.organizationId, [e.userId], { category: "absences", kind: "absence_reponse", title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
+        body: `${describeRequest(r.r)}${decisionNote ? ` · ${decisionNote}` : ""}`, href: "/moi/profil",
+        email: ({ cfg: c }) => absenceDecisionMail({ firstName: e.firstName, what: describeRequest(r.r), accepted: accept, note: decisionNote, link: `${c.appUrl}/moi/profil`, sender: c.senderName }) });
+      if (d.inApp || d.email || d.push || d.sms) return;
+    }
     if (cfg && e?.email) await enqueueMail(tx, ctx.organizationId, { kind: "absence_reponse", to: e.email, ...absenceDecisionMail({ firstName: e.firstName, what: describeRequest(r.r), accepted: accept, note: decisionNote, link: `${cfg.appUrl}/moi/profil`, sender: cfg.senderName }) }, cfg);
   });
 }

@@ -9,3 +9,5 @@ process.env.ALTAIR_MAIL_TRANSPORT = "log";
 // Aucune requête vers Pennylane pendant les tests.
 process.env.ALTAIR_PENNYLANE_TRANSPORT = "mock";
 process.env.ALTAIR_AI_TRANSPORT = "mock";
+// Aucune notification push réelle pendant les tests.
+process.env.ALTAIR_PUSH_TRANSPORT = "log";

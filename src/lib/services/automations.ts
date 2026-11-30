@@ -22,6 +22,7 @@ import { listAlerts } from "./alerts";
 import { dueFollowUps } from "./commercial";
 import { loadAccessContext } from "./access";
 import { activeMailConfig, enqueueMail } from "./mail";
+import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -285,8 +286,8 @@ export async function runAutomations(organizationId: string, today: string, pari
         }
         if (!fresh.length) return;
         const shown = fresh.slice(0, MAX_ITEMS_PER_PASS);
-        await tx.insert(schema.notifications).values(shown.map((s) => ({ organizationId, userId: uid, kind: "automatisation", title: s.title.slice(0, 200), body: `${rule.name} · ${s.detail}`.slice(0, 500), href: s.href })));
-        if (fresh.length > shown.length) await tx.insert(schema.notifications).values({ organizationId, userId: uid, kind: "automatisation", title: `${rule.name} : ${fresh.length - shown.length} autre(s) situation(s)`, body: triggerLabel(rule.trigger), href: "/alertes" });
+        for (const s of shown) await dispatchNotification(tx, organizationId, [uid], { category: "automatisations", kind: "automatisation", title: s.title, body: `${rule.name} · ${s.detail}`, href: s.href });
+        if (fresh.length > shown.length) await dispatchNotification(tx, organizationId, [uid], { category: "automatisations", kind: "automatisation", title: `${rule.name} : ${fresh.length - shown.length} autre(s) situation(s)`, body: triggerLabel(rule.trigger), href: "/alertes" });
         res.notified += fresh.length;
         if (rule.byEmail && cfg) {
           const [u] = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, uid));

@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.102.0] — 30/11/2026 — Centre de notifications
+### Ajouté
+- **Centre de notifications unique** pour tous les modules (`dispatchNotification`) : cloche, e-mail (file Gmail existante), **push** sur téléphone et ordinateur (application installée ou navigateur, Web Push) et **SMS** par adaptateur de prestataire. Sujets : planning, congés et absences, alertes et automatisations, rapports programmés, réservations en ligne, avis clients, mes idées, idées et entraide, tests.
+- **Mes préférences** (`/notifications/preferences`) : interrupteur par sujet et par canal, pour soi seulement ; canaux réglés ailleurs signalés avec leur lien (e-mails des automatisations, des rapports, des alertes d'avis). Activation du push sur l'appareil, liste et retrait des appareils, numéro de portable pour les SMS, notification d'essai.
+- **Historique des envois** (`/notifications/historique`) : chaque notification canal par canal (envoyé, en attente, échec, simulé, désactivé, canal indisponible), filtre par canal ; vue de toute l'équipe et compteurs sur 30 jours pour la direction. Le texte complet n'est pas conservé ; effacé après 180 jours.
+- **Modèles** (`/notifications/modeles`, droit « members.manage ») : objet et texte de l'e-mail, du push et du SMS par sujet, variables `{{prenom}}`, `{{titre}}`, `{{message}}`, `{{lien}}`, `{{organisation}}`, `{{expediteur}}`, aperçu, retour au texte par défaut.
+- Modules branchés : idées, entraide, réservations en ligne, avis, automatisations (signalements et brouillons), rapports programmés, publication du planning (salariés avec un accès ALTAIR), demandes d'absence (responsables prévenus dans la cloche) et réponses.
+### SMS
+- Aucun prestataire choisi (pas de service payant) : seul le prestataire **simulé** existe. Rien n'est envoyé ni facturé ; l'historique indique « simulé » avec le numéro masqué. Brancher un prestataire = une implémentation de `SmsProvider` (K-179).
+### Sécurité
+- Push : clés VAPID créées par ALTAIR, clé privée chiffrée AES-256-GCM ; adresses d'envoi https publiques seulement ; appareil supprimé quand le service de notification le dit désinscrit ; service worker `/sw.js` qui n'ouvre que des liens internes. Destinataires filtrés sur les membres actifs de l'organisation. Préférences, numéro, appareils, modèles et essais tracés à l'audit.
+### Technique
+- Migration 0080 : `notification_preferences`, `notification_templates`, `push_subscriptions`, `notification_deliveries`, `users.notification_phone`, `platform_settings.vapid_*`. `src/lib/notify/{catalog,push,sms}.ts`, `src/lib/services/notification-center.ts`, `enqueueMailId`. Envoi des push 2 s après la transaction puis par le planificateur (nouvel essai 1, 5, 30 min, abandon après 24 h). Dépendance `web-push` 3.6.7. ADR-113, K-179 à K-181.
+### Tests
+- `notify-catalog.test.ts` (unitaires), `notification-center.test.ts` (préférences, modèles, push simulé, SMS simulé, isolation, droits, purge), scénario e2e « centre de notifications ».
+
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.

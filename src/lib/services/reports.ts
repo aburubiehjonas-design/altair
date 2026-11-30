@@ -25,6 +25,7 @@ import { dueDocuments } from "./business-docs";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
 import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
+import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { todayParis } from "@/lib/web/scope";
@@ -405,7 +406,7 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
           const people = await tx.select({ id: schema.users.id }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
             .where(and(eq(schema.memberships.organizationId, s.organizationId), isNull(schema.users.disabledAt),
               sql`(${schema.users.id} = ${s.createdBy} OR lower(${schema.users.email}) IN (${sql.join(s.recipients.map((x) => sql`${x}`), sql`, `)}))`));
-          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${built.label}`.slice(0, 200), body: `${catchUp ? "Envoi rattrapé (ALTAIR était indisponible à l'heure prévue). " : ""}Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path })));
+          if (people.length) await dispatchNotification(tx, s.organizationId, people.map((p) => p.id), { category: "rapports", kind: "rapport", title: `${s.name} : ${built.label}`, body: `${catchUp ? "Envoi rattrapé (ALTAIR était indisponible à l'heure prévue). " : ""}Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path });
           notified = people.length;
         }
         await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { kind: s.kind, period, recipients: s.recipients.length, attached: pdfState === "joint", notified, ...(catchUp ? { catchUp: true, occurrence: catchUp.occurrence } : {}) } });
