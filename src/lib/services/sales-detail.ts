@@ -1,0 +1,88 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  buildTickets, computeSalesDetail, queryTickets, type DataStatus, type DetailLineInput, type Period, type SalePaymentInput, type SalesDetailFilters, type TicketQuery,
+} from "@/lib/finance";
+import { listSalePayments, listSales } from "./sales";
+import { servicePeriodsForMetrics } from "./sales-settings";
+import { getOrganization } from "./structure";
+import { requireEstablishment } from "./scope";
+import { lastSalesImport } from "./reporting";
+
+/**
+ * Ventes détaillées (FIN-SALES-006 à 009) : lecture seule des ventes importées, par ticket, produit, service, heure,
+ * serveur, table et canal. Droit « sales.view » ; le détail par serveur (donnée personnelle de salarié) exige « team.view »
+ * (K-114). Aucune écriture, donc pas d'audit ; Cashpad reste la caisse officielle.
+ */
+type SaleRow = Awaited<ReturnType<typeof listSales>>[number];
+const toLine = (s: SaleRow): DetailLineInput => ({
+  id: s.id, establishmentId: s.establishmentId, businessDate: s.businessDate, ticketRef: s.ticketRef, amountHt: s.amountHt, amountTtc: s.amountTtc,
+  vatRate: s.vatRate, vatAmount: s.vatAmount, covers: s.covers, paymentMethod: s.paymentMethod, status: s.dataStatus as DataStatus, batchId: s.batchId,
+  formatVersion: s.formatVersion, category: s.category, product: s.product, quantity: s.quantity, soldTime: s.soldTime, service: s.service,
+  channel: s.channel, serverName: s.serverName, discountTtc: s.discountTtc, compTtc: s.compTtc, tableLabel: s.tableLabel, lineRef: s.lineRef, productCode: s.productCode,
+});
+type PayRow = Awaited<ReturnType<typeof listSalePayments>>[number];
+const toPayment = (p: PayRow): SalePaymentInput => ({
+  establishmentId: p.establishmentId, businessDate: p.businessDate, ticketRef: p.ticketRef, method: p.method, amountTtc: p.amountTtc, status: p.dataStatus as DataStatus, batchId: p.batchId,
+});
+
+async function guard(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+}
+
+/** Ne garde le filtre serveur qu'avec le droit « team.view ». */
+function safeFilters<T extends SalesDetailFilters>(ctx: AccessContext, f: T): T {
+  return hasPermission(ctx.role, "team.view") ? f : { ...f, server: null };
+}
+
+export async function getSalesDetail(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { compare?: Period | null; filters?: SalesDetailFilters } = {}, dbx: DB = defaultDb) {
+  await guard(ctx, establishmentIds, dbx);
+  const withServerDetail = hasPermission(ctx.role, "team.view");
+  const [org, sales, previous, servicePeriods, lastSyncAt] = await Promise.all([
+    getOrganization(ctx, dbx),
+    listSales(ctx, establishmentIds, period, dbx),
+    opts.compare ? listSales(ctx, establishmentIds, opts.compare, dbx) : Promise.resolve(null),
+    servicePeriodsForMetrics(ctx, establishmentIds, dbx),
+    lastSalesImport(ctx, establishmentIds, dbx),
+  ]);
+  return computeSalesDetail({
+    period, previousPeriod: opts.compare ?? null, lines: sales.map(toLine), previousLines: previous ? previous.map(toLine) : null,
+    filters: safeFilters(ctx, opts.filters ?? {}), servicePeriods, withServerDetail, lastSyncAt, isDemo: org?.isDemo ?? false,
+  });
+}
+
+/** Liste paginée des tickets de la période (recherche par numéro, produit ou code article ; filtres ; tri). */
+export async function listTickets(ctx: AccessContext, establishmentIds: string[], period: Period, q: TicketQuery = {}, dbx: DB = defaultDb) {
+  await guard(ctx, establishmentIds, dbx);
+  const [sales, payments, servicePeriods, org] = await Promise.all([
+    listSales(ctx, establishmentIds, period, dbx), listSalePayments(ctx, establishmentIds, period, dbx), servicePeriodsForMetrics(ctx, establishmentIds, dbx), getOrganization(ctx, dbx),
+  ]);
+  const tickets = buildTickets(sales.map(toLine), payments.map(toPayment), servicePeriods);
+  const withServerDetail = hasPermission(ctx.role, "team.view");
+  const res = queryTickets(tickets, safeFilters(ctx, q), servicePeriods);
+  const strip = <T extends { servers: string[]; lines: { serverName: string | null }[] }>(t: T): T => (withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) });
+  return { ...res, rows: res.rows.map(strip), withServerDetail, isDemo: org?.isDemo ?? false };
+}
+
+/** Un ticket (établissement, date, numéro) avec ses lignes, ses paiements et les fichiers d'import d'origine. */
+export async function getTicket(ctx: AccessContext, establishmentId: string, businessDate: string, ticketRef: string, dbx: DB = defaultDb) {
+  await guard(ctx, [establishmentId], dbx);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate) || !ticketRef.trim()) return null;
+  const day: Period = { from: businessDate, to: businessDate };
+  const [sales, payments, servicePeriods, org] = await Promise.all([
+    listSales(ctx, [establishmentId], day, dbx), listSalePayments(ctx, [establishmentId], day, dbx), servicePeriodsForMetrics(ctx, [establishmentId], dbx), getOrganization(ctx, dbx),
+  ]);
+  const ref = ticketRef.trim();
+  const mine = sales.filter((s) => s.ticketRef.trim() === ref);
+  if (!mine.length) return null;
+  const [t] = buildTickets(mine.map(toLine), payments.filter((p) => p.ticketRef.trim() === ref).map(toPayment), servicePeriods);
+  if (!t) return null;
+  const B = schema.salesImportBatches;
+  const batches = await dbx.select({ id: B.id, fileName: B.fileName, source: B.source, createdAt: B.createdAt, status: B.status }).from(B)
+    .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.id, t.batchIds)));
+  const withServerDetail = hasPermission(ctx.role, "team.view");
+  const ticket = withServerDetail ? t : { ...t, servers: [], lines: t.lines.map((l) => ({ ...l, serverName: null })) };
+  return { ticket, batches, withServerDetail, isDemo: org?.isDemo ?? false };
+}

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.93.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
+### Ajouté
+- **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
+- **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
+- **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
+- Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
+### Technique
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0074 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-103, K-160 à K-163.
+### Tests
+- `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
 - **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.

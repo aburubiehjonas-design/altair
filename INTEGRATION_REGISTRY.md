@@ -6,7 +6,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Connecteur | Priorité | Phase | API officielle | Vérif. | Authentification | Mode de secours | État |
 |---|---|---|---|---|---|---|---|
 | Pennylane | 1 | 2 | API publique v2 avec scopes (pennylane.readme.io), lue le 28/11/2026 | D | Jeton d'entreprise « Lecture seule » saisi dans ALTAIR (chiffré) | — | **Connecteur lecture seule livré (v0.28.0)**, accès réel à confirmer |
-| Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR v1 ou v2 enrichi (opérationnel ; format pivot, aucune hypothèse sur l'export natif)** | Non configuré |
+| Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR v1 ou v2 enrichi, ou export de caisse tel quel avec association de colonnes mémorisée (opérationnel ; aucune hypothèse sur l'export natif)** | Non configuré |
 | Gmail (envoi) | 1 | 6 | SMTP smtp.gmail.com:465 avec mot de passe d'application (support.google.com/mail/answer/185833 lu le 28/11/2026 : 16 caractères, validation en deux étapes obligatoire, révoqué au changement de mot de passe, « non recommandé » par Google ; hôte et port SMTP absents des pages d'aide lues, confirmés par le test réel) | **V** (28/11/2026, e-mail de test reçu depuis la production) | Mot de passe d'application chiffré dans ALTAIR | Liens copiables | **Opérationnel** (Équipe › E-mails et signature) |
 | Google Calendar / Drive | 2 | 6 | API Google | D | OAuth 2.0 | — | Non configuré |
 | Google Business Profile | 1 | 8 | API sur demande d'accès | D | OAuth 2.0 | Avis saisis ou importés en CSV dans /reputation, réponses préparées par modèle et copiées à la main (v0.40.0), règles de réponse par note et alertes internes (v0.90) | Non configuré : accès API toujours à demander par le porteur, rien n'est lu ni publié automatiquement (vérifié le 30/11/2026) |
@@ -49,6 +49,8 @@ Mise à jour le 29/11/2026 (docs.chift.eu/help/connectors/pos/cashpad, docs.chif
 Questions à poser à Cashpad : existe-t-il une API partenaire ? conditions et coût ? format exact des exports de clôture et de tickets (CSV/Excel) ?
 Action immédiate possible sans API : fournir un export réel anonymisé pour créer un mappage dédié vers le format ALTAIR.
 Mise à jour le 29/11/2026 (v0.83) : aucun changement d'état pour Cashpad (aucun appel, aucun compte). ALTAIR accepte en plus le **format pivot ALTAIR v2** (heure, service, produit, serveur, canal, remises, offerts, lignes de paiement) ; il ne repose sur aucune hypothèse sur l'export natif Cashpad, dont le mappage reste à faire sur un export réel (K-008, K-113).
+
+Mise à jour le 30/11/2026 (v0.93) : aucun changement d'état (aucun compte, aucun appel). L'import accepte désormais un export de caisse quelconque : l'utilisateur valide une fois l'association de ses colonnes (suggestion d'après les noms de colonnes, sans hypothèse sur un format de logiciel), ALTAIR la mémorise par signature d'en-têtes et importe ensuite les fichiers du même format sans saisie. Le fichier converti passe par tous les contrôles du format v2.
 
 ## Pour chaque futur connecteur, documenter
 API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,

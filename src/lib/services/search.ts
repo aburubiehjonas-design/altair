@@ -1,6 +1,6 @@
 /**
  * Recherche globale : un seul champ pour retrouver un client, un salarié, un fournisseur, un produit, une fiche technique,
- * une réservation, un devis, une demande commerciale ou un document. Chaque famille n'est cherchée que si le rôle peut la
+ * une réservation, un devis, une demande commerciale, un document ou un ticket de caisse importé. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille.
  */
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
@@ -11,6 +11,7 @@ import { listCustomers } from "./customers";
 import { listEmployees } from "./team";
 import { resolveEstablishmentScope } from "./scope";
 import { normalizeBarcode } from "@/lib/stock/barcode";
+import { Money } from "@/lib/finance";
 
 export const SEARCH_LIMIT = 6;
 export type SearchGroup = { key: string; label: string; items: { id: string; title: string; detail: string; href: string }[] };
@@ -90,6 +91,18 @@ export async function globalSearch(ctx: AccessContext, rawQuery: string, today: 
       .where(and(eq(b.organizationId, org), estIn(b.establishmentId), isNull(b.archivedAt), inArray(b.sensitivity, readableLevels(ctx.role)), or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like))))
       .orderBy(asc(b.title)).limit(SEARCH_LIMIT)
       .then((rows) => ({ key: "documents", label: "Documents", items: rows.map((x) => ({ id: x.id, title: x.title, detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "), href: `/documents/${x.id}` })) })));
+  }
+
+  if (can("sales.view")) {
+    // Tickets de caisse importés (v0.93) : par numéro de ticket exact ou partiel, les plus récents d'abord, un résultat par ticket.
+    const e = schema.salesEntries;
+    tasks.push(dbx.select({ est: e.establishmentId, day: e.businessDate, ref: e.ticketRef, ttc: sql<string>`sum(${e.amountTtc})::text`, lines: sql<number>`count(*)::int` }).from(e)
+      .where(and(eq(e.organizationId, org), estIn(e.establishmentId), ilike(e.ticketRef, like)))
+      .groupBy(e.establishmentId, e.businessDate, e.ticketRef).orderBy(desc(e.businessDate), asc(e.ticketRef)).limit(SEARCH_LIMIT)
+      .then((rows) => ({ key: "tickets", label: "Tickets de caisse", items: rows.map((x) => ({
+        id: `${x.est}|${x.day}|${x.ref}`, title: `Ticket ${x.ref}`, detail: `${frDate(x.day)} · ${x.lines} ligne(s) · ${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC`,
+        href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
+      })) })));
   }
 
   const groups = (await Promise.all(tasks)).filter((g): g is SearchGroup => !!g && g.items.length > 0);

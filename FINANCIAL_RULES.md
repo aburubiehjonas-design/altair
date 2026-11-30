@@ -110,6 +110,25 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Tickets : même formule (couples distincts). Toutes les lignes de la période au format v2 : numéros de ticket réels, fiabilité élevée, sans avertissement (K-103 résolu pour le v2). Mélange v1/v2 : fiabilité moyenne, l'avertissement donne le nombre de lignes v1. Ticket moyen : même règle de fiabilité.
 - Modes de paiement : pour un ticket qui a des lignes de paiement, ce sont elles qui alimentent les cases (ses articles comptent comme renseignés) ; les autres tickets restent sur le mode de leur ligne. La somme est inchangée (paiements = TTC du ticket, FIN-SALES-002). L'avertissement « plusieurs moyens non représentable » n'est émis que s'il reste des lignes v1 (K-104 résolu pour le v2).
 
+### FIN-SALES-006 — tickets (v0.93, `src/lib/finance/sales-detail.ts`)
+- Un ticket = lignes de même (établissement, date de service, numéro). Totaux HT, TVA, TTC = sommes exactes des lignes ; couverts = somme des couverts déclarés (portés par la première ligne en v2), « Donnée manquante » si aucune ligne n'en porte ; articles = Σ quantités, manquant si une ligne n'a pas de quantité.
+- Paiements : lignes de paiement v2 du ticket. Écart = Σ paiements − TTC, signalé (jamais corrigé). Signaux : ligne négative (montant ou quantité), ticket à 0, remise, offert, écart de paiement, plusieurs serveurs. Ce sont des faits du fichier, à contrôler dans la caisse officielle.
+
+### FIN-SALES-007 — indicateurs détaillés et comparaison
+- Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
+- Comparaison : période précédente de même durée ou même période N-1, avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
+
+### FIN-SALES-008 — produits
+- Regroupement par libellé normalisé (sans accents, casse ni espaces multiples). Prix moyen encaissé TTC = CA TTC ÷ quantité (après remise ; les offerts le font baisser). Taux de présence = tickets contenant le produit ÷ tickets × 100. Parts au centième par le plus fort reste (somme 100,00 %), non calculées si un montant est négatif.
+- Comparaison : CA et quantité du produit sur la période de comparaison ; 0 s'il n'y était pas vendu alors que la période a des ventes avec produit ; « Donnée manquante » si elle n'a aucune vente avec produit. Les produits vendus seulement sur la période de comparaison sont listés.
+
+### FIN-SALES-009 — jours × heures, services, serveurs, tables
+- Grille : CA HT d'un créneau (jour de semaine de la date de service × heure de vente) ÷ jours de vente de ce jour de semaine (jours où l'établissement a au moins une vente), arrondi au centime. Lignes sans heure hors grille (couverture affichée).
+- Service : colonne « service », sinon déduit de l'heure et des horaires réglés. CA moyen par service = CA HT ÷ occurrences (établissement × date × service).
+- Taux de remise d'un groupe = remises TTC ÷ (CA TTC + remises TTC) × 100.
+- Table : rotation = tickets de la table ÷ services occupés (jour × service) ; rotation moyenne = tickets avec table ÷ (table × jour × service) occupés.
+
 ### FIN-COMPARE-002 — N-2
 - Même période deux ans avant (`sameYearsBack(p, 2)`), même règle que N-1 : un mois entier reste un mois entier, un 29 février devient le 28. « Donnée manquante » si les ventes N-2 ne sont pas importées.
 
