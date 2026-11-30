@@ -45,6 +45,7 @@ export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt
       <div className="space-y-3">
         <CardTitle hint="Lu automatiquement, comparé à la commande au détail près" action={bl.match ? statusBadge(bl.match) : undefined}>Bon de livraison</CardTitle>
         {bl.scan && <p className="text-xs text-muted">Lu le {bl.scan.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}{bl.scan.extracted?.number ? ` · BL n° ${bl.scan.extracted.number}` : ""}{bl.scan.extracted?.date ? ` du ${day(bl.scan.extracted.date)}` : ""}{bl.scan.extracted?.engine === "ia" ? " · lu par l'IA" : " · lu sur le serveur ALTAIR (gratuit)"} · <a href={`/achats/commandes/${orderId}/bon-de-livraison?scan=${bl.scan.id}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">voir le document</a></p>}
+        {bl.scan?.extracted?.learned?.length ? <p className="text-xs text-muted" data-learned-refs>Appris pour les prochains bons : {bl.scan.extracted.learned.map((l) => `${l.kind === "barcode" ? "code-barres" : "référence"} ${l.code} pour ${l.name}`).join(" ; ")}.</p> : null}
         {bl.scan?.status === "echec" && <p className="text-sm text-danger">Lecture impossible : {bl.scan.error}</p>}
         {bl.match && <><p className="text-sm">{gapSummary(bl.match)}</p><MatchTable m={bl.match} expectedLabel="Commandé" docLabel="Livré" /></>}
         {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}

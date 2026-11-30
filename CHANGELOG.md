@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.116.0] — 30/11/2026 — Références apprises des bons de livraison
+### Ajouté
+- **Références apprises sans saisie** : à la lecture d'un bon de livraison, une ligne rapprochée par son libellé (ressemblance ≥ 0,85) d'un produit commandé enregistre sa référence sur la fiche si elle y manque : code-barres (EAN/UPC/GTIN, clé de contrôle vérifiée) ou référence fournisseur (fiche sans fournisseur habituel ou chez ce fournisseur). Le bon suivant est reconnu par sa référence, même si le libellé change ; le scan à l'inventaire retrouve aussi le produit.
+- Carte « Contrôle fournisseur » : « Appris pour les prochains bons : … ».
+### Technique
+- Règles pures `src/lib/stock/reference-learning.ts` (rien n'est écrasé ; code déjà porté par un autre produit ou lu sur deux lignes : ignoré). Audit `purchase_item.references_learned`, liste gardée sur la lecture (`extracted.learned`, sans migration). ADR-126.
+### Tests
+- `reference-learning.test.ts`, `delivery-note-learning.test.ts`.
+
 ## [0.115.0] — 30/11/2026 — Historique des prix d'offre (K-120)
 ### Ajouté
 - **Historique des prix d'offre** (`supplier_offer_prices`) : un point à la création, à chaque changement de prix ou de contenu (saisie ou mercuriale importée), reprise du prix courant des offres existantes à la migration ; affiché sous chaque offre (page de prix d'un article) avec la variation en %.

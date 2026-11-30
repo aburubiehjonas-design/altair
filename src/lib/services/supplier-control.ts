@@ -16,6 +16,7 @@ import { D, Money, addDays, labelSimilarity, matchDocument, normalizeLabel, type
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
 import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
+import { referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { sniffMime } from "./employee-space";
@@ -116,6 +117,7 @@ export async function scanDeliveryNote(ctx: AccessContext, orderId: string, byte
     return row!;
   });
   const control = status === "lu" ? await deliveryNoteControlUnchecked(ctx, o, dbx) : null;
+  if (control?.match) await learnReferencesUnchecked(ctx, o, scan.id, control.match, dbx);
   // Écart à la lecture : notification immédiate aux personnes qui gèrent les achats de l'établissement.
   if (control?.match && control.match.status === "ecart") {
     const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter((m) => m.access && hasPermission(m.role, "purchases.manage") && m.id !== ctx.userId);
@@ -126,6 +128,46 @@ export async function scanDeliveryNote(ctx: AccessContext, orderId: string, byte
     });
   }
   return { scanId: scan.id, status, error, control };
+}
+
+/**
+ * Références apprises du bon lu (sans saisie) : code-barres ou référence fournisseur d'une ligne rapprochée par son libellé,
+ * enregistrés sur la fiche produit s'ils y manquent ; le prochain bon est alors reconnu par sa référence. Gardées sur la
+ * lecture (affichage) et au journal d'audit. Sans contrôle de droits (appelé après lecture d'un bon autorisée).
+ */
+async function learnReferencesUnchecked(ctx: AccessContext, o: Order, scanId: string, match: DocumentMatch, dbx: DB): Promise<Learned[]> {
+  const I = schema.purchaseItems;
+  const pairs = match.lines.filter((l) => l.expected && l.doc?.reference);
+  if (!pairs.length) return [];
+  const ids = [...new Set(pairs.map((l) => l.expected!.itemId))];
+  const items = await dbx.select({ id: I.id, name: I.name, barcode: I.barcode, supplierRef: I.supplierRef, defaultSupplierId: I.defaultSupplierId }).from(I)
+    .where(and(eq(I.organizationId, ctx.organizationId), inArray(I.id, ids)));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const cands = pairs.flatMap((l) => {
+    const it = byId.get(l.expected!.itemId);
+    return it ? [{ itemId: it.id, score: l.score, docReference: l.doc!.reference, itemBarcode: it.barcode, itemSupplierRef: it.supplierRef, itemDefaultSupplierId: it.defaultSupplierId }] : [];
+  });
+  const codes = cands.map((c) => (c.docReference ?? "").replace(/[\s-]/g, "")).filter((c) => /^\d{8,14}$/.test(c));
+  const taken = new Set((codes.length ? await dbx.select({ b: I.barcode }).from(I).where(and(eq(I.organizationId, ctx.organizationId), sql`${I.barcode} IS NOT NULL`)) : []).map((r) => r.b!));
+  const todo = referencesToLearn(cands, o.supplierId, taken);
+  if (!todo.length) return [];
+  return dbx.transaction(async (tx) => {
+    const done: (Learned & { name: string })[] = [];
+    for (const l of todo) {
+      const set = l.kind === "barcode" ? { barcode: l.code, updatedAt: new Date() } : { supplierRef: l.code, updatedAt: new Date() };
+      const empty = l.kind === "barcode" ? isNull(I.barcode) : isNull(I.supplierRef);
+      try {
+        const r = await tx.transaction((sp) => sp.update(I).set(set).where(and(eq(I.id, l.itemId), eq(I.organizationId, ctx.organizationId), empty)).returning({ id: I.id }));
+        if (r.length) done.push({ ...l, name: byId.get(l.itemId)!.name });
+      } catch { /* code-barres pris entre-temps par un autre produit : ignoré */ }
+    }
+    if (!done.length) return [];
+    const [cur] = await tx.select({ extracted: schema.deliveryNoteScans.extracted }).from(schema.deliveryNoteScans).where(eq(schema.deliveryNoteScans.id, scanId));
+    if (cur?.extracted) await tx.update(schema.deliveryNoteScans).set({ extracted: { ...cur.extracted, learned: done } }).where(eq(schema.deliveryNoteScans.id, scanId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_item.references_learned", entityType: "purchase_order", entityId: o.id,
+      after: { scanId, learned: done.map(({ itemId, kind, code }) => ({ itemId, kind, code })) } });
+    return done;
+  });
 }
 
 /** Résumé en une ligne : « 1 manquant, 2 prix différents · incidence +12,40 € HT ». */

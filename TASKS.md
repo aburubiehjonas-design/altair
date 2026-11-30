@@ -270,7 +270,7 @@
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
 - [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
-- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel, scan de code-barres
+- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.116)
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
 - [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
@@ -298,6 +298,7 @@
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
 - [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.114)
+- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.116)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
 - [x] Versionner les correspondances Ventes ↔ fiches (v0.105)

@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.116.0",
+    date: "2026-11-30",
+    title: "Les bons de livraison apprennent les références",
+    highlights: [
+      { text: "Quand ALTAIR lit un bon de livraison, il retient le code-barres ou la référence fournisseur de chaque produit reconnu et les ajoute à sa fiche s'ils manquent. Le bon suivant est reconnu même si le fournisseur change le libellé, et le scan à l'inventaire retrouve le produit, sans rien saisir." },
+    ],
+  },
+  {
     version: "0.115.0",
     date: "2026-11-30",
     title: "Historique des prix des offres fournisseurs",
