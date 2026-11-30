@@ -38,7 +38,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
   const failed = sold.rows.filter((r) => r.state === "failed");
   const recipeOptions = recipes.filter((r) => r.recipe.course !== "preparation").concat(recipes.filter((r) => r.recipe.course === "preparation"))
     .map((r) => <option key={r.recipe.id} value={r.recipe.id}>{r.recipe.name}{r.recipe.course === "preparation" ? " (préparation)" : ""}</option>);
-  const mappingForm = (label: string, uid: string, current?: { recipeId: string | null; portionsPerSale: string | null }) => (
+  const mappingForm = (label: string, uid: string, current?: { recipeId: string | null; portionsPerSale: string | null }, code?: string | null) => (
     <div className="flex flex-wrap items-end gap-2">
       <ActionForm action={setMappingAction} hidden={{ label }} submit="Associer" pending="…" className="flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}>
         <label className="sr-only" htmlFor={`r-${uid}`}>Fiche pour {label}</label>
@@ -47,8 +47,9 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
         </select>
         <label className="sr-only" htmlFor={`p-${uid}`}>Portions par vente pour {label}</label>
         <input id={`p-${uid}`} name="portionsPerSale" defaultValue={current?.portionsPerSale ? formatQuantity(current.portionsPerSale) : "1"} inputMode="decimal" aria-label={`Portions par vente pour ${label}`} title="Portions de la fiche consommées par unité vendue (ex. 0,5 pour une demi-portion)" className={input + " w-16 text-right"} />
+        <input name="code" defaultValue={code ?? ""} maxLength={60} aria-label={`Code article de ${label}`} placeholder="Code article" title="Code article de la caisse (facultatif) : la vente reste associée même si le libellé change en caisse" className={input + " w-28"} />
       </ActionForm>
-      {(!current || current.recipeId) && <ActionForm action={ignoreProductAction} hidden={{ label }} submit="Hors stock" pending="…" className="space-y-0" buttonClass={small} />}
+      {(!current || current.recipeId) && <ActionForm action={ignoreProductAction} hidden={{ label, code: code ?? "" }} submit="Hors stock" pending="…" className="space-y-0" buttonClass={small} />}
     </div>
   );
   return (
@@ -85,16 +86,17 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
           {!unmapped.length ? <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p> : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
-                <thead><tr><th>Produit vendu</th><th className="text-right">Quantité</th><th className="text-right">Lignes</th><th>Dernière vente</th>{sold.showAmounts && <th className="text-right">CA HT</th>}{canMap && <th>Associer</th>}</tr></thead>
+                <thead><tr><th>Produit vendu</th><th>Code article</th><th className="text-right">Quantité</th><th className="text-right">Lignes</th><th>Dernière vente</th>{sold.showAmounts && <th className="text-right">CA HT</th>}{canMap && <th>Associer</th>}</tr></thead>
                 <tbody>
                   {unmapped.map((r, i) => (
                     <tr key={r.key} data-unmapped={r.label}>
                       <td className="font-medium">{r.label}</td>
+                      <td className="text-muted">{r.code ?? "—"}</td>
                       <td className="num text-right">{formatQuantity(r.quantity)}</td>
                       <td className="num text-right text-muted">{r.lines}</td>
                       <td className="text-muted">{day(r.lastSale)}</td>
                       {sold.showAmounts && <td className="num text-right">{r.amountHt ? formatEUR(r.amountHt) : "Donnée manquante"}</td>}
-                      {canMap && <td>{recipes.length ? mappingForm(r.label, `u${i}`) : <Link href="/menus/nouvelle" className="text-xs text-accent hover:underline">Créer une fiche</Link>}</td>}
+                      {canMap && <td>{recipes.length ? mappingForm(r.label, `u${i}`, undefined, r.code) : <Link href="/menus/nouvelle" className="text-xs text-accent hover:underline">Créer une fiche</Link>}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -112,18 +114,19 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
       )}
 
       <Card className="mt-6">
-        <CardTitle hint="Une fiche par produit vendu ; la clé ignore accents, majuscules et espaces (comme les familles de reporting).">Correspondances ({mappings.length})</CardTitle>
+        <CardTitle hint="Une fiche par produit vendu ; la clé ignore accents, majuscules et espaces (comme les familles de reporting). Avec un code article, une vente portant ce code suit la correspondance même si son libellé change en caisse.">Correspondances ({mappings.length})</CardTitle>
         {!mappings.length ? <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
-              <thead><tr><th>Produit vendu</th><th>Fiche</th><th className="text-right">Portions / vente</th>{canMap && <th>Modifier</th>}{canMap && <th />}</tr></thead>
+              <thead><tr><th>Produit vendu</th><th>Code article</th><th>Fiche</th><th className="text-right">Portions / vente</th>{canMap && <th>Modifier</th>}{canMap && <th />}</tr></thead>
               <tbody>
                 {mappings.map((m, i) => (
                   <tr key={m.id} data-mapping={m.matchLabel}>
                     <td className="font-medium">{m.matchLabel}</td>
+                    <td className="text-muted">{m.matchCode ?? "—"}</td>
                     <td>{m.ignored ? <Badge>Hors stock</Badge> : <><Link href={`/menus/${m.recipeId}`} className="hover:underline">{m.recipeName ?? "Fiche introuvable"}</Link>{m.course && <span className="ml-2 text-[11px] text-muted">{courseLabel(m.course)}</span>}{m.archived && <Badge tone="warning" className="ml-2">fiche archivée</Badge>}</>}</td>
                     <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>
-                    {canMap && <td>{mappingForm(m.matchLabel, `m${i}`, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale })}</td>}
+                    {canMap && <td>{mappingForm(m.matchLabel, `m${i}`, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }, m.matchCode)}</td>}
                     {canMap && <td><ActionForm action={deleteMappingAction} hidden={{ id: m.id }} submit="Supprimer" pending="…" confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche ».`} className="space-y-0" buttonClass={small} /></td>}
                   </tr>
                 ))}

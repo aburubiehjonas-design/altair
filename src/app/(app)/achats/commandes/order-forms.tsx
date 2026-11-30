@@ -209,6 +209,15 @@ export function ReceptionForm({ orderId, lines, today }: { orderId: string; toda
                   <Input aria-label={`Prix reçu ${l.name}`} name={`rp:${l.id}`} value={v.p} onChange={(e) => setV({ p: e.target.value })} inputMode="decimal" className={`h-11 w-24! text-right lg:h-9 ${priceGap ? "border-warning" : ""}`} /></div>
                 <div className="w-full sm:w-auto"><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Remarque</p>
                   <Input aria-label={`Remarque ${l.name}`} name={`rn:${l.id}`} className="h-11 w-full text-xs sm:w-48! lg:h-9" placeholder={gap ? "Ex. manquant, abîmé" : ""} /></div>
+                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">Date limite</p>
+                  <div className="flex gap-1">
+                    <select aria-label={`Type de date limite ${l.name}`} name={`rk:${l.id}`} defaultValue="dlc" className="h-11 rounded-lg border border-border bg-surface-2 px-1 text-xs lg:h-9" title="DLC : date limite de consommation · DDM : date de durabilité minimale (ex-DLUO)">
+                      <option value="dlc">DLC</option><option value="ddm">DDM</option>
+                    </select>
+                    <Input aria-label={`Date limite ${l.name}`} type="date" name={`rd:${l.id}`} min={today} className="h-11 w-36! text-xs lg:h-9" />
+                  </div></div>
+                <div><p className="mb-1 text-[10px] uppercase tracking-wider text-muted">N° de lot</p>
+                  <Input aria-label={`Numéro de lot ${l.name}`} name={`rl:${l.id}`} maxLength={60} className="h-11 w-28! text-xs lg:h-9" /></div>
               </div>
             </li>
           );
@@ -218,7 +227,7 @@ export function ReceptionForm({ orderId, lines, today }: { orderId: string; toda
         <p className="text-sm">Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT <span className="text-muted">· commandé {formatEUR(ordered)}</span>{!total.equals(ordered) && <Badge tone="warning" className="ml-2">écart {formatEUR(total.sub(ordered))}</Badge>}</p>
         <Button type="submit" disabled={p}>{p ? "Enregistrement…" : "Valider la réception"}</Button>
       </div>
-      <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré. La réception entre dans le stock et fige la commande.</p>
+      <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré. La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
       <Result s={s} />
     </form>
   );

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.91.0",
+    date: "2026-11-30",
+    title: "Stocks et fiches : versions, code article, dates limites",
+    highlights: [
+      { text: "Quand vous changez une recette, choisissez la date à partir de laquelle elle s'applique : les ventes d'avant gardent l'ancienne composition dans le stock théorique et le menu engineering.", href: "/menus" },
+      { text: "Ajoutez le code article de la caisse à une correspondance : un plat renommé en caisse reste relié à sa fiche.", href: "/menus/correspondances" },
+      { text: "Notez la DLC ou la DDM et le numéro de lot à la réception d'une commande : ALTAIR vous prévient avant la date limite et liste les lots à écouler.", href: "/stocks/dates-limites" },
+      { text: "Au choix, les alertes de stock bas et les quantités à commander peuvent suivre le stock théorique (ventes × fiches) au lieu du stock compté.", href: "/stocks/seuils" },
+    ],
+  },
+  {
     version: "0.90.0",
     date: "2026-11-30",
     title: "Réputation : règles de réponse et analyse",

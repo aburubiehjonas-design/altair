@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { formatQuantity } from "@/lib/finance";
+import { CLOSE_REASONS, EXPIRY_KINDS, expiryKindLabel, listExpiryLots, type ExpiryRow } from "@/lib/services/stock-expiry";
+import { listItems } from "@/lib/services/stock";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { loadScope } from "../../scope-data";
+import { saveStockPreferencesAction } from "../preferences-actions";
+import { addExpiryLotAction, closeExpiryLotAction } from "./actions";
+
+export const metadata: Metadata = { title: "Dates limites" };
+const day = (d: string) => d.split("-").reverse().join("/");
+const small = buttonClass("secondary", "sm") + " h-8 text-xs";
+
+function stateBadge(r: ExpiryRow) {
+  if (r.state === "perime") return <Badge tone={r.lot.kind === "dlc" ? "danger" : "warning"}>{r.lot.kind === "dlc" ? "DLC dépassée" : "DDM dépassée"}</Badge>;
+  if (r.state === "bientot") return <Badge tone="warning">{r.daysLeft === 0 ? "Aujourd'hui" : `Dans ${r.daysLeft} j`}</Badge>;
+  if (r.state === "ecoule_probable") return <Badge>Probablement écoulé</Badge>;
+  return <Badge tone="success">Dans {r.daysLeft} j</Badge>;
+}
+
+export default async function ExpiryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("stock.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishmentIds[0];
+  const header = <PageHeader eyebrow="ALTAIR Stocks" title="Dates limites" description="Lots reçus avec une DLC (date limite de consommation) ou une DDM (date de durabilité minimale, ex-DLUO), saisies à la réception d'une commande ou ici. Le reste en stock est estimé (premier entré, premier sorti) : vérifiez toujours l'étiquette. Un produit à DLC dépassée ne doit pas être servi." />;
+  if (!est) return <>{header}<EmptyState title="Aucun établissement accessible" /></>;
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
+  const today = todayParis();
+  const [data, items] = await Promise.all([listExpiryLots(s.ctx, est, today), canManage ? listItems(s.ctx) : Promise.resolve([])]);
+  const urgent = data.rows.filter((r) => r.state === "perime" || r.state === "bientot");
+  return (
+    <>
+      {header}
+      <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
+        <div><label htmlFor="d-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="d-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+      </form>
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Card><p className="text-xs text-muted">Dates dépassées</p><p className="num mt-1 text-2xl font-semibold">{data.rows.filter((r) => r.state === "perime").length}</p><p className="mt-1 text-[11px] text-muted">Lots dont il resterait du stock (estimation)</p></Card>
+        <Card><p className="text-xs text-muted">À surveiller</p><p className="num mt-1 text-2xl font-semibold">{data.rows.filter((r) => r.state === "bientot").length}</p><p className="mt-1 text-[11px] text-muted">{data.alertDays === 0 ? "Date limite aujourd'hui" : `Date limite dans ${data.alertDays} jour(s) ou moins`}</p></Card>
+        <Card><p className="text-xs text-muted">Lots suivis</p><p className="num mt-1 text-2xl font-semibold">{data.rows.length}</p><p className="mt-1 text-[11px] text-muted">Non clos</p></Card>
+      </div>
+
+      <Card className="mb-6">
+        <CardTitle hint="Trié du plus urgent au moins urgent. « Probablement écoulé » : le stock actuel est couvert par des lots plus récents ; clôturez-le après vérification.">{urgent.length ? `${urgent.length} lot(s) à traiter` : "Lots suivis"}</CardTitle>
+        {!data.rows.length ? (
+          <EmptyState title="Aucun lot avec date limite">Renseignez la DLC ou la DDM à la réception d&apos;une commande (Achats › Commandes), ou ajoutez un lot ci-dessous.</EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead><tr><th>Produit</th><th>Date limite</th><th>État</th><th className="text-right">Reçu</th><th className="text-right">Reste estimé</th><th>Réception</th><th>Lot</th>{canManage && <th>Clore</th>}</tr></thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={r.lot.id} id={`lot-${r.lot.id}`} data-expiry={r.item.name}>
+                    <td><Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link></td>
+                    <td className="num"><span className="text-[11px] text-muted">{expiryKindLabel(r.lot.kind)}</span> {day(r.lot.expiresOn)}</td>
+                    <td>{stateBadge(r)}</td>
+                    <td className="num text-right">{formatQuantity(r.lot.quantity)} {r.item.unit}</td>
+                    <td className="num text-right">{r.remaining === null ? <span className="text-xs text-muted" title="Aucun inventaire validé : stock du produit inconnu">Donnée manquante</span> : `${formatQuantity(r.remaining)} ${r.item.unit}`}</td>
+                    <td className="text-muted">{day(r.lot.receivedOn)}{r.lot.orderLineId && <span className="ml-1 text-[10px]">commande</span>}</td>
+                    <td className="text-muted">{r.lot.lotNumber ?? "—"}</td>
+                    {canManage && (
+                      <td>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ActionForm action={closeExpiryLotAction} hidden={{ id: r.lot.id }} submit="Clore" pending="…" className="flex items-center gap-1 space-y-0" buttonClass={small}>
+                            <select name="reason" aria-label={`Motif de clôture ${r.item.name}`} defaultValue={r.state === "perime" ? "perte" : "ecoule"} className="h-8 rounded-lg border border-border bg-surface-2 px-1 text-xs">
+                              {CLOSE_REASONS.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                            </select>
+                          </ActionForm>
+                          {(r.state === "perime" || r.state === "bientot") && <Link href={`/stocks/pertes?e=${est}&produit=${r.item.id}`} className="text-xs text-accent hover:underline">Déclarer une perte</Link>}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-[11px] text-muted">Clore un lot ne modifie pas le stock : un produit jeté se déclare en perte (motif « péremption ») pour sortir du stock.</p>
+      </Card>
+
+      {canManage && (
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+          <Card>
+            <CardTitle hint="Pour une livraison sans bon de commande, ou une préparation maison étiquetée.">Ajouter un lot</CardTitle>
+            {!items.length ? <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState> : (
+              <ActionForm action={addExpiryLotAction} hidden={{ establishmentId: est }} submit="Ajouter le lot" reset className="grid gap-3 space-y-0 sm:grid-cols-3">
+                <div className="sm:col-span-3"><Label htmlFor="x-item" required>Produit</Label><Select id="x-item" name="itemId" required>{items.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}</Select></div>
+                <div><Label htmlFor="x-kind" required>Type de date</Label><Select id="x-kind" name="kind" defaultValue="dlc">{EXPIRY_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label} : {k.long}</option>)}</Select></div>
+                <div><Label htmlFor="x-exp" required>Date limite</Label><Input id="x-exp" type="date" name="expiresOn" required /></div>
+                <div><Label htmlFor="x-rec" required>Reçu le</Label><Input id="x-rec" type="date" name="receivedOn" defaultValue={today} max={today} required /></div>
+                <div><Label htmlFor="x-qty" required>Quantité reçue (unité de stock)</Label><Input id="x-qty" name="quantity" inputMode="decimal" required /></div>
+                <div><Label htmlFor="x-lot">N° de lot</Label><Input id="x-lot" name="lotNumber" maxLength={60} /></div>
+              </ActionForm>
+            )}
+          </Card>
+          <Card>
+            <CardTitle hint="Préférence de l'établissement, pas une règle sanitaire.">Préavis de l&apos;alerte</CardTitle>
+            <ActionForm action={saveStockPreferencesAction} hidden={{ establishmentId: est }} submit="Enregistrer" className="flex flex-wrap items-end gap-3 space-y-0">
+              <div><label htmlFor="x-days" className="mb-1 block text-[11px] text-muted">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-24 rounded-lg border border-border bg-surface-2 px-2 text-sm" /></div>
+            </ActionForm>
+            <p className="mt-2 text-[11px] text-muted">L&apos;alerte apparaît dans le centre d&apos;alertes et peut déclencher une automatisation (« Produit périmé ou proche de sa date limite »).</p>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

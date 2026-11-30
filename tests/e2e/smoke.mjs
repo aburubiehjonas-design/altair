@@ -332,10 +332,15 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText("Réceptionner la livraison").waitFor();
   await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
   await p.fill("#r-bl", "BL-E2E");
+  const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  await p.fill('[aria-label="Date limite Tomates E2E"]', dlc);
+  await p.fill('[aria-label="Numéro de lot Tomates E2E"]', "LOT-E2E");
   await p.click("button:has-text('Valider la réception')");
   await p.getByText("Réception enregistrée : 24,69 € HT livrés. Le stock est à jour.").waitFor();
-  await p.reload();
-  const orderUrl = p.url();
+  const orderUrl = p.url().split("?")[0];
+  await p.goto(BASE + "/stocks/dates-limites");
+  await p.locator('tr[data-expiry="Tomates E2E"]').getByText("LOT-E2E").waitFor();
+  await p.goto(orderUrl);
   await p.click("text=Saisir la facture");
   await p.waitForURL(/achats\/factures\/nouvelle\?commande=/);
   await p.getByText(/Facture de la commande BC-/).waitFor();

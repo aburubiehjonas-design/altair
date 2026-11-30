@@ -1,6 +1,7 @@
 /**
  * Stock théorique, écart théorique / réel et rotation (v0.84, FIN-STOCK-005 à 007, ADR-089).
- * Calculé à la lecture, chiffre séparé : ne remplace jamais le stock compté, son état ni les quantités à commander (K-118).
+ * Calculé à la lecture, chiffre séparé : ne remplace jamais le stock compté ; l'état et les quantités à commander ne basculent
+ * sur le théorique que si l'établissement l'a choisi (K-118, réglage « Base du stock », défaut : compté).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { and, eq, inArray, lte, max, min, sql } from "drizzle-orm";
@@ -169,7 +170,10 @@ export async function getRotationSettings(ctx: AccessContext, establishmentId: s
 async function rotationSettingsUnchecked(ctx: AccessContext, establishmentId: string, dbx: DB) {
   const R = schema.stockRotationSettings;
   const [r] = await dbx.select().from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, establishmentId)));
-  return { overstockDays: r?.overstockDays ?? null, lookbackDays: r?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS, updatedAt: r?.updatedAt ?? null };
+  return {
+    overstockDays: r?.overstockDays ?? null, lookbackDays: r?.lookbackDays ?? DEFAULT_LOOKBACK_DAYS, updatedAt: r?.updatedAt ?? null,
+    levelBasis: (r?.levelBasis === "theorique" ? "theorique" : "compte") as "compte" | "theorique", expiryAlertDays: r?.expiryAlertDays ?? DEFAULT_EXPIRY_ALERT_DAYS,
+  };
 }
 
 const intIn = (raw: string | null | undefined, lo: number, hi: number, what: string): number | null => {
@@ -196,6 +200,37 @@ export async function saveRotationSettings(ctx: AccessContext, establishmentId: 
       before: { overstockDays: before.overstockDays, lookbackDays: before.lookbackDays }, after: { overstockDays, lookbackDays } });
   });
   return { overstockDays, lookbackDays };
+}
+
+/** Préavis par défaut de l'alerte de péremption (jours avant la date limite) : préférence modifiable, pas une règle sanitaire. */
+export const DEFAULT_EXPIRY_ALERT_DAYS = 2;
+
+/**
+ * Préférences de stock d'un établissement : base des états et des quantités à commander (K-118, « compte » par défaut)
+ * et préavis de l'alerte de péremption (0 à 30 jours). Champ absent = inchangé.
+ */
+export async function saveStockPreferences(ctx: AccessContext, establishmentId: string, input: { levelBasis?: string | null; expiryAlertDays?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const before = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
+  let levelBasis = before.levelBasis, expiryAlertDays = before.expiryAlertDays;
+  if (input.levelBasis !== undefined && input.levelBasis !== null) {
+    if (input.levelBasis !== "compte" && input.levelBasis !== "theorique") throw new TheoreticalStockError("Base du stock : « compté » ou « théorique ».");
+    levelBasis = input.levelBasis;
+  }
+  if (input.expiryAlertDays !== undefined && input.expiryAlertDays !== null) {
+    const v = input.expiryAlertDays.trim();
+    if (!/^\d{1,2}$/.test(v) || Number.parseInt(v, 10) > 30) throw new TheoreticalStockError("Préavis de péremption : nombre entier de jours entre 0 et 30.");
+    expiryAlertDays = Number.parseInt(v, 10);
+  }
+  const R = schema.stockRotationSettings;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(R).values({ organizationId: ctx.organizationId, establishmentId, overstockDays: before.overstockDays, lookbackDays: before.lookbackDays, levelBasis, expiryAlertDays, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [R.establishmentId], set: { levelBasis, expiryAlertDays, updatedBy: ctx.userId, updatedAt: new Date() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.preferences_saved", entityType: "establishment", entityId: establishmentId,
+      before: { levelBasis: before.levelBasis, expiryAlertDays: before.expiryAlertDays }, after: { levelBasis, expiryAlertDays } });
+  });
+  return { levelBasis, expiryAlertDays };
 }
 
 /** Vrai si un seuil de surstock existe pour l'établissement ou l'un de ses produits (sinon, pas de calcul de rotation pour les alertes). */

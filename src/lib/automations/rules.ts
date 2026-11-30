@@ -20,6 +20,7 @@ export const TRIGGERS = [
   { code: "tache", label: "Tâches en retard", source: "alerte", group: "alerte", once: false },
   { code: "maintenance", label: "Panne signalée ou entretien en retard", source: "alerte", group: "alerte", once: false },
   { code: "stock", label: "Produit sous le minimum ou en rupture", source: "alerte", group: "alerte", once: false },
+  { code: "peremption", label: "Produit périmé ou proche de sa date limite (DLC / DDM)", source: "alerte", group: "alerte", once: false },
   { code: "commande", label: "Commande fournisseur en retard", source: "alerte", group: "alerte", once: false },
   { code: "avoir", label: "Demande d'avoir sans réponse", source: "alerte", group: "alerte", once: false },
   { code: "reception", label: "Écart de réception (quantité reçue ou facturée)", source: "alerte", group: "alerte", once: false },

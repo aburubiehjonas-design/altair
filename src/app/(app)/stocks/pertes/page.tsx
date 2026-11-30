@@ -17,7 +17,9 @@ const reasonLabel = (c: string) => LOSS_REASONS.find((r) => r.code === c)?.label
 
 export default async function LossesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("stock.view");
-  const scope = await loadScope(s.ctx, await searchParams);
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
   const canManage = hasPermission(s.ctx.role, "stock.manage");
   const [losses, items] = await Promise.all([listLosses(s.ctx, scope.establishmentIds, scope.period), canManage ? listItems(s.ctx) : []]);
   return (
@@ -64,7 +66,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
             <CardTitle>Déclarer une perte</CardTitle>
             {!items.length ? <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState> : !scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
               <LossForm establishments={scope.establishments} items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))} reasons={LOSS_REASONS}
-                defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, lossDate: todayParis() }} />
+                defaults={{ establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection, lossDate: todayParis(), itemId: preItem && items.some((i) => i.id === preItem) ? preItem : undefined }} />
             )}
           </Card>
         )}
