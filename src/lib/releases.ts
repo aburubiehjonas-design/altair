@@ -22,7 +22,7 @@ export const RELEASES = [
     title: "Instagram et Facebook : publications planifiées et automatiques",
     highlights: [
       { text: "Nouveau module Réseaux sociaux : programmez un visuel du Studio sur Instagram et Facebook au jour et à l'heure choisis, et suivez tout dans un calendrier.", href: "/reseaux-sociaux" },
-      { text: "ALTAIR peut préparer tout seul vos publications : menu du jour, événements, fermetures exceptionnelles et beaux avis clients, à valider d'un geste ou publiés directement.", href: "/reseaux-sociaux/reglages" },
+      { text: "ALTAIR peut préparer tout seul vos publications : menu du jour, événements, fermetures exceptionnelles et beaux avis clients, à valider d'un geste ou publiés directement. Les images sont dessinées automatiquement à vos couleurs, et la cloche vous prévient quand une publication attend votre accord.", href: "/reseaux-sociaux/reglages" },
       { text: "Les statistiques de chaque publication (personnes touchées, réactions, commentaires) s'afficheront ici. La publication démarrera dès que l'accès Meta sera accordé : en attendant, rien n'est publié.", href: "/reseaux-sociaux/statistiques" },
     ],
   },

@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@napi-rs/canvas": "0.1.80",
     "@node-rs/argon2": "2.2.2",
     "decimal.js": "10.6.0",
     "drizzle-orm": "0.45.4",

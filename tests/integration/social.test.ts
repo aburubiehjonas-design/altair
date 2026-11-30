@@ -5,10 +5,10 @@ import { saveVisual } from "@/lib/services/studio";
 import { addReview } from "@/lib/services/reputation";
 import {
   AWAITING_ACCESS, SocialError, approvePost, attachPostImage, cancelPost, disconnectMeta, generateAutoPosts, getMetaStatus, getPost, getSocialSettings,
-  listPosts, pendingApprovalCount, postsNeedingImage, readPublicPostImage, refreshSocialStats, retryPost, runSocialPublisher, saveMetaConnection,
+  listPosts, pendingApprovalCount, postsNeedingImage, readPostImage, readPublicPostImage, renderPendingImages, refreshSocialStats, retryPost, runSocialPublisher, saveMetaConnection,
   saveSocialSettings, schedulePost, socialStats, updatePost,
 } from "@/lib/services/social";
-import { addDaysIso, parisDay, parisInstant } from "@/lib/social/rules";
+import { addDaysIso, parisDay, parisInstant, pngSize } from "@/lib/social/rules";
 import type { MetaFetcher } from "@/lib/social/meta";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -57,7 +57,7 @@ describe("réseaux sociaux : programmation manuelle", () => {
     await expect(schedulePost(B.ctx, { visualId: visual, networks: ["instagram"], caption: "Bonjour", scheduledAt: at }, NOW)).rejects.toThrow(SocialError);
     post = await schedulePost(A.ctx, { visualId: visual, networks: ["instagram", "facebook", "instagram"], caption: "Notre tartare 🍽️", scheduledAt: at }, NOW);
     const p = await getPost(as("viewer"), post);
-    expect(p).toMatchObject({ status: "planifie", source: "manuel", networks: ["instagram", "facebook"], imageFormat: "carre", hasImage: false, visual: { id: visual } });
+    expect(p).toMatchObject({ status: "planifie", source: "manuel", networks: ["instagram", "facebook"], imageFormat: "carre", hasImage: true, visual: { id: visual } });
     expect(p.scheduledAt.toISOString()).toBe(new Date(NOW.getTime() + 3 * 3_600_000).toISOString());
     const cal = await listPosts(A.ctx, [est], TODAY, TODAY);
     expect(cal.map((r) => r.id)).toEqual([post]);
@@ -65,7 +65,15 @@ describe("réseaux sociaux : programmation manuelle", () => {
     await expect(listPosts(B.ctx, [est], TODAY, TODAY)).rejects.toThrow(PermissionDeniedError);
   });
 
-  it("image dessinée par le navigateur : PNG à la taille exacte du format, jamais servie avant la validation", async () => {
+  it("image dessinée par le serveur dès la programmation, aux dimensions exactes du format", async () => {
+    const img = await readPostImage(A.ctx, post);
+    expect(img.mime).toBe("image/png");
+    expect(pngSize(new Uint8Array(img.data))).toEqual({ w: 1080, h: 1080 });
+    expect(img.data.length).toBeGreaterThan(5_000); // une vraie image dessinée, pas un PNG vide
+  });
+
+  it("recours du navigateur : PNG à la taille exacte du format, jamais servi avant la validation", async () => {
+    await db.update(schema.socialPosts).set({ image: null, imageMime: null }).where(eq(schema.socialPosts.id, post));
     expect((await postsNeedingImage(A.ctx, [est])).map((r) => r.id)).toContain(post);
     await expect(attachPostImage(A.ctx, post, png(1080, 1350))).rejects.toThrow(/1080×1080 attendu/);
     await expect(attachPostImage(A.ctx, post, new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]))).rejects.toThrow(/PNG/);
@@ -200,9 +208,18 @@ describe("réseaux sociaux : génération automatique", () => {
     expect(reviews.map((r) => r.caption).join()).toMatch(/Marie D\./);
     expect(reviews.map((r) => r.caption).join()).not.toMatch(/Dupont/);
     expect(await pendingApprovalCount(A.ctx, [est])).toBe(5);
+    const bell = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "social_a_valider")));
+    expect(bell).toHaveLength(1);
+    expect(bell[0]).toMatchObject({ userId: A.userId, title: "5 publications Instagram / Facebook à valider", href: "/reseaux-sociaux" });
 
-    // Visuels créés pour la fermeture et les avis : dessinés ensuite par le navigateur.
+    // Visuels créés pour la fermeture et les avis : dessinés ensuite par le serveur (passe du planificateur).
     expect((await postsNeedingImage(A.ctx, [est])).length).toBeGreaterThanOrEqual(5);
+    expect(await renderPendingImages()).toBeGreaterThanOrEqual(5);
+    expect(await postsNeedingImage(A.ctx, [est])).toEqual([]);
+    const closure = await readPostImage(A.ctx, bySource.fermeture![0]!.id);
+    expect(pngSize(new Uint8Array(closure.data))).toEqual({ w: 1080, h: 1080 });
+    const menuImg = await readPostImage(A.ctx, bySource.menu_du_jour![0]!.id);
+    expect(pngSize(new Uint8Array(menuImg.data))).toEqual({ w: 1080, h: 1350 });
     await approvePost(A.ctx, bySource.menu_du_jour![0]!.id);
     expect(await getPost(A.ctx, bySource.menu_du_jour![0]!.id)).toMatchObject({ status: "planifie" });
     const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.post_auto")));

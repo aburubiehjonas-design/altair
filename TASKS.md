@@ -113,7 +113,8 @@
 ## Réseaux sociaux (v0.103.0, 30/11/2026)
 - [x] Calendrier, programmation, validation, annulation, nouvel essai ; préparation automatique (menu du jour, événements, fermetures, avis) ; statistiques en Figures ; connexion Meta par jeton de page
 - [ ] Activer avec l'application Meta du porteur (K-184) : relier la page, publier une première fois en validation, dater la vérification
-- [ ] Rendu des images côté serveur, stories et carrousels (K-185) ; parcours « Se connecter avec Facebook »
+- [x] Rendu des images côté serveur, cloche « à valider », tuile de l'accueil
+- [ ] Stories et carrousels (K-185) ; parcours « Se connecter avec Facebook »
 
 ## Résultat estimé fiable (v0.81)
 - [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)

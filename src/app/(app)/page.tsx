@@ -10,6 +10,7 @@ import { RevenueChart } from "@/components/finance/revenue-chart";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { listAlerts, type AlertKind } from "@/lib/services/alerts";
 import { dashboardTiles } from "@/lib/services/dashboard";
+import { socialTile } from "@/lib/services/social";
 import { budgetVsActual } from "@/lib/services/budget";
 import { COGS_METHOD_LABEL, Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -53,6 +54,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ? await Promise.all([scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)].map((p) => getSalesMetrics(s.ctx, scope.establishmentIds, p)))
     : [null, null, null];
   const today = todayParis();
+  const social = hasPermission(s.ctx.role, "marketing.view") ? await socialTile(s.ctx, scope.establishmentIds) : null;
   const [alerts, tiles, budget] = await Promise.all([listAlerts(s.ctx, scope.establishmentIds, today), dashboardTiles(s.ctx, scope.establishmentIds, scope.selection, today),
     canFinance ? budgetVsActual(s.ctx, scope.establishmentIds, today.slice(0, 7), today) : null]);
   const budgetRevenue = budget?.lines.find((l) => l.key === "revenueHt");
@@ -153,6 +155,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <p className="text-xs text-muted">Réservations aujourd&apos;hui</p>
                 <p className="num mt-1 text-2xl font-semibold">{tiles.bookings.withServices ? `${tiles.bookings.count} · ${tiles.bookings.covers} couv.` : "Donnée manquante"}</p>
                 <p className="mt-1 text-[11px] text-muted">{!tiles.bookings.withServices ? "Configurez les horaires de service dans Réservations." : tiles.bookings.pending ? `${tiles.bookings.pending} à confirmer` : "Toutes confirmées"}</p>
+              </Link>
+            )}
+            {social && (
+              <Link href={`/reseaux-sociaux${q}`} className={tile} data-tile="reseaux">
+                <p className="text-xs text-muted">Réseaux sociaux (7 prochains jours)</p>
+                <p className="num mt-1 text-2xl font-semibold">{social.upcoming} publication{social.upcoming > 1 ? "s" : ""}</p>
+                <p className={`mt-1 text-[11px] ${social.toApprove ? "text-warning" : "text-muted"}`}>{social.toApprove ? `${social.toApprove} à valider` : social.next ? `Prochaine : ${frDay(social.next.day)} à ${social.next.time}${social.next.title ? ` · ${social.next.title}` : ""}` : "Programmez un visuel du Studio ou activez la préparation automatique."}</p>
               </Link>
             )}
             {tiles.reviews && (

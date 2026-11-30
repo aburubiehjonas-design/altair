@@ -8,7 +8,7 @@ import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { todayParis } from "@/lib/web/scope";
-import { generateAutoPosts, refreshSocialStats, runSocialPublisher } from "@/lib/services/social";
+import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -59,6 +59,8 @@ export async function tick(now = new Date()) {
     // publications dues (seulement avec un accès Meta vérifié), puis statistiques. Une erreur ici n'arrête pas la passe.
     try {
       const sg = await generateAutoPosts(now);
+      const si = await renderPendingImages();
+      if (si) console.info(`[planificateur] réseaux sociaux : ${si} image(s) dessinée(s)`);
       const sp = await runSocialPublisher(now, publicAppUrl());
       const ss = await refreshSocialStats(now);
       if (sg || sp.published || sp.failed || ss) console.info(`[planificateur] réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);

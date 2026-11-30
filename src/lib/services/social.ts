@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { DEFAULT_BRAND_COLORS, isFont, missingFields, parseContent, suggestCaption, isTemplate, formatOf, type Brand, type StudioContent, type StudioTemplate } from "@/lib/studio/rules";
 import { sourceLabel } from "@/lib/reputation/rules";
@@ -23,7 +23,10 @@ import {
   type SocialNetwork, type SocialSource, type SocialStatus,
 } from "@/lib/social/rules";
 import { MetaError, facebookStats, instagramStats, publishFacebook, publishInstagram, verifyPage, type MetaConnection, type MetaFetcher } from "@/lib/social/meta";
+import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "./audit";
+import { notify } from "./feedback";
+import { membersWithAccess } from "./reputation-policy";
 import { requireEstablishment } from "./scope";
 
 export class SocialError extends Error {}
@@ -193,12 +196,15 @@ export async function schedulePost(ctx: AccessContext, input: ScheduleInput, now
   const caption = checkCaption(input.caption, networks);
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
-  return dbx.transaction(async (tx) => {
+  const id = await dbx.transaction(async (tx) => {
     const [r] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, visualId: v.id, source: "manuel", networks, caption, scheduledAt: at,
       status: "planifie", imageFormat: v.format, publicToken: newToken(), approvedBy: ctx.userId, approvedAt: new Date(), createdBy: ctx.userId }).returning({ id: P.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "social.post_schedule", entityType: "social_post", entityId: r!.id, after: { visualId: v.id, networks, scheduledAt: at.toISOString() } });
     return r!.id;
   });
+  // Image dessinée tout de suite par le serveur quand c'est possible (sinon par le navigateur à l'ouverture du calendrier).
+  await renderPendingImages(dbx, { postId: id }).catch((e) => console.error("[réseaux sociaux] dessin", e));
+  return id;
 }
 
 /** Modifie la légende, les réseaux ou la date d'une publication non publiée. */
@@ -316,6 +322,46 @@ export async function postsNeedingImage(ctx: AccessContext, establishmentIds: st
   }));
 }
 
+/**
+ * Dessine côté serveur les images manquantes (publications automatiques ou programmées non encore dessinées).
+ * Rend le nombre d'images enregistrées ; 0 si le dessin serveur n'est pas disponible (le navigateur prend le relais).
+ */
+export async function renderPendingImages(dbx: DB = defaultDb, opts: { postId?: string; limit?: number } = {}): Promise<number> {
+  const rows = await dbx.select({ id: P.id, organizationId: P.organizationId, establishmentId: P.establishmentId, format: P.imageFormat, template: V.template, content: V.content, photo: V.photo })
+    .from(P).innerJoin(V, eq(V.id, P.visualId))
+    .where(and(isNull(P.image), inArray(P.status, [...EDITABLE_STATUSES]), ...(opts.postId ? [eq(P.id, opts.postId)] : [])))
+    .orderBy(asc(P.scheduledAt)).limit(opts.limit ?? 20);
+  let n = 0;
+  for (const r of rows) {
+    if (!r.format || !isPostableFormat(r.format) || !isTemplate(r.template)) continue;
+    try {
+      const brand = await loadBrand(r.organizationId, r.establishmentId, dbx);
+      const [b] = brand.hasLogo ? await dbx.select({ logo: schema.studioBrands.logo }).from(schema.studioBrands).where(eq(schema.studioBrands.establishmentId, r.establishmentId)) : [];
+      const png = await renderVisualPng({ template: r.template, format: r.format, content: r.content, brand, photo: r.photo ?? null, logo: b?.logo ?? null });
+      if (!png) return n; // dessin serveur indisponible : inutile d'essayer les suivantes
+      const size = pngSize(png), f = formatOf(r.format);
+      if (!size || size.w !== f.w || size.h !== f.h) throw new Error(`taille ${size?.w}x${size?.h}`);
+      const done = await dbx.update(P).set({ image: png, imageMime: "image/png", updatedAt: new Date() }).where(and(eq(P.id, r.id), isNull(P.image))).returning({ id: P.id });
+      if (done.length) {
+        await writeAudit(dbx, { organizationId: r.organizationId, userId: null, action: "social.post_image", entityType: "social_post", entityId: r.id, after: { bytes: png.length, format: r.format, renderer: "serveur" } });
+        n++;
+      }
+    } catch (e) {
+      console.error("[réseaux sociaux] dessin de l'image", r.id, e);
+    }
+  }
+  return n;
+}
+
+/** Tuile de l'accueil : publications des 7 prochains jours et publications à valider. */
+export async function socialTile(ctx: AccessContext, establishmentIds: string[], now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const today = parisDay(now);
+  const rows = (await listPosts(ctx, establishmentIds, today, addDaysIso(today, 6), dbx)).filter((p) => p.scheduledAt.getTime() >= now.getTime() && ["a_valider", "planifie"].includes(p.status));
+  const next = rows.find((p) => p.status === "planifie") ?? null;
+  return { upcoming: rows.length, toApprove: await pendingApprovalCount(ctx, establishmentIds, dbx), next: next ? { day: next.day, time: next.time, title: next.visualTitle } : null };
+}
+
 /* ──────────────── Statistiques ──────────────── */
 
 export async function socialStats(ctx: AccessContext, establishmentIds: string[], from: string, to: string, network: SocialNetwork | "all", now = new Date(), dbx: DB = defaultDb) {
@@ -378,6 +424,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
   let created = 0;
   const today = parisDay(now);
   for (const { s: st } of list) {
+    const before = created;
     try {
       const brand = await loadBrand(st.organizationId, st.establishmentId, dbx);
       const visuals = (template: string, since: Date) => dbx.select({ id: V.id, format: V.format, content: V.content, caption: V.caption, hasPhoto: sql<boolean>`${V.photo} IS NOT NULL` }).from(V)
@@ -430,6 +477,15 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
       }
     } catch (e) {
       console.error("[réseaux sociaux] génération", st.establishmentId, e);
+    }
+    // Cloche : les personnes qui peuvent valider sont prévenues des publications préparées (une notification par passe).
+    if (created > before && st.requireApproval) {
+      try {
+        const to = (await membersWithAccess(dbx, st.organizationId, st.establishmentId)).filter((m) => m.access && hasPermission(m.role, "marketing.manage")).map((m) => m.id);
+        const n = created - before;
+        await notify(dbx, st.organizationId, to, { kind: "social_a_valider", title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
+          body: "Préparée(s) automatiquement par ALTAIR : relisez puis validez ou écartez.", href: "/reseaux-sociaux" });
+      } catch (e) { console.error("[réseaux sociaux] notification", e); }
     }
   }
   return created;
