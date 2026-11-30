@@ -565,8 +565,15 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1796047405974,
-      "tag": "0080_bouton_reserver",
+      "when": 1796047230725,
+      "tag": "0080_ventes_detaillees",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796048402647,
+      "tag": "0081_bouton_reserver",
       "breakpoints": true
     }
   ]

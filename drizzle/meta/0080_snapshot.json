@@ -1,5 +1,5 @@
 {
-  "id": "c1c48d8e-a0ed-4fc7-8979-e3cbce6f10e3",
+  "id": "6857e5a0-e34b-47e8-9dba-330fa26e4c49",
   "prevId": "8951d9c7-d78e-4998-9bbb-438697719c8c",
   "version": "7",
   "dialect": "postgresql",
@@ -2474,228 +2474,6 @@
         "bank_tx_amount_ck": {
           "name": "bank_tx_amount_ck",
           "value": "\"bank_transactions\".\"amount\" <> 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.booking_button_clicks": {
-      "name": "booking_button_clicks",
-      "schema": "",
-      "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "placement": {
-          "name": "placement",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target": {
-          "name": "target",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "clicks": {
-          "name": "clicks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "booking_button_clicks_establishment_id_establishments_id_fk": {
-          "name": "booking_button_clicks_establishment_id_establishments_id_fk",
-          "tableFrom": "booking_button_clicks",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "booking_button_clicks_organization_id_organizations_id_fk": {
-          "name": "booking_button_clicks_organization_id_organizations_id_fk",
-          "tableFrom": "booking_button_clicks",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "booking_button_clicks_establishment_id_day_placement_target_pk": {
-          "name": "booking_button_clicks_establishment_id_day_placement_target_pk",
-          "columns": [
-            "establishment_id",
-            "day",
-            "placement",
-            "target"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "booking_button_clicks_placement_ck": {
-          "name": "booking_button_clicks_placement_ck",
-          "value": "\"booking_button_clicks\".\"placement\" IN ('instagram', 'google', 'site')"
-        },
-        "booking_button_clicks_target_ck": {
-          "name": "booking_button_clicks_target_ck",
-          "value": "\"booking_button_clicks\".\"target\" IN ('altair', 'thefork', 'opentable', 'zenchef')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.booking_channels": {
-      "name": "booking_channels",
-      "schema": "",
-      "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "instagram_target": {
-          "name": "instagram_target",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'altair'"
-        },
-        "google_target": {
-          "name": "google_target",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'altair'"
-        },
-        "site_target": {
-          "name": "site_target",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'altair'"
-        },
-        "thefork_url": {
-          "name": "thefork_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "opentable_url": {
-          "name": "opentable_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "zenchef_url": {
-          "name": "zenchef_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "booking_channels_establishment_id_establishments_id_fk": {
-          "name": "booking_channels_establishment_id_establishments_id_fk",
-          "tableFrom": "booking_channels",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "booking_channels_organization_id_organizations_id_fk": {
-          "name": "booking_channels_organization_id_organizations_id_fk",
-          "tableFrom": "booking_channels",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "booking_channels_updated_by_users_id_fk": {
-          "name": "booking_channels_updated_by_users_id_fk",
-          "tableFrom": "booking_channels",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "booking_channels_targets_ck": {
-          "name": "booking_channels_targets_ck",
-          "value": "\"booking_channels\".\"instagram_target\" IN ('altair', 'thefork', 'opentable', 'zenchef') AND \"booking_channels\".\"google_target\" IN ('altair', 'thefork', 'opentable', 'zenchef') AND \"booking_channels\".\"site_target\" IN ('altair', 'thefork', 'opentable', 'zenchef')"
-        },
-        "booking_channels_urls_ck": {
-          "name": "booking_channels_urls_ck",
-          "value": "(\"booking_channels\".\"thefork_url\" IS NULL OR \"booking_channels\".\"thefork_url\" LIKE 'https://%') AND (\"booking_channels\".\"opentable_url\" IS NULL OR \"booking_channels\".\"opentable_url\" LIKE 'https://%') AND (\"booking_channels\".\"zenchef_url\" IS NULL OR \"booking_channels\".\"zenchef_url\" LIKE 'https://%')"
         }
       },
       "isRLSEnabled": false
@@ -20471,6 +20249,143 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.sales_import_profiles": {
+      "name": "sales_import_profiles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "header_signature": {
+          "name": "header_signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "headers": {
+          "name": "headers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mapping": {
+          "name": "mapping",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "use_count": {
+          "name": "use_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sales_import_profiles_sig_uq": {
+          "name": "sales_import_profiles_sig_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "header_signature",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sales_import_profiles_organization_id_organizations_id_fk": {
+          "name": "sales_import_profiles_organization_id_organizations_id_fk",
+          "tableFrom": "sales_import_profiles",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_import_profiles_created_by_users_id_fk": {
+          "name": "sales_import_profiles_created_by_users_id_fk",
+          "tableFrom": "sales_import_profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sales_import_profiles_name_ck": {
+          "name": "sales_import_profiles_name_ck",
+          "value": "length(\"sales_import_profiles\".\"name\") BETWEEN 1 AND 80"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.sales_payments": {
       "name": "sales_payments",
       "schema": "",
@@ -20838,6 +20753,171 @@
         "sales_product_recipes_ck": {
           "name": "sales_product_recipes_ck",
           "value": "(\"sales_product_recipes\".\"recipe_id\" IS NULL AND \"sales_product_recipes\".\"portions_per_sale\" IS NULL) OR (\"sales_product_recipes\".\"recipe_id\" IS NOT NULL AND \"sales_product_recipes\".\"portions_per_sale\" > 0)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sales_server_links": {
+      "name": "sales_server_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "server_key": {
+          "name": "server_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "server_label": {
+          "name": "server_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sales_server_links_uq": {
+          "name": "sales_server_links_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "server_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_server_links_org_idx": {
+          "name": "sales_server_links_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sales_server_links_organization_id_organizations_id_fk": {
+          "name": "sales_server_links_organization_id_organizations_id_fk",
+          "tableFrom": "sales_server_links",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_server_links_establishment_id_establishments_id_fk": {
+          "name": "sales_server_links_establishment_id_establishments_id_fk",
+          "tableFrom": "sales_server_links",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_server_links_employee_id_employees_id_fk": {
+          "name": "sales_server_links_employee_id_employees_id_fk",
+          "tableFrom": "sales_server_links",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_server_links_created_by_users_id_fk": {
+          "name": "sales_server_links_created_by_users_id_fk",
+          "tableFrom": "sales_server_links",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sales_server_links_key_ck": {
+          "name": "sales_server_links_key_ck",
+          "value": "length(\"sales_server_links\".\"server_key\") BETWEEN 1 AND 120"
         }
       },
       "isRLSEnabled": false

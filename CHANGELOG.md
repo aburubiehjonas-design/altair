@@ -1,15 +1,36 @@
 # Journal des modifications
 
-## [0.102.0] — 30/11/2026 — Bouton « Réserver » au choix
+## [0.103.0] — 30/11/2026 — Bouton « Réserver » au choix
 ### Ajouté
 - **Bouton « Réserver » par emplacement** (Réservations › Horaires et capacité) : un lien ALTAIR fixe pour Instagram, un pour la fiche Google et un pour le site (`/reserver/<jeton>/bouton/<emplacement>`), à coller une seule fois. Chacun mène au canal choisi dans ALTAIR : page de réservation ALTAIR, TheFork, OpenTable ou Zenchef. Changer de canal ne demande aucune retouche sur Instagram ou Google.
 - **Liens des pages du restaurant** chez TheFork, OpenTable et Zenchef (https et domaine de la plateforme vérifiés). Repli automatique si le canal choisi n'est plus disponible : page ALTAIR si elle est ouverte, sinon la première plateforme renseignée.
 - **Réservations marquées par origine** : une réservation prise sur la page ALTAIR depuis le bouton Google arrive dans l'agenda avec l'origine « Google », depuis Instagram avec « Réseaux sociaux ». Clics par emplacement et réservations par origine sur 30 jours.
 - Registre : « Réserver avec Google » ajouté (programme partenaire, non vérifié) ; TheFork, OpenTable et Zenchef ont pour mode de secours le bouton « Réserver ». Leurs réservations restent chez eux tant qu'aucun accès partenaire n'est vérifié.
 ### Technique
-- Migration 0080 : `booking_channels` (canal par emplacement, liens), `booking_button_clicks` (compteurs journaliers, aucune donnée personnelle). Origine de réservation `google`. ADR-113, K-179.
+- Migration 0081 : `booking_channels` (canal par emplacement, liens), `booking_button_clicks` (compteurs journaliers, aucune donnée personnelle). Origine de réservation `google`. ADR-115, K-184.
 ### Tests
 - `booking-channels` (unitaire : domaines, repli, origine ; intégration : droits, cloisonnement, redirection, clics, repli page fermée, origine des réservations). Parcours e2e « bouton Réserver ».
+## [0.102.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
+### Ajouté — serveurs reliés aux salariés
+- **Serveurs et productivité** (`/ventes/serveurs`, FIN-SALES-010) : chaque nom de serveur de la caisse est relié à une fiche salarié de l'établissement, automatiquement si un seul salarié correspond (prénom + nom, « Prénom N. », ou prénom unique), sinon choisi une fois par la direction et mémorisé pour tous les imports suivants ; « pas un salarié » possible. Classement par CA HT par heure travaillée, avec CA HT, tickets, ticket moyen, heures et tickets par heure. Heures lues dans le module Équipe (validées, sinon pointées, sinon planning publié), sans saisie.
+- Lien depuis le tableau « Par serveur » de `/ventes/analyse`.
+### Sécurité — serveurs
+- Lecture : droits `sales.view` et `team.view` ; association : `team.manage`, auditée (`sales.server_link`, `sales.server_unlink`). Les noms de caisse associés figurent dans l'export RGPD du salarié (`noms_de_caisse.csv`). Organisation et établissement contrôlés ; un salarié d'un autre établissement est refusé.
+### Technique — serveurs
+- `src/lib/finance/server-productivity.ts`, `src/lib/services/server-productivity.ts`. Migration 0080 (`sales_server_links`). ADR-114, K-183 ; K-182 résolu.
+### Tests — serveurs
+- Unitaires et intégration `server-productivity`, étape e2e « serveurs reliés ».
+### Ajouté
+- **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
+- **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
+- **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
+- Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
+### Technique
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0080 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-113, K-179 à K-182.
+### Tests
+- `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+
+
 
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
