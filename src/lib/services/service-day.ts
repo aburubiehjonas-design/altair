@@ -1,5 +1,5 @@
 /**
- * Service du jour (v0.107) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
+ * Service du jour (v0.117) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
  * - Check-lists d'ouverture, de service et de fermeture (modèles du HACCP avec moment et équipe) : la logique des check-lists,
  *   du plan de nettoyage et des tâches reste celle des modules existants, rien n'est dupliqué.
  * - Tâches du jour désignées à une personne ou à une équipe du planning.
@@ -63,7 +63,7 @@ export async function myServiceDay(ctx: AccessContext, establishmentId: string, 
   assertPermission(ctx, "tasks.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const day = parisDay(now);
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const roster = await dayRoster(ctx, establishmentId, day, dbx);
   const me = roster.filter((s) => s.userId === ctx.userId);
   const myTeams = [...new Set(me.map((s) => s.team.toLocaleLowerCase("fr")))];

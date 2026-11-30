@@ -16,7 +16,7 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const cfg = await getSettings(s.ctx, est.id);
-  const manage = hasPermission(s.ctx.role, "reviews.manage");
+  const manage = hasPermission(s.ctx, "reviews.manage");
   const qr = cfg.reviewUrl ? await QRCode.toString(cfg.reviewUrl, { type: "svg", margin: 1 }) : null;
   return (
     <>

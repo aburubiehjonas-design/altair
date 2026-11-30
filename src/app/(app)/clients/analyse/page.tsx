@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Mail, Star } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { customerAnalysis } from "@/lib/services/customer-analytics";
+import { todayParis } from "@/lib/web/scope";
+import { FigureCard, FigureInline } from "@/components/finance/figure";
+import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+
+export const metadata: Metadata = { title: "Analyse de la clientèle" };
+const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
+const monthLabel = (m: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "short", year: "2-digit" }).format(new Date(`${m}-15T12:00:00Z`));
+
+export default async function CustomerAnalysisPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("customers.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: true });
+  const a = await customerAnalysis(s.ctx, scope.selection, todayParis());
+  const f = a.figures;
+  const order = ["active", "new", "returning", "frequency", "gap", "noShow", "identified", "value"].filter((k) => f[k]);
+  const canCampaign = hasPermission(s.ctx, "marketing.manage");
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Clientèle" title="Analyse de la clientèle"
+        description={`Sur les ${a.days} derniers jours (${fmt(a.period.from)} → ${fmt(a.period.to)}), calculée automatiquement sur les réservations rattachées aux fiches clients${f.identified ? " et croisée avec les ventes importées" : ""}. Aucune saisie.`} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{order.map((k) => <FigureCard key={k} figure={f[k]!} />)}</div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card className="min-w-0">
+          <CardTitle hint="Clients identifiés par mois">Nouveaux et revenus</CardTitle>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-monthly>
+              <thead><tr className="text-left text-xs text-muted"><th className="py-1 pr-2 font-medium">Mois</th><th className="py-1 pr-2 text-right font-medium">Nouveaux</th><th className="py-1 pr-2 text-right font-medium">Revenus</th><th className="py-1 text-right font-medium">Visites</th></tr></thead>
+              <tbody className="divide-y divide-border">{a.monthly.map((m) => (
+                <tr key={m.month}><td className="py-1.5 pr-2 first-letter:uppercase">{monthLabel(m.month)}</td>
+                  <td className="py-1.5 pr-2 text-right"><FigureInline figure={m.newClients} /></td>
+                  <td className="py-1.5 pr-2 text-right"><FigureInline figure={m.returningClients} /></td>
+                  <td className="py-1.5 text-right"><FigureInline figure={m.visits} /></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Card>
+
+        <Card className="min-w-0" data-at-risk>
+          <CardTitle hint="3 visites ou plus, pas revenus depuis 90 jours"
+            action={canCampaign && a.atRisk.length > 0 ? <Link href="/marketing/nouvelle?modele=inactifs" className="text-sm text-accent hover:underline">Préparer une campagne</Link> : undefined}>Habitués à faire revenir</CardTitle>
+          {a.atRisk.length === 0 ? <EmptyState title="Aucun habitué perdu de vue">Tous les clients venus 3 fois ou plus sont revenus ces 90 derniers jours.</EmptyState> : (
+            <ul className="divide-y divide-border">{a.atRisk.map((c) => (
+              <li key={c.customerId}><Link href={`/clients/${c.customerId}`} className="flex flex-wrap items-center gap-2 py-2 text-sm hover:text-accent">
+                <span className="min-w-0 flex-1 font-medium">{c.name}{c.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}</span>
+                <span className="text-xs text-muted">{c.visits} visites · dernière le {fmt(c.lastVisit)}</span>
+                {c.reachable ? <Badge tone="success"><Mail className="mr-0.5 inline h-3 w-3" aria-hidden />joignable</Badge> : <Badge tone="neutral">sans accord e-mail</Badge>}
+              </Link></li>
+            ))}</ul>
+          )}
+        </Card>
+
+        <Card className="min-w-0 xl:col-span-2" data-top-clients>
+          <CardTitle hint="Visites honorées sur 12 mois">Meilleurs clients</CardTitle>
+          {a.top.length === 0 ? <EmptyState title="Pas encore de client identifié">Les clients apparaissent dès qu&apos;une réservation rattachée à leur fiche est honorée.</EmptyState> : (
+            <ul className="grid grid-cols-1 gap-x-6 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">{a.top.map((c, i) => (
+              <li key={c.customerId}><Link href={`/clients/${c.customerId}`} className="flex items-center gap-2 py-2 text-sm hover:text-accent">
+                <span className="num w-6 text-muted">{i + 1}.</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{c.name}{c.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}</span>
+                <span className="text-xs text-muted">{c.visitsInWindow} visite(s) · {c.coversInWindow} couv.</span>
+              </Link></li>
+            ))}</ul>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

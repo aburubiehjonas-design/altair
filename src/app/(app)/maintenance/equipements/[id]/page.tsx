@@ -23,7 +23,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   let r;
   try { r = await equipmentCard(s.ctx, id); } catch (e) { if (e instanceof MaintenanceError) notFound(); throw e; }
   const e = r.equipment;
-  const canManage = hasPermission(s.ctx.role, "maintenance.manage"), canReport = hasPermission(s.ctx.role, "maintenance.report");
+  const canManage = hasPermission(s.ctx, "maintenance.manage"), canReport = hasPermission(s.ctx, "maintenance.report");
   const [issues, interventions] = await Promise.all([listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }), listInterventions(s.ctx, e.establishmentId, { equipmentId: e.id })]);
   const info: [string, string | null][] = [["Type", equipmentKindLabel(e.kind)], ["Emplacement", e.location], ["Marque", e.brand], ["Modèle", e.model], ["N° de série", e.serialNumber], ["Mise en service", fr(e.installedOn)],
     ["Garantie jusqu'au", fr(e.warrantyUntil)], ["Société d'entretien", e.servicePartner], ["Téléphone", e.servicePhone], ["Entretien", e.serviceEveryMonths ? `tous les ${e.serviceEveryMonths} mois` : null],

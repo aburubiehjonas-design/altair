@@ -1,5 +1,5 @@
 /**
- * Comptage de caisse (v0.107) : à la fermeture (ou à l'ouverture), billets et pièces comptés sur la tablette.
+ * Comptage de caisse (v0.117) : à la fermeture (ou à l'ouverture), billets et pièces comptés sur la tablette.
  * - Total en décimal exact (Money), jamais de flottant ; fond de caisse repris automatiquement du comptage précédent.
  * - L'écart compare au fond de caisse + espèces encaissées lues dans les ventes de la caisse officielle (fichier importé ;
  *   Cashpad n'est jamais appelé ni modifié). Sans ventes en espèces connues : « Donnée manquante », jamais 0.
@@ -115,16 +115,16 @@ const cols = {
  * Sans finance.view : seulement ses propres comptages, sans attendu ni écart (comptage à l'aveugle).
  */
 export async function cashDay(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
-  if (!hasPermission(ctx.role, "finance.view")) assertPermission(ctx, "cash.count");
+  if (!hasPermission(ctx, "finance.view")) assertPermission(ctx, "cash.count");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const finance = hasPermission(ctx.role, "finance.view");
+  const finance = hasPermission(ctx, "finance.view");
   const c = schema.cashCounts;
   const rows = await dbx.select({ ...cols, by: schema.users.displayName }).from(c).innerJoin(schema.users, eq(schema.users.id, c.countedBy))
     .where(and(eq(c.organizationId, ctx.organizationId), eq(c.establishmentId, establishmentId), eq(c.businessDay, day), finance ? undefined : eq(c.countedBy, ctx.userId)))
     .orderBy(desc(c.countedAt));
   const closing = rows.find((r) => r.kind === "fermeture" && !r.cancelledAt) ?? null;
   let expected: Money | null = null, gap: Money | null = null, cashSales: Money | null = null, warnings: string[] = [];
-  if (finance && closing && hasPermission(ctx.role, "sales.view")) {
+  if (finance && closing && hasPermission(ctx, "sales.view")) {
     const s = await cashSalesOn(ctx, establishmentId, day, dbx);
     cashSales = s.amount; warnings = s.warnings;
     const g = cashGap(Money.of(closing.countedTotal), closing.openingFloat === null ? null : Money.of(closing.openingFloat), cashSales);
@@ -151,7 +151,7 @@ export async function readCashPhoto(ctx: AccessContext, id: string, dbx: DB = de
   const [r] = await dbx.select({ establishmentId: c.establishmentId, photo: c.photo, mime: c.photoMime, countedBy: c.countedBy }).from(c).where(and(eq(c.id, id), eq(c.organizationId, ctx.organizationId)));
   if (!r || !r.photo || !r.mime) throw new CashError("Photo introuvable.");
   await requireEstablishment(ctx, r.establishmentId, dbx);
-  if (!hasPermission(ctx.role, "finance.view") && r.countedBy !== ctx.userId) throw new CashError("Photo introuvable.");
+  if (!hasPermission(ctx, "finance.view") && r.countedBy !== ctx.userId) throw new CashError("Photo introuvable.");
   return { data: r.photo, mime: r.mime };
 }
 

@@ -326,6 +326,12 @@
 - [x] Test unitaire des registres (`tests/unit/registries.test.ts`) : chaque module mène à une vraie page (ou à `/modules/[slug]` s'il n'est pas développé) avec l'un des 7 statuts ; chaque intégration a une source et une date de vérification (`source`, `checkedOn`)
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
+## Rôles, planning et équipe (30/11/2026, fil parallèle)
+- [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
+- [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
+- [x] v0.115 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
+- [ ] Compteurs de congés payés (acquis / pris / solde N-1 et N)
+- [ ] Salariés masqués ou supprimés, documents automatiques (planning PDF, relevé d'heures), SMS prêts à brancher
 - [x] Sortie d'un salarié : accès ALTAIR de l'organisation et code PIN retirés, avec audit ; planificateur pour les fins saisies à l'avance (`employee-exit.ts`, `employee-exit.test.ts`)
 - [x] Vue P0 à P5 dans ROADMAP.md
 - [x] e2e en CI (job `e2e` non bloquant pour le déploiement, ADR-080)
@@ -339,6 +345,18 @@
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## Configuration guidée §20 (30/11/2026, fil parallèle)
+- [x] v0.108 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
+- [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
+- [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
+
+## Marketing et fidélité (30/11/2026, fil parallèle)
+- [x] v0.109 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.110 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.111 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
+- [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
@@ -353,9 +371,9 @@
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
-- [x] v0.107 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
-- [ ] Rappels automatiques (cloche, e-mail) d'une check-list en retard à la personne désignée (K-186)
-- [ ] Sorties d'espèces dans le comptage de caisse (K-187)
+- [x] v0.117 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
+- [ ] Rappels automatiques (cloche, e-mail) d'une check-list en retard à la personne désignée (K-197)
+- [ ] Sorties d'espèces dans le comptage de caisse (K-198)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

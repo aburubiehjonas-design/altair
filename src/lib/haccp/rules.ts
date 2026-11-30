@@ -139,7 +139,7 @@ export function oilConform(temperature: string | null, polarPct: string | null):
   return { conform: problems.length === 0, problems };
 }
 
-/** Check-lists types (v0.107 : moment du service et équipe du planning pour l'attribution automatique, points avec photo de preuve). */
+/** Check-lists types (v0.117 : moment du service et équipe du planning pour l'attribution automatique, points avec photo de preuve). */
 export const CHECKLIST_PRESETS: readonly { name: string; moment: "ouverture" | "service" | "fermeture"; team: string; dueBy?: string; photoItems?: readonly number[]; items: readonly string[] }[] = [
   { name: "Ouverture", moment: "ouverture", team: "Cuisine", items: [
     "Tenue propre complète, cheveux attachés, mains lavées",

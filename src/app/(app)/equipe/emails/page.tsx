@@ -22,7 +22,7 @@ const when = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", 
 
 export default async function MailSettingsPage() {
   const s = await requirePage("team.view");
-  const canEdit = hasPermission(s.ctx.role, "connect.manage");
+  const canEdit = hasPermission(s.ctx, "connect.manage");
   const m = await getMailSettings(s.ctx);
   const mails = canEdit ? await recentMails(s.ctx) : [];
   const st = STATUS[m.status] ?? STATUS.not_configured!;

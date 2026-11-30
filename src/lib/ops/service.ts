@@ -1,5 +1,5 @@
 /**
- * Service du jour (v0.107) : règles pures, sans base de données.
+ * Service du jour (v0.117) : règles pures, sans base de données.
  * - Attribution automatique depuis le planning : qui ouvre, qui ferme, qui est de service dans une équipe.
  * - Comptage de caisse en décimal (jamais de flottant) : billets et pièces, fond de caisse, écart avec les espèces encaissées.
  * - Libellés du cahier de liaison et du registre des incidents.

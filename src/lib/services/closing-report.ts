@@ -76,7 +76,7 @@ export async function closingReport(ctx: AccessContext, establishmentId: string,
   }
   const org = await getOrganization(ctx, dbx);
   const isDemo = org?.isDemo ?? false;
-  const can = (p: Permission) => hasPermission(ctx.role, p);
+  const can = (p: Permission) => hasPermission(ctx, p);
   const finance = can("finance.view");
   const opts = (d: string, o: Omit<FigureOpts, "period" | "isDemo">): FigureOpts => ({ ...o, period: dayPeriod(d), isDemo });
 
@@ -308,11 +308,11 @@ async function tasksSection(ctx: AccessContext, est: string, d: string, main: bo
 }
 
 /**
- * Service du jour (v0.107) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
+ * Service du jour (v0.117) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
  * comptage de caisse (montants avec finance.view seulement), incidents et cahier de liaison du jour.
  */
 async function serviceSection(ctx: AccessContext, est: string, d: string, main: boolean, now: Date, opts: (d: string, o: Omit<FigureOpts, "period" | "isDemo">) => FigureOpts, dbx: DB): Promise<Built> {
-  const can = (p: Permission) => hasPermission(ctx.role, p);
+  const can = (p: Permission) => hasPermission(ctx, p);
   const figures: Figure[] = [], tables: ClosingTable[] = [], notes: string[] = [];
   const period = dayPeriod(d);
   let photos = 0;

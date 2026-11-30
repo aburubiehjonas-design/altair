@@ -1,5 +1,5 @@
 /**
- * Photo de preuve (v0.107) : check-lists, tâches, caisse, cahier de liaison, incidents.
+ * Photo de preuve (v0.117) : check-lists, tâches, caisse, cahier de liaison, incidents.
  * Même règle que les pannes : 5 Mo au plus, JPEG, PNG ou WebP reconnus par leur signature (jamais par le nom du fichier).
  */
 import { HaccpError } from "@/lib/haccp/errors";

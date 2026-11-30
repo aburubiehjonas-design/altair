@@ -20,7 +20,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
   const s = await requirePage("tasks.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx, p);
   const d = est ? await myServiceDay(s.ctx, est.id) : null;
   const dateLabel = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(new Date());
   const myChecklists = d?.checklists?.filter((c) => c.mine && !c.run) ?? [];

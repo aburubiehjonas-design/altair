@@ -3,17 +3,20 @@
  * Les permissions sont vérifiées côté serveur à chaque action ; l'interface
  * ne fait que masquer ce qui est interdit.
  */
-export const ROLES = ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer"] as const;
+export const ROLES = ["owner", "admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "chef", "staff", "cuisine", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
   owner: "Propriétaire",
   admin: "Administrateur",
   director: "Directeur",
-  manager: "Gérant",
+  manager: "Responsable",
+  rh: "RH et planning",
+  controller: "Contrôleur de gestion",
+  purchasing: "Achats",
   accountant: "Comptable",
   chef: "Chef de cuisine",
-  staff: "Employé",
+  staff: "Salarié",
   cuisine: "Cuisine (HACCP seulement)",
   viewer: "Lecture seule",
 };
@@ -62,7 +65,7 @@ export const PERMISSIONS = [
   "maintenance.report",
   /** Maintenance : fiches équipement, suivi des pannes, interventions et coûts. */
   "maintenance.manage",
-  /** Cahier de liaison entre services : lire, écrire, marquer lu ou traité (toute l'équipe, v0.107). */
+  /** Cahier de liaison entre services : lire, écrire, marquer lu ou traité (toute l'équipe, v0.117). */
   "logbook.use",
   /** Comptage de caisse à la fermeture : billets et pièces, fond de caisse (l'écart avec les ventes exige finance.view). */
   "cash.count",
@@ -143,6 +146,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   director: ["documents.sensitive", "privacy.view", "privacy.manage", "compliance.view", "compliance.manage", "budget.manage", "reviews.view", "reviews.manage", "automations.manage", "investments.view", "investments.manage", "feedback.use", "feedback.manage", "clock.kiosk", "clock.view", "clock.manage", "ai.use", "marketing.view", "marketing.manage", "reports.manage", "documents.view", "documents.manage", "quotes.view", "quotes.manage", "bank.view", "bank.manage", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "team.sensitive", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "connect.view", "structure.view", "audit.view", "logbook.use", "cash.count"],
   manager: ["compliance.view", "compliance.manage", "reviews.view", "reviews.manage", "feedback.use", "clock.kiosk", "clock.view", "clock.manage", "ai.use", "marketing.view", "marketing.manage", "documents.view", "documents.manage", "quotes.view", "quotes.manage", "customers.view", "customers.manage", "reservations.view", "reservations.manage", "reservations.settings", "floor.view", "floor.manage", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "team.manage", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "purchases.manage", "connect.view", "structure.view", "logbook.use", "cash.count"],
   accountant: ["documents.sensitive", "compliance.view", "budget.manage", "reviews.view", "investments.view", "feedback.use", "clock.view", "ai.use", "reports.manage", "documents.view", "documents.manage", "quotes.view", "bank.view", "bank.manage", "self.view", "messages.use", "haccp.view", "tasks.view", "maintenance.view", "team.view", "team.sensitive", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "expenses.delete", "purchases.view", "purchases.manage", "purchases.cancel", "structure.view", "audit.view"],
+  /** RH et planning : fiches salariés (y compris données sensibles), planning, pointeuse, documents RH. Ni finances ni achats. */
+  rh: ["feedback.use", "self.view", "messages.use", "team.view", "team.manage", "team.sensitive", "clock.kiosk", "clock.view", "clock.manage", "documents.view", "compliance.view", "tasks.view", "maintenance.view", "maintenance.report", "structure.view"],
+  /** Contrôleur de gestion : tous les chiffres en lecture (ventes, achats, stocks, banque, budget, rapports), sans gérer l'équipe ni les achats. */
+  controller: ["feedback.use", "self.view", "messages.use", "dashboard.view", "finance.view", "sales.view", "sales.import", "expenses.view", "expenses.create", "purchases.view", "stock.view", "recipes.view", "bank.view", "budget.manage", "reports.manage", "investments.view", "investments.manage", "team.view", "clock.view", "structure.view", "audit.view", "documents.view", "quotes.view", "reviews.view", "compliance.view", "connect.view", "ai.use"],
+  /** Achats : commandes, réceptions, fournisseurs, stocks et fiches techniques. */
+  purchasing: ["feedback.use", "self.view", "messages.use", "purchases.view", "purchases.manage", "purchases.cancel", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "expenses.view", "documents.view", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "structure.view"],
   chef: ["feedback.use", "clock.kiosk", "clock.view", "customers.view", "reservations.view", "floor.view", "self.view", "messages.use", "haccp.view", "haccp.record", "haccp.manage", "tasks.view", "tasks.do", "tasks.manage", "maintenance.view", "maintenance.report", "maintenance.manage", "team.view", "stock.view", "stock.manage", "recipes.view", "recipes.manage", "dashboard.view", "expenses.view", "purchases.view", "purchases.manage", "logbook.use"],
   staff: ["feedback.use", "self.view", "messages.use", "haccp.view", "haccp.record", "tasks.view", "tasks.do", "maintenance.view", "maintenance.report", "logbook.use", "cash.count"],
   /** Compte de cuisine : l'HACCP, les tâches, les pannes et la borne de pointage de son établissement (ni planning, ni RH, ni messages). */
@@ -150,8 +159,35 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   viewer: ["compliance.view", "reviews.view", "feedback.use", "marketing.view", "documents.view", "quotes.view", "bank.view", "reservations.view", "floor.view", "self.view", "messages.use", "haccp.view", "tasks.view", "maintenance.view", "stock.view", "recipes.view", "dashboard.view", "finance.view", "sales.view", "expenses.view", "purchases.view", "structure.view"],
 };
 
-export function hasPermission(role: Role, permission: Permission): boolean {
-  return ROLE_PERMISSIONS[role].includes(permission);
+/** Qui détient des droits : un rôle seul, ou un membre avec ses accès ajoutés ou retirés par le propriétaire. */
+export type PermissionSubject = Role | { role: Role; permissions?: ReadonlySet<Permission> | null };
+
+/**
+ * Droit effectif. Pour un membre dont le propriétaire a personnalisé les accès, `permissions` fait foi ;
+ * sinon les droits du rôle. Le propriétaire a toujours tous les droits.
+ */
+export function hasPermission(subject: PermissionSubject, permission: Permission): boolean {
+  if (typeof subject === "string") return ROLE_PERMISSIONS[subject].includes(permission);
+  if (subject.role === "owner") return true;
+  if (subject.permissions) return subject.permissions.has(permission);
+  return ROLE_PERMISSIONS[subject.role].includes(permission);
+}
+
+/** Droits effectifs d'un rôle après ajouts et retraits individuels (le propriétaire garde tout). */
+export function effectivePermissions(role: Role, added: readonly string[] = [], removed: readonly string[] = []): Set<Permission> {
+  if (role === "owner") return new Set(ALL);
+  const known = new Set<string>(PERMISSIONS);
+  const set = new Set<Permission>(ROLE_PERMISSIONS[role]);
+  for (const p of added) if (known.has(p)) set.add(p as Permission);
+  for (const p of removed) set.delete(p as Permission);
+  return set;
+}
+
+/** Sujet de droits d'une ligne de membre (role + accès ajoutés / retirés lus en base). */
+export function memberSubject(m: { role: string; permissionsAdded?: readonly string[] | null; permissionsRemoved?: readonly string[] | null }): { role: Role; permissions: Set<Permission> | null } {
+  const role = m.role as Role;
+  const custom = !!(m.permissionsAdded?.length || m.permissionsRemoved?.length);
+  return { role, permissions: custom ? effectivePermissions(role, m.permissionsAdded ?? [], m.permissionsRemoved ?? []) : null };
 }
 
 export class PermissionDeniedError extends Error {
@@ -165,12 +201,14 @@ export interface AccessContext {
   userId: string;
   organizationId: string;
   role: Role;
+  /** Droits effectifs quand le propriétaire a ajouté ou retiré des accès à ce membre ; absent = droits du rôle. */
+  permissions?: ReadonlySet<Permission> | null;
   /** null = accès à tous les établissements de l'organisation */
   establishmentIds: readonly string[] | null;
 }
 
 export function assertPermission(ctx: AccessContext, permission: Permission): void {
-  if (!hasPermission(ctx.role, permission)) throw new PermissionDeniedError(permission);
+  if (!hasPermission(ctx, permission)) throw new PermissionDeniedError(permission);
 }
 
 export function canAccessEstablishment(ctx: AccessContext, establishmentId: string): boolean {
@@ -182,7 +220,7 @@ export function assertEstablishment(ctx: AccessContext, establishmentId: string)
 }
 
 /** Rôles de direction concernés quand l'organisation impose la double authentification. */
-export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "accountant"];
+export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "accountant", "rh", "controller"];
 
 /** Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR. */
 export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean): boolean {

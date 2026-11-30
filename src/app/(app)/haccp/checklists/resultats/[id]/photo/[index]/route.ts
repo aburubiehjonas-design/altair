@@ -7,7 +7,7 @@ import { photoHeaders } from "@/lib/services/photo-proof";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; index: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "haccp.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "haccp.view")) return new Response("Accès refusé", { status: 403 });
   const { id, index } = await params;
   if (!/^\d{1,2}$/.test(index)) return new Response("Photo introuvable", { status: 404 });
   try {

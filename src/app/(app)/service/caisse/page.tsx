@@ -21,7 +21,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
   const s = await requirePage("cash.count");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const finance = hasPermission(s.ctx.role, "finance.view");
+  const finance = hasPermission(s.ctx, "finance.view");
   const today = todayParis();
   const [day, prev, history] = est ? await Promise.all([
     cashDay(s.ctx, est.id, today), previousFloat(s.ctx, est.id, today), finance ? listCashCounts(s.ctx, est.id, minus(today, 30), today) : Promise.resolve([]),

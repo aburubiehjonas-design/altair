@@ -31,7 +31,7 @@ export const taskSchema = z.object({
   onceDate: isoDate.optional().nullable().or(z.literal("")).transform((v) => v || null),
   dueTime: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure invalide (HH:MM)"),
   assigneeUserId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Personne invalide"),
-  /** v0.107 : équipe du planning (attribution automatique à qui travaille ce jour-là) et photo de preuve exigée. */
+  /** v0.117 : équipe du planning (attribution automatique à qui travaille ce jour-là) et photo de preuve exigée. */
   team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
   photoRequired: z.boolean().default(false),
 }).superRefine((v, c) => {
