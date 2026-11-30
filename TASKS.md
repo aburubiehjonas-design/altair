@@ -281,7 +281,8 @@
 - [x] Contrôle fournisseur au détail près (v0.98) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.99)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-171)
-- [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.100)
+- [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 

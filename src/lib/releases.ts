@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.100.0",
+    date: "2026-11-30",
+    title: "Associations ventes ↔ fiches datées",
+    highlights: [
+      { text: "Quand vous changez la fiche associée à un produit vendu, le changement s'applique à partir d'aujourd'hui : les ventes d'avant gardent l'ancienne fiche, et votre stock théorique passé ne bouge plus.", href: "/menus/correspondances" },
+      { text: "Pour corriger une erreur, choisissez « Toutes les ventes (correction) » : l'association s'applique alors aussi au passé." },
+    ],
+  },
+  {
     version: "0.99.0",
     date: "2026-11-30",
     title: "Demande d'avoir préremplie depuis Pennylane",

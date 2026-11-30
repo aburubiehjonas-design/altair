@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.100.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
+### Ajouté
+- **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.
+- Consommation théorique, écart théorique / réel et menu engineering découpent la période aux dates de changement (comme les versions de fiches, K-115).
+### Sécurité
+- Mêmes droits qu'avant (`recipes.manage`, membres sans restriction d'établissement) ; date d'effet jamais dans le futur ni avant un changement déjà daté ; changements audités (`previousValidUntil`).
+### Technique
+- Migration 0079. ADR-110 ; K-115 mis à jour.
+### Tests
+- `mapping-history.test.ts`.
+
 ## [0.99.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
 ### Ajouté
 - `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
