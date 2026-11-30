@@ -1417,6 +1417,25 @@ await step("bouton « Réserver » : lien Instagram vers TheFork, lien Google ve
   await ctx.close();
 });
 
+await step("plateformes : TheFork relié (transport de test), réservations dans l'agenda, fichier de secours", async () => {
+  const { ctx, page } = await loginAs("demo.direction@altair.local");
+  await page.waitForURL(BASE + "/");
+  await page.goto(BASE + "/reservations/plateformes");
+  const tf = page.locator('[data-partner="thefork"]');
+  await tf.getByRole("button", { name: "Relier TheFork" }).click();
+  await tf.getByText(/TheFork lu : 2 nouvelle\(s\)/).waitFor();
+  await page.reload();
+  await page.locator('[data-partner="thefork"]').getByText("Reliée").first().waitFor();
+  await page.locator("[data-partner-imports]").getByText("Démonstration (fictif)").first().waitFor();
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + 5); const day = d.toISOString().slice(0, 10);
+  await page.locator("#pf-file").setInputFiles({ name: "reservations.csv", mimeType: "text/csv", buffer: Buffer.from(`plateforme;reference;date;heure;couverts;nom\nopentable;OT-E2E-1;${day};20:00;2;Fichier E2E\n`) });
+  await page.getByRole("button", { name: "Lire le fichier" }).click();
+  await page.locator("[data-partner-file]").getByText(/1 nouvelle\(s\)/).waitFor();
+  await page.locator("[data-partner-imports]").waitFor();
+  await shot(page, "33d-plateformes");
+  await ctx.close();
+});
+
 await step("service en direct sur téléphone : client sans réservation, changement de table, départ ; fiches clients", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();

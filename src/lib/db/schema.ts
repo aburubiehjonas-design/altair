@@ -1987,12 +1987,15 @@ export const reservations = pgTable("reservations", {
   confirmationSentAt: timestamp("confirmation_sent_at", { withTimezone: true }),
   /** Rappel envoyé la veille par e-mail (une seule fois). */
   reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+  /** Référence de la réservation chez la plateforme d'origine (TheFork, OpenTable, Google) : jamais deux réservations pour une même référence. */
+  externalRef: text("external_ref"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("reservations_day_idx").on(t.organizationId, t.establishmentId, t.day),
   index("reservations_customer_idx").on(t.customerId),
+  uniqueIndex("reservations_external_ref_uq").on(t.establishmentId, t.source, t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
   check("reservations_status_ck", sql`${t.status} IN ('en_attente', 'confirmee', 'arrivee', 'terminee', 'no_show', 'annulee')`),
   check("reservations_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
   check("reservations_time_ck", sql`${t.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endsAt} > ${t.startsAt}`),
@@ -2938,6 +2941,32 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
   primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
   check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
   check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+]);
+
+/**
+ * Lectures des réservations des plateformes (TheFork, OpenTable, Réserver avec Google) : compteurs seulement, aucune donnée client.
+ * origin : api (connecteur), fichier (secours CSV pivot), demo (transport simulé des tests et de la démonstration).
+ */
+export const partnerBookingImports = pgTable("partner_booking_imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  partner: text("partner").notNull(),
+  origin: text("origin").notNull(),
+  created: integer("created").notNull().default(0),
+  updated: integer("updated").notNull().default(0),
+  cancelled: integer("cancelled").notNull().default(0),
+  unchanged: integer("unchanged").notNull().default(0),
+  skipped: integer("skipped").notNull().default(0),
+  /** Lignes non reprises et pourquoi (référence et motif, jamais le nom du client). */
+  notes: jsonb("notes").notNull().default([]),
+  error: text("error"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("partner_booking_imports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("partner_booking_imports_partner_ck", sql`${t.partner} IN ('thefork', 'opentable', 'google')`),
+  check("partner_booking_imports_origin_ck", sql`${t.origin} IN ('api', 'fichier', 'demo')`),
 ]);
 
 /** Réglages des réservations par établissement : rappel par e-mail la veille (désactivé par défaut). */
