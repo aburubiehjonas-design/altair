@@ -17,13 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.102.0",
+    version: "0.103.0",
     date: "2026-11-30",
     title: "Tableau de bord du groupe",
     highlights: [
       { text: "Nouvelle page « Groupe » : tous vos établissements et sociétés côte à côte (chiffre d'affaires, couverts, ticket moyen, marges, food cost, masse salariale, note des avis, conformité, alertes du jour), avec le total de chaque société et de l'ensemble.", href: "/groupe" },
       { text: "Comparez avec la période précédente ou la même période l'an dernier ; le meilleur et le moins bon établissement sont signalés pour chaque indicateur, et un clic ouvre le détail du module.", href: "/groupe" },
       { text: "Le résumé de la semaine du lundi est prêt à lire : ALTAIR le prépare mais ne l'envoie pas encore par e-mail.", href: "/groupe/resume" },
+    ],
+  },
+  {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Ventes détaillées, import automatique et serveurs reliés à l'équipe",
+    highlights: [
+      { text: "Nouvelle page Ventes détaillées : produits les plus vendus (quantité, prix moyen, présence dans les tickets, évolution), affluence par jour et par heure, ventes par service, par serveur, par table (rotation) et par canal, comparées à la période précédente ou à l'an dernier.", href: "/ventes/analyse" },
+      { text: "Retrouvez chaque ticket avec ses articles, ses remises, ses offerts et ses paiements. Recherche par numéro, produit ou code article, et repérage des tickets à vérifier (annulations, remboursements, paiements différents du total).", href: "/ventes/tickets" },
+      { text: "Importez l'export de votre caisse tel quel : la première fois, ALTAIR vous propose l'association des colonnes ; ensuite, chaque fichier du même format s'importe sans rien saisir.", href: "/ventes" },
+      { text: "Les tickets se retrouvent aussi dans la recherche générale, et la page Résultat mène directement au détail des ventes." },
+      { text: "Chaque nom de serveur de votre caisse est relié tout seul à sa fiche salarié quand le prénom ou le nom suffit. Sinon, vous choisissez une seule fois et ALTAIR s'en souvient.", href: "/ventes/serveurs" },
+      { text: "Nouveau classement des serveurs : chiffre d'affaires, tickets, ticket moyen, heures travaillées et CA par heure, calculés avec les heures validées, pointées ou planifiées, sans rien saisir." },
+      { text: "Un nom de caisse partagé peut être marqué « pas un salarié ». Les chiffres restent des estimations de gestion, jamais une évaluation officielle." },
     ],
   },
   {

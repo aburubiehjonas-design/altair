@@ -1,5 +1,5 @@
 /**
- * Tableau de bord groupe (v0.102) : tous les établissements et toutes les sociétés du compte côte à côte.
+ * Tableau de bord groupe (v0.103) : tous les établissements et toutes les sociétés du compte côte à côte.
  * Chaque valeur vient du moteur de son module, jamais recalculée ici :
  *  - ventes, marges, food cost, masse salariale / CA : résultat estimé (`getOperatingResult`), par établissement, par société
  *    (sous-total recalculé par le même moteur sur les établissements de la société) et pour l'ensemble ;
@@ -134,7 +134,7 @@ const toSummary = (l: GroupLine, companyName: string): SummaryEstablishment => (
 
 /**
  * Résumé hebdomadaire : semaine écoulée (lundi → dimanche) comparée à la précédente. Aperçu seulement : ALTAIR ne l'envoie
- * pas (aucun e-mail mis en file, K-179). Les chiffres sont ceux du tableau de bord groupe, donc des mêmes moteurs.
+ * pas (aucun e-mail mis en file, K-184). Les chiffres sont ceux du tableau de bord groupe, donc des mêmes moteurs.
  */
 export async function weeklyGroupSummary(ctx: AccessContext, organizationName: string, today: string, appUrl: string, dbx: DB = defaultDb) {
   const g = await groupDashboard(ctx, lastWeek(today), "precedente", today, dbx);
