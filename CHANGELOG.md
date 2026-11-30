@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.93.0] — 30/11/2026 — Centre des connexions
+### Ajouté
+- **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
+- **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
+- **Synchronisation manuelle** depuis la fiche et **synchronisation automatique** réglable (1 h à 1 semaine) par le planificateur interne, avec **reprise automatique** après une erreur (15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle) puis suspension après 6 échecs consécutifs ; une lecture manuelle réussie ou une réactivation relance.
+- **Déconnexion avec effacement complet** depuis le centre : accès, données lues et historique des synchronisations de l'établissement effacés dans une seule transaction ; rien n'est supprimé chez l'éditeur. Gmail et la clé d'IA se déconnectent aussi depuis leur fiche.
+- **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
+- Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
+### Technique
+- Migration 0074 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-103, K-160 à K-162.
+### Tests
+- `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
+
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
 - **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.
