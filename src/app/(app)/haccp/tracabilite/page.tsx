@@ -11,6 +11,7 @@ import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
+import Link from "next/link";
 import { TraceForm } from "./trace-form";
 
 export const metadata: Metadata = { title: "Traçabilité" };
@@ -31,7 +32,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Traçabilité"
         description="Photo de l'étiquette, lot, DLC et allergènes à chaque réception, entame ou utilisation : en cas d'alerte sanitaire, retrouvez en quelques secondes ce qui a été reçu et utilisé (règlement (CE) n° 178/2002, art. 18)."
-        actions={<EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} />} />
+        actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="inline-flex h-10 items-center rounded-lg border border-border px-3 text-sm hover:border-accent">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           {canRecord && choices && <Card className="min-w-0 xl:self-start"><CardTitle>Nouvelle étiquette</CardTitle>

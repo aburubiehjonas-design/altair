@@ -316,6 +316,12 @@
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## HACCP automatique (30/11/2026, fil parallèle)
+- [x] v0.97 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
+- [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-168)
+- [ ] DLC des produits entamés et des préparations maison (étiquette d'ouverture → lot)
+- [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

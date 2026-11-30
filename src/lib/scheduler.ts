@@ -6,6 +6,7 @@ import { runReservationReminders } from "@/lib/services/reservations";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
+import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { todayParis } from "@/lib/web/scope";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -38,6 +39,10 @@ export async function tick(now = new Date()) {
   if (running) return;
   running = true;
   try {
+    // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
+    // avant les automatisations pour qu'elles les signalent dans la même passe.
+    const h = await runHaccpAutomation(now);
+    if (h.opened) console.info(`[planificateur] HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`);
     // Automatisations d'abord : leurs e-mails partent dans la même passe.
     const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
     if (a.notified || a.drafts) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);

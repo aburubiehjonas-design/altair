@@ -62,6 +62,7 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
                     <td>
                       {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
                       {r.correctiveAction && <p className="mt-1 max-w-64 text-[11px] text-muted">Action : {r.correctiveAction}</p>}
+                      {!r.conform && !r.correctiveAction && r.sensorId && <p className="mt-1 max-w-64 text-[11px] text-muted"><a href={`/haccp/actions-correctives?e=${r.establishmentId}`} className="underline underline-offset-2">Action corrective au registre</a></p>}
                       {r.comment && <p className="mt-1 max-w-64 text-[11px] text-muted">{r.comment}</p>}
                       {r.cancelledAt && <p className="mt-1 text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}
                     </td>

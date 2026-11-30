@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, ClipboardCheck, Droplets, FileDown, Flame, ListChecks, Sparkles, Thermometer, Truck, Wrench } from "lucide-react";
+import { Camera, ClipboardCheck, Droplets, FileDown, Flame, ListChecks, ShieldAlert, Sparkles, Thermometer, Truck, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
 import { routineStats } from "@/lib/services/haccp-routines";
 import { traceStats } from "@/lib/services/haccp-trace";
 import { dayTasks } from "@/lib/services/tasks";
+import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
+import { todayServicePlan } from "@/lib/services/haccp-service-plan";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { BigLink, EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
@@ -29,6 +31,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const canTasks = hasPermission(s.ctx.role, "tasks.view"), canReport = hasPermission(s.ctx.role, "maintenance.report");
   const tasksToday = cur && canTasks ? await dayTasks(s.ctx, cur.establishmentId) : null;
   const nc = cur ? cur.nonConform7d + rt!.nonConform7d + tr!.nonConform7d : 0;
+  const [ca, service] = cur ? await Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId)]) : [null, null];
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="HACCP du jour"
@@ -47,7 +50,29 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               <BigLink href={`/haccp/tracabilite${q}`} title="Traçabilité" hint="Photo de l'étiquette, lot, DLC, allergènes" icon={<Camera className="h-6 w-6" aria-hidden />} />
               {tasksToday && <BigLink href={`/taches${q}`} title="Tâches du jour" hint={tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue"} icon={<ClipboardCheck className="h-6 w-6" aria-hidden />} />}
               {canReport && <BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} />}
+              <BigLink href={`/haccp/actions-correctives${q}`} title="Actions correctives" hint={ca!.open ? `${ca!.open} écart(s) à traiter` : "Aucun écart à traiter"} icon={<ShieldAlert className="h-6 w-6" aria-hidden />} />
             </div>
+          )}
+          {ca!.open > 0 && (
+            <Alert tone="danger" title={`${ca!.open} action(s) corrective(s) à traiter`}>
+              Écarts détectés automatiquement ou signalés par l&apos;équipe. <Link href={`/haccp/actions-correctives${q}`} className="underline underline-offset-2">Noter l&apos;action menée</Link>
+            </Alert>
+          )}
+          {service && service.cleaning.length > 0 && (
+            <Card>
+              <CardTitle hint={service.people.length ? `D'après le planning : ${service.people.map((p) => p.name).join(", ")}` : "Personne au planning aujourd'hui : postes à faire par l'équipe"}>
+                {service.mine.length ? `Mes postes de nettoyage aujourd'hui (${service.mine.length})` : `Nettoyage du jour réparti (${service.cleaning.length})`}
+              </CardTitle>
+              <ul className="divide-y divide-border/60 text-sm">
+                {[...service.mine, ...service.cleaning.filter((c) => !c.mine)].map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span><span className="font-medium">{c.zone} › {c.name}</span>{c.dueBy && <span className={`ml-2 text-[11px] ${c.late ? "text-danger" : "text-muted"}`}>avant {c.dueBy}{c.late ? " (en retard)" : ""}</span>}</span>
+                    <span className={`text-xs ${c.mine ? "font-semibold text-accent" : "text-muted"}`}>{c.mine ? "Moi" : c.assignee?.name ?? "Équipe"}</span>
+                  </li>
+                ))}
+              </ul>
+              {canRecord && <Link href={`/haccp/nettoyage${q}`} className="mt-3 inline-flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">Cocher les postes faits</Link>}
+            </Card>
           )}
           {cur.today.equipment === 0 ? (
             <EmptyState title="Aucun équipement à relever" action={canManage ? <Link href={`/haccp/equipements${q}`} className="text-sm text-accent hover:underline">Ajouter vos frigos et congélateurs</Link> : undefined}>

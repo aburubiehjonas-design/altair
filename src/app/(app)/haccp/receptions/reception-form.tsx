@@ -8,7 +8,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
 type Cat = { code: string; label: string; max: string | null };
-type Line = { key: number; label: string; itemId: string | null; category: string; neg: boolean; temp: string; dlc: string; lot: string; packagingOk: boolean; labelOk: boolean };
+type Line = { key: number; label: string; itemId: string | null; category: string; neg: boolean; temp: string; dlc: string; lot: string; qty: string; packagingOk: boolean; labelOk: boolean };
 /** Aide à la saisie uniquement : la conformité officielle est recalculée par le serveur en Decimal. */
 const num = (v: string) => Number(v.replace(",", "."));
 
@@ -18,7 +18,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   const [s, action, pending] = useActionState(createReceptionAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [n, setN] = useState(1);
-  const blank = (key: number): Line => ({ key, label: "", itemId: null, category: "frais", neg: false, temp: "", dlc: "", lot: "", packagingOk: true, labelOk: true });
+  const blank = (key: number): Line => ({ key, label: "", itemId: null, category: "frais", neg: false, temp: "", dlc: "", lot: "", qty: "", packagingOk: true, labelOk: true });
   const [lines, setLines] = useState<Line[]>([blank(0)]);
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [supplierName, setSupplierName] = useState("");
@@ -46,7 +46,7 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
   const payload = JSON.stringify({
     establishmentId, supplierId: supplierId === "__autre" ? null : supplierId || null, supplierName: supplierId === "__autre" || !supplierId ? supplierName : null,
     deliveryNote, truckTemperature: signed(truckNeg, truck), vehicleClean: vehicleClean === "" ? null : vehicleClean === "oui", decision, correctiveAction, comment,
-    lines: lines.map((l) => ({ itemId: l.itemId, label: l.label, category: l.category, temperature: signed(l.neg, l.temp), dlc: l.dlc, lotNumber: l.lot, packagingOk: l.packagingOk, labelOk: l.labelOk })),
+    lines: lines.map((l) => ({ itemId: l.itemId, label: l.label, category: l.category, temperature: signed(l.neg, l.temp), dlc: l.dlc, lotNumber: l.lot, quantity: l.qty, packagingOk: l.packagingOk, labelOk: l.labelOk })),
   });
   const big = "h-12 text-base";
   return (
@@ -111,6 +111,9 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
                 )}
                 <div><Label htmlFor={`rc-dlc-${l.key}`}>DLC / DDM</Label><Input id={`rc-dlc-${l.key}`} type="date" className={big} value={l.dlc} onChange={(e) => set(l.key, { dlc: e.target.value })} /></div>
                 <div><Label htmlFor={`rc-lot-${l.key}`}>N° de lot</Label><Input id={`rc-lot-${l.key}`} className={big} value={l.lot} maxLength={60} onChange={(e) => set(l.key, { lot: e.target.value })} /></div>
+                {l.itemId && l.dlc && (
+                  <div><Label htmlFor={`rc-q-${l.key}`}>Quantité reçue (unité de stock)</Label><Input id={`rc-q-${l.key}`} className={big} inputMode="decimal" value={l.qty} maxLength={20} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d,.]/g, "") })} placeholder="Ajoute le lot à Stocks › Dates limites" /></div>
+                )}
               </div>
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={l.packagingOk} onChange={(e) => set(l.key, { packagingOk: e.target.checked })} />Emballage intact</label>
