@@ -551,8 +551,15 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1796045951495,
-      "tag": "0078_ventes_detaillees",
+      "when": 1796045532036,
+      "tag": "0078_ia_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796046305503,
+      "tag": "0079_ventes_detaillees",
       "breakpoints": true
     }
   ]

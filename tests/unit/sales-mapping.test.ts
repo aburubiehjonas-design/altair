@@ -10,7 +10,7 @@ const EXPORT = [
   "02/11/2026 19:05,A-2,Burger,1,\"14,50\",10,Marc,,Espèces,",
 ].join("\n");
 
-describe("Import assisté d'un export de caisse (v0.100)", () => {
+describe("Import assisté d'un export de caisse (v0.101)", () => {
   it("lit les en-têtes et le séparateur sans interpréter les données", () => {
     const s = sniffCsv(EXPORT);
     expect(s.delimiter).toBe(",");

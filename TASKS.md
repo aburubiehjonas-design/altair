@@ -16,12 +16,12 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
-## Terminé (30/11/2026, v0.100 « Ventes détaillées »)
+## Terminé (30/11/2026, v0.101 « Ventes détaillées »)
 - [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
 - [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
 - [x] Import automatique des exports de caisse par profil de colonnes mémorisé
-- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.100, `/ventes/serveurs`)
-- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-179)
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.101, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-180)
 - [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
 
 ## Terminé (28/11/2026)
@@ -343,7 +343,8 @@
 
 ## Intelligence §16 (30/11/2026, fil parallèle)
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
-- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
+- [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Bloqué
