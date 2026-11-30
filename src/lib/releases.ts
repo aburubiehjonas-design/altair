@@ -17,18 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.98.0",
+    version: "0.99.0",
     date: "2026-11-30",
     title: "Bandeau de coût du planning et salaire calculé automatiquement",
     highlights: [
       { text: "Au-dessus du planning, un bandeau donne pour chaque jour et pour la semaine : ventes budgétées, heures planifiées face aux heures max, heures supplémentaires, productivité (€ par heure), coût des shifts selon le contrat de chaque salarié (majorations et charges comprises) et coût en % des ventes. Il se recalcule à chaque modification.", href: "/planning" },
-      { text: "Les ventes budgétées se remplissent toutes seules : CA prévu de la semaine réparti selon l'an dernier, sinon budget du mois, sinon ventes N-1. Vous pouvez corriger un jour si besoin." },
+      { text: "Les ventes budgétées se remplissent toutes seules : CA prévu de la semaine réparti selon l'an dernier, sinon la prévision ALTAIR, sinon budget du mois, sinon ventes N-1. Vous pouvez corriger un jour si besoin." },
       { text: "Renseignez une fois votre productivité minimale (€ HT par heure) dans Finance › Masse salariale : ALTAIR en déduit les heures max de chaque jour.", href: "/finance/masse-salariale" },
       { text: "Dans un contrat, saisissez le taux horaire brut ou le salaire mensuel brut : l'autre se calcule aussitôt (35 h = 151,67 h ; 39 h et 42 h avec les heures majorées de la convention HCR).", href: "/equipe" },
     ],
   },
   {
-    version: "0.97.0",
+    version: "0.98.0",
     date: "2026-11-30",
     title: "Suivi de la masse salariale : prévu, réel et ratio",
     highlights: [
@@ -37,6 +37,16 @@ export const RELEASES = [
       { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
       { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
       { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
+    version: "0.97.0",
+    date: "2026-11-30",
+    title: "Prévisions et simulateur",
+    highlights: [
+      { text: "Nouvelle page Prévisions : le chiffre d'affaires attendu jour par jour, calculé sur le même jour de la semaine l'an dernier et relevé par les couverts déjà réservés, avec une fourchette basse et haute.", href: "/finance/previsions" },
+      { text: "Le seuil de rentabilité du mois : le chiffre d'affaires à faire pour couvrir vos charges, et le jour où vous l'avez atteint (point mort)." },
+      { text: "Un simulateur « et si » : changez vos prix, vos couverts, votre food cost, la masse salariale ou une charge, et voyez l'effet sur le résultat. Rien n'est enregistré, et ce n'est jamais un résultat comptable." },
     ],
   },
   {

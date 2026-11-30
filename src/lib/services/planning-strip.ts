@@ -1,11 +1,12 @@
 /**
- * Bandeau du planning (v0.97, FIN-PAYROLL-009 à 011) : lecture des shifts de la semaine, des contrats, des paramètres
+ * Bandeau du planning (v0.99, FIN-PAYROLL-009 à 011) : lecture des shifts de la semaine, des contrats, des paramètres
  * de masse salariale et des ventes budgétées, puis calcul par `computeShiftCostStrip`. Recalculé à chaque affichage :
  * toute modification d'un shift (qui rafraîchit la page) met le bandeau à jour.
  *
  * Ventes budgétées d'un jour, sans saisie obligatoire (FIN-PAYROLL-011) : 1) saisie du jour ; 2) sinon CA prévu de la
  * semaine (moins les jours saisis) réparti au prorata des ventes du même jour de semaine N-1, à parts égales à défaut ;
- * 3) sinon budget CA du mois ÷ nombre de jours du mois ; 4) sinon ventes réelles du même jour de semaine N-1 (J-364).
+ * 3) sinon prévision ALTAIR du jour (FIN-FORECAST-001, avec « finance.view ») ; 4) sinon budget CA du mois ÷ nombre de
+ * jours du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364).
  */
 import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import { D, Money, allocate, computeShiftCostStrip, type DayBudget } from "@/lib
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, hourlyRateWithMethod, mondayOf, weekDates, workedMinutes } from "@/lib/team/planning";
 import { laborAlertThresholds } from "./payroll-cost";
+import { revenueForecast } from "./forecast";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -53,7 +55,13 @@ export async function planningCostStrip(ctx: AccessContext, establishmentId: str
     return { id, rate: r ? r.rate.toFixed() : null, weeklyMinutes: k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null };
   });
 
-  const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? null, months, new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])));
+  // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
+  const forecast = new Map<string, string>();
+  if (hasPermission(ctx.role, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
+    const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
+  }
+  const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? null, months, new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])), forecast);
   const minProd = params.find((v) => v.minProductivityHt !== null)?.minProductivityHt ?? null;
   const maxPct = (await laborAlertThresholds(ctx, [establishmentId], sunday, dbx)).get(establishmentId)?.pct ?? null;
   const strip = computeShiftCostStrip({
@@ -66,7 +74,7 @@ export async function planningCostStrip(ctx: AccessContext, establishmentId: str
 }
 
 function resolveBudgets(days: string[], dayRows: { date: string; salesHt: string }[], weekForecast: D | string | null,
-  months: { month: string; revenueHt: string | null }[], lastYear: Map<string, D>): Map<string, DayBudget> {
+  months: { month: string; revenueHt: string | null }[], lastYear: Map<string, D>, forecast: Map<string, string> = new Map()): Map<string, DayBudget> {
   const out = new Map<string, DayBudget>();
   for (const r of dayRows) out.set(r.date, { value: new D(r.salesHt).toFixed(2), source: "jour" });
   const rest = days.filter((d) => !out.has(d));
@@ -81,6 +89,7 @@ function resolveBudgets(days: string[], dayRows: { date: string; salesHt: string
     }
   }
   for (const d of rest) {
+    if (forecast.has(d)) { out.set(d, { value: new D(forecast.get(d)!).toFixed(2), source: "prevision" }); continue; }
     const m = months.find((x) => x.month === `${d.slice(0, 7)}-01`);
     if (m?.revenueHt) {
       const [y, mo] = d.split("-").map(Number) as [number, number];

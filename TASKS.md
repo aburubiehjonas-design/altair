@@ -317,10 +317,17 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Masse salariale (30/11/2026, fil parallèle)
-- [x] v0.97 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
-- [x] v0.98 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
+- [x] v0.98 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [x] v0.99 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
 - [ ] Majorations dans la masse salariale réelle (Finance), provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
 - [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
+
+## Prévisions et simulateur (30/11/2026, livré en v0.97)
+- [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
+- [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
+- [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
+- [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
+- [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

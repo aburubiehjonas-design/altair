@@ -199,7 +199,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Seuil = `labor_alert_pct` de la version la plus récente en vigueur aujourd'hui qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
 
-### FIN-PAYROLL-005 — suivi prévu / réel (v0.97, `src/lib/finance/payroll-tracking.ts`)
+### FIN-PAYROLL-005 — suivi prévu / réel (v0.98, `src/lib/finance/payroll-tracking.ts`)
 - **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
 - **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.
 - **Chargé** : × (1 + coefficient ÷ 100), version en vigueur le jour (`chargeRateAt`). Une tranche dont une minute valorisée n'a pas de coefficient : chargé « Donnée manquante », brut affiché. Minutes sans taux : non valorisées, signalées.
@@ -218,7 +218,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Par équipe : équipe du shift ; un réel sans shift (pointage seul) prend l'équipe de la fiche salarié. Par semaine : lundi → dimanche, tronquée à la période.
 - « finance.view » pour les totaux ; détail par jour, semaine et équipe seulement avec « team.view » (K-109). Période de 93 jours au plus.
 
-### FIN-PAYROLL-009 — coût des shifts du planning (v0.98, `src/lib/finance/shift-cost.ts`)
+### FIN-PAYROLL-009 — coût des shifts du planning (v0.99, `src/lib/finance/shift-cost.ts`)
 - Par salarié, shifts de la semaine (lundi → dimanche, cet établissement) triés par date et heure de début ; chaque minute a une position dans la semaine.
 - Taux : contrat en vigueur le dernier jour planifié du salarié dans la semaine. Majoration selon la position : temps partiel, de la durée du contrat au dixième au-delà +10 %, puis +25 % jusqu'à 35 h ; au-delà de 35 h +10 % (36e à 39e), +20 % (40e à 43e), +50 % (44e et suivantes), y compris pour les heures prévues au contrat (39 h, 42 h). Heures « supp. » = minutes au-delà de la durée du contrat (35 h pour un extra).
 - Coût = minutes × taux × (1 + majoration) × (1 + coefficient du jour) ; sans coefficient : brut, signalé. Sans taux : non valorisé, signalé.
@@ -227,7 +227,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Heures max = ventes budgétées ÷ productivité minimale (paramètre versionné, aucune valeur par défaut). Productivité = ventes budgétées ÷ heures planifiées. % = coût ÷ ventes budgétées × 100 ; maximum = seuil de FIN-PAYROLL-004. Sans ventes ou sans paramètre : « Donnée manquante », aucun dépassement signalé.
 
 ### FIN-PAYROLL-011 — ventes budgétées d'un jour
-- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) budget CA du mois ÷ nombre de jours du mois ; 4) ventes réelles J-364. Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
+- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) prévision ALTAIR du jour (FIN-FORECAST-001, rôles avec « finance.view » et « sales.view », jour non fermé) ; 4) budget CA du mois ÷ nombre de jours du mois ; 5) ventes réelles J-364. Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
 
 ### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
 - Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).
@@ -324,6 +324,29 @@ Une journée (jour civil de Paris), un établissement. Chaque valeur reste la Fi
 - Jour consulté = aujourd'hui : chaque chiffre présent devient au mieux « provisoire » avec l'avertissement « Journée en cours : chiffres provisoires » (un statut plus faible, par exemple « estimé », est gardé) ; une date future est refusée.
 - Le rapport ne calcule pas de résultat opérationnel du jour : des charges mensuelles proratisées à la journée seraient trompeuses. Seuls les ventes, la masse salariale chargée estimée et le labor cost du jour sont montrés (droit « finance.view »).
 - Montants en euros (ventes, valeur des pertes, écart inexpliqué, masse salariale) seulement avec « finance.view » ; sans ce droit, l'écart inexpliqué est donné en nombre de produits.
+
+## 20. Prévisions et simulateur (v0.97, `src/lib/finance/forecast.ts`, `src/lib/services/forecast.ts`)
+Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée prévisionnelle » (ou « Donnée manquante »), fiabilité au plus moyenne, jamais un résultat réalisé ni comptable (Pennylane fait foi). Calculs en Decimal, arrondi au centime à la fin.
+
+### FIN-FORECAST-001 — CA HT prévu d'un jour
+- Jours de référence : J − 364 (même jour de semaine, 52 semaines avant) et ± 1, 2, 3 semaines, soit 7 jours au plus. Seuls les jours avec des ventes importées comptent (un jour sans vente est inconnu, pas zéro).
+- Prévision = moyenne du CA HT des jours de référence. Fourchette = moyenne ± écart type de population ; borne basse jamais négative. Moins de 5 jours de référence : fiabilité faible et avertissement.
+- Plancher des réservations : couverts réservés (en attente, confirmées, arrivées, terminées ; annulées et non-venues exclues) × CA HT moyen par couvert des jours de référence dont tous les couverts sont connus. S'il dépasse la moyenne, il devient la prévision (« suit les réservations ») ; la borne basse ne descend jamais sous ce plancher. Les non-venues futures ne sont pas déduites (K-167).
+- Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
+- Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
+
+### FIN-FORECAST-002 — seuil de rentabilité et point mort
+- Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
+- Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.
+- Point mort = premier jour k de la période où k × CA HT ÷ jours ≥ seuil (rythme moyen, K-168). Seuil non atteint : pas de date.
+
+### FIN-FORECAST-003 — simulateur « et si »
+- Base = résultat estimé de la période de référence. Leviers (vides = inchangés) : prix (%), couverts (%), food cost visé (% du CA HT), masse salariale (%), autres charges (€ HT signés).
+- CA simulé = CA × (1 + prix) × (1 + couverts) ; achats = CA simulé × food cost visé, sinon achats × (1 + couverts) (une hausse de prix ne change pas le coût matière) ; commissions bancaires au prorata du CA ; masse salariale × (1 + variation) ; autres charges + variation. Seuil recalculé avec la masse salariale dans les fixes.
+- Bornes des leviers : prix −90 à +300 %, couverts −100 à +300 %, food cost 0 à 100 %, masse salariale −100 à +300 %. Valeur invalide refusée avec message ; rien n'est enregistré.
+
+### FIN-FORECAST-004 — présentation
+- Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo, les vacances et les événements ne sont pas pris en compte (K-169).
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

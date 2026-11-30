@@ -1,19 +1,19 @@
 # Journal des modifications
 
-## [0.98.0] — 30/11/2026 — Bandeau de coût du planning et salaire calculé automatiquement
+## [0.99.0] — 30/11/2026 — Bandeau de coût du planning et salaire calculé automatiquement
 ### Ajouté
 - **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).
-- **Ventes budgétées sans saisie** : jour saisi, sinon CA prévu de la semaine réparti selon les ventes N-1 du même jour de semaine (à parts égales à défaut), sinon budget du mois ÷ jours, sinon ventes N-1 ; saisie par jour facultative dans le bandeau.
+- **Ventes budgétées sans saisie** : jour saisi, sinon CA prévu de la semaine réparti selon les ventes N-1 du même jour de semaine (à parts égales à défaut), sinon prévision ALTAIR du jour (module Prévisions), sinon budget du mois ÷ jours, sinon ventes N-1 ; saisie par jour facultative dans le bandeau.
 - **Productivité minimale** (€ HT / heure) dans les paramètres versionnés de Finance › Masse salariale.
 - **Salaire mensuel ⇄ taux horaire** dans la fiche contrat (FIN-PAYROLL-012) : remplir l'un calcule l'autre ; heures payées = durée × 52 ÷ 12 avec heures au-delà de 35 h majorées HCR (35 h = 151,67 h, 39 h = 170,73 h, 42 h = 186,33 h). La conversion d'un salaire mensuel en taux horaire (masse salariale estimée) applique la même règle.
 ### Sécurité
 - Bandeau sous « team.view », ventes N-1 seulement avec « sales.view », saisie des ventes du jour sous « team.manage » avec audit `planning.day_budgets` ; organisation et établissement filtrés.
 ### Technique
-- Migration 0077 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-108, K-168, K-169.
+- Migration 0077 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-109, K-172, K-173.
 ### Tests
 - `shift-cost.test.ts` (majorations, temps partiel, 39 h, heures max, productivité, % des ventes, conversions), `planning-strip.test.ts` (intégration : ventes budgétées, audit, droits, isolation) et un scénario e2e.
 
-## [0.97.0] — 30/11/2026 — Suivi de la masse salariale : prévu, réel et ratio
+## [0.98.0] — 30/11/2026 — Suivi de la masse salariale : prévu, réel et ratio
 ### Ajouté
 - **Suivi de la masse salariale** (`/finance/masse-salariale`, §8 « masse salariale prévisionnelle et réelle », FIN-PAYROLL-005 à 008) : masse salariale chargée **prévue** (planning, semaines publiées ou non) et **réelle estimée** (heures validées, sinon pointées, jamais le planning, arrêtée à aujourd'hui), **écart** réel − prévu sur les seuls jours réalisés, **projection** fin de période (réel + planning restant, statut prévisionnel), CA HT importé, **ratio masse salariale / CA** réel et planning, seuil d'alerte, jours au-dessus du seuil. Toutes ces valeurs sont des Figures ; un jour passé sans validation ni pointage n'a pas de réel (« Non confirmé », jamais 0).
 - Détail **jour par jour**, **par équipe** (équipe du shift) et **par semaine** ; périodes rapides (cette semaine, semaine prochaine, ce mois, mois précédent) et période libre de 93 jours au plus.
@@ -21,9 +21,21 @@
 ### Sécurité
 - Droit « finance.view » ; le détail par jour, semaine et équipe exige en plus « team.view » (un montant journalier pourrait révéler un salaire, K-109). Organisation et établissement filtrés (`requireEstablishment`). Lecture seule, aucune écriture.
 ### Technique
-- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-107, K-166, K-167.
+- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-108, K-170, K-171.
 ### Tests
 - `payroll-tracking.test.ts` (unitaires : prévu, réel, écart, projection, coefficient versionné, taux manquant, brouillon, ratio, seuil, équipes, semaines ; intégration : lecture en base, droits, isolation, coût chargé du planning) et un scénario e2e.
+
+## [0.97.0] — 30/11/2026 — Prévisions et simulateur
+### Ajouté
+- **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».
+- **Seuil de rentabilité et point mort** du mois choisi, depuis le résultat opérationnel estimé : charges fixes ÷ taux de marge sur coûts variables (achats alimentaires, boissons et commissions bancaires variables ; le reste fixe, hypothèse à valider), marge de sécurité, jour où le seuil est atteint au rythme moyen (FIN-FORECAST-002).
+- **Simulateur « et si »** : prix, couverts, food cost visé, masse salariale, autres charges ; actuel, simulé et écart pour le CA, les achats, le food cost, la masse salariale, le résultat, la marge et le seuil (FIN-FORECAST-003). Rien n'est enregistré.
+### Sécurité
+- Droit `finance.view`, organisation et établissements contrôlés ; les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client). Lecture seule, sans écriture ni journal d'audit.
+### Technique
+- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-107, FIN-FORECAST-001 à 004, K-166 à K-169.
+### Tests
+- Tests unitaires `forecast` et d'intégration `forecast`, scénario e2e « prévisions ».
 
 ## [0.96.0] — 30/11/2026 — Conformité plus automatique
 ### Ajouté

@@ -1,5 +1,5 @@
 /**
- * Bandeau du planning (v0.97, FIN-PAYROLL-009 à 011) : pour chaque jour de la semaine et pour la semaine entière,
+ * Bandeau du planning (v0.99, FIN-PAYROLL-009 à 011) : pour chaque jour de la semaine et pour la semaine entière,
  * ventes budgétées HT, heures planifiées / heures max, heures au-delà du contrat, productivité, coût estimé des shifts
  * (contrat de chaque salarié, majorations, charges patronales) et coût en % des ventes. Moteur pur, testé, sans flottant.
  *
@@ -23,7 +23,7 @@ export interface CostEmployee {
   /** Durée hebdomadaire du contrat en minutes, null = extra ou inconnue. */
   weeklyMinutes: number | null;
 }
-export type BudgetSource = "jour" | "semaine" | "mois" | "n-1";
+export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1";
 export interface DayBudget { value: string; source: BudgetSource }
 
 export interface StripInput {

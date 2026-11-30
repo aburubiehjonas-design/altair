@@ -7,7 +7,7 @@ import { saveDayBudgetsAction } from "@/app/(app)/planning/strip-actions";
 
 type Strip = Awaited<ReturnType<typeof planningCostStrip>>;
 const DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
-const SOURCE: Record<string, string> = { jour: "saisi", semaine: "CA prévu de la semaine réparti", mois: "budget du mois ÷ jours", "n-1": "ventes N-1 (même jour de semaine)" };
+const SOURCE: Record<string, string> = { jour: "saisi", semaine: "CA prévu de la semaine réparti", prevision: "prévision ALTAIR (même jour de semaine, réservations)", mois: "budget du mois ÷ jours", "n-1": "ventes N-1 (même jour de semaine)" };
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 const num = (v: string) => v.replace(/\.00$/, "").replace(".", ",");
 
@@ -57,7 +57,7 @@ export function CostStrip({ strip, establishmentId, canManage }: { strip: Strip;
           <details>
             <summary className="cursor-pointer text-accent">Ventes budgétées par jour (facultatif)</summary>
             <ActionForm action={saveDayBudgetsAction} hidden={{ establishmentId, week: strip.monday }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="h-8 rounded-md border border-border px-3 text-xs hover:border-accent">
-              <p>Sans saisie, ALTAIR reprend le CA prévu de la semaine (réparti selon N-1), sinon le budget du mois, sinon les ventes N-1. Laisser vide pour revenir au calcul automatique.</p>
+              <p>Sans saisie, ALTAIR reprend le CA prévu de la semaine (réparti selon N-1), sinon sa prévision (Finance › Prévisions), sinon le budget du mois, sinon les ventes N-1. Laisser vide pour revenir au calcul automatique.</p>
               <div className="flex flex-wrap gap-2">
                 {strip.days.map((d, i) => (
                   <label key={d.date} className="flex flex-col gap-1">

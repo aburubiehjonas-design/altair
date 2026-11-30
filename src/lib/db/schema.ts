@@ -2831,7 +2831,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   laborAlertPct: numeric("labor_alert_pct", { precision: 5, scale: 2 }),
   /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
   sourceNote: text("source_note"),
-  /** Productivité minimale visée (CA HT par heure planifiée, v0.97) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
+  /** Productivité minimale visée (CA HT par heure planifiée, v0.99) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
   minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -2842,7 +2842,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
 ]);
 
-/** Ventes budgétées HT d'un jour (bandeau du planning, v0.97) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
+/** Ventes budgétées HT d'un jour (bandeau du planning, v0.99) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
 export const planningDayBudgets = pgTable("planning_day_budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
