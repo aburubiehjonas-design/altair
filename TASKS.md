@@ -339,6 +339,12 @@
 - [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
+## Réservations des plateformes (30/11/2026, livré en v0.101)
+- [x] Connecteur TheFork / OpenTable / Réserver avec Google prêt (rapprochement, annulations, planificateur), « API non confirmée »
+- [x] Fichier de secours au format pivot
+- [ ] Obtenir l'accès partenaire TheFork (puis OpenTable) et écrire l'adaptateur réel (K-176)
+- [ ] Mappage de l'export natif TheFork dès qu'un export réel est fourni
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

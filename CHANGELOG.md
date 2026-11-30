@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.101.0] — 30/11/2026 — Réservations des plateformes dans l'agenda
+### Ajouté
+- **Réservations › Plateformes** (`/reservations/plateformes`) : TheFork, OpenTable et Réserver avec Google, une connexion par plateforme et par établissement, lue toutes les 15 minutes par le planificateur interne.
+- **Rapprochement** : création, modification (table gardée si le créneau ne change pas), annulation, non-venue et réouverture ; clé = référence de la plateforme (aucun doublon) ; un client arrivé ou parti n'est jamais modifié ; fiche client retrouvée ou créée ; aucun e-mail envoyé par ALTAIR (la plateforme confirme elle-même). Historique des lectures sans donnée client.
+- **« API non confirmée »** : tant que l'accès partenaire n'est pas obtenu et vérifié, « Relier » est refusé avec ce motif ; rien n'est simulé en production. Transport simulé (`ALTAIR_BOOKING_PARTNERS_TRANSPORT=mock`, références « DEMO ») pour les tests uniquement.
+- **Secours fichier** : CSV au format pivot ALTAIR (plateforme, reference, statut, date, heure, couverts, nom…), tout ou rien, relecture sans doublon. Formats natifs des plateformes non vérifiés.
+- Registre : TheFork et OpenTable revérifiés le 30/11/2026 (recherche web, sources notées) ; « Réserver avec Google » (Google Actions Center) ajouté ; tous « API non confirmée ». Origine de réservation « Google ».
+### Technique
+- Migration 0079 : `reservations.external_ref` (index unique établissement + origine + référence), `partner_booking_imports`. ADR-112, K-176.
+### Tests
+- `partner-bookings` (unitaire : rapprochement, fichier, connecteur indisponible ; intégration : droits, cloisonnement, doublons, modification, annulation, salle prioritaire, fichier, planificateur). Parcours e2e « plateformes ».
+
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Réservations TheFork, OpenTable et Google dans l'agenda",
+    highlights: [
+      { text: "Nouvel écran Réservations › Plateformes : les réservations prises sur TheFork, OpenTable et Google arriveront seules dans votre agenda, sans doublon, avec leurs modifications et annulations, dès que chaque plateforme donne son accès partenaire (pas encore le cas aujourd'hui).", href: "/reservations/plateformes" },
+      { text: "Un client déjà installé en salle n'est jamais modifié par une plateforme, et ALTAIR n'envoie aucun e-mail en double : la plateforme confirme elle-même." },
+      { text: "En attendant l'accès des plateformes, un fichier de secours permet de verser leurs réservations sans les ressaisir." },
+    ],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",

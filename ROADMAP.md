@@ -38,3 +38,4 @@ Règle : un lot d'une priorité inférieure ne passe devant P0 que sur décision
 6. ✓ Lot 8 terminé (v0.29.0 à v0.31.0) : devis, documents et échéances, rapports programmés. Marketing (v0.32.0) et assistant IA (v0.33.0) livrés en première étape.
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : entraide, contributeurs, ambassadeurs. Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
+9. Réservations des plateformes (v0.101) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-176).
