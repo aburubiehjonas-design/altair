@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.91.0] — 30/11/2026 — Prévisions et simulateur
+### Ajouté
+- **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».
+- **Seuil de rentabilité et point mort** du mois choisi, depuis le résultat opérationnel estimé : charges fixes ÷ taux de marge sur coûts variables (achats alimentaires, boissons et commissions bancaires variables ; le reste fixe, hypothèse à valider), marge de sécurité, jour où le seuil est atteint au rythme moyen (FIN-FORECAST-002).
+- **Simulateur « et si »** : prix, couverts, food cost visé, masse salariale, autres charges ; actuel, simulé et écart pour le CA, les achats, le food cost, la masse salariale, le résultat, la marge et le seuil (FIN-FORECAST-003). Rien n'est enregistré.
+### Sécurité
+- Droit `finance.view`, organisation et établissements contrôlés ; les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client). Lecture seule, sans écriture ni journal d'audit.
+### Technique
+- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-101, FIN-FORECAST-001 à 004, K-155 à K-158.
+### Tests
+- Tests unitaires `forecast` et d'intégration `forecast`, scénario e2e « prévisions ».
+
 ## [0.90.0] — 30/11/2026 — Réputation : règles de réponse et analyse
 ### Ajouté
 - **Règles par note** (`/reputation/reponses`) : 5 ★ remercier, 4 ★ remercier et inviter, 3 ★ demander un retour, 2 ★ transmettre à un responsable, 1 ★ alerte immédiate. Réglables par organisation, surchargées par établissement.

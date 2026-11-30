@@ -22,3 +22,4 @@ export * from "./menu-engineering";
 export * from "./price-rise";
 export * from "./supplier-offers";
 export * from "./reception-control";
+export * from "./forecast";

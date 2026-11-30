@@ -307,6 +307,13 @@
 - [ ] E-mail lors d'une connexion depuis un nouvel appareil
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
 
+## Prévisions et simulateur (30/11/2026, livré en v0.91)
+- [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
+- [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
+- [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
+- [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
+- [ ] Classement fixe / variable paramétrable (K-155), non-venues déduites (K-156), sources externes (K-158)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
