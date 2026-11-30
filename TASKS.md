@@ -317,7 +317,7 @@
 
 ## Marketing et fidélité (30/11/2026, fil parallèle)
 - [x] v0.95 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
-- [ ] Analyse de la clientèle (fidélisation, clients à risque)
+- [x] v0.96 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
 - [ ] Campagnes suggérées et brouillons SMS, coût et retour estimé
 
 ## Bloqué

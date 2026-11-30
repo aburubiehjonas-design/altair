@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.96.0",
+    date: "2026-11-30",
+    title: "Analyse de la clientèle",
+    highlights: [
+      { text: "Nouvelle page Clients › Analyse : clients venus sur 12 mois, nouveaux clients, taux de retour, visites par client, jours entre deux visites et taux de non-venue, calculés tout seuls à partir des réservations.", href: "/clients/analyse" },
+      { text: "La liste des habitués qui ne sont pas revenus depuis 90 jours, avec ceux que vous pouvez joindre par e-mail, et vos meilleurs clients de l'année." },
+      { text: "Croisement avec vos ventes importées : part des couverts servis à des clients connus et chiffre estimé qu'ils représentent (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
     version: "0.95.0",
     date: "2026-11-30",
     title: "Programme de fidélité",

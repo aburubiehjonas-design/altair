@@ -1,0 +1,64 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { anonymizeCustomer, createCustomer, setConsent } from "@/lib/services/customers";
+import { customerAnalysis } from "@/lib/services/customer-analytics";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, est2: string;
+const TODAY = "2026-11-30";
+const ids: Record<string, string> = {};
+
+async function visit(customerId: string, day: string, status = "terminee", establishmentId = est) {
+  const at = new Date(`${day}T19:00:00Z`);
+  await db.insert(schema.reservations).values({ organizationId: A.ctx.organizationId, establishmentId, customerId, day, time: "20:00", startsAt: at, endsAt: new Date(at.getTime() + 7_200_000), covers: 2, status, name: "Client test", createdBy: A.ctx.userId });
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Analyse");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Bistrot SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
+  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Cave" })).id;
+  for (const k of ["perdu", "fidele", "nouveau", "efface"]) ids[k] = (await createCustomer(A.ctx, { lastName: `An ${k}`, email: `${k}.an@example.com` })).id;
+  await setConsent(A.ctx, ids.perdu!, { email: true, sms: false, source: "ecrit" });
+  for (const d of ["2026-01-01", "2026-02-01", "2026-03-01"]) await visit(ids.perdu!, d);
+  for (const d of ["2026-10-01", "2026-11-01"]) await visit(ids.fidele!, d);
+  await visit(ids.fidele!, "2026-11-15", "no_show");
+  await visit(ids.nouveau!, "2026-11-20", "terminee", est2);
+  await visit(ids.efface!, "2026-11-21");
+  await anonymizeCustomer(A.ctx, ids.efface!);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("analyse de la clientèle (service)", () => {
+  it("Figures sur 12 mois, clients anonymisés exclus, périmètre d'établissement", async () => {
+    const a = await customerAnalysis(A.ctx, "all", TODAY);
+    expect(a.figures.active!.value).toBe("3");
+    expect(a.figures.returning!).toMatchObject({ value: "66.7", status: "estimated" });
+    expect(a.figures.noShow!.value).toBe("14.3");
+    expect(a.atRisk.map((x) => [x.name, x.reachable])).toEqual([["An perdu", true]]);
+    // Aucune vente importée : couverts identifiés et valeur en « Donnée manquante », jamais 0.
+    expect(a.figures.identified!.value).toBeNull();
+    expect(a.figures.value!.value).toBeNull();
+    const one = await customerAnalysis(A.ctx, est2, TODAY);
+    expect(one.figures.active!.value).toBe("1");
+    expect(one.top.map((t) => t.name)).toEqual(["An nouveau"]);
+  });
+
+  it("sans droit finance : pas de croisement avec le chiffre d'affaires", async () => {
+    const a = await customerAnalysis({ ...A.ctx, role: "chef" }, "all", TODAY);
+    expect(a.figures.identified).toBeUndefined();
+    expect(a.figures.value).toBeUndefined();
+  });
+
+  it("droits et isolement", async () => {
+    await expect(customerAnalysis({ ...A.ctx, role: "viewer" }, "all", TODAY)).rejects.toThrow(PermissionDeniedError);
+    const b = await customerAnalysis(B.ctx, "all", TODAY);
+    expect(b.figures.active!.value).toBe("0");
+    await expect(customerAnalysis(B.ctx, est, TODAY)).rejects.toThrow();
+  });
+});

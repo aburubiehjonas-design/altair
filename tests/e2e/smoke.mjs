@@ -1764,7 +1764,7 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
-await step("fidélité : programme lancé, membres comptés sur les réservations honorées, récompense remise", async () => {
+await step("fidélité et analyse : programme lancé, membres comptés sur les réservations honorées, récompense remise, analyse de la clientèle", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
@@ -1790,6 +1790,12 @@ await step("fidélité : programme lancé, membres comptés sur les réservation
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
   await p.goto(BASE + "/marketing/nouvelle");
   await p.locator('[data-segment-count="recompense"]').waitFor();
+  await p.goto(BASE + "/clients/analyse");
+  await p.locator('[data-figure="clients.active"] [data-value]').waitFor();
+  await p.locator("[data-monthly] tbody tr").nth(11).waitFor();
+  await shot(p, "43-clients-analyse");
+  const overflow2 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow2 <= 1, `analyse : pas de défilement horizontal (${overflow2} px)`);
   await ctx.close();
 });
 

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.96.0] — 30/11/2026 — Analyse de la clientèle
+### Ajouté
+- **`/clients/analyse`** (§13 « Historique des visites », §10 « Analyse ») sur 365 jours, un ou tous les établissements, en Figures (statut estimé, formule, sources) : clients venus, nouveaux clients, taux de retour (≥ 2 visites ÷ clients venus), visites par client, jours moyens entre deux visites, taux de non-venue.
+- **Croisement avec les ventes** (droit `finance.view` seulement) : part des couverts identifiés (couverts des réservations honorées rattachées à une fiche ÷ couverts des ventes importées, plafonné à 100 %) et chiffre estimé des clients identifiés (couverts × panier moyen TTC par couvert du résultat estimé). Sans ventes ni couverts : « Donnée manquante ».
+- Tableau mensuel sur 12 mois (nouveaux, revenus, visites), **habitués à faire revenir** (≥ 3 visites, absents depuis plus de 90 jours, joignables ou non par e-mail) et **meilleurs clients**.
+### Technique
+- Calcul pur `src/lib/customers/analytics.ts` (entiers), service `customer-analytics.ts` ; fiches anonymisées exclues. Pas de migration. K-165.
+### Tests
+- `customer-analytics.test.ts` (unitaires et intégration : Figures, périmètre, droits finance, isolement), scénario e2e étendu.
+
 ## [0.95.0] — 30/11/2026 — Programme de fidélité
 ### Ajouté
 - **Programme de fidélité** (`/clients/fidelite`, §13 « Fidélisation ») par établissement : une récompense (libellé, jamais un montant) toutes les N visites (2 à 50), visites comptées **automatiquement** sur les réservations « arrivée » ou « terminée » depuis la date de départ (date passée = reprise de l'historique), jamais les non-venues, annulations ni réservations futures. Pause possible.
