@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.107.0] — 30/11/2026 — Pages plus rapides sur de gros volumes
+### Amélioré
+- Tableau de bord 5 s → 2,3 s, Résultat 1,4 s → 0,6 s, nouvelle simulation d'investissement 3,2 s → 1 s, mesurés sur une base de 550 000 lignes de ventes (2 établissements, 2 ans) et 214 000 lignes d'audit.
+### Technique
+- `ExactSum` (`src/lib/finance/exact-sum.ts`) : somme exacte en BigInt à l'échelle 10⁻⁴ des chaînes NUMERIC(19,4), repli decimal.js sinon ; utilisée par les indicateurs de ventes (TVA par taux, modes de paiement, répartitions, totaux). Aucun flottant.
+- `toDecimal` garde en mémoire (20 000 entrées au plus) les chaînes déjà analysées : les Decimal sont immuables.
+- Résultat estimé : lecture des 7 colonnes de ventes utiles (`listSalesTotals`) au lieu des 28.
+- Tableau de bord : résultats N, N-1, N-2, indicateurs de ventes, alertes, tuiles et budget lancés en parallèle.
+- Dépendances : `esbuild` forcé en 0.25.12 sous drizzle-kit (alerte Dependabot n° 1, serveur de développement seulement). `pnpm audit` : aucune faille.
+### Tests
+- `exact-sum.test.ts` : même total que `Money.sum`, valeur absolue, refus d'une chaîne invalide.
 ## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.
