@@ -1,5 +1,5 @@
 /**
- * Programme de fidélité (v0.99) : une récompense toutes les N visites honorées, par établissement.
+ * Programme de fidélité (v0.100) : une récompense toutes les N visites honorées, par établissement.
  * Les visites viennent des réservations « arrivée » ou « terminée » ; un ajustement manuel (visite sans réservation,
  * correction) est borné, motivé et tracé ; la remise d'une récompense retire N visites du solde.
  * Rien n'est envoyé au client ; aucune valeur monétaire n'est attribuée aux récompenses.

@@ -2081,7 +2081,11 @@ export const businessDocumentVersions = pgTable("business_document_versions", {
   check("business_document_versions_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
-/** Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul. */
+/**
+ * Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul.
+ * Depuis v0.99 (ADR-110) : aussi les fichiers générés confidentiels (rapports PDF, documents RH, exports CSV/Excel) avec l'empreinte
+ * SHA-256 des octets remis.
+ */
 export const fileDownloads = pgTable("file_downloads", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2097,7 +2101,8 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')`),
+  // Fichiers générés à la demande (v0.99, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
+  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
 
@@ -2185,7 +2190,7 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
-  /** Version SMS facultative (v0.101) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  /** Version SMS facultative (v0.102) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
   smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
@@ -3157,7 +3162,7 @@ export const duerpVersions = pgTable("duerp_versions", {
 ]);
 
 /**
- * Programme de fidélité d'un établissement (v0.99) : une récompense toutes les N visites honorées
+ * Programme de fidélité d'un établissement (v0.100) : une récompense toutes les N visites honorées
  * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
  * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
  */
@@ -3201,7 +3206,7 @@ export const loyaltyEvents = pgTable("loyalty_events", {
 ]);
 
 /**
- * Référencement (v0.102) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * Référencement (v0.103) : fiche publique d'un établissement, source unique des informations à reprendre partout
  * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
  */
 export const seoProfiles = pgTable("seo_profiles", {

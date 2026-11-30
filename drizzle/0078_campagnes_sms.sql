@@ -1,1 +1,0 @@
-ALTER TABLE "marketing_campaigns" ADD COLUMN "sms_text" text;

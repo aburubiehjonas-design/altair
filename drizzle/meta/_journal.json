@@ -544,22 +544,15 @@
     {
       "idx": 77,
       "version": "7",
-      "when": 1796042166937,
-      "tag": "0077_fidelite",
+      "when": 1796042854389,
+      "tag": "0077_qualite",
       "breakpoints": true
     },
     {
       "idx": 78,
       "version": "7",
-      "when": 1796042277109,
-      "tag": "0078_campagnes_sms",
-      "breakpoints": true
-    },
-    {
-      "idx": 79,
-      "version": "7",
-      "when": 1796042506429,
-      "tag": "0079_referencement",
+      "when": 1796045457411,
+      "tag": "0078_marketing_fidelite",
       "breakpoints": true
     }
   ]
