@@ -1,15 +1,27 @@
 # Journal des modifications
 
-## [0.96.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
+## [0.97.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
 ### Ajouté
 - **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
 - **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
 - **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
 - Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
 ### Technique
-- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0077 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-106, K-165 à K-168.
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0077 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-107, K-166 à K-169.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+## [0.96.0] — 30/11/2026 — Conformité plus automatique
+### Ajouté
+- **Affiches reliées à la carte** : « Prix des consommations » (prix TTC par rubrique) et « Allergènes » (nouveau champ « allergènes par plat », contient / traces possibles, sous-recettes comprises) calculés depuis les fiches techniques vendues non archivées. Un plat sans allergène renseigné est signalé « à vérifier », jamais « sans allergène ».
+- **Champs automatiques** : un champ enregistré à l'identique de la valeur tirée d'ALTAIR n'est pas figé et suit les données (prix, licence, IDCC…) ; seule une saisie différente le fige. État et validation se calculent sur les valeurs à jour.
+- **Justificatif proposé** sur `/conformite` : document déjà rangé qui ressemble à l'obligation (mots communs, catégorie liée au domaine, non échu), présélectionné et signalé « proposé » ; l'obligation ne passe « vérifiée » qu'après confirmation du responsable.
+### Corrigé
+- PDF des affiches : les retours à la ligne des champs longs s'imprimaient « ? ».
+### Technique
+- Aucune migration. ADR-106, K-165 ; K-163 mis à jour.
+### Tests
+- `compliance-postings.test.ts` (carte, champ automatique), `postings-rules.test.ts` (rapprochement des justificatifs, textes de la carte), e2e affichages.
+
 ## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
 ### Ajouté
 - **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.
