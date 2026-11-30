@@ -1514,6 +1514,20 @@ await step("centre des connexions : santé, historique, synchronisation automati
   assert.equal(await p.locator('li[data-health="healthy"]').count(), 0);
 });
 
+await step("comptes à relier : état réel de chaque source, Google en attente sans application, secours actif pour la caisse", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/connect/comptes");
+  await p.locator("[data-accounts-progress]").waitFor();
+  assert.equal(await p.locator("[data-account]").count(), 8);
+  assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
+  assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
+  assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");
+  assert.equal(await p.locator('[data-account="reseaux"]').getAttribute("data-state"), "waiting");
+  await p.locator('[data-account="pennylane"] [data-account-action]').click();
+  await p.waitForURL(/\/(banque\/pennylane|connect\/pennylane)$/);
+  await shot(p, "35c-comptes-a-relier");
+});
+
 await step("devis sur téléphone : création en TTC, envoi, accord en ligne du client, acompte reçu", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();

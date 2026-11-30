@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.104.0",
+    date: "2026-11-30",
+    title: "Comptes à relier : la mise en route sans saisie",
+    highlights: [
+      { text: "Nouvel écran « Comptes à relier » : toutes les sources de vos chiffres au même endroit (entreprise, Pennylane, caisse, banque, Google, e-mail, Instagram et Facebook, plateformes de réservation), avec leur état réel et ce que chacune remplit toute seule.", href: "/connect/comptes" },
+      { text: "Tapez seulement votre SIRET : adresse, code APE, convention collective, raison sociale et dirigeant sont repris de l'annuaire public des entreprises. Ce que vous aviez déjà saisi n'est jamais remplacé." },
+      { text: "Connexion à Google en un clic (« Se connecter avec Google »), sans mot de passe à copier. Elle s'activera dès que l'application Google d'ALTAIR sera créée ; d'ici là, l'écran l'indique « en attente »." },
+      { text: "La liste « Bien démarrer » commence maintenant par « Relier vos comptes »." },
+    ],
+  },
+  {
     version: "0.103.0",
     date: "2026-11-30",
     title: "Bouton « Réserver » au choix",

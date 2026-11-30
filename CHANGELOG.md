@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.104.0] — 30/11/2026 — Comptes à relier : la mise en route sans saisie
+### Ajouté
+- **Comptes à relier** (`/connect/comptes`) : écran unique de mise en route, une ligne par source (entreprise par SIRET, Pennylane, caisse, banque, compte Google, Gmail d'envoi, Meta, TheFork / OpenTable / Zenchef). État réel : relié (test réussi), en échec, à relier, en attente de l'éditeur, ou secours actif (données déjà reçues par fichier ou lien en attendant l'accès). Pour chacune : comment la relier et ce qu'elle remplit toute seule. Progression « sources de données actives ».
+- **Fiche remplie depuis le SIRET** : API publique Recherche d'entreprises (gratuite, sans clé ; seul le SIRET est envoyé). Remplit les champs vides de l'établissement (adresse, code postal, commune, APE, IDCC hors 9999), le SIREN et la raison sociale d'une société sans SIREN, et le représentant légal s'il manque. Établissement fermé signalé. Rien de déjà saisi n'est remplacé.
+- **Connexion Google en un clic** (OAuth 2.0, code d'autorisation + PKCE S256, état vérifié dans un cookie chiffré de 10 min) : `/connect/oauth/google` puis retour sur `/connect/oauth/google/retour`. Connexion enregistrée seulement après lecture réelle de l'identité du compte ; jetons chiffrés ; droits openid, email, profile, business.manage. Déconnexion depuis le centre : jeton révoqué chez Google (au mieux) et accès effacé. Inactive (« en attente ») tant que `GOOGLE_OAUTH_CLIENT_ID` et `GOOGLE_OAUTH_CLIENT_SECRET` ne sont pas déclarés sur le serveur.
+- « Bien démarrer » : première étape « Relier vos comptes », bouton direct vers l'écran.
+- Registre : `google_account` et `sirene_public` (documentés, non vérifiés depuis la production).
+### Technique
+- `src/lib/structure/company-directory.ts`, `src/lib/services/company-autofill.ts`, `src/lib/services/google-account.ts`, `src/lib/services/accounts-setup.ts`. Aucune migration (connexion Google dans `integration_connections`). ADR-116, K-185 et K-186.
+### Tests
+- Unitaires `company-directory` (lecture de l'annuaire, PKCE RFC 7636, configuration) ; intégration `accounts-setup` (états, SIRET sans écrasement, droits, cloisonnement, flux Google complet avec état, expiration, refus, échange raté, déconnexion).
 ## [0.103.0] — 30/11/2026 — Bouton « Réserver » au choix
 ### Ajouté
 - **Bouton « Réserver » par emplacement** (Réservations › Horaires et capacité) : un lien ALTAIR fixe pour Instagram, un pour la fiche Google et un pour le site (`/reserver/<jeton>/bouton/<emplacement>`), à coller une seule fois. Chacun mène au canal choisi dans ALTAIR : page de réservation ALTAIR, TheFork, OpenTable ou Zenchef. Changer de canal ne demande aucune retouche sur Instagram ou Google.

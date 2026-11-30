@@ -14,6 +14,7 @@ export function GettingStarted({ steps, done, total }: { steps: StartStep[]; don
       <p className="mb-3 text-sm text-muted">
         {all ? "Tout est prêt : vos indicateurs se rempliront au fil de vos saisies et imports." : "Quelques réglages pour que vos tableaux de bord affichent vos vrais chiffres. Chaque étape se coche toute seule une fois faite."}
       </p>
+      {!all && <p className="mb-3"><Link href="/connect/comptes" className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-sm font-medium text-white hover:bg-accent-strong" data-accounts-cta>Relier vos comptes</Link></p>}
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-border" aria-hidden><div className="h-full bg-accent" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></div>
       <ol className="grid gap-2 sm:grid-cols-2">
         {steps.map((s) => {

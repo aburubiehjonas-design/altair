@@ -359,6 +359,12 @@
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
 
+## Terminé (v0.104, 30/11/2026, comptes à relier)
+- [x] Écran « Comptes à relier » avec états réels et modes de secours
+- [x] Fiche d'établissement remplie depuis le SIRET (annuaire public)
+- [x] Connexion Google en un clic (OAuth 2.0 + PKCE), déconnexion avec révocation
+- [ ] Porteur : créer l'application Google d'ALTAIR (Google Cloud, gratuit) et déclarer ses identifiants sur le serveur (K-185)
+
 ## Terminé (v0.103, 30/11/2026, bouton « Réserver »)
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics

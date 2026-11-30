@@ -30,6 +30,8 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Réserver avec Google | 2 | 7 | Programme partenaire Google (plateformes agréées) | ? | Inconnue | Lien de réservation de la fiche Google vers le bouton « Réserver » d'ALTAIR (v0.103) | Ajouté le 30/11/2026, non vérifié |
 | Just Eat, Zenchef | 2–3 | 7 | Inconnue | ? | Inconnue | Réservations saisies dans ALTAIR (Zenchef) | Ajoutés le 30/11/2026, non vérifiés |
 | Site internet du restaurant | 1 | 7 | Page de réservation publique d'ALTAIR | ? (pas de connecteur externe) | Lien public avec jeton | Réservation en ligne ALTAIR (opérationnelle) | Pas de widget |
+| Compte Google (connexion en un clic) | 1 | 8 | OAuth 2.0 web (code + PKCE), openid email profile business.manage | ? documenté, jamais appelé (30/11/2026) : application Google d'ALTAIR à créer (K-185) | OAuth 2.0, jetons chiffrés | Avis importés (CSV) | Bouton « en attente » tant que GOOGLE_OAUTH_CLIENT_ID/SECRET absents ; source developers.google.com/identity/protocols/oauth2/web-server |
+| Annuaire des entreprises (SIRET) | 1 | 1 | API Recherche d'entreprises recherche-entreprises.api.gouv.fr/search?q=SIRET | ? structure relevée sur un appel réel le 30/11/2026 ; jamais appelée depuis la production (K-186) | Aucune (service public) | Saisie de la fiche | Seul le SIRET est envoyé ; champs vides seulement |
 
 ## Bouton « Réserver » (v0.103, 30/11/2026)
 Un lien ALTAIR par emplacement (Instagram, Google, site) redirige vers la page ALTAIR, TheFork, OpenTable ou Zenchef selon le choix du restaurant (ADR-115). Ce n'est pas une intégration : aucune réservation n'est lue chez ces plateformes (K-184).
