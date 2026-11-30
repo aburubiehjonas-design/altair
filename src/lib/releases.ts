@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "1.0.0",
+    date: "2026-11-30",
+    title: "Suppression d'une société",
+    highlights: [
+      { text: "Vous pouvez supprimer une société de votre compte depuis Administration : ALTAIR montre d'abord tout ce qui sera effacé et vous demande de retaper son nom.", href: "/administration" },
+      { text: "La société, ses établissements et toutes leurs données sont effacés en une fois ; le journal d'audit est conservé. La suppression d'un seul établissement reste disponible." },
+    ],
+  },
+  {
     version: "0.101.0",
     date: "2026-11-30",
     title: "Centre des connexions",

@@ -1,0 +1,26 @@
+"use client";
+import { useActionState, useState } from "react";
+import { deleteCompanyAction, type DeleteCompanyState } from "./actions";
+import { Alert, Input, Label } from "@/components/ui/primitives";
+
+const init: DeleteCompanyState = { status: "idle", message: null };
+
+/** Confirmation forte : le bouton ne s'active qu'une fois le nom exact de la société retapé. */
+export function DeleteCompanyForm({ id, name, establishments }: { id: string; name: string; establishments: number }) {
+  const [s, a, p] = useActionState(deleteCompanyAction, init);
+  const [typed, setTyped] = useState("");
+  const ok = typed.trim() === name.trim();
+  return (
+    <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok || !window.confirm(establishments === 0 ? `Supprimer définitivement la société « ${name} » et toutes ses données ?` : `Supprimer définitivement la société « ${name} », ses ${establishments} établissement(s) et toutes leurs données ?`)) e.preventDefault(); }}>
+      <input type="hidden" name="companyId" value={id} />
+      <div>
+        <Label htmlFor="del-company-name" required>Pour confirmer, retapez le nom de la société : « {name} »</Label>
+        <Input id="del-company-name" name="confirmName" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </div>
+      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-lg bg-danger px-4 text-sm font-medium text-white disabled:opacity-50">
+        {p ? "Suppression…" : "Supprimer définitivement la société"}
+      </button>
+      <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
+    </form>
+  );
+}

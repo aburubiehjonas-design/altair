@@ -22,6 +22,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const canManage = hasPermission(s.ctx.role, "structure.manage");
   // Suppression : propriétaire seulement, et jamais le dernier établissement.
   const canDelete = s.ctx.role === "owner" && s.ctx.establishmentIds === null && ests.length > 1;
+  // Suppression d'une société : propriétaire avec accès complet, jamais la dernière ni celle qui porte tous les établissements.
+  const canDeleteCompany = (id: string) => s.ctx.role === "owner" && s.ctx.establishmentIds === null && companies.length > 1 && ests.some(({ e }) => e.companyId !== id);
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   const members = hasPermission(s.ctx.role, "members.manage") ? await listMembers(s.ctx) : null;
   const mfa = members ? await getMfaPolicy(s.ctx) : null;
@@ -35,6 +37,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader eyebrow="ALTAIR Groupe" title="Structure et administration" description="Organisation → sociétés (et participations) → établissements. Toutes les données métier sont isolées par organisation." />
       {deleted === "1" && <div className="mb-6"><Alert tone="success" title="Établissement supprimé, avec toutes ses données." /></div>}
+      {deleted === "societe" && <div className="mb-6"><Alert tone="success" title="Société supprimée, avec ses établissements et toutes leurs données." /></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={`${companies.length} société(s)`}>Sociétés et participations</CardTitle>
@@ -47,6 +50,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   {holdings.filter((h) => h.parentCompanyId === c.id).map((h) => (
                     <p key={h.id} className="mt-1 text-xs">↳ détient <span className="num">{h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",")} %</span> de {name.get(h.childCompanyId)}</p>
                   ))}
+                  {canDeleteCompany(c.id) && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
                 </li>
               ))}
             </ul>

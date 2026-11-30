@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [1.0.0] — 30/11/2026 — Suppression d'une société
+### Ajouté
+- **Supprimer une société** (Administration › Société › « Supprimer cette société… ») : réservé au propriétaire ayant accès à tous les établissements. La page liste tout ce qui sera effacé (établissements, participations, données par thème, accès retirés) avec les liens d'export, puis demande de retaper le nom exact.
+- L'effacement se fait en une seule transaction : établissements de la société et toutes leurs données (y compris connexions Pennylane et jetons, DUERP, affichages, liens contrôleur, lots DLC), participations, puis la société. Le journal d'audit est conservé.
+- Refus clair pour la dernière société de l'organisation, ou si un transfert de stock la relie à une autre société.
+### Technique
+- Le parcours de suppression d'un établissement est réutilisé pour un ensemble d'établissements. Migration 0080 (gardes de purge multi-établissements, y compris les versions publiées du DUERP). ADR-113, K-179, K-180.
+### Tests
+- `company-deletion` (intégration, avec des lignes des tables v0.91 à v0.96), suppression d'établissement inchangée.
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
