@@ -2876,6 +2876,40 @@ export const reputationSettings = pgTable("reputation_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Bouton « Réserver » par emplacement (Instagram, Google, site) : canal choisi et liens des pages du restaurant chez les plateformes.
+ * Le lien collé sur Instagram ou Google est toujours celui d'ALTAIR (/reserver/<jeton>/bouton/<emplacement>) ; changer de canal ne demande rien d'autre.
+ */
+export const bookingChannels = pgTable("booking_channels", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  instagramTarget: text("instagram_target").notNull().default("altair"),
+  googleTarget: text("google_target").notNull().default("altair"),
+  siteTarget: text("site_target").notNull().default("altair"),
+  theforkUrl: text("thefork_url"),
+  opentableUrl: text("opentable_url"),
+  zenchefUrl: text("zenchef_url"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("booking_channels_targets_ck", sql`${t.instagramTarget} IN ('altair', 'thefork', 'opentable', 'zenchef') AND ${t.googleTarget} IN ('altair', 'thefork', 'opentable', 'zenchef') AND ${t.siteTarget} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+  check("booking_channels_urls_ck", sql`(${t.theforkUrl} IS NULL OR ${t.theforkUrl} LIKE 'https://%') AND (${t.opentableUrl} IS NULL OR ${t.opentableUrl} LIKE 'https://%') AND (${t.zenchefUrl} IS NULL OR ${t.zenchefUrl} LIKE 'https://%')`),
+]);
+
+/** Clics sur le bouton « Réserver » par jour, emplacement et canal servi (aucune donnée personnelle). */
+export const bookingButtonClicks = pgTable("booking_button_clicks", {
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  placement: text("placement").notNull(),
+  target: text("target").notNull(),
+  clicks: integer("clicks").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
+  check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
+  check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+]);
+
 /** Réglages des réservations par établissement : rappel par e-mail la veille (désactivé par défaut). */
 export const reservationSettings = pgTable("reservation_settings", {
   establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),

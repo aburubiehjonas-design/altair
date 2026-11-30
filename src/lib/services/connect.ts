@@ -16,6 +16,7 @@ import { writeAudit } from "./audit";
 import { PENNYLANE_PROVIDER, disconnectPennylane, runPennylaneSync, syncPennylane } from "./pennylane";
 import { MAIL_PROVIDER, disconnectMail } from "./mail";
 import { AI_PROVIDER, removeAiKey } from "./assistant";
+import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "./google-account";
 
 export class ConnectError extends Error {}
 
@@ -25,9 +26,9 @@ const RUNS = schema.integrationSyncRuns;
 /** Connecteurs qu'ALTAIR sait réellement lire, établissement par établissement (synchronisation manuelle et automatique). */
 export const SYNCABLE_PROVIDERS = [PENNYLANE_PROVIDER] as const;
 /** Connecteurs dont un accès peut être enregistré dans ALTAIR (donc déconnecté). */
-export const DISCONNECTABLE_PROVIDERS = [PENNYLANE_PROVIDER, MAIL_PROVIDER, AI_PROVIDER] as const;
+export const DISCONNECTABLE_PROVIDERS = [PENNYLANE_PROVIDER, MAIL_PROVIDER, AI_PROVIDER, GOOGLE_ACCOUNT_PROVIDER] as const;
 /** Page où l'accès se saisit (jeton, mot de passe d'application, clé). */
-export const SETUP_HREF: Record<string, string> = { [PENNYLANE_PROVIDER]: "/banque/pennylane", [MAIL_PROVIDER]: "/equipe/emails", [AI_PROVIDER]: "/intelligence/reglages", meta: "/reseaux-sociaux/reglages" };
+export const SETUP_HREF: Record<string, string> = { [PENNYLANE_PROVIDER]: "/banque/pennylane", [MAIL_PROVIDER]: "/equipe/emails", [AI_PROVIDER]: "/intelligence/reglages", [GOOGLE_ACCOUNT_PROVIDER]: "/connect/comptes", meta: "/reseaux-sociaux/reglages" };
 const isSyncable = (p: string) => (SYNCABLE_PROVIDERS as readonly string[]).includes(p);
 const isPerEstablishment = isSyncable;
 
@@ -43,6 +44,8 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
     { from: "supplier.name / customer.name", to: "Tiers" },
   ],
   [MAIL_PROVIDER]: [{ from: "Adresse Gmail et nom d'expéditeur", to: "Expéditeur des e-mails d'ALTAIR", note: "Envoi seulement : aucune lecture de la boîte." }],
+  [GOOGLE_ACCOUNT_PROVIDER]: [{ from: "E-mail du compte Google", to: "Compte relié (affiché, jamais modifié)", note: "Connexion en un clic (OAuth 2.0) : aucun mot de passe saisi dans ALTAIR." },
+    { from: "Droit « business.manage »", to: "Fiche d'établissement Google", note: "Lecture des avis et de la fiche dès que Google aura accordé l'accès aux API." }],
   [AI_PROVIDER]: [{ from: "Clé API Anthropic", to: "Assistant ALTAIR", note: "Les chiffres viennent des moteurs d'ALTAIR, jamais de l'IA." }],
 };
 
@@ -202,6 +205,7 @@ export async function disconnectConnector(ctx: AccessContext, provider: string, 
   }
   if (provider === MAIL_PROVIDER) { await disconnectMail(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
   if (provider === AI_PROVIDER) { await removeAiKey(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
+  if (provider === GOOGLE_ACCOUNT_PROVIDER) { await disconnectGoogleAccount(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
   throw new ConnectError("Aucun accès enregistré pour ce service : rien à déconnecter.");
 }
 

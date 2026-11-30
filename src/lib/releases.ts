@@ -17,6 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.126.0",
+    date: "2026-11-30",
+    title: "Comptes à relier : la mise en route sans saisie",
+    highlights: [
+      { text: "Nouvel écran « Comptes à relier » : toutes les sources de vos chiffres au même endroit (entreprise, Pennylane, caisse, banque, Google, e-mail, Instagram et Facebook, plateformes de réservation), avec leur état réel et ce que chacune remplit toute seule.", href: "/connect/comptes" },
+      { text: "Tapez seulement votre SIRET : adresse, code APE, convention collective, raison sociale et dirigeant sont repris de l'annuaire public des entreprises. Ce que vous aviez déjà saisi n'est jamais remplacé." },
+      { text: "Connexion à Google en un clic (« Se connecter avec Google »), sans mot de passe à copier. Elle s'activera dès que l'application Google d'ALTAIR sera créée ; d'ici là, l'écran l'indique « en attente »." },
+      { text: "La liste « Bien démarrer » commence maintenant par « Relier vos comptes »." },
+    ],
+  },
+  {
+    version: "0.125.0",
+    date: "2026-11-30",
+    title: "Bouton « Réserver » au choix",
+    highlights: [
+      { text: "Collez une seule fois un lien ALTAIR derrière le bouton « Réserver » d'Instagram, de votre fiche Google et de votre site. Vous choisissez ensuite dans ALTAIR où il mène : votre page de réservation ALTAIR, TheFork, OpenTable ou Zenchef, et vous pouvez changer quand vous voulez.", href: "/reservations/horaires" },
+      { text: "Les réservations faites sur la page ALTAIR depuis Google ou Instagram arrivent toutes seules dans l'agenda avec leur origine. Vous voyez aussi le nombre de clics sur chaque bouton." },
+      { text: "Celles prises directement sur TheFork, OpenTable ou Zenchef restent chez eux pour l'instant : ALTAIR n'a pas encore d'accès partenaire vérifié." },
+    ],
+  },
+  {
     version: "0.124.0",
     date: "2026-11-30",
     title: "Instagram et Facebook : publications planifiées et automatiques",

@@ -1379,6 +1379,44 @@ await step("réservation en ligne : ouverture du lien, demande d'un client sur t
   await ctx.close();
 });
 
+await step("bouton « Réserver » : lien Instagram vers TheFork, lien Google vers la page ALTAIR, réservation marquée Google", async () => {
+  const { ctx, page } = await loginAs("demo.direction@altair.local");
+  await page.waitForURL(BASE + "/");
+  await page.goto(BASE + "/reservations/horaires");
+  const card = page.locator("[data-booking-button]");
+  await card.locator("#bb-url-thefork").fill("http://www.thefork.fr/restaurant/demo");
+  await card.locator("#bb-instagram").selectOption("thefork");
+  await card.getByRole("button", { name: "Enregistrer les boutons" }).click();
+  await card.getByText(/Lien TheFork refusé/).waitFor();
+  await card.locator("#bb-url-thefork").fill("https://www.thefork.fr/restaurant/demo-r1");
+  await card.getByRole("button", { name: "Enregistrer les boutons" }).click();
+  await card.getByText(/Boutons « Réserver » enregistrés/).waitFor();
+  await page.reload();
+  await page.locator('[data-placement="instagram"]').getByText("Mène vers : TheFork").waitFor();
+  const insta = await page.locator('[data-button-link="instagram"]').inputValue();
+  const google = await page.locator('[data-button-link="google"]').inputValue();
+  assert.match(insta, /\/reserver\/[\w-]+\/bouton\/instagram$/);
+  const r = await fetch(BASE + new URL(insta).pathname, { redirect: "manual" });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get("location"), "https://www.thefork.fr/restaurant/demo-r1");
+  await shot(page, "33c-bouton-reserver");
+  const m = await browser.newContext({ locale: "fr-FR" });
+  const mp = await m.newPage();
+  await mp.goto(BASE + new URL(google).pathname);
+  await mp.waitForURL(/\?via=google$/);
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + 4); const day = d.toISOString().slice(0, 10);
+  await mp.fill("#bk-day", day);
+  await mp.locator("[data-time]").first().click();
+  await mp.fill("#bk-name", "Google E2E");
+  await mp.fill("#bk-phone", "0601020305");
+  await mp.getByRole("button", { name: /^Demander une table/ }).click();
+  await mp.locator("[data-booking-done]").waitFor();
+  await m.close();
+  await page.reload();
+  await page.locator("[data-booking-sources]").getByText(/Google 1/).waitFor();
+  await ctx.close();
+});
+
 await step("service en direct sur téléphone : client sans réservation, changement de table, départ ; fiches clients", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();
@@ -1558,6 +1596,20 @@ await step("centre des connexions : santé, historique, synchronisation automati
   await row.getByRole("button", { name: "Déconnecter et effacer les données lues" }).click();
   await p.getByText(/Pennylane déconnecté\. Accès effacé, \d+ donnée\(s\) lue\(s\) effacée\(s\), \d+ ligne\(s\) d'historique effacée\(s\)/).waitFor();
   assert.equal(await p.locator('li[data-health="healthy"]').count(), 0);
+});
+
+await step("comptes à relier : état réel de chaque source, Google en attente sans application, secours actif pour la caisse", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/connect/comptes");
+  await p.locator("[data-accounts-progress]").waitFor();
+  assert.equal(await p.locator("[data-account]").count(), 8);
+  assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
+  assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
+  assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");
+  assert.equal(await p.locator('[data-account="reseaux"]').getAttribute("data-state"), "waiting");
+  await p.locator('[data-account="pennylane"] [data-account-action]').click();
+  await p.waitForURL(/\/(banque\/pennylane|connect\/pennylane)$/);
+  await shot(p, "35c-comptes-a-relier");
 });
 
 await step("devis sur téléphone : création en TTC, envoi, accord en ligne du client, acompte reçu", async () => {

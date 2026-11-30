@@ -9,6 +9,7 @@ import { publicGroupMenus } from "./set-menus";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isBookingPlacement, placementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
@@ -86,6 +87,11 @@ async function loadPublic(token: string, dbx: DB) {
   return { s: r.s, e: r.e, ctx };
 }
 
+/** Vrai si la page publique de ce jeton accepte des réservations (ouverte, compte auteur toujours habilité). */
+export async function isPublicBookingOpen(token: string, dbx: DB = defaultDb) {
+  return !!(await loadPublic(token, dbx));
+}
+
 export async function publicBookingPage(token: string, now = new Date(), dbx: DB = defaultDb) {
   const p = await loadPublic(token, dbx);
   if (!p) return null;
@@ -130,7 +136,7 @@ export const publicBookingSchema = z.object({
 export class PublicBookingError extends Error {}
 
 /** Enregistre la demande du client. Renvoie le statut retenu (« en_attente » ou « confirmee »). */
-export async function publicBook(token: string, input: z.input<typeof publicBookingSchema>, meta: Meta, now = new Date(), dbx: DB = defaultDb) {
+export async function publicBook(token: string, input: z.input<typeof publicBookingSchema>, meta: Meta, now = new Date(), dbx: DB = defaultDb, via: string | null = null) {
   const p = await loadPublic(token, dbx);
   if (!p) throw new PublicBookingError("La réservation en ligne n'est pas disponible. Appelez le restaurant.");
   const d = publicBookingSchema.parse(input);
@@ -142,7 +148,8 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   const status = p.s.onlineAutoConfirm ? "confirmee" as const : "en_attente" as const;
   const { reservation } = await createReservation(p.ctx, {
     establishmentId: p.e.id, day: d.day, time: d.time, covers: d.covers, name: d.name, firstName: d.firstName, phone: d.phone, email: d.email,
-    source: "site", status, request: d.request, internalNote: "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
+    source: isBookingPlacement(via) ? placementSource(via) : "site", status, request: d.request,
+    internalNote: isBookingPlacement(via) && via !== "site" ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})` : "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
   }, dbx);
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.

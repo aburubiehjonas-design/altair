@@ -422,3 +422,14 @@
 - [x] Solde sur les demandes d'absence et dans l'espace salarié
 - [ ] Faire valider les règles de calcul par l'expert-comptable (K-200)
 - [ ] Jours de fractionnement ; import des soldes depuis le logiciel de paie (K-201)
+
+## Terminé (v0.126, 30/11/2026, comptes à relier)
+- [x] Écran « Comptes à relier » avec états réels et modes de secours
+- [x] Fiche d'établissement remplie depuis le SIRET (annuaire public)
+- [x] Connexion Google en un clic (OAuth 2.0 + PKCE), déconnexion avec révocation
+- [ ] Porteur : créer l'application Google d'ALTAIR (Google Cloud, gratuit) et déclarer ses identifiants sur le serveur (K-210)
+
+## Terminé (v0.125, 30/11/2026, bouton « Réserver »)
+- [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
+- [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
+- [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)

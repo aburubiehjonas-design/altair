@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## [0.126.0] — 30/11/2026 — Comptes à relier : la mise en route sans saisie
+### Ajouté
+- **Comptes à relier** (`/connect/comptes`) : écran unique de mise en route, une ligne par source (entreprise par SIRET, Pennylane, caisse, banque, compte Google, Gmail d'envoi, Meta, TheFork / OpenTable / Zenchef). État réel : relié (test réussi), en échec, à relier, en attente de l'éditeur, ou secours actif (données déjà reçues par fichier ou lien en attendant l'accès). Pour chacune : comment la relier et ce qu'elle remplit toute seule. Progression « sources de données actives ».
+- **Fiche remplie depuis le SIRET** : API publique Recherche d'entreprises (gratuite, sans clé ; seul le SIRET est envoyé). Remplit les champs vides de l'établissement (adresse, code postal, commune, APE, IDCC hors 9999), le SIREN et la raison sociale d'une société sans SIREN, et le représentant légal s'il manque. Établissement fermé signalé. Rien de déjà saisi n'est remplacé.
+- **Connexion Google en un clic** (OAuth 2.0, code d'autorisation + PKCE S256, état vérifié dans un cookie chiffré de 10 min) : `/connect/oauth/google` puis retour sur `/connect/oauth/google/retour`. Connexion enregistrée seulement après lecture réelle de l'identité du compte ; jetons chiffrés ; droits openid, email, profile, business.manage. Déconnexion depuis le centre : jeton révoqué chez Google (au mieux) et accès effacé. Inactive (« en attente ») tant que `GOOGLE_OAUTH_CLIENT_ID` et `GOOGLE_OAUTH_CLIENT_SECRET` ne sont pas déclarés sur le serveur.
+- « Bien démarrer » : première étape « Relier vos comptes », bouton direct vers l'écran.
+- Registre : `google_account` et `sirene_public` (documentés, non vérifiés depuis la production).
+### Technique
+- `src/lib/structure/company-directory.ts`, `src/lib/services/company-autofill.ts`, `src/lib/services/google-account.ts`, `src/lib/services/accounts-setup.ts`. Aucune migration (connexion Google dans `integration_connections`). ADR-136, K-210 et K-211.
+### Tests
+- Unitaires `company-directory` (lecture de l'annuaire, PKCE RFC 7636, configuration) ; intégration `accounts-setup` (états, SIRET sans écrasement, droits, cloisonnement, flux Google complet avec état, expiration, refus, échange raté, déconnexion).
+## [0.125.0] — 30/11/2026 — Bouton « Réserver » au choix
+### Ajouté
+- **Bouton « Réserver » par emplacement** (Réservations › Horaires et capacité) : un lien ALTAIR fixe pour Instagram, un pour la fiche Google et un pour le site (`/reserver/<jeton>/bouton/<emplacement>`), à coller une seule fois. Chacun mène au canal choisi dans ALTAIR : page de réservation ALTAIR, TheFork, OpenTable ou Zenchef. Changer de canal ne demande aucune retouche sur Instagram ou Google.
+- **Liens des pages du restaurant** chez TheFork, OpenTable et Zenchef (https et domaine de la plateforme vérifiés). Repli automatique si le canal choisi n'est plus disponible : page ALTAIR si elle est ouverte, sinon la première plateforme renseignée.
+- **Réservations marquées par origine** : une réservation prise sur la page ALTAIR depuis le bouton Google arrive dans l'agenda avec l'origine « Google », depuis Instagram avec « Réseaux sociaux ». Clics par emplacement et réservations par origine sur 30 jours.
+- Registre : « Réserver avec Google » ajouté (programme partenaire, non vérifié) ; TheFork, OpenTable et Zenchef ont pour mode de secours le bouton « Réserver ». Leurs réservations restent chez eux tant qu'aucun accès partenaire n'est vérifié.
+### Technique
+- Migration 0093 : `booking_channels` (canal par emplacement, liens), `booking_button_clicks` (compteurs journaliers, aucune donnée personnelle). Origine de réservation `google`. ADR-135, K-209.
+### Tests
+- `booking-channels` (unitaire : domaines, repli, origine ; intégration : droits, cloisonnement, redirection, clics, repli page fermée, origine des réservations). Parcours e2e « bouton Réserver ».
 ## [0.124.0] — 30/11/2026 — Réseaux sociaux : publication planifiée et automatique
 ### Ajouté
 - **Réseaux sociaux** (`/reseaux-sociaux`, §25, module passé de « non développé » à « en attente d'accès API ») : calendrier de la semaine des publications Instagram et Facebook, à partir des visuels du Studio. Programmer un visuel (réseaux, date et heure de Paris, légende reprise du Studio avec les hashtags de l'établissement), modifier, valider, annuler, nouvel essai après un échec. Bouton « Programmer la publication » sur chaque visuel du Studio.
