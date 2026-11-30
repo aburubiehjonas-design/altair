@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.95.0",
+    version: "0.96.0",
     date: "2026-11-30",
     title: "Prévisions et simulateur",
     highlights: [
       { text: "Nouvelle page Prévisions : le chiffre d'affaires attendu jour par jour, calculé sur le même jour de la semaine l'an dernier et relevé par les couverts déjà réservés, avec une fourchette basse et haute.", href: "/finance/previsions" },
       { text: "Le seuil de rentabilité du mois : le chiffre d'affaires à faire pour couvrir vos charges, et le jour où vous l'avez atteint (point mort)." },
       { text: "Un simulateur « et si » : changez vos prix, vos couverts, votre food cost, la masse salariale ou une charge, et voyez l'effet sur le résultat. Rien n'est enregistré, et ce n'est jamais un résultat comptable." },
+    ],
+  },
+  {
+    version: "0.95.0",
+    date: "2026-11-30",
+    title: "Lien temporaire pour le contrôleur",
+    highlights: [
+      { text: "Depuis le mode S.O.S. contrôle, créez un lien en lecture seule à donner au contrôleur : il voit les pièces de son organisme et télécharge le dossier, sans compte ALTAIR.", href: "/conformite/sos" },
+      { text: "Le lien dure 1 heure, 4 heures, 24 heures ou 3 jours, et vous pouvez le révoquer à tout moment. Chaque consultation est comptée et inscrite au journal." },
+      { text: "Le contrôleur ne voit pas votre suivi interne (pièces manquantes, référentiel à valider) et le registre du personnel lui est transmis sans données sensibles." },
     ],
   },
   {
