@@ -1234,6 +1234,40 @@ export const leaveAdjustments = pgTable("leave_adjustments", {
   check("leave_adjustments_amount_ck", sql`${t.amount} <> 0 AND abs(${t.amount}) <= 500`),
 ]);
 
+/**
+ * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
+ * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
+ * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
+ * ou refusee (par le collègue ou le responsable), annulee (par le demandeur), expiree (shift passé ou modifié entre-temps).
+ */
+export const shiftSwaps = pgTable("shift_swaps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  shiftId: uuid("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+  fromEmployeeId: uuid("from_employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  toEmployeeId: uuid("to_employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** Shift du collègue pris en retour (échange) ; null = cession simple. */
+  counterShiftId: uuid("counter_shift_id").references(() => shifts.id, { onDelete: "set null" }),
+  /** Horaires figés à la demande : si le shift change entre-temps, la demande expire au lieu d'échanger autre chose. */
+  shiftSnapshot: text("shift_snapshot").notNull(),
+  counterSnapshot: text("counter_snapshot"),
+  message: text("message"),
+  status: text("status").notNull().default("attente_collegue"),
+  colleagueAnsweredAt: timestamp("colleague_answered_at", { withTimezone: true }),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shift_swaps_est_status_idx").on(t.establishmentId, t.status),
+  index("shift_swaps_from_idx").on(t.fromEmployeeId),
+  index("shift_swaps_to_idx").on(t.toEmployeeId),
+  check("shift_swaps_status_ck", sql`${t.status} IN ('attente_collegue', 'attente_responsable', 'acceptee', 'refusee', 'annulee', 'expiree')`),
+  check("shift_swaps_people_ck", sql`${t.fromEmployeeId} <> ${t.toEmployeeId}`),
+]);
+
 /** Conversation de la messagerie d'équipe : à deux, ou groupe avec un titre. */
 export const conversations = pgTable("conversations", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2431,12 +2465,15 @@ export const clockEvents = pgTable("clock_events", {
   reviewedBy: uuid("reviewed_by").references(() => users.id),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   cancelReason: text("cancel_reason"),
+  /** Pointage par téléphone avec zone (v0.101) : distance à l'établissement et précision annoncée, en mètres. Jamais la position elle-même. */
+  geoDistanceM: integer("geo_distance_m"),
+  geoAccuracyM: integer("geo_accuracy_m"),
   createdAt: createdAt(),
 }, (t) => [
   index("clock_events_est_day_idx").on(t.establishmentId, t.day),
   index("clock_events_emp_day_idx").on(t.employeeId, t.day, t.at),
   check("clock_events_kind_ck", sql`${t.kind} IN ('in', 'break_start', 'break_end', 'out')`),
-  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne', 'qr')`),
+  check("clock_events_source_ck", sql`${t.source} IN ('borne', 'manuel', 'hors_ligne', 'qr', 'telephone')`),
   check("clock_events_status_ck", sql`${t.status} IN ('ok', 'a_valider', 'annule')`),
 ]);
 /* ──────────────── Boîte à idées (v0.34.0) ──────────────── */
@@ -2902,6 +2939,16 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull().default(false),
   secret: text("secret").notNull(),
+  /** Pointage depuis le téléphone du salarié, sans passer par la borne (v0.101). */
+  phoneEnabled: boolean("phone_enabled").notNull().default(false),
+  /** Zone de pointage facultative : centre (degrés décimaux) et rayon en mètres. Sans centre, pas de contrôle de position. */
+  geoLat: numeric("geo_lat", { precision: 9, scale: 6 }),
+  geoLng: numeric("geo_lng", { precision: 9, scale: 6 }),
+  geoRadiusM: integer("geo_radius_m"),
+  /** Report automatique des heures pointées dans le planning chaque matin, avec les droits de `autoApplyBy`. */
+  autoApply: boolean("auto_apply").notNull().default(false),
+  autoApplyBy: uuid("auto_apply_by").references(() => users.id, { onDelete: "set null" }),
+  autoAppliedDay: date("auto_applied_day"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

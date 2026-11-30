@@ -16,6 +16,8 @@ import { hashPassword, verifyPassword } from "./auth";
 import { writeAudit } from "./audit";
 import { validateShift } from "./planning";
 import { requireEstablishment } from "./scope";
+import { loadAccessContext } from "./access";
+import { GEOFENCE_DEFAULT_RADIUS_M, GEOFENCE_MAX_RADIUS_M, GEOFENCE_MIN_RADIUS_M, checkGeofence, validLatLng, type GeoZone } from "@/lib/team/geofence";
 
 export class ClockError extends Error {}
 
@@ -110,7 +112,10 @@ export async function kioskRoster(ctx: AccessContext, establishmentId: string, n
 }
 
 const punchSchema = z.object({ establishmentId: z.string().uuid("Établissement invalide"), employeeId: z.string().uuid("Salarié invalide"), kind: kindSchema, pin: z.string() });
-async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: "borne" | "qr" = "borne") {
+type PunchSource = "borne" | "qr" | "telephone";
+const PUNCH_AUDIT: Record<PunchSource, string> = { borne: "clock.punch", qr: "clock.punch_qr", telephone: "clock.punch_phone" };
+async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: PunchSource = "borne",
+  geo: { distanceM: number; accuracyM: number } | null = null) {
   const day = serviceDay(now);
   const mine = await dayEvents(ctx, establishmentId, [day], dbx, e.id);
   const last = (mine[mine.length - 1]?.kind ?? null) as ClockKind | null;
@@ -120,8 +125,9 @@ async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelec
     if (resetPin) await tx.update(schema.clockPins).set({ failedAttempts: 0 }).where(eq(schema.clockPins.employeeId, e.id));
     const [row] = await tx.insert(schema.clockEvents).values({
       organizationId: ctx.organizationId, establishmentId, employeeId: e.id, kind, at: now, day, source, status: "ok", createdBy: ctx.userId,
+      geoDistanceM: geo?.distanceM ?? null, geoAccuracyM: geo?.accuracyM ?? null,
     }).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: source === "qr" ? "clock.punch_qr" : "clock.punch", entityType: "clock_event", entityId: row!.id, after: { employeeId: e.id, kind, at: now.toISOString() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: PUNCH_AUDIT[source], entityType: "clock_event", entityId: row!.id, after: { employeeId: e.id, kind, at: now.toISOString(), ...(geo ? { distanceM: geo.distanceM } : {}) } });
     return { id: row!.id, firstName: e.firstName, kind, time: parisHHMM(now) };
   });
 }
@@ -431,4 +437,164 @@ export async function applyToPlanning(ctx: AccessContext, establishmentId: strin
   }
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.apply_planning", entityType: "establishment", entityId: establishmentId, after: { day, applied, skipped } });
   return { applied, skipped };
+}
+
+/* ───────────── Pointage depuis le téléphone (v0.101) ───────────── */
+
+const PHONE_SETTINGS_DEFAULT = { phoneEnabled: false, zone: null as GeoZone | null, autoApply: false, autoApplyBy: null as string | null, autoAppliedDay: null as string | null };
+
+function phoneSettingsOf(r: typeof schema.clockQrSettings.$inferSelect | null) {
+  if (!r) return { ...PHONE_SETTINGS_DEFAULT };
+  const zone = r.geoLat !== null && r.geoLng !== null && r.geoRadiusM !== null ? { lat: Number(r.geoLat), lng: Number(r.geoLng), radiusM: r.geoRadiusM } : null;
+  return { phoneEnabled: r.phoneEnabled, zone, autoApply: r.autoApply, autoApplyBy: r.autoApplyBy, autoAppliedDay: r.autoAppliedDay };
+}
+
+/** Réglages du pointage par téléphone et du report automatique d'un établissement. */
+export async function getPhoneSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const r = await qrSettings(ctx.organizationId, establishmentId, dbx);
+  const out = phoneSettingsOf(r);
+  let autoApplyByName: string | null = null;
+  if (out.autoApplyBy) {
+    const [u] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, out.autoApplyBy));
+    autoApplyByName = u?.name ?? null;
+  }
+  return { ...out, autoApplyByName };
+}
+
+export const phoneSettingsSchema = z.object({
+  phoneEnabled: z.boolean(),
+  /** Zone facultative : les trois valeurs ensemble, ou aucune. */
+  lat: z.number().nullable(), lng: z.number().nullable(),
+  radiusM: z.number().int(`Rayon en mètres entiers`).min(GEOFENCE_MIN_RADIUS_M, `Rayon de ${GEOFENCE_MIN_RADIUS_M} m au moins`).max(GEOFENCE_MAX_RADIUS_M, `Rayon de ${GEOFENCE_MAX_RADIUS_M} m au plus`).nullable(),
+  autoApply: z.boolean(),
+}).superRefine((v, c) => {
+  const set = [v.lat, v.lng].filter((x) => x !== null).length;
+  if (set === 1) c.addIssue({ code: "custom", path: ["lat"], message: "Indiquez la latitude et la longitude, ou aucune des deux." });
+  if (set === 2 && !validLatLng({ lat: v.lat!, lng: v.lng! })) c.addIssue({ code: "custom", path: ["lat"], message: "Coordonnées invalides." });
+});
+
+/**
+ * Active ou coupe le pointage par téléphone, pose ou retire la zone, et le report automatique des heures.
+ * Le report automatique agit ensuite avec les droits de la personne qui l'active (elle doit pouvoir gérer le planning).
+ */
+export async function setPhoneSettings(ctx: AccessContext, establishmentId: string, input: z.input<typeof phoneSettingsSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const v = phoneSettingsSchema.parse(input);
+  if (v.autoApply && !hasPermission(ctx.role, "team.manage")) throw new ClockError("Le report automatique demande le droit de gérer le planning.");
+  const hasZone = v.lat !== null && v.lng !== null;
+  const before = await qrSettings(ctx.organizationId, establishmentId, dbx);
+  const t = schema.clockQrSettings;
+  const values = {
+    phoneEnabled: v.phoneEnabled,
+    geoLat: hasZone ? v.lat!.toFixed(6) : null, geoLng: hasZone ? v.lng!.toFixed(6) : null, geoRadiusM: hasZone ? (v.radiusM ?? GEOFENCE_DEFAULT_RADIUS_M) : null,
+    autoApply: v.autoApply,
+    // La personne qui (ré)active le report en devient le garant ; le couper efface ce lien.
+    autoApplyBy: v.autoApply ? (before?.autoApply && before.autoApplyBy ? before.autoApplyBy : ctx.userId) : null,
+    updatedBy: ctx.userId, updatedAt: new Date(),
+  };
+  await dbx.transaction(async (tx) => {
+    await tx.insert(t).values({ establishmentId, organizationId: ctx.organizationId, enabled: before?.enabled ?? false, secret: randomBytes(32).toString("base64url"), ...values })
+      .onConflictDoUpdate({ target: t.establishmentId, set: values, where: eq(t.organizationId, ctx.organizationId) });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.phone_settings", entityType: "establishment", entityId: establishmentId,
+      before: before ? phoneSettingsOf(before) : null, after: { phoneEnabled: values.phoneEnabled, zone: hasZone ? { radiusM: values.geoRadiusM } : null, autoApply: values.autoApply } });
+  });
+}
+
+/** Fiches salarié du compte connecté et ce qu'il peut pointer depuis son téléphone, établissement par établissement. */
+export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const mine = await dbx.select({ e: schema.employees, est: schema.establishments.name, st: schema.clockQrSettings }).from(schema.employees)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
+    .leftJoin(schema.clockQrSettings, eq(schema.clockQrSettings.establishmentId, schema.employees.establishmentId))
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId), isNull(schema.employees.archivedAt)))
+    .orderBy(asc(schema.establishments.name));
+  const day = serviceDay(now);
+  const out = [];
+  for (const { e, est, st } of mine) {
+    const settings = phoneSettingsOf(st);
+    const ev = await dayEvents({ ...ctx, establishmentIds: [e.establishmentId] }, e.establishmentId, [day], dbx, e.id);
+    const counted = ev.filter((x) => x.status === "ok");
+    const last = (counted[counted.length - 1]?.kind ?? null) as ClockKind | null;
+    out.push({
+      employeeId: e.id, firstName: e.firstName, establishmentId: e.establishmentId, establishmentName: est,
+      phoneEnabled: settings.phoneEnabled, zone: settings.zone ? { radiusM: settings.zone.radiusM } : null, qrEnabled: st?.enabled ?? false,
+      state: stateAfter(last), next: allowedNext(last), since: counted.length ? parisHHMM(counted[counted.length - 1]!.at) : null,
+      today: counted.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
+    });
+  }
+  return out;
+}
+
+const phonePunchSchema = z.object({
+  establishmentId: z.string().uuid("Établissement invalide"), kind: kindSchema,
+  position: z.object({ lat: z.number(), lng: z.number(), accuracy: z.number() }).nullable(),
+});
+
+/**
+ * Pointage depuis le téléphone du salarié, connecté à son espace : heure du serveur. Si l'établissement a posé une zone,
+ * la position du téléphone doit s'y trouver (seules la distance et la précision sont gardées).
+ */
+export async function punchPhone(ctx: AccessContext, input: z.input<typeof phonePunchSchema>, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const v = phonePunchSchema.parse(input);
+  const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId),
+    eq(schema.employees.establishmentId, v.establishmentId), isNull(schema.employees.archivedAt)));
+  if (!e) throw new ClockError("Votre compte n'est relié à aucune fiche salarié de cet établissement : voyez votre responsable.");
+  const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
+  if (!settings.phoneEnabled) throw new ClockError("Le pointage par téléphone n'est pas activé dans cet établissement : pointez sur la borne.");
+  let geo: { distanceM: number; accuracyM: number } | null = null;
+  if (settings.zone) {
+    const verdict = checkGeofence(settings.zone, v.position);
+    if (!verdict.ok) {
+      // Le refus est tracé (sans la position) : le responsable voit les tentatives hors zone.
+      await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.phone_refused", entityType: "employee", entityId: e.id,
+        after: { kind: v.kind, reason: verdict.reason, distanceM: verdict.distanceM, accuracyM: verdict.accuracyM } });
+      throw new ClockError(verdict.message);
+    }
+    geo = { distanceM: verdict.distanceM, accuracyM: verdict.accuracyM };
+  }
+  // Le compte du salarié n'a pas forcément accès à l'établissement en gestion : la vérification porte sur sa fiche.
+  return record({ ...ctx, establishmentIds: [v.establishmentId] }, e, v.establishmentId, v.kind, now, dbx, false, "telephone", geo);
+}
+
+/* ───────────── Report automatique des heures pointées dans le planning ───────────── */
+
+/** Heure de Paris à partir de laquelle la journée de service de la veille est reportée (fermetures tardives terminées). */
+export const AUTO_APPLY_HOUR = 6;
+
+/**
+ * Chaque matin, reporte dans le planning les heures pointées de la veille (journées complètes seulement, mêmes règles
+ * que le bouton « Reporter »), pour les établissements qui l'ont activé. Agit avec les droits de la personne qui a activé
+ * le report ; si elle ne les a plus, rien n'est reporté et l'audit le dit. Une seule passe par jour et par établissement.
+ */
+export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaultDb) {
+  if (Number(parisHHMM(now).slice(0, 2)) < AUTO_APPLY_HOUR) return { establishments: 0, applied: 0 };
+  const today = serviceDay(now);
+  const t = new Date(`${today}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - 1);
+  const day = t.toISOString().slice(0, 10);
+  const rows = await dbx.select().from(schema.clockQrSettings)
+    .where(and(eq(schema.clockQrSettings.autoApply, true), or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`)));
+  let establishments = 0, applied = 0;
+  for (const r of rows) {
+    // La journée est marquée faite d'abord : une erreur ne relance pas le report toutes les 15 minutes.
+    const [claimed] = await dbx.update(schema.clockQrSettings).set({ autoAppliedDay: day })
+      .where(and(eq(schema.clockQrSettings.establishmentId, r.establishmentId), or(isNull(schema.clockQrSettings.autoAppliedDay), sql`${schema.clockQrSettings.autoAppliedDay} < ${day}`)))
+      .returning({ id: schema.clockQrSettings.establishmentId });
+    if (!claimed) continue;
+    const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
+    if (!actor || !hasPermission(actor.role, "clock.manage") || !hasPermission(actor.role, "team.manage") || (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))) {
+      await writeAudit(dbx, { organizationId: r.organizationId, userId: null, action: "clock.auto_apply_skipped", entityType: "establishment", entityId: r.establishmentId, after: { day, reason: "droits de la personne qui a activé le report" } });
+      continue;
+    }
+    try {
+      const res = await applyToPlanning(actor, r.establishmentId, day, now, dbx);
+      establishments++; applied += res.applied;
+    } catch (e) {
+      console.error("[pointeuse:report-auto]", e);
+    }
+  }
+  return { establishments, applied };
 }

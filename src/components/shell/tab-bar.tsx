@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, Boxes, CalendarDays, ClipboardList, LayoutDashboard, ListChecks, Menu, MessageSquare, Thermometer, Timer, Truck, UserRound, Users, Wrench } from "lucide-react";
+import { ArrowLeftRight, ShieldCheck, Boxes, CalendarDays, ClipboardList, LayoutDashboard, ListChecks, Menu, MessageSquare, Thermometer, Timer, Truck, UserRound, Users, Wrench } from "lucide-react";
 
 /** Barre d'onglets en bas de l'écran sur téléphone : les écrans du quotidien à portée de pouce. */
 const TABS = [
@@ -12,12 +12,12 @@ const TABS = [
   { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
 ];
 
-/** Compte « Employé » : les écrans de l'espace salarié. */
+/** Compte « Employé » : l'application salarié (planning, pointage, échanges, messages, profil) ; l'HACCP et l'équipe sont dans le menu. */
 const STAFF_TABS = [
   { href: "/moi", label: "Planning", icon: CalendarDays, match: (p: string) => p === "/moi" },
-  { href: "/moi/equipe", label: "Équipe", icon: Users, match: (p: string) => p.startsWith("/moi/equipe") },
+  { href: "/moi/pointer", label: "Pointer", icon: Timer, match: (p: string) => p.startsWith("/moi/pointer") },
+  { href: "/moi/echanges", label: "Échanges", icon: ArrowLeftRight, match: (p: string) => p.startsWith("/moi/echanges") },
   { href: "/messages", label: "Messages", icon: MessageSquare, match: (p: string) => p.startsWith("/messages") },
-  { href: "/haccp", label: "HACCP", icon: ShieldCheck, match: (p: string) => p.startsWith("/haccp") },
   { href: "/moi/profil", label: "Profil", icon: UserRound, match: (p: string) => p.startsWith("/moi/profil") || p.startsWith("/profil") },
 ];
 
