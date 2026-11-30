@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.101.0] — 30/11/2026 — Application salarié : pointage par téléphone, zone GPS, échanges de shift
+## [0.102.0] — 30/11/2026 — Application salarié : pointage par téléphone, zone GPS, échanges de shift
 ### Ajouté
 - **Pointage depuis le téléphone** (`/moi/pointer`) : le salarié connecté à son espace pointe arrivée, pauses et départ sans passer par la borne, heure du serveur, source « Téléphone ». Activation par établissement dans `/pointeuse/telephone` (clock.manage). La page garde le parcours QR (`?b=…&t=…`).
 - **Zone de pointage facultative** (géorepérage) : centre (bouton « Utiliser la position de cet appareil » ou saisie) et rayon de 30 m à 2 km (150 m par défaut). Hors zone, sans position ou avec une précision au-delà de 500 m : pointage refusé avec la distance, tentative tracée (`clock.phone_refused`). Seules la distance et la précision sont gardées avec le pointage, jamais la position ; le responsable voit « Téléphone · à N m » dans la pointeuse.
@@ -13,10 +13,22 @@
 - `Permissions-Policy` : `geolocation=(self)` (au lieu de `()`), nécessaire au contrôle de zone ; aucun site tiers.
 - Pointage par téléphone : fiche du compte connecté seulement (self.view), dans son établissement. Échanges : le salarié n'agit que sur ses shifts et ses demandes ; validation team.manage avec filtrage organisation et établissement ; tout est audité.
 ### Technique
-- Migration 0079 (`shift_swaps` ; `clock_qr_settings` : `phone_enabled`, `geo_lat`, `geo_lng`, `geo_radius_m`, `auto_apply`, `auto_apply_by`, `auto_applied_day` ; `clock_events` : source `telephone`, `geo_distance_m`, `geo_accuracy_m`). `src/lib/team/geofence.ts`, `src/lib/team/swaps.ts`, `src/lib/services/shift-swaps.ts`. ADR-112, K-176, K-177.
+- Migration 0080 (`shift_swaps` ; `clock_qr_settings` : `phone_enabled`, `geo_lat`, `geo_lng`, `geo_radius_m`, `auto_apply`, `auto_apply_by`, `auto_applied_day` ; `clock_events` : source `telephone`, `geo_distance_m`, `geo_accuracy_m`). `src/lib/team/geofence.ts`, `src/lib/team/swaps.ts`, `src/lib/services/shift-swaps.ts`. ADR-113, K-179, K-180.
 ### Tests
 - Unitaires `geofence.test.ts` (distance, zone, précision, saisie, chevauchements) ; intégration `staff-app.test.ts` (pointage téléphone avec et sans zone, droits, report automatique et droits perdus, échanges : publication, compte du collègue, acceptation, validation, chevauchement, shift modifié et expiration, annulation) ; scénario e2e sur iPhone (onglets, refus hors zone, pointage sur place, distance vue du responsable).
 
+## [0.101.0] — 30/11/2026 — Centre des connexions
+### Ajouté
+- **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
+- **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
+- **Synchronisation manuelle** depuis la fiche et **synchronisation automatique** réglable (1 h à 1 semaine) par le planificateur interne, avec **reprise automatique** après une erreur (15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle) puis suspension après 6 échecs consécutifs ; une lecture manuelle réussie ou une réactivation relance.
+- **Déconnexion avec effacement complet** depuis le centre : accès, données lues et historique des synchronisations de l'établissement effacés dans une seule transaction ; rien n'est supprimé chez l'éditeur. Gmail et la clé d'IA se déconnectent aussi depuis leur fiche.
+- **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
+- Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
+### Technique
+- Migration 0079 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-112, K-176 à K-178.
+### Tests
+- `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
