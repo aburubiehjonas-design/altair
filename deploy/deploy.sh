@@ -43,8 +43,42 @@ fi
 docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
 $COMPOSE up -d --wait db
 ./backup.sh pre-deploy
-set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
 $COMPOSE --profile tools run --rm migrate
+
+# Contrôle d'affichage AVANT mise en service : la nouvelle image tourne à côté de l'ancienne (conteneur candidat,
+# aucun port publié, planificateur coupé) et ouvre la page d'accueil connectée de chaque société avec ses vraies données.
+# En cas d'échec, l'ancienne version reste en ligne sans coupure et les journaux du candidat sont imprimés CHIFFRÉS
+# (dépôt public) avec diag-public.pem ; la clé privée n'est pas sur le serveur.
+CANDIDATE="altair-candidate-$$"
+$COMPOSE run -d --no-deps --name "$CANDIDATE" -e ALTAIR_SCHEDULER=off app >/dev/null
+cleanup_candidate() { docker rm -f "$CANDIDATE" >/dev/null 2>&1 || true; }
+ready=0
+for i in $(seq 1 45); do
+  if docker exec "$CANDIDATE" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then ready=1; break; fi
+  sleep 2
+done
+check=1
+if [ "$ready" = 1 ]; then
+  set +e; docker exec -i -e RENDER_CHECK_PAGES="${RENDER_CHECK_PAGES:-/}" "$CANDIDATE" node - < render-check.js; check=$?; set -e
+else
+  echo "Contrôle d'affichage : la nouvelle version ne démarre pas" >&2
+fi
+if [ "$check" != 0 ]; then
+  if [ -f diag-public.pem ]; then
+    D=$(mktemp -d); docker logs --tail 600 "$CANDIDATE" > "$D/log" 2>&1 || true
+    openssl rand -hex 32 > "$D/k"
+    openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:"$D/k" -in "$D/log" -out "$D/log.enc"
+    openssl pkeyutl -encrypt -pubin -inkey diag-public.pem -pkeyopt rsa_padding_mode:oaep -in "$D/k" -out "$D/k.enc"
+    echo "--- DIAGNOSTIC CHIFFRÉ ---"; base64 -w0 "$D/k.enc"; echo; base64 -w0 "$D/log.enc"; echo; echo "--- FIN ---"
+    rm -rf "$D"
+  fi
+  cleanup_candidate
+  echo "Contrôle d'affichage en échec : la version en ligne reste $PREVIOUS_IMAGE" >&2
+  exit 1
+fi
+cleanup_candidate
+# .env ne désigne la nouvelle image qu'une fois le contrôle passé (les variables exportées suffisent jusque-là).
+set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
 $COMPOSE up -d $SERVICES
 
 for i in $(seq 1 30); do
