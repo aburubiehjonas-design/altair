@@ -94,7 +94,7 @@ export async function globalSearch(ctx: AccessContext, rawQuery: string, today: 
   }
 
   if (can("sales.view")) {
-    // Tickets de caisse importés (v0.93) : par numéro de ticket exact ou partiel, les plus récents d'abord, un résultat par ticket.
+    // Tickets de caisse importés (v0.96) : par numéro de ticket exact ou partiel, les plus récents d'abord, un résultat par ticket.
     const e = schema.salesEntries;
     tasks.push(dbx.select({ est: e.establishmentId, day: e.businessDate, ref: e.ticketRef, ttc: sql<string>`sum(${e.amountTtc})::text`, lines: sql<number>`count(*)::int` }).from(e)
       .where(and(eq(e.organizationId, org), estIn(e.establishmentId), ilike(e.ticketRef, like)))

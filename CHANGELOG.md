@@ -1,15 +1,52 @@
 # Journal des modifications
 
-## [0.93.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
+## [0.96.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
 ### Ajouté
 - **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
 - **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
 - **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
 - Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
 ### Technique
-- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0074 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-103, K-160 à K-163.
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0077 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-106, K-165 à K-168.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
+### Ajouté
+- **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.
+- **Page publique `/controle`** (sans compte, non indexée) : établissement, organisme, échéance du lien, pièces transmises, téléchargement du dossier ZIP (même contenu que le mode S.O.S.).
+### Sécurité
+- Jeton de 32 octets aléatoires, **seule son empreinte SHA-256 est conservée** ; il voyage dans le fragment de l'adresse (`#jeton=`) et le ZIP se demande en POST (jamais dans une URL ni un journal serveur). Réponse identique pour un lien faux, expiré ou révoqué ; limitation par adresse IP des jetons invalides.
+- Droits de l'auteur relus à chaque consultation : auteur retiré de l'organisation, de l'établissement ou privé des droits Conformité/Documents = lien inopérant. 10 liens actifs au plus par établissement.
+- Sommaire transmis **sans suivi interne** (manques, référentiel à valider) ; registre du personnel sans données sensibles. Création, révocation et chaque consultation auditées (`compliance.share_*`), téléchargements des documents confidentiels inscrits au journal.
+### Technique
+- Migration 0076 (`inspection_shares`). ADR-105, K-164 ; K-158 mis à jour.
+### Tests
+- `compliance-share.test.ts`, scénario e2e « lien contrôleur » (téléphone sans compte, ZIP, révocation).
+
+## [0.94.0] — 30/11/2026 — Affichages à imprimer
+### Ajouté
+- **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).
+- **Champs personnalisables**, préremplis seulement depuis les données saisies (nom de l'établissement, IDCC, service de santé au travail, licence du profil réglementaire) ; un champ vide s'imprime « À compléter ». Aucun texte de loi ni modèle officiel reproduit : l'affiche le signale et laisse le texte validé à coller.
+- **PDF A4 ou A3**, une affiche ou toutes (« Télécharger tous mes affichages », ou par public), avec date de mise à jour, emplacement, photo de l'installation (JPEG, PNG, WebP vérifiés, 5 Mo) et validation par le responsable (photo et champs exigés ; toute modification la retire).
+### Sécurité
+- `compliance.view` pour lire et imprimer, `compliance.manage` pour écrire ; écritures auditées ; contrainte en base sur la photo et la validation.
+### Technique
+- Migration 0075 (`posting_records`). ADR-104, K-162 et K-163.
+### Tests
+- `compliance-postings.test.ts`, `postings-rules.test.ts`, scénario e2e affichages.
+
+## [0.93.0] — 30/11/2026 — Document unique (DUERP)
+### Ajouté
+- **DUERP** (`/conformite/duerp`, §15.4) par établissement : unités de travail, risques (famille de danger, situation, mesures existantes), cotation saisie gravité × probabilité de 1 à 4 (priorité faible / moyenne / élevée, méthode proposée par ALTAIR), actions de prévention (responsable, échéance, état).
+- **Modèle restaurant** : 6 unités et 24 dangers génériques proposés, sans cotation ni mesure présumée, marqués « proposé par le modèle ». Aucune périodicité légale, aucun seuil, aucune sanction.
+- **Versions publiées** : instantané figé et numéroté avec motif, PDF (mention « modèle à valider par un professionnel », signatures de l'employeur et du professionnel consulté), historique.
+- Le dossier S.O.S. de l'**inspection du travail** emporte la dernière version publiée.
+### Sécurité
+- `compliance.view` pour lire, `compliance.manage` pour écrire ; chaque écriture auditée ; versions en ajout seul en base (trigger), effacées seulement avec leur établissement.
+### Technique
+- Migration 0074 (`duerp_units`, `duerp_risks`, `duerp_versions`). ADR-103, K-160 et K-161.
+### Tests
+- `compliance-duerp.test.ts`, `duerp-rules.test.ts`, scénario e2e DUERP.
 
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
