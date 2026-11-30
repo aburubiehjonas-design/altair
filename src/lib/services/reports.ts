@@ -24,6 +24,7 @@ import { treasury } from "./bank";
 import { dueDocuments } from "./business-docs";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
 import { listEstablishments } from "./structure";
+import { groupSummary } from "./group-dashboard";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
@@ -202,7 +203,15 @@ export const CLOSING_REPORT_NAME = "Rapport de fermeture";
 export const REPORT_KINDS = [
   { code: "gestion", label: "Rapport de gestion" },
   { code: "fermeture", label: "Rapport de fermeture (un établissement, la veille, jours cochés)" },
+  { code: "groupe", label: "Résumé du groupe (tous les établissements, jour et heure choisis)" },
 ] as const;
+export const GROUP_SUMMARY_NAME = "Résumé du groupe";
+/**
+ * Résumé du groupe (v0.119) : programmable par la direction (droit « reports.manage ») et par les gérants, à la demande du
+ * porteur (30/11/2026). Établi avec les droits de la personne qui l'a programmé.
+ */
+export const canScheduleGroupSummary = (ctx: AccessContext) => hasPermission(ctx, "reports.manage") || (ctx.role === "manager" && hasPermission(ctx, "dashboard.view"));
+const canManageSchedule = (ctx: AccessContext, kind: string | null | undefined) => (kind === "groupe" ? canScheduleGroupSummary(ctx) : hasPermission(ctx, "reports.manage"));
 export type ReportKind = (typeof REPORT_KINDS)[number]["code"];
 export const FREQUENCIES = [
   { code: "monthly", label: "Chaque mois (le 1er, mois écoulé)" },
@@ -216,7 +225,7 @@ export const WEEKDAYS = [
 const bool = (d: boolean) => z.union([z.boolean(), z.string()]).optional().nullable().transform((v) => (v === undefined || v === null ? d : typeof v === "boolean" ? v : v === "on" || v === "true" || v === "1"));
 
 export const scheduleSchema = z.object({
-  kind: z.enum(["gestion", "fermeture"], { message: "Type de rapport invalide" }).optional().nullable().transform((v) => v ?? "gestion"),
+  kind: z.enum(["gestion", "fermeture", "groupe"], { message: "Type de rapport invalide" }).optional().nullable().transform((v) => v ?? "gestion"),
   name: z.string().trim().optional().nullable().transform((v) => v || DEFAULT_REPORT_NAME).refine((v) => v.length >= 2 && v.length <= 80, "Nom du rapport : 2 à 80 caractères"),
   establishmentId: z.string().uuid().optional().nullable().or(z.literal("")).transform((v) => v || null),
   frequency: z.enum(["daily", "weekly", "monthly"], { message: "Fréquence invalide" }),
@@ -235,19 +244,29 @@ export const scheduleSchema = z.object({
 }).transform((v, c) => {
   if (v.kind === "fermeture" && v.frequency !== "daily") { c.addIssue({ code: "custom", message: "Rapport de fermeture : envoi quotidien uniquement (jours cochés)", path: ["frequency"] }); return z.NEVER; }
   if (v.kind === "fermeture" && !v.establishmentId) { c.addIssue({ code: "custom", message: "Rapport de fermeture : choisissez un établissement", path: ["establishmentId"] }); return z.NEVER; }
+  if (v.kind === "groupe" && v.frequency === "weekly" && v.weekdays.length !== 1) { c.addIssue({ code: "custom", message: "Résumé hebdomadaire : choisissez le jour d'envoi", path: ["weekdays"] }); return z.NEVER; }
   if (v.frequency === "daily" && !v.weekdays.length) { c.addIssue({ code: "custom", message: "Envoi quotidien : cochez au moins un jour", path: ["weekdays"] }); return z.NEVER; }
-  const name = v.kind === "fermeture" && v.name === DEFAULT_REPORT_NAME ? CLOSING_REPORT_NAME : v.name;
+  const name = v.kind === "fermeture" && v.name === DEFAULT_REPORT_NAME ? CLOSING_REPORT_NAME : v.kind === "groupe" && v.name === DEFAULT_REPORT_NAME ? GROUP_SUMMARY_NAME : v.name;
+  // Résumé du groupe : tous les établissements accessibles, sans PDF ; l'hebdomadaire garde son jour d'envoi.
+  if (v.kind === "groupe") return { ...v, name, establishmentId: null, attachPdf: false, weekdays: v.frequency === "monthly" ? null : v.weekdays };
   return { ...v, name, weekdays: v.frequency === "daily" ? v.weekdays : null };
 });
 
 /** Libellé d'un envoi programmé : « Rapport de gestion · chaque lundi à 07:00 ». */
 export function scheduleLabel(s: { name: string; frequency: string; sendTime: string; weekdays: number[] | null; kind?: string | null }) {
-  const f = s.kind === "fermeture" ? "fermeture de la veille" : s.frequency === "weekly" ? "chaque lundi (semaine écoulée)" : s.frequency === "daily" ? "chaque jour choisi (veille)" : "chaque mois (mois écoulé)";
+  const wd = (n: number | undefined) => WEEKDAYS.find((w) => w.n === n)?.label.toLowerCase() ?? "lundi";
+  const f = s.kind === "fermeture" ? "fermeture de la veille" : s.frequency === "weekly" ? `chaque ${s.kind === "groupe" ? wd(s.weekdays?.[0]) : "lundi"} (semaine écoulée)` : s.frequency === "daily" ? "chaque jour choisi (veille)" : "chaque mois (mois écoulé)";
   const days = s.frequency === "daily" && s.weekdays?.length ? ` · ${s.weekdays.length === 7 ? "tous les jours" : s.weekdays.map((n) => WEEKDAYS.find((w) => w.n === n)?.short ?? n).join(" ")}` : "";
   return `${s.name} · ${f} à ${s.sendTime}${days}`;
 }
 
-export async function listSchedules(ctx: AccessContext, dbx: DB = defaultDb) {
+export async function listSchedules(ctx: AccessContext, dbx: DB = defaultDb, opts: { kind?: ReportKind } = {}) {
+  if (opts.kind === "groupe") {
+    if (!canScheduleGroupSummary(ctx)) throw new PermissionDeniedError("reports.manage");
+    return dbx.select({ s: schema.reportSchedules, establishment: schema.establishments.name }).from(schema.reportSchedules)
+      .leftJoin(schema.establishments, eq(schema.establishments.id, schema.reportSchedules.establishmentId))
+      .where(and(eq(schema.reportSchedules.organizationId, ctx.organizationId), eq(schema.reportSchedules.kind, "groupe"))).orderBy(asc(schema.reportSchedules.createdAt));
+  }
   assertPermission(ctx, "reports.manage");
   return dbx.select({ s: schema.reportSchedules, establishment: schema.establishments.name }).from(schema.reportSchedules)
     .leftJoin(schema.establishments, eq(schema.establishments.id, schema.reportSchedules.establishmentId))
@@ -255,7 +274,7 @@ export async function listSchedules(ctx: AccessContext, dbx: DB = defaultDb) {
 }
 
 export async function addSchedule(ctx: AccessContext, input: z.input<typeof scheduleSchema>, dbx: DB = defaultDb) {
-  assertPermission(ctx, "reports.manage");
+  if (!canManageSchedule(ctx, input.kind)) throw new PermissionDeniedError("reports.manage");
   const v = scheduleSchema.parse(input);
   if (v.establishmentId) { const ids = await resolveEstablishmentScope(ctx, v.establishmentId, dbx); if (!ids.length) throw new PermissionDeniedError("establishment"); }
   const [row] = await dbx.insert(schema.reportSchedules).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, kind: v.kind, name: v.name, frequency: v.frequency, sendTime: v.sendTime,
@@ -266,8 +285,9 @@ export async function addSchedule(ctx: AccessContext, input: z.input<typeof sche
 }
 
 export async function removeSchedule(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "reports.manage");
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ReportError("Envoi introuvable.");
+  const [cur] = await dbx.select({ kind: schema.reportSchedules.kind }).from(schema.reportSchedules).where(and(eq(schema.reportSchedules.id, id), eq(schema.reportSchedules.organizationId, ctx.organizationId)));
+  if (!canManageSchedule(ctx, cur?.kind ?? null)) throw new PermissionDeniedError("reports.manage");
   const r = await dbx.delete(schema.reportSchedules).where(and(eq(schema.reportSchedules.id, id), eq(schema.reportSchedules.organizationId, ctx.organizationId))).returning({ id: schema.reportSchedules.id });
   if (!r.length) throw new ReportError("Envoi introuvable.");
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.unschedule", entityType: "report", entityId: id });
@@ -339,6 +359,8 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
     } else {
       if (opts?.hhmm && s.sendTime > opts.hhmm) continue;
       if (s.frequency === "daily" && opts?.isoWeekday && !(s.weekdays ?? []).includes(opts.isoWeekday)) continue;
+      // Résumé hebdomadaire du groupe : à partir du jour choisi (rattrapé plus tard dans la même semaine si ALTAIR était arrêté).
+      if (s.kind === "groupe" && s.frequency === "weekly" && opts?.isoWeekday && opts.isoWeekday < (s.weekdays?.[0] ?? 1)) continue;
       period = duePeriod(s.frequency, today);
     }
     if (s.lastPeriodFrom && s.lastPeriodFrom >= period.from) continue;
@@ -367,11 +389,18 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
     try {
       // Droits réels de la personne (dont la restriction à certains établissements), jamais « tous les établissements » par défaut.
       const ctx = await loadAccessContext(s.createdBy, s.organizationId, dbx);
-      if (!ctx || !hasPermission(ctx, "reports.manage")) { skipped++; continue; }
+      if (!ctx || !canManageSchedule(ctx, s.kind)) { skipped++; continue; }
       // Rapport de fermeture (v0.89) : la veille (période quotidienne), un seul établissement (contrainte SQL), mêmes garde-fous.
       const closing = s.kind === "fermeture";
       if (closing && (!s.establishmentId || s.frequency !== "daily")) { skipped++; continue; }
-      const built = closing
+      const built = s.kind === "groupe"
+        ? await (async () => {
+          const g = await groupSummary(ctx, orgName, period, today, (cfg.appUrl || appUrl) ?? "", dbx);
+          const path = `/groupe?${new URLSearchParams({ from: period.from, to: period.to, cmp: "precedente" })}`;
+          return { label: periodLabel(period), path, pdf: async () => new Uint8Array(),
+            mail: () => ({ subject: `${s.name} : ${periodLabel(period)}${catchUpSubject(catchUp)}`, text: `${catchUpLine(catchUp)}${g.summary.text}\n\n${cfg.senderName}\n— Envoyé avec ALTAIR.` }) };
+        })()
+        : closing
         ? await (async () => {
           // Horloge cohérente avec `today` (le planificateur passe le jour de Paris courant ; les tests, un jour fixe).
           const now = todayParis() === today ? new Date() : new Date(`${today}T12:00:00Z`);

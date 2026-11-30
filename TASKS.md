@@ -374,7 +374,8 @@
 
 ## Tableau de bord groupe
 - [x] v0.119 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu
-- [ ] Envoi réel du résumé du lundi (destinataires, programmation dans Rapports) après accord du porteur (K-199)
+- [x] Envoi automatique du résumé par e-mail (jour, heure, destinataires ; gérants autorisés)
+- [ ] Résumé par SMS via le centre de notifications (K-199)
 - [x] Trésorerie (solde du jour) et objectif de CA du mois dans la vue côte à côte
 - [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
 

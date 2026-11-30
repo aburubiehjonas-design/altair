@@ -23,7 +23,7 @@ export const RELEASES = [
     highlights: [
       { text: "Nouvelle page « Groupe » : tous vos établissements et sociétés côte à côte (chiffre d'affaires, couverts, ticket moyen, marges, food cost, masse salariale, objectif du mois, trésorerie, note des avis, conformité, alertes du jour), avec le total de chaque société et de l'ensemble.", href: "/groupe" },
       { text: "Comparez avec la période précédente ou la même période l'an dernier ; le meilleur et le moins bon établissement sont signalés pour chaque indicateur, et un clic ouvre le détail du module.", href: "/groupe" },
-      { text: "Le résumé de la semaine du lundi est prêt à lire : ALTAIR le prépare mais ne l'envoie pas encore par e-mail.", href: "/groupe/resume" },
+      { text: "Recevez le résumé du groupe par e-mail automatiquement : choisissez la fréquence, le jour, l'heure et les destinataires. Les gérants peuvent aussi le programmer.", href: "/groupe/resume" },
     ],
   },
   {

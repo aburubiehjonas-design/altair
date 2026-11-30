@@ -617,6 +617,13 @@
       "when": 1796047979262,
       "tag": "0087_ia_recos_ignorees",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796054094367,
+      "tag": "0088_resume_groupe",
+      "breakpoints": true
     }
   ]
 }

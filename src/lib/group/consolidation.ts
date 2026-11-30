@@ -5,6 +5,7 @@
  */
 import { D, Money, figureChange, formatEUR, toDecimal, type Figure, type Period } from "@/lib/finance";
 import { fmtMinutes } from "@/lib/team/clock";
+import { periodLabel } from "@/lib/reports/period";
 
 export const COMPARE_MODES = [
   { code: "precedente", label: "Période précédente" },
@@ -99,7 +100,6 @@ export interface WeeklySummaryInput {
 
 export interface WeeklySummary { subject: string; text: string; lines: { title: string; items: string[] }[] }
 
-const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const SUMMARY_KPIS: FinanceKpi[] = ["revenueHt", "covers", "grossMarginRate", "foodCostRatio", "laborCostRatio"];
 
 function kpiLine(e: SummaryEstablishment): string[] {
@@ -109,7 +109,7 @@ function kpiLine(e: SummaryEstablishment): string[] {
     const f = e.finance![k];
     if (!f) return `${def.short} : Donnée manquante`;
     const c = figureChange(f.current, f.previous);
-    const cmp = f.previous.value === null ? (f.current.value === null ? "" : " (semaine précédente : Donnée manquante)") : c.text ? ` (${c.text} vs semaine précédente)` : "";
+    const cmp = f.previous.value === null ? (f.current.value === null ? "" : " (période précédente : Donnée manquante)") : c.text ? ` (${c.text} vs période précédente)` : "";
     return `${def.short} : ${figureText(f.current)}${cmp}`;
   });
 }
@@ -135,10 +135,10 @@ export function buildWeeklySummary(input: WeeklySummaryInput): WeeklySummary {
   const lines: WeeklySummary["lines"] = [];
   if (input.total) lines.push(block(input.total, `Ensemble du groupe (${input.establishments.length} établissements)`));
   for (const e of input.establishments) lines.push(block(e, `${e.name} (${e.companyName})`));
-  const subject = `ALTAIR · ${input.organizationName} · semaine du ${frDay(input.period.from)} au ${frDay(input.period.to)}`;
+  const subject = `ALTAIR · ${input.organizationName} · ${periodLabel(input.period)}`;
   const text = [
     `Bonjour,`, ``,
-    `Voici le résumé de la semaine du ${frDay(input.period.from)} au ${frDay(input.period.to)}, comparée à celle du ${frDay(input.previous.from)} au ${frDay(input.previous.to)}.`,
+    `Voici le résumé du groupe ${periodLabel(input.period)}, comparé à la période précédente (${periodLabel(input.previous)}).`,
     `Chiffres estimés à partir des données d'ALTAIR : la comptabilité officielle reste Pennylane, la caisse officielle Cashpad.`, ``,
     ...lines.flatMap((l) => [l.title, ...l.items.map((i) => (i.startsWith("  ") ? i : `- ${i}`)), ""]),
     `Le détail : ${input.appUrl.replace(/\/$/, "")}/groupe?from=${input.period.from}&to=${input.period.to}&cmp=precedente`,

@@ -168,14 +168,18 @@ const toSummary = (l: GroupLine, companyName: string): SummaryEstablishment => (
 });
 
 /**
- * Résumé hebdomadaire : semaine écoulée (lundi → dimanche) comparée à la précédente. Aperçu seulement : ALTAIR ne l'envoie
- * pas (aucun e-mail mis en file, K-199). Les chiffres sont ceux du tableau de bord groupe, donc des mêmes moteurs.
+ * Résumé du groupe pour une période, comparée à la période précédente. Les chiffres sont ceux du tableau de bord groupe,
+ * donc des mêmes moteurs. Envoyé par e-mail par les envois programmés de Rapports (type « groupe », jour et heure choisis).
  */
-export async function weeklyGroupSummary(ctx: AccessContext, organizationName: string, today: string, appUrl: string, dbx: DB = defaultDb) {
-  const g = await groupDashboard(ctx, lastWeek(today), "precedente", today, dbx);
+export async function groupSummary(ctx: AccessContext, organizationName: string, period: Period, today: string, appUrl: string, dbx: DB = defaultDb) {
+  const g = await groupDashboard(ctx, period, "precedente", today, dbx);
   const establishments = g.companies.flatMap((c) => c.establishments.map((e) => toSummary(e, c.name)));
   return {
     dashboard: g,
     summary: buildWeeklySummary({ organizationName, period: g.period, previous: g.previous, total: g.total ? toSummary(g.total, "") : null, establishments, appUrl }),
   };
 }
+
+/** Résumé de la semaine écoulée (lundi → dimanche), comparée à la précédente : aperçu affiché dans /groupe/resume. */
+export const weeklyGroupSummary = (ctx: AccessContext, organizationName: string, today: string, appUrl: string, dbx: DB = defaultDb) =>
+  groupSummary(ctx, organizationName, lastWeek(today), today, appUrl, dbx);

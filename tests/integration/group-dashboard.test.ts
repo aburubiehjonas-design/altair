@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { seal } from "@/lib/auth/secret-box";
+import { addSchedule, listSchedules, removeSchedule, runDueSchedules } from "@/lib/services/reports";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
@@ -124,16 +127,46 @@ describe("tableau de bord groupe", () => {
     expect(chef.total!.treasury).toBeNull();
   });
 
-  it("résumé hebdomadaire : semaine écoulée comparée à la précédente, rien n'est envoyé", async () => {
+  it("envoi programmé du résumé : jour et heure choisis, gérant autorisé, e-mail réel en file une seule fois", async () => {
+    await expect(addSchedule({ ...A.ctx, role: "chef" }, { kind: "groupe", frequency: "weekly", weekdays: [3], recipients: "a@example.com" })).rejects.toThrow(PermissionDeniedError);
+    await expect(addSchedule(A.ctx, { kind: "groupe", frequency: "weekly", weekdays: [], recipients: "a@example.com" })).rejects.toThrow(/jour d'envoi/);
+    const manager = { ...A.ctx, role: "manager" as const };
+    const sc = await addSchedule(manager, { kind: "groupe", frequency: "weekly", weekdays: [3], sendTime: "08:30", attachPdf: true, recipients: "associe@example.com" });
+    expect(sc).toMatchObject({ kind: "groupe", name: "Résumé du groupe", establishmentId: null, attachPdf: false, weekdays: [3], sendTime: "08:30" });
+    expect((await listSchedules(manager, db, { kind: "groupe" })).map((x) => x.s.id)).toEqual([sc.id]);
+    await expect(listSchedules(manager)).rejects.toThrow(PermissionDeniedError);
+    await db.update(schema.memberships).set({ role: "manager" }).where(eq(schema.memberships.userId, A.ctx.userId));
+    await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "groupe@example.com", senderName: "Groupe", appUrl: "http://localhost:3000" } });
+    const mails = () => db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, "rapport")));
+    // Lundi 30/11 : avant le mercredi choisi, rien ; mercredi 02/12 avant 08:30, rien ; à 08:30, la semaine du 23 au 29/11 part.
+    await runDueSchedules("2026-11-30", null, db, { hhmm: "09:00", isoWeekday: 1 });
+    await runDueSchedules("2026-12-02", null, db, { hhmm: "08:15", isoWeekday: 3 });
+    expect(await mails()).toHaveLength(0);
+    expect((await runDueSchedules("2026-12-02", null, db, { hhmm: "08:30", isoWeekday: 3 })).sent).toBe(1);
+    const sent = await mails();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.toEmail).toBe("associe@example.com");
+    expect(sent[0]!.subject).toBe("Résumé du groupe : du 23/11/2026 au 29/11/2026");
+    expect(sent[0]!.text).toContain("Ensemble du groupe (3 établissements)");
+    expect(sent[0]!.text).toContain("http://localhost:3000/groupe?from=2026-11-23&to=2026-11-29&cmp=precedente");
+    expect(sent[0]!.attachmentId).toBeNull();
+    await runDueSchedules("2026-12-03", null, db, { hhmm: "09:00", isoWeekday: 4 });
+    expect(await mails()).toHaveLength(1);
+    await removeSchedule(manager, sc.id);
+    await db.update(schema.memberships).set({ role: "owner" }).where(eq(schema.memberships.userId, A.ctx.userId));
+  });
+
+  it("aperçu du résumé : semaine écoulée comparée à la précédente, sans mise en file", async () => {
     const { summary, dashboard } = await weeklyGroupSummary(A.ctx, "Groupe", "2026-11-12", "https://altair.example");
     expect(dashboard.period).toEqual({ from: "2026-11-02", to: "2026-11-08" });
     expect(dashboard.previous).toEqual({ from: "2026-10-26", to: "2026-11-01" });
-    expect(summary.subject).toContain("semaine du 02/11/2026 au 08/11/2026");
+    expect(summary.subject).toContain("du 02/11/2026 au 08/11/2026");
     expect(summary.text).toContain("Ensemble du groupe (3 établissements)");
     expect(summary.text).toContain("Le Soleil d'Or (SAS Soleil)");
     expect(summary.text).toContain("Donnée manquante");
     const { pool: p } = await import("@/lib/db/pool");
-    const { rows } = await p.query("select count(*)::int as n from email_outbox");
+    const { rows } = await p.query("select count(*)::int as n from email_outbox where kind <> 'rapport'");
     expect(rows[0].n).toBe(0);
   });
 });
