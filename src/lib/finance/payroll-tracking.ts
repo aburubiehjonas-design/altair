@@ -36,6 +36,12 @@ export interface TrackingRow {
   startTime?: string;
 }
 export interface PlannedRow extends TrackingRow { published: boolean }
+/**
+ * Élément de rémunération hors heures (FIN-PAYROLL-014) : prime saisie, ou repas pris sur place (avantage en nature,
+ * repas validés × valeur du repas saisie). Montant brut, chargé avec le coefficient du jour. Compté dans le prévu et le
+ * réel (jamais dans l'écart : ce n'est pas un élément du planning) ; daté d'aujourd'hui ou avant, il est réel.
+ */
+export interface ExtraItem { establishmentId: string; employeeId: string; team: string; date: string; kind: "prime" | "repas"; gross: string; label?: string }
 export interface ActualRow extends TrackingRow { method: "validated" | "clock" }
 
 export interface PayrollTrackingInput {
@@ -51,6 +57,10 @@ export interface PayrollTrackingInput {
   threshold: { pct: string; source: "parametre" | "budget" } | null;
   /** Pointages « à valider » ignorés, sur la période. */
   pendingClock: number;
+  /** Primes et avantages en nature (FIN-PAYROLL-014). */
+  extras?: readonly ExtraItem[];
+  /** Repas validés non valorisés (valeur du repas non renseignée). */
+  unvaluedMeals?: number;
   isDemo: boolean;
   now?: string;
 }
@@ -98,21 +108,23 @@ export interface PayrollTracking {
   ratioActual: Figure;
   ratioPlanned: Figure;
   threshold: Figure;
+  /** Primes et avantages en nature chargés de la période (inclus dans le prévu et le réel). */
+  extras: Figure;
   daysOverThreshold: string[];
   draftMinutes: number;
   hasCoefficient: boolean;
   warnings: string[];
 }
 
-export const TRACKING_NOT_INCLUDED = "Non inclus : congés payés et absences rémunérées, primes, avantages en nature (repas), intérimaires.";
+export const TRACKING_NOT_INCLUDED = "Non inclus : indemnités de congés payés et absences rémunérées, primes non saisies, intérimaires.";
 export const PREMIUM_NOTE = "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 
-interface Acc { minutes: number; missing: number; gross: D; loaded: D; valued: number; noCoef: number }
-const acc = (): Acc => ({ minutes: 0, missing: 0, gross: new D(0), loaded: new D(0), valued: 0, noCoef: 0 });
+interface Acc { minutes: number; missing: number; gross: D; loaded: D; valued: number; noCoef: number; items: number }
+const acc = (): Acc => ({ minutes: 0, missing: 0, gross: new D(0), loaded: new D(0), valued: 0, noCoef: 0, items: 0 });
 const toAmounts = (a: Acc): Amounts => ({
   minutes: a.minutes, missingRateMinutes: a.missing,
-  gross: a.valued > 0 ? Money.of(a.gross).round().toFixed() : null,
-  loaded: a.valued > 0 && a.noCoef === 0 ? Money.of(a.loaded).round().toFixed() : null,
+  gross: a.valued > 0 || a.items > 0 ? Money.of(a.gross).round().toFixed() : null,
+  loaded: (a.valued > 0 || a.items > 0) && a.noCoef === 0 ? Money.of(a.loaded).round().toFixed() : null,
 });
 const ratio = (num: string | null, den: string | null) =>
   num !== null && den !== null && new D(den).gt(0) ? new D(num).div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null;
@@ -169,9 +181,18 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     a.loaded = a.loaded.plus(g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))));
   };
 
+  const extras = (input.extras ?? []).filter((x) => inWin(x.date) && new D(x.gross).gt(0));
+  const addExtra = (a: Acc, x: ExtraItem) => {
+    const g = toDecimal(x.gross, "montant brut");
+    a.gross = a.gross.plus(g); a.items += 1;
+    const v = chargeRateAt(input.versions, x.establishmentId, x.date);
+    if (!v?.employerChargePct) { a.noCoef += 1; return; }
+    a.loaded = a.loaded.plus(g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))));
+  };
+
   // Jour par jour.
   const actualKeys = new Set(actual.map((r) => `${r.employeeId}|${r.date}`));
-  const actualDates = new Set(actual.map((r) => r.date));
+  const actualDates = new Set([...actual.map((r) => r.date), ...extras.filter((x) => x.date <= today).map((x) => x.date)]);
   const sales = input.salesByDay;
   const thresholdPct = input.threshold ? new D(input.threshold.pct) : null;
   const days: TrackingDay[] = window.map((date) => {
@@ -182,6 +203,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
       if (date <= today && !actualKeys.has(`${r.employeeId}|${date}`)) unconfirmed += r.minutes;
     }
     for (const r of actual) if (r.date === date) add(a, r);
+    for (const x of extras) if (x.date === date) { addExtra(p, x); if (date <= today) addExtra(a, x); }
     const pa = toAmounts(p);
     const aa = actualDates.has(date) ? toAmounts(a) : null;
     const salesHt = sales?.get(date) ?? null;
@@ -199,6 +221,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     const get = (k: string) => { const g = m.get(k) ?? { p: acc(), a: acc(), c: acc() }; m.set(k, g); return g; };
     for (const r of planned) { const g = get(keyOf(r)); add(g.p, r); if (actualDates.has(r.date)) add(g.c, r); }
     for (const r of actual) add(get(keyOf(r)).a, r);
+    for (const x of extras) { const g = get(keyOf(x as unknown as TrackingRow)); addExtra(g.p, x); if (x.date <= today) { addExtra(g.a, x); addExtra(g.c, x); } }
     return [...m.entries()].map(([key, g]) => ({ key, planned: toAmounts(g.p), actual: toAmounts(g.a), comparablePlanned: toAmounts(g.c) }));
   };
   const teams = group((r) => r.team || "Sans équipe").sort((x, y) => x.key.localeCompare(y.key, "fr"));
@@ -213,6 +236,8 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   const P = acc(), A = acc(), C = acc(), R = acc();
   for (const r of planned) { add(P, r); if (actualDates.has(r.date)) add(C, r); if (r.date > today) add(R, r); }
   for (const r of actual) add(A, r);
+  const X = acc();
+  for (const x of extras) { addExtra(P, x); addExtra(X, x); if (x.date <= today) { addExtra(A, x); addExtra(C, x); } else addExtra(R, x); }
   const pT = toAmounts(P), aT = toAmounts(A), cT = toAmounts(C), rT = toAmounts(R);
   const hasCoefficient = input.versions.some((v) => v.employerChargePct !== null);
   const draftMinutes = planned.filter((r) => !r.published).reduce((t, r) => t + r.minutes, 0);
@@ -224,6 +249,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   if (draftMinutes > 0) warnings.push(`${fmtPayrollHours(draftMinutes)} planifiées dans une semaine non publiée : comptées dans le prévu, le planning peut encore changer.`);
   if (unconfirmed > 0) warnings.push(`${fmtPayrollHours(unconfirmed)} planifiées sur des jours passés sans validation ni pointage : pas de réel pour ces heures (à valider dans le planning ou la pointeuse).`);
   if (premiumMinutes > 0) warnings.push(`${fmtPayrollHours(premiumMinutes)} réalisées avec majoration. ${PREMIUM_NOTE}`);
+  if (input.unvaluedMeals) warnings.push(`${input.unvaluedMeals} repas validé(s) non valorisé(s) : valeur du repas (avantage en nature) non renseignée dans les paramètres de masse salariale.`);
   if (input.pendingClock > 0) warnings.push(`${input.pendingClock} pointage(s) à valider ignoré(s).`);
   if (!sales) warnings.push("Ventes non visibles avec votre rôle : ratios « Donnée manquante ».");
 
@@ -241,7 +267,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   const varianceValue = aT.loaded !== null && cT.loaded !== null ? new D(aT.loaded).minus(cT.loaded).toFixed(2) : null;
   const variance = fig("payroll_variance", "Écart réel − prévu", varianceValue, "estimated", weakestRel(relOf(A, "actual"), relOf(C, "planned")),
     "Masse salariale chargée réelle estimée − prévue, sur les mêmes jours (positif : plus cher que prévu)");
-  const projValue = aT.loaded !== null && (rT.loaded !== null || R.minutes === 0) ? new D(aT.loaded).plus(rT.loaded ?? "0").toFixed(2) : null;
+  const projValue = aT.loaded !== null && (rT.loaded !== null || (R.minutes === 0 && R.items === 0)) ? new D(aT.loaded).plus(rT.loaded ?? "0").toFixed(2) : null;
   const projection = fig("payroll_projection", "Projection fin de période", projValue, "forecast", weakestRel(relOf(A, "actual"), R.minutes ? "medium" : "high"),
     "Réel estimé à date + prévu (planning) des jours restants de la période");
 
@@ -272,7 +298,14 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     sources: [input.threshold?.source === "budget" ? "Budget du mois (objectif labor cost)" : "Paramètres de masse salariale"], evidence: [],
     warnings: input.threshold ? [] : ["Aucun seuil ni objectif labor cost au budget : aucune alerte (ALTAIR n'invente pas de seuil)."],
   };
+  const xT = toAmounts(X);
+  const primes = extras.filter((x) => x.kind === "prime").length, meals = extras.filter((x) => x.kind === "repas").length;
+  const extrasFig = fig("payroll_extras", "Primes et avantages en nature", extras.length ? xT.loaded : null, "estimated", extras.length ? (X.noCoef ? "low" : "medium") : "medium",
+    `Σ primes saisies + repas validés × valeur du repas (avantage en nature), ${coefNote}`,
+    { warnings: extras.length ? [`${primes} prime(s), ${meals} service(s) avec repas.`, "Valeur du repas et traitement des primes à valider par l'expert-comptable.", PAYROLL_ESTIMATE_DISCLAIMER]
+      : ["Aucune prime saisie ni repas valorisé sur la période."] });
   return {
+    extras: extrasFig,
     days, weeks, teams, plannedLoaded, plannedGross, actualLoaded, actualGross, comparablePlannedLoaded, variance, projection, salesHt, ratioActual, ratioPlanned, threshold,
     daysOverThreshold: days.filter((d) => d.overThreshold).map((d) => d.date), draftMinutes, hasCoefficient, warnings,
   };

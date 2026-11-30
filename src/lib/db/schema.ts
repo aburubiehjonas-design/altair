@@ -2918,6 +2918,8 @@ export const payrollParameters = pgTable("payroll_parameters", {
   sourceNote: text("source_note"),
   /** Productivité minimale visée (CA HT par heure planifiée, v0.103) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
   minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
+  /** Valeur d'un repas pris sur place (avantage en nature, v0.104), à valider par l'expert-comptable. Null = repas non valorisés. */
+  mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -2925,6 +2927,27 @@ export const payrollParameters = pgTable("payroll_parameters", {
   index("payroll_parameters_org_idx").on(t.organizationId),
   check("payroll_parameters_pct_ck", sql`(${t.employerChargePct} IS NULL OR ${t.employerChargePct} BETWEEN 0 AND 100) AND (${t.laborAlertPct} IS NULL OR ${t.laborAlertPct} BETWEEN 0 AND 100)`),
   check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
+  check("payroll_parameters_meal_ck", sql`${t.mealValue} IS NULL OR ${t.mealValue} >= 0`),
+]);
+
+/**
+ * Primes (v0.104, FIN-PAYROLL-014) : montant brut versé à un salarié à une date (prime de fin d'année, d'objectif,
+ * exceptionnelle…). Saisie de secours tant que la paie n'est pas importée (K-108) ; s'ajoute à la masse salariale estimée.
+ */
+export const payrollBonuses = pgTable("payroll_bonuses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  label: text("label").notNull(),
+  amountGross: money("amount_gross").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("payroll_bonuses_est_date_idx").on(t.establishmentId, t.date),
+  index("payroll_bonuses_org_idx").on(t.organizationId),
+  check("payroll_bonuses_amount_ck", sql`${t.amountGross} > 0`),
 ]);
 
 /** Ventes budgétées HT d'un jour (bandeau du planning, v0.103) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */

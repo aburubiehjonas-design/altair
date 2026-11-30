@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.104.0] — 30/11/2026 — Masse salariale : primes et repas comptés
+### Ajouté
+- **Primes** dans Finance › Masse salariale (FIN-PAYROLL-014) : salarié, date, libellé, montant brut ; suppression avec motif. Chaque prime s'ajoute au prévu et au réel de son jour, chargée avec le coefficient en vigueur ; une prime à venir entre dans la projection.
+- **Repas pris sur place** (avantage en nature) valorisés sans saisie : repas validés au planning × valeur d'un repas, nouveau paramètre versionné « à valider par l'expert-comptable » (aucune valeur par défaut ; sans elle, avertissement avec le nombre de repas non valorisés).
+- Figure « Primes et avantages en nature » ; les primes apparaissent dans l'export RGPD du salarié (`primes.csv`).
+### Sécurité
+- Primes sous « team.sensitive » (direction, comptable) en lecture comme en écriture, audit `payroll.bonus.create` / `payroll.bonus.delete`, organisation et établissement filtrés.
+### Technique
+- Migration 0082 (`payroll_bonuses`, `payroll_parameters.meal_value`), service `src/lib/services/payroll-bonuses.ts`, `ExtraItem` dans `computePayrollTracking`. K-188.
+### Tests
+- Unitaires (`payroll-tracking.test.ts`), intégration `payroll-bonuses.test.ts` (repas, primes, projection, audit, droits, isolation), étape e2e.
+
 ## [0.103.0] — 30/11/2026 — Masse salariale : prévu et réel, bandeau du planning, salaire calculé, heures majorées
 ### Ajouté
 - **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).

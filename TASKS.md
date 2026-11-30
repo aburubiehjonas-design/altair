@@ -338,6 +338,7 @@
 - [x] v0.103 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
 - [x] v0.103 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
 - [x] Majorations dans la masse salariale prévue et réelle (Finance › Masse salariale, v0.103, FIN-PAYROLL-013)
+- [x] Primes saisies et repas (avantage en nature) dans la masse salariale prévue et réelle (v0.104, FIN-PAYROLL-014)
 - [ ] Provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
 - [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
 

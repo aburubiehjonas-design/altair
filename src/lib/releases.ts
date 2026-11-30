@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.104.0",
+    date: "2026-11-30",
+    title: "Masse salariale : primes et repas comptés",
+    highlights: [
+      { text: "Ajoutez une prime (fin d'année, objectif, exceptionnelle) dans Finance › Masse salariale : elle s'ajoute au coût du jour, charges comprises.", href: "/finance/masse-salariale" },
+      { text: "Les repas pris sur place, validés au planning, sont comptés tout seuls dès que vous renseignez la valeur d'un repas (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
     version: "0.103.0",
     date: "2026-11-30",
     title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",

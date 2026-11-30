@@ -2096,6 +2096,19 @@ await step("masse salariale : prévu, réel, ratio et détail par jour", async (
   await g.page.waitForURL(/p=semaine-suivante/);
   await g.page.locator("[data-section=payroll-tracking]").waitFor();
   await shot(g.page, "masse-salariale");
+  // Primes (FIN-PAYROLL-014) : ajout puis suppression avec motif.
+  await g.page.locator("[data-section=payroll-bonuses]").waitFor();
+  await g.page.selectOption("#pb-emp", { index: 1 });
+  await g.page.fill("#pb-label", "Prime e2e");
+  await g.page.fill("#pb-amount", "120");
+  await g.page.click("button:has-text('Ajouter la prime')");
+  await g.page.getByText("Prime ajoutée.").waitFor();
+  const row = g.page.locator("[data-bonus='Prime e2e']");
+  await row.waitFor();
+  await row.locator("input[name=reason]").fill("Test e2e");
+  g.page.once("dialog", (d) => d.accept());
+  await row.locator("button:has-text('Supprimer')").click();
+  await g.page.getByText("Prime supprimée.").waitFor();
   await g.ctx.close();
 });
 

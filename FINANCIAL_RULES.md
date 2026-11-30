@@ -263,6 +263,12 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Position d'une heure : semaine du salarié (lundi → dimanche), ordre date puis heure de début, calculée séparément pour le prévu (shifts) et le réel (heures validées, sinon pointées). Le service lit les semaines entamées en entier : une période qui commence un mercredi situe bien les heures du mercredi après celles du lundi et du mardi.
 - Durée du contrat : contrat en vigueur le jour travaillé (`weeklyHours`, null pour un extra). Avertissement : heures réalisées avec majoration.
 
+### FIN-PAYROLL-014 — primes et repas (avantage en nature) (v0.104)
+- **Primes** : saisie de secours (salarié, date, libellé, montant brut ; table `payroll_bonuses`, droit « team.sensitive », audit), tant que la paie n'est pas importée (K-108).
+- **Repas** : repas validés au planning (`shifts.meals`, shift validé, hors absence) × valeur d'un repas saisie dans les paramètres versionnés (`meal_value`, à valider par l'expert-comptable, aucune valeur par défaut). Sans valeur : non valorisés, avertissement avec le nombre de repas.
+- Chaque élément est chargé avec le coefficient du jour, ajouté au **prévu et au réel** de son jour (l'écart réel − prévu n'en dépend pas) ; daté après aujourd'hui, il entre seulement dans le prévu et la projection. Équipe : celle de la fiche (prime) ou du shift (repas). Figure « Primes et avantages en nature » (Donnée manquante s'il n'y en a aucun).
+- Non inclus : indemnités de congés payés et absences rémunérées (compteurs tenus par le module Congés), intérimaires. La masse salariale du résultat (FIN-PAYROLL-001) ne reprend pas encore primes et repas (K-188).
+
 ## 17. Stock théorique et menu engineering (v0.84, `src/lib/finance/{theoretical-stock,menu-engineering}.ts`, `src/lib/services/{sales-recipes,theoretical-stock,menu-engineering}.ts`)
 Tout est calculé à la lecture (aucune valeur théorique stockée) : changer une correspondance ou une fiche requalifie aussi le passé, ce qui est tracé au journal d'audit. Statut `estimated` partout, avec la mention « estimation de gestion, pas une écriture de stock ». Calcul exact en décimal (`D`), sans arrondi intermédiaire ; quantités affichées par `formatQuantity`, montants arrondis au centime (`Money.round`). Cashpad n'est jamais appelé.
 

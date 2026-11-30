@@ -143,3 +143,21 @@ describe("FIN-PAYROLL-013 : majorations dans le prévu et le réel", () => {
     expect(run(xtra, [], { today: "2026-11-01" }).plannedGross.value).toBe("360.00");
   });
 });
+
+describe("FIN-PAYROLL-014 : primes et avantages en nature", () => {
+  it("ajoutés au prévu et au réel de leur jour, chargés ; sans coefficient : brut", () => {
+    const x = (date: string, gross: string, kind: "prime" | "repas" = "prime") => ({ establishmentId: E, employeeId: "eva", team: "Salle", date, kind, gross });
+    const t = run([pl("2026-11-02", 420)], [ac("2026-11-02", 420)], { extras: [x("2026-11-02", "9", "repas"), x("2026-11-06", "100")] });
+    // Lundi : 84 + 9 = 93 × 1,4 = 130,20 ; vendredi (à venir) : prime 140 au prévu seulement.
+    expect(t.actualLoaded.value).toBe("130.20");
+    expect(t.plannedLoaded.value).toBe("270.20");
+    expect(t.variance.value).toBe("0.00");
+    expect(t.projection.value).toBe("270.20");
+    expect(t.extras.value).toBe("152.60");
+    expect(t.days.find((d) => d.date === "2026-11-06")!.planned).toMatchObject({ minutes: 0, loaded: "140.00" });
+    const raw = run([], [], { versions: [], extras: [x("2026-11-02", "100")] });
+    expect(raw.extras.value).toBeNull();
+    expect(raw.actualGross.value).toBe("100.00");
+    expect(run([], []).extras.value).toBeNull();
+  });
+});
