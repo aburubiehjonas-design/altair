@@ -18,3 +18,5 @@ Depuis le 29/11/2026 (v0.80 prévue) : l'e2e tourne aussi en CI (job `e2e` de `.
 
 ## À ajouter
 Tests de concurrence (imports simultanés), charge, sauvegarde/restauration, sécurité (en-têtes, CSRF), accessibilité automatisée (axe), CI GitHub Actions.
+
+Depuis le 30/11/2026 (ADR-113) : en CI, Vitest tourne en 4 morceaux parallèles (`pnpm exec vitest run --shard=n/4`), chacun sur sa base ; `verify` est la synthèse. `resetTestDatabase()` ne rejoue les migrations que si leur empreinte (fichiers SQL + journal) a changé, sinon vide les tables et recopie les référentiels posés par les migrations (schéma `_test_baseline`). Une nouvelle migration qui insère des données est donc prise en compte sans rien faire. `pnpm audit --prod --audit-level high` bloque une faille élevée ou critique dans les dépendances de production.
