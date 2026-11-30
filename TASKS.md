@@ -311,12 +311,12 @@
 
 ## Conformité §15, suite (30/11/2026, fil parallèle)
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
-- [ ] Modèle de DUERP versionné (à valider par un professionnel)
-- [ ] Générateur d'affichages obligatoires (modèles à valider)
+- [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
+- [x] v0.94 : générateur d'affichages (modèles à valider)
 - [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
 
 ## Configuration guidée §20 (30/11/2026, fil parallèle)
-- [x] v0.93 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
+- [x] v0.95 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
 - [ ] Import en masse des salariés, de la carte et des fournisseurs (CSV / Excel, aperçu, dédoublonnage)
 - [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
 

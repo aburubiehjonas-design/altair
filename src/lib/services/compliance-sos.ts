@@ -20,6 +20,7 @@ import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { registerCsv } from "@/lib/team/register-csv";
 import { complianceOverview, ComplianceError, type OverviewRow } from "./compliance";
 import { dossierPeriodError, haccpDossier } from "./haccp-dossier";
+import { duerpPdf, getDuerpVersion } from "./compliance-duerp";
 import { personnelRegister } from "./team";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -134,6 +135,14 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
     const name = safeZipName(["HACCP", `dossier-haccp-${haccpPeriod.from}-${haccpPeriod.to}.pdf`], used);
     generated.push({ name, bytes: h.bytes });
     included.push({ path: name, label: "Dossier HACCP généré par ALTAIR" });
+  }
+  if (f.inspector.duerp) {
+    const v = await getDuerpVersion(ctx, f.establishment.id, "latest", dbx);
+    if (v) {
+      const name = safeZipName(["Prévention", `duerp-version-${v.versionNo}.pdf`], used);
+      generated.push({ name, bytes: await duerpPdf(v) });
+      included.push({ path: name, label: `DUERP, version ${v.versionNo} publiée (modèle à valider par un professionnel)` });
+    }
   }
   if (f.register) {
     const rows = await personnelRegister(ctx, [f.establishment.id], dbx);

@@ -1,0 +1,257 @@
+/**
+ * DUERP (document unique d'évaluation des risques professionnels, §15.4, v0.93, ADR-103).
+ *
+ * Règles (CLAUDE.md) :
+ * - assertPermission (compliance.view pour lire, compliance.manage pour écrire), filtrage organization_id, requireEstablishment,
+ *   writeAudit pour toute écriture.
+ * - Modèle « à valider par un professionnel » : ALTAIR propose des unités et des dangers génériques, jamais de cotation ni de
+ *   mesure présumée, jamais de périodicité légale.
+ * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
+ *   demandé au §15.4 est donc conservé tel qu'il a été publié.
+ */
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import {
+  ACTION_STATUSES, DUERP_DISCLAIMER, DUERP_TEMPLATE, GRAVITY, HAZARDS, PRIORITY_LABEL, PROBABILITY, actionStatusLabel, hazardLabel, isHazard, riskPriority,
+} from "@/lib/compliance/duerp";
+import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { ComplianceError } from "./compliance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+const U = schema.duerpUnits, R = schema.duerpRisks, V = schema.duerpVersions;
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+
+const text = (max: number, label: string) => z.string().trim().max(max, `${label} : ${max} caractères au maximum`);
+const optText = (max: number, label: string) => z.union([z.string(), z.null()]).optional().transform((v) => (v ?? "").trim() || null)
+  .refine((v) => v === null || v.length <= max, `${label} : ${max} caractères au maximum`);
+const level = (label: string) => z.union([z.number(), z.string(), z.null()]).optional()
+  .transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
+  .refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 4), `${label} : de 1 à 4`);
+
+export const unitSchema = z.object({
+  name: text(80, "Nom").min(1, "Nom de l'unité obligatoire"),
+  description: optText(300, "Description"),
+  headcount: z.union([z.number(), z.string(), z.null()]).optional().transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 100000), "Personnes exposées : nombre entier positif"),
+});
+export const riskSchema = z.object({
+  hazard: z.string().refine(isHazard, "Famille de danger inconnue"),
+  situation: text(500, "Situation").min(1, "Décrivez la situation dangereuse"),
+  existingMeasures: optText(1000, "Mesures existantes"),
+  gravity: level("Gravité"),
+  probability: level("Probabilité"),
+  plannedAction: optText(1000, "Action prévue"),
+  actionOwner: optText(120, "Responsable"),
+  actionDue: z.union([z.string(), z.null()]).optional().transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))), "Échéance invalide"),
+  actionStatus: z.union([z.enum(ACTION_STATUSES.map((s) => s.code) as [string, ...string[]]), z.literal(""), z.null()]).optional().transform((v) => v || null),
+}).refine((r) => !r.actionStatus || r.plannedAction, { message: "Un état d'action demande une action prévue", path: ["actionStatus"] })
+  .transform((r) => ({ ...r, actionStatus: r.plannedAction ? r.actionStatus ?? "a_faire" : null }));
+export type UnitInput = z.input<typeof unitSchema>;
+export type RiskInput = z.input<typeof riskSchema>;
+
+/* ───────────── Lecture ───────────── */
+
+export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const units = await dbx.select().from(U).where(and(eq(U.organizationId, ctx.organizationId), eq(U.establishmentId, est.id), isNull(U.archivedAt))).orderBy(asc(U.position), asc(U.createdAt));
+  const risks = await dbx.select().from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, est.id), isNull(R.archivedAt))).orderBy(asc(R.createdAt));
+  const versions = await dbx.select({ id: V.id, versionNo: V.versionNo, note: V.note, publishedAt: V.publishedAt, publishedByName: V.publishedByName })
+    .from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id))).orderBy(desc(V.versionNo));
+  const withPriority = (r: typeof risks[number]) => ({ ...r, ...riskPriority(r.gravity, r.probability) });
+  const all = risks.map(withPriority);
+  return {
+    establishment: { id: est.id, name: est.name },
+    units: units.map((u) => ({ ...u, risks: all.filter((r) => r.unitId === u.id).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) })),
+    versions,
+    counts: { risks: all.length, toEvaluate: all.filter((r) => r.priority === "a_evaluer").length, high: all.filter((r) => r.priority === "elevee").length,
+      openActions: all.filter((r) => r.actionStatus && r.actionStatus !== "faite").length, fromTemplate: all.filter((r) => r.fromTemplate).length },
+  };
+}
+
+/* ───────────── Écriture ───────────── */
+
+async function audit(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], ctx: AccessContext, action: string, entityType: string, entityId: string | null, before: unknown, after: unknown) {
+  await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action, entityType, entityId, before: before ?? null, after: after ?? null });
+}
+
+/** Charge le modèle restaurant (unités et dangers proposés, sans cotation). Refusé si le DUERP contient déjà des unités. */
+export async function loadDuerpTemplate(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(U).where(and(eq(U.organizationId, ctx.organizationId), eq(U.establishmentId, est.id), isNull(U.archivedAt))) as [{ n: number }];
+    if (Number(n) > 0) throw new ComplianceError("Le DUERP contient déjà des unités de travail : le modèle ne se charge que sur un DUERP vide.");
+    let risks = 0;
+    for (const [i, t] of DUERP_TEMPLATE.entries()) {
+      const [u] = await tx.insert(U).values({ organizationId: ctx.organizationId, establishmentId: est.id, name: t.unit, description: t.description, position: i }).returning();
+      await tx.insert(R).values(t.risks.map((r) => ({ organizationId: ctx.organizationId, establishmentId: est.id, unitId: u!.id, hazard: r.hazard, situation: r.situation, fromTemplate: true })));
+      risks += t.risks.length;
+    }
+    await audit(tx, ctx, "duerp.template_load", "establishment", est.id, null, { units: DUERP_TEMPLATE.length, risks });
+    return { units: DUERP_TEMPLATE.length, risks };
+  });
+}
+
+async function loadUnit(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new PermissionDeniedError("establishment");
+  const [u] = await dbx.select().from(U).where(and(eq(U.id, id), eq(U.organizationId, ctx.organizationId)));
+  if (!u) throw new ComplianceError("Unité de travail introuvable.");
+  await requireEstablishment(ctx, u.establishmentId, dbx);
+  if (u.archivedAt) throw new ComplianceError("Unité de travail supprimée.");
+  return u;
+}
+
+async function loadRisk(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new PermissionDeniedError("establishment");
+  const [r] = await dbx.select().from(R).where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
+  if (!r) throw new ComplianceError("Risque introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.archivedAt) throw new ComplianceError("Risque supprimé.");
+  return r;
+}
+
+const uniqueName = (e: unknown) => e instanceof Error && /duerp_units_name_uq/.test(`${e.message} ${(e as { cause?: Error }).cause?.message ?? ""}`);
+
+export async function saveDuerpUnit(ctx: AccessContext, input: UnitInput & { establishmentId: string; id?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const v = unitSchema.parse(input);
+  try {
+    return await dbx.transaction(async (tx) => {
+      if (input.id) {
+        const before = await loadUnit(ctx, input.id, tx as unknown as DB);
+        const [row] = await tx.update(U).set({ ...v, updatedAt: new Date() }).where(and(eq(U.id, before.id), eq(U.organizationId, ctx.organizationId))).returning();
+        await audit(tx, ctx, "duerp.unit_update", "duerp_unit", before.id, { name: before.name, description: before.description, headcount: before.headcount }, v);
+        return row!;
+      }
+      if (!isUuid(input.establishmentId)) throw new PermissionDeniedError("establishment");
+      const est = await requireEstablishment(ctx, input.establishmentId, tx as unknown as DB);
+      const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${U.position}), -1)::int` }).from(U).where(and(eq(U.organizationId, ctx.organizationId), eq(U.establishmentId, est.id))) as [{ max: number }];
+      const [row] = await tx.insert(U).values({ organizationId: ctx.organizationId, establishmentId: est.id, ...v, position: Number(max) + 1 }).returning();
+      await audit(tx, ctx, "duerp.unit_create", "duerp_unit", row!.id, null, v);
+      return row!;
+    });
+  } catch (e) {
+    if (uniqueName(e)) throw new ComplianceError("Une unité de travail porte déjà ce nom.");
+    throw e;
+  }
+}
+
+/** Suppression d'une unité (archivage, avec ses risques) : les versions publiées gardent leur contenu. */
+export async function archiveDuerpUnit(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  return dbx.transaction(async (tx) => {
+    const u = await loadUnit(ctx, id, tx as unknown as DB);
+    const now = new Date();
+    await tx.update(R).set({ archivedAt: now, updatedAt: now }).where(and(eq(R.unitId, u.id), eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt)));
+    await tx.update(U).set({ archivedAt: now, updatedAt: now }).where(and(eq(U.id, u.id), eq(U.organizationId, ctx.organizationId)));
+    await audit(tx, ctx, "duerp.unit_archive", "duerp_unit", u.id, { name: u.name }, null);
+  });
+}
+
+export async function saveDuerpRisk(ctx: AccessContext, input: RiskInput & { unitId: string; id?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const v = riskSchema.parse(input);
+  return dbx.transaction(async (tx) => {
+    if (input.id) {
+      const before = await loadRisk(ctx, input.id, tx as unknown as DB);
+      const [row] = await tx.update(R).set({ ...v, updatedAt: new Date() }).where(and(eq(R.id, before.id), eq(R.organizationId, ctx.organizationId))).returning();
+      const pick = (r: typeof before) => ({ hazard: r.hazard, situation: r.situation, existingMeasures: r.existingMeasures, gravity: r.gravity, probability: r.probability, plannedAction: r.plannedAction, actionOwner: r.actionOwner, actionDue: r.actionDue, actionStatus: r.actionStatus });
+      await audit(tx, ctx, "duerp.risk_update", "duerp_risk", before.id, pick(before), pick(row!));
+      return row!;
+    }
+    const u = await loadUnit(ctx, input.unitId, tx as unknown as DB);
+    const [row] = await tx.insert(R).values({ organizationId: ctx.organizationId, establishmentId: u.establishmentId, unitId: u.id, ...v }).returning();
+    await audit(tx, ctx, "duerp.risk_create", "duerp_risk", row!.id, null, v);
+    return row!;
+  });
+}
+
+export async function archiveDuerpRisk(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  return dbx.transaction(async (tx) => {
+    const r = await loadRisk(ctx, id, tx as unknown as DB);
+    await tx.update(R).set({ archivedAt: new Date(), updatedAt: new Date() }).where(and(eq(R.id, r.id), eq(R.organizationId, ctx.organizationId)));
+    await audit(tx, ctx, "duerp.risk_archive", "duerp_risk", r.id, { hazard: r.hazard, situation: r.situation }, null);
+  });
+}
+
+/* ───────────── Versions publiées ───────────── */
+
+export type DuerpSnapshot = {
+  establishmentName: string;
+  disclaimer: string;
+  units: { name: string; description: string | null; headcount: number | null; risks: {
+    hazard: string; situation: string; existingMeasures: string | null; gravity: number | null; probability: number | null; score: number | null; priority: string;
+    plannedAction: string | null; actionOwner: string | null; actionDue: string | null; actionStatus: string | null; fromTemplate: boolean;
+  }[] }[];
+};
+
+/** Publie le brouillon en version figée et numérotée. Exige au moins un risque et un motif de mise à jour. */
+export async function publishDuerp(ctx: AccessContext, establishmentId: string, input: { note: string; authorName: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const note = input.note?.trim();
+  if (!note) throw new ComplianceError("Indiquez le motif de cette version (création, mise à jour annuelle, accident, nouvel équipement…).");
+  const d = await getDuerp(ctx, establishmentId, dbx);
+  if (!d.counts.risks) throw new ComplianceError("Le DUERP ne contient aucun risque : rien à publier.");
+  const snapshot: DuerpSnapshot = {
+    establishmentName: d.establishment.name, disclaimer: DUERP_DISCLAIMER,
+    units: d.units.map((u) => ({ name: u.name, description: u.description, headcount: u.headcount, risks: u.risks.map((r) => ({
+      hazard: r.hazard, situation: r.situation, existingMeasures: r.existingMeasures, gravity: r.gravity, probability: r.probability, score: r.score, priority: r.priority,
+      plannedAction: r.plannedAction, actionOwner: r.actionOwner, actionDue: r.actionDue, actionStatus: r.actionStatus, fromTemplate: r.fromTemplate,
+    })) })),
+  };
+  return dbx.transaction(async (tx) => {
+    // Verrou par établissement : deux publications simultanées ne prennent pas le même numéro.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp:${d.establishment.id}`}))`);
+    const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${V.versionNo}), 0)::int` }).from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, d.establishment.id))) as [{ max: number }];
+    const [row] = await tx.insert(V).values({ organizationId: ctx.organizationId, establishmentId: d.establishment.id, versionNo: Number(max) + 1, note: note.slice(0, 500), snapshot,
+      publishedBy: ctx.userId, publishedByName: (input.authorName || "Utilisateur").slice(0, 120) }).returning();
+    await audit(tx, ctx, "duerp.publish", "duerp_version", row!.id, null, { versionNo: row!.versionNo, note: row!.note, risks: d.counts.risks, toEvaluate: d.counts.toEvaluate });
+    return row!;
+  });
+}
+
+export async function getDuerpVersion(ctx: AccessContext, establishmentId: string, versionNo: number | "latest", dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const where = and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id), versionNo === "latest" ? undefined : eq(V.versionNo, versionNo));
+  const [row] = await dbx.select().from(V).where(where).orderBy(desc(V.versionNo)).limit(1);
+  return row ?? null;
+}
+
+/** PDF d'une version publiée (instantané figé : il ne change plus si le brouillon évolue). */
+export async function duerpPdf(v: { versionNo: number; note: string; publishedAt: Date; publishedByName: string; snapshot: unknown }) {
+  const s = v.snapshot as DuerpSnapshot;
+  const date = v.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  const blocks: Block[] = [
+    { kind: "title", text: "Document unique d'évaluation des risques professionnels" },
+    { kind: "subtitle", text: `${s.establishmentName} · version ${v.versionNo} publiée le ${date} par ${v.publishedByName}` },
+    { kind: "para", bold: true, text: s.disclaimer },
+    { kind: "para", text: `Motif de cette version : ${v.note}` },
+    { kind: "heading", text: "Méthode de cotation proposée par ALTAIR (à valider)" },
+    { kind: "list", items: [
+      `Gravité : ${GRAVITY.map((g, i) => `${i + 1} = ${g}`).join(" ; ")}`,
+      `Probabilité : ${PROBABILITY.map((p, i) => `${i + 1} = ${p}`).join(" ; ")}`,
+      "Priorité = gravité × probabilité : 1 à 3 faible, 4 à 8 moyenne, 9 à 16 élevée.",
+    ] },
+  ];
+  for (const u of s.units) {
+    blocks.push({ kind: "heading", text: `Unité de travail : ${u.name}${u.headcount !== null ? ` (${u.headcount} personne${u.headcount > 1 ? "s" : ""} exposée${u.headcount > 1 ? "s" : ""})` : ""}` });
+    if (u.description) blocks.push({ kind: "para", text: u.description });
+    blocks.push(u.risks.length ? { kind: "table", columns: [{ label: "Danger et situation", width: 3 }, { label: "Mesures existantes", width: 2.5 }, { label: "G", width: 0.4 }, { label: "P", width: 0.4 }, { label: "Priorité", width: 1.1 }, { label: "Action prévue", width: 3 }],
+      rows: u.risks.map((r) => [`${hazardLabel(r.hazard)} : ${r.situation}${r.fromTemplate ? " (proposé par le modèle)" : ""}`, r.existingMeasures ?? "À compléter", r.gravity ? String(r.gravity) : "-", r.probability ? String(r.probability) : "-",
+        PRIORITY_LABEL[r.priority as keyof typeof PRIORITY_LABEL] ?? r.priority,
+        r.plannedAction ? `${r.plannedAction}${r.actionOwner ? ` · ${r.actionOwner}` : ""}${r.actionDue ? ` · ${fr(r.actionDue)}` : ""} · ${actionStatusLabel(r.actionStatus)}` : "Aucune"]) }
+      : { kind: "para", text: "Aucun risque saisi pour cette unité." });
+  }
+  blocks.push({ kind: "space", size: 16 }, { kind: "signatures", left: ["L'employeur", "Nom, date et signature"], right: ["Avis du professionnel consulté", "Nom, qualité, date"] });
+  return renderPdf(blocks, { title: `DUERP ${s.establishmentName} v${v.versionNo}`, author: "ALTAIR", subject: "Document unique (modèle à valider)", footer: "ALTAIR · modèle à valider par un professionnel" });
+}
+
+export const DUERP_HAZARDS = HAZARDS;
