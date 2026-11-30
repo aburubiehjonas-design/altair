@@ -12,6 +12,7 @@ import { TASK_CATEGORIES, TASK_FREQUENCIES, isLate, parisTime, taskOccursOn, typ
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { proofPhoto } from "./photo-proof";
 
 export { TaskError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -30,6 +31,9 @@ export const taskSchema = z.object({
   onceDate: isoDate.optional().nullable().or(z.literal("")).transform((v) => v || null),
   dueTime: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure invalide (HH:MM)"),
   assigneeUserId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Personne invalide"),
+  /** v0.101 : équipe du planning (attribution automatique à qui travaille ce jour-là) et photo de preuve exigée. */
+  team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
+  photoRequired: z.boolean().default(false),
 }).superRefine((v, c) => {
   if (v.frequency === "weekly" && !v.weekdays.length) c.addIssue({ code: "custom", message: "Choisissez au moins un jour de la semaine." });
   if (v.frequency === "monthly" && !v.monthDay) c.addIssue({ code: "custom", message: "Indiquez le jour du mois." });
@@ -65,6 +69,8 @@ export async function saveTask(ctx: AccessContext, id: string | null, input: Tas
     title: d.title, instructions: d.instructions, category: d.category, frequency: d.frequency,
     weekdays: d.frequency === "weekly" ? [...new Set(d.weekdays)].sort() : null, monthDay: d.frequency === "monthly" ? d.monthDay ?? null : null,
     onceDate: d.frequency === "once" ? d.onceDate : null, dueTime: d.dueTime, assigneeUserId: d.assigneeUserId,
+    // Une personne désignée prime : l'équipe ne sert qu'à l'attribution automatique.
+    team: d.assigneeUserId ? null : d.team, photoRequired: d.photoRequired,
   };
   return dbx.transaction(async (tx) => {
     if (id) {
@@ -108,7 +114,8 @@ export async function dayTasks(ctx: AccessContext, establishmentId: string, now:
   const all = await listTasks(ctx, establishmentId, {}, dbx);
   const due = all.filter(({ task }) => taskOccursOn({ ...task, weekdays: task.weekdays ?? null }, iso));
   const ids = due.map((d) => d.task.id);
-  const done = ids.length ? await dbx.select({ c: schema.taskCompletions, by: schema.users.displayName }).from(schema.taskCompletions)
+  const tc = schema.taskCompletions;
+  const done = ids.length ? await dbx.select({ c: { id: tc.id, taskId: tc.taskId, doneAt: tc.doneAt, comment: tc.comment }, hasPhoto: sql<boolean>`${tc.photo} IS NOT NULL`, by: schema.users.displayName }).from(schema.taskCompletions)
     .innerJoin(schema.users, eq(schema.users.id, schema.taskCompletions.doneBy))
     .where(and(inArray(schema.taskCompletions.taskId, ids), eq(schema.taskCompletions.occurrence, iso), isNull(schema.taskCompletions.cancelledAt))) : [];
   const byTask = new Map(done.map((d) => [d.c.taskId, d]));
@@ -116,23 +123,26 @@ export async function dayTasks(ctx: AccessContext, establishmentId: string, now:
   const tasks = due.map(({ task, assignee }) => {
     const c = byTask.get(task.id);
     const late = !c && (iso < today || (iso === today && isLate(task.dueTime, nowTime)));
-    return { task, assignee, completion: c ? { id: c.c.id, doneAt: c.c.doneAt, by: c.by, comment: c.c.comment } : null, late, mine: task.assigneeUserId === ctx.userId };
+    return { task, assignee, completion: c ? { id: c.c.id, doneAt: c.c.doneAt, by: c.by, comment: c.c.comment, hasPhoto: c.hasPhoto } : null, late, mine: task.assigneeUserId === ctx.userId };
   });
   return { day: iso, tasks, done: tasks.filter((t) => t.completion).length, late: tasks.filter((t) => t.late).length };
 }
 
 /** Coche une tâche pour aujourd'hui (jamais pour un autre jour : pas d'antidatage). */
-export async function completeTask(ctx: AccessContext, input: { taskId: string; comment?: string | null }, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function completeTask(ctx: AccessContext, input: { taskId: string; comment?: string | null; photo?: Uint8Array | null }, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "tasks.do");
   const t = await loadTask(ctx, input.taskId, dbx);
   if (t.archivedAt) throw new TaskError("Cette tâche est archivée.");
   const day = parisDay(now);
   if (!taskOccursOn({ ...t, weekdays: t.weekdays ?? null }, day)) throw new TaskError("Cette tâche n'est pas prévue aujourd'hui.");
   const comment = input.comment?.trim().slice(0, 500) || null;
+  const p = proofPhoto(input.photo);
+  if (t.photoRequired && !p) throw new TaskError(`« ${t.title} » : photo de preuve obligatoire.`);
   try {
     return await dbx.transaction(async (tx) => {
-      const [row] = await tx.insert(schema.taskCompletions).values({ organizationId: ctx.organizationId, establishmentId: t.establishmentId, taskId: t.id, occurrence: day, doneAt: now, doneBy: ctx.userId, comment }).returning();
-      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "task.complete", entityType: "task_completion", entityId: row!.id, after: row });
+      const [row] = await tx.insert(schema.taskCompletions).values({ organizationId: ctx.organizationId, establishmentId: t.establishmentId, taskId: t.id, occurrence: day, doneAt: now, doneBy: ctx.userId, comment,
+        photo: p?.data ?? null, photoMime: p?.mime ?? null }).returning({ id: schema.taskCompletions.id, taskId: schema.taskCompletions.taskId, occurrence: schema.taskCompletions.occurrence, doneAt: schema.taskCompletions.doneAt });
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "task.complete", entityType: "task_completion", entityId: row!.id, after: { ...row, comment, photo: !!p } });
       return row!;
     });
   } catch (e) {
@@ -160,7 +170,9 @@ export async function listCompletions(ctx: AccessContext, establishmentId: strin
   assertPermission(ctx, "tasks.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = schema.taskCompletions;
-  return dbx.select({ c, title: schema.taskDefinitions.title, dueTime: schema.taskDefinitions.dueTime, by: schema.users.displayName }).from(c)
+  const cols = { id: c.id, organizationId: c.organizationId, establishmentId: c.establishmentId, taskId: c.taskId, occurrence: c.occurrence, doneAt: c.doneAt, doneBy: c.doneBy, comment: c.comment,
+    cancelledAt: c.cancelledAt, cancelledBy: c.cancelledBy, cancelReason: c.cancelReason, createdAt: c.createdAt };
+  return dbx.select({ c: cols, hasPhoto: sql<boolean>`${c.photo} IS NOT NULL`, title: schema.taskDefinitions.title, dueTime: schema.taskDefinitions.dueTime, by: schema.users.displayName }).from(c)
     .innerJoin(schema.taskDefinitions, eq(schema.taskDefinitions.id, c.taskId))
     .innerJoin(schema.users, eq(schema.users.id, c.doneBy))
     .where(and(eq(c.organizationId, ctx.organizationId), eq(c.establishmentId, establishmentId), sql`${c.occurrence} BETWEEN ${period.from}::date AND ${period.to}::date`))
@@ -180,4 +192,14 @@ export async function taskStats(ctx: AccessContext, establishmentId: string, now
     for (const { task } of all) if (taskOccursOn({ ...task, weekdays: task.weekdays ?? null }, iso)) { expected++; if (doneKeys.has(`${task.id}|${iso}`)) done++; }
   }
   return { today: { total: today.tasks.length, done: today.done, late: today.late, lateTitles: today.tasks.filter((t) => t.late).map((t) => t.task.title) }, week: { expected, done }, tasks: all.length };
+}
+
+export async function readTaskPhoto(ctx: AccessContext, completionId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "tasks.view");
+  if (!isUuid(completionId)) throw new TaskError("Photo introuvable.");
+  const c = schema.taskCompletions;
+  const [r] = await dbx.select({ establishmentId: c.establishmentId, photo: c.photo, mime: c.photoMime }).from(c).where(and(eq(c.id, completionId), eq(c.organizationId, ctx.organizationId)));
+  if (!r || !r.photo || !r.mime) throw new TaskError("Photo introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return { data: r.photo, mime: r.mime };
 }

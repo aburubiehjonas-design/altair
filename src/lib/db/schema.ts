@@ -1389,11 +1389,20 @@ export const checklistTemplates = pgTable("checklist_templates", {
   items: jsonb("items").$type<string[]>().notNull(),
   /** Heure limite facultative (« HH:MM », heure de Paris) : passée sans check-list remplie, l'alerte devient importante. */
   dueBy: text("due_by"),
+  /** Moment du service (v0.101) : ouverture, service ou fermeture ; null = quand on veut. Sert à l'attribution depuis le planning. */
+  moment: text("moment"),
+  /** Équipe du planning concernée (Cuisine, Salle, Bar…) ; null = toute l'équipe. */
+  team: text("team"),
+  /** Indices (à partir de 0) des points qui exigent une photo de preuve. */
+  photoItems: jsonb("photo_items").$type<number[]>().notNull().default([]),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
-}, (t) => [index("checklist_templates_est_idx").on(t.organizationId, t.establishmentId)]);
+}, (t) => [
+  index("checklist_templates_est_idx").on(t.organizationId, t.establishmentId),
+  check("checklist_templates_moment_ck", sql`${t.moment} IS NULL OR ${t.moment} IN ('ouverture', 'service', 'fermeture')`),
+]);
 
 /** Check-list remplie : réponses figées (libellé du point, oui / non / non évalué, commentaire). */
 export const checklistRuns = pgTable("checklist_runs", {
@@ -1408,12 +1417,27 @@ export const checklistRuns = pgTable("checklist_runs", {
   noCount: integer("no_count").notNull(),
   naCount: integer("na_count").notNull(),
   comment: text("comment"),
+  /** Moment du modèle au moment du passage (figé). */
+  moment: text("moment"),
+  photoCount: integer("photo_count").notNull().default(0),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
   createdAt: createdAt(),
 }, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt)]);
+
+/** Photo de preuve d'un point de check-list (v0.101) : jamais modifiée ni supprimée. */
+export const checklistRunPhotos = pgTable("checklist_run_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  runId: uuid("run_id").notNull().references(() => checklistRuns.id, { onDelete: "restrict" }),
+  itemIndex: integer("item_index").notNull(),
+  photo: bytea("photo").notNull(),
+  mime: text("mime").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("checklist_run_photos_uq").on(t.runId, t.itemIndex)]);
 
 /** Contrôles des huiles de friture (bac = équipement « friteuse ») : contrôle, filtrage ou changement. */
 export const oilChecks = pgTable("oil_checks", {
@@ -1522,6 +1546,10 @@ export const taskDefinitions = pgTable("task_definitions", {
   dueTime: text("due_time"),
   /** Personne désignée (sinon toute l'équipe). */
   assigneeUserId: uuid("assignee_user_id").references(() => users.id),
+  /** Équipe du planning (v0.101) : la tâche revient à qui travaille dans cette équipe ce jour-là (à l'heure limite si elle est fixée). */
+  team: text("team"),
+  /** Photo de preuve exigée pour cocher la tâche. */
+  photoRequired: boolean("photo_required").notNull().default(false),
   startsOn: date("starts_on", { mode: "string" }).notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -1543,6 +1571,8 @@ export const taskCompletions = pgTable("task_completions", {
   doneAt: timestamp("done_at", { withTimezone: true }).notNull().defaultNow(),
   doneBy: uuid("done_by").notNull().references(() => users.id),
   comment: text("comment"),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
@@ -3188,4 +3218,102 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/* ──────────────── Service du jour (v0.101) : caisse, cahier de liaison, incidents ──────────────── */
+
+/**
+ * Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal, fond de caisse.
+ * Les ventes restent celles de la caisse officielle (Cashpad ou fichier importé) : rien n'y est modifié.
+ * Jamais modifié ni supprimé, annulable avec motif.
+ */
+export const cashCounts = pgTable("cash_counts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Journée de service (Paris). */
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  /** fermeture, ouverture */
+  kind: text("kind").notNull(),
+  /** Nombre de billets et pièces par valeur (« 50 », « 0.20 »…). */
+  denominations: jsonb("denominations").$type<Record<string, number>>().notNull(),
+  countedTotal: numeric("counted_total", { precision: 12, scale: 2 }).notNull(),
+  /** Fond de caisse au début de la journée (repris du comptage précédent, modifiable). */
+  openingFloat: numeric("opening_float", { precision: 12, scale: 2 }),
+  /** Fond de caisse laissé pour le lendemain (fermeture). */
+  floatKept: numeric("float_kept", { precision: 12, scale: 2 }),
+  comment: text("comment"),
+  /** Photo du ticket Z ou de l'enveloppe (facultative). */
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  countedBy: uuid("counted_by").notNull().references(() => users.id),
+  countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cash_counts_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  check("cash_counts_kind_ck", sql`${t.kind} IN ('fermeture', 'ouverture')`),
+  check("cash_counts_amounts_ck", sql`${t.countedTotal} >= 0 AND (${t.openingFloat} IS NULL OR ${t.openingFloat} >= 0) AND (${t.floatKept} IS NULL OR ${t.floatKept} >= 0)`),
+]);
+
+/** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
+export const logbookEntries = pgTable("logbook_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** info, a_traiter, client, livraison, equipe */
+  category: text("category").notNull().default("info"),
+  /** Équipe visée (null = tout le monde). */
+  team: text("team"),
+  body: text("body").notNull(),
+  important: boolean("important").notNull().default(false),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  authorId: uuid("author_id").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  /** Pour un message « à traiter » : qui l'a traité, quand, comment. */
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  doneBy: uuid("done_by").references(() => users.id),
+  doneNote: text("done_note"),
+}, (t) => [
+  index("logbook_entries_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("logbook_entries_category_ck", sql`${t.category} IN ('info', 'a_traiter', 'client', 'livraison', 'equipe')`),
+]);
+
+/** Lecture d'un message du cahier de liaison (« lu par »). */
+export const logbookReads = pgTable("logbook_reads", {
+  entryId: uuid("entry_id").notNull().references(() => logbookEntries.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.entryId, t.userId] })]);
+
+/** Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… */
+export const incidents = pgTable("incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  kind: text("kind").notNull(),
+  severity: text("severity").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  /** Mesures prises sur le moment. */
+  actionsTaken: text("actions_taken"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  status: text("status").notNull().default("ouvert"),
+  reportedBy: uuid("reported_by").notNull().references(() => users.id),
+  reportedAt: timestamp("reported_at", { withTimezone: true }).notNull().defaultNow(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  followUp: text("follow_up"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("incidents_est_idx").on(t.organizationId, t.establishmentId, t.occurredAt),
+  check("incidents_kind_ck", sql`${t.kind} IN ('client', 'accident', 'casse', 'vol', 'securite', 'hygiene', 'livraison', 'autre')`),
+  check("incidents_severity_ck", sql`${t.severity} IN ('mineur', 'important', 'grave')`),
+  check("incidents_status_ck", sql`${t.status} IN ('ouvert', 'clos')`),
+  check("incidents_closed_ck", sql`${t.status} = 'ouvert' OR (${t.closedAt} IS NOT NULL AND ${t.followUp} IS NOT NULL)`),
 ]);

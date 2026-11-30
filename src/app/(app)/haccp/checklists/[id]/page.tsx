@@ -17,7 +17,7 @@ export default async function FillChecklistPage({ params }: { params: Promise<{ 
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader eyebrow="ALTAIR HACCP · Check-list" title={t.name} description="Répondez à chaque point. L'heure et votre nom sont enregistrés à la validation." />
-      <ChecklistFillForm templateId={t.id} items={t.items} />
+      <ChecklistFillForm templateId={t.id} items={t.items} photoItems={t.photoItems ?? []} />
     </div>
   );
 }

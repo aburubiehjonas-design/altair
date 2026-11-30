@@ -1,5 +1,22 @@
 # Journal des modifications
 
+## [0.101.0] — 30/11/2026 — Service du jour sans papier
+### Ajouté
+- **Mon service** (`/service`, menu « Mon espace » et onglet « Service » sur téléphone, comptes Employé et Cuisine compris) : ce qui revient à la personne connectée aujourd'hui, **attribué automatiquement depuis le planning du jour** : check-lists d'ouverture (à qui commence le plus tôt dans l'équipe), de fermeture (à qui finit le plus tard, shifts après minuit compris), de service (toute l'équipe présente, à l'heure limite si elle est fixée), tâches d'équipe, nettoyages dus du plan HACCP, comptage de caisse pour qui ferme ; reste de l'équipe et « qui est de service ».
+- **Check-lists par moment et par équipe** (logique HACCP existante, rien de dupliqué) : champs « Moment du service » et « Équipe du planning » ; check-lists types Ouverture et Fermeture (cuisine) plus Ouverture salle et Fermeture salle.
+- **Photo de preuve** : un point de check-list marqué « [photo] » l'exige (prise avec le téléphone) ; photo facultative sur tout point ; une tâche peut exiger une photo pour être cochée. Photos figées, servies seulement aux personnes de l'établissement.
+- **Tâches d'équipe** : « Pour » accepte une équipe du planning (la tâche revient chaque jour à qui y travaille) ; une personne désignée prime.
+- **Comptage de caisse** (`/service/caisse`) : billets et pièces, total en décimal exact, fond de caisse du début repris du comptage précédent, fond laissé pour le lendemain, photo du ticket Z. La direction (finance.view) voit les espèces des ventes importées, l'attendu et l'écart (estimation de contrôle) ; l'équipe compte « à l'aveugle ». Annulation avec motif, jamais de modification.
+- **Cahier de liaison** (`/service/liaison`) : message daté et signé, type (information, à traiter, client, livraison, équipe), équipe visée, important, photo ; « lu par » automatique à l'ouverture ; un message « à traiter » se clôt avec ce qui a été fait ; jamais supprimé.
+- **Registre des incidents** (`/service/incidents`) : client, accident, casse, vol, sécurité, hygiène, livraison ; gravité, heure, mesures prises, photo ; clôture par un responsable avec la suite donnée ; pannes d'équipement en cours rappelées (module Maintenance). Rappel : ce registre ne remplace pas la déclaration officielle d'un accident du travail.
+- **Rapport de fermeture** : nouvelle section « Service » (check-lists d'ouverture et de fermeture non faites avec qui devait les faire, incidents, messages du cahier, photos de preuve, caisse comptée, espèces attendues et écart pour la direction, comparés à la veille).
+### Sécurité
+- Nouveaux droits « logbook.use » (direction, gérant, chef, employé, cuisine) et « cash.count » (direction, gérant, employé) ; incidents sur « maintenance.report » / « maintenance.manage » ; annulation d'un comptage : « finance.view ». Écritures auditées (sans recopier les photos) ; photos limitées à 5 Mo, type reconnu par signature.
+### Technique
+- Migration 0079 (`cash_counts`, `checklist_run_photos`, `logbook_entries`, `logbook_reads`, `incidents` ; colonnes `moment`, `team`, `photo_items` des check-lists, `team`, `photo_required` des tâches, photo des tâches cochées) ; gardes en base : comptages annulables seulement, photos de check-list immuables, messages et incidents jamais supprimés. `src/lib/ops/service.ts` (règles pures), services `service-day`, `cash-counts`, `logbook`, `incidents`, `photo-proof`. ADR-112, K-176, K-177.
+### Tests
+- `service-rules.test.ts` (unitaires : attribution, caisse en décimal, écart inconnu jamais 0) ; `service-day.test.ts` (intégration : attribution par le planning, photos obligatoires, comptage à l'aveugle et écart, cahier de liaison, incidents, section du rapport de fermeture, droits et isolation).
+
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.

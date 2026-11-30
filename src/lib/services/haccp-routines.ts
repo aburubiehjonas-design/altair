@@ -15,6 +15,8 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { parisHHMM } from "@/lib/team/clock";
+import { isMoment } from "@/lib/ops/service";
+import { proofPhoto } from "./photo-proof";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -259,6 +261,10 @@ export const checklistTemplateSchema = z.object({
   items: z.array(z.string().trim().max(200)).transform((a) => a.filter(Boolean)).refine((a) => a.length > 0, "Ajoutez au moins un point de contrôle").refine((a) => a.length <= 60, "60 points au maximum"),
   dueBy: z.string().trim().optional().transform((v) => v || null)
     .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (ex. 10:30)"),
+  /** v0.101 : moment du service et équipe du planning (attribution automatique), points avec photo de preuve. */
+  moment: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isMoment(v), "Moment invalide"),
+  team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
+  photoItems: z.array(z.coerce.number().int().min(0)).max(60).default([]),
 });
 
 async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
@@ -290,16 +296,18 @@ export async function saveChecklistTemplate(ctx: AccessContext, id: string | nul
   assertPermission(ctx, "haccp.manage");
   const data = checklistTemplateSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  const photoItems = [...new Set(data.photoItems)].filter((i) => i < data.items.length).sort((a, b) => a - b);
+  const extra = { moment: data.moment, team: data.team, photoItems };
   return dbx.transaction(async (tx) => {
     if (id) {
       const before = await loadTemplate(ctx, id, tx as unknown as DB);
       if (before.establishmentId !== data.establishmentId) throw new HaccpError("Une check-list reste dans son établissement.");
-      const [row] = await tx.update(schema.checklistTemplates).set({ name: data.name, items: data.items, dueBy: data.dueBy }).where(eq(schema.checklistTemplates.id, id)).returning();
+      const [row] = await tx.update(schema.checklistTemplates).set({ name: data.name, items: data.items, dueBy: data.dueBy, ...extra }).where(eq(schema.checklistTemplates.id, id)).returning();
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.update", entityType: "checklist_template", entityId: id, before, after: row });
       return row!;
     }
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${schema.checklistTemplates.position}), 0)` }).from(schema.checklistTemplates).where(eq(schema.checklistTemplates.establishmentId, data.establishmentId)) as [{ max: number }];
-    const [row] = await tx.insert(schema.checklistTemplates).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, name: data.name, items: data.items, dueBy: data.dueBy, position: Number(max) + 1, createdBy: ctx.userId }).returning();
+    const [row] = await tx.insert(schema.checklistTemplates).values({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, name: data.name, items: data.items, dueBy: data.dueBy, ...extra, position: Number(max) + 1, createdBy: ctx.userId }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist_template.create", entityType: "checklist_template", entityId: row!.id, after: row });
     return row!;
   });
@@ -318,7 +326,9 @@ export async function createChecklistPresets(ctx: AccessContext, establishmentId
   assertPermission(ctx, "haccp.manage");
   const existing = (await listChecklistTemplates(ctx, establishmentId, {}, dbx)).map((t) => t.template.name.toLowerCase());
   let n = 0;
-  for (const p of CHECKLIST_PRESETS) if (!existing.includes(p.name.toLowerCase())) { await saveChecklistTemplate(ctx, null, { establishmentId, name: p.name, items: [...p.items] }, dbx); n++; }
+  for (const p of CHECKLIST_PRESETS) if (!existing.includes(p.name.toLowerCase())) {
+    await saveChecklistTemplate(ctx, null, { establishmentId, name: p.name, items: [...p.items], moment: p.moment, team: p.team, dueBy: p.dueBy ?? undefined, photoItems: [...(p.photoItems ?? [])] }, dbx); n++;
+  }
   return n;
 }
 
@@ -328,8 +338,11 @@ export const checklistRunSchema = z.object({
   comment: optText(1000),
 });
 
-/** Check-list remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés. */
-export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema>, dbx: DB = defaultDb) {
+/**
+ * Check-list remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés.
+ * v0.101 : un point marqué « photo de preuve » exige une photo quand il est répondu « Oui » ou « Non » ; une photo est acceptée sur tout point.
+ */
+export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema>, dbx: DB = defaultDb, photos: Record<number, Uint8Array> = {}) {
   assertPermission(ctx, "haccp.record");
   const data = checklistRunSchema.parse(input);
   const t = await loadTemplate(ctx, data.templateId, dbx);
@@ -337,16 +350,41 @@ export async function submitChecklist(ctx: AccessContext, input: z.input<typeof 
   if (data.answers.length !== t.items.length) throw new HaccpError("La check-list a changé pendant la saisie : rechargez la page.");
   const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
   if (missing >= 0) throw new HaccpError(`« ${t.items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
+  const proofs: { index: number; data: Buffer; mime: string }[] = [];
+  for (const [k, bytes] of Object.entries(photos)) {
+    const index = Number(k);
+    if (!Number.isInteger(index) || index < 0 || index >= t.items.length) continue;
+    const p = proofPhoto(bytes, `La photo de « ${t.items[index]} »`);
+    if (p) proofs.push({ index, ...p });
+  }
+  const needPhoto = (t.photoItems ?? []).find((i) => i < t.items.length && data.answers[i]!.answer !== "na" && !proofs.some((p) => p.index === i));
+  if (needPhoto !== undefined) throw new HaccpError(`« ${t.items[needPhoto]} » : photo de preuve obligatoire.`);
   const answers = t.items.map((label, i) => ({ label, answer: data.answers[i]!.answer, comment: data.answers[i]!.comment }));
   const count = (k: string) => answers.filter((a) => a.answer === k).length;
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.checklistRuns).values({
       organizationId: ctx.organizationId, establishmentId: t.establishmentId, templateId: t.id, templateName: t.name, answers,
-      yesCount: count("oui"), noCount: count("non"), naCount: count("na"), comment: data.comment, recordedBy: ctx.userId,
+      yesCount: count("oui"), noCount: count("non"), naCount: count("na"), comment: data.comment, moment: t.moment, photoCount: proofs.length, recordedBy: ctx.userId,
     }).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist.submit", entityType: "checklist_run", entityId: row!.id, after: row });
+    if (proofs.length) await tx.insert(schema.checklistRunPhotos).values(proofs.map((p) => ({ organizationId: ctx.organizationId, establishmentId: t.establishmentId, runId: row!.id, itemIndex: p.index, photo: p.data, mime: p.mime })));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist.submit", entityType: "checklist_run", entityId: row!.id, after: { ...row, photos: proofs.map((p) => p.index) } });
     return row!;
   });
+}
+
+/** Points d'un passage qui ont une photo de preuve. */
+export async function checklistRunPhotoIndexes(ctx: AccessContext, runId: string, dbx: DB = defaultDb) {
+  await getChecklistRun(ctx, runId, dbx);
+  const p = schema.checklistRunPhotos;
+  return (await dbx.select({ i: p.itemIndex }).from(p).where(and(eq(p.runId, runId), eq(p.organizationId, ctx.organizationId)))).map((x) => x.i);
+}
+
+export async function readChecklistPhoto(ctx: AccessContext, runId: string, itemIndex: number, dbx: DB = defaultDb) {
+  await getChecklistRun(ctx, runId, dbx);
+  const p = schema.checklistRunPhotos;
+  const [r] = await dbx.select({ photo: p.photo, mime: p.mime }).from(p).where(and(eq(p.runId, runId), eq(p.itemIndex, itemIndex), eq(p.organizationId, ctx.organizationId)));
+  if (!r) throw new HaccpError("Photo introuvable.");
+  return { data: r.photo, mime: r.mime };
 }
 
 export async function listChecklistRuns(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb, limit = 2000) {

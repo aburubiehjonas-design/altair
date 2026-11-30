@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Le service du jour sans papier",
+    highlights: [
+      { text: "Nouvelle page « Mon service » : chacun voit ce qui lui revient aujourd'hui, attribué tout seul depuis le planning (l'ouverture à qui arrive le premier, la fermeture à qui part le dernier, les tâches de son équipe).", href: "/service" },
+      { text: "Check-lists d'ouverture et de fermeture pour la cuisine et la salle, avec photo de preuve sur les points importants (alarme, gaz coupé…). Une tâche peut aussi exiger une photo.", href: "/haccp/checklists" },
+      { text: "Comptage de caisse à la fermeture : on compte billets et pièces, le total se fait tout seul et le fond de caisse est repris de la veille. La direction voit l'écart avec les espèces des ventes.", href: "/service/caisse" },
+      { text: "Cahier de liaison entre les services (lu par qui, à traiter, photo) et registre des incidents (client, accident, casse, vol…) : tout remonte dans le rapport de fermeture du jour.", href: "/service/liaison" },
+    ],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",

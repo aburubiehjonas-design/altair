@@ -33,6 +33,11 @@ import { receptionGaps } from "./orders";
 import { listReadings, listReceptionControls, todayRound } from "./haccp";
 import { cleaningDueOn, listChecklistRuns, listChecklistTemplates, listOilChecks } from "./haccp-routines";
 import { dayTasks } from "./tasks";
+import { checklistDuties } from "./service-day";
+import { cashDay } from "./cash-counts";
+import { listIncidents } from "./incidents";
+import { listLogbook } from "./logbook";
+import { dutyLabel, incidentKindLabel, incidentSeverityLabel, logbookCategoryLabel } from "@/lib/ops/service";
 import { dayBoard } from "./clock";
 import { dueDocuments } from "./business-docs";
 import { draftKindsFor, pendingDraftsByKind } from "./automation-drafts";
@@ -100,6 +105,7 @@ export async function closingReport(ctx: AccessContext, establishmentId: string,
     { code: "stocks", title: "Stocks : signaux du jour", permission: can("stock.view"), compare: ["j1"], build: (d, main) => stockSection(ctx, establishmentId, d, main, finance, can("purchases.view"), opts, dbx) },
     { code: "haccp", title: "HACCP", permission: can("haccp.view"), compare: ["j1", "weekdayN1"], build: (d, main) => haccpSection(ctx, establishmentId, d, main, d < today, opts, dbx) },
     { code: "taches", title: "Tâches", permission: can("tasks.view"), compare: ["j1", "weekdayN1"], build: (d, main) => tasksSection(ctx, establishmentId, d, main, now, opts, dbx) },
+    { code: "service", title: "Service : ouverture, fermeture, caisse et registres", permission: can("tasks.view"), compare: ["j1"], build: (d, main) => serviceSection(ctx, establishmentId, d, main, now, opts, dbx) },
     { code: "pointage", title: "Pointage et présence", permission: can("clock.view"), compare: ["j1", "weekdayN1"], build: (d, main) => clockSection(ctx, establishmentId, d, main, d < today, now, opts, dbx) },
     {
       code: "masse_salariale", title: "Masse salariale estimée", permission: finance, compare: ["j1", "weekdayN1"],
@@ -299,6 +305,80 @@ async function tasksSection(ctx: AccessContext, est: string, d: string, main: bo
   if (!main) return { figures, tables: [], notes: [] };
   const late = t.tasks.filter((x) => x.late);
   return { figures, tables: late.length ? [{ title: "Tâches en retard", columns: ["Tâche", "Heure limite", "Assignée à"], rows: late.slice(0, 10).map((x) => [x.task.title, x.task.dueTime ? x.task.dueTime.slice(0, 5) : "", x.assignee ?? ""]) }] : [], notes: [] };
+}
+
+/**
+ * Service du jour (v0.101) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
+ * comptage de caisse (montants avec finance.view seulement), incidents et cahier de liaison du jour.
+ */
+async function serviceSection(ctx: AccessContext, est: string, d: string, main: boolean, now: Date, opts: (d: string, o: Omit<FigureOpts, "period" | "isDemo">) => FigureOpts, dbx: DB): Promise<Built> {
+  const can = (p: Permission) => hasPermission(ctx.role, p);
+  const figures: Figure[] = [], tables: ClosingTable[] = [], notes: string[] = [];
+  const period = dayPeriod(d);
+  let photos = 0;
+  if (can("haccp.view")) {
+    const duties = await checklistDuties(ctx, est, d, now, dbx);
+    const src = ["Check-lists (HACCP) attribuées par le planning du jour (Service du jour)"];
+    for (const [moment, key, label] of [["ouverture", "service.opening_missed", "Check-lists d'ouverture non faites"], ["fermeture", "service.closing_missed", "Check-lists de fermeture non faites"]] as const) {
+      const list = duties.filter((x) => x.moment === moment);
+      figures.push(countFigure(key, label, list.length ? list.filter((x) => !x.run).length : null, opts(d, { formula: `Check-lists « ${moment} » actives sans passage non annulé ce jour`, sources: src,
+        missingReason: `Aucune check-list d'${moment === "ouverture" ? "ouverture" : "fermeture"} configurée (HACCP › Check-lists, champ « Moment du service »).` })));
+    }
+    photos += duties.reduce((t, x) => t + (x.run?.photoCount ?? 0), 0);
+    if (main) {
+      const shown = duties.filter((x) => x.moment === "ouverture" || x.moment === "fermeture");
+      if (shown.length) tables.push({ title: "Ouverture et fermeture", columns: ["Check-list", "Prévue pour (planning)", "Faite"],
+        rows: shown.map((x) => [x.template.name, dutyLabel(x.people, x.template.team), x.run ? `${parisHHMM(new Date(x.run.doneAt))} par ${x.run.by}${x.run.noCount ? ` (${x.run.noCount} non)` : ""}` : "Non faite"]) });
+    }
+  }
+  if (can("tasks.view")) {
+    const tc = schema.taskCompletions;
+    const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(tc)
+      .where(and(eq(tc.organizationId, ctx.organizationId), eq(tc.establishmentId, est), eq(tc.occurrence, d), sql`${tc.cancelledAt} IS NULL AND ${tc.photo} IS NOT NULL`));
+    photos += Number(n!.n);
+  }
+  if (can("maintenance.view")) {
+    const inc = await listIncidents(ctx, est, { from: d, to: d }, dbx);
+    photos += inc.filter((i) => i.hasPhoto).length;
+    figures.push(countFigure("service.incidents", "Incidents du jour", inc.length, opts(d, { formula: "Incidents survenus ce jour (registre des incidents)", sources: ["Registre des incidents (Service du jour)"],
+      warnings: inc.length ? [] : ["Aucun incident enregistré (un incident non signalé n'apparaît pas)."] })));
+    if (main && inc.length) tables.push({ title: "Incidents", columns: ["Heure", "Type", "Gravité", "Incident", "État"],
+      rows: inc.slice(0, 15).map((i) => [parisHHMM(new Date(i.occurredAt)), incidentKindLabel(i.kind), incidentSeverityLabel(i.severity), i.title, i.status === "ouvert" ? "Ouvert" : "Clos"]) });
+  }
+  if (can("logbook.use")) {
+    const lb = await listLogbook(ctx, est, period, dbx);
+    photos += lb.filter((x) => x.hasPhoto).length;
+    figures.push(countFigure("service.logbook", "Messages du cahier de liaison", lb.length, opts(d, { formula: "Messages écrits ce jour dans le cahier de liaison", sources: ["Cahier de liaison (Service du jour)"] })));
+    const open = lb.filter((x) => x.category === "a_traiter" && !x.doneAt);
+    if (main && lb.length) tables.push({ title: "Cahier de liaison", columns: ["Heure", "Auteur", "Type", "Message"],
+      rows: lb.slice(0, 12).reverse().map((x) => [parisHHMM(new Date(x.createdAt)), x.author, logbookCategoryLabel(x.category) + (x.category === "a_traiter" ? (x.doneAt ? " (traité)" : " (à traiter)") : ""), x.body.length > 140 ? `${x.body.slice(0, 139)}…` : x.body]) });
+    if (main && open.length) notes.push(`${open.length} message(s) « à traiter » encore ouvert(s) pour le service suivant.`);
+  }
+  if (can("cash.count")) {
+    const cc = schema.cashCounts;
+    const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(cc)
+      .where(and(eq(cc.organizationId, ctx.organizationId), eq(cc.establishmentId, est), eq(cc.businessDay, d), sql`${cc.cancelledAt} IS NULL AND ${cc.photo} IS NOT NULL`,
+        can("finance.view") ? undefined : eq(cc.countedBy, ctx.userId)));
+    photos += Number(n!.n);
+  }
+  figures.push(countFigure("service.photos", "Photos de preuve", photos, opts(d, { formula: "Photos jointes ce jour aux check-lists, tâches, incidents, messages et comptages de caisse que votre rôle peut voir", sources: ["Service du jour"] })));
+  if (can("finance.view") && can("cash.count") && can("sales.view")) {
+    const c = await cashDay(ctx, est, d, dbx);
+    const src = ["Comptage de caisse (Service du jour)"];
+    const missing = "Aucun comptage de caisse de fermeture ce jour (Service › Caisse).";
+    figures.push(eurFigure("service.cash_counted", "Caisse comptée (fermeture)", c.closing ? c.closing.countedTotal : null, opts(d, { status: "real_unvalidated", reliability: "high", formula: "Σ billets et pièces × valeur, dernier comptage de fermeture non annulé", sources: src, missingReason: missing })));
+    const estOpts = (formula: string) => opts(d, { status: "estimated", reliability: "medium", formula, sources: [...src, "Ventes importées (modes de paiement espèces)"], warnings: c.warnings,
+      missingReason: c.closing ? (c.warnings[0] ?? "Attendu inconnu.") : missing });
+    figures.push(eurFigure("service.cash_expected", "Espèces attendues (fond + ventes)", c.expected, estOpts("Fond de caisse du début + Σ ventes TTC payées en espèces (ventes importées)")));
+    figures.push(eurFigure("service.cash_gap", "Écart de caisse (compté − attendu)", c.gap, estOpts("Caisse comptée − espèces attendues")));
+    if (main) notes.push("Écart de caisse : contrôle de gestion, pas un résultat comptable ; la caisse officielle (Cashpad ou fichier de caisse) n'est jamais modifiée.");
+  } else if (can("cash.count")) {
+    const cc = schema.cashCounts;
+    const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(cc)
+      .where(and(eq(cc.organizationId, ctx.organizationId), eq(cc.establishmentId, est), eq(cc.businessDay, d), eq(cc.kind, "fermeture"), sql`${cc.cancelledAt} IS NULL`));
+    figures.push(countFigure("service.cash_counts", "Comptages de caisse de fermeture", Number(n!.n), opts(d, { formula: "Comptages de fermeture non annulés ce jour", sources: ["Comptage de caisse (Service du jour)"] })));
+  }
+  return { figures, tables: main ? tables : [], notes: main ? notes : [] };
 }
 
 async function clockSection(ctx: AccessContext, est: string, d: string, main: boolean, past: boolean, now: Date, opts: (d: string, o: Omit<FigureOpts, "period" | "isDemo">) => FigureOpts, dbx: DB): Promise<Built> {

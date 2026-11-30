@@ -339,6 +339,11 @@
 - [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
+## Zéro papier : service du jour (30/11/2026, fil parallèle)
+- [x] v0.101 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
+- [ ] Rappels automatiques (cloche, e-mail) d'une check-list en retard à la personne désignée (K-176)
+- [ ] Sorties d'espèces dans le comptage de caisse (K-177)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
