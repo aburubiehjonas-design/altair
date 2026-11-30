@@ -1,25 +1,57 @@
 # Journal des modifications
 
-## [0.108.0] — 30/11/2026 — Historique des prix d'offre (K-120)
+## [0.110.0] — 30/11/2026 — Historique des prix d'offre (K-120)
 ### Ajouté
 - **Historique des prix d'offre** (`supplier_offer_prices`) : un point à la création, à chaque changement de prix ou de contenu (saisie ou mercuriale importée), reprise du prix courant des offres existantes à la migration ; affiché sous chaque offre (page de prix d'un article) avec la variation en %.
 - **Offre modifiée à la main chez le fournisseur habituel** : le prix ramené à l'unité de stock devient le prix catalogue et un changement `manual` est tracé ; la hausse est mesurée et alertée comme une mercuriale importée. Offre d'un autre fournisseur, d'une autre référence ou au contenu non convertible : historique seulement.
 ### Technique
-- Migration 0082 (table et reprise). ADR-119 ; K-120 résolu.
+- Migration 0083 (table et reprise). ADR-121 ; K-120 résolu.
 ### Tests
 - `offer-price-history.test.ts`.
 
-## [0.107.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
+## [0.109.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
 ### Modifié
 - **Lecture locale et gratuite par défaut** : la photo ou le PDF du bon de livraison est lu par Tesseract 5 (français + anglais) installé dans l'image du serveur ; un PDF produit par un logiciel est lu directement (`pdftotext -layout`), un PDF scanné est converti en images (`pdftoppm`, 200 dpi, 3 pages au plus). Aucun service externe, aucun coût.
 - **Découpage par règles** (`src/lib/ocr/delivery-note-text.ts`) : numéro et date du bon, référence en tête de ligne, libellé (les « 82% » restent dans le nom), unité, et colonnes reconnues par cohérence quantité × prix unitaire = montant au centime ; sinon quantité seule et montant s'il a des centimes. Totaux, TVA, en-têtes et mentions légales écartés ; une ligne sans prix cohérent n'est gardée que si son libellé ressemble à un produit de la commande.
 - **Clé Anthropic facultative** : utilisée seulement si elle est active et sous son plafond mensuel ; démonstration, clé absente ou plafond atteint → lecture locale. Le moteur utilisé est enregistré (`extracted.engine`, audit) et affiché sur la commande.
 - Rapprochement des libellés : « Œ » et « Æ » ramenés à « oe » et « ae » (« Œufs » ↔ « Oeufs plein air »).
 ### Technique
-- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-118 ; K-184 mis à jour.
+- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-120 ; K-184 mis à jour.
 ### Tests
 - `delivery-note-text.test.ts` (texte réel d'une photo lue par Tesseract), `delivery-note-ocr.test.ts` (vraie lecture d'une photo de test quand Tesseract est installé), `supplier-control.test.ts` (lecture sans clé), e2e (bon lu sans clé).
 
+## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
+### Ajouté
+- **Carte depuis les ventes** (`/configuration/carte`, §20 étape 13) : chaque produit vendu des fichiers de caisse déjà importés (format v2) est proposé avec son dernier prix TTC vendu (montant ÷ quantité, numérique PostgreSQL), son taux de TVA et un type deviné de la catégorie (boisson, dessert, entrée, accompagnement, plat, modifiable). Une case cochée crée la fiche **et** la correspondance produit vendu → fiche (stock théorique, menu engineering). Prix absent : vide, jamais 0. Fiches sans ingrédients : coût matière « Donnée manquante » jusqu'à complément.
+- **Fournisseurs depuis Pennylane** (`/configuration/fournisseurs`, étape 14) : tiers des factures fournisseurs synchronisées, regroupés sans tenir compte de la casse ni des accents, sans doublon avec les fournisseurs existants.
+- **Import en masse par fichier** CSV ou Excel (.xlsx) des salariés (`/configuration/salaries`, étape 12) et des fournisseurs : en-tête reconnu par ses libellés usuels, aperçu sans écriture (« à créer », « déjà présent », « erreur »), puis import tout ou rien. Dates JJ/MM/AAAA, ISO ou série Excel ; civilité ; équipe par défaut. NIR et IBAN jamais lus depuis un fichier ; aucun contrat créé.
+- Carte « Remplissage automatique » sur `/configuration` quand ALTAIR a trouvé des produits ou des fournisseurs à reprendre ; les étapes 12 à 14 mènent à ces pages.
+### Technique
+- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-119, K-188.
+### Tests
+- `setup-files.test.ts` (unitaires), `setup-autofill.test.ts` (carte, Pennylane, fichiers, doublons, tout ou rien, droits, isolation), scénario e2e d'import de salariés.
+### Ajouté (parcours guidé)
+- **Configuration guidée** (`/configuration`, cahier §20) : les 20 étapes du cahier (société, établissement, SIRET, activité, convention collective, Cashpad, Pennylane, banque, réseaux sociaux, Gmail, WhatsApp, salariés, carte, fournisseurs, charges fixes, documents, obligations, objectifs, rapports, collaborateurs) plus le représentant légal, les horaires et le premier import des ventes, regroupées en 5 phases. Chaque étape se coche d'après les données réellement saisies ; jamais à la main.
+- **Informations manquantes** établissement par établissement (« Bistrot : SIRET manquant », « aucun horaire de service »…) et **prochaine étape** mise en avant avec son bouton.
+- **Réglage express** par établissement : type (restaurant, brasserie, café, bar, autre) et horaires du midi et du soir en un formulaire (crée les services de réservation s'il n'y en a aucun, ne remplace jamais des horaires existants).
+- **« Pas concerné »** sur les étapes qui peuvent ne pas s'appliquer (salariés, carte, fournisseurs, Pennylane, banque, Gmail, documents, rapports, collaborateurs) : compté comme terminé, réversible, tracé dans l'audit.
+- Cashpad, réseaux sociaux et WhatsApp restent « en attente d'accès », les obligations réglementaires « en attente de validation » : jamais cochés, jamais comptés.
+- Lien vers la configuration guidée depuis la liste « Bien démarrer » et dans le menu (Système).
+### Technique (parcours guidé)
+- Service `src/lib/services/setup-guide.ts`, migration 0082 (`organizations.onboarding_skipped`). ADR-118, K-187.
+### Tests (parcours guidé)
+- `setup-guide.test.ts` (20 étapes présentes, informations manquantes, réglage express, isolation, droits, « pas concerné »).
+## [0.107.0] — 30/11/2026 — Pages plus rapides sur de gros volumes
+### Amélioré
+- Tableau de bord 5 s → 2,3 s, Résultat 1,4 s → 0,6 s, nouvelle simulation d'investissement 3,2 s → 1 s, mesurés sur une base de 550 000 lignes de ventes (2 établissements, 2 ans) et 214 000 lignes d'audit.
+### Technique
+- `ExactSum` (`src/lib/finance/exact-sum.ts`) : somme exacte en BigInt à l'échelle 10⁻⁴ des chaînes NUMERIC(19,4), repli decimal.js sinon ; utilisée par les indicateurs de ventes (TVA par taux, modes de paiement, répartitions, totaux). Aucun flottant.
+- `toDecimal` garde en mémoire (20 000 entrées au plus) les chaînes déjà analysées : les Decimal sont immuables.
+- Résultat estimé : lecture des 7 colonnes de ventes utiles (`listSalesTotals`) au lieu des 28.
+- Tableau de bord : résultats N, N-1, N-2, indicateurs de ventes, alertes, tuiles et budget lancés en parallèle.
+- Dépendances : `esbuild` forcé en 0.25.12 sous drizzle-kit (alerte Dependabot n° 1, serveur de développement seulement). `pnpm audit` : aucune faille.
+### Tests
+- `exact-sum.test.ts` : même total que `Money.sum`, valeur absolue, refus d'une chaîne invalide.
 ## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.

@@ -579,8 +579,15 @@
     {
       "idx": 82,
       "version": "7",
-      "when": 1796049975262,
-      "tag": "0082_historique_offres",
+      "when": 1796049433753,
+      "tag": "0082_configuration_guidee",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796050228493,
+      "tag": "0083_historique_offres",
       "breakpoints": true
     }
   ]
