@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.107.0] — 30/11/2026 — Centre de notifications
+## [0.108.0] — 30/11/2026 — Centre de notifications
 ### Ajouté
 - **Centre de notifications unique** pour tous les modules (`dispatchNotification`) : cloche, e-mail (file Gmail existante), **push** sur téléphone et ordinateur (application installée ou navigateur, Web Push) et **SMS** par adaptateur de prestataire. Sujets : planning, congés et absences, alertes et automatisations, rapports programmés, réservations en ligne, avis clients, mes idées, idées et entraide, tests.
 - **Mes préférences** (`/notifications/preferences`) : interrupteur par sujet et par canal, pour soi seulement ; canaux réglés ailleurs signalés avec leur lien (e-mails des automatisations, des rapports, des alertes d'avis). Activation du push sur l'appareil, liste et retrait des appareils, numéro de portable pour les SMS, notification d'essai.
@@ -8,14 +8,25 @@
 - **Modèles** (`/notifications/modeles`, droit « members.manage ») : objet et texte de l'e-mail, du push et du SMS par sujet, variables `{{prenom}}`, `{{titre}}`, `{{message}}`, `{{lien}}`, `{{organisation}}`, `{{expediteur}}`, aperçu, retour au texte par défaut.
 - Modules branchés : idées, entraide, réservations en ligne, avis, automatisations (signalements et brouillons), rapports programmés, publication du planning (salariés avec un accès ALTAIR), demandes d'absence (responsables prévenus dans la cloche) et réponses.
 ### SMS
-- Aucun prestataire choisi (pas de service payant) : seul le prestataire **simulé** existe. Rien n'est envoyé ni facturé ; l'historique indique « simulé » avec le numéro masqué. Brancher un prestataire = une implémentation de `SmsProvider` (K-186).
+- Aucun prestataire choisi (pas de service payant) : seul le prestataire **simulé** existe. Rien n'est envoyé ni facturé ; l'historique indique « simulé » avec le numéro masqué. Brancher un prestataire = une implémentation de `SmsProvider` (K-187).
 ### Sécurité
 - Push : clés VAPID créées par ALTAIR, clé privée chiffrée AES-256-GCM ; adresses d'envoi https publiques seulement ; appareil supprimé quand le service de notification le dit désinscrit ; service worker `/sw.js` qui n'ouvre que des liens internes. Destinataires filtrés sur les membres actifs de l'organisation. Préférences, numéro, appareils, modèles et essais tracés à l'audit.
 ### Technique
-- Migration 0082 : `notification_preferences`, `notification_templates`, `push_subscriptions`, `notification_deliveries`, `users.notification_phone`, `platform_settings.vapid_*`. `src/lib/notify/{catalog,push,sms}.ts`, `src/lib/services/notification-center.ts`, `enqueueMailId`. Envoi des push 2 s après la transaction puis par le planificateur (nouvel essai 1, 5, 30 min, abandon après 24 h). Dépendance `web-push` 3.6.7. ADR-118, K-186 à K-188.
+- Migration 0082 : `notification_preferences`, `notification_templates`, `push_subscriptions`, `notification_deliveries`, `users.notification_phone`, `platform_settings.vapid_*`. `src/lib/notify/{catalog,push,sms}.ts`, `src/lib/services/notification-center.ts`, `enqueueMailId`. Envoi des push 2 s après la transaction puis par le planificateur (nouvel essai 1, 5, 30 min, abandon après 24 h). Dépendance `web-push` 3.6.7. ADR-118, K-187 à K-189.
 ### Tests
 - `notify-catalog.test.ts` (unitaires), `notification-center.test.ts` (préférences, modèles, push simulé, SMS simulé, isolation, droits, purge), scénario e2e « centre de notifications ».
 
+## [0.107.0] — 30/11/2026 — Pages plus rapides sur de gros volumes
+### Amélioré
+- Tableau de bord 5 s → 2,3 s, Résultat 1,4 s → 0,6 s, nouvelle simulation d'investissement 3,2 s → 1 s, mesurés sur une base de 550 000 lignes de ventes (2 établissements, 2 ans) et 214 000 lignes d'audit.
+### Technique
+- `ExactSum` (`src/lib/finance/exact-sum.ts`) : somme exacte en BigInt à l'échelle 10⁻⁴ des chaînes NUMERIC(19,4), repli decimal.js sinon ; utilisée par les indicateurs de ventes (TVA par taux, modes de paiement, répartitions, totaux). Aucun flottant.
+- `toDecimal` garde en mémoire (20 000 entrées au plus) les chaînes déjà analysées : les Decimal sont immuables.
+- Résultat estimé : lecture des 7 colonnes de ventes utiles (`listSalesTotals`) au lieu des 28.
+- Tableau de bord : résultats N, N-1, N-2, indicateurs de ventes, alertes, tuiles et budget lancés en parallèle.
+- Dépendances : `esbuild` forcé en 0.25.12 sous drizzle-kit (alerte Dependabot n° 1, serveur de développement seulement). `pnpm audit` : aucune faille.
+### Tests
+- `exact-sum.test.ts` : même total que `Money.sum`, valeur absolue, refus d'une chaîne invalide.
 ## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.

@@ -6,7 +6,7 @@ import {
   type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, queryPurchaseLines } from "./expenses";
-import { listSalePayments, listSales } from "./sales";
+import { listSalePayments, listSales, listSalesTotals } from "./sales";
 import { familyRulesForMetrics, servicePeriodsForMetrics } from "./sales-settings";
 import { getOrganization } from "./structure";
 import { requireEstablishment } from "./scope";
@@ -90,7 +90,7 @@ export async function getOperatingResult(ctx: AccessContext, establishmentIds: s
   const fetch: Period = { from: dedupWin.from < wide.from ? dedupWin.from : wide.from, to: dedupWin.to > wide.to ? dedupWin.to : wide.to };
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs] = await Promise.all([
     getOrganization(ctx, dbx),
-    listSales(ctx, establishmentIds, period, dbx),
+    listSalesTotals(ctx, establishmentIds, period, dbx),
     purchaseLines(ctx, establishmentIds, fetch, dbx),
     // Transferts entre établissements (FIN-STOCK-008) : montants signés, jamais des achats (exclus du double comptage).
     transferValuesByCategoryUnchecked(ctx, establishmentIds, fetch, dbx),

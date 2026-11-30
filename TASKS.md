@@ -364,11 +364,11 @@
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
 
-## Terminé (v0.107, 30/11/2026, centre de notifications)
+## Terminé (v0.108, 30/11/2026, centre de notifications)
 - [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)
 - [x] Préférences par sujet et par canal, appareils push, numéro SMS, notification d'essai (`/notifications/preferences`)
 - [x] Modèles de l'organisation (e-mail, push, SMS) et historique des envois (`/notifications/modeles`, `/notifications/historique`)
 - [x] Modules branchés : idées, entraide, réservations en ligne, avis, automatisations, rapports, planning publié, absences
-- [ ] Choisir un prestataire SMS si le porteur le décide (K-186)
-- [ ] Vérifier le push sur un vrai téléphone après la mise en ligne (K-187)
-- [ ] Ranger le rappel des messages non lus dans le centre (K-188)
+- [ ] Choisir un prestataire SMS si le porteur le décide (K-187)
+- [ ] Vérifier le push sur un vrai téléphone après la mise en ligne (K-188)
+- [ ] Ranger le rappel des messages non lus dans le centre (K-189)
