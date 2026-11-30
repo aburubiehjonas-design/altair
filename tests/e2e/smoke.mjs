@@ -2153,6 +2153,14 @@ await step("rôles : le propriétaire ajoute puis retire la banque au gérant", 
   await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
   // Plus d'écart avec le rôle : le bouton disparaît de la page rechargée.
   await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).waitFor({ state: "detached" });
+  // Le bouton peut disparaître pendant l'envoi : on attend que la page rechargée montre l'accès retiré.
+  for (let i = 0; i < 20; i++) {
+    await g.page.waitForLoadState("networkidle");
+    if (!(await g.page.locator('[data-permission="bank.view"] input').isChecked())) break;
+    await g.page.waitForTimeout(500);
+    await g.page.reload();
+  }
+  assert.equal(await g.page.locator('[data-permission="bank.view"] input').isChecked(), false);
   await m.page.goto(BASE + "/banque");
   await m.page.waitForURL(/\/acces-refuse/);
   await m.ctx.close();
