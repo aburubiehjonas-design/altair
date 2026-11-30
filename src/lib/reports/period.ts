@@ -69,6 +69,7 @@ export function periodLabel(p: Period): string {
   const m = monthOf(p.from);
   if (m.from === p.from && m.to === p.to) return `${MONTHS[Number(p.from.slice(5, 7)) - 1]} ${p.from.slice(0, 4)}`;
   const f = (s: string) => s.split("-").reverse().join("/");
+  if (p.from === p.to) return `le ${f(p.from)}`;
   return `du ${f(p.from)} au ${f(p.to)}`;
 }
 

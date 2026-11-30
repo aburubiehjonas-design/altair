@@ -1,6 +1,7 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
 import { runAllAutomations } from "@/lib/services/automations";
+import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
@@ -15,18 +16,34 @@ export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | nul
 }
 /** Heure à Paris (0-23). */
 export const parisHour = (now = new Date()) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((p) => p.type === "hour")?.value ?? 0);
+/** Heure à Paris « HH:MM » (envoi des rapports programmés à l'heure choisie). */
+export const parisHHMM = (now = new Date()) => {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
+  return `${g("hour")}:${g("minute")}`;
+};
+const WD: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
+/** Jour de la semaine à Paris (ISO : 1 = lundi … 7 = dimanche). */
+export const parisIsoWeekday = (now = new Date()) => WD[new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short" }).format(now)] ?? 1;
 
 const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
 let running = false;
 
-/** Une passe : automatisations (7 h – 22 h), rappels de réservation de la veille, e-mails restés en file (campagnes de plus de 50 destinataires, nouvel essai après une erreur), puis rapports programmés dus (à partir de 7 h, heure de Paris). */
+/**
+ * Une passe : automatisations (7 h – 22 h : signalements et brouillons à valider), brouillons expirés, rappels de réservation de la veille,
+ * e-mails restés en file (campagnes de plus de 50 destinataires, nouvel essai après une erreur), puis rapports programmés dus
+ * (à l'heure choisie, heure de Paris, entre 5 h et 22 h 45).
+ */
 export async function tick(now = new Date()) {
   if (running) return;
   running = true;
   try {
     // Automatisations d'abord : leurs e-mails partent dans la même passe.
-    const a = await runAllAutomations(todayParis(now), parisHour(now));
-    if (a.notified) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.emailed} e-mail(s)`);
+    const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
+    if (a.notified || a.drafts) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
+    // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
+    const xp = await expireStaleDrafts(now);
+    if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);
     // Rappels des réservations du lendemain (établissements qui l'ont activé), avant l'envoi de la file.
     const rr = await runReservationReminders(todayParis(now), parisHour(now));
     if (rr.sent) console.info(`[planificateur] rappels de réservation : ${rr.sent}`);
@@ -41,10 +58,9 @@ export async function tick(now = new Date()) {
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
     const ex = await runEmployeeExits(todayParis(now));
     if (ex) console.info(`[planificateur] salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`);
-    if (parisHour(now) >= 7) {
-      const r = await runDueSchedules(todayParis(now), publicAppUrl());
-      if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
-    }
+    // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
+    const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
+    if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
   } catch (e) {
     console.error("[planificateur]", e);
   } finally {

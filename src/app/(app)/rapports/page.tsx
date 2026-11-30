@@ -4,7 +4,7 @@ import { Download, FileDown, Sheet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { PRESETS, periodLabel } from "@/lib/reports/period";
-import { EXPORTS, ReportError, listSchedules, managementReport } from "@/lib/services/reports";
+import { EXPORTS, FREQUENCIES, ReportError, SEND_TIMES, WEEKDAYS, listSchedules, managementReport, scheduleLabel } from "@/lib/services/reports";
 import { activeMailConfig } from "@/lib/services/mail";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -111,21 +111,38 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <ul className="divide-y divide-border text-sm">{schedules.map(({ s: x, establishment }) => (
                     <li key={x.id} className="flex flex-wrap items-center gap-2 py-2" data-schedule>
                       <span className="min-w-0 flex-1">
-                        <span className="font-medium">{x.frequency === "weekly" ? "Chaque lundi (semaine écoulée)" : "Le 1er du mois (mois écoulé)"}</span>
-                        <span className="block text-xs text-muted">{establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
+                        <span className="font-medium">{scheduleLabel(x)}</span>
+                        <span className="block text-xs text-muted">{establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
                       </span>
                       <ActionForm action={removeScheduleAction} hidden={{ id: x.id }} submit="Supprimer" pending="…" className="space-y-1" buttonClass={`${small} text-danger hover:border-danger`} confirm="Supprimer cet envoi automatique ?" />
                     </li>
                   ))}</ul>
                 )}
                 <ActionForm action={addScheduleAction} submit="Programmer l'envoi" pending="Enregistrement…" reset>
-                  <div><Label htmlFor="sc-f" required>Fréquence</Label>
-                    <Select id="sc-f" name="frequency" defaultValue="monthly" className="h-11 w-full lg:h-9"><option value="monthly">Le 1er du mois (mois écoulé)</option><option value="weekly">Chaque lundi (semaine écoulée)</option></Select></div>
+                  <div><Label htmlFor="sc-n" required>Nom du rapport</Label><Input id="sc-n" name="name" defaultValue="Rapport de gestion" required minLength={2} maxLength={80} /></div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="min-w-0"><Label htmlFor="sc-f" required>Fréquence</Label>
+                      <Select id="sc-f" name="frequency" defaultValue="monthly" className="h-11 w-full lg:h-9">{FREQUENCIES.map((f) => <option key={f.code} value={f.code}>{f.code === "monthly" ? "Le 1er du mois (mois écoulé)" : f.label}</option>)}</Select></div>
+                    <div className="min-w-0"><Label htmlFor="sc-t" required>Heure d&apos;envoi</Label>
+                      <Select id="sc-t" name="sendTime" defaultValue="07:00" className="h-11 w-full lg:h-9">{SEND_TIMES.map((t) => <option key={t} value={t}>{t.replace(":", " h ")}</option>)}</Select></div>
+                  </div>
+                  <fieldset className="min-w-0">
+                    <legend className="mb-1.5 text-xs font-medium text-muted">Jours d&apos;envoi (seulement pour « chaque jour choisi » : le rapport porte sur la veille)</legend>
+                    <div className="flex flex-wrap gap-1">{WEEKDAYS.map((w) => (
+                      <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                        <input type="checkbox" name="weekdays" value={w.n} defaultChecked={w.n <= 5} className="h-4 w-4" />{w.short}
+                      </label>
+                    ))}</div>
+                  </fieldset>
+                  <div className="flex flex-wrap gap-x-4">
+                    <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="attachPdf" defaultChecked className="h-4 w-4" />Joindre le PDF</label>
+                    <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="notifyInApp" defaultChecked className="h-4 w-4" />Notification dans ALTAIR</label>
+                  </div>
                   {many && <div><Label htmlFor="sc-e">Établissement</Label>
                     <Select id="sc-e" name="establishmentId" defaultValue="" className="h-11 w-full lg:h-9"><option value="">Tous les établissements</option>{q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
                   {!many && q.scope.establishments[0] && <input type="hidden" name="establishmentId" value={q.scope.establishments[0].id} />}
                   <div><Label htmlFor="sc-r" required>Destinataires</Label><Input id="sc-r" name="recipients" placeholder="vous@exemple.fr, comptable@exemple.fr" required maxLength={800} />
-                    <p className="mt-1 text-xs text-muted">Jusqu&apos;à 10 adresses, séparées par des virgules. Le rapport part vers 7 h, avec vos droits d&apos;accès.</p></div>
+                    <p className="mt-1 text-xs text-muted">Jusqu&apos;à 10 adresses, séparées par des virgules. Le rapport part à l&apos;heure choisie (à 15 minutes près), avec vos droits d&apos;accès. L&apos;arrêt d&apos;urgence des automatisations le suspend aussi.</p></div>
                 </ActionForm>
               </Card>
             )}

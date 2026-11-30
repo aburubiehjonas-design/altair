@@ -14,7 +14,9 @@ const t = schema.stockTransfers, l = schema.stockTransferLines;
 /** Entrées et sorties par transfert d'un établissement dans ]sinceExcl ; toIncl], dernière date (toutes dates ≤ toIncl), couches d'entrée. */
 export async function transferMovementsUnchecked(ctx: AccessContext, establishmentId: string, sinceExcl: string | null, toIncl: string, itemIds?: string[], dbx: DB = defaultDb) {
   const transferIn = new Map<string, D>(), transferOut = new Map<string, D>(), last = new Map<string, string>(), lots = new Map<string, StockLot[]>();
-  if (itemIds && !itemIds.length) return { transferIn, transferOut, last, lots };
+  /** Dernier transfert reçu (toutes dates ≤ toIncl) : début d'un épisode de réapprovisionnement (automatisations, v0.88). */
+  const lastIn = new Map<string, string>();
+  if (itemIds && !itemIds.length) return { transferIn, transferOut, last, lots, lastIn };
   const rows = await dbx.select({ itemId: l.itemId, quantity: l.quantity, unitCost: l.unitCost, date: t.transferDate, from: t.fromEstablishmentId, to: t.toEstablishmentId })
     .from(l).innerJoin(t, eq(t.id, l.transferId))
     .where(and(
@@ -25,12 +27,13 @@ export async function transferMovementsUnchecked(ctx: AccessContext, establishme
   const since = sinceExcl ?? "0001-01-01";
   for (const r of rows) {
     if (!last.has(r.itemId) || last.get(r.itemId)! < r.date) last.set(r.itemId, r.date);
+    if (r.to === establishmentId && (!lastIn.has(r.itemId) || lastIn.get(r.itemId)! < r.date)) lastIn.set(r.itemId, r.date);
     if (r.date <= since) continue;
     const m = r.to === establishmentId ? transferIn : transferOut;
     m.set(r.itemId, (m.get(r.itemId) ?? new D(0)).plus(r.quantity));
     if (r.to === establishmentId) lots.set(r.itemId, [...(lots.get(r.itemId) ?? []), { date: r.date, quantity: r.quantity, unitPrice: r.unitCost }]);
   }
-  return { transferIn, transferOut, last, lots };
+  return { transferIn, transferOut, last, lots, lastIn };
 }
 
 /** Dernière entrée par transfert dans ces établissements, au plus tard à `asOf` : coût unitaire de transfert (dernier prix de l'établissement d'arrivée). */

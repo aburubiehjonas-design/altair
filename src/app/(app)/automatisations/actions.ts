@@ -19,6 +19,8 @@ const refresh = () => revalidatePath("/automatisations");
 const input = (f: FormData): RuleInput => ({
   name: str(f, "name"), trigger: str(f, "trigger"), minSeverity: str(f, "minSeverity") || "warning", establishmentId: str(f, "establishmentId"),
   recipientIds: f.getAll("recipientIds").map(String), byEmail: f.get("byEmail") === "on",
+  action: str(f, "action") || "notify",
+  params: { thresholdPct: str(f, "thresholdPct"), minAmountEur: str(f, "minAmountEur"), minutes: str(f, "minutes") },
 });
 
 export async function saveRuleAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -56,7 +58,8 @@ export async function previewAction(_p: FormState, f: FormData): Promise<FormSta
   try {
     const r = await previewRule(s.ctx, str(f, "id"), todayParis());
     const total = r.reduce((t, x) => t + x.items.length, 0);
-    if (!total) return { status: "success", message: "Rien à signaler en ce moment pour cette règle." };
+    const notes = [...new Set(r.flatMap((x) => x.notes ?? []))].slice(0, 3);
+    if (!total) return { status: "success", message: `Rien à signaler en ce moment pour cette règle.${notes.length ? ` ${notes.join(" ")}` : ""}` };
     const lines = r.filter((x) => x.items.length).map((x) => `${x.name} : ${x.items.slice(0, 3).map((i) => i.title).join(" ; ")}${x.items.length > 3 ? ` (+${x.items.length - 3})` : ""}`);
     return { status: "success", message: `En ce moment, ${total} situation(s) : ${lines.join(" · ")}` };
   } catch (e) { return fail(e); }
