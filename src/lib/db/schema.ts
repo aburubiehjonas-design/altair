@@ -29,6 +29,8 @@ export const organizations = pgTable("organizations", {
   createdVia: text("created_via"),
   /** Liste « Bien démarrer » masquée par la direction (page d'accueil). */
   onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
+  /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/setup-guide.ts). */
+  onboardingSkipped: jsonb("onboarding_skipped").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   /**
    * Société de test interne (essais du porteur sur des données réelles de test), distincte de la démonstration
    * (is_demo : données fictives de scripts/seed-demo.ts) et des restaurants en production (ni l'un ni l'autre).

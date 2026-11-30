@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.108.0",
+    date: "2026-11-30",
+    title: "Configuration guidée, sans saisie",
+    highlights: [
+      { text: "Une nouvelle page « Configuration guidée » reprend toutes les étapes de mise en route, en 5 phases, avec votre pourcentage d'avancement et la prochaine chose à faire.", href: "/configuration" },
+      { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
+      { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
+      { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+      { text: "Votre carte se crée toute seule à partir des ventes déjà importées : chaque produit vendu devient une fiche à son dernier prix, déjà reliée aux ventes. Vous cochez et validez.", href: "/configuration/carte" },
+      { text: "Vos fournisseurs sont repris des factures Pennylane, ou d'un fichier exporté de votre comptabilité.", href: "/configuration/fournisseurs" },
+      { text: "Importez tous vos salariés d'un coup depuis un fichier de votre logiciel de paie ou d'un tableur, avec un aperçu avant de valider.", href: "/configuration/salaries" },
+    ],
+  },
+  {
     version: "0.107.0",
     date: "2026-11-30",
     title: "Pages plus rapides sur de gros volumes",
