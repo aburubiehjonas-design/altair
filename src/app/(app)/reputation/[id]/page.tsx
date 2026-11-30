@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import Link from "next/link";
-import { SENTIMENT_LABEL, sentimentOf, sourceLabel, themeLabel, themesOf } from "@/lib/reputation/rules";
+import { SENTIMENT_LABEL, languageLabel, replyActionLabel, sentimentOf, sourceLabel, themeLabel, themesOf, toneLabel } from "@/lib/reputation/rules";
+import { reviewAssignees } from "@/lib/services/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/reputation";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { deleteReviewAction, noteAction, replyAction } from "../actions";
+import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
+import { assignReviewAction, deleteReviewAction, noteAction, replyAction } from "../actions";
 import { ReplyBox } from "../reply-box";
 import { Stars, frDay } from "../ui";
 
@@ -22,6 +23,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const r = g.review;
   const manage = hasPermission(s.ctx.role, "reviews.manage");
   const sent = sentimentOf(r.rating);
+  const people = manage ? await reviewAssignees(s.ctx, r.establishmentId) : [];
   return (
     <>
       <PageHeader eyebrow={`ALTAIR Réputation · ${g.establishmentName}`} title={`Avis de ${r.author ?? "un client anonyme"}`} description={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`} />
@@ -29,12 +31,29 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <div className="min-w-0 space-y-6">
           <Card>
             <div className="mb-2 flex flex-wrap items-center gap-2"><Stars n={r.rating} /><Badge tone={sent === "negatif" ? "danger" : sent === "neutre" ? "warning" : "success"}>{SENTIMENT_LABEL[sent]}</Badge>
+              {g.ruleAction && <Badge tone={g.ruleAction === "alerte" ? "danger" : g.ruleAction === "transmettre" ? "warning" : "neutral"}>Règle : {replyActionLabel(g.ruleAction)}</Badge>}
+              {g.assignee && <Badge tone="info">Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}</Badge>}
               {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Voir sur {sourceLabel(r.source)}</a>}</div>
             <p className="whitespace-pre-line text-sm">{r.text ?? "Avis sans texte."}</p>
             {themesOf(r.text).length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted" data-review-themes>Thèmes repérés :{themesOf(r.text).map((t) => <Link key={t} href={`/reputation?t=${t}`} className="rounded-full bg-surface-2 px-2 py-0.5 hover:text-accent">{themeLabel(t)}</Link>)}</p>}
           </Card>
           {r.repliedAt && r.replyText && (
             <Card><CardTitle hint={`Enregistrée le ${stamp(r.repliedAt)}`}>Votre réponse</CardTitle><p className="whitespace-pre-line text-sm">{r.replyText}</p></Card>
+          )}
+          {manage && (
+            <Card data-assign>
+              <CardTitle hint="Prise en charge interne : la personne choisie est prévenue dans ALTAIR.">Responsable de l&apos;avis</CardTitle>
+              <div className="flex flex-wrap items-end gap-3">
+                {g.assignee?.id !== s.ctx.userId && <ActionForm action={assignReviewAction} hidden={{ id: r.id, to: "moi" }} submit="Je m'en occupe" buttonClass={btn} />}
+                {people.some((u) => u.id !== s.ctx.userId) && (
+                  <ActionForm action={assignReviewAction} hidden={{ id: r.id }} submit="Transmettre" buttonClass={btn} className="flex flex-wrap items-end gap-2 space-y-0">
+                    <div><label htmlFor="assign-to" className="mb-1 block text-xs text-muted">Transmettre à…</label>
+                      <Select id="assign-to" name="to" defaultValue="" required>{[<option key="" value="" disabled>Choisir</option>, ...people.filter((u) => u.id !== s.ctx.userId).map((u) => <option key={u.id} value={u.id}>{u.displayName}</option>)]}</Select></div>
+                  </ActionForm>
+                )}
+                {g.assignee && <ActionForm action={assignReviewAction} hidden={{ id: r.id, to: "retirer" }} submit="Retirer la transmission" buttonClass={btn} />}
+              </div>
+            </Card>
           )}
           {manage && (
             <Card>
@@ -51,8 +70,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <CardTitle>{r.repliedAt ? "Modifier la réponse" : "Répondre"}</CardTitle>
               {!r.repliedAt && sent === "negatif" && <div className="mb-3"><Alert tone="warning" title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs." /></div>}
               <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
-                <ReplyBox name="reply" initial={r.replyText ?? g.draft} />
-                <p className="text-xs text-muted">Brouillon préparé selon la note : relisez-le, personnalisez-le, copiez-le sur {sourceLabel(r.source)}, puis enregistrez-le ici. ALTAIR ne publie rien lui-même.</p>
+                <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
+                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé à partir d&apos;un modèle ({toneLabel(g.tone).toLowerCase()}, {languageLabel(g.language).toLowerCase()}) selon la règle {r.rating} ★ ({replyActionLabel(g.action).toLowerCase()}), sans IA (assistant non activé). Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. ALTAIR ne publie rien lui-même. <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse</Link></p>
               </ActionForm>
             </Card>
             <Card>

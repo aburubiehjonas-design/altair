@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.90.0",
+    date: "2026-11-30",
+    title: "Réputation : règles de réponse et analyse",
+    highlights: [
+      { text: "Un avis 1 étoile vous alerte tout de suite, un avis 2 étoiles est transmis au responsable de l'établissement.", href: "/reputation" },
+      { text: "Choisissez le ton, la langue, la signature et les mots interdits de vos réponses : ALTAIR prépare un brouillon par note, que vous copiez vous-même. Rien n'est publié automatiquement.", href: "/reputation/reponses" },
+      { text: "Suivez la courbe mensuelle de votre note et comparez vos établissements : moyenne, taux et délai de réponse.", href: "/reputation/analyse" },
+    ],
+  },
+  {
     version: "0.89.0",
     date: "2026-11-30",
     title: "Rapport journalier de fermeture",

@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { ReviewError, addReview, deleteReview, importReviews, saveNote, saveReply, saveSettings } from "@/lib/services/reputation";
+import { ReviewError, addReview, assignReview, deleteReview, importReviews, saveNote, saveReply, saveSettings } from "@/lib/services/reputation";
+import { ReputationPolicyError, saveReputationPolicy } from "@/lib/services/reputation-policy";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { redirect } from "next/navigation";
@@ -11,7 +12,7 @@ import { redirect } from "next/navigation";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ReviewError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof ReviewError || e instanceof ReputationPolicyError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[réputation]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -64,4 +65,35 @@ export async function settingsAction(_p: FormState, f: FormData): Promise<FormSt
   try { await saveSettings(s.ctx, str(f, "establishmentId"), { reviewUrl: str(f, "reviewUrl"), signature: str(f, "signature") }); } catch (e) { return fail(e); }
   refresh();
   return { status: "success", message: "Réglages enregistrés." };
+}
+
+/** Règles de réponse (organisation ou établissement) : champs vides = hériter. */
+export async function saveReputationPolicyAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  const establishmentId = str(f, "establishmentId") || null;
+  const levels: Record<string, { action: string; template: string }> = {};
+  for (const n of ["1", "2", "3", "4", "5"]) levels[n] = { action: str(f, `action_${n}`), template: str(f, `template_${n}`) };
+  const em = str(f, "emailAlerts");
+  try {
+    await saveReputationPolicy(s.ctx, {
+      establishmentId, levels, tone: str(f, "tone"), language: str(f, "language"),
+      forbiddenWords: establishmentId && f.get("forbiddenInherit") === "on" ? null : str(f, "forbiddenWords"),
+      emailAlerts: em === "oui" ? true : em === "non" ? false : null,
+      escalateTo: str(f, "escalateTo"),
+      ...(establishmentId && f.has("signature") ? { signature: str(f, "signature") } : {}),
+    });
+  } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: "Règles de réponse enregistrées." };
+}
+
+/** « Je m'en occupe », « Transmettre à… » ou retrait de la transmission. */
+export async function assignReviewAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  const to = str(f, "to");
+  // Retrait seulement sur demande explicite : « Transmettre » sans personne choisie ne doit rien effacer.
+  if (!to) return { status: "error", message: "Choisissez la personne à qui transmettre l'avis." };
+  try { await assignReview(s.ctx, str(f, "id"), to === "moi" ? s.ctx.userId : to === "retirer" ? null : to); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: to === "retirer" ? "Transmission retirée." : "Avis transmis." };
 }

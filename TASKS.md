@@ -231,6 +231,22 @@
 - [ ] Envoi le soir même après la fermeture (K-148)
 - [ ] Étape e2e du rapport de fermeture (page, PDF)
 
+## Réputation (v0.90)
+- [x] Migration 0071 (`reputation`) : table `reputation_policies` (organisation ou établissement, champ vide = hériter) ; colonnes `reviews.assigned_to/assigned_at/assigned_by/rule_action/alerted_at`, contrainte `reviews_rule_action_ck`, index `reviews_assigned_idx`
+- [x] Règles pures (`src/lib/reputation/rules.ts`, `words.ts`) : 5 actions par note (défaut 5 ★ remercier, 4 ★ inviter, 3 ★ demander un retour, 2 ★ transmettre, 1 ★ alerte), réglage effectif établissement > organisation > défaut, validation en français, mots interdits (mot entier, accents ignorés), brouillons déterministes par ton (chaleureux, formel, sobre) et langue (fr, en), modèles personnalisés `{prenom}`, `{etablissement}`, `{themes}` ; `replyDraft` inchangé pour 1, 2 et 5 ★
+- [x] Service `reputation-policy.ts` (lecture `reviews.view`, écriture `reviews.manage`, organisation refusée à un accès restreint, responsable validé, audit `review.policy`, signature par établissement)
+- [x] Alerte immédiate 1 ★ dans la transaction de saisie ou d'import (cloche direction, e-mail si boîte active, option cochée et organisation réelle) ; transmission 2 ★ au responsable désigné ou aux gérants ; import : une notification récapitulative ; audit `review.rule`
+- [x] « Je m'en occupe » / « Transmettre à… » (`assignReview`, audit `review.assign`), filtre « Transmis à moi », badge « Transmis »
+- [x] Mots interdits : avertissement en direct, copie désactivée, enregistrement refusé côté serveur
+- [x] Centre d'alertes : avis à alerte immédiate signalé dès le jour même, sans doublon ensuite ; « transmis à … » dans le détail
+- [x] Automatisations : déclencheur « Nouvel avis 1 ou 2 étoiles » (`avis_negatif`, une fois par avis)
+- [x] Pages `/reputation/reponses` (règles, aperçus, état de la boîte d'envoi) et `/reputation/analyse` (courbe mensuelle SVG, comparatif en Figures, cartes sur téléphone)
+- [x] Figures `percentFigure` et `averageDaysFigure` ; « Donnée manquante » sans avis, jamais 0
+- [x] Tests : unitaires `reputation-rules`, `automation-rules` ; intégration `reputation-rules` (nouveau)
+- [ ] Lecture automatique des avis Google après accord de l'API Business Profile (accès à demander par le porteur)
+- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-152)
+- [ ] Étape e2e des règles de réponse et de l'analyse
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

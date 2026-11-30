@@ -2550,13 +2550,50 @@ export const reviews = pgTable("reviews", {
   repliedAt: timestamp("replied_at", { withTimezone: true }),
   repliedBy: uuid("replied_by").references(() => users.id),
   internalNote: text("internal_note"),
+  /** Transmission à un responsable (règle « transmettre », ou prise en charge manuelle) ; assignedBy null = règle automatique. */
+  assignedTo: uuid("assigned_to").references(() => users.id, { onDelete: "set null" }),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }),
+  assignedBy: uuid("assigned_by").references(() => users.id, { onDelete: "set null" }),
+  /** Règle appliquée à l'enregistrement (copie : la règle peut changer ensuite). */
+  ruleAction: text("rule_action"),
+  /** Alerte immédiate envoyée (cloche, et e-mail si la boîte est active) : jamais deux fois. */
+  alertedAt: timestamp("alerted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("reviews_fingerprint_uq").on(t.establishmentId, t.fingerprint),
   index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
+  index("reviews_assigned_idx").on(t.organizationId, t.assignedTo).where(sql`${t.assignedTo} IS NOT NULL`),
   check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
   check("reviews_source_ck", sql`${t.source} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'direct', 'autre')`),
+  check("reviews_rule_action_ck", sql`${t.ruleAction} IS NULL OR ${t.ruleAction} IN ('remercier', 'remercier_inviter', 'demander_retour', 'transmettre', 'alerte')`),
+]);
+
+/**
+ * Règles de réponse aux avis (v0.90, ADR-100) : action par note (1 à 5 ★), ton, langue, mots interdits, alerte par e-mail,
+ * responsable désigné. establishment_id NULL = réglage de l'organisation ; un champ NULL = hériter (établissement → organisation → défaut).
+ */
+export const reputationPolicies = pgTable("reputation_policies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  /** { "1": { action, template? }, … "5": {…} } ; niveau absent = hériter. */
+  levels: jsonb("levels").$type<Partial<Record<"1" | "2" | "3" | "4" | "5", { action: string; template?: string | null }>>>().notNull().default({}),
+  tone: text("tone"),
+  language: text("language"),
+  /** null = hériter ; [] = aucun mot interdit. */
+  forbiddenWords: jsonb("forbidden_words").$type<string[]>(),
+  /** null = hériter (défaut : oui) ; e-mail seulement pour l'alerte 1 ★, si la boîte d'envoi est active et l'organisation réelle. */
+  emailAlerts: boolean("email_alerts"),
+  /** Responsable désigné pour la règle « transmettre ». */
+  escalateTo: uuid("escalate_to").references(() => users.id, { onDelete: "set null" }),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("reputation_policies_org_uq").on(t.organizationId).where(sql`${t.establishmentId} IS NULL`),
+  uniqueIndex("reputation_policies_est_uq").on(t.establishmentId).where(sql`${t.establishmentId} IS NOT NULL`),
+  check("reputation_policies_tone_ck", sql`${t.tone} IS NULL OR ${t.tone} IN ('formel', 'chaleureux', 'sobre')`),
+  check("reputation_policies_lang_ck", sql`${t.language} IS NULL OR ${t.language} IN ('fr', 'en')`),
 ]);
 
 /** Lien « laisser un avis » de l'établissement (QR code à poser en salle) et signature des réponses. */
