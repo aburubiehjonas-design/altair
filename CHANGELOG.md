@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.97.0] — 30/11/2026 — Clôture automatique des lots à date limite
+### Ajouté
+- **Perte « péremption »** : les lots ouverts du produit déjà périmés à la date de la perte (DLC atteinte ou dépassée, DDM dépassée) sont clos « perte » d'eux-mêmes, du plus ancien au plus récent, jusqu'à épuisement de la quantité jetée ; lien `stock_expiry_lots.loss_id`. Annuler la perte rouvre ces lots. Aucun lot périmé : rien n'est clos.
+- **Inventaire validé** : le stock compté de chaque produit est réparti sur ses lots ouverts reçus au plus tard le jour du comptage (premier entré, premier sorti) ; les lots qui ne reçoivent plus rien sont clos « écoulé ». Un produit non compté n'est pas touché.
+### Sécurité
+- Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
+### Technique
+- Migration 0076 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-105, K-155 mis à jour.
+### Tests
+- `stock-expiry-auto.test.ts`.
+
 ## [0.94.0] — 30/11/2026 — Affichages à imprimer
 ### Ajouté
 - **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).

@@ -15,6 +15,7 @@ import { getValuationMethod, stockLots } from "./valuation";
 import { lastTransferPricesUnchecked, transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "./audit";
+import { closeConsumedLotsUnchecked } from "./stock-expiry-auto";
 import { requireEstablishment } from "./scope";
 import { listEstablishments } from "./structure";
 
@@ -258,7 +259,10 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
       }
       await tx.update(schema.inventories).set({ status: "validated", totalValue: total.toFixed(), validatedBy: ctx.userId, validatedAt: new Date() })
         .where(and(eq(schema.inventories.id, id), eq(schema.inventories.status, "draft")));
-      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.validate", entityType: "inventory", entityId: id, after: { totalValue: total.toFixed(), lines: data.lines.length, method } });
+      // Lots à date limite que le stock compté ne couvre plus : clos « écoulé » d'eux-mêmes.
+      const closedLots = await closeConsumedLotsUnchecked(tx, ctx, { id, establishmentId: data.inv.establishmentId, countDate: data.inv.countDate },
+        new Map(data.lines.map((l) => [l.line.itemId, l.line.quantity])));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.validate", entityType: "inventory", entityId: id, after: { totalValue: total.toFixed(), lines: data.lines.length, method, closedLots } });
     });
   } catch (e) {
     if (/inventories_validated_day_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""))) throw new StockError("Un inventaire est déjà validé pour cet établissement à cette date.");

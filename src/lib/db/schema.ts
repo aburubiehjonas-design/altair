@@ -703,9 +703,12 @@ export const stockExpiryLots = pgTable("stock_expiry_lots", {
   closedReason: text("closed_reason"),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   closedBy: uuid("closed_by").references(() => users.id),
+  /** Perte « péremption » qui a clos ce lot automatiquement : l'annulation de la perte rouvre le lot. */
+  lossId: uuid("loss_id").references((): AnyPgColumn => stockLosses.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
+  index("stock_expiry_lots_loss_idx").on(t.lossId).where(sql`${t.lossId} IS NOT NULL`),
   index("stock_expiry_lots_open_idx").on(t.organizationId, t.establishmentId, t.expiresOn).where(sql`${t.closedAt} IS NULL`),
   index("stock_expiry_lots_item_idx").on(t.establishmentId, t.itemId),
   check("stock_expiry_lots_kind_ck", sql`${t.kind} IN ('dlc', 'ddm')`),

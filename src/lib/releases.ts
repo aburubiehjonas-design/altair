@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.97.0",
+    date: "2026-11-30",
+    title: "Dates limites : les lots se ferment tout seuls",
+    highlights: [
+      { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
+      { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
+    ],
+  },
+  {
     version: "0.94.0",
     date: "2026-11-30",
     title: "Affichages à imprimer",

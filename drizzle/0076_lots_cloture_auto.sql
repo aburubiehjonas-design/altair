@@ -1,0 +1,3 @@
+ALTER TABLE "stock_expiry_lots" ADD COLUMN "loss_id" uuid;--> statement-breakpoint
+ALTER TABLE "stock_expiry_lots" ADD CONSTRAINT "stock_expiry_lots_loss_id_stock_losses_id_fk" FOREIGN KEY ("loss_id") REFERENCES "public"."stock_losses"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "stock_expiry_lots_loss_idx" ON "stock_expiry_lots" USING btree ("loss_id") WHERE "stock_expiry_lots"."loss_id" IS NOT NULL;
