@@ -6,20 +6,22 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { previewEstablishmentDeletion, type DeletionPreview } from "@/lib/services/establishment-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
+import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Supprimer un établissement" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function DeleteEstablishmentPage({ params }: { params: Promise<{ id: string }> }) {
-  const s = await requirePage("structure.manage");
+  // Pas de permission de rôle ici : le super-administrateur de la plateforme peut supprimer quel que soit son rôle, dans une organisation de test seulement (canDeleteStructure).
+  const s = await requirePage();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  if (s.ctx.role !== "owner") {
+  if (!(await canDeleteStructure(s.ctx))) {
     return (
       <>
         <PageHeader eyebrow="Administration" title="Supprimer un établissement" />
-        <Alert tone="warning" title="Seul le propriétaire du compte peut supprimer un établissement." />
+        <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour à l&apos;administration</Link></p>
       </>
     );
@@ -66,7 +68,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         </Card>
         <Card className="xl:col-span-2">
           <CardTitle>Confirmer la suppression</CardTitle>
-          {p.isLast ? <Alert tone="info" title="C'est le dernier établissement de votre compte : il ne peut pas être supprimé." /> : p.blockers.length > 0 ? (
+          {p.isLast ? <Alert tone="info" title="C'est le dernier établissement de votre compte : il ne peut pas être supprimé.">ALTAIR a besoin d&apos;au moins un établissement. Créez d&apos;abord un autre établissement (Administration, « Nouvel établissement ») si vous voulez remplacer celui-ci.</Alert> : p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.</Alert>
           ) : <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} />}
           <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à l&apos;administration</Link></p>

@@ -228,7 +228,7 @@ export async function listSwaps(ctx: AccessContext, establishmentIds: string[], 
 }
 
 export async function pendingSwapCount(ctx: AccessContext, dbx: DB = defaultDb) {
-  if (!hasPermission(ctx.role, "team.view")) return 0;
+  if (!hasPermission(ctx, "team.view")) return 0;
   const rows = await dbx.select({ est: schema.shiftSwaps.establishmentId }).from(schema.shiftSwaps)
     .where(and(eq(schema.shiftSwaps.organizationId, ctx.organizationId), eq(schema.shiftSwaps.status, "attente_responsable")));
   return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;

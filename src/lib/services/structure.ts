@@ -1,10 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { canDeleteHolding } from "./structure-deletion-rights";
 
 export async function getOrganization(ctx: AccessContext, dbx: DB = defaultDb) {
   const [o] = await dbx.select().from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
@@ -110,4 +111,28 @@ export async function createHolding(ctx: AccessContext, input: z.input<typeof ho
   const [h] = await dbx.insert(schema.companyHoldings).values({ ...data, organizationId: ctx.organizationId }).returning();
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "holding.create", entityType: "company_holding", entityId: h!.id, after: h });
   return h!;
+}
+
+/**
+ * Retire une participation (lien holding → filiale). Aucune donnée métier n'en dépend : simple confirmation.
+ * Droit : structure.manage avec accès à tous les établissements (propriétaire, administrateur), ou super-administrateur
+ * de la plateforme ; toujours dans l'organisation courante.
+ */
+export async function deleteHolding(ctx: AccessContext, holdingId: string, dbx: DB = defaultDb) {
+  if (!(await canDeleteHolding(ctx, dbx))) {
+    assertPermission(ctx, "structure.manage");
+    throw new PermissionDeniedError("structure.manage");
+  }
+  if (!z.string().uuid().safeParse(holdingId).success) throw new Error("Participation introuvable dans cette organisation");
+  return dbx.transaction(async (tx) => {
+    const H = schema.companyHoldings;
+    const [h] = await tx.delete(H).where(and(eq(H.id, holdingId), eq(H.organizationId, ctx.organizationId))).returning();
+    if (!h) throw new Error("Participation introuvable dans cette organisation");
+    const names = await tx.select({ id: schema.companies.id, n: schema.companies.legalName }).from(schema.companies)
+      .where(and(eq(schema.companies.organizationId, ctx.organizationId), inArray(schema.companies.id, [h.parentCompanyId, h.childCompanyId])));
+    const name = new Map(names.map((c) => [c.id, c.n]));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "holding.delete", entityType: "company_holding", entityId: h.id,
+      before: { ...h, parentName: name.get(h.parentCompanyId) ?? null, childName: name.get(h.childCompanyId) ?? null } });
+    return h;
+  });
 }

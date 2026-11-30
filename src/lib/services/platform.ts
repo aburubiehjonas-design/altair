@@ -39,6 +39,21 @@ export async function isPlatformAdmin(userId: string | null | undefined, dbx: DB
   return !!u && u.admin && !u.disabledAt;
 }
 
+/**
+ * Super-administrateur de la plateforme ET organisation de test (`is_test`, hors démonstration) : seul cas où le
+ * super-administrateur reçoit, dans l'organisation où il est connecté, les droits de suppression d'un propriétaire
+ * (établissements, sociétés, participations, idées ; ADR-133). Dans une organisation cliente (production) ou de
+ * démonstration, il n'a que les droits de son rôle : un client qui l'invite pour l'assistance ne lui donne pas ces droits.
+ * Relu en base à chaque appel.
+ */
+export async function isPlatformAdminInTestOrg(ctx: { userId: string | null | undefined; organizationId: string }, dbx: DB = defaultDb): Promise<boolean> {
+  if (!(await isPlatformAdmin(ctx.userId, dbx))) return false;
+  if (!z.string().uuid().safeParse(ctx.organizationId).success) return false;
+  const [o] = await dbx.select({ isTest: schema.organizations.isTest, isDemo: schema.organizations.isDemo }).from(schema.organizations)
+    .where(eq(schema.organizations.id, ctx.organizationId)).limit(1);
+  return !!o && o.isTest && !o.isDemo;
+}
+
 export async function assertPlatformAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<void> {
   if (!(await isPlatformAdmin(userId, dbx))) throw new PlatformAccessError();
 }

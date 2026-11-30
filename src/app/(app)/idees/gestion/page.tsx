@@ -4,14 +4,16 @@ import { requirePage } from "@/lib/auth/session";
 import { listTesters, pulseStats, triageQueue } from "@/lib/services/feedback";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { RESPONSE_DAYS, moduleLabel, yesShare } from "@/lib/feedback/rules";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { IdeaLink, KindBadge, frDay } from "../ui";
+import { DeleteIdeaForm } from "../forms";
 import { IdeasNav } from "../nav";
 
 export const metadata: Metadata = { title: "Idées à trier" };
 
-export default async function TriagePage() {
+export default async function TriagePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("feedback.manage");
+  const deleted = (await searchParams).supprimee === "1";
   const [rows, pulses, testers] = await Promise.all([triageQueue(s.ctx), pulseStats(s.ctx), listTesters(s.ctx)]);
   const late = rows.filter((r) => r.late).length;
   return (
@@ -20,11 +22,12 @@ export default async function TriagePage() {
         description={`Les retours qui attendent une première réponse, les plus anciens d'abord. Engagement : une réponse sous ${RESPONSE_DAYS} jours. Ouvrez un retour pour répondre, changer son statut ou le regrouper avec un doublon.`}
 />
       <IdeasNav current="/idees/gestion" manage />
+      {deleted && <div className="mb-4"><Alert tone="success" title="Idée supprimée, avec ses votes, ses commentaires et sa capture." /></div>}
       {!rows.length ? <EmptyState title="Tout est trié">Chaque retour a reçu une réponse. Bravo !</EmptyState> : (
         <Card className="overflow-x-auto p-0">
           {late > 0 && <p className="border-b border-border px-4 py-2 text-sm text-warning">{late} retour(s) dépassent le délai de {RESPONSE_DAYS} jours.</p>}
           <table className={tableClass}>
-            <thead><tr><th>Retour</th><th>Type</th><th>Partie</th><th>Par</th><th>Reçu le</th><th className="text-right">Voix</th></tr></thead>
+            <thead><tr><th>Retour</th><th>Type</th><th>Partie</th><th>Par</th><th>Reçu le</th><th className="text-right">Voix</th><th><span className="sr-only">Supprimer</span></th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
                 <td><IdeaLink id={r.id} number={r.number} title={r.title} />{r.hasScreenshot && <span className="ml-1 text-xs text-muted">(capture)</span>}</td>
@@ -33,6 +36,7 @@ export default async function TriagePage() {
                 <td>{r.authorName}</td>
                 <td>{frDay(r.createdAt)} {r.late && <Badge tone="warning">en retard</Badge>}</td>
                 <td className="num text-right">{r.votes}</td>
+                <td><DeleteIdeaForm id={r.id} number={r.number} back="/idees/gestion" compact /></td>
               </tr>
             ))}</tbody>
           </table>

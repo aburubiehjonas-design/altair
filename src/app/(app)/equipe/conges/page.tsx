@@ -28,7 +28,7 @@ export default async function LeaveCountersPage({ searchParams }: { searchParams
   const q = one("q").slice(0, 80);
   const today = todayParis();
   const rows = await leaveCounters(s.ctx, { establishmentIds: scope.establishmentIds, filter, search: q, today });
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const canManage = hasPermission(s.ctx, "team.manage");
   const settingsEst = scope.selection !== "all" ? scope.establishments.find((e) => e.id === scope.selection) : scope.establishments.length === 1 ? scope.establishments[0] : undefined;
   const settings = settingsEst ? await getLeaveSettings(s.ctx, settingsEst.id) : null;
   const first = rows.find((r) => r.cp.eligible)?.cp;
