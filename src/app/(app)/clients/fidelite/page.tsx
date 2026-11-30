@@ -18,7 +18,7 @@ const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC",
 export default async function LoyaltyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("customers.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
-  const manage = hasPermission(s.ctx.role, "customers.manage");
+  const manage = hasPermission(s.ctx, "customers.manage");
   const today = todayParis();
   const est = scope.establishments.find((e) => e.id === scope.selection);
   if (!est) return (<><PageHeader eyebrow="ALTAIR Clientèle" title="Programme de fidélité" /><EmptyState title="Aucun établissement accessible">Le programme se règle par établissement.</EmptyState></>);
@@ -98,7 +98,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
           <Card>
             <h2 className="mb-1 font-semibold">Faire revenir les membres</h2>
             <p className="text-sm text-muted">Dans Marketing, les segments « Récompense de fidélité à offrir » et « À une visite d&apos;une récompense » ciblent ces clients, s&apos;ils ont donné leur accord e-mail.</p>
-            {hasPermission(s.ctx.role, "marketing.manage") && <Link href="/marketing/nouvelle" className="mt-2 inline-block text-sm text-accent hover:underline">Préparer une campagne</Link>}
+            {hasPermission(s.ctx, "marketing.manage") && <Link href="/marketing/nouvelle" className="mt-2 inline-block text-sm text-accent hover:underline">Préparer une campagne</Link>}
           </Card>
         </div>
       </div>

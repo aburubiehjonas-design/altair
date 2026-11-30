@@ -24,7 +24,7 @@ export async function globalSearch(ctx: AccessContext, rawQuery: string, today: 
   const q = rawQuery.replace(/\s+/g, " ").trim().slice(0, 60);
   if (q.length < 2) return { q, groups: [] };
   const like = likePattern(q);
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const org = ctx.organizationId;
   const ests = await resolveEstablishmentScope(ctx, "all", dbx);
   const estIn = (col: Parameters<typeof eq>[0] & { name: string }) => (ests.length ? sql`${col} in (${sql.join(ests.map((id) => sql`${id}::uuid`), sql`, `)})` : sql`false`);
@@ -88,7 +88,7 @@ export async function globalSearch(ctx: AccessContext, rawQuery: string, today: 
   if (can("documents.view")) {
     const b = schema.businessDocuments;
     tasks.push(dbx.select({ id: b.id, title: b.title, party: b.party, expiresOn: b.expiresOn }).from(b)
-      .where(and(eq(b.organizationId, org), estIn(b.establishmentId), isNull(b.archivedAt), inArray(b.sensitivity, readableLevels(ctx.role)), or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like))))
+      .where(and(eq(b.organizationId, org), estIn(b.establishmentId), isNull(b.archivedAt), inArray(b.sensitivity, readableLevels(ctx)), or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like))))
       .orderBy(asc(b.title)).limit(SEARCH_LIMIT)
       .then((rows) => ({ key: "documents", label: "Documents", items: rows.map((x) => ({ id: x.id, title: x.title, detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "), href: `/documents/${x.id}` })) })));
   }

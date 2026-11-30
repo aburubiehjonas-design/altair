@@ -9,7 +9,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
     <>
       <SubNav label="Sections marketing" items={[
         { href: "/marketing", label: "Campagnes", exact: true },
-        ...(hasPermission(s.ctx.role, "marketing.manage") ? [{ href: "/marketing/nouvelle", label: "Nouvelle campagne" }] : []),
+        ...(hasPermission(s.ctx, "marketing.manage") ? [{ href: "/marketing/nouvelle", label: "Nouvelle campagne" }] : []),
       ]} />
       {children}
     </>

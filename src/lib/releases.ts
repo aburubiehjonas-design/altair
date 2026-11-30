@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.116.0",
+    version: "0.119.0",
     date: "2026-11-30",
     title: "Les bons de livraison apprennent les références",
     highlights: [
@@ -25,7 +25,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.115.0",
+    version: "0.118.0",
     date: "2026-11-30",
     title: "Historique des prix des offres fournisseurs",
     highlights: [
@@ -34,13 +34,44 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.114.0",
+    version: "0.117.0",
     date: "2026-11-30",
     title: "Bons de livraison lus gratuitement, sans clé d'IA",
     highlights: [
       { text: "La photo (ou le PDF) du bon de livraison est maintenant lue directement sur le serveur ALTAIR, gratuitement et sans aucun service payant : les manquants, quantités et prix différents sont signalés comme avant.", href: "/achats/commandes" },
       { text: "La clé d'IA devient une simple option : si vous en ajoutez une un jour, elle lira les bons difficiles (écriture à la main, photo très abîmée)." },
       { text: "Pour une bonne lecture : bon à plat, en entier, bien éclairé, photo nette." },
+    ],
+  },
+  {
+    version: "0.116.0",
+    date: "2026-11-30",
+    title: "Masquer ou supprimer un salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, « Masquer du planning » : il reste dans l'équipe et le registre, mais n'encombre plus le planning tant que rien ne lui est posé.", href: "/equipe" },
+      { text: "Une fiche créée par erreur (sans contrat, pointage ni document) peut être supprimée définitivement. Les autres se sortent des effectifs, comme la loi l'exige." },
+    ],
+  },
+  {
+    version: "0.115.0",
+    date: "2026-11-30",
+    title: "Planning plus rapide",
+    highlights: [
+      { text: "Glissez un shift à la souris vers une autre personne ou un autre jour (Alt ou Ctrl pour le copier). Dans la vue Jour, faites glisser la barre pour décaler les horaires, ou son bord droit pour changer la fin.", href: "/planning" },
+      { text: "Shifts prédéfinis (Matin, Fermeture…) : créez-les une fois, puis glissez-les sur le planning ou ajoutez-les en un clic. ALTAIR vous propose vos horaires les plus fréquents.", href: "/planning/modeles" },
+      { text: "Couleurs par shift, salle et cuisine séparées par un bandeau dans la même vue (avec un filtre par équipe), numéro de semaine, heures du contrat, écart et cumul d'heures pour chaque salarié, bandeaux de repos et de congés." },
+      { text: "Supprimez les shifts de plusieurs personnes sur plusieurs jours en une fois, imprimez le planning en PDF (toutes équipes ou une seule) et dépubliez une semaine : les salariés sont prévenus par e-mail, à la publication comme au retrait." },
+      { text: "Sous le planning, les responsables voient les heures réellement pointées à la pointeuse. Les salariés ne les voient pas." },
+    ],
+  },
+  {
+    version: "0.114.0",
+    date: "2026-11-30",
+    title: "Rôles et accès sur mesure",
+    highlights: [
+      { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
+      { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
+      { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
     ],
   },
   {

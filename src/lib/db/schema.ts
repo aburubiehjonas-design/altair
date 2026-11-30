@@ -8,7 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer"]);
+export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
 export const importStatusEnum = pgEnum("import_status", ["completed", "rejected", "reverted"]);
 export const connectionStatusEnum = pgEnum("connection_status", ["not_configured", "pending_verification", "connected", "error", "disabled"]);
@@ -93,6 +93,9 @@ export const memberships = pgTable("memberships", {
   role: roleEnum("role").notNull(),
   /** true = accès à tous les établissements ; false = limité à membership_establishments */
   allEstablishments: boolean("all_establishments").notNull().default(true),
+  /** Accès ajoutés ou retirés à cette personne par le propriétaire, en plus des droits de son rôle (codes de permission). */
+  permissionsAdded: text("permissions_added").array().notNull().default(sql`'{}'::text[]`),
+  permissionsRemoved: text("permissions_removed").array().notNull().default(sql`'{}'::text[]`),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
 
@@ -1007,6 +1010,8 @@ export const employees = pgTable("employees", {
   /** Compte ALTAIR du salarié (espace salarié, étape 5). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Masqué du planning (toujours dans les effectifs) : n'y apparaît plus sauf s'il a un shift ou une absence la semaine affichée. */
+  planningHidden: boolean("planning_hidden").notNull().default(false),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -1077,6 +1082,8 @@ export const shifts = pgTable("shifts", {
   /** Étiquette libre : Matin, Fermeture, Coupure… */
   tag: text("tag"),
   note: text("note"),
+  /** Couleur choisie pour le shift (clé de la palette SHIFT_COLORS) ; vide = couleur de l'équipe. */
+  color: text("color"),
   /** Heures réelles (étape 3) : saisies à la validation du shift. */
   actualStart: text("actual_start"),
   actualEnd: text("actual_end"),
@@ -1095,6 +1102,28 @@ export const shifts = pgTable("shifts", {
   index("shifts_emp_date_idx").on(t.employeeId, t.date),
   check("shifts_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shifts_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
+]);
+
+/** Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. */
+export const shiftTemplates = pgTable("shift_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** Équipe à laquelle le modèle est proposé en premier ; vide = toutes. */
+  team: text("team"),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  breakMinutes: integer("break_minutes").notNull().default(0),
+  tag: text("tag"),
+  color: text("color"),
+  position: integer("position").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shift_templates_est_idx").on(t.establishmentId),
+  check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
+  check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
 ]);
 
 /** Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). */

@@ -11,7 +11,7 @@ export default async function ClientsLayout({ children }: { children: ReactNode 
         { href: "/clients", label: "Fiches clients", exact: true },
         { href: "/clients/analyse", label: "Analyse" },
         { href: "/clients/fidelite", label: "Fidélité" },
-        ...(hasPermission(s.ctx.role, "customers.manage") ? [{ href: "/clients/nouveau", label: "Nouveau client" }] : []),
+        ...(hasPermission(s.ctx, "customers.manage") ? [{ href: "/clients/nouveau", label: "Nouveau client" }] : []),
       ]} />
       {children}
     </>

@@ -56,12 +56,12 @@ function StepRow({ step, next }: { step: GuideStep; next: boolean }) {
 export default async function ConfigurationPage() {
   const s = await requirePage("structure.manage");
   const g = await setupGuide(s.ctx);
-  const canHours = hasPermission(s.ctx.role, "reservations.settings");
+  const canHours = hasPermission(s.ctx, "reservations.settings");
   const all = g.done === g.total;
   // Remplissage automatique : ce qu'ALTAIR a déjà trouvé dans les données reçues (ventes importées, Pennylane).
   const [menu, suppliers] = await Promise.all([
-    hasPermission(s.ctx.role, "recipes.manage") && s.ctx.establishmentIds === null ? menuCandidates(s.ctx) : Promise.resolve([]),
-    hasPermission(s.ctx.role, "purchases.manage") ? supplierCandidates(s.ctx) : Promise.resolve([]),
+    hasPermission(s.ctx, "recipes.manage") && s.ctx.establishmentIds === null ? menuCandidates(s.ctx) : Promise.resolve([]),
+    hasPermission(s.ctx, "purchases.manage") ? supplierCandidates(s.ctx) : Promise.resolve([]),
   ]);
   return (
     <>

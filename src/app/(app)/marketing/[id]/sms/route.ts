@@ -8,7 +8,7 @@ import { csvTable } from "@/lib/web/csv";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "marketing.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "marketing.manage")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;
   let r;
   try { r = await smsExport(s.ctx, id, todayParis()); } catch (e) {

@@ -548,7 +548,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.fill("#sh-tag", "Fermeture");
   await p.click("button:has-text('Ajouter le shift')");
   await p.waitForURL(/\/planning\?e=.*semaine=2026-11-23$/);
-  await p.getByText("10:00–23:30").first().waitFor();
+  await p.getByText("10h00 - 23h30 (30mn)").first().waitFor();
   await p.getByText(`${first} Testeur : 13h le 23/11 : 11h maximum par jour`).waitFor();
   await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 24/11` }).click();
   await p.fill("#sh-start", "08:00"); await p.fill("#sh-end", "12:00");
@@ -568,7 +568,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await shot(p, "24-planning-jour");
   // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
-  await row.getByRole("link", { name: /10:00–23:30/ }).click();
+  await row.getByRole("link", { name: /10h00 - 23h30/ }).click();
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.getByText("✓").waitFor();
@@ -580,6 +580,86 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByText("Prévu : 12 000,00 €").waitFor();
   await p.getByText("Par salarié").waitFor();
   await shot(p, "25-heures-budget");
+});
+
+await step("planning rapide : shift prédéfini, glisser-déposer, suppression en masse, impression, dépublier", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.getByRole("link", { name: "Shifts prédéfinis" }).click();
+  await p.waitForURL(/\/planning\/modeles/);
+  await p.waitForLoadState("networkidle");
+  await p.fill("#tp-new-name", "Matin e2e");
+  await p.fill("#tp-new-start", "07:00");
+  await p.fill("#tp-new-end", "15:00");
+  await p.fill("#tp-new-break", "30");
+  await p.getByLabel("Vert").check();
+  await p.click("button:has-text('Ajouter le shift prédéfini')");
+  await p.locator("[data-templates]").getByText("Matin e2e").waitFor();
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  await p.locator("[data-week-number]", { hasText: "S. 48" }).waitFor();
+  const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
+  // Glisser le shift prédéfini sur le jeudi 26/11.
+  const cell = row.locator("td[data-drop$='|2026-11-26']");
+  await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
+  await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
+  // Puis déplacer ce shift au vendredi 27/11.
+  await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
+  await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
+  assert.equal(await cell.getByText("7h00 - 15h00").count(), 0);
+  // Suppression en masse : seul le vendredi coché.
+  await p.getByRole("link", { name: "Supprimer plusieurs shifts" }).click();
+  const bulk = p.locator("[data-bulk-delete]");
+  await bulk.waitFor();
+  await p.waitForLoadState("networkidle");
+  await bulk.getByLabel(`${first} Testeur`).check();
+  for (const box of await bulk.locator("input[name=dates]").all()) if ((await box.getAttribute("value")) !== "2026-11-27") await box.uncheck();
+  p.once("dialog", (d) => d.accept());
+  await bulk.getByRole("button", { name: "Supprimer les shifts sélectionnés" }).click();
+  await bulk.getByText(/1 shift\(s\) supprimé\(s\)/).waitFor();
+  // Impression : PDF de la semaine, puis seulement la cuisine.
+  const href = await p.locator("[data-print]").getAttribute("href");
+  const pdf = await p.request.get(BASE + href);
+  assert.equal(pdf.status(), 200);
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  // Dépublier : le planning n'est plus visible des salariés.
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Dépublier" }).click();
+  await p.getByText(/Planning dépublié/).waitFor();
+  await p.getByRole("button", { name: "Publier la semaine" }).click();
+  await p.getByText("Planning publié.").first().waitFor();
+  await shot(p, "25b-planning-rapide");
+});
+
+await step("équipe : masquer du planning, supprimer une fiche créée par erreur", async () => {
+  const p = owner.page;
+  // Masquer : le salarié de test disparaît du planning tant qu'il n'a rien de planifié la semaine affichée.
+  await p.goto(BASE + "/equipe?q=" + first);
+  await p.getByRole("link", { name: `${first} Testeur` }).click();
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Masquer du planning" }).click();
+  await p.getByText("Salarié masqué du planning.").waitFor();
+  await p.goto(BASE + "/planning?semaine=2026-12-07");
+  await p.locator("[data-hidden-employees]", { hasText: `${first} Testeur` }).waitFor();
+  await p.locator("[data-hidden-employees]").getByRole("link", { name: `${first} Testeur` }).click();
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Afficher au planning" }).click();
+  await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
+  // Supprimer : seulement une fiche sans contrat, pointage ni document.
+  await p.goto(BASE + "/equipe/nouveau");
+  await p.fill("#e-team", "Salle");
+  await p.fill("#e-firstName", "Doublon");
+  await p.fill("#e-birthName", "Erreur");
+  await p.getByLabel("Saisir le contrat maintenant").uncheck();
+  await p.click("button:has-text('Créer le salarié')");
+  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
+  await p.waitForLoadState("networkidle");
+  p.once("dialog", (d) => d.accept());
+  await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
+  await p.waitForURL(/\/equipe\?supprime=1/);
+  await p.getByText("Fiche salarié supprimée.").waitFor();
+  assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
 });
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
@@ -1035,7 +1115,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
-  await p.getByLabel("Cuisine : HACCP seulement").check();
+  await p.getByLabel(/HACCP seulement/).check();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
@@ -2374,6 +2454,43 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await p.reload();
   await p.getByText("Ce lien n'est plus valable").waitFor();
   await ctx.close();
+  await g.ctx.close();
+});
+
+await step("rôles : le propriétaire ajoute puis retire la banque au gérant", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/administration");
+  await g.page.locator('[data-member="demo.gerant@altair.local"] [data-custom-access]').click();
+  await g.page.waitForURL(/\/administration\/membres\//);
+  await g.page.waitForLoadState("networkidle");
+  const box = g.page.locator('[data-permission="bank.view"] input');
+  assert.equal(await box.isChecked(), false);
+  await box.check();
+  await g.page.getByRole("button", { name: "Enregistrer les accès" }).click();
+  await g.page.getByText(/1 ajouté/).waitFor();
+  const m = await loginAs("demo.gerant@altair.local");
+  await m.page.waitForURL(BASE + "/");
+  const r = await m.page.goto(BASE + "/banque");
+  assert.ok(r && r.status() < 400, `banque refusée : ${r?.status()}`);
+  await m.page.getByRole("heading", { name: "Trésorerie" }).first().waitFor();
+  await g.page.reload();
+  await g.page.waitForLoadState("networkidle");
+  g.page.once("dialog", (d) => d.accept());
+  await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
+  // Plus d'écart avec le rôle : le bouton disparaît de la page rechargée.
+  await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).waitFor({ state: "detached" });
+  // Le bouton peut disparaître pendant l'envoi : on attend que la page rechargée montre l'accès retiré.
+  for (let i = 0; i < 20; i++) {
+    await g.page.waitForLoadState("networkidle");
+    if (!(await g.page.locator('[data-permission="bank.view"] input').isChecked())) break;
+    await g.page.waitForTimeout(500);
+    await g.page.reload();
+  }
+  assert.equal(await g.page.locator('[data-permission="bank.view"] input').isChecked(), false);
+  await m.page.goto(BASE + "/banque");
+  await m.page.waitForURL(/\/acces-refuse/);
+  await m.ctx.close();
   await g.ctx.close();
 });
 

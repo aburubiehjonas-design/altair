@@ -39,7 +39,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   const h = await priceHistory(s.ctx, itemId);
   if (!h) notFound();
   const pts = h.points;
-  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const canManage = hasPermission(s.ctx, "purchases.manage");
   const [rises, cmp, suppliers] = await Promise.all([organizationPriceRises(s.ctx, todayParis(), { itemIds: [itemId] }), offerComparison(s.ctx, itemId), canManage ? listSuppliers(s.ctx) : Promise.resolve([])]);
   const history = await offerPriceHistory(s.ctx, cmp?.rows.map((r) => r.offer.offer.id) ?? []);
   const SOURCE: Record<string, string> = { manual: "saisie", import: "mercuriale", migration: "reprise" };

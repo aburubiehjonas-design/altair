@@ -593,8 +593,22 @@
     {
       "idx": 84,
       "version": "7",
-      "when": 1796050700228,
-      "tag": "0084_historique_offres",
+      "when": 1796047257149,
+      "tag": "0084_roles_planning",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796047608020,
+      "tag": "0085_masquer_salarie",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796052071604,
+      "tag": "0086_historique_offres",
       "breakpoints": true
     }
   ]

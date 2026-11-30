@@ -175,7 +175,7 @@
 - [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
 - [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
-- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.115)
+- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.118)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
 - [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
@@ -270,7 +270,7 @@
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
 - [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
-- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.116)
+- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.119)
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
 - [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
@@ -297,8 +297,8 @@
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.114)
-- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.116)
+- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.117)
+- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.119)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
 - [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
@@ -328,6 +328,12 @@
 - [x] Test unitaire des registres (`tests/unit/registries.test.ts`) : chaque module mène à une vraie page (ou à `/modules/[slug]` s'il n'est pas développé) avec l'un des 7 statuts ; chaque intégration a une source et une date de vérification (`source`, `checkedOn`)
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
+## Rôles, planning et équipe (30/11/2026, fil parallèle)
+- [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
+- [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
+- [x] v0.115 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
+- [ ] Compteurs de congés payés (acquis / pris / solde N-1 et N)
+- [ ] Salariés masqués ou supprimés, documents automatiques (planning PDF, relevé d'heures), SMS prêts à brancher
 - [x] Sortie d'un salarié : accès ALTAIR de l'organisation et code PIN retirés, avec audit ; planificateur pour les fins saisies à l'avance (`employee-exit.ts`, `employee-exit.test.ts`)
 - [x] Vue P0 à P5 dans ROADMAP.md
 - [x] e2e en CI (job `e2e` non bloquant pour le déploiement, ADR-080)

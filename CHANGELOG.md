@@ -1,33 +1,76 @@
 # Journal des modifications
-
-## [0.116.0] — 30/11/2026 — Références apprises des bons de livraison
+- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+## [0.119.0] — 30/11/2026 — Références apprises des bons de livraison
 ### Ajouté
 - **Références apprises sans saisie** : à la lecture d'un bon de livraison, une ligne rapprochée par son libellé (ressemblance ≥ 0,85) d'un produit commandé enregistre sa référence sur la fiche si elle y manque : code-barres (EAN/UPC/GTIN, clé de contrôle vérifiée) ou référence fournisseur (fiche sans fournisseur habituel ou chez ce fournisseur). Le bon suivant est reconnu par sa référence, même si le libellé change ; le scan à l'inventaire retrouve aussi le produit.
 - Carte « Contrôle fournisseur » : « Appris pour les prochains bons : … ».
 ### Technique
-- Règles pures `src/lib/stock/reference-learning.ts` (rien n'est écrasé ; code déjà porté par un autre produit ou lu sur deux lignes : ignoré). Audit `purchase_item.references_learned`, liste gardée sur la lecture (`extracted.learned`, sans migration). ADR-126.
+- Règles pures `src/lib/stock/reference-learning.ts` (rien n'est écrasé ; code déjà porté par un autre produit ou lu sur deux lignes : ignoré). Audit `purchase_item.references_learned`, liste gardée sur la lecture (`extracted.learned`, sans migration). ADR-128.
 ### Tests
 - `reference-learning.test.ts`, `delivery-note-learning.test.ts`.
 
-## [0.115.0] — 30/11/2026 — Historique des prix d'offre (K-120)
+## [0.118.0] — 30/11/2026 — Historique des prix d'offre (K-120)
 ### Ajouté
 - **Historique des prix d'offre** (`supplier_offer_prices`) : un point à la création, à chaque changement de prix ou de contenu (saisie ou mercuriale importée), reprise du prix courant des offres existantes à la migration ; affiché sous chaque offre (page de prix d'un article) avec la variation en %.
 - **Offre modifiée à la main chez le fournisseur habituel** : le prix ramené à l'unité de stock devient le prix catalogue et un changement `manual` est tracé ; la hausse est mesurée et alertée comme une mercuriale importée. Offre d'un autre fournisseur, d'une autre référence ou au contenu non convertible : historique seulement.
 ### Technique
-- Migration 0084 (table et reprise). ADR-125 ; K-120 résolu.
+- Migration 0086 (table et reprise). ADR-127 ; K-120 résolu.
 ### Tests
 - `offer-price-history.test.ts`.
 
-## [0.114.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
+## [0.117.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
 ### Modifié
 - **Lecture locale et gratuite par défaut** : la photo ou le PDF du bon de livraison est lu par Tesseract 5 (français + anglais) installé dans l'image du serveur ; un PDF produit par un logiciel est lu directement (`pdftotext -layout`), un PDF scanné est converti en images (`pdftoppm`, 200 dpi, 3 pages au plus). Aucun service externe, aucun coût.
 - **Découpage par règles** (`src/lib/ocr/delivery-note-text.ts`) : numéro et date du bon, référence en tête de ligne, libellé (les « 82% » restent dans le nom), unité, et colonnes reconnues par cohérence quantité × prix unitaire = montant au centime ; sinon quantité seule et montant s'il a des centimes. Totaux, TVA, en-têtes et mentions légales écartés ; une ligne sans prix cohérent n'est gardée que si son libellé ressemble à un produit de la commande.
 - **Clé Anthropic facultative** : utilisée seulement si elle est active et sous son plafond mensuel ; démonstration, clé absente ou plafond atteint → lecture locale. Le moteur utilisé est enregistré (`extracted.engine`, audit) et affiché sur la commande.
 - Rapprochement des libellés : « Œ » et « Æ » ramenés à « oe » et « ae » (« Œufs » ↔ « Oeufs plein air »).
 ### Technique
-- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-124 ; K-184 mis à jour.
+- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-126 ; K-184 mis à jour.
 ### Tests
 - `delivery-note-text.test.ts` (texte réel d'une photo lue par Tesseract), `delivery-note-ocr.test.ts` (vraie lecture d'une photo de test quand Tesseract est installé), `supplier-control.test.ts` (lecture sans clé), e2e (bon lu sans clé).
+## [0.116.0] — 30/11/2026 — Masquer ou supprimer un salarié
+### Ajouté
+- **Masquer du planning** (`setEmployeePlanningHidden`, colonne `employees.planning_hidden`) : un salarié qui reste dans les effectifs (direction non planifiée, absence longue) n'apparaît plus au planning, sauf s'il a un shift ou une absence la semaine affichée ; ligne « Masqués du planning » sous chaque équipe avec un lien vers la fiche, badge dans la liste de l'équipe, « Dupliquer la semaine » ne le replanifie pas.
+- **Supprimer une fiche créée par erreur** (`deleteEmployee`) : seulement sans contrat (registre du personnel), pointage, document, signature, demande RGPD ni accès ALTAIR relié ; la fiche affiche ce qui bloque. Sinon, la sortie des effectifs reste la voie normale (fiche conservée).
+### Sécurité
+- `team.manage`, établissement vérifié, audit `employee.planning_hide` / `employee.planning_show` / `employee.delete` (matricule et équipe seulement, sans nom).
+### Technique
+- Migration 0081 (`employees.planning_hidden`). K-196.
+### Tests
+- `employee-hide-delete.test.ts` ; scénario e2e « masquer du planning, supprimer une fiche créée par erreur ».
+
+## [0.115.0] — 30/11/2026 — Planning plus rapide
+### Ajouté
+- **Glisser-déposer** (`planning/dnd.tsx`) : un shift se dépose sur une autre case (salarié ou « à pourvoir », autre jour) ; Alt / Ctrl = copie ; vue Jour : la barre se décale par pas de 15 min, le bord droit change la fin. Chaque dépôt passe par `moveShift` (mêmes contrôles qu'une modification ; un shift validé ne bouge pas).
+- **Shifts prédéfinis** (`/planning/modeles`, table `shift_templates`) : nom, équipe, horaires, pause, étiquette, couleur ; palette à glisser au-dessus du planning et ajout en un clic dans le panneau « Nouveau shift ». Suggestions automatiques : horaires posés au moins 3 fois sur 8 semaines, gardés d'un clic.
+- **Couleurs** : palette de 8 couleurs par shift (`shifts.color`), sinon couleur de l'équipe (cuisine orange, salle bleu) ; bandeau d'équipe coloré qui sépare salle et cuisine dans la même vue, filtre par équipe.
+- **Colonne salarié** : heures planifiées, heures du contrat, écart de la semaine (pastille colorée) et cumul d'écart depuis la première semaine planifiée de l'année (`cumulativeBalances`, heures validées sinon planifiées ; un jour de congé, maladie, formation… posé au planning dispense d'1/5 de l'horaire hebdomadaire ; indicateur de gestion). Numéro de semaine ISO. Shifts affichés « Matin · 7h00 - 17h00 (30mn) ». Repos et congés en bandeaux continus (« Congé payé (5 jours) »).
+- **Suppression en masse** (`deleteShifts`) : plusieurs salariés et/ou shifts à pourvoir, jours cochés ; les shifts validés restent.
+- **Impression** (`/planning/pdf`) : planning de la semaine en PDF A4 paysage, toutes équipes ou une seule, équipes séparées et shifts colorés, sans coûts ni heures pointées.
+- **Dépublier** : bouton renommé ; les salariés qui avaient reçu le planning reçoivent « Planning retiré » ; à la publication, le message indique si aucun e-mail n'est parti.
+- **Heures pointées sous le planning** (`clockedTimesForWeek`) : horaires réels de la pointeuse sous chaque journée, vues Semaine et Jour, seulement avec `clock.view`.
+### Sécurité
+- Toutes les écritures : `team.manage`, établissement vérifié, audit (`shift.bulk_delete`, `shift_template.*`, `shift.update` pour un déplacement).
+### Technique
+- Migration 0080 (`shift_templates`, `shifts.color`). ADR-125, K-195.
+### Tests
+- `planning-rapide.test.ts` ; scénario e2e « planning rapide ».
+
+## [0.114.0] — 30/11/2026 — Rôles et accès personnalisés
+### Ajouté
+- **Trois nouveaux rôles** : `rh` (« RH et planning » : équipe y compris données sensibles, planning, pointeuse, documents RH ; ni finances ni achats), `controller` (« Contrôleur de gestion » : ventes, achats, stocks, banque, budget et rapports en lecture, sans gérer l'équipe ni les achats) et `purchasing` (« Achats » : commandes, réceptions, fournisseurs, stocks et fiches techniques). Libellés revus : `manager` = « Responsable », `staff` = « Salarié ».
+- **Accès personnalisés par personne** (`/administration/membres/[id]`, propriétaire seulement) : chaque droit coché ou décoché, regroupé par module, avec l'écart au rôle signalé (« ajouté », « retiré »). Retour aux droits du rôle en un clic. Pastille « accès personnalisés +n −n » dans la liste des membres.
+- **Accès salarié** : trois types sur la fiche (espace salarié complet, HACCP seulement, RH et planning), avec un sélecteur pour changer le type.
+### Sécurité
+- Les droits effectifs (rôle + ajouts − retraits) sont relus à chaque requête et vérifiés côté serveur (`assertPermission`, `hasPermission(ctx, …)`) ; le propriétaire garde toujours tous les droits ; personne ne personnalise ses propres accès ni ceux d'un propriétaire.
+- Un responsable ne donne, ne change ni ne retire un accès salarié qui porte des droits qu'il n'a pas lui-même (ex. RH sans `team.sensitive`).
+- Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
+- Chaque changement d'accès est audité (`member.permissions`).
+### Technique
+- Migration 0080 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+### Tests
+- `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
+
 ## [0.113.0] — 30/11/2026 — Menus prédéfinis et menus d'événement
 ### Ajouté
 - **Menus prédéfinis** (`/commercial/menus`, aussi accessibles depuis Menus › « Mes menus et événements ») en trois catégories : **Mes menus** (formules de la carte), **Menus de groupe**, **Menus d'événement** (Noël, Nouvel An, Saint-Valentin, Pâques, fêtes des mères et des pères, Beaujolais, autre). Lignes TTC par personne (menu, forfait boissons, accord vins, TVA par ligne), convives minimum et maximum, composition visible des clients, dates de début et de fin (obligatoires pour un menu d'événement, **proposées automatiquement** pour les occasions à date fixe), état calculé à la date : toute l'année, à venir, en cours, terminé, désactivé.

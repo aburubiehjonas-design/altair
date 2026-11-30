@@ -28,7 +28,7 @@ export default async function ForumPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="Idées et suggestions" title="Entraide"
         description="Posez vos questions, partagez vos astuces : l'équipe et les ambassadeurs vous répondent. Une bonne idée née d'un échange peut devenir une idée de la boîte à idées en un clic."
         actions={<Link href="/idees/entraide/nouveau" className={buttonClass()}>Nouveau sujet</Link>} />
-      <IdeasNav current="/idees/entraide" manage={hasPermission(s.ctx.role, "feedback.manage")} />
+      <IdeasNav current="/idees/entraide" manage={hasPermission(s.ctx, "feedback.manage")} />
       <nav aria-label="Filtres" className="mb-4 flex flex-wrap gap-1.5">
         {views.map((v) => (
           <Link key={v.label} href={qs({ voir: v.code })} aria-current={filters.filter === v.code ? "page" : undefined}

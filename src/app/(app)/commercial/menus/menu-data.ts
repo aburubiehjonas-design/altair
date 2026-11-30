@@ -7,7 +7,7 @@ import type { SetMenuFormValue } from "./set-menu-form";
 
 /** Fiches techniques proposées au lien (seulement pour qui voit les fiches). */
 export async function recipeChoices(ctx: AccessContext) {
-  if (!hasPermission(ctx.role, "recipes.view")) return [];
+  if (!hasPermission(ctx, "recipes.view")) return [];
   return (await listRecipes(ctx, {})).map((r) => ({ id: r.recipe.id, name: r.recipe.name })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 

@@ -120,7 +120,7 @@ export async function scanDeliveryNote(ctx: AccessContext, orderId: string, byte
   if (control?.match) await learnReferencesUnchecked(ctx, o, scan.id, control.match, dbx);
   // Écart à la lecture : notification immédiate aux personnes qui gèrent les achats de l'établissement.
   if (control?.match && control.match.status === "ecart") {
-    const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter((m) => m.access && hasPermission(m.role, "purchases.manage") && m.id !== ctx.userId);
+    const people = (await membersWithAccess(dbx, ctx.organizationId, o.establishmentId)).filter((m) => m.access && hasPermission(m, "purchases.manage") && m.id !== ctx.userId);
     const [sup] = await dbx.select({ name: schema.suppliers.name }).from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
     await notify(dbx, ctx.organizationId, people.map((p) => p.id), {
       kind: "ecart_fournisseur", title: `Bon de livraison ${sup?.name ?? ""} : ${control.match.gapCount} écart${control.match.gapCount > 1 ? "s" : ""}`.replace(/\s+/g, " "),

@@ -1,5 +1,5 @@
 {
-  "id": "1eb7c057-4a04-45f7-8fcd-863fba4defa8",
+  "id": "f8ea127e-d764-471d-8e51-3b3b20b45b20",
   "prevId": "70252ac2-bf36-4a19-b90b-6d769bb667e2",
   "version": "7",
   "dialect": "postgresql",
@@ -6052,205 +6052,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.delivery_note_scans": {
-      "name": "delivery_note_scans",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "order_id": {
-          "name": "order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime": {
-          "name": "mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "extracted": {
-          "name": "extracted",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cost_usd": {
-          "name": "cost_usd",
-          "type": "numeric(12, 6)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "delivery_note_scans_order_idx": {
-          "name": "delivery_note_scans_order_idx",
-          "columns": [
-            {
-              "expression": "order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "delivery_note_scans_org_idx": {
-          "name": "delivery_note_scans_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "delivery_note_scans_organization_id_organizations_id_fk": {
-          "name": "delivery_note_scans_organization_id_organizations_id_fk",
-          "tableFrom": "delivery_note_scans",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "delivery_note_scans_establishment_id_establishments_id_fk": {
-          "name": "delivery_note_scans_establishment_id_establishments_id_fk",
-          "tableFrom": "delivery_note_scans",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "delivery_note_scans_order_id_purchase_orders_id_fk": {
-          "name": "delivery_note_scans_order_id_purchase_orders_id_fk",
-          "tableFrom": "delivery_note_scans",
-          "tableTo": "purchase_orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "delivery_note_scans_created_by_users_id_fk": {
-          "name": "delivery_note_scans_created_by_users_id_fk",
-          "tableFrom": "delivery_note_scans",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "delivery_note_scans_status_ck": {
-          "name": "delivery_note_scans_status_ck",
-          "value": "\"delivery_note_scans\".\"status\" IN ('lu', 'echec')"
-        },
-        "delivery_note_scans_size_ck": {
-          "name": "delivery_note_scans_size_ck",
-          "value": "\"delivery_note_scans\".\"size\" > 0 AND \"delivery_note_scans\".\"size\" <= 10485760"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.duerp_risks": {
       "name": "duerp_risks",
       "schema": "",
@@ -11744,12 +11545,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "set_menu_id": {
-          "name": "set_menu_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
@@ -11880,19 +11675,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "leads_set_menu_id_set_menus_id_fk": {
-          "name": "leads_set_menu_id_set_menus_id_fk",
-          "tableFrom": "leads",
-          "tableTo": "set_menus",
-          "columnsFrom": [
-            "set_menu_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "leads_created_by_users_id_fk": {
           "name": "leads_created_by_users_id_fk",
           "tableFrom": "leads",
@@ -11922,333 +11704,6 @@
         "leads_budget_ck": {
           "name": "leads_budget_ck",
           "value": "\"leads\".\"budget_ttc\" IS NULL OR \"leads\".\"budget_ttc\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.loyalty_events": {
-      "name": "loyalty_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "visits": {
-          "name": "visits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "loyalty_events_customer_idx": {
-          "name": "loyalty_events_customer_idx",
-          "columns": [
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "loyalty_events_est_idx": {
-          "name": "loyalty_events_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "loyalty_events_organization_id_organizations_id_fk": {
-          "name": "loyalty_events_organization_id_organizations_id_fk",
-          "tableFrom": "loyalty_events",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "loyalty_events_establishment_id_establishments_id_fk": {
-          "name": "loyalty_events_establishment_id_establishments_id_fk",
-          "tableFrom": "loyalty_events",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "loyalty_events_customer_id_customers_id_fk": {
-          "name": "loyalty_events_customer_id_customers_id_fk",
-          "tableFrom": "loyalty_events",
-          "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "loyalty_events_created_by_users_id_fk": {
-          "name": "loyalty_events_created_by_users_id_fk",
-          "tableFrom": "loyalty_events",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "loyalty_events_kind_ck": {
-          "name": "loyalty_events_kind_ck",
-          "value": "\"loyalty_events\".\"kind\" IN ('ajustement', 'recompense')"
-        },
-        "loyalty_events_visits_ck": {
-          "name": "loyalty_events_visits_ck",
-          "value": "\"loyalty_events\".\"visits\" <> 0 AND (\"loyalty_events\".\"kind\" <> 'recompense' OR \"loyalty_events\".\"visits\" < 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.loyalty_programs": {
-      "name": "loyalty_programs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "visits_per_reward": {
-          "name": "visits_per_reward",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reward_label": {
-          "name": "reward_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_on": {
-          "name": "starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "loyalty_programs_est_uq": {
-          "name": "loyalty_programs_est_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "loyalty_programs_org_idx": {
-          "name": "loyalty_programs_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "loyalty_programs_organization_id_organizations_id_fk": {
-          "name": "loyalty_programs_organization_id_organizations_id_fk",
-          "tableFrom": "loyalty_programs",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "loyalty_programs_establishment_id_establishments_id_fk": {
-          "name": "loyalty_programs_establishment_id_establishments_id_fk",
-          "tableFrom": "loyalty_programs",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "loyalty_programs_updated_by_users_id_fk": {
-          "name": "loyalty_programs_updated_by_users_id_fk",
-          "tableFrom": "loyalty_programs",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "loyalty_programs_visits_ck": {
-          "name": "loyalty_programs_visits_ck",
-          "value": "\"loyalty_programs\".\"visits_per_reward\" BETWEEN 2 AND 50"
         }
       },
       "isRLSEnabled": false
@@ -12743,12 +12198,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "sms_text": {
-          "name": "sms_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -12961,6 +12410,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "permissions_added": {
+          "name": "permissions_added",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "permissions_removed": {
+          "name": "permissions_removed",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         "created_at": {
           "name": "created_at",
@@ -13814,13 +13277,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "onboarding_skipped": {
-          "name": "onboarding_skipped",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "is_test": {
           "name": "is_test",
           "type": "boolean",
@@ -14114,12 +13570,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
-        },
-        "lines": {
-          "name": "lines",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "synced_at": {
           "name": "synced_at",
@@ -16497,18 +15947,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "supplier_gaps_ack_at": {
-          "name": "supplier_gaps_ack_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supplier_gaps_ack_by": {
-          "name": "supplier_gaps_ack_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "received_ht": {
           "name": "received_ht",
           "type": "numeric(19, 4)",
@@ -16648,19 +16086,6 @@
             "id"
           ],
           "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_supplier_gaps_ack_by_users_id_fk": {
-          "name": "purchase_orders_supplier_gaps_ack_by_users_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "users",
-          "columnsFrom": [
-            "supplier_gaps_ack_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         },
         "purchase_orders_received_by_users_id_fk": {
@@ -20838,143 +20263,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.sales_import_profiles": {
-      "name": "sales_import_profiles",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "header_signature": {
-          "name": "header_signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "headers": {
-          "name": "headers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mapping": {
-          "name": "mapping",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "use_count": {
-          "name": "use_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sales_import_profiles_sig_uq": {
-          "name": "sales_import_profiles_sig_uq",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "header_signature",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_import_profiles_organization_id_organizations_id_fk": {
-          "name": "sales_import_profiles_organization_id_organizations_id_fk",
-          "tableFrom": "sales_import_profiles",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_import_profiles_created_by_users_id_fk": {
-          "name": "sales_import_profiles_created_by_users_id_fk",
-          "tableFrom": "sales_import_profiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sales_import_profiles_name_ck": {
-          "name": "sales_import_profiles_name_ck",
-          "value": "length(\"sales_import_profiles\".\"name\") BETWEEN 1 AND 80"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.sales_payments": {
       "name": "sales_payments",
       "schema": "",
@@ -21138,143 +20426,6 @@
             "id"
           ],
           "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_product_recipe_history": {
-      "name": "sales_product_recipe_history",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "match_key": {
-          "name": "match_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "match_label": {
-          "name": "match_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipe_id": {
-          "name": "recipe_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "portions_per_sale": {
-          "name": "portions_per_sale",
-          "type": "numeric(10, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "valid_until": {
-          "name": "valid_until",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sales_product_recipe_history_uq": {
-          "name": "sales_product_recipe_history_uq",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "match_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "valid_until",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_product_recipe_history_organization_id_organizations_id_fk": {
-          "name": "sales_product_recipe_history_organization_id_organizations_id_fk",
-          "tableFrom": "sales_product_recipe_history",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_product_recipe_history_recipe_id_recipes_id_fk": {
-          "name": "sales_product_recipe_history_recipe_id_recipes_id_fk",
-          "tableFrom": "sales_product_recipe_history",
-          "tableTo": "recipes",
-          "columnsFrom": [
-            "recipe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "sales_product_recipe_history_created_by_users_id_fk": {
-          "name": "sales_product_recipe_history_created_by_users_id_fk",
-          "tableFrom": "sales_product_recipe_history",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -21483,171 +20634,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.sales_server_links": {
-      "name": "sales_server_links",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "server_key": {
-          "name": "server_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "server_label": {
-          "name": "server_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "employee_id": {
-          "name": "employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sales_server_links_uq": {
-          "name": "sales_server_links_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "server_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_server_links_org_idx": {
-          "name": "sales_server_links_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_server_links_organization_id_organizations_id_fk": {
-          "name": "sales_server_links_organization_id_organizations_id_fk",
-          "tableFrom": "sales_server_links",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_server_links_establishment_id_establishments_id_fk": {
-          "name": "sales_server_links_establishment_id_establishments_id_fk",
-          "tableFrom": "sales_server_links",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_server_links_employee_id_employees_id_fk": {
-          "name": "sales_server_links_employee_id_employees_id_fk",
-          "tableFrom": "sales_server_links",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_server_links_created_by_users_id_fk": {
-          "name": "sales_server_links_created_by_users_id_fk",
-          "tableFrom": "sales_server_links",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sales_server_links_key_ck": {
-          "name": "sales_server_links_key_ck",
-          "value": "length(\"sales_server_links\".\"server_key\") BETWEEN 1 AND 120"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.sales_service_periods": {
       "name": "sales_service_periods",
       "schema": "",
@@ -21785,342 +20771,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.seo_listings": {
-      "name": "seo_listings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "directory": {
-          "name": "directory",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nap_hash": {
-          "name": "nap_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_by": {
-          "name": "checked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "seo_listings_est_dir_uq": {
-          "name": "seo_listings_est_dir_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "directory",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "seo_listings_org_idx": {
-          "name": "seo_listings_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "seo_listings_organization_id_organizations_id_fk": {
-          "name": "seo_listings_organization_id_organizations_id_fk",
-          "tableFrom": "seo_listings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "seo_listings_establishment_id_establishments_id_fk": {
-          "name": "seo_listings_establishment_id_establishments_id_fk",
-          "tableFrom": "seo_listings",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "seo_listings_checked_by_users_id_fk": {
-          "name": "seo_listings_checked_by_users_id_fk",
-          "tableFrom": "seo_listings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "checked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "seo_listings_status_ck": {
-          "name": "seo_listings_status_ck",
-          "value": "\"seo_listings\".\"status\" IN ('en_ligne', 'absent')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.seo_profiles": {
-      "name": "seo_profiles",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cuisines": {
-          "name": "cuisines",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "price_range": {
-          "name": "price_range",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "phone": {
-          "name": "phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "website": {
-          "name": "website",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "menu_url": {
-          "name": "menu_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "links": {
-          "name": "links",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "keywords": {
-          "name": "keywords",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "seo_profiles_est_uq": {
-          "name": "seo_profiles_est_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "seo_profiles_org_idx": {
-          "name": "seo_profiles_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "seo_profiles_organization_id_organizations_id_fk": {
-          "name": "seo_profiles_organization_id_organizations_id_fk",
-          "tableFrom": "seo_profiles",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "seo_profiles_establishment_id_establishments_id_fk": {
-          "name": "seo_profiles_establishment_id_establishments_id_fk",
-          "tableFrom": "seo_profiles",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "seo_profiles_updated_by_users_id_fk": {
-          "name": "seo_profiles_updated_by_users_id_fk",
-          "tableFrom": "seo_profiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "seo_profiles_price_ck": {
-          "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.sessions": {
       "name": "sessions",
       "schema": "",
@@ -22220,8 +20870,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.set_menus": {
-      "name": "set_menus",
+    "public.shift_templates": {
+      "name": "shift_templates",
       "schema": "",
       "columns": {
         "id": {
@@ -22249,73 +20899,55 @@
           "primaryKey": false,
           "notNull": true
         },
-        "category": {
-          "name": "category",
+        "team": {
+          "name": "team",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_time": {
+          "name": "start_time",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "occasion": {
-          "name": "occasion",
+        "end_time": {
+          "name": "end_time",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lines": {
-          "name": "lines",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "min_guests": {
-          "name": "min_guests",
+        "break_minutes": {
+          "name": "break_minutes",
           "type": "integer",
           "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "tag": {
+          "name": "tag",
+          "type": "text",
+          "primaryKey": false,
           "notNull": false
         },
-        "max_guests": {
-          "name": "max_guests",
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
-        },
-        "available_from": {
-          "name": "available_from",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "available_to": {
-          "name": "available_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recipe_ids": {
-          "name": "recipe_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
           "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
+          "default": 0
         },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -22323,33 +20955,14 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
-        "set_menus_est_idx": {
-          "name": "set_menus_est_idx",
+        "shift_templates_est_idx": {
+          "name": "shift_templates_est_idx",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "category",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -22362,9 +20975,9 @@
         }
       },
       "foreignKeys": {
-        "set_menus_organization_id_organizations_id_fk": {
-          "name": "set_menus_organization_id_organizations_id_fk",
-          "tableFrom": "set_menus",
+        "shift_templates_organization_id_organizations_id_fk": {
+          "name": "shift_templates_organization_id_organizations_id_fk",
+          "tableFrom": "shift_templates",
           "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
@@ -22375,9 +20988,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "set_menus_establishment_id_establishments_id_fk": {
-          "name": "set_menus_establishment_id_establishments_id_fk",
-          "tableFrom": "set_menus",
+        "shift_templates_establishment_id_establishments_id_fk": {
+          "name": "shift_templates_establishment_id_establishments_id_fk",
+          "tableFrom": "shift_templates",
           "tableTo": "establishments",
           "columnsFrom": [
             "establishment_id"
@@ -22388,9 +21001,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "set_menus_created_by_users_id_fk": {
-          "name": "set_menus_created_by_users_id_fk",
-          "tableFrom": "set_menus",
+        "shift_templates_created_by_users_id_fk": {
+          "name": "shift_templates_created_by_users_id_fk",
+          "tableFrom": "shift_templates",
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
@@ -22398,7 +21011,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -22406,17 +21019,13 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "set_menus_category_ck": {
-          "name": "set_menus_category_ck",
-          "value": "\"set_menus\".\"category\" IN ('carte', 'groupe', 'evenement')"
+        "shift_templates_time_ck": {
+          "name": "shift_templates_time_ck",
+          "value": "\"shift_templates\".\"start_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND \"shift_templates\".\"end_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND \"shift_templates\".\"start_time\" <> \"shift_templates\".\"end_time\""
         },
-        "set_menus_guests_ck": {
-          "name": "set_menus_guests_ck",
-          "value": "(\"set_menus\".\"min_guests\" IS NULL OR \"set_menus\".\"min_guests\" > 0) AND (\"set_menus\".\"max_guests\" IS NULL OR \"set_menus\".\"max_guests\" > 0) AND (\"set_menus\".\"min_guests\" IS NULL OR \"set_menus\".\"max_guests\" IS NULL OR \"set_menus\".\"min_guests\" <= \"set_menus\".\"max_guests\")"
-        },
-        "set_menus_dates_ck": {
-          "name": "set_menus_dates_ck",
-          "value": "\"set_menus\".\"available_from\" IS NULL OR \"set_menus\".\"available_to\" IS NULL OR \"set_menus\".\"available_from\" <= \"set_menus\".\"available_to\""
+        "shift_templates_break_ck": {
+          "name": "shift_templates_break_ck",
+          "value": "\"shift_templates\".\"break_minutes\" >= 0 AND \"shift_templates\".\"break_minutes\" <= 240"
         }
       },
       "isRLSEnabled": false
@@ -22489,6 +21098,12 @@
         },
         "note": {
           "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "color": {
+          "name": "color",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -23065,12 +21680,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "loss_id": {
-          "name": "loss_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -23086,22 +21695,6 @@
         }
       },
       "indexes": {
-        "stock_expiry_lots_loss_idx": {
-          "name": "stock_expiry_lots_loss_idx",
-          "columns": [
-            {
-              "expression": "loss_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"stock_expiry_lots\".\"loss_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "stock_expiry_lots_open_idx": {
           "name": "stock_expiry_lots_open_idx",
           "columns": [
@@ -23216,19 +21809,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "stock_expiry_lots_loss_id_stock_losses_id_fk": {
-          "name": "stock_expiry_lots_loss_id_stock_losses_id_fk",
-          "tableFrom": "stock_expiry_lots",
-          "tableTo": "stock_losses",
-          "columnsFrom": [
-            "loss_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "stock_expiry_lots_created_by_users_id_fk": {
@@ -24367,152 +22947,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.supplier_offer_prices": {
-      "name": "supplier_offer_prices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "offer_id": {
-          "name": "offer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "price_ht": {
-          "name": "price_ht",
-          "type": "numeric(19, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_quantity": {
-          "name": "content_quantity",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_unit": {
-          "name": "content_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effective_date": {
-          "name": "effective_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "supplier_offer_prices_offer_idx": {
-          "name": "supplier_offer_prices_offer_idx",
-          "columns": [
-            {
-              "expression": "offer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "effective_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "supplier_offer_prices_organization_id_organizations_id_fk": {
-          "name": "supplier_offer_prices_organization_id_organizations_id_fk",
-          "tableFrom": "supplier_offer_prices",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "supplier_offer_prices_offer_id_supplier_offers_id_fk": {
-          "name": "supplier_offer_prices_offer_id_supplier_offers_id_fk",
-          "tableFrom": "supplier_offer_prices",
-          "tableTo": "supplier_offers",
-          "columnsFrom": [
-            "offer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "supplier_offer_prices_created_by_users_id_fk": {
-          "name": "supplier_offer_prices_created_by_users_id_fk",
-          "tableFrom": "supplier_offer_prices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "supplier_offer_prices_source_ck": {
-          "name": "supplier_offer_prices_source_ck",
-          "value": "\"supplier_offer_prices\".\"source\" IN ('manual', 'import', 'migration')"
-        },
-        "supplier_offer_prices_price_ck": {
-          "name": "supplier_offer_prices_price_ck",
-          "value": "\"supplier_offer_prices\".\"price_ht\" >= 0 AND \"supplier_offer_prices\".\"content_quantity\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.supplier_offers": {
       "name": "supplier_offers",
       "schema": "",
@@ -24767,7 +23201,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",
@@ -26115,7 +24549,10 @@
         "chef",
         "staff",
         "cuisine",
-        "viewer"
+        "viewer",
+        "rh",
+        "controller",
+        "purchasing"
       ]
     }
   },
