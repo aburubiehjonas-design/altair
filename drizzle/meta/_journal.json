@@ -645,6 +645,13 @@
       "when": 1796054094367,
       "tag": "0091_resume_groupe",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796054154367,
+      "tag": "0092_reseaux_sociaux",
+      "breakpoints": true
     }
   ]
 }

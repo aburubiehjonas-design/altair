@@ -107,8 +107,14 @@
 
 ## Studio de visuels (v0.79.0, 29/11/2026)
 - [x] Charte graphique par établissement, 4 modèles, 4 formats, export PNG et partage, légende proposée, reprise des fiches techniques et des avis
-- [ ] Relier les visuels aux brouillons du module Réseaux sociaux (la légende est déjà enregistrée)
-- [ ] Modèles supplémentaires (fermeture exceptionnelle, recrutement, carte complète) et vidéo courte
+- [x] Relier les visuels au module Réseaux sociaux (v0.124 : « Programmer la publication »)
+- [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.124
+
+## Réseaux sociaux (v0.124.0, 30/11/2026)
+- [x] Calendrier, programmation, validation, annulation, nouvel essai ; préparation automatique (menu du jour, événements, fermetures, avis) ; statistiques en Figures ; connexion Meta par jeton de page
+- [ ] Activer avec l'application Meta du porteur (K-207) : relier la page, publier une première fois en validation, dater la vérification
+- [x] Rendu des images côté serveur, cloche « à valider », tuile de l'accueil
+- [ ] Stories et carrousels (K-208) ; parcours « Se connecter avec Facebook »
 
 ## Résultat estimé fiable (v0.81)
 - [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)

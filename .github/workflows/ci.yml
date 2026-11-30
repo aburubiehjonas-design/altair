@@ -110,6 +110,7 @@ jobs:
       ALTAIR_MAIL_TRANSPORT: log
       ALTAIR_PENNYLANE_TRANSPORT: mock
       ALTAIR_AI_TRANSPORT: mock
+      ALTAIR_META_TRANSPORT: mock
       ALTAIR_SCHEDULER: "off"
       DEMO_PASSWORD: Demo-ci-e2e-2026
       BASE_URL: http://localhost:3000

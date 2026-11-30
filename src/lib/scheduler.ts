@@ -10,6 +10,7 @@ import { runClockAutoApply } from "@/lib/services/clock";
 import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { todayParis } from "@/lib/web/scope";
+import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
 export function publicAppUrl(env: NodeJS.ProcessEnv = process.env): string | null {
@@ -56,6 +57,16 @@ export async function tick(now = new Date()) {
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
     const sy = await runAutoSyncs(now);
     if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
+    // Réseaux sociaux : publications automatiques (menu du jour, événements, fermetures, avis), publication des
+    // publications dues (seulement avec un accès Meta vérifié), puis statistiques. Une erreur ici n'arrête pas la passe.
+    try {
+      const sg = await generateAutoPosts(now);
+      const si = await renderPendingImages();
+      if (si) console.info(`[planificateur] réseaux sociaux : ${si} image(s) dessinée(s)`);
+      const sp = await runSocialPublisher(now, publicAppUrl());
+      const ss = await refreshSocialStats(now);
+      if (sg || sp.published || sp.failed || ss) console.info(`[planificateur] réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
+    } catch (e) { console.error("[planificateur] réseaux sociaux", e); }
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
