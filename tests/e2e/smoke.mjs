@@ -2014,6 +2014,25 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   await g.ctx.close();
 });
 
+await step("configuration guidée : 5 phases, prochaine étape, « pas concerné » puis annulation", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/configuration");
+  await g.page.getByRole("heading", { name: "Configuration guidée" }).waitFor();
+  assert.equal(await g.page.locator("[data-phase]").count(), 5);
+  assert.equal(await g.page.locator('[data-step="cashpad"]').getAttribute("data-status"), "awaiting_api", "Cashpad jamais coché");
+  assert.ok(await g.page.locator("[data-quick-setup]").count() >= 1, "réglage express par établissement");
+  await shot(g.page, "70-configuration-guidee");
+  const gmail = g.page.locator('[data-step="gmail"]');
+  if ((await gmail.getAttribute("data-status")) === "todo") {
+    await gmail.getByRole("button", { name: "Pas concerné" }).click();
+    await g.page.locator('[data-step="gmail"][data-status="skipped"]').waitFor();
+    await g.page.locator('[data-step="gmail"]').getByRole("button", { name: "Annuler" }).click();
+    await g.page.locator('[data-step="gmail"][data-status="todo"]').waitFor();
+  }
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

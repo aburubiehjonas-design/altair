@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.93.0] — 30/11/2026 — Configuration guidée
+### Ajouté
+- **Configuration guidée** (`/configuration`, cahier §20) : les 20 étapes du cahier (société, établissement, SIRET, activité, convention collective, Cashpad, Pennylane, banque, réseaux sociaux, Gmail, WhatsApp, salariés, carte, fournisseurs, charges fixes, documents, obligations, objectifs, rapports, collaborateurs) plus le représentant légal, les horaires et le premier import des ventes, regroupées en 5 phases. Chaque étape se coche d'après les données réellement saisies ; jamais à la main.
+- **Informations manquantes** établissement par établissement (« Bistrot : SIRET manquant », « aucun horaire de service »…) et **prochaine étape** mise en avant avec son bouton.
+- **Réglage express** par établissement : type (restaurant, brasserie, café, bar, autre) et horaires du midi et du soir en un formulaire (crée les services de réservation s'il n'y en a aucun, ne remplace jamais des horaires existants).
+- **« Pas concerné »** sur les étapes qui peuvent ne pas s'appliquer (salariés, carte, fournisseurs, Pennylane, banque, Gmail, documents, rapports, collaborateurs) : compté comme terminé, réversible, tracé dans l'audit.
+- Cashpad, réseaux sociaux et WhatsApp restent « en attente d'accès », les obligations réglementaires « en attente de validation » : jamais cochés, jamais comptés.
+- Lien vers la configuration guidée depuis la liste « Bien démarrer » et dans le menu (Système).
+### Technique
+- Service `src/lib/services/setup-guide.ts`, migration 0074 (`organizations.onboarding_skipped`). ADR-103, K-160.
+### Tests
+- `setup-guide.test.ts` (20 étapes présentes, informations manquantes, réglage express, isolation, droits, « pas concerné »).
+
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
 - **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.

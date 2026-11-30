@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.93.0",
+    date: "2026-11-30",
+    title: "Configuration guidée",
+    highlights: [
+      { text: "Une nouvelle page « Configuration guidée » reprend toutes les étapes de mise en route, en 5 phases, avec votre pourcentage d'avancement et la prochaine chose à faire.", href: "/configuration" },
+      { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
+      { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
+      { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+    ],
+  },
+  {
     version: "0.92.0",
     date: "2026-11-30",
     title: "Score de préparation et mode S.O.S. contrôle",
