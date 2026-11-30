@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { dueLabel } from "@/lib/business-docs/rules";
-import { APPLICABILITY_LABEL, DOMAINS, ITEM_STATE_LABEL, ITEM_STATE_TONE } from "@/lib/compliance/rules";
+import { APPLICABILITY_LABEL, DOMAINS, ITEM_STATE_LABEL, ITEM_STATE_TONE, READINESS_COLOR, READINESS_COLOR_LABEL, READINESS_COLOR_TONE, READINESS_FORMULA, type ReadinessColor } from "@/lib/compliance/rules";
 import { complianceOverview, type OverviewRow } from "@/lib/services/compliance";
 import { listDocuments } from "@/lib/services/business-docs";
 import { todayParis } from "@/lib/web/scope";
@@ -27,13 +27,17 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader eyebrow="ALTAIR Conformité" title="Conformité"
-        description="Référentiel des obligations, avec leur source et leur statut de validation. ALTAIR ne délivre aucune certification."
+        description="Score de préparation, référentiel des obligations avec leur source et leur statut de validation, mode S.O.S. contrôle. ALTAIR ne délivre aucune certification."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="c-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
               <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
+      <Link href={scope.selection !== "all" ? `/conformite/sos?e=${scope.selection}` : "/conformite/sos"} data-testid="sos-button"
+        className="mb-5 flex items-center justify-between gap-3 rounded-xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
+        <span>UN CONTRÔLEUR EST DANS MON ÉTABLISSEMENT</span><span className="text-xs font-normal">Mode S.O.S. contrôle →</span>
+      </Link>
       {hasPermission(s.ctx.role, "privacy.view") && <p className="mb-3 text-sm"><Link href="/conformite/rgpd" className="text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
       <div className="mb-6"><Alert tone="info" title="Aucune obligation n'est activée tant qu'un professionnel ne l'a pas validée.">
         Les éléments ci-dessous sont à valider par un professionnel : ils ne constituent ni une liste exhaustive ni un avis juridique. « Non vérifiable » est l&apos;état par défaut : ALTAIR ne dit jamais qu&apos;un établissement est en règle.
@@ -43,6 +47,19 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
         <section key={o.establishment.id} className="mb-10" data-establishment={o.establishment.name}>
           <h2 className="mb-3 text-base font-semibold">{o.establishment.name}
             {!o.profile && <span className="ml-2 text-xs font-normal text-muted">Profil réglementaire non renseigné · <Link href={`/conformite/profil?e=${o.establishment.id}`} className="text-accent hover:underline">le compléter</Link></span>}</h2>
+          <Card className="mb-4" data-testid="readiness">
+            <CardTitle hint="Indicateur interne d'ALTAIR : ce n'est pas une certification officielle">Score de préparation administrative</CardTitle>
+            <div className="flex flex-wrap items-end gap-6">
+              <p className="num text-3xl font-semibold" title={READINESS_FORMULA}>
+                {o.readiness.computable ? <>{o.readiness.score}<span className="text-base font-normal text-muted"> / 100</span></> : <span className="text-base font-medium text-muted">Non vérifiable</span>}
+              </p>
+              <ul className="flex flex-wrap gap-1.5 text-xs">
+                {(Object.keys(READINESS_COLOR_LABEL) as ReadinessColor[]).map((c) => <li key={c}><Badge tone={READINESS_COLOR_TONE[c]}>{READINESS_COLOR_LABEL[c]} : {o.readiness.tally[c]}</Badge></li>)}
+              </ul>
+            </div>
+            <p className="mt-2 text-xs text-muted">{o.readiness.computable ? `Calculé sur ${o.readiness.retained} obligation(s) validée(s) par un professionnel. ${READINESS_FORMULA}` : o.readiness.reason}
+              {" "}Ce score mesure la présence de justificatifs rangés dans ALTAIR : ce n&apos;est ni une certification, ni un avis juridique.</p>
+          </Card>
           <Card className="mb-4">
             <CardTitle hint="Validées par un professionnel et activées par ALTAIR">Obligations activées</CardTitle>
             {o.activated.length ? <Rows rows={o.activated} est={o.establishment.id} docs={docsByEst.get(o.establishment.id) ?? []} manage={manage} />
@@ -85,16 +102,18 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                 {d.delayText && <p className="mt-0.5 text-xs">Délai indiqué par {o.validatorName} : {d.delayText}</p>}
                 {r.document && <p className="mt-0.5 text-xs">Justificatif : {r.document.masked ? <span>{r.document.title}</span> : <Link href={`/documents/${r.document.id}`} className="text-accent hover:underline">{r.document.title}</Link>} · {dueLabel(r.document.due.state, r.document.due.days)}</p>}
                 {r.item?.status === "non_applicable_declare" && r.item.reason && <p className="mt-0.5 text-xs text-muted">Motif déclaré : {r.item.reason}</p>}
+                {r.item?.status === "en_cours" && r.item.note && <p className="mt-0.5 text-xs text-muted">En cours : {r.item.note}</p>}
               </div>
               <div className="flex flex-wrap gap-1.5">
+                {d.requirement && <Badge tone={READINESS_COLOR_TONE[READINESS_COLOR[r.state]]}>{READINESS_COLOR_LABEL[READINESS_COLOR[r.state]]}</Badge>}
                 <Badge tone={d.validated ? "success" : "warning"}>{d.badge}</Badge>
                 <Badge tone={ITEM_STATE_TONE[r.state]}>{ITEM_STATE_LABEL[r.state]}</Badge>
               </div>
             </div>
             {manage && (
               <details className="mt-2">
-                <summary className="cursor-pointer text-xs text-accent">Ranger un justificatif ou déclarer non applicable</summary>
-                <div className="mt-2 grid gap-3 lg:grid-cols-3">
+                <summary className="cursor-pointer text-xs text-accent">Ranger un justificatif, déclarer non applicable ou en cours</summary>
+                <div className="mt-2 grid gap-3 lg:grid-cols-4">
                   <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "verifie" }} submit="Marquer vérifié" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
                     <div><Label htmlFor={`doc-${key}`} required>Justificatif (module Documents)</Label>
                       <Select id={`doc-${key}`} name="documentId" defaultValue={r.item?.documentId ?? ""}>
@@ -105,6 +124,9 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                   </ActionForm>
                   <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_applicable_declare" }} submit="Déclarer non applicable" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
                     <div><Label htmlFor={`reason-${key}`} required>Motif (déclaration de l&apos;établissement)</Label><Input id={`reason-${key}`} name="reason" maxLength={500} required defaultValue={r.item?.reason ?? ""} /></div>
+                  </ActionForm>
+                  <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "en_cours" }} submit="Marquer en cours" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
+                    <div><Label htmlFor={`prog-${key}`} required>Démarche engagée</Label><Input id={`prog-${key}`} name="note" maxLength={500} required defaultValue={r.item?.status === "en_cours" ? r.item.note ?? "" : ""} /></div>
                   </ActionForm>
                   {r.item && (
                     <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_verifiable" }} submit="Revenir à non vérifiable" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>

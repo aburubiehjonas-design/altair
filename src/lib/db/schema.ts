@@ -2026,7 +2026,7 @@ export const fileDownloads = pgTable("file_downloads", {
   createdAt: createdAt(),
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
-  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request')`),
+  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
 
@@ -2904,7 +2904,8 @@ export const establishmentRegulatoryProfiles = pgTable("establishment_regulatory
 
 /**
  * Suivi d'une obligation pour un établissement (ADR-093). L'absence de ligne vaut « non vérifiable ».
- * « verifie » exige un justificatif du module Documents (même établissement) ; « non_applicable_declare » exige un motif.
+ * « verifie » exige un justificatif du module Documents (même établissement) ; « non_applicable_declare » exige un motif ;
+ * « en_cours » (bleu du code couleur §15.1, v0.90) exige une note décrivant la démarche engagée.
  */
 export const complianceItems = pgTable("compliance_items", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2921,6 +2922,7 @@ export const complianceItems = pgTable("compliance_items", {
 }, (t) => [
   uniqueIndex("compliance_items_uq").on(t.organizationId, t.establishmentId, t.obligationId),
   index("compliance_items_document_idx").on(t.documentId),
-  check("compliance_items_status_ck", sql`${t.status} IN ('verifie', 'non_applicable_declare')`),
+  check("compliance_items_status_ck", sql`${t.status} IN ('verifie', 'non_applicable_declare', 'en_cours')`),
+  check("compliance_items_in_progress_ck", sql`${t.status} <> 'en_cours' OR ${t.note} IS NOT NULL`),
   check("compliance_items_proof_ck", sql`(${t.status} <> 'verifie' OR ${t.documentId} IS NOT NULL) AND (${t.status} <> 'non_applicable_declare' OR ${t.reason} IS NOT NULL)`),
 ]);

@@ -291,6 +291,12 @@
 - [ ] E-mail lors d'une connexion depuis un nouvel appareil
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
 
+## Conformité §15, suite (30/11/2026, fil parallèle)
+- [x] v0.90 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
+- [ ] Modèle de DUERP versionné (à valider par un professionnel)
+- [ ] Générateur d'affichages obligatoires (modèles à valider)
+- [ ] Lien temporaire en lecture seule pour le contrôleur (K-152)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

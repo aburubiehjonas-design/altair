@@ -135,9 +135,10 @@ export function obligationDisplay(o: ObligationLike) {
   };
 }
 
-export type ItemState = "non_verifiable" | "verifie" | "echeance_proche" | "echu" | "non_applicable_declare" | "justificatif_archive";
+export type ItemState = "non_verifiable" | "verifie" | "echeance_proche" | "echu" | "non_applicable_declare" | "justificatif_archive" | "en_cours";
 export const ITEM_STATE_LABEL: Record<ItemState, string> = {
   non_verifiable: "Non vérifiable",
+  en_cours: "En cours de traitement (déclaré par l'établissement)",
   verifie: "Vérifié (justificatif rangé)",
   echeance_proche: "Échéance du justificatif proche",
   echu: "Échéance du justificatif dépassée",
@@ -145,7 +146,7 @@ export const ITEM_STATE_LABEL: Record<ItemState, string> = {
   justificatif_archive: "Justificatif archivé",
 };
 export const ITEM_STATE_TONE: Record<ItemState, "neutral" | "success" | "warning" | "danger" | "info"> = {
-  non_verifiable: "neutral", verifie: "success", echeance_proche: "warning", echu: "danger", non_applicable_declare: "info", justificatif_archive: "neutral",
+  non_verifiable: "neutral", verifie: "success", echeance_proche: "warning", echu: "danger", non_applicable_declare: "info", justificatif_archive: "neutral", en_cours: "info",
 };
 
 /**
@@ -155,10 +156,62 @@ export const ITEM_STATE_TONE: Record<ItemState, "neutral" | "success" | "warning
 export function itemState(item: { status: string } | null, doc: { expiresOn: string | null; reminderDays: number; archivedAt: Date | string | null } | null, today: string): ItemState {
   if (!item) return "non_verifiable";
   if (item.status === "non_applicable_declare") return "non_applicable_declare";
+  if (item.status === "en_cours") return "en_cours";
   if (item.status !== "verifie" || !doc) return "non_verifiable";
   if (doc.archivedAt) return "justificatif_archive";
   const d = dueState(doc.expiresOn, doc.reminderDays, today);
   return d.state === "expired" ? "echu" : d.state === "soon" ? "echeance_proche" : "verifie";
+}
+
+/* ───────────── Score de préparation administrative (§15.1, v0.90) ───────────── */
+
+/**
+ * Code couleur du cahier des charges (§15.1) : vert = présent et vérifié ; orange = à vérifier ou bientôt expiré ;
+ * rouge = manquant ou obligation non satisfaite ; gris = non applicable ; bleu = en cours de traitement.
+ * Il ne s'applique qu'aux obligations validées par un professionnel ET activées : une ligne du référentiel à valider reste
+ * « à valider » (aucune couleur, aucun point), parce qu'ALTAIR ne peut pas dire qu'elle manque.
+ */
+export type ReadinessColor = "vert" | "orange" | "rouge" | "gris" | "bleu";
+export const READINESS_COLOR: Record<ItemState, ReadinessColor> = {
+  verifie: "vert", echeance_proche: "orange", justificatif_archive: "orange", echu: "rouge", non_verifiable: "rouge", non_applicable_declare: "gris", en_cours: "bleu",
+};
+export const READINESS_COLOR_LABEL: Record<ReadinessColor, string> = {
+  vert: "Présent et vérifié", orange: "À vérifier ou bientôt expiré", rouge: "Manquant ou non satisfait", gris: "Non applicable (déclaré)", bleu: "En cours de traitement",
+};
+export const READINESS_COLOR_TONE: Record<ReadinessColor, "success" | "warning" | "danger" | "neutral" | "info"> = {
+  vert: "success", orange: "warning", rouge: "danger", gris: "neutral", bleu: "info",
+};
+
+/** Points par couleur, en demi-points (entiers, aucun flottant) : vert 2, orange 1, rouge et bleu 0 ; gris est retiré du total. */
+const HALF_POINTS: Record<ReadinessColor, number | null> = { vert: 2, orange: 1, rouge: 0, bleu: 0, gris: null };
+export const READINESS_FORMULA = "Score = (2 × vert + 1 × orange) × 100 ÷ (2 × obligations retenues), arrondi à l'entier inférieur. "
+  + "Obligations retenues : validées par un professionnel et activées, hors celles déclarées non applicables. Rouge et bleu valent 0.";
+
+export type Readiness =
+  | { computable: true; score: number; retained: number; tally: Record<ReadinessColor, number> }
+  | { computable: false; reason: string; retained: 0; tally: Record<ReadinessColor, number> };
+
+/**
+ * Score de préparation administrative sur 100 (§15.1). N'est PAS une certification ni une mesure de conformité : il dit
+ * seulement quelle part des obligations validées a un justificatif rangé dans ALTAIR. Sans obligation retenue, il n'est pas
+ * calculé (jamais 0, jamais 100).
+ */
+export function readinessScore(states: ItemState[]): Readiness {
+  const tally: Record<ReadinessColor, number> = { vert: 0, orange: 0, rouge: 0, gris: 0, bleu: 0 };
+  let earned = 0, retained = 0;
+  for (const s of states) {
+    const c = READINESS_COLOR[s];
+    tally[c]++;
+    const p = HALF_POINTS[c];
+    if (p === null) continue;
+    earned += p; retained++;
+  }
+  if (!retained) {
+    return { computable: false, retained: 0, tally, reason: states.length
+      ? "Non vérifiable : toutes les obligations validées sont déclarées non applicables."
+      : "Non vérifiable : aucune obligation n'a encore été validée par un professionnel." };
+  }
+  return { computable: true, score: Math.floor((earned * 100) / (2 * retained)), retained, tally };
 }
 
 /* ───────────── Suivi RH (dates saisies par le restaurateur) ───────────── */
