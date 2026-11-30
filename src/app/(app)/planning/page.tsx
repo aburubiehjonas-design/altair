@@ -281,7 +281,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             { label: "Chiffre d'affaires HT", prev: f.salesHt ? eur(f.salesHt) : "Non saisi", real: t.salesHt ? eur(t.salesHt) : missingSales, hint: perf.salesDaysCount ? `${perf.salesDaysCount} jour(s) importé(s)` : "" },
             { label: "Heures", prev: f.hoursMinutes !== null ? fmtHours(f.hoursMinutes) : "Non saisi", real: `${fmtHours(t.allValidated ? t.realMinutes : t.plannedMinutes)}`, hint: t.allValidated ? "réelles (tout est validé)" : `planifiées · ${t.validatedShifts}/${t.shifts} shift(s) validé(s)` },
             { label: "Productivité (CA HT / heure)", prev: f.productivity ? eph(f.productivity) : "Donnée manquante", real: eph(t.productivity), hint: "" },
-            { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)}` },
+            { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans Finance › Masse salariale"}` },
           ].map((k) => (
             <Card key={k.label}>
               <p className="text-[11px] uppercase tracking-wider text-muted">{k.label}</p>

@@ -2014,6 +2014,20 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   await g.ctx.close();
 });
 
+await step("masse salariale : prévu, réel, ratio et détail par jour", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/finance/masse-salariale?p=mois");
+  await g.page.locator("[data-section=payroll-tracking]").waitFor();
+  for (const k of ["payroll_planned_loaded", "payroll_actual_loaded", "payroll_variance", "payroll_projection", "labor_ratio_actual"]) await g.page.locator(`[data-figure=${k}]`).waitFor();
+  await g.page.locator("[data-section=payroll-days]").waitFor();
+  await g.page.getByText("Semaine prochaine").click();
+  await g.page.waitForURL(/p=semaine-suivante/);
+  await g.page.locator("[data-section=payroll-tracking]").waitFor();
+  await shot(g.page, "70-masse-salariale");
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

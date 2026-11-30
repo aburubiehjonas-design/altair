@@ -1,0 +1,92 @@
+/**
+ * Suivi de la masse salariale d'un établissement (v0.93, FIN-PAYROLL-005 à 008) : prévu (planning) / réel (validé ou
+ * pointé), chargé avec le coefficient versionné, ratio au CA HT importé, projection et jours au-dessus du seuil.
+ * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
+ */
+import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { computePayrollTracking, D, assertPeriod, type ActualRow, type Period, type PlannedRow } from "@/lib/finance";
+import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
+import { isActiveOn } from "@/lib/team/hr";
+import { hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { laborAlertThresholds } from "./payroll-cost";
+import { requireEstablishment } from "./scope";
+
+export class PayrollTrackingError extends Error {}
+
+const MAX_DAYS = 93;
+
+/**
+ * Droits : « finance.view » (comme la masse salariale du résultat). Le détail jour par jour, par semaine et par équipe
+ * exige en plus « team.view » : sur un petit effectif, un montant journalier révélerait un salaire individuel (K-109).
+ * Les totaux restent visibles avec « finance.view » (choix du porteur, K-109).
+ */
+export async function getPayrollTracking(ctx: AccessContext, establishmentId: string, period: Period, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  assertPeriod(period);
+  const span = (Date.parse(`${period.to}T00:00:00Z`) - Date.parse(`${period.from}T00:00:00Z`)) / 86_400_000 + 1;
+  if (span > MAX_DAYS) throw new PayrollTrackingError(`Période trop longue : ${MAX_DAYS} jours au plus.`);
+  const org = ctx.organizationId;
+  const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters, se = schema.salesEntries;
+  const canSales = hasPermission(ctx.role, "sales.view");
+  const withDetail = hasPermission(ctx.role, "team.view");
+
+  const [shifts, weeks, events, params, sales, orgRow] = await Promise.all([
+    dbx.select().from(s).where(and(eq(s.organizationId, org), eq(s.establishmentId, establishmentId), isNotNull(s.employeeId), gte(s.date, period.from), lte(s.date, period.to))),
+    dbx.select({ weekStart: w.weekStart, publishedAt: w.publishedAt }).from(w).where(and(eq(w.organizationId, org), eq(w.establishmentId, establishmentId), gte(w.weekStart, mondayOf(period.from)), lte(w.weekStart, period.to))),
+    dbx.select().from(c).where(and(eq(c.organizationId, org), eq(c.establishmentId, establishmentId), gte(c.day, period.from), lte(c.day, period.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
+    dbx.select().from(p).where(and(eq(p.organizationId, org), eq(p.establishmentId, establishmentId), lte(p.effectiveFrom, period.to))),
+    canSales
+      ? dbx.select({ date: se.businessDate, ht: sql<string>`sum(${se.amountHt})` }).from(se)
+        .where(and(eq(se.organizationId, org), eq(se.establishmentId, establishmentId), gte(se.businessDate, period.from), lte(se.businessDate, period.to))).groupBy(se.businessDate)
+      : Promise.resolve(null),
+    dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, org)),
+  ]);
+  const ids = [...new Set([...shifts.map((x) => x.employeeId!), ...events.map((e) => e.employeeId)])];
+  const [contracts, people] = ids.length ? await Promise.all([
+    dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, ids), lte(schema.employeeContracts.startDate, period.to)))
+      .orderBy(asc(schema.employeeContracts.startDate)),
+    dbx.select({ id: schema.employees.id, team: schema.employees.team }).from(schema.employees).where(and(eq(schema.employees.organizationId, org), inArray(schema.employees.id, ids))),
+  ]) : [[], []];
+
+  const published = new Set(weeks.filter((x) => x.publishedAt).map((x) => x.weekStart));
+  const teamOf = new Map(people.map((x) => [x.id, x.team]));
+  const rateOn = (emp: string, day: string) => {
+    const k = contracts.filter((x) => x.employeeId === emp && isActiveOn(x, day)).at(-1) ?? null;
+    return hourlyRateWithMethod(k)?.rate.toFixed() ?? null;
+  };
+
+  // Prévu : chaque shift planifié (publié ou non), à l'équipe du shift.
+  const planned: PlannedRow[] = shifts.map((x) => ({
+    establishmentId, employeeId: x.employeeId!, team: x.team, date: x.date, minutes: workedMinutes(x), rate: rateOn(x.employeeId!, x.date), published: published.has(mondayOf(x.date)),
+  }));
+
+  // Réel : par salarié et par jour, heures validées sinon pointées (jamais le planning).
+  const groups = new Map<string, { emp: string; day: string; shifts: (DayShift & { team: string })[]; events: DayClockEvent[] }>();
+  const g = (emp: string, day: string) => { const k = `${emp}|${day}`; const v = groups.get(k) ?? { emp, day, shifts: [], events: [] }; groups.set(k, v); return v; };
+  for (const x of shifts) g(x.employeeId!, x.date).shifts.push(x);
+  for (const e of events) g(e.employeeId, e.day).events.push(e);
+  const actual: ActualRow[] = [];
+  let pendingClock = 0;
+  for (const v of groups.values()) {
+    const h = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
+    pendingClock += h.pendingClock;
+    if (h.method !== "validated" && h.method !== "clock") continue;
+    // Équipe : celle du (premier) shift du jour, sinon l'équipe de la fiche (pointage sans shift).
+    const team = v.shifts[0]?.team ?? teamOf.get(v.emp) ?? "Sans équipe";
+    actual.push({ establishmentId, employeeId: v.emp, team, date: v.day, minutes: h.minutes, rate: rateOn(v.emp, v.day), method: h.method });
+  }
+
+  const thresholds = await laborAlertThresholds(ctx, [establishmentId], today, dbx);
+  const tracking = computePayrollTracking({
+    period, today, planned, actual,
+    versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
+    salesByDay: sales ? new Map(sales.map((x) => [x.date, new D(x.ht).toFixed(2)])) : null,
+    threshold: thresholds.get(establishmentId) ?? null,
+    pendingClock, isDemo: orgRow[0]?.isDemo ?? false,
+  });
+  if (!withDetail) return { ...tracking, days: [], weeks: [], teams: [], withDetail, canSales };
+  return { ...tracking, withDetail, canSales };
+}

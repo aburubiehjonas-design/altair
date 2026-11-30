@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { computePayrollTracking, type ActualRow, type ChargeRateVersion, type PlannedRow } from "@/lib/finance";
+
+// Données fictives uniquement.
+const E = "est-a";
+const period = { from: "2026-11-02", to: "2026-11-08" };
+const today = "2026-11-04";
+const now = "2026-11-04T12:00:00.000Z";
+const pl = (date: string, minutes: number, over: Partial<PlannedRow> = {}): PlannedRow =>
+  ({ establishmentId: E, employeeId: "eva", team: "Salle", date, minutes, rate: "12", published: true, ...over });
+const ac = (date: string, minutes: number, over: Partial<ActualRow> = {}): ActualRow =>
+  ({ establishmentId: E, employeeId: "eva", team: "Salle", date, minutes, rate: "12", method: "validated", ...over });
+const v = (effectiveFrom: string, pct: string): ChargeRateVersion => ({ establishmentId: E, effectiveFrom, employerChargePct: pct, sourceNote: "Taux fictif" });
+const run = (planned: PlannedRow[], actual: ActualRow[], extra: Partial<Parameters<typeof computePayrollTracking>[0]> = {}) =>
+  computePayrollTracking({ period, today, planned, actual, versions: [v("2026-01-01", "40")], salesByDay: new Map(), threshold: null, pendingClock: 0, isDemo: false, now, ...extra });
+
+describe("FIN-PAYROLL-005 : prévu, réel et écart", () => {
+  it("prévu = planning × taux × coefficient ; réel = validé ou pointé jusqu'à aujourd'hui ; écart sur les mêmes jours", () => {
+    // Eva : 7 h prévues chaque jour du lundi au samedi ; réel 8 h lundi (validé), 7 h 30 mardi (pointé), rien mercredi.
+    const planned = ["02", "03", "04", "05", "06", "07"].map((d) => pl(`2026-11-${d}`, 420));
+    const actual = [ac("2026-11-02", 480), ac("2026-11-03", 450, { method: "clock" })];
+    const t = run(planned, actual);
+    // Prévu : 42 h × 12 = 504 brut ; × 1,40 = 705,60.
+    expect(t.plannedGross.value).toBe("504.00");
+    expect(t.plannedLoaded).toMatchObject({ value: "705.60", status: "forecast" });
+    // Réel : 15 h 30 × 12 = 186 ; × 1,4 = 260,40.
+    expect(t.actualLoaded).toMatchObject({ value: "260.40", status: "estimated" });
+    // Comparable : lundi et mardi seulement (14 h × 12 × 1,4 = 235,20) ; écart = 25,20.
+    expect(t.comparablePlannedLoaded.value).toBe("235.20");
+    expect(t.variance.value).toBe("25.20");
+    // Projection : réel 260,40 + prévu jeudi à samedi (21 h × 16,8 = 352,80) = 613,20 ; mercredi passé sans réel n'est pas compté.
+    expect(t.projection).toMatchObject({ value: "613.20", status: "forecast" });
+    const wed = t.days.find((d) => d.date === "2026-11-04")!;
+    expect(wed.actual).toBeNull();
+    expect(wed.unconfirmedMinutes).toBe(420);
+    expect(t.days.find((d) => d.date === "2026-11-05")!.past).toBe(false);
+    expect(t.warnings.join(" ")).toMatch(/7 h planifiées sur des jours passés sans validation ni pointage/);
+    expect(t.actualLoaded.reliability).toBe("medium");
+  });
+
+  it("le réel s'arrête aujourd'hui ; un « non venu » validé vaut 0, pas « Donnée manquante »", () => {
+    const t = run([pl("2026-11-02", 420)], [ac("2026-11-02", 0), ac("2026-11-06", 420)]);
+    expect(t.days[0]!.actual).toMatchObject({ minutes: 0, gross: null });
+    expect(t.actualLoaded.value).toBeNull();
+    expect(t.days.find((d) => d.date === "2026-11-06")!.actual).toBeNull();
+  });
+
+  it("sans coefficient : brut affiché, chargé « Donnée manquante » ; coefficient versionné appliqué jour par jour", () => {
+    const t = run([pl("2026-11-02", 600)], [ac("2026-11-02", 600)], { versions: [] });
+    expect(t.actualGross.value).toBe("120.00");
+    expect(t.actualLoaded).toMatchObject({ value: null, status: "missing" });
+    expect(t.variance.value).toBeNull();
+    expect(t.hasCoefficient).toBe(false);
+    const u = run([pl("2026-11-02", 60), pl("2026-11-03", 60)], [], { versions: [v("2026-01-01", "40"), v("2026-11-03", "50")] });
+    expect(u.plannedLoaded.value).toBe("34.80"); // 12 × 1,4 + 12 × 1,5
+  });
+
+  it("taux manquant : heures non valorisées et signalées, fiabilité faible", () => {
+    const t = run([pl("2026-11-02", 420, { rate: null }), pl("2026-11-02", 420, { employeeId: "max" })], []);
+    expect(t.plannedGross.value).toBe("84.00");
+    expect(t.plannedLoaded.reliability).toBe("low");
+    expect(t.warnings.join(" ")).toMatch(/7 h sans taux horaire/);
+    expect(t.days[0]!.planned.missingRateMinutes).toBe(420);
+  });
+
+  it("semaine non publiée : comptée dans le prévu et signalée", () => {
+    const t = run([pl("2026-11-05", 420, { published: false })], []);
+    expect(t.draftMinutes).toBe(420);
+    expect(t.warnings.join(" ")).toMatch(/semaine non publiée/);
+  });
+});
+
+describe("FIN-PAYROLL-006 : ratio au CA et seuil", () => {
+  it("ratio sur les jours qui ont le réel chargé et le CA ; jours au-dessus du seuil", () => {
+    const sales = new Map([["2026-11-02", "400.00"], ["2026-11-03", "1000.00"], ["2026-11-05", "900.00"]]);
+    const t = run([pl("2026-11-02", 600), pl("2026-11-03", 600), pl("2026-11-05", 600)], [ac("2026-11-02", 600), ac("2026-11-03", 600)],
+      { salesByDay: sales, threshold: { pct: "30", source: "parametre" } });
+    // 168 € chargés par jour : lundi 42 %, mardi 16,8 %.
+    expect(t.days[0]!.ratioActual).toBe("42.00");
+    expect(t.days[1]!.ratioActual).toBe("16.80");
+    expect(t.daysOverThreshold).toEqual(["2026-11-02"]);
+    expect(t.ratioActual.value).toBe("24.00"); // 336 ÷ 1 400
+    expect(t.ratioPlanned.value).toBe("21.91"); // 504 ÷ 2 300
+    expect(t.salesHt.value).toBe("2300.00");
+    expect(t.threshold.value).toBe("30.00");
+  });
+
+  it("sans ventes visibles ni seuil : « Donnée manquante », aucune alerte inventée", () => {
+    const t = run([pl("2026-11-02", 600)], [ac("2026-11-02", 600)], { salesByDay: null });
+    expect(t.ratioActual).toMatchObject({ value: null, status: "missing" });
+    expect(t.threshold).toMatchObject({ value: null, status: "missing" });
+    expect(t.daysOverThreshold).toEqual([]);
+    expect(t.warnings.join(" ")).toMatch(/Ventes non visibles/);
+  });
+});
+
+describe("FIN-PAYROLL-007 : équipes et semaines", () => {
+  it("répartition par équipe et par semaine, prévu comparable par groupe", () => {
+    const t = run([pl("2026-11-02", 420), pl("2026-11-02", 480, { employeeId: "max", team: "Cuisine" }), pl("2026-11-05", 420)],
+      [ac("2026-11-02", 450), ac("2026-11-02", 480, { employeeId: "max", team: "Cuisine" })]);
+    expect(t.teams.map((x) => x.key)).toEqual(["Cuisine", "Salle"]);
+    const salle = t.teams.find((x) => x.key === "Salle")!;
+    expect(salle.planned.loaded).toBe("235.20");
+    expect(salle.comparablePlanned.loaded).toBe("117.60");
+    expect(salle.actual.loaded).toBe("126.00");
+    expect(t.weeks).toHaveLength(1);
+    expect(t.weeks[0]).toMatchObject({ key: "2026-11-02", from: "2026-11-02", to: "2026-11-08" });
+  });
+});

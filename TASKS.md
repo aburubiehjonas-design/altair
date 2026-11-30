@@ -315,6 +315,11 @@
 - [ ] Générateur d'affichages obligatoires (modèles à valider)
 - [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
 
+## Masse salariale (30/11/2026, fil parallèle)
+- [x] v0.93 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [ ] Majorations des heures complémentaires et supplémentaires, provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
+- [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

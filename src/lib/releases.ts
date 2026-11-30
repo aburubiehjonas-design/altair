@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.93.0",
+    date: "2026-11-30",
+    title: "Suivi de la masse salariale : prévu, réel et ratio",
+    highlights: [
+      { text: "La page Masse salariale compare le coût prévu par le planning au coût réel (heures validées ou pointées), charges patronales comprises, avec l'écart et une projection jusqu'à la fin de la période.", href: "/finance/masse-salariale" },
+      { text: "Le ratio masse salariale / chiffre d'affaires est calculé jour par jour : les jours au-dessus de votre seuil sont signalés.", href: "/finance/masse-salariale?p=mois" },
+      { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
+      { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
+      { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
     version: "0.92.0",
     date: "2026-11-30",
     title: "Score de préparation et mode S.O.S. contrôle",

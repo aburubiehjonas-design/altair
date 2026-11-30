@@ -199,6 +199,25 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Seuil = `labor_alert_pct` de la version la plus récente en vigueur aujourd'hui qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
 
+### FIN-PAYROLL-005 — suivi prévu / réel (v0.93, `src/lib/finance/payroll-tracking.ts`)
+- **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
+- **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.
+- **Chargé** : × (1 + coefficient ÷ 100), version en vigueur le jour (`chargeRateAt`). Une tranche dont une minute valorisée n'a pas de coefficient : chargé « Donnée manquante », brut affiché. Minutes sans taux : non valorisées, signalées.
+- Calcul en décimal, arrondi au centime sur chaque tranche affichée (jour, équipe, semaine, total) seulement.
+
+### FIN-PAYROLL-006 — écart et projection
+- **Écart** = réel chargé − prévu chargé **limité aux jours où le réel est connu** (périmètre comparable). Positif : plus cher que prévu.
+- **Projection** = réel chargé à date + prévu chargé des jours **après** aujourd'hui ; statut `forecast`. Un jour passé sans réel n'est pas compté (ni en réel, ni en prévu).
+
+### FIN-PAYROLL-007 — ratio au CA et seuil
+- CA HT = Σ ventes importées du jour (« sales.view » requis, sinon « Donnée manquante »).
+- Ratio réel = Σ chargé réel ÷ Σ CA HT × 100, sur les seuls jours qui ont **les deux** ; ratio planning = même calcul avec le prévu. 2 décimales, arrondi au plus proche.
+- Seuil = celui de FIN-PAYROLL-004 (paramètre, sinon objectif labor cost du budget du mois). Un jour est « au-dessus du seuil » si son ratio réel dépasse strictement le seuil. Sans seuil : aucun signalement.
+
+### FIN-PAYROLL-008 — regroupements et droits
+- Par équipe : équipe du shift ; un réel sans shift (pointage seul) prend l'équipe de la fiche salarié. Par semaine : lundi → dimanche, tronquée à la période.
+- « finance.view » pour les totaux ; détail par jour, semaine et équipe seulement avec « team.view » (K-109). Période de 93 jours au plus.
+
 ## 17. Stock théorique et menu engineering (v0.84, `src/lib/finance/{theoretical-stock,menu-engineering}.ts`, `src/lib/services/{sales-recipes,theoretical-stock,menu-engineering}.ts`)
 Tout est calculé à la lecture (aucune valeur théorique stockée) : changer une correspondance ou une fiche requalifie aussi le passé, ce qui est tracé au journal d'audit. Statut `estimated` partout, avec la mention « estimation de gestion, pas une écriture de stock ». Calcul exact en décimal (`D`), sans arrondi intermédiaire ; quantités affichées par `formatQuantity`, montants arrondis au centime (`Money.round`). Cashpad n'est jamais appelé.
 
