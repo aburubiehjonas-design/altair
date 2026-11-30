@@ -12,7 +12,7 @@ import { addReviewAction, importReviewsAction } from "./actions";
 import { Stars, fr1, frDay } from "./ui";
 
 export const metadata: Metadata = { title: "Réputation" };
-const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous" };
+const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous", transmis: "Transmis à moi" };
 const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
 const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
 
@@ -44,8 +44,9 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
           <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-            {REVIEW_FILTERS.map((f) => <Link key={f} href={link(f, theme)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
+            {REVIEW_FILTERS.filter((f) => f !== "transmis" || manage).map((f) => <Link key={f} href={link(f, theme)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
           </nav>
+          <p className="mb-3 text-sm"><Link href="/reputation/analyse" className="text-accent underline">Voir l&apos;évolution et le comparatif</Link>{manage && <> · <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse par note</Link></>}</p>
           {theme && <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge><Link href={link(filter)} className="text-accent underline">Retirer ce thème</Link></p>}
           {rows.length === 0 ? (
             <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>
@@ -57,6 +58,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                 <li key={r.id}><Link href={`/reputation/${r.id}`} className="block px-4 py-3 hover:bg-surface-2" data-review={r.author ?? ""}>
                   <span className="flex flex-wrap items-center gap-2"><Stars n={r.rating} /><span className="text-sm font-medium">{r.author ?? "Anonyme"}</span>
                     <span className="text-xs text-muted">{sourceLabel(r.source)} · {frDay(r.reviewedOn)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""}</span>
+                    {r.assignedTo && !r.repliedAt && <Badge tone="info">Transmis</Badge>}
                     <span className="ml-auto">{r.repliedAt ? <Badge tone="success">Répondu</Badge> : <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>}</span></span>
                   {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
                   {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">{themeLabel(t)}</span>)}</span>}

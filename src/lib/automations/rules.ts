@@ -31,6 +31,8 @@ export const TRIGGERS = [
   { code: "resa_annulee", label: "Réservation du jour ou du lendemain annulée", source: "evenement", group: "evenement", once: true },
   { code: "groupe", label: "Nouvelle réservation de groupe (8 couverts ou plus)", source: "evenement", group: "evenement", once: true },
   { code: "devis_accepte", label: "Devis accepté par un client", source: "evenement", group: "evenement", once: true },
+  // Réputation (v0.90) : avis 1 ou 2 ★ dont la règle de réponse est « alerte » ou « transmettre » (danger = alerte).
+  { code: "avis_negatif", label: "Nouvel avis 1 ou 2 étoiles (selon les règles de réponse)", source: "evenement", group: "evenement", once: true },
   // Finances (v0.88) : « prix » garde son code (règles existantes compatibles), présenté avec les finances.
   { code: "prix", label: "Hausse de prix fournisseur", source: "alerte", group: "finance", once: false },
   { code: "masse_salariale", label: "Masse salariale au-dessus du seuil (% du CA)", source: "alerte", group: "finance", once: false },

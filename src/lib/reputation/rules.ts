@@ -4,7 +4,11 @@
  * Google Business Profile doit être demandé à Google (voir INTEGRATION_REGISTRY.md) ; la réponse se copie.
  */
 import Papa from "papaparse";
+import { z } from "zod";
 import { D } from "@/lib/finance";
+import { findForbiddenWords, normalizeWord } from "./words";
+
+export { findForbiddenWords, normalizeWord } from "./words";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" }, { code: "tripadvisor", label: "Tripadvisor" }, { code: "thefork", label: "TheFork" },
@@ -54,19 +58,312 @@ export function reviewStats(reviews: ReviewLite[], today: string) {
 const THEME_PHRASE: Record<ReviewTheme, string> = { service: "le service", attente: "l'attente", cuisine: "les plats", prix: "les prix", quantite: "les portions", ambiance: "l'ambiance", proprete: "la propreté", reservation: "la réservation" };
 const joinFr = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}`);
 
-/** Brouillon de réponse selon la note : à relire et personnaliser, jamais publié automatiquement. */
+/* ───────── Règles de réponse par note (v0.90, ADR-100) ───────── */
+
+export const REPLY_ACTIONS = [
+  { code: "remercier", label: "Remercier" },
+  { code: "remercier_inviter", label: "Remercier et inviter à revenir" },
+  { code: "demander_retour", label: "Remercier et demander ce qui aurait pu être mieux" },
+  { code: "transmettre", label: "Transmettre à un responsable" },
+  { code: "alerte", label: "Alerte immédiate à la direction" },
+] as const;
+export type ReplyAction = (typeof REPLY_ACTIONS)[number]["code"];
+export const isReplyAction = (c: unknown): c is ReplyAction => REPLY_ACTIONS.some((a) => a.code === c);
+export const replyActionLabel = (c: string | null | undefined) => REPLY_ACTIONS.find((a) => a.code === c)?.label ?? "Aucune règle";
+
+export type Level = 1 | 2 | 3 | 4 | 5;
+export type LevelKey = "1" | "2" | "3" | "4" | "5";
+export const LEVELS: Level[] = [5, 4, 3, 2, 1];
+export const levelOf = (rating: number): LevelKey => String(Math.min(5, Math.max(1, Math.round(rating)))) as LevelKey;
+/** Défaut : 5 ★ remercier, 4 ★ remercier et inviter, 3 ★ demander un retour, 2 ★ transmettre, 1 ★ alerte immédiate. */
+export const DEFAULT_LEVELS: Record<Level, ReplyAction> = { 5: "remercier", 4: "remercier_inviter", 3: "demander_retour", 2: "transmettre", 1: "alerte" };
+
+export const TONES = [
+  { code: "chaleureux", label: "Chaleureux" },
+  { code: "formel", label: "Formel (vouvoiement, formule de politesse)" },
+  { code: "sobre", label: "Sobre (phrases courtes)" },
+] as const;
+export type Tone = (typeof TONES)[number]["code"];
+export const LANGUAGES = [{ code: "fr", label: "Français" }, { code: "en", label: "English" }] as const;
+export type Lang = (typeof LANGUAGES)[number]["code"];
+export const toneLabel = (c: string) => TONES.find((t) => t.code === c)?.label.replace(/ \(.*$/, "") ?? c;
+export const languageLabel = (c: string) => LANGUAGES.find((l) => l.code === c)?.label ?? c;
+
+/** Une alerte immédiate ou une transmission ne vaut que pour un avis récent (un import d'historique ne réveille personne). */
+export const IMMEDIATE_WINDOW_DAYS = 7;
+export const TEMPLATE_PLACEHOLDERS = ["{prenom}", "{etablissement}", "{themes}"] as const;
+export const TEMPLATE_MAX = 1000;
+export const FORBIDDEN_MAX = 50;
+
+export class ReputationPolicyError extends Error {}
+
+/** Ligne de réglage (organisation ou établissement) : un champ null = hériter. */
+export interface PolicyRow {
+  levels: Partial<Record<LevelKey, { action: string; template?: string | null }>>;
+  tone: string | null;
+  language: string | null;
+  forbiddenWords: string[] | null;
+  emailAlerts: boolean | null;
+  escalateTo: string | null;
+}
+export type PolicyOrigin = "etablissement" | "organisation" | "defaut";
+export interface EffectivePolicy {
+  levels: Record<Level, { action: ReplyAction; template: string | null; origin: PolicyOrigin }>;
+  tone: Tone;
+  language: Lang;
+  forbiddenWords: string[];
+  emailAlerts: boolean;
+  escalateTo: string | null;
+  origins: { tone: PolicyOrigin; language: PolicyOrigin; forbiddenWords: PolicyOrigin; emailAlerts: PolicyOrigin; escalateTo: PolicyOrigin };
+}
+
+const isTone = (c: unknown): c is Tone => TONES.some((t) => t.code === c);
+const isLang = (c: unknown): c is Lang => LANGUAGES.some((l) => l.code === c);
+
+/** Réglage effectif : établissement, puis organisation, puis défaut (chaleureux, français, aucun mot interdit, e-mail oui). */
+export function resolvePolicy(org: PolicyRow | null, est: PolicyRow | null): EffectivePolicy {
+  const pick = <T,>(get: (r: PolicyRow) => T | null | undefined, ok: (v: unknown) => boolean, dflt: T): [T, PolicyOrigin] => {
+    const e = est ? get(est) : null;
+    if (e !== null && e !== undefined && ok(e)) return [e, "etablissement"];
+    const o = org ? get(org) : null;
+    if (o !== null && o !== undefined && ok(o)) return [o, "organisation"];
+    return [dflt, "defaut"];
+  };
+  const levels = {} as EffectivePolicy["levels"];
+  for (const n of [1, 2, 3, 4, 5] as Level[]) {
+    const k = String(n) as LevelKey;
+    const e = est?.levels?.[k], o = org?.levels?.[k];
+    if (e && isReplyAction(e.action)) levels[n] = { action: e.action, template: e.template?.trim() || null, origin: "etablissement" };
+    else if (o && isReplyAction(o.action)) levels[n] = { action: o.action, template: o.template?.trim() || null, origin: "organisation" };
+    else levels[n] = { action: DEFAULT_LEVELS[n], template: null, origin: "defaut" };
+  }
+  const [tone, toneO] = pick<string>((r) => r.tone, isTone, "chaleureux");
+  const [language, langO] = pick<string>((r) => r.language, isLang, "fr");
+  const [forbiddenWords, fwO] = pick((r) => r.forbiddenWords, Array.isArray, [] as string[]);
+  const [emailAlerts, emO] = pick((r) => r.emailAlerts, (v) => typeof v === "boolean", true);
+  const [escalateTo, escO] = pick((r) => r.escalateTo, (v) => typeof v === "string" && !!v, null as string | null);
+  return { levels, tone: tone as Tone, language: language as Lang, forbiddenWords: [...forbiddenWords], emailAlerts, escalateTo, origins: { tone: toneO, language: langO, forbiddenWords: fwO, emailAlerts: emO, escalateTo: escO } };
+}
+
+/** Liste de mots interdits saisie (virgules ou retours à la ligne) : nettoyée, 2 à 40 caractères, 50 au plus, sans doublon. */
+export function parseForbiddenWords(raw: string | readonly string[]): string[] {
+  const items = (typeof raw === "string" ? raw.split(/[,\n;]/) : [...raw]).map((w) => w.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const w of items) {
+    if (w.length < 2 || w.length > 40) throw new ReputationPolicyError(`Mot interdit invalide : « ${w.slice(0, 40)} » (2 à 40 caractères).`);
+    const n = normalizeWord(w);
+    if (seen.has(n)) continue;
+    seen.add(n); out.push(w);
+  }
+  if (out.length > FORBIDDEN_MAX) throw new ReputationPolicyError(`Trop de mots interdits : ${FORBIDDEN_MAX} au plus.`);
+  return out;
+}
+
+/** Modèle personnalisé : 1 000 caractères au plus, accolades réservées aux marqueurs connus. */
+export function checkTemplate(t: string, n: number): string {
+  if (t.length > TEMPLATE_MAX) throw new ReputationPolicyError(`Modèle ${n} ★ trop long (${TEMPLATE_MAX} caractères au plus).`);
+  for (const m of t.match(/\{[^{}]*\}/g) ?? []) {
+    if (!(TEMPLATE_PLACEHOLDERS as readonly string[]).includes(m)) throw new ReputationPolicyError(`Marqueur inconnu : ${m} (marqueurs possibles : ${TEMPLATE_PLACEHOLDERS.join(", ")}).`);
+  }
+  const rest = TEMPLATE_PLACEHOLDERS.reduce((s, p) => s.split(p).join(""), t);
+  if (/[{}]/.test(rest)) throw new ReputationPolicyError(`Modèle ${n} ★ : accolade isolée (marqueurs possibles : ${TEMPLATE_PLACEHOLDERS.join(", ")}).`);
+  return t;
+}
+
+export interface PolicyInput {
+  establishmentId: string | null;
+  levels: PolicyRow["levels"];
+  tone: Tone | null;
+  language: Lang | null;
+  forbiddenWords: string[] | null;
+  emailAlerts: boolean | null;
+  escalateTo: string | null;
+  signature?: string | null;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const emptyToNull = (v: unknown) => (v === undefined || v === null || (typeof v === "string" && v.trim() === "") ? null : v);
+const rawSchema = z.object({
+  establishmentId: z.preprocess(emptyToNull, z.string().regex(UUID, "Établissement invalide").nullable()),
+  levels: z.record(z.string(), z.object({ action: z.preprocess(emptyToNull, z.string().nullable()).optional(), template: z.preprocess(emptyToNull, z.string().nullable()).optional() })).optional().default({}),
+  tone: z.preprocess(emptyToNull, z.string().nullable()).optional(),
+  language: z.preprocess(emptyToNull, z.string().nullable()).optional(),
+  forbiddenWords: z.union([z.string(), z.array(z.string()), z.null()]).optional(),
+  emailAlerts: z.union([z.boolean(), z.null()]).optional(),
+  escalateTo: z.preprocess(emptyToNull, z.string().regex(UUID, "Responsable invalide").nullable()).optional(),
+  signature: z.union([z.string(), z.null()]).optional(),
+});
+
+/** Validation d'un réglage saisi ; lève ReputationPolicyError (message en français). `forbiddenWords: null` = hériter. */
+export function parsePolicyInput(raw: unknown): PolicyInput {
+  const p = rawSchema.safeParse(raw);
+  if (!p.success) throw new ReputationPolicyError(p.error.issues[0]?.message ?? "Réglage invalide.");
+  const v = p.data;
+  const forbiddenWords = v.forbiddenWords === undefined || v.forbiddenWords === null ? null : parseForbiddenWords(v.forbiddenWords);
+  const levels: PolicyRow["levels"] = {};
+  for (const [k, l] of Object.entries(v.levels)) {
+    if (!/^[1-5]$/.test(k)) throw new ReputationPolicyError("Niveau invalide (1 à 5 étoiles).");
+    const action = (l.action as string | null | undefined) ?? null;
+    const template = ((l.template as string | null | undefined) ?? null)?.replace(/\r\n/g, "\n").trim() || null;
+    if (action === null) {
+      if (template) throw new ReputationPolicyError(`Niveau ${k} ★ : choisissez une action pour utiliser un modèle.`);
+      continue;
+    }
+    if (!isReplyAction(action)) throw new ReputationPolicyError(`Niveau ${k} ★ : action invalide.`);
+    if (template) {
+      checkTemplate(template, Number(k));
+      const bad = findForbiddenWords(template, forbiddenWords ?? []);
+      if (bad.length) throw new ReputationPolicyError(`Le modèle ${k} ★ contient un mot interdit : « ${bad[0]} ».`);
+    }
+    levels[k as LevelKey] = { action, template };
+  }
+  const tone = (v.tone as string | null | undefined) ?? null, language = (v.language as string | null | undefined) ?? null;
+  if (tone !== null && !isTone(tone)) throw new ReputationPolicyError("Ton invalide.");
+  if (language !== null && !isLang(language)) throw new ReputationPolicyError("Langue invalide.");
+  const signature = v.signature === undefined ? undefined : v.signature?.trim().slice(0, 200) || null;
+  if (signature && findForbiddenWords(signature, forbiddenWords ?? []).length) throw new ReputationPolicyError("La signature contient un mot interdit.");
+  return {
+    establishmentId: (v.establishmentId as string | null) ?? null, levels, tone, language, forbiddenWords,
+    emailAlerts: v.emailAlerts ?? null, escalateTo: (v.escalateTo as string | null | undefined) ?? null,
+    ...(signature === undefined ? {} : { signature }),
+  };
+}
+
+/* ───────── Brouillons (déterministes, sans IA) ───────── */
+
+const THEME_PHRASE_EN: Record<ReviewTheme, string> = { service: "the service", attente: "the wait", cuisine: "the food", prix: "the prices", quantite: "the portions", ambiance: "the atmosphere", proprete: "cleanliness", reservation: "the booking" };
+const joinEn = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+const firstNameOf = (author: string | null) => {
+  const first = author?.trim().split(/\s+/)[0];
+  return first && !/anonyme|utilisateur|client|anonymous|guest|user/i.test(first) ? first : null;
+};
+
+type BodyCtx = { est: string; about: string };
+type Bodies = Record<"negatif" | "retour" | "inviter" | "remercier", (c: BodyCtx) => string>;
+const BODIES: Record<Lang, Record<Tone, Bodies>> = {
+  fr: {
+    chaleureux: {
+      negatif: (c) => `Merci d'avoir pris le temps de nous écrire, et nous sommes sincèrement désolés que votre passage à ${c.est} n'ait pas été à la hauteur. ${c.about} Si vous le souhaitez, contactez-nous directement : nous aimerions en parler avec vous et vous faire revenir dans de meilleures conditions.`,
+      retour: (c) => `Merci d'avoir pris le temps de partager votre expérience à ${c.est}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.`,
+      inviter: (c) => `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
+      remercier: (c) => `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
+    },
+    formel: {
+      negatif: (c) => `Nous vous remercions d'avoir pris le temps de nous faire part de votre expérience et vous prions de bien vouloir nous excuser : votre visite à ${c.est} n'a pas été à la hauteur de vos attentes. ${c.about} Nous vous invitons à nous contacter directement afin que nous puissions en échanger avec vous.`,
+      retour: (c) => `Nous vous remercions d'avoir partagé votre expérience à ${c.est}. Vos remarques nous sont précieuses pour progresser. Nous serions heureux de savoir ce qui aurait rendu votre visite parfaite, si vous souhaitez nous l'indiquer directement.`,
+      inviter: (c) => `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
+      remercier: (c) => `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serons heureux de vous accueillir de nouveau.`,
+    },
+    sobre: {
+      negatif: (c) => `Merci pour votre retour. Nous regrettons que votre visite à ${c.est} vous ait déçu. ${c.about} Contactez-nous directement pour en parler.`,
+      retour: (c) => `Merci pour votre retour sur ${c.est}. Qu'est-ce qui aurait rendu votre visite parfaite ? Dites-le-nous directement.`,
+      inviter: (c) => `Merci pour votre avis. À bientôt à ${c.est}, pour découvrir un autre plat ou un autre service.`,
+      remercier: (c) => `Merci pour votre avis. À bientôt à ${c.est}.`,
+    },
+  },
+  en: {
+    chaleureux: {
+      negatif: (c) => `Thank you for taking the time to write to us, and we are truly sorry that your visit to ${c.est} did not live up to expectations. ${c.about} If you wish, please contact us directly: we would love to talk it over and welcome you back in better conditions.`,
+      retour: (c) => `Thank you for taking the time to share your experience at ${c.est}. Your comments help us improve. If you like, tell us directly what would have made your visit perfect.`,
+      inviter: (c) => `Thank you so much for your review and your kind words for the whole team at ${c.est}. We would love to welcome you back: next time, why not try another dish from the menu or come for another service.`,
+      remercier: (c) => `Thank you so much for your review and your kind words for the whole team at ${c.est}. We look forward to welcoming you back very soon.`,
+    },
+    formel: {
+      negatif: (c) => `Thank you for sharing your experience with us. Please accept our apologies: your visit to ${c.est} did not meet your expectations. ${c.about} We would welcome the opportunity to discuss it with you directly.`,
+      retour: (c) => `Thank you for sharing your experience at ${c.est}. Your feedback is valuable to us. We would be grateful to hear what would have made your visit perfect.`,
+      inviter: (c) => `Thank you for your review and your kind words about the team at ${c.est}. We would be delighted to welcome you again and to introduce you to another dish or another service.`,
+      remercier: (c) => `Thank you for your review and your kind words about the team at ${c.est}. We look forward to welcoming you again.`,
+    },
+    sobre: {
+      negatif: (c) => `Thank you for your feedback. We are sorry your visit to ${c.est} was disappointing. ${c.about} Please contact us directly.`,
+      retour: (c) => `Thank you for your feedback on ${c.est}. What would have made your visit perfect? Let us know directly.`,
+      inviter: (c) => `Thank you for your review. See you soon at ${c.est} to try another dish or service.`,
+      remercier: (c) => `Thank you for your review. See you soon at ${c.est}.`,
+    },
+  },
+};
+const CLOSING: Record<Lang, Partial<Record<Tone, string>>> = {
+  fr: { formel: "Nous vous prions d'agréer nos salutations distinguées." },
+  en: { formel: "Yours sincerely," },
+};
+
+function greeting(first: string | null, tone: Tone, lang: Lang) {
+  if (lang === "en") return tone === "formel" ? (first ? `Dear ${first},` : "Dear guest,") : tone === "sobre" ? "Hello," : first ? `Hello ${first},` : "Hello,";
+  if (tone === "sobre") return "Bonjour,";
+  if (tone === "formel") return first ? `Bonjour ${first},` : "Madame, Monsieur,";
+  return first ? `Bonjour ${first},` : "Bonjour,";
+}
+
+export interface DraftOptions { establishment: string; signature: string; action: ReplyAction; template: string | null; tone: Tone; language: Lang; forbiddenWords: readonly string[] }
+export interface ReplyDraft { text: string; blocked: string[]; method: "modele" }
+
+/**
+ * Brouillon de réponse, entièrement déterministe (modèles, sans IA) : salutation selon le ton et la langue, corps selon
+ * l'action de la règle (ou modèle personnalisé), signature. `blocked` liste les mots interdits trouvés : le brouillon ne se copie
+ * pas tant qu'ils restent. À relire et personnaliser ; jamais publié automatiquement.
+ */
+export function buildReplyDraft(r: { rating: number; author: string | null; text: string | null }, o: DraftOptions): ReplyDraft {
+  const lang = o.language, tone = o.tone;
+  const first = firstNameOf(r.author);
+  const themes = themesOf(r.text);
+  const fr = themes.map((t) => THEME_PHRASE[t]).slice(0, 3), en = themes.map((t) => THEME_PHRASE_EN[t]).slice(0, 3);
+  const about = lang === "en"
+    ? (en.length ? `We have shared your comments about ${joinEn(en)} with the team.` : "We have shared your comments with the team.")
+    : (fr.length ? `Nous avons partagé vos remarques sur ${joinFr(fr)} avec l'équipe.` : "Nous avons partagé vos remarques avec l'équipe.");
+  let body: string;
+  if (o.template) {
+    const themePhrase = lang === "en" ? (en.length ? joinEn(en) : "your visit") : (fr.length ? joinFr(fr) : "votre visite");
+    body = o.template.split("{prenom}").join(first ?? "").split("{etablissement}").join(o.establishment).split("{themes}").join(themePhrase)
+      .replace(/[ \t]+([,.])/g, "$1").replace(/[ \t]{2,}/g, " ").trim();
+  } else {
+    const b = BODIES[lang][tone];
+    const key = o.action === "alerte" || o.action === "transmettre" ? "negatif" : o.action === "demander_retour" ? "retour" : o.action === "remercier_inviter" ? "inviter" : "remercier";
+    body = b[key]({ est: o.establishment, about });
+  }
+  const closing = CLOSING[lang][tone];
+  const text = `${greeting(first, tone, lang)}\n\n${body}${closing ? `\n\n${closing}` : ""}\n\n${o.signature}`.trim();
+  return { text, blocked: findForbiddenWords(text, o.forbiddenWords), method: "modele" };
+}
+
+/** Brouillon selon la note avec les règles par défaut (chaleureux, français) : compatibilité avec les versions antérieures. */
 export function replyDraft(r: { rating: number; author: string | null; text: string | null }, establishment: string, signature: string): string {
-  const first = r.author?.trim().split(/\s+/)[0];
-  const hello = first && !/anonyme|utilisateur|client/i.test(first) ? `Bonjour ${first},` : "Bonjour,";
-  const s = sentimentOf(r.rating);
-  const themes = themesOf(r.text).map((t) => THEME_PHRASE[t]);
-  const about = themes.length ? `Nous avons partagé vos remarques sur ${joinFr(themes.slice(0, 3))} avec l'équipe.` : "Nous avons partagé vos remarques avec l'équipe.";
-  const body = s === "positif"
-    ? `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${establishment}. Nous serons ravis de vous accueillir à nouveau très bientôt.`
-    : s === "neutre"
-      ? `Merci d'avoir pris le temps de partager votre expérience à ${establishment}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison.`
-      : `Merci d'avoir pris le temps de nous écrire, et nous sommes sincèrement désolés que votre passage à ${establishment} n'ait pas été à la hauteur. ${about} Si vous le souhaitez, contactez-nous directement : nous aimerions en parler avec vous et vous faire revenir dans de meilleures conditions.`;
-  return `${hello}\n\n${body}\n\n${signature}`.trim();
+  return buildReplyDraft(r, { establishment, signature, action: DEFAULT_LEVELS[Number(levelOf(r.rating)) as Level], template: null, tone: "chaleureux", language: "fr", forbiddenWords: [] }).text;
+}
+
+/* ───────── Analyse : courbe mensuelle, délais de réponse, comparatif ───────── */
+
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const dayNum = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+
+/** Jours entiers (≥ 0) entre la date de l'avis et la date (heure de Paris) d'enregistrement de la réponse. */
+export function responseDelayDays(reviewedOn: string, repliedAt: Date): number {
+  return Math.max(0, Math.round(dayNum(parisDay(repliedAt)) - dayNum(reviewedOn)));
+}
+
+/** Mois « AAAA-MM » des `months` derniers mois (le mois de `today` compris), du plus ancien au plus récent. */
+export function lastMonths(today: string, months = 12): string[] {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: months }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - (months - 1 - i), 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  });
+}
+
+/** Note moyenne par mois (Decimal, 1 décimale) ; un mois sans avis a `average: null` (« Donnée manquante »), jamais 0. */
+export function monthlyRatings(reviews: readonly { rating: number; reviewedOn: string }[], today: string, months = 12) {
+  return lastMonths(today, months).map((month) => {
+    const xs = reviews.filter((r) => r.reviewedOn.slice(0, 7) === month).map((r) => r.rating);
+    return { month, count: xs.length, average: avg(xs), ratings: xs };
+  });
+}
+
+/** Valeurs brutes d'un établissement sur une période, pour les Figures du comparatif. */
+export function establishmentReviewStats(rows: readonly { rating: number; reviewedOn: string; repliedAt: Date | null }[], period: { from: string; to: string }) {
+  const inP = rows.filter((r) => r.reviewedOn >= period.from && r.reviewedOn <= period.to);
+  const replied = inP.filter((r) => r.repliedAt);
+  return { ratings: inP.map((r) => r.rating), count: inP.length, replied: replied.length, delays: replied.map((r) => responseDelayDays(r.reviewedOn, r.repliedAt!)) };
 }
 
 export type ReviewRow = { reviewedOn: string; rating: number; author: string | null; text: string | null; source: ReviewSource; line: number };
@@ -154,4 +451,17 @@ export function themeStats(reviews: { rating: number; text: string | null }[]) {
   }).filter((r) => r.count > 0);
   rows.sort((a, b) => b.negative - a.negative || b.count - a.count);
   return { analysed: withText.length, themes: rows };
+}
+
+/** Périodes de l'analyse : 90 derniers jours, 12 derniers mois (alignés sur la courbe mensuelle), année en cours. */
+export const REPUTATION_PERIODS = [
+  { code: "90j", label: "90 derniers jours" },
+  { code: "12m", label: "12 derniers mois" },
+  { code: "annee", label: "Année en cours" },
+] as const;
+export type ReputationPeriodCode = (typeof REPUTATION_PERIODS)[number]["code"];
+export function reputationPeriod(code: ReputationPeriodCode, today: string): { from: string; to: string } {
+  if (code === "90j") return { from: addDays(today, -89), to: today };
+  if (code === "annee") return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  return { from: `${lastMonths(today, 12)[0]}-01`, to: today };
 }

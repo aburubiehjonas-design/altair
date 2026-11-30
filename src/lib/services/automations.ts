@@ -16,6 +16,7 @@ import {
   isDraftAction, isEventTrigger, isOnceTrigger, matches, parseRuleParams, situationKey, triggerLabel, type DraftAction, type RuleParams, type Situation,
 } from "@/lib/automations/rules";
 import { computedSituations } from "./automation-triggers";
+import { IMMEDIATE_WINDOW_DAYS, sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { countPendingDrafts, prepareDrafts, previewDrafts } from "./automation-drafts";
 import { listAlerts } from "./alerts";
 import { dueFollowUps } from "./commercial";
@@ -180,6 +181,17 @@ async function eventsFor(person: AccessContext, trigger: string, ests: string[],
     const rows = await dbx.select().from(Q).where(and(eq(Q.organizationId, person.organizationId), inArray(Q.establishmentId, ests), eq(Q.status, "accepte"), isNotNull(Q.acceptedAt), gte(Q.acceptedAt, since)));
     return rows.map((q) => ({ kind: "devis_accepte", severity: "warning", title: `Devis accepté : ${q.number} (${q.clientName})`, detail: `${q.title}${q.eventDate ? ` · le ${frDay(q.eventDate)}` : ""}${q.acceptedVia === "lien" ? " · accepté en ligne" : ""}`, href: `/devis/${q.id}` }));
   }
+  if (trigger === "avis_negatif") {
+    if (!hasPermission(person.role, "reviews.view")) return [];
+    const V = schema.reviews;
+    const rows = await dbx.select().from(V).where(and(eq(V.organizationId, person.organizationId), inArray(V.establishmentId, ests), gte(V.createdAt, since),
+      // Même fenêtre que l'alerte immédiate (applyReviewRules) : un import d'historique ne réveille personne.
+      gte(V.reviewedOn, plusDays(today, -IMMEDIATE_WINDOW_DAYS)), lte(V.reviewedOn, today),
+      inArray(V.ruleAction, ["alerte", "transmettre"]), isNull(V.repliedAt)));
+    return rows.map((r) => ({ kind: "avis_negatif", severity: r.ruleAction === "alerte" ? "danger" : "warning", title: `Nouvel avis ${r.rating} ★ : ${r.author ?? "anonyme"}`,
+      detail: `${reviewSourceLabel(r.source)} · reçu le ${frDay(r.reviewedOn)} · ${r.ruleAction === "alerte" ? "alerte immédiate" : "à transmettre"} (règles de réponse)`, href: `/reputation/${r.id}`, occurrenceKey: `avis_negatif|${r.id}` }));
+  }
+
   return [];
 }
 

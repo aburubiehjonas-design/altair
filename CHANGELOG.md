@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.90.0] — 30/11/2026 — Réputation : règles de réponse et analyse
+### Ajouté
+- **Règles par note** (`/reputation/reponses`) : 5 ★ remercier, 4 ★ remercier et inviter, 3 ★ demander un retour, 2 ★ transmettre à un responsable, 1 ★ alerte immédiate. Réglables par organisation, surchargées par établissement.
+- **Alerte 1 ★** dans l'application (propriétaire, administrateurs, direction ayant accès), e-mail en option via la file d'envoi (jamais en démonstration, sans texte ni auteur de l'avis). **Transmission 2 ★** au responsable désigné, « Je m'en occupe », « Transmettre à… », filtre « Transmis à moi ». Seuls les avis des 7 derniers jours déclenchent alerte et transmission.
+- **Brouillons de réponse par modèle** (jamais d'IA, indiqué à l'écran) : ton, langue (fr/en), signature, modèles personnalisés, mots interdits bloquants (avertissement et refus à l'enregistrement). Rien n'est publié sur Google, Meta ou Tripadvisor.
+- **Analyse** (`/reputation/analyse`) : courbe mensuelle de la note et comparatif entre établissements (moyenne, nombre, taux et délai de réponse) en Figures, « Donnée manquante » sans avis.
+- Déclencheur d'automatisation « Nouvel avis 1 ou 2 étoiles ».
+### Technique
+- Migration 0071. ADR-100, K-151 à K-154.
+### Tests
+- `reputation-rules` (unitaires et intégration), `automation-rules`.
+
 ## [0.89.0] — 30/11/2026 — Rapport journalier de fermeture
 ### Ajouté
 - **Rapport de fermeture** (`/rapports/fermeture`, PDF) par établissement et par jour : ventes importées, signaux de stock, HACCP, tâches, pointage, masse salariale estimée, avis, échéances de documents et brouillons d'automatisation en attente. Chaque valeur est une Figure ; une donnée extérieure absente s'affiche « Donnée manquante ».

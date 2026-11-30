@@ -93,3 +93,16 @@ describe("automatisations qui préparent (v0.88)", () => {
     expect(q("-3", "5", null).amount!.toString()).toBe("8"); // rupture négative
   });
 });
+
+describe("réputation (v0.90) : déclencheur « avis_negatif »", () => {
+  it("événement signalé une seule fois, dans le groupe « evenement » ; danger = alerte immédiate seulement", () => {
+    const t = TRIGGERS.find((x) => x.code === "avis_negatif");
+    expect(t).toMatchObject({ group: "evenement", source: "evenement", once: true });
+    expect(isOnceTrigger("avis_negatif")).toBe(true);
+    expect(isTrigger("avis_negatif")).toBe(true);
+    const s = { kind: "avis_negatif", severity: "warning" as const, title: "t", detail: "d", href: "/reputation/x", occurrenceKey: "avis_negatif|x" };
+    expect(matches({ trigger: "avis_negatif", minSeverity: "danger" }, s)).toBe(false);
+    expect(matches({ trigger: "avis_negatif", minSeverity: "warning" }, s)).toBe(true);
+    expect(situationKey(s)).toBe("avis_negatif|x");
+  });
+});
