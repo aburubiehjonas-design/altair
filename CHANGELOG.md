@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.99.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
+### Ajouté
+- **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
+- Relecture : destinataire, objet et texte modifiables ; « Valider et envoyer » met l'e-mail dans la file Gmail de l'organisation, « Envoyé hors ALTAIR » ou « Écarter » (motif obligatoire). Chiffres utilisés affichés à côté. Une seule action en attente par recommandation ; historique des actions traitées.
+### Sécurité
+- Préparer et décider demandent « ai.use » et « purchases.manage » ; consulter « purchases.view ». Rien n'est envoyé sans validation ; refus si aucune hausse ou offre ne le justifie. Préparation, validation (texte corrigé ou non), traitement hors ALTAIR et rejet tracés à l'audit.
+### Technique
+- Migration 0077 (`ai_actions`, index unique partiel sur les actions en attente). `src/lib/intelligence/actions.ts` (modèle d'e-mail, validation), `src/lib/services/ai-actions.ts`. ADR-109, K-172.
+### Tests
+- `intelligence-actions.test.ts` (unitaires), `ai-actions.test.ts` (intégration : préparation, doublon, refus sans chiffre, file Gmail, décisions uniques, droits, isolation), scénario e2e (préparer puis écarter).
+
 ## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
 ### Ajouté
 - **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "E-mails de négociation préparés pour vous",
+    highlights: [
+      { text: "Sur une recommandation d'achat (hausse de prix, offre moins chère), cliquez sur « Préparer l'e-mail au fournisseur » : ALTAIR rédige la demande avec vos prix et vos volumes.", href: "/intelligence/recommandations" },
+      { text: "Relisez et corrigez l'e-mail dans « Actions à valider », puis envoyez-le par votre Gmail connecté, ou écartez-le. Rien ne part sans vous.", href: "/intelligence/actions" },
+    ],
+  },
+  {
     version: "0.98.0",
     date: "2026-11-30",
     title: "Recommandations ALTAIR",
