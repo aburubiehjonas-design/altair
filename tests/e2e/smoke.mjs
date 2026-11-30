@@ -661,6 +661,33 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
 });
 
+await step("planning : notes du jour, publication par équipe, PDF publié archivé", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  const note = p.locator("[data-day-note-form='2026-11-24']");
+  await note.locator("input[name=text]").fill("Livraison e2e 9h");
+  await note.getByRole("button", { name: "Enregistrer la note" }).click();
+  await p.waitForLoadState("networkidle");
+  await p.reload();
+  assert.equal(await p.locator("[data-day-note-form='2026-11-24'] input[name=text]").inputValue(), "Livraison e2e 9h");
+  // La semaine est publiée : on retire la cuisine seule, puis on la republie.
+  const cuisine = p.locator("[data-team-publish='Cuisine']");
+  await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();
+  await p.getByText(/Planning Cuisine dépublié/).waitFor();
+  await p.reload();
+  await p.locator("[data-team-status='Cuisine']", { hasText: "Non publié" }).waitFor();
+  await p.getByText(/Publié pour/).first().waitFor();
+  await p.locator("[data-team-publish='Cuisine']").getByRole("button", { name: "Publier Cuisine" }).click();
+  await p.getByText(/Planning Cuisine publié/).waitFor();
+  await p.reload();
+  const href = await p.locator("[data-published-pdf]").getAttribute("href");
+  const pdf = await p.request.get(BASE + href);
+  assert.equal(pdf.status(), 200);
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  await shot(p, "25c-planning-notes-equipes");
+});
+
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe/employeur");

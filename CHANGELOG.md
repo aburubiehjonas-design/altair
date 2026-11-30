@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.119.0] — 30/11/2026 — Planning : notes du jour et publication par équipe
+### Ajouté
+- **Notes et événements** (table `planning_day_notes`) : une note par jour (livraison, privatisation, événement…) sur une ligne en haut du planning, saisie directement dans la case ; reprise dans le PDF et, une fois la semaine publiée, dans l'espace salarié.
+- **Publication par équipe** (`planning_weeks.published_teams`) : « Publier Cuisine » ou « Dépublier Salle » depuis le bandeau de chaque équipe ; les salariés d'une équipe non publiée ne voient pas encore la semaine ; seuls les salariés de l'équipe concernée reçoivent l'e-mail. « Publier la semaine » publie toujours tout.
+- **PDF de la version publiée** (`planning_weeks.published_pdf`) : archivé à chaque publication (seulement les équipes publiées), téléchargeable par « PDF publié » ; effacé si la semaine est entièrement dépubliée.
+### Sécurité
+- `team.manage` pour écrire, `team.view` pour le PDF archivé ; établissement vérifié ; audit `planning.note`, `planning.note_delete`, `planning.publish` / `planning.unpublish` avec l'équipe.
+### Technique
+- Migration 0088. ADR-128, K-199.
+### Tests
+- `planning-equipes.test.ts` ; scénario e2e « notes du jour, publication par équipe, PDF publié archivé ».
+
 ## [0.118.0] — 30/11/2026 — Suivi des recommandations : ignorées et traitées
 ### Ajouté
 - **Ignorer une recommandation** avec une raison, pendant 7, 30 ou 90 jours : elle quitte la liste et le total des gains, apparaît dans « Ignorées » (raison, auteur, échéance) et revient à l'échéance si les chiffres la justifient toujours. « Rétablir » la fait revenir tout de suite.

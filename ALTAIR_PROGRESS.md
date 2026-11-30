@@ -3,7 +3,8 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 30/11/2026.
-- **Version en production** : **0.108.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Version en production** : **0.119.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.119** : planning avec notes du jour, publication par équipe (salle ou cuisine séparément, e-mails à l'équipe concernée) et PDF de la version publiée archivé (migration 0088, ADR-128).
 - **Livré en v0.118** : suivi des recommandations : ignorer avec raison et durée (7 / 30 / 90 jours), rétablir, recommandations traitées par une action masquées 30 jours ; migration 0087, ADR-127, K-198.
 - **Livré en v0.117** : nouveau prix d'un plat proposé depuis une recommandation de carte, relu puis appliqué à la fiche technique (la caisse reste à changer dans Cashpad) ; migration 0086, ADR-126, K-197.
 - **Livré en v0.108** : configuration sans saisie (carte reprise des produits vendus et reliée aux ventes, fournisseurs repris des factures Pennylane, import en masse des salariés et fournisseurs en CSV/Excel avec aperçu ; ADR-113).

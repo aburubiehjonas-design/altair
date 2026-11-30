@@ -71,6 +71,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
                     <li key={d} className={cn("flex gap-4 px-4 py-3", d === today && "bg-accent-soft/40")}>
                       <div className="w-14 shrink-0 text-center"><p className="text-[11px] uppercase text-muted">{DAY_LABELS[i]!.slice(0, 3)}</p><p className="text-lg font-semibold">{d.slice(8, 10)}</p></div>
                       <div className="min-w-0 flex-1 space-y-1.5">
+                        {w.notes[d] && <p className="rounded-md bg-warning/10 px-2 py-1 text-xs text-fg" data-day-note>📌 {w.notes[d]}</p>}
                         {abs.map((a) => <p key={a.kind + a.part} className="text-sm text-muted">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
                         {shifts.map((x) => (
                           <div key={x.id} className="rounded-lg border border-border bg-surface-2 px-3 py-2">

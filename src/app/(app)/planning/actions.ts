@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlanningError, addShiftFromTemplate, createShift, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
+import { PlanningError, addShiftFromTemplate, createShift, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -73,13 +73,22 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
 export async function publishWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   const publish = str(f, "publish") === "1";
+  const team = str(f, "team") || null;
   let emailed = 0;
-  try { ({ emailed } = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish)); } catch (e) { return toError(e); }
+  try { ({ emailed } = await setWeekPublished(s.ctx, str(f, "establishmentId"), str(f, "week"), publish, { team })); } catch (e) { return toError(e); }
   if (emailed) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/planning");
+  const what = team ? `Planning ${team}` : "Planning";
   return { status: "success", message: publish
-    ? `Planning publié.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
-    : `Planning dépublié : il n'est plus visible des salariés.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : ""}`, fieldErrors: {} };
+    ? `${what} publié.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
+    : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : ""}`, fieldErrors: {} };
+}
+
+export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  try { await saveDayNote(s.ctx, str(f, "establishmentId"), str(f, "date"), str(f, "text")); } catch (e) { return toError(e); }
+  revalidatePath("/planning");
+  return { status: "success", message: str(f, "text").trim() ? "Note enregistrée." : "Note effacée.", fieldErrors: {} };
 }
 
 export async function validateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {

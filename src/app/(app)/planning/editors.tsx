@@ -1,9 +1,10 @@
 "use client";
 import { useActionState } from "react";
-import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
+import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { cn } from "@/components/ui/cn";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -124,6 +125,34 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
       </div>
       <Msg s={ds.message ? ds : ps} />
     </div>
+  );
+}
+
+/** Publier ou dépublier une seule équipe (bandeau d'équipe du planning). */
+export function TeamPublishButton({ c, week, team, published }: { c: Ctx; week: string; team: string; published: boolean }) {
+  const [s, a, p] = useActionState(publishWeekAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="inline-flex items-center gap-2" data-team-publish={team}>
+      <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="team" value={team} /><input type="hidden" name="publish" value={published ? "0" : "1"} />
+      <button type="submit" disabled={p} className="rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-accent">{published ? `Dépublier ${team}` : `Publier ${team}`}</button>
+      {s.message && <span role="status" className={cn("text-[11px] font-normal", s.status === "success" ? "text-success" : "text-danger")}>{s.message}</span>}
+    </form>
+  );
+}
+
+/** Note du jour (ligne « Notes » du planning) : texte court, vide pour effacer. */
+export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: string }) {
+  const [s, a, p] = useActionState(saveDayNoteAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="flex items-center gap-1" data-day-note-form={date}>
+      <Hidden c={c} /><input type="hidden" name="date" value={date} />
+      <input name="text" defaultValue={text} maxLength={500} placeholder="Note…" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
+        className="h-7 w-full min-w-0 rounded border border-transparent bg-transparent px-1 text-[11px] placeholder:text-muted/60 hover:border-border focus:border-accent focus:outline-none" />
+      <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted hover:text-fg" aria-label="Enregistrer la note">OK</button>
+      {s.status === "error" && <span role="status" className="text-[10px] text-danger">{s.message}</span>}
+    </form>
   );
 }
 

@@ -10,7 +10,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
-import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
+import { AbsenceEditor, BudgetForm, BulkDeleteForm, DayNoteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions } from "./editors";
 import { DraggableShift, DraggableTemplate, DropCell, TimelineBar } from "./dnd";
 
 export const metadata: Metadata = { title: "Planning" };
@@ -75,7 +75,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     </Card>
   ) : null;
 
-  const statusBadge = w.status === "publie" ? <Badge tone="success">Publié le {w.publishedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</Badge>
+  const teamPublished = (t: string) => w.status !== "brouillon" && (!w.publishedTeams || w.publishedTeams.includes(t));
+  const statusBadge = w.status !== "brouillon" && w.publishedTeams ? <Badge tone="warning">Publié pour {w.publishedTeams.join(", ")}</Badge>
+    : w.status === "publie" ? <Badge tone="success">Publié le {w.publishedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</Badge>
     : w.status === "modifie" ? <Badge tone="warning">Modifié depuis la publication</Badge> : <Badge>Brouillon</Badge>;
   const dayMinutes = (d: string) => allShifts.filter((x) => x.date === d && x.employeeId).reduce((n, x) => n + workedMinutes(x), 0);
   const alertsBy = (empId: string) => w.alerts.filter((a) => a.employeeId === empId);
@@ -147,6 +149,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           ))}
         </div>
         <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm") + " h-8 gap-1.5"} data-print><Printer className="h-3.5 w-3.5" />Imprimer{teamFilter ? ` (${teamFilter})` : ""}</a>
+        {w.hasPublishedPdf && <a href={`/planning/pdf?e=${est.id}&semaine=${monday}&publie=1`} target="_blank" rel="noopener" className={buttonClass("ghost", "sm") + " h-8"} data-published-pdf>PDF publié</a>}
         {canManage && <Link href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`} className={buttonClass("ghost", "sm") + " h-8 gap-1.5"}><Trash2 className="h-3.5 w-3.5" />Supprimer plusieurs shifts</Link>}
         <Link href={`/planning/modeles?e=${est.id}`} className={buttonClass("ghost", "sm") + " h-8"}>Shifts prédéfinis</Link>
       </div>
@@ -182,6 +185,16 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               </tr>
             </thead>
             <tbody>
+              {(canManage || Object.keys(w.notes).length > 0) && (
+                <tr className="border-b border-border/60 bg-warning/5 align-top" data-notes-row>
+                  <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-xs text-muted">Notes et événements</td>
+                  {w.days.map((d) => (
+                    <td key={d} className="px-1.5 py-1">
+                      {canManage ? <DayNoteForm c={c} date={d} text={w.notes[d] ?? ""} /> : <p className="text-[11px]" data-day-note>{w.notes[d]}</p>}
+                    </td>
+                  ))}
+                </tr>
+              )}
               {shownTeams.map((team) => (
                 <TeamRows key={team} team={team} />
               ))}
@@ -214,7 +227,11 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     return (
       <>
         <tr className="border-t-4 border-bg" data-team-row={team}>
-          <td colSpan={8} className={cn("border-l-4 px-3 py-1.5 text-xs font-semibold", shiftColor({ team }).cls)}>{team} <span className="font-normal text-muted">· {rows.length} · {fmtHours(rows.reduce((n, r) => n + r.minutes, 0))}</span></td>
+          <td colSpan={8} className={cn("border-l-4 px-3 py-1.5 text-xs font-semibold", shiftColor({ team }).cls)}><div className="flex flex-wrap items-center gap-3">
+            <span>{team} <span className="font-normal text-muted">· {rows.length} · {fmtHours(rows.reduce((n, r) => n + r.minutes, 0))}</span></span>
+            <span className={cn("text-[11px] font-normal", teamPublished(team) ? "text-success" : "text-muted")} data-team-status={team}>{teamPublished(team) ? "Publié" : "Non publié"}</span>
+            {canManage && <TeamPublishButton c={c} week={monday} team={team} published={teamPublished(team)} />}
+          </div></td>
         </tr>
         {rows.map((r) => {
           const al = alertsBy(r.employee.id);
