@@ -551,8 +551,15 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1796045780521,
-      "tag": "0078_controle_fournisseur",
+      "when": 1796045532036,
+      "tag": "0078_ia_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796046298428,
+      "tag": "0079_controle_fournisseur",
       "breakpoints": true
     }
   ]

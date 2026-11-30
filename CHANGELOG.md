@@ -1,29 +1,29 @@
 # Journal des modifications
 
-## [0.103.0] — 30/11/2026 — Inventaire : attendu selon les ventes
+## [0.104.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.
 ### Tests
 - `account.test.ts` : le test de rejeu TOTP rejoue le code réellement accepté (il échouait parfois au changement de fenêtre de 30 s).
 
-## [0.102.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
+## [0.103.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
 ### Ajouté
 - **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.
 - Consommation théorique, écart théorique / réel et menu engineering découpent la période aux dates de changement (comme les versions de fiches, K-115).
 ### Sécurité
 - Mêmes droits qu'avant (`recipes.manage`, membres sans restriction d'établissement) ; date d'effet jamais dans le futur ni avant un changement déjà daté ; changements audités (`previousValidUntil`).
 ### Technique
-- Migration 0078 (même migration que la v0.100). ADR-117 ; K-115 mis à jour.
+- Migration 0079 (même migration que la v0.101). ADR-117 ; K-115 mis à jour.
 ### Tests
 - `mapping-history.test.ts`.
 
-## [0.101.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
+## [0.102.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
 ### Ajouté
 - `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
 ### Tests
 - `supplier-control.test.ts` (demande d'avoir).
 
-## [0.100.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
+## [0.101.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
 ### Ajouté
 - **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
 - **Comparaison ligne à ligne** (`matchDocument`) : appariement par référence (code-barres, référence fournisseur) puis par libellé (nom du produit, libellés déjà vus sur ses factures, offres fournisseur) ; quantité exacte en unité de stock (g→kg, cl→L, colis × conditionnement), prix unitaire HT au centime ; états manquant, quantité différente, prix différent, produit non commandé, à vérifier ; incidence HT.
@@ -33,7 +33,7 @@
 ### Sécurité
 - `purchases.manage` pour photographier et marquer traité, `purchases.view` pour lire ; organisation de démonstration non reliée au service d'IA ; fichiers servis en `no-store`, `nosniff` ; lecture et marquage audités.
 ### Technique
-- Migration 0078 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-116, K-175, K-176.
+- Migration 0079 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-116, K-176, K-177.
 ### Tests
 - `document-match.test.ts`, `supplier-control.test.ts` ; `pennylane.test.ts` mis à jour.
 
@@ -44,9 +44,19 @@
 #### Sécurité
 - Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
 #### Technique
-- Migration 0078 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
+- Migration 0079 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
 #### Tests
 - `stock-expiry-auto.test.ts`.
+## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
+### Ajouté
+- **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
+- Relecture : destinataire, objet et texte modifiables ; « Valider et envoyer » met l'e-mail dans la file Gmail de l'organisation, « Envoyé hors ALTAIR » ou « Écarter » (motif obligatoire). Chiffres utilisés affichés à côté. Une seule action en attente par recommandation ; historique des actions traitées.
+### Sécurité
+- Préparer et décider demandent « ai.use » et « purchases.manage » ; consulter « purchases.view ». Rien n'est envoyé sans validation ; refus si aucune hausse ou offre ne le justifie. Préparation, validation (texte corrigé ou non), traitement hors ALTAIR et rejet tracés à l'audit.
+### Technique
+- Migration 0078 (`ai_actions`, index unique partiel sur les actions en attente). `src/lib/intelligence/actions.ts` (modèle d'e-mail, validation), `src/lib/services/ai-actions.ts`. ADR-111, K-175.
+### Tests
+- `intelligence-actions.test.ts` (unitaires), `ai-actions.test.ts` (intégration : préparation, doublon, refus sans chiffre, file Gmail, décisions uniques, droits, isolation), scénario e2e (préparer puis écarter).
 
 ## [0.99.0] — 30/11/2026 — Qualité continue
 ### Ajouté

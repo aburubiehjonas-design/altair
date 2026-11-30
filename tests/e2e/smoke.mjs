@@ -1804,6 +1804,20 @@ await step("assistant IA : désactivé sans clé, jamais relié en démonstratio
   await p.getByRole("heading", { name: "Recommandations" }).waitFor();
   await p.getByText(/Estimation de gestion calculée par ALTAIR, pas un résultat comptable/).waitFor();
   await shot(p, "41b-recommandations");
+  // Niveau 2 : e-mail de négociation préparé depuis une recommandation d'achat, relu puis écarté (rien n'est envoyé).
+  const prep = p.getByRole("button", { name: "Préparer l'e-mail au fournisseur" }).first();
+  assert.ok(await prep.count(), "au moins une recommandation d'achat à préparer (hausse Tomates E2E)");
+  {
+    await prep.click();
+    await p.waitForURL(/\/intelligence\/actions\/[0-9a-f-]{36}$/);
+    await p.locator("#a-text").waitFor();
+    assert.match(await p.locator("#a-text").inputValue(), /Bonjour/);
+    await shot(p, "41c-action-negociation");
+    await p.fill("#a-reason", "Test e2e");
+    await p.getByRole("button", { name: "Écarter" }).click();
+    // Après la décision, la page se recharge en lecture seule : le motif s'affiche.
+    await p.getByText("Écartée : Test e2e").waitFor();
+  }
 });
 
 await step("thème clair", async () => {
