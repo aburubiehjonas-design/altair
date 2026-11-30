@@ -17,12 +17,26 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",
     highlights: [
       { text: "Sur une recommandation d'achat (hausse de prix, offre moins chère), cliquez sur « Préparer l'e-mail au fournisseur » : ALTAIR rédige la demande avec vos prix et vos volumes.", href: "/intelligence/recommandations" },
       { text: "Relisez et corrigez l'e-mail dans « Actions à valider », puis envoyez-le par votre Gmail connecté, ou écartez-le. Rien ne part sans vous.", href: "/intelligence/actions" },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

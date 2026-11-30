@@ -1,5 +1,5 @@
 /**
- * Actions préparées par ALTAIR Intelligence (v0.99, niveau 2) : textes produits par modèle, sans service d'IA,
+ * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2) : textes produits par modèle, sans service d'IA,
  * à partir des chiffres calculés par ALTAIR. Une personne relit, corrige et valide ; rien ne part tout seul.
  */
 import { z } from "zod";

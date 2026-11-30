@@ -3,6 +3,7 @@ import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { DocError, exportVault } from "@/lib/services/business-docs";
 import { zipStream } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
+import { requestIp } from "@/lib/web/request-ip";
 
 /**
  * Export ZIP du coffre documentaire (documents.manage) : seulement les documents que l'appelant peut consulter (organisation,
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   if (!hasPermission(s.ctx.role, "documents.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const selection = sp.get("e") && sp.get("e") !== "all" ? sp.get("e")! : "all";
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const ip = requestIp(req);
   try {
     const { entries } = await exportVault(s.ctx, { selection, includeArchived: sp.get("archives") === "1", includeVersions: sp.get("versions") === "1", ip });
     return new Response(zipStream(entries), { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="altair-documents-${todayParis()}.zip"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });

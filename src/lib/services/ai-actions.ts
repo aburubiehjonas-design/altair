@@ -1,5 +1,5 @@
 /**
- * File d'actions préparées par ALTAIR Intelligence (v0.99, §16 niveau 2 : préparation avec validation humaine).
+ * File d'actions préparées par ALTAIR Intelligence (v0.100, §16 niveau 2 : préparation avec validation humaine).
  * Première action : e-mail de négociation à un fournisseur, préparé depuis une recommandation (hausse de prix ou offre
  * moins chère). Le texte vient d'un modèle et des chiffres d'ALTAIR (aucun service d'IA) ; une personne avec
  * « purchases.manage » le relit, le corrige et le valide. La validation met l'e-mail dans la file Gmail de

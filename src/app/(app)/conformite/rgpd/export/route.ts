@@ -3,6 +3,7 @@ import { currentSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { PrivacyError, PrivacyExportTooLargeError, exportCustomerData, exportEmployeeData } from "@/lib/services/privacy";
 import { zipStream } from "@/lib/files/zip";
+import { requestIp } from "@/lib/web/request-ip";
 
 /** Export RGPD individuel (ZIP) : ?salarie=<id> ou ?client=<id>, et demande=<id> facultatif. Tracé (audit + journal des téléchargements). */
 export async function GET(req: Request) {
@@ -10,7 +11,7 @@ export async function GET(req: Request) {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx.role, "privacy.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const ip = requestIp(req);
   const opts = { requestId: sp.get("demande") || null, ip };
   try {
     const out = sp.get("salarie") ? await exportEmployeeData(s.ctx, sp.get("salarie")!, opts)
