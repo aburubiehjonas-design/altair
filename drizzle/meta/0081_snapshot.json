@@ -1,5 +1,5 @@
 {
-  "id": "93d2bd51-94f5-469e-8336-af0b172ccf80",
+  "id": "46d47acc-1021-4ed1-b5fe-07bbbd9b6489",
   "prevId": "6857e5a0-e34b-47e8-9dba-330fa26e4c49",
   "version": "7",
   "dialect": "postgresql",
@@ -6052,6 +6052,205 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.delivery_note_scans": {
+      "name": "delivery_note_scans",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "extracted": {
+          "name": "extracted",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_usd": {
+          "name": "cost_usd",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "delivery_note_scans_order_idx": {
+          "name": "delivery_note_scans_order_idx",
+          "columns": [
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_note_scans_org_idx": {
+          "name": "delivery_note_scans_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "delivery_note_scans_organization_id_organizations_id_fk": {
+          "name": "delivery_note_scans_organization_id_organizations_id_fk",
+          "tableFrom": "delivery_note_scans",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "delivery_note_scans_establishment_id_establishments_id_fk": {
+          "name": "delivery_note_scans_establishment_id_establishments_id_fk",
+          "tableFrom": "delivery_note_scans",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "delivery_note_scans_order_id_purchase_orders_id_fk": {
+          "name": "delivery_note_scans_order_id_purchase_orders_id_fk",
+          "tableFrom": "delivery_note_scans",
+          "tableTo": "purchase_orders",
+          "columnsFrom": [
+            "order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "delivery_note_scans_created_by_users_id_fk": {
+          "name": "delivery_note_scans_created_by_users_id_fk",
+          "tableFrom": "delivery_note_scans",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "delivery_note_scans_status_ck": {
+          "name": "delivery_note_scans_status_ck",
+          "value": "\"delivery_note_scans\".\"status\" IN ('lu', 'echec')"
+        },
+        "delivery_note_scans_size_ck": {
+          "name": "delivery_note_scans_size_ck",
+          "value": "\"delivery_note_scans\".\"size\" > 0 AND \"delivery_note_scans\".\"size\" <= 10485760"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.duerp_risks": {
       "name": "duerp_risks",
       "schema": "",
@@ -7607,124 +7806,6 @@
         "employees_gender_ck": {
           "name": "employees_gender_ck",
           "value": "\"employees\".\"gender\" IS NULL OR \"employees\".\"gender\" IN ('F', 'M', 'X')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.employer_signatures": {
-      "name": "employer_signatures",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "png": {
-          "name": "png",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "signer_name": {
-          "name": "signer_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "employer_signatures_company_uq": {
-          "name": "employer_signatures_company_uq",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "employer_signatures_organization_id_organizations_id_fk": {
-          "name": "employer_signatures_organization_id_organizations_id_fk",
-          "tableFrom": "employer_signatures",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employer_signatures_company_id_companies_id_fk": {
-          "name": "employer_signatures_company_id_companies_id_fk",
-          "tableFrom": "employer_signatures",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "employer_signatures_updated_by_users_id_fk": {
-          "name": "employer_signatures_updated_by_users_id_fk",
-          "tableFrom": "employer_signatures",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "employer_signatures_size_ck": {
-          "name": "employer_signatures_size_ck",
-          "value": "octet_length(\"employer_signatures\".\"png\") <= 102400"
         }
       },
       "isRLSEnabled": false
@@ -13675,6 +13756,12 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "synced_at": {
           "name": "synced_at",
           "type": "timestamp with time zone",
@@ -16051,6 +16138,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "supplier_gaps_ack_at": {
+          "name": "supplier_gaps_ack_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "supplier_gaps_ack_by": {
+          "name": "supplier_gaps_ack_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "received_ht": {
           "name": "received_ht",
           "type": "numeric(19, 4)",
@@ -16190,6 +16289,19 @@
             "id"
           ],
           "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "purchase_orders_supplier_gaps_ack_by_users_id_fk": {
+          "name": "purchase_orders_supplier_gaps_ack_by_users_id_fk",
+          "tableFrom": "purchase_orders",
+          "tableTo": "users",
+          "columnsFrom": [
+            "supplier_gaps_ack_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         },
         "purchase_orders_received_by_users_id_fk": {
@@ -20676,6 +20788,143 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.sales_product_recipe_history": {
+      "name": "sales_product_recipe_history",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_key": {
+          "name": "match_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_label": {
+          "name": "match_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portions_per_sale": {
+          "name": "portions_per_sale",
+          "type": "numeric(10, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sales_product_recipe_history_uq": {
+          "name": "sales_product_recipe_history_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "match_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "valid_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sales_product_recipe_history_organization_id_organizations_id_fk": {
+          "name": "sales_product_recipe_history_organization_id_organizations_id_fk",
+          "tableFrom": "sales_product_recipe_history",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_product_recipe_history_recipe_id_recipes_id_fk": {
+          "name": "sales_product_recipe_history_recipe_id_recipes_id_fk",
+          "tableFrom": "sales_product_recipe_history",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "sales_product_recipe_history_created_by_users_id_fk": {
+          "name": "sales_product_recipe_history_created_by_users_id_fk",
+          "tableFrom": "sales_product_recipe_history",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.sales_product_recipes": {
       "name": "sales_product_recipes",
       "schema": "",
@@ -21713,25 +21962,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "drawn_signature": {
-          "name": "drawn_signature",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reminders_sent": {
-          "name": "reminders_sent",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_reminder_at": {
-          "name": "last_reminder_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -21939,6 +22169,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "loss_id": {
+          "name": "loss_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -21954,6 +22190,22 @@
         }
       },
       "indexes": {
+        "stock_expiry_lots_loss_idx": {
+          "name": "stock_expiry_lots_loss_idx",
+          "columns": [
+            {
+              "expression": "loss_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"stock_expiry_lots\".\"loss_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "stock_expiry_lots_open_idx": {
           "name": "stock_expiry_lots_open_idx",
           "columns": [
@@ -22068,6 +22320,19 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_expiry_lots_loss_id_stock_losses_id_fk": {
+          "name": "stock_expiry_lots_loss_id_stock_losses_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "stock_losses",
+          "columnsFrom": [
+            "loss_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "stock_expiry_lots_created_by_users_id_fk": {
