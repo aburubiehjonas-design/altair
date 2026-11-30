@@ -2590,7 +2590,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
   await p.goto(BASE + "/service"); await pick();
   await p.getByRole("heading", { name: "Mon service" }).waitFor();
-  await p.getByText("Check-lists du jour").waitFor();
+  await p.getByText("À faire pour vous").waitFor();
   await p.getByRole("link", { name: /Cahier de liaison/ }).first().click();
   await p.waitForURL(/\/service\/liaison/);
   await p.fill("#lb-body", "Livraison du boucher reportée à demain 8 h (e2e)");
@@ -2626,7 +2626,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByText("Verres recommandés", { exact: false }).waitFor();
   await p.goto(BASE + "/rapports/fermeture");
   if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
-  await p.getByText("Service : ouverture, fermeture, caisse et registres").first().waitFor();
+  await p.getByText("Service : caisse et registres").first().waitFor();
   await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
   await ctx.close();
 });

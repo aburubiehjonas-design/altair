@@ -104,7 +104,7 @@ export async function closingReport(ctx: AccessContext, establishmentId: string,
     { code: "stocks", title: "Stocks : signaux du jour", permission: can("stock.view"), compare: ["j1"], build: (d, main) => stockSection(ctx, establishmentId, d, main, finance, can("purchases.view"), opts, dbx) },
     { code: "haccp", title: "HACCP", permission: can("haccp.view"), compare: ["j1", "weekdayN1"], build: (d, main) => haccpSection(ctx, establishmentId, d, main, d < today, opts, dbx) },
     { code: "taches", title: "Tâches", permission: can("tasks.view"), compare: ["j1", "weekdayN1"], build: (d, main) => tasksSection(ctx, establishmentId, d, main, now, opts, dbx) },
-    { code: "service", title: "Service : ouverture, fermeture, caisse et registres", permission: can("tasks.view"), compare: ["j1"], build: (d, main) => serviceSection(ctx, establishmentId, d, main, now, opts, dbx) },
+    { code: "service", title: "Service : caisse et registres", permission: can("tasks.view"), compare: ["j1"], build: (d, main) => serviceSection(ctx, establishmentId, d, main, now, opts, dbx) },
     { code: "pointage", title: "Pointage et présence", permission: can("clock.view"), compare: ["j1", "weekdayN1"], build: (d, main) => clockSection(ctx, establishmentId, d, main, d < today, now, opts, dbx) },
     {
       code: "masse_salariale", title: "Masse salariale estimée", permission: finance, compare: ["j1", "weekdayN1"],
