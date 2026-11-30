@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { listTemplates } from "@/lib/services/notification-center";
+import { TEMPLATE_VARS, channelLabel, renderFor } from "@/lib/notify/catalog";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { resetTemplateAction, saveTemplateAction } from "../actions";
+
+export const metadata: Metadata = { title: "Modèles de notification" };
+
+const SAMPLE = { prenom: "Camille", titre: "Planning publié : semaine du 07/12", message: "35 h prévues.", lien: "https://…/moi?date=2026-12-07", organisation: "Votre restaurant", expediteur: "L'équipe" };
+
+export default async function TemplatesPage() {
+  const s = await requirePage("members.manage");
+  const list = await listTemplates(s.ctx);
+  return (
+    <>
+      <PageHeader eyebrow="Organisation" title="Modèles de notification" description="Le texte des e-mails, push et SMS envoyés par le centre de notifications. Sans personnalisation, chaque module envoie son propre texte (e-mail) ou le modèle par défaut." />
+      <Card className="mb-4 p-3 text-sm">
+        <p className="mb-1 font-medium text-fg">Variables disponibles</p>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted">{TEMPLATE_VARS.map((v) => <li key={v.code}><code className="text-fg">{`{{${v.code}}}`}</code> {v.label.toLowerCase()}</li>)}</ul>
+      </Card>
+      <div className="space-y-4">{list.map((c) => (
+        <Card key={c.code} className="p-4">
+          <CardTitle>{c.label}</CardTitle>
+          <div className="grid gap-4 lg:grid-cols-3">{c.channels.map((t) => {
+            const preview = renderFor(t.channel, t, SAMPLE);
+            return (
+              <div key={t.channel} className="space-y-2 rounded-lg border border-border p-3">
+                <p className="flex items-center gap-2 text-sm font-medium text-fg">{channelLabel(t.channel)} {t.custom ? <Badge tone="accent">Personnalisé</Badge> : <Badge>Par défaut</Badge>}</p>
+                <ActionForm action={saveTemplateAction} hidden={{ category: c.code, channel: t.channel }} submit="Enregistrer" className="space-y-2">
+                  {t.limits.subject > 0 && <div><Label htmlFor={`s-${c.code}-${t.channel}`}>{t.channel === "email" ? "Objet" : "Titre"}</Label><Input id={`s-${c.code}-${t.channel}`} name="subject" defaultValue={t.subject} maxLength={t.limits.subject} /></div>}
+                  <div><Label htmlFor={`b-${c.code}-${t.channel}`}>Texte ({t.limits.body} caractères au plus)</Label>
+                    <textarea id={`b-${c.code}-${t.channel}`} name="body" defaultValue={t.body} maxLength={t.limits.body} rows={t.channel === "email" ? 6 : 3} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm" /></div>
+                </ActionForm>
+                {t.custom && <ActionForm action={resetTemplateAction} hidden={{ category: c.code, channel: t.channel }} submit="Revenir au texte par défaut" pending="…" buttonClass="text-xs text-muted underline hover:text-fg" className="space-y-1" />}
+                <details className="text-xs text-muted"><summary className="cursor-pointer">Aperçu</summary>
+                  {preview.subject && <p className="mt-1 font-medium text-fg">{preview.subject}</p>}
+                  <pre className="mt-1 whitespace-pre-wrap font-sans">{preview.body}</pre>
+                </details>
+              </div>
+            );
+          })}</div>
+        </Card>
+      ))}</div>
+    </>
+  );
+}

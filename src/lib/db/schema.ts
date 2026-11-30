@@ -60,6 +60,8 @@ export const users = pgTable("users", {
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   /** E-mail de rappel des messages non lus (désactivable par la personne dans Messages). */
   messageEmails: boolean("message_emails").notNull().default(true),
+  /** Téléphone pour les SMS du centre de notifications (format +33…). Canal SMS simulé tant qu'aucun prestataire n'est choisi. */
+  notificationPhone: text("notification_phone"),
   /** Dernière version de la page « Nouveautés » consultée (pastille de la barre latérale, suit le compte d'un appareil à l'autre). */
   seenRelease: text("seen_release"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
@@ -2601,6 +2603,82 @@ export const notifications = pgTable("notifications", {
   createdAt: createdAt(),
 }, (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)]);
 
+/* ──────────────── Centre de notifications (v0.101.0) ──────────────── */
+
+/** Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). */
+export const notificationPreferences = pgTable("notification_preferences", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.userId, t.category, t.channel] }),
+  check("notification_preferences_channel_ck", sql`${t.channel} IN ('in_app', 'email', 'push', 'sms')`),
+]);
+
+/** Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. */
+export const notificationTemplates = pgTable("notification_templates", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  subject: text("subject").notNull().default(""),
+  body: text("body").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.category, t.channel] }),
+  check("notification_templates_channel_ck", sql`${t.channel} IN ('email', 'push', 'sms')`),
+]);
+
+/** Appareils activés pour les notifications push (Web Push) : un par navigateur et par personne. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  /** Nom lisible de l'appareil (« Chrome sur Android »), tiré du navigateur. */
+  label: text("label").notNull().default("Appareil"),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.organizationId, t.userId)]);
+
+/**
+ * Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer.
+ * Le texte n'est pas conservé : seulement le titre (200 caractères). Purgé après 180 jours.
+ */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  status: text("status").notNull(),
+  title: text("title").notNull(),
+  /** Push en attente : texte et lien à envoyer (vidés après l'envoi). */
+  payload: jsonb("payload").$type<{ body: string; href: string | null } | null>(),
+  notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
+  emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
+  pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),
+  /** Destinataire SMS masqué (+33 6 •• •• •• 12) : jamais le numéro complet dans l'historique. */
+  target: text("target"),
+  provider: text("provider"),
+  attempts: integer("attempts").notNull().default(0),
+  error: text("error"),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("notification_deliveries_org_idx").on(t.organizationId, t.createdAt),
+  index("notification_deliveries_user_idx").on(t.organizationId, t.userId, t.createdAt),
+  index("notification_deliveries_pending_idx").on(t.channel, t.status),
+  check("notification_deliveries_channel_ck", sql`${t.channel} IN ('in_app', 'email', 'push', 'sms')`),
+  check("notification_deliveries_status_ck", sql`${t.status} IN ('envoye', 'en_attente', 'echec', 'simule', 'desactive', 'indisponible')`),
+]);
+
 /** Micro-question après usage (« Cela vous a fait gagner du temps ? ») : une réponse par personne, par partie et par version. */
 export const feedbackPulses = pgTable("feedback_pulses", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -3076,6 +3154,9 @@ export const platformSettings = pgTable("platform_settings", {
   signupOpen: boolean("signup_open").notNull().default(true),
   /** Organisation dont la boîte Gmail connectée envoie les e-mails de la plateforme (confirmation d'inscription). */
   mailOrganizationId: uuid("mail_organization_id").references(() => organizations.id, { onDelete: "set null" }),
+  /** Clés VAPID des notifications push (créées par ALTAIR au premier besoin ; clé privée chiffrée AES-256-GCM). */
+  vapidPublicKey: text("vapid_public_key"),
+  vapidPrivateEnc: text("vapid_private_enc"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)]);
