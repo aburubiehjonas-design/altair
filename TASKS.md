@@ -153,7 +153,7 @@
 - [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
 - [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
 - [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
-- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.104)
+- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.105)
 - [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
@@ -287,11 +287,11 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [x] Clôture automatique des lots à date limite (v0.101) : perte « péremption » et inventaire validé
-- [x] Contrôle fournisseur au détail près (v0.101) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.102)
-- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-177)
-- [x] Versionner les correspondances Ventes ↔ fiches (v0.103)
+- [x] Clôture automatique des lots à date limite (v0.102) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.102) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.103)
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-180)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.104)
 - [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
@@ -347,3 +347,11 @@
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.101, 30/11/2026, centre des connexions)
+- [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
+- [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
+- [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
+- [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)

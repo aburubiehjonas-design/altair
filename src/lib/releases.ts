@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.104.0",
+    version: "0.105.0",
     date: "2026-11-30",
     title: "Inventaire : stock attendu selon les ventes",
     highlights: [
@@ -25,7 +25,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.103.0",
+    version: "0.104.0",
     date: "2026-11-30",
     title: "Associations ventes ↔ fiches datées",
     highlights: [
@@ -34,7 +34,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.102.0",
+    version: "0.103.0",
     date: "2026-11-30",
     title: "Demande d'avoir préremplie depuis Pennylane",
     highlights: [
@@ -42,7 +42,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.101.0",
+    version: "0.102.0",
     date: "2026-11-30",
     title: "Contrôle fournisseur au centime près, dates limites automatiques",
     highlights: [
@@ -52,6 +52,17 @@ export const RELEASES = [
       { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
       { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
       { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
+    ],
+  },
+  {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Centre des connexions",
+    highlights: [
+      { text: "Chaque service a maintenant sa fiche dans ALTAIR Connect : état de santé, dernière et prochaine synchronisation, erreurs, données récupérées, données manquantes et historique des synchronisations.", href: "/connect" },
+      { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
+      { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
+      { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
     ],
   },
   {
