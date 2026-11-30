@@ -1,17 +1,17 @@
 # Journal des modifications
 
-## [0.97.0] — 30/11/2026 — Configuration sans saisie : carte, fournisseurs, salariés
+## [0.98.0] — 30/11/2026 — Configuration sans saisie : carte, fournisseurs, salariés
 ### Ajouté
 - **Carte depuis les ventes** (`/configuration/carte`, §20 étape 13) : chaque produit vendu des fichiers de caisse déjà importés (format v2) est proposé avec son dernier prix TTC vendu (montant ÷ quantité, numérique PostgreSQL), son taux de TVA et un type deviné de la catégorie (boisson, dessert, entrée, accompagnement, plat, modifiable). Une case cochée crée la fiche **et** la correspondance produit vendu → fiche (stock théorique, menu engineering). Prix absent : vide, jamais 0. Fiches sans ingrédients : coût matière « Donnée manquante » jusqu'à complément.
 - **Fournisseurs depuis Pennylane** (`/configuration/fournisseurs`, étape 14) : tiers des factures fournisseurs synchronisées, regroupés sans tenir compte de la casse ni des accents, sans doublon avec les fournisseurs existants.
 - **Import en masse par fichier** CSV ou Excel (.xlsx) des salariés (`/configuration/salaries`, étape 12) et des fournisseurs : en-tête reconnu par ses libellés usuels, aperçu sans écriture (« à créer », « déjà présent », « erreur »), puis import tout ou rien. Dates JJ/MM/AAAA, ISO ou série Excel ; civilité ; équipe par défaut. NIR et IBAN jamais lus depuis un fichier ; aucun contrat créé.
 - Carte « Remplissage automatique » sur `/configuration` quand ALTAIR a trouvé des produits ou des fournisseurs à reprendre ; les étapes 12 à 14 mènent à ces pages.
 ### Technique
-- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-107, K-166.
+- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-108, K-167.
 ### Tests
 - `setup-files.test.ts` (unitaires), `setup-autofill.test.ts` (carte, Pennylane, fichiers, doublons, tout ou rien, droits, isolation), scénario e2e d'import de salariés.
 
-## [0.96.0] — 30/11/2026 — Configuration guidée
+## [0.97.0] — 30/11/2026 — Configuration guidée
 ### Ajouté
 - **Configuration guidée** (`/configuration`, cahier §20) : les 20 étapes du cahier (société, établissement, SIRET, activité, convention collective, Cashpad, Pennylane, banque, réseaux sociaux, Gmail, WhatsApp, salariés, carte, fournisseurs, charges fixes, documents, obligations, objectifs, rapports, collaborateurs) plus le représentant légal, les horaires et le premier import des ventes, regroupées en 5 phases. Chaque étape se coche d'après les données réellement saisies ; jamais à la main.
 - **Informations manquantes** établissement par établissement (« Bistrot : SIRET manquant », « aucun horaire de service »…) et **prochaine étape** mise en avant avec son bouton.
@@ -20,9 +20,21 @@
 - Cashpad, réseaux sociaux et WhatsApp restent « en attente d'accès », les obligations réglementaires « en attente de validation » : jamais cochés, jamais comptés.
 - Lien vers la configuration guidée depuis la liste « Bien démarrer » et dans le menu (Système).
 ### Technique
-- Service `src/lib/services/setup-guide.ts`, migration 0077 (`organizations.onboarding_skipped`). ADR-106, K-165.
+- Service `src/lib/services/setup-guide.ts`, migration 0077 (`organizations.onboarding_skipped`). ADR-107, K-166.
 ### Tests
 - `setup-guide.test.ts` (20 étapes présentes, informations manquantes, réglage express, isolation, droits, « pas concerné »).
+
+## [0.96.0] — 30/11/2026 — Conformité plus automatique
+### Ajouté
+- **Affiches reliées à la carte** : « Prix des consommations » (prix TTC par rubrique) et « Allergènes » (nouveau champ « allergènes par plat », contient / traces possibles, sous-recettes comprises) calculés depuis les fiches techniques vendues non archivées. Un plat sans allergène renseigné est signalé « à vérifier », jamais « sans allergène ».
+- **Champs automatiques** : un champ enregistré à l'identique de la valeur tirée d'ALTAIR n'est pas figé et suit les données (prix, licence, IDCC…) ; seule une saisie différente le fige. État et validation se calculent sur les valeurs à jour.
+- **Justificatif proposé** sur `/conformite` : document déjà rangé qui ressemble à l'obligation (mots communs, catégorie liée au domaine, non échu), présélectionné et signalé « proposé » ; l'obligation ne passe « vérifiée » qu'après confirmation du responsable.
+### Corrigé
+- PDF des affiches : les retours à la ligne des champs longs s'imprimaient « ? ».
+### Technique
+- Aucune migration. ADR-106, K-165 ; K-163 mis à jour.
+### Tests
+- `compliance-postings.test.ts` (carte, champ automatique), `postings-rules.test.ts` (rapprochement des justificatifs, textes de la carte), e2e affichages.
 
 ## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
 ### Ajouté

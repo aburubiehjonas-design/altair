@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.97.0",
+    version: "0.98.0",
     date: "2026-11-30",
     title: "Configuration sans saisie",
     highlights: [
@@ -27,7 +27,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.96.0",
+    version: "0.97.0",
     date: "2026-11-30",
     title: "Configuration guidée",
     highlights: [
@@ -35,6 +35,16 @@ export const RELEASES = [
       { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
       { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
       { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+    ],
+  },
+  {
+    version: "0.96.0",
+    date: "2026-11-30",
+    title: "Conformité plus automatique",
+    highlights: [
+      { text: "Les affiches « Prix des consommations » et « Allergènes » se remplissent toutes seules depuis vos fiches techniques, et se mettent à jour quand un prix ou un ingrédient change.", href: "/conformite/affichages" },
+      { text: "Sur la page Conformité, ALTAIR propose le document déjà rangé qui correspond à chaque obligation : il ne reste qu'à confirmer.", href: "/conformite" },
+      { text: "Les champs longs des affiches gardent leurs retours à la ligne à l'impression." },
     ],
   },
   {

@@ -3,9 +3,10 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 29/11/2026.
-- **Version en production** : **0.97.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
-- **Livré en v0.97** : configuration sans saisie (carte reprise des produits vendus et reliée aux ventes, fournisseurs repris des factures Pennylane, import en masse des salariés et fournisseurs en CSV/Excel avec aperçu ; ADR-107).
-- **Livré en v0.96** : configuration guidée `/configuration` (20 étapes du §20 en 5 phases, informations manquantes par établissement, prochaine étape, réglage express du type et des horaires, « pas concerné » tracé ; migration 0077, ADR-106).
+- **Version en production** : **0.98.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.98** : configuration sans saisie (carte reprise des produits vendus et reliée aux ventes, fournisseurs repris des factures Pennylane, import en masse des salariés et fournisseurs en CSV/Excel avec aperçu ; ADR-108).
+- **Livré en v0.97** : configuration guidée `/configuration` (20 étapes du §20 en 5 phases, informations manquantes par établissement, prochaine étape, réglage express du type et des horaires, « pas concerné » tracé ; migration 0077, ADR-107).
+- **Livré en v0.96** : conformité plus automatique (affiches prix et allergènes calculées depuis les fiches techniques, champs préremplis qui suivent les données, justificatif proposé pour chaque obligation ; ADR-106).
 - **Livré en v0.95** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
 - **Livré en v0.94** : générateur d'affichages salariés et clients (`/conformite/affichages` : 22 modèles à valider, champs préremplis depuis ALTAIR, PDF A4/A3 unitaire ou complet, photo de l'installation, validation par le responsable ; migration 0075, ADR-104).
 - **Livré en v0.93** : DUERP versionné (`/conformite/duerp` : unités de travail, risques cotés gravité × probabilité, actions de prévention, modèle restaurant sans cotation, versions publiées figées en PDF, dernière version dans le dossier S.O.S. de l'inspection du travail ; migration 0076, ADR-105).
@@ -47,11 +48,11 @@ Le registre compte 434 fonctionnalités. Répartition par priorité et par statu
 |---|---|---|---|---|---|---|---|---|
 | P0 Fondations | 18 | 1 | 1 | 13 | 1 | 0 | 0 | 34 |
 | P1 Rentabilité et données réelles | 39 | 0 | 10 | 41 | 14 | 0 | 23 | 127 |
-| P2 Administration et conformité | 33 | 0 | 3 | 47 | 5 | 16 | 37 | 141 |
+| P2 Administration et conformité | 34 | 0 | 3 | 47 | 5 | 16 | 36 | 141 |
 | P3 Automatisations | 11 | 0 | 10 | 19 | 6 | 2 | 24 | 72 |
 | P4 Marketing | 3 | 0 | 2 | 5 | 7 | 0 | 11 | 28 |
 | P5 Intelligence avancée | 1 | 0 | 1 | 10 | 4 | 2 | 14 | 32 |
-| **Total** | **105** | **1** | **27** | **135** | **37** | **20** | **109** | **434** |
+| **Total** | **106** | **1** | **27** | **135** | **37** | **20** | **108** | **434** |
 
 Manques principaux :
 
@@ -250,11 +251,11 @@ Manques principaux :
 | §15.6 Sanitaire | Alertes : température anormale, produit expiré, contrôle non fait | Développée | Alertes HACCP et automatisations ; alerte « Dates limites » (DLC / DDM dépassée ou dans le préavis) et déclencheur `peremption` depuis v0.91 (K-155, K-156) | — | Relier les DLC des contrôles à réception HACCP aux lots du stock | S |
 | §18 Prévisions | Prévision de trésorerie (7/30/90/365 jours, seuil) | Opérationnelle en production | `treasury()`, Figures « forecast », `bank.test.ts` l.81. Relevés importés | Agrégateur DSP2 | Marge d'incertitude, encaissements issus de la prévision | S |
 | §18 Prévisions | Prévision du résultat et du seuil de rentabilité | Non développée | Résultat sur le réalisé uniquement ; pas de seuil | — | Seuil de rentabilité en Decimal et projection | M |
-| §20 Inscription | Parcours guidé pas à pas, informations manquantes | Développée | v0.96 : `/configuration`, `setup-guide.ts` (20 étapes du cahier + employeur, horaires, ventes ; 5 phases ; manquants par établissement ; prochaine étape ; réglage express type + horaires ; « pas concerné », migration 0077), `setup-guide.test.ts` ; « Bien démarrer » (v0.78) renvoie vers la page | Connecteurs | Imports en masse (étapes 12 à 14) | M |
+| §20 Inscription | Parcours guidé pas à pas, informations manquantes | Développée | v0.97 : `/configuration`, `setup-guide.ts` (20 étapes du cahier + employeur, horaires, ventes ; 5 phases ; manquants par établissement ; prochaine étape ; réglage express type + horaires ; « pas concerné », migration 0077), `setup-guide.test.ts` ; « Bien démarrer » (v0.78) renvoie vers la page | Connecteurs | Imports en masse (étapes 12 à 14) | M |
 | §20 Inscription | Connexion de Cashpad (étape 6) | En attente d'accès API | Registry « unknown » ; CSV seulement (K-008) | Compte Cashpad | Garder le CSV comme étape de remplacement | L |
 | §20 Inscription | Connexion de Pennylane (étape 7) | En attente d'accès API | Connecteur prêt, tests simulés (K-074) | Jeton réel | Premier essai, puis lecture quotidienne | S |
 | §20 Inscription | Connexion des comptes bancaires (étape 8) | En attente d'accès API | Import CSV/OFX en production ; DSP2 non choisi (K-072) | Agrégateur | Relevé importé dans le parcours | L |
-| §20 Inscription | Import en masse des salariés, de la carte et des fournisseurs (étapes 12 à 14) | Développée | v0.97 : `/configuration/carte` (produits vendus v2 → fiches + correspondances), `/configuration/fournisseurs` (tiers Pennylane, fichier), `/configuration/salaries` (fichier) ; `setup-autofill.ts`, `setup-files.ts`, `setup-autofill.test.ts`, `setup-files.test.ts` | — | Import de la carte depuis un fichier, contrats en masse (K-166) | M |
+| §20 Inscription | Import en masse des salariés, de la carte et des fournisseurs (étapes 12 à 14) | Développée | v0.98 : `/configuration/carte` (produits vendus v2 → fiches + correspondances), `/configuration/fournisseurs` (tiers Pennylane, fichier), `/configuration/salaries` (fichier) ; `setup-autofill.ts`, `setup-files.ts`, `setup-autofill.test.ts`, `setup-files.test.ts` | — | Import de la carte depuis un fichier, contrats en masse (K-167) | M |
 | §20 Inscription | Saisie des charges fixes (étape 15) | Opérationnelle en production | Charges récurrentes (mensuelle, trimestrielle, annuelle) proratisées, `finance/recurrence.ts`, `onboarding-rules.test.ts` (v0.80) | — | Modifier une charge récurrente (K-094) | S |
 | §20 Inscription | Objectifs financiers (étape 18) | Opérationnelle en production | `monthly_budgets`, module « budget » operational, `budget.test.ts` | — | Objectifs annuels dans le parcours | S |
 | §21 Tableau de bord | Indicateurs financiers affichés (CA, couverts, résultat, ratios, N-1, trésorerie, objectif) | Opérationnelle en production | `page.tsx` l.73-121, `dashboard.ts`, tests. CSV seulement, K-019 | Cashpad pour le temps réel | Consommation et planning dans le résultat | M |
@@ -364,8 +365,8 @@ Manques principaux :
 | 15.9 ERP | Formations incendie, exercices d'évacuation | Non développée | Aucune table | — | Enregistrer avec échéance | S |
 | 15.9 ERP | Attestations d'accessibilité, mises en conformité | En développement | Dépôt générique ; interventions | — | Types au référentiel ERP | S |
 | 15.10 Affichages | Catalogue des affichages pour les salariés | En attente de validation réglementaire | v0.94 : 12 modèles (`postings.ts`), champs préremplis, PDF A4/A3, photo, validation ; `compliance-postings.test.ts` (K-162) | Validation juridique | Textes sourcés | M |
-| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie depuis le profil ; prix et allergènes saisis à la main (K-163) | Validation réglementaire | Liaison carte et allergènes | M |
-| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Non développée | `pdf.ts` en A4 seulement | Catalogues | A3, table des affiches installées, ZIP | M |
+| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie ; v0.96 : prix et allergènes calculés depuis les fiches techniques (K-165) | Validation réglementaire | Carte par établissement | S |
+| 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Opérationnelle en production | v0.94 : `posting-pdf.ts` A4/A3, photo, validation, « Tout en A4 » ; v0.96 : champs automatiques | — | — | S |
 | 15.11 Environnement | Déchets, biodéchets, huiles usagées, bac à graisse, rejets, acoustique | En développement | Documents génériques ; `/haccp/huiles` concerne la qualité de l'huile | — | Catégorie « Environnement » et bordereaux | M |
 | 15.11 Environnement | Emballages, vaisselle réemployable, gaspillage (AGEC) | Non développée | Rien | Validation AGEC, profil | Indicateurs depuis achats et pertes | L |
 | 15.12 Juridique | Coffre juridique et assurances | Opérationnelle en production | `business-docs.ts` (v0.30), `business-docs.test.ts` (4 cas). Catégories génériques | — | Sous-types précis | S |

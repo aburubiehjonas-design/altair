@@ -71,6 +71,37 @@ describe("affichages (§15.10)", () => {
     await expect(postingsPdf(A.ctx, paris, { code: "inconnue", paper: "A4", today: T })).rejects.toThrow(ComplianceError);
   });
 
+  it("v0.96 : prix et allergènes tirés automatiquement des fiches techniques ; un champ inchangé reste automatique", async () => {
+    const empty = (await listPostings(A.ctx, paris)).postings.find((p) => p.model.code === "prix")!;
+    expect(empty.values.prix).toBe(""); // aucune fiche vendue : rien d'inventé
+    const R = schema.recipes;
+    const [pate] = await db.insert(R).values({ organizationId: A.org.id, name: "Pâte brisée", course: "preparation", allergens: ["gluten"], allergenTraces: ["oeufs"], createdBy: A.userId }).returning();
+    const [tarte] = await db.insert(R).values({ organizationId: A.org.id, name: "Tarte du jour", course: "dessert", sellingPriceTtc: "8.5", allergens: ["lait"], createdBy: A.userId }).returning();
+    await db.insert(schema.recipeLines).values({ organizationId: A.org.id, recipeId: tarte!.id, position: 0, subRecipeId: pate!.id, quantity: "1", unit: "portion" });
+    await db.insert(R).values({ organizationId: A.org.id, name: "Steak frites", course: "plat", sellingPriceTtc: "18", createdBy: A.userId });
+    await db.insert(R).values({ organizationId: A.org.id, name: "Ancien plat", course: "plat", sellingPriceTtc: "10", archivedAt: new Date(), createdBy: A.userId });
+    const l = (await listPostings(A.ctx, paris)).postings;
+    const prix = l.find((p) => p.model.code === "prix")!.values.prix!;
+    expect(prix.replace(/\u00a0/g, " ").split("\n")).toEqual(["Plat", "Steak frites : 18,00 €", "Dessert", "Tarte du jour : 8,50 €"]);
+    const allerg = l.find((p) => p.model.code === "allergenes")!.values.liste!;
+    expect(allerg).toContain("Tarte du jour : contient Gluten, Lait ; traces possibles : Œufs");
+    expect(allerg).toContain("Steak frites : allergènes à vérifier");
+    expect(allerg).not.toMatch(/Ancien plat|Pâte brisée/);
+    // Enregistrer sans toucher au champ : il n'est pas figé et suit la carte.
+    await savePosting(A.ctx, { establishmentId: paris, code: "prix", values: { prix: prix.replace(/\n/g, "\r\n"), service: "Service compris" } });
+    const [rec] = await db.select().from(schema.postingRecords).where(eq(schema.postingRecords.code, "prix"));
+    expect(rec!.values).toEqual({ service: "Service compris" });
+    await db.update(R).set({ sellingPriceTtc: "19" }).where(eq(R.name, "Steak frites"));
+    const after = (await listPostings(A.ctx, paris)).postings.find((p) => p.model.code === "prix")!;
+    expect(after.values.prix!.replace(/\u00a0/g, " ")).toContain("Steak frites : 19,00 €");
+    expect(after.state).toBe("prete");
+    // Une saisie différente fige le champ.
+    await savePosting(A.ctx, { establishmentId: paris, code: "prix", values: { prix: "Menu à 25 €", service: "Service compris" } });
+    expect((await listPostings(A.ctx, paris)).postings.find((p) => p.model.code === "prix")!.values.prix).toBe("Menu à 25 €");
+    const pdf = await postingsPdf(A.ctx, paris, { code: "allergenes", paper: "A4", today: T });
+    expect((await PDFDocument.load(pdf.bytes)).getPageCount()).toBe(1);
+  });
+
   it("droits et isolation", async () => {
     await expect(listPostings({ ...A.ctx, role: "chef" }, paris)).rejects.toThrow(PermissionDeniedError);
     await expect(savePosting({ ...A.ctx, role: "viewer" }, { establishmentId: paris, code: "eau", values: {} })).rejects.toThrow(PermissionDeniedError);
