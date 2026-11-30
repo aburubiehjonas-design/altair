@@ -18,7 +18,7 @@ export default async function AbsenceRequests() {
   const s = await requirePage("team.view");
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const { pending, decided } = await listAbsenceRequests(s.ctx, ests);
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const canManage = hasPermission(s.ctx, "team.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter pose l'absence au planning."

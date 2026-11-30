@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Nouveautés" };
 export default async function NouveautesPage() {
   const s = await requirePage();
   await markReleaseSeen(s.ctx, CURRENT_RELEASE.version);
-  const ideas = hasPermission(s.ctx.role, "feedback.use") ? await deliveredIdeas(s.ctx, 12) : [];
+  const ideas = hasPermission(s.ctx, "feedback.use") ? await deliveredIdeas(s.ctx, 12) : [];
   return (
     <>
       <PageHeader eyebrow="Mises à jour" title="Nouveautés" description="Ce qui a changé dans ALTAIR, version par version. Chaque mise à jour du site s'ajoute ici automatiquement." />

@@ -12,7 +12,7 @@ import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-or
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, EXPLODE_FAILURE_LABEL, Money, coveragePct, graphAsOf, mergeTheoretical, normalizeLabelKey, theoreticalConsumption, versionSegments,
+  D, EXPLODE_FAILURE_LABEL, Money, addDays, coveragePct, graphAsOf, mappingAt, mergeTheoretical, normalizeLabelKey, theoreticalConsumption, versionSegments,
   type ExplodeFailure, type Figure, type Period, type ProductMappingInput, type TheoreticalResult,
 } from "@/lib/finance";
 import { writeAudit } from "./audit";
@@ -62,24 +62,42 @@ async function mappingsUnchecked(ctx: AccessContext, dbx: DB) {
   return dbx.select().from(M).where(eq(M.organizationId, ctx.organizationId)).orderBy(asc(M.matchLabel));
 }
 
+async function mappingHistoryUnchecked(ctx: AccessContext, from: string, dbx: DB) {
+  const H = schema.salesProductRecipeHistory;
+  return dbx.select().from(H).where(and(eq(H.organizationId, ctx.organizationId), gte(H.validUntil, from)));
+}
+
 /**
  * Consommation théorique (FIN-STOCK-004) des établissements sur [from ; to], à partir des ventes, des correspondances
  * et de la composition des fiches en vigueur chaque jour de vente (versions, K-115). Ne vérifie aucun droit : l'appelant vérifie stock.view ou recipes.view
  * et chaque établissement.
  */
 export async function computeTheoreticalUnchecked(ctx: AccessContext, establishmentIds: readonly string[], from: string, to: string, dbx: DB = defaultDb) {
-  const [mappings, maps] = await Promise.all([mappingsUnchecked(ctx, dbx), recipeGraphMaps(ctx, dbx)]);
-  const mapByKey = new Map<string, ProductMappingInput>(mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]));
+  const [mappings, maps, history] = await Promise.all([mappingsUnchecked(ctx, dbx), recipeGraphMaps(ctx, dbx), mappingHistoryUnchecked(ctx, from, dbx)]);
+  const current = new Map<string, ProductMappingInput>(mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]));
+  const histByKey = new Map<string, typeof history>();
+  for (const h of history) histByKey.set(h.matchKey, [...(histByKey.get(h.matchKey) ?? []), h]);
+  /** Correspondances en vigueur le jour `day` (historique des changements datés, sinon l'actuelle). */
+  const mappingsAt = (day: string) => {
+    if (!histByKey.size) return current;
+    const m = new Map(current);
+    for (const [key, hs] of histByKey) {
+      const v = mappingAt(current.get(key), hs, day, (h) => ({ recipeId: h.recipeId, portionsPerSale: h.portionsPerSale }));
+      if (v) m.set(key, v); else m.delete(key);
+    }
+    return m;
+  };
   const byCode = new Map(mappings.filter((m) => m.matchCode).map((m) => [m.matchCode!, m.matchLabel]));
   // Fiches versionnées (K-115) : la fenêtre est découpée aux dates de changement de composition, chaque tranche
   // appliquant la version en vigueur. Une seule tranche (et une seule requête) si aucune fiche n'a changé dans la fenêtre.
-  const segments = versionSegments([...maps.versions.values()].flat(), from, to);
+  // Correspondances datées : la veille de chaque changement clôt une tranche (effectiveFrom = lendemain du validUntil).
+  const segments = versionSegments([...[...maps.versions.values()].flat(), ...history.map((h) => ({ effectiveFrom: addDays(h.validUntil, 1) }))], from, to);
   const parts = await Promise.all(segments.map(async (seg) => {
     const raw = await soldQuantitiesUnchecked(ctx, establishmentIds, seg.from, seg.to, dbx);
     // Code article (K-117) : une vente dont le code est associé suit la correspondance de ce code, même renommée en caisse.
     const sold = raw.sold.map((x) => (x.code && byCode.has(x.code) ? { ...x, label: byCode.get(x.code)! } : x));
     const graph = graphAsOf(maps.graph, maps.versions, seg.from);
-    return { sales: { ...raw, sold }, theoretical: theoreticalConsumption({ sold, totalHt: raw.totalHt, lineCount: raw.lineCount, mappings: mapByKey, graph, items: maps.items }), graph, period: seg };
+    return { sales: { ...raw, sold }, theoretical: theoreticalConsumption({ sold, totalHt: raw.totalHt, lineCount: raw.lineCount, mappings: mappingsAt(seg.from), graph, items: maps.items }), graph, period: seg };
   }));
   const theoretical = mergeTheoretical(parts.map((p) => p.theoretical));
   const sales = {
@@ -138,7 +156,7 @@ export async function listSoldProducts(ctx: AccessContext, establishmentIds: str
   assertPermission(ctx, "recipes.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   if (!isoDate(period.from) || !isoDate(period.to)) throw new SalesRecipeError("Période invalide.");
-  const showAmounts = hasPermission(ctx.role, "sales.view");
+  const showAmounts = hasPermission(ctx, "sales.view");
   const r = await computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx);
   const mapByKey = new Map(r.mappings.map((m) => [m.matchKey, m]));
   const failed = new Map<string, ExplodeFailure>(r.theoretical.failed.map((f) => [f.key, f.reason]));
@@ -190,11 +208,43 @@ export function parseArticleCode(raw: string | null | undefined): string | null 
   return v;
 }
 
-async function upsertMapping(ctx: AccessContext, label: string, recipeId: string | null, portionsPerSale: string | null, action: string, code: string | null | undefined, dbx: DB) {
+/**
+ * Portée d'un changement de correspondance : « toujours » (correction : toutes les ventes, passées comprises) ou une date
+ * d'effet (les ventes d'avant gardent l'ancienne association, conservée dans l'historique).
+ */
+export type MappingScope = "toujours" | { from: string };
+const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+export function parseMappingScope(v: string | null | undefined): MappingScope {
+  if (!v || v === "toujours") return "toujours";
+  if (v === "aujourdhui") return { from: parisToday() };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    if (v > parisToday()) throw new SalesRecipeError("La date d'effet ne peut pas être dans le futur.");
+    return { from: v };
+  }
+  throw new SalesRecipeError("Portée du changement invalide.");
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Conserve l'association d'avant un changement daté (jamais deux fois pour la même veille : la plus ancienne reste). */
+async function keepHistory(tx: Tx, ctx: AccessContext, before: typeof schema.salesProductRecipes.$inferSelect, scope: MappingScope) {
+  const H = schema.salesProductRecipeHistory;
+  // Correction « toutes les ventes » : l'ancien historique de ce produit ne s'applique plus.
+  if (scope === "toujours") { await tx.delete(H).where(and(eq(H.organizationId, ctx.organizationId), eq(H.matchKey, before.matchKey))); return null; }
+  const validUntil = addDays(scope.from, -1);
+  const [last] = await tx.select({ v: max(H.validUntil) }).from(H).where(and(eq(H.organizationId, ctx.organizationId), eq(H.matchKey, before.matchKey)));
+  if (last?.v && last.v > validUntil) throw new SalesRecipeError(`Un changement est déjà daté du ${addDays(last.v, 1).split("-").reverse().join("/")} : choisissez une date d'effet postérieure, ou « toutes les ventes ».`);
+  const r = await tx.insert(H).values({ organizationId: ctx.organizationId, matchKey: before.matchKey, matchLabel: before.matchLabel, recipeId: before.recipeId, portionsPerSale: before.portionsPerSale, validUntil, createdBy: ctx.userId })
+    .onConflictDoNothing().returning({ id: H.id });
+  return r.length ? validUntil : null;
+}
+
+async function upsertMapping(ctx: AccessContext, label: string, recipeId: string | null, portionsPerSale: string | null, action: string, code: string | null | undefined, dbx: DB, scope: MappingScope = "toujours") {
   const key = normalizeLabelKey(label);
   const M = schema.salesProductRecipes;
   return dbx.transaction(async (tx) => {
-    const [before] = await tx.select().from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, key)));
+    const [before] = await tx.select().from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, key))).for("update");
+    const changed = !!before && (before.recipeId !== recipeId || !sameQty(before.portionsPerSale, portionsPerSale));
+    const keptUntil = changed ? await keepHistory(tx, ctx, before!, scope) : null;
     // undefined = code inchangé ; null = retirer le code.
     const matchCode = code === undefined ? before?.matchCode ?? null : code;
     if (matchCode) {
@@ -206,13 +256,15 @@ async function upsertMapping(ctx: AccessContext, label: string, recipeId: string
       .returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action, entityType: "sales_product_recipe", entityId: row!.id,
       before: before ? { label: before.matchLabel, recipeId: before.recipeId, portionsPerSale: before.portionsPerSale, code: before.matchCode } : undefined,
-      after: { label, key, recipeId, portionsPerSale, code: matchCode } });
+      after: { label, key, recipeId, portionsPerSale, code: matchCode, ...(keptUntil ? { previousValidUntil: keptUntil } : {}) } });
     return row!;
   });
 }
 
 /** Associe un produit vendu à une fiche (non archivée) de l'organisation. Remplace la correspondance existante. */
-export async function setProductMapping(ctx: AccessContext, input: { label: string; recipeId: string; portionsPerSale?: string | null; code?: string | null }, dbx: DB = defaultDb) {
+const sameQty = (a: string | null, b: string | null) => (a === null || b === null ? a === b : new D(a).eq(b));
+
+export async function setProductMapping(ctx: AccessContext, input: { label: string; recipeId: string; portionsPerSale?: string | null; code?: string | null; scope?: MappingScope }, dbx: DB = defaultDb) {
   assertOrgWide(ctx);
   const label = cleanLabel(input.label);
   if (!isUuid(input.recipeId)) throw new SalesRecipeError("Choisissez une fiche technique.");
@@ -220,25 +272,26 @@ export async function setProductMapping(ctx: AccessContext, input: { label: stri
     .where(and(eq(schema.recipes.id, input.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
   if (!r) throw new SalesRecipeError("Fiche technique introuvable.");
   if (r.archivedAt) throw new SalesRecipeError("Cette fiche est archivée : restaurez-la avant de l'associer.");
-  return upsertMapping(ctx, label, r.id, parsePortionsPerSale(input.portionsPerSale), "sales.product_recipe.set", input.code === undefined ? undefined : parseArticleCode(input.code), dbx);
+  return upsertMapping(ctx, label, r.id, parsePortionsPerSale(input.portionsPerSale), "sales.product_recipe.set", input.code === undefined ? undefined : parseArticleCode(input.code), dbx, input.scope);
 }
 
 /** Déclare un produit vendu « hors stock » (supplément, service, carte cadeau…) : il compte comme couvert, sans consommation. */
-export async function ignoreProduct(ctx: AccessContext, rawLabel: string, dbx: DB = defaultDb, code?: string | null) {
+export async function ignoreProduct(ctx: AccessContext, rawLabel: string, dbx: DB = defaultDb, code?: string | null, scope: MappingScope = "toujours") {
   assertOrgWide(ctx);
-  return upsertMapping(ctx, cleanLabel(rawLabel), null, null, "sales.product_recipe.ignore", code === undefined ? undefined : parseArticleCode(code), dbx);
+  return upsertMapping(ctx, cleanLabel(rawLabel), null, null, "sales.product_recipe.ignore", code === undefined ? undefined : parseArticleCode(code), dbx, scope);
 }
 
-export async function deleteProductMapping(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+export async function deleteProductMapping(ctx: AccessContext, id: string, dbx: DB = defaultDb, scope: MappingScope = "toujours") {
   assertOrgWide(ctx);
   if (!isUuid(id)) throw new SalesRecipeError("Correspondance introuvable.");
   const M = schema.salesProductRecipes;
   const [m] = await dbx.select().from(M).where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
   if (!m) throw new SalesRecipeError("Correspondance introuvable.");
   await dbx.transaction(async (tx) => {
+    const keptUntil = await keepHistory(tx, ctx, m, scope);
     await tx.delete(M).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "sales.product_recipe.delete", entityType: "sales_product_recipe", entityId: m.id,
-      before: { label: m.matchLabel, key: m.matchKey, recipeId: m.recipeId, portionsPerSale: m.portionsPerSale } });
+      before: { label: m.matchLabel, key: m.matchKey, recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }, ...(keptUntil ? { after: { previousValidUntil: keptUntil } } : {}) });
   });
 }
 

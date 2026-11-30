@@ -24,7 +24,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   const s = await requirePage("finance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? null;
-  const canEdit = hasPermission(s.ctx.role, "budget.manage");
+  const canEdit = hasPermission(s.ctx, "budget.manage");
   const today = todayParis();
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");

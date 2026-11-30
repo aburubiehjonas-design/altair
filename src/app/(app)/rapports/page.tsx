@@ -23,8 +23,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const q = await reportQuery(s.ctx, sp);
   let empty: string | null = null;
   const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today).catch((e) => { if (e instanceof ReportError) { empty = e.message; return null; } throw e; });
-  const exports = EXPORTS.filter((x) => hasPermission(s.ctx.role, x.permission));
-  const manage = hasPermission(s.ctx.role, "reports.manage");
+  const exports = EXPORTS.filter((x) => hasPermission(s.ctx, x.permission));
+  const manage = hasPermission(s.ctx, "reports.manage");
   const [schedules, mail] = manage ? await Promise.all([listSchedules(s.ctx), activeMailConfig(s.ctx.organizationId)]) : [[], null];
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset })}`;

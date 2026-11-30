@@ -1,0 +1,20 @@
+import { currentSession } from "@/lib/auth/session";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { weekPlanningPdf } from "@/lib/services/planning";
+
+/** Planning de la semaine en PDF (A4 paysage), toutes équipes ou une seule (?equipe=). */
+export async function GET(req: Request) {
+  const s = await currentSession();
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  if (!hasPermission(s.ctx, "team.view")) return new Response("Accès refusé", { status: 403 });
+  const q = new URL(req.url).searchParams;
+  const est = q.get("e") ?? "", week = q.get("semaine") ?? "", team = q.get("equipe") || null;
+  if (!/^[0-9a-f-]{36}$/i.test(est) || !/^\d{4}-\d{2}-\d{2}$/.test(week)) return new Response("Paramètres invalides", { status: 400 });
+  try {
+    const pdf = await weekPlanningPdf(s.ctx, est, week, { team });
+    return new Response(Buffer.from(pdf.bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${q.get("telecharger") ? "attachment" : "inline"}; filename="${pdf.fileName}"`, "Cache-Control": "no-store" } });
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
+    throw e;
+  }
+}

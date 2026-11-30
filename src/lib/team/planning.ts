@@ -40,6 +40,29 @@ export const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)
 
 export const SHIFT_TAGS = ["Matin", "Midi", "Soir", "Fermeture", "Coupure", "Ouverture"] as const;
 
+/** Palette des shifts : clé enregistrée en base, libellé, classes d'affichage (bordure, fond) et couleur d'impression. */
+export const SHIFT_COLORS = [
+  { key: "bleu", label: "Bleu", cls: "border-sky-500/60 bg-sky-500/15", hex: "#0ea5e9" },
+  { key: "orange", label: "Orange", cls: "border-orange-500/60 bg-orange-500/15", hex: "#f97316" },
+  { key: "vert", label: "Vert", cls: "border-emerald-500/60 bg-emerald-500/15", hex: "#10b981" },
+  { key: "violet", label: "Violet", cls: "border-violet-500/60 bg-violet-500/15", hex: "#8b5cf6" },
+  { key: "rose", label: "Rose", cls: "border-pink-500/60 bg-pink-500/15", hex: "#ec4899" },
+  { key: "rouge", label: "Rouge", cls: "border-red-500/60 bg-red-500/15", hex: "#ef4444" },
+  { key: "jaune", label: "Jaune", cls: "border-yellow-500/60 bg-yellow-500/20", hex: "#eab308" },
+  { key: "gris", label: "Gris", cls: "border-zinc-500/60 bg-zinc-500/15", hex: "#71717a" },
+] as const;
+export type ShiftColor = (typeof SHIFT_COLORS)[number]["key"];
+export const isShiftColor = (v: unknown): v is ShiftColor => SHIFT_COLORS.some((c) => c.key === v);
+
+/** Couleur par défaut d'une équipe : cuisine en orange, salle et bar en bleu, les autres en violet. */
+export function teamColor(team: string): ShiftColor {
+  if (/cuisine|kitchen|plonge|commis|chef/i.test(team)) return "orange";
+  if (/salle|service|bar|accueil|serveur/i.test(team)) return "bleu";
+  return "violet";
+}
+/** Couleur affichée d'un shift : la sienne, sinon celle de son équipe. */
+export const shiftColor = (s: { color?: string | null; team: string }) => SHIFT_COLORS.find((c) => c.key === (isShiftColor(s.color) ? s.color : teamColor(s.team)))!;
+
 export const ABSENCE_KINDS = [
   { code: "repos_hebdo", label: "Repos hebdomadaire", short: "Repos" },
   { code: "conge_paye", label: "Congé payé", short: "CP" },
@@ -111,7 +134,7 @@ export type RateMethod = "hourly" | "monthly_converted";
 export function hourlyRateWithMethod(c: { hourlyRateGross: string | null; monthlyGross: string | null; weeklyHours: string | null } | null): { rate: D; method: RateMethod } | null {
   if (!c) return null;
   if (c.hourlyRateGross) return { rate: new D(c.hourlyRateGross), method: "hourly" };
-  // Heures payées par mois (v0.103, FIN-PAYROLL-012) : au-delà de 35 h, heures majorées HCR comprises dans le salaire.
+  // Heures payées par mois (v0.117, FIN-PAYROLL-012) : au-delà de 35 h, heures majorées HCR comprises dans le salaire.
   const paid = c.monthlyGross && c.weeklyHours ? paidMonthlyHours(new D(c.weeklyHours).toFixed()) : null;
   if (c.monthlyGross && paid) return { rate: new D(c.monthlyGross).div(paid), method: "monthly_converted" };
   return null;
@@ -130,3 +153,12 @@ export function realWorkedMinutes(s: { startTime: string; endTime: string; break
 export const productivity = (salesHt: D | null, minutes: number) => (salesHt && minutes > 0 ? salesHt.div(minutes).times(60).toDecimalPlaces(2, D.ROUND_HALF_UP) : null);
 /** Coût en % du chiffre d'affaires HT (null si l'un manque ou CA nul). */
 export const costPct = (cost: D | null, salesHt: D | null) => (cost && salesHt && salesHt.gt(0) ? cost.div(salesHt).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP) : null);
+
+/** Numéro de semaine ISO 8601 d'une date AAAA-MM-JJ. */
+export function isoWeekNumber(iso: string) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day + 3);
+  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((d.getTime() - firstThursday.getTime()) / 86_400_000 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
+}

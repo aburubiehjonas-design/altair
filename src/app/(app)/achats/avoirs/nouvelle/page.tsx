@@ -26,7 +26,7 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
     if (r) {
       ({ supplierId, establishmentId } = r.order); purchaseOrderId = r.order.id;
       initial = r.suggestions; received = r.received;
-      reference = `Commande ${r.order.number ?? ""}${r.order.deliveryNoteNumber ? ` · BL ${r.order.deliveryNoteNumber}` : ""}${r.suggestions.length ? "" : " · aucun écart détecté à la réception"}`;
+      reference = `Commande ${r.order.number ?? ""}${r.order.deliveryNoteNumber ? ` · BL ${r.order.deliveryNoteNumber}` : ""}${r.suggestions.length ? "" : " · aucun écart détecté à la réception"}${r.pennylane?.added ? ` · ${r.pennylane.added} ligne${r.pennylane.added > 1 ? "s" : ""} reprise${r.pennylane.added > 1 ? "s" : ""} de la facture Pennylane ${r.pennylane.number ?? ""}`.trimEnd() : ""}`;
     }
   } else if (typeof sp.facture === "string") {
     const r = await suggestionsFromInvoice(s.ctx, sp.facture);
@@ -48,7 +48,7 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
           <EmptyState title="Aucun fournisseur" action={<Link href="/fournisseurs" className={buttonClass("primary", "sm")}>Créer un fournisseur</Link>} />
         ) : (
           <CreditRequestForm establishments={scope.establishments} suppliers={supplierOptions.map((x) => ({ id: x.id, name: x.name }))} items={items} reasons={CREDIT_REASONS}
-            defaults={{ establishmentId, supplierId, requestDate: todayParis(), purchaseOrderId, invoiceId }} initialLines={initial} receivedLines={received} reference={reference} canAdjustStock={hasPermission(s.ctx.role, "stock.manage")} />
+            defaults={{ establishmentId, supplierId, requestDate: todayParis(), purchaseOrderId, invoiceId }} initialLines={initial} receivedLines={received} reference={reference} canAdjustStock={hasPermission(s.ctx, "stock.manage")} />
         )}
       </Card>
     </>

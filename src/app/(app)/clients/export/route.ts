@@ -14,7 +14,7 @@ const stamp = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { timeZo
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx.role, "customers.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx, "customers.manage")) return new Response("Accès refusé", { status: 403 });
   const today = todayParis();
   const rows = await exportCustomers(s.ctx, today);
   const head = ["Nom", "Prénom", "Téléphone", "E-mail", "VIP", "Étiquettes", "Anniversaire", "Allergies", "Préférences", "Réservations", "Visites", "Non venues", "Dernière visite", "Prochaine réservation",

@@ -173,6 +173,7 @@ export const CUSTOMER_EXPORT_TABLES: Record<string, { included: true; file: stri
   quotes: { included: true, file: "devis.csv" },
   leads: { included: true, file: "demandes_commerciales.csv" },
   campaign_recipients: { included: true, file: "campagnes.csv (sans les jetons de désabonnement)" },
+  loyalty_events: { included: true, file: "fidelite.csv" },
   privacy_requests: { included: true, file: "demandes_rgpd.csv" },
 };
 
@@ -388,6 +389,10 @@ export async function exportCustomerData(ctx: AccessContext, customerId: string,
   const camp = await dbx.select({ email: CR.email, at: CR.createdAt, unsub: CR.unsubscribedAt, title: MC.title, subject: MC.subject, sentAt: MC.sentAt }).from(CR)
     .innerJoin(MC, and(eq(MC.id, CR.campaignId), eq(MC.organizationId, org))).where(and(eq(CR.organizationId, org), eq(CR.customerId, c.id))).orderBy(asc(CR.createdAt));
   entries.push(csvEntry("campagnes.csv", ["Campagne", "Objet", "Envoyée le", "Adresse", "Désabonné le"], camp.map((x) => [x.title, x.subject, iso(x.sentAt), x.email, iso(x.unsub)])));
+
+  const LE = schema.loyaltyEvents;
+  const loyalty = await dbx.select().from(LE).where(and(eq(LE.organizationId, org), eq(LE.customerId, c.id))).orderBy(asc(LE.createdAt));
+  entries.push(csvEntry("fidelite.csv", ["Établissement", "Mouvement", "Visites", "Libellé", "Le"], loyalty.map((x) => [estName.get(x.establishmentId) ?? "", x.kind === "recompense" ? "Récompense remise" : "Ajustement", x.visits, x.label, iso(x.createdAt)])));
 
   entries.push(await requestsCsv(ctx, eq(P.customerId, c.id), dbx));
   entries.unshift(await readme(ctx, dbx, c.anonymizedAt ? "client anonymisé" : `client ${[c.firstName, c.lastName].filter(Boolean).join(" ")}`, CUSTOMER_EXPORT_TABLES,

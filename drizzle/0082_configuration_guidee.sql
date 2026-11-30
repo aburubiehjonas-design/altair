@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "onboarding_skipped" jsonb DEFAULT '[]'::jsonb NOT NULL;

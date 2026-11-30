@@ -19,8 +19,8 @@ export default async function LiveServicePage({ searchParams }: { searchParams: 
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const live = await liveFloor(s.ctx, est.id);
-  const canManage = hasPermission(s.ctx.role, "reservations.manage");
-  const canCustomers = hasPermission(s.ctx.role, "customers.view");
+  const canManage = hasPermission(s.ctx, "reservations.manage");
+  const canCustomers = hasPermission(s.ctx, "customers.view");
   const room = (typeof sp.salle === "string" && live.rooms.find((r) => r.id === sp.salle)) || live.rooms[0];
   return (
     <>
@@ -28,7 +28,7 @@ export default async function LiveServicePage({ searchParams }: { searchParams: 
         description={`${live.totals.seated} couvert(s) installé(s) · ${live.totals.expected} attendu(s) aujourd'hui${live.totals.done ? ` · ${live.totals.done} déjà parti(s)` : ""}`}
         actions={<EstablishmentPicker action="/reservations/service" establishments={scope.establishments} selected={est.id} />} />
       {!room ? (
-        <EmptyState title="Dessinez d'abord votre salle" action={hasPermission(s.ctx.role, "floor.manage") ? <Link href={`/salle?e=${est.id}`} className="text-sm text-accent hover:underline">Plan de salle</Link> : undefined}>
+        <EmptyState title="Dessinez d'abord votre salle" action={hasPermission(s.ctx, "floor.manage") ? <Link href={`/salle?e=${est.id}`} className="text-sm text-accent hover:underline">Plan de salle</Link> : undefined}>
           Le service en direct affiche vos tables sur le plan, avec qui est installé et qui est attendu.
         </EmptyState>
       ) : (

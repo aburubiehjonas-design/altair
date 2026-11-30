@@ -572,15 +572,43 @@
     {
       "idx": 81,
       "version": "7",
-      "when": 1796048278908,
-      "tag": "0081_bandeau_planning",
+      "when": 1796048541967,
+      "tag": "0081_controle_fournisseur",
       "breakpoints": true
     },
     {
       "idx": 82,
       "version": "7",
-      "when": 1796049283961,
-      "tag": "0082_primes_repas",
+      "when": 1796049433753,
+      "tag": "0082_configuration_guidee",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796050136814,
+      "tag": "0083_marketing_menus",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796047257149,
+      "tag": "0084_roles_planning",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796047608020,
+      "tag": "0085_masquer_salarie",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796051956697,
+      "tag": "0086_masse_salariale",
       "breakpoints": true
     }
   ]

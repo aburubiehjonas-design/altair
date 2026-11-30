@@ -1,0 +1,122 @@
+/**
+ * Référencement (v0.112) : fiche unique par établissement, reprise automatiquement des données d'ALTAIR
+ * (établissement, services de réservation, réservation en ligne, avis), balisage schema.org, fiche texte pour les annuaires
+ * et les assistants IA, contrôle de visibilité et suivi des annuaires (signalés « à corriger » quand une information change).
+ * Aucune API d'annuaire ni de moteur n'est reliée : rien n'est publié, aucun classement n'est inventé.
+ */
+import { and, eq, gte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { percentFigure } from "@/lib/reports/closing";
+import { DESCRIPTION_MAX, LINK_KEYS, PRICE_RANGES, auditChecks, auditScore, draftDescription, isDirectory, napHash, openingHours, plainProfile, restaurantJsonLd, suggestKeywords, type SeoInput } from "@/lib/seo/rules";
+import { normalizePhone } from "@/lib/reservations/rules";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class SeoError extends Error {}
+
+const url = z.string().trim().max(300, "Lien trop long").refine((v) => v === "" || /^https:\/\/[^\s]+\.[^\s]+$/i.test(v), "Lien invalide (il doit commencer par https://)");
+const list = (max: number, each: number, label: string) => z.string().max(2000).transform((v) => [...new Set(v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))])
+  .refine((a) => a.length <= max, `${label} : ${max} au plus`).refine((a) => a.every((x) => x.length <= each), `${label} : ${each} caractères au plus chacun`);
+
+export const seoProfileSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  description: z.string().trim().max(DESCRIPTION_MAX, `Description : ${DESCRIPTION_MAX} caractères au plus`),
+  cuisines: list(5, 40, "Cuisines"),
+  priceRange: z.string().refine((v) => v === "" || (PRICE_RANGES as readonly string[]).includes(v), "Gamme de prix invalide"),
+  phone: z.string().trim().max(30),
+  email: z.string().trim().max(200).refine((v) => v === "" || z.string().email().safeParse(v).success, "E-mail invalide"),
+  website: url,
+  menuUrl: url,
+  links: z.record(z.string(), url).refine((o) => Object.keys(o).every((k) => LINK_KEYS.some((l) => l.code === k)), "Réseau inconnu"),
+  keywords: list(15, 60, "Mots-clés"),
+});
+export type SeoProfileInput = z.input<typeof seoProfileSchema>;
+
+const nul = (v: string) => (v === "" ? null : v);
+
+export async function saveSeoProfile(ctx: AccessContext, input: SeoProfileInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const v = seoProfileSchema.parse(input);
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  let phone: string | null = null;
+  if (v.phone) { phone = normalizePhone(v.phone); if (!phone) throw new SeoError("Téléphone invalide."); }
+  const sp = schema.seoProfiles;
+  const values = { description: nul(v.description), cuisines: v.cuisines, priceRange: nul(v.priceRange), phone, email: nul(v.email), website: nul(v.website), menuUrl: nul(v.menuUrl),
+    links: Object.fromEntries(Object.entries(v.links).filter(([, u]) => u)), keywords: v.keywords, updatedBy: ctx.userId, updatedAt: new Date() };
+  const [cur] = await dbx.select({ id: sp.id }).from(sp).where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, v.establishmentId)));
+  const [row] = cur ? await dbx.update(sp).set(values).where(eq(sp.id, cur.id)).returning()
+    : await dbx.insert(sp).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "seo.profile.save", entityType: "seo_profile", entityId: row!.id, after: { establishmentId: v.establishmentId } });
+  return row!;
+}
+
+/** Données réunies automatiquement depuis les autres modules. */
+async function collect(ctx: AccessContext, establishmentId: string, today: string, origin: string | null, dbx: DB) {
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const sp = schema.seoProfiles, rs = schema.reservationServices, set = schema.reservationSettings, rep = schema.reputationSettings, rv = schema.reviews;
+  const since = new Date(new Date(`${today}T00:00:00Z`).getTime() - 89 * 86_400_000).toISOString().slice(0, 10);
+  const [[profile], services, [booking], [repS], [reviews], listings] = await Promise.all([
+    dbx.select().from(sp).where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, establishmentId))),
+    dbx.select().from(rs).where(and(eq(rs.organizationId, ctx.organizationId), eq(rs.establishmentId, establishmentId), eq(rs.active, true))),
+    dbx.select({ enabled: set.onlineEnabled, token: set.onlineToken }).from(set).where(and(eq(set.organizationId, ctx.organizationId), eq(set.establishmentId, establishmentId))),
+    dbx.select({ reviewUrl: rep.reviewUrl }).from(rep).where(and(eq(rep.organizationId, ctx.organizationId), eq(rep.establishmentId, establishmentId))),
+    dbx.select({ n: sql<number>`count(*)::int`, replied: sql<number>`count(*) filter (where ${rv.repliedAt} is not null)::int` }).from(rv)
+      .where(and(eq(rv.organizationId, ctx.organizationId), eq(rv.establishmentId, establishmentId), gte(rv.reviewedOn, since))),
+    dbx.select().from(schema.seoListings).where(and(eq(schema.seoListings.organizationId, ctx.organizationId), eq(schema.seoListings.establishmentId, establishmentId))),
+  ]);
+  const input: SeoInput = {
+    name: est.name, addressLine: est.addressLine, postalCode: est.postalCode, city: est.city,
+    phone: profile?.phone ?? null, website: profile?.website ?? null, email: profile?.email ?? null, description: profile?.description ?? null,
+    cuisines: profile?.cuisines ?? [], priceRange: profile?.priceRange ?? null, menuUrl: profile?.menuUrl ?? null, links: profile?.links ?? {}, keywords: profile?.keywords ?? [],
+    hours: openingHours(services), bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
+  };
+  const hash = napHash(input);
+  return { est, profile: profile ?? null, input, hash, listings, reviewUrl: repS?.reviewUrl ?? null, recentReviews: reviews?.n ?? 0, repliedRecentReviews: reviews?.replied ?? 0, since };
+}
+
+export async function getSeo(ctx: AccessContext, establishmentId: string, today: string, origin: string | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const d = await collect(ctx, establishmentId, today, origin, dbx);
+  const listings = d.listings.map((l) => ({ ...l, stale: l.status === "en_ligne" && l.napHash !== d.hash }));
+  const checks = auditChecks({ input: d.input, listings, reviewUrl: d.reviewUrl, recentReviews: d.recentReviews, repliedRecentReviews: d.repliedRecentReviews });
+  const sc = auditScore(checks);
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  const score = percentFigure("seo.score", "Score de visibilité", sc.earned, sc.total, {
+    period: { from: today, to: today }, formula: "points des critères remplis ÷ points de tous les critères × 100 (critères pondérés de 1 à 3)", status: "estimated", reliability: "medium",
+    sources: ["Fiche Référencement", "Établissement", "Services de réservation", "Réputation (avis saisis ou importés)", "Annuaires cochés par l'équipe"], isDemo: !!org?.isDemo,
+    warnings: ["Contrôle de complétude de la fiche : ce n'est pas une position dans Google (Search Console et Google Business Profile ne sont pas reliés)."],
+  });
+  return {
+    establishment: d.est, profile: d.profile, input: d.input, napHash: d.hash, listings, checks, score,
+    jsonLd: restaurantJsonLd(d.input), plain: plainProfile(d.input),
+    suggestions: { keywords: suggestKeywords(d.input.city, d.input.cuisines).filter((k) => !d.input.keywords.includes(k)), description: d.input.description ? null : draftDescription(d.input) },
+  };
+}
+
+/** Une personne a vérifié l'annuaire : en ligne (avec les informations actuelles) ou absent. */
+export async function markListing(ctx: AccessContext, input: { establishmentId: string; directory: string; status: string; url?: string | null }, today: string, origin: string | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const v = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), directory: z.string().refine(isDirectory, "Annuaire inconnu"), status: z.enum(["en_ligne", "absent"], { message: "État invalide" }), url: url.optional().nullable() }).parse(input);
+  const d = await collect(ctx, v.establishmentId, today, origin, dbx);
+  const sl = schema.seoListings;
+  const values = { status: v.status, url: v.url ? v.url : null, napHash: v.status === "en_ligne" ? d.hash : null, checkedBy: ctx.userId, checkedAt: new Date() };
+  const [row] = await dbx.insert(sl).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, directory: v.directory, ...values })
+    .onConflictDoUpdate({ target: [sl.establishmentId, sl.directory], set: values }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "seo.listing.check", entityType: "seo_listing", entityId: row!.id, after: { directory: v.directory, status: v.status } });
+  return row!;
+}
+
+/** Balisage JSON-LD pour la page publique de réservation (aucune donnée privée : seulement la fiche publique). */
+export async function publicJsonLd(establishmentId: string, organizationId: string, bookingUrl: string, dbx: DB = defaultDb) {
+  const [est] = await dbx.select().from(schema.establishments).where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)));
+  if (!est) return null;
+  const sp = schema.seoProfiles, rs = schema.reservationServices;
+  const [[p], services] = await Promise.all([
+    dbx.select().from(sp).where(eq(sp.establishmentId, establishmentId)),
+    dbx.select().from(rs).where(and(eq(rs.establishmentId, establishmentId), eq(rs.active, true))),
+  ]);
+  return restaurantJsonLd({ name: est.name, addressLine: est.addressLine, postalCode: est.postalCode, city: est.city, phone: p?.phone ?? null, website: p?.website ?? null, email: p?.email ?? null,
+    description: p?.description ?? null, cuisines: p?.cuisines ?? [], priceRange: p?.priceRange ?? null, menuUrl: p?.menuUrl ?? null, links: p?.links ?? {}, keywords: [], hours: openingHours(services), bookingUrl });
+}
