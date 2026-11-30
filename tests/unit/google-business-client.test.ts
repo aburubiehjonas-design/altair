@@ -64,3 +64,54 @@ describe("client Google Business Profile (aucun appel réel)", () => {
     expect(await listLocations("t", "accounts/1", locs)).toEqual([{ accountName: "accounts/1", locationName: "accounts/1/locations/99", title: "Le Bistrot", address: "1 rue X, 75001 Paris" }]);
   });
 });
+
+describe("Actualités Google : client localPosts (v0.133, aucun appel réel)", () => {
+  const LOC = "accounts/1/locations/2";
+  it("buildLocalPostBody : STANDARD, EVENT, OFFER, CALL sans adresse, image", () => {
+    expect(client.buildLocalPostBody({ topicType: "STANDARD", summary: "Bonjour", cta: { type: "BOOK", url: "https://r.test/x" } }))
+      .toEqual({ languageCode: "fr", summary: "Bonjour", topicType: "STANDARD", callToAction: { actionType: "BOOK", url: "https://r.test/x" } });
+    expect(client.buildLocalPostBody({ topicType: "STANDARD", summary: "Appelez", cta: { type: "CALL", url: "https://ignored" } }).callToAction).toEqual({ actionType: "CALL" });
+    const ev = client.buildLocalPostBody({ topicType: "EVENT", summary: "Soirée", event: { title: "Jazz", startDate: "2026-12-05", startTime: "19:30", endDate: "2026-12-05", endTime: "23:00" } });
+    expect(ev.event).toEqual({ title: "Jazz", schedule: { startDate: { year: 2026, month: 12, day: 5 }, endDate: { year: 2026, month: 12, day: 5 }, startTime: { hours: 19, minutes: 30, seconds: 0, nanos: 0 }, endTime: { hours: 23, minutes: 0, seconds: 0, nanos: 0 } } });
+    const of = client.buildLocalPostBody({ topicType: "OFFER", summary: "Offre", event: { title: "-10 %", startDate: "2026-12-01", endDate: "2026-12-07" }, offer: { couponCode: "NOEL", redeemOnlineUrl: null, termsConditions: "Sur place" }, imageUrl: "https://a.test/i.png" });
+    expect(of.offer).toEqual({ couponCode: "NOEL", termsConditions: "Sur place" });
+    expect((of.event as { schedule: Record<string, unknown> }).schedule.startTime).toBeUndefined();
+    expect(of.media).toEqual([{ mediaFormat: "PHOTO", sourceUrl: "https://a.test/i.png" }]);
+    // Un événement n'est jamais envoyé pour une simple nouveauté.
+    expect(client.buildLocalPostBody({ topicType: "STANDARD", summary: "x", event: { title: "t", startDate: "2026-12-01", endDate: "2026-12-02" } }).event).toBeUndefined();
+  });
+
+  it("createLocalPost / listLocalPosts / getLocalPost / deleteLocalPost : méthode, adresse, en-têtes, lecture", async () => {
+    const seen: { method: string; url: string; auth: string | undefined; body?: string }[] = [];
+    const f: GoogleFetcher = async (url, init) => {
+      seen.push({ method: init.method, url, auth: init.headers.Authorization, body: init.body });
+      if (init.method === "POST") return res(200, { name: `${LOC}/localPosts/p1`, state: "LIVE", searchUrl: "https://g.test/p1", summary: "Texte", createTime: "2026-12-01T09:00:00Z" });
+      if (init.method === "DELETE") return res(200, {});
+      if (url.includes("pageToken=t2")) return res(200, { localPosts: [{ name: `${LOC}/localPosts/p2`, summary: "Deux" }] });
+      if (url.includes("/localPosts?")) return res(200, { localPosts: [{ name: `${LOC}/localPosts/p1`, summary: "Un", state: "PROCESSING" }, { name: "evil" }], nextPageToken: "t2" });
+      return res(200, { name: `${LOC}/localPosts/p1`, state: "REJECTED" });
+    };
+    const c = await client.createLocalPost("tok", LOC, { topicType: "STANDARD", summary: "Texte" }, f);
+    expect(c).toMatchObject({ name: `${LOC}/localPosts/p1`, state: "LIVE", searchUrl: "https://g.test/p1" });
+    expect(seen[0]).toMatchObject({ method: "POST", url: `https://mybusiness.googleapis.com/v4/${LOC}/localPosts`, auth: "Bearer tok" });
+    expect(JSON.parse(seen[0]!.body!)).toEqual({ languageCode: "fr", summary: "Texte", topicType: "STANDARD" });
+    const l = await client.listLocalPosts("tok", LOC, f);
+    expect(l.map((x) => x.name)).toEqual([`${LOC}/localPosts/p1`, null, `${LOC}/localPosts/p2`]);
+    expect((await client.getLocalPost("tok", `${LOC}/localPosts/p1`, f)).state).toBe("REJECTED");
+    await client.deleteLocalPost("tok", `${LOC}/localPosts/p1`, f);
+    expect(seen.at(-1)).toMatchObject({ method: "DELETE", url: `https://mybusiness.googleapis.com/v4/${LOC}/localPosts/p1` });
+  });
+
+  it("refus locaux et classement des erreurs", async () => {
+    const never: GoogleFetcher = async () => { throw new Error("ne doit pas être appelé"); };
+    await expect(client.createLocalPost("t", "../evil", { topicType: "STANDARD", summary: "x" }, never)).rejects.toThrow(/invalide/);
+    await expect(client.createLocalPost("t", LOC, { topicType: "STANDARD", summary: "x".repeat(1501) }, never)).rejects.toThrow(/1 500/);
+    await expect(client.deleteLocalPost("t", `${LOC}/reviews/r1`, never)).rejects.toThrow(/invalide/);
+    const quota: GoogleFetcher = async () => res(403, { error: { status: "PERMISSION_DENIED", message: "Quota exceeded limit 0" } });
+    await expect(client.createLocalPost("t", LOC, { topicType: "STANDARD", summary: "Bonjour à tous" }, quota)).rejects.toMatchObject({ code: "no_access" });
+    const busy: GoogleFetcher = async () => res(503, {});
+    await expect(client.createLocalPost("t", LOC, { topicType: "STANDARD", summary: "Bonjour à tous" }, busy)).rejects.toMatchObject({ retryable: true });
+    const down: GoogleFetcher = async () => { throw new Error("ECONNRESET"); };
+    await expect(client.listLocalPosts("t", LOC, down)).rejects.toBeInstanceOf(GoogleError);
+  });
+});

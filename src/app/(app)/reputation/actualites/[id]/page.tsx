@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { frLongDay } from "@/lib/social/rules";
+import { CTA_LABELS, EDITABLE, TOPIC_LABELS, factLines, sourceLabel, statusInfo, type GooglePostStatus, type PostFacts } from "@/lib/google-posts/rules";
+import { GooglePostError, accessState, getGooglePost, publishReadiness } from "@/lib/services/google-posts";
+import { listVisuals } from "@/lib/services/studio";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, Label, PageHeader, Select } from "@/components/ui/primitives";
+import {
+  approveGooglePostAction, attachGooglePostImageAction, cancelGooglePostAction, publishGooglePostNowAction, regenerateGooglePostAction, removeFromGoogleAction,
+  retryGooglePostAction, updateGooglePostAction,
+} from "../../actualites-actions";
+import { PostFields } from "../post-fields";
+
+export const metadata: Metadata = { title: "Actualité Google" };
+export const dynamic = "force-dynamic";
+const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function GooglePostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("reviews.view");
+  const sp = await searchParams;
+  const p = await getGooglePost(s.ctx, (await params).id).catch((e) => { if (e instanceof GooglePostError) notFound(); throw e; });
+  const manage = hasPermission(s.ctx, "reviews.manage");
+  const editable = manage && EDITABLE.includes(p.status as GooglePostStatus);
+  const st = statusInfo(p.status);
+  const ready = publishReadiness(await accessState(s.ctx.organizationId, p.establishmentId));
+  const visuals = editable && hasPermission(s.ctx, "marketing.view") ? (await listVisuals(s.ctx, [p.establishmentId])).filter((v) => v.format !== "story") : [];
+  const today = todayParis();
+  const facts = p.facts as PostFacts | null;
+  const info = { name: p.establishmentName, city: null, today };
+  return (
+    <>
+      <PageHeader eyebrow={`Actualités Google · ${p.establishmentName} · ${sourceLabel(p.source)}`} title={`Actualité du ${frLongDay(p.day, today)} à ${p.time}`}
+        description={`${TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType}${p.ctaType ? ` · bouton « ${CTA_LABELS[p.ctaType as "BOOK"] ?? p.ctaType} »` : ""}`}
+        actions={manage ? (
+          <div className="flex flex-wrap gap-2">
+            {p.status === "brouillon" && <ActionForm action={approveGooglePostAction} hidden={{ id: p.id }} submit="Valider" pending="Validation…" buttonClass={small} className="space-y-0" />}
+            {(p.status === "brouillon" || p.status === "planifie") && (ready.ready
+              ? <ActionForm action={publishGooglePostNowAction} hidden={{ id: p.id }} submit="Publier maintenant" pending="…" buttonClass={small} className="space-y-0" />
+              : <button type="button" disabled className={small} title={ready.text} data-disabled-reason={ready.code}>Publier maintenant</button>)}
+            {(p.status === "brouillon" || p.status === "bloque") && p.source !== "manuel" && <ActionForm action={regenerateGooglePostAction} hidden={{ id: p.id }} submit="Régénérer le texte" pending="Rédaction…" buttonClass={small} className="space-y-0" />}
+            {p.status === "echec" && <ActionForm action={retryGooglePostAction} hidden={{ id: p.id }} submit="Nouvel essai" pending="…" buttonClass={small} className="space-y-0" />}
+            {editable && <ActionForm action={cancelGooglePostAction} hidden={{ id: p.id }} submit="Annuler l'actualité" pending="…" confirm="Annuler cette actualité ? Rien ne sera publié." buttonClass={`${small} text-danger`} className="space-y-0" />}
+            {p.status === "publie" && p.googleName && (ready.ready
+              ? <ActionForm action={removeFromGoogleAction} hidden={{ id: p.id }} submit="Retirer de Google" pending="…" confirm="Retirer cette actualité de votre fiche Google ?" buttonClass={`${small} text-danger`} className="space-y-0" />
+              : <button type="button" disabled className={small} title={ready.text}>Retirer de Google</button>)}
+          </div>
+        ) : undefined} />
+      {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Actualité enregistrée et planifiée." /></div>}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Badge tone={st.tone}>{st.label}</Badge>
+        {p.generator === "ia" && <Badge tone="accent">Proposée par l&apos;IA</Badge>}
+        {p.generator === "modele" && <Badge>Modèle ALTAIR (sans IA)</Badge>}
+        {p.generator === "humain" && <Badge>Écrite à la main</Badge>}
+      </div>
+      {!ready.ready && <div className="mb-4"><Alert tone={ready.code === "demo" ? "demo" : "warning"} title={ready.text}>{ready.href && <Link href={ready.href} className="underline">Voir</Link>}</Alert></div>}
+      {p.lastError && <div className="mb-4"><Alert tone={p.status === "planifie" || p.status === "brouillon" ? "warning" : "danger"} title={p.lastError} /></div>}
+      {p.blockedWords?.length ? <div className="mb-4"><Alert tone="danger" title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte (mots interdits : Réputation › Règles de réponse).`} /></div> : null}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardTitle>{editable ? "Modifier" : "Contenu"}</CardTitle>
+          {editable ? (
+            <ActionForm action={updateGooglePostAction} hidden={{ id: p.id }} submit="Enregistrer">
+              <PostFields v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
+            </ActionForm>
+          ) : <p className="whitespace-pre-wrap text-sm" data-gpost-summary>{p.summary}</p>}
+        </Card>
+        <div className="space-y-4">
+          <Card data-gpost-preview>
+            <CardTitle hint="Aperçu indicatif : l'affichage exact dépend de Google.">Aperçu</CardTitle>
+            {p.hasImage
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={`/reputation/actualites/image/${p.id}?v=${p.updatedAt.getTime()}`} alt="Image de l'actualité" className="mb-2 max-h-72 w-auto rounded-lg" />
+              : <p className="mb-2 text-xs text-muted">Sans image.</p>}
+            {p.eventTitle && <p className="text-sm font-semibold">{p.eventTitle}</p>}
+            {p.eventStartDate && <p className="text-xs text-muted">Du {p.eventStartDate}{p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate}{p.eventEndTime ? ` ${p.eventEndTime}` : ""}</p>}
+            <p className="whitespace-pre-wrap text-sm">{p.summary}</p>
+            {p.offerCoupon && <p className="mt-1 text-xs">Code : <strong>{p.offerCoupon}</strong></p>}
+            {p.ctaType && <p className="mt-2"><span className="inline-flex rounded-full border border-accent px-3 py-1 text-xs text-accent">{CTA_LABELS[p.ctaType as "BOOK"] ?? p.ctaType}</span></p>}
+            {p.publishedAt && <p className="mt-3 text-xs">Publiée le {stamp(p.publishedAt)}{p.googleState ? ` (état Google : ${p.googleState})` : ""}.{p.searchUrl && <> <a href={p.searchUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline">Voir sur Google</a></>}</p>}
+            {p.status === "publie" && !p.googleName && <p className="mt-3 text-xs text-muted">Exemple de démonstration : rien n&apos;a été envoyé à Google.</p>}
+          </Card>
+          {editable && (
+            <Card>
+              <CardTitle hint="Image dessinée depuis un visuel du Studio et envoyée à Google avec l'actualité.">Image</CardTitle>
+              {visuals.length ? (
+                <ActionForm action={attachGooglePostImageAction} hidden={{ id: p.id }} submit="Utiliser cette image" pending="Dessin…" buttonClass={small}>
+                  <Label htmlFor="visualId">Visuel du Studio</Label>
+                  <Select id="visualId" name="visualId" defaultValue={p.visualId ?? ""}>
+                    {[<option key="" value="">Aucune image</option>, ...visuals.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)]}
+                  </Select>
+                </ActionForm>
+              ) : <p className="text-sm text-muted">Aucun visuel pour cet établissement. <Link href="/studio" className="text-accent underline">Créer un visuel dans le Studio</Link></p>}
+            </Card>
+          )}
+          {(p.rationale || facts) && (
+            <Card data-gpost-why>
+              <CardTitle>Pourquoi cette actualité</CardTitle>
+              {p.rationale && <p className="text-sm">{p.rationale}</p>}
+              {facts && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">{factLines(facts, info).map((l) => <li key={l}>{l}</li>)}</ul>}
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

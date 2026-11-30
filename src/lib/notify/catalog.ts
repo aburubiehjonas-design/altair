@@ -45,7 +45,7 @@ export const CATEGORIES: readonly Category[] = [
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
   { code: "reservations", label: "Réservations en ligne", description: "Nouvelle réservation ou demande de groupe arrivée par le site.", kinds: ["reservation_en_ligne", "groupe_en_ligne"],
     channels: { in_app: on, email: off, push: on, sms: off } },
-  { code: "avis", label: "Avis clients", description: "Avis à traiter selon vos règles de réponse, avis transmis.", kinds: ["avis_alerte", "avis_transmis"],
+  { code: "avis", label: "Avis clients", description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.", kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans les règles de réponse aux avis", href: "/reputation" }, push: on, sms: off } },
   { code: "idees", label: "Mes idées", description: "Une idée que vous suivez change de statut ou est livrée.", kinds: ["feedback_statut", "feedback_livree"],
     channels: { in_app: on, email: on, push: off, sms: none } },

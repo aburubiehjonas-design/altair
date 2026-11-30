@@ -1,0 +1,113 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import {
+  GooglePostError, approveGooglePost, attachGooglePostImage, cancelGooglePost, createGooglePost, publishGooglePostNow, regenerateSuggestion, removeFromGoogle,
+  retryGooglePost, saveGooglePostSettings, setGooglePostAutopublish, updateGooglePost, type GooglePostContent,
+} from "@/lib/services/google-posts";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof GooglePostError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[actualités Google]", e instanceof Error ? e.name : "erreur");
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const done = (message: string): FormState => { revalidatePath("/reputation", "layout"); return { status: "success", message }; };
+
+function content(f: FormData): GooglePostContent & { scheduledFor: string } {
+  return {
+    topicType: str(f, "topicType"), summary: str(f, "summary"), ctaType: str(f, "ctaType"), ctaUrl: str(f, "ctaUrl"),
+    eventTitle: str(f, "eventTitle"), eventStartDate: str(f, "eventStartDate"), eventStartTime: str(f, "eventStartTime"), eventEndDate: str(f, "eventEndDate"), eventEndTime: str(f, "eventEndTime"),
+    offerCoupon: str(f, "offerCoupon"), offerUrl: str(f, "offerUrl"), offerTerms: str(f, "offerTerms"), scheduledFor: str(f, "scheduledFor"),
+  };
+}
+
+export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  let r: Awaited<ReturnType<typeof saveGooglePostSettings>>;
+  try {
+    r = await saveGooglePostSettings(s.ctx, str(f, "establishmentId"), {
+      enabled: on(f, "enabled"), scheduleMode: str(f, "scheduleMode") as "weekdays", weekdays: f.getAll("weekdays").map(String) as unknown as number[], perWeek: str(f, "perWeek") as unknown as number,
+      postTime: str(f, "postTime"), leadHours: str(f, "leadHours") as unknown as number, srcMenu: on(f, "srcMenu"), srcEvents: on(f, "srcEvents"), srcHours: on(f, "srcHours"),
+      srcBestSellers: on(f, "srcBestSellers"), srcSeasonal: on(f, "srcSeasonal"), srcReviews: on(f, "srcReviews"), reviewMinRating: str(f, "reviewMinRating") as unknown as number,
+      defaultCtaType: str(f, "defaultCtaType"), defaultCtaUrl: str(f, "defaultCtaUrl"), language: (str(f, "language") || "fr") as "fr",
+    });
+  } catch (e) { return fail(e); }
+  const extra = [r.cancelled ? `${r.cancelled} actualité(s) hors du nouveau rythme annulée(s)` : "", r.backToDraft ? `${r.backToDraft} actualité(s) automatique(s) remise(s) à valider` : ""].filter(Boolean).join(" ; ");
+  return done(`Réglages des actualités enregistrés.${extra ? ` ${extra}.` : ""}`);
+}
+
+export async function setGooglePostAutopublishAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  const enable = str(f, "on") === "1";
+  try {
+    const r = await setGooglePostAutopublish(s.ctx, str(f, "establishmentId"), enable, str(f, "confirmation"));
+    return done(enable ? "Publication automatique activée : les actualités préparées partiront à leur heure (mot interdit : jamais publiées)."
+      : `Publication automatique désactivée.${r.reverted ? ` ${r.reverted} actualité(s) planifiée(s) repassée(s) « à valider ».` : ""}`);
+  } catch (e) { return fail(e); }
+}
+
+export async function createGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  let id: string;
+  try { id = await createGooglePost(s.ctx, str(f, "establishmentId"), content(f)); } catch (e) { return fail(e); }
+  revalidatePath("/reputation", "layout");
+  redirect(`/reputation/actualites/${id}?ok=1`);
+}
+
+export async function updateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await updateGooglePost(s.ctx, str(f, "id"), content(f)); } catch (e) { return fail(e); }
+  return done("Actualité modifiée.");
+}
+
+export async function approveGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await approveGooglePost(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  return done("Actualité validée : elle partira à son heure dès que l'accès Google est actif.");
+}
+
+export async function cancelGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await cancelGooglePost(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  return done("Actualité annulée : rien ne sera publié.");
+}
+
+export async function retryGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await retryGooglePost(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  return done("Nouvel essai au prochain passage (dans 15 minutes au plus, entre 8 h et 22 h).");
+}
+
+export async function publishGooglePostNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await publishGooglePostNow(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  return done("Publication au prochain passage (dans 15 minutes au plus, entre 8 h et 22 h).");
+}
+
+export async function regenerateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try {
+    const r = await regenerateSuggestion(s.ctx, str(f, "id"));
+    return done(r.blocked.length ? `Nouveau texte bloqué : mot interdit (« ${r.blocked[0]} »).` : r.generator === "ia" ? "Nouveau texte proposé par l'IA." : "Texte refait par le modèle ALTAIR (IA non disponible).");
+  } catch (e) { return fail(e); }
+}
+
+export async function removeFromGoogleAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await removeFromGoogle(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  return done("Actualité retirée de Google.");
+}
+
+export async function attachGooglePostImageAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  const visualId = str(f, "visualId");
+  try { await attachGooglePostImage(s.ctx, str(f, "id"), visualId || null); } catch (e) { return fail(e); }
+  return done(visualId ? "Image du Studio ajoutée." : "Image retirée.");
+}
