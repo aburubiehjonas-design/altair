@@ -39,6 +39,7 @@ export const RESERVATION_SOURCES = [
   { code: "email", label: "E-mail" },
   { code: "site", label: "Site internet" },
   { code: "reseaux", label: "Réseaux sociaux" },
+  { code: "google", label: "Google" },
   { code: "thefork", label: "TheFork" },
   { code: "opentable", label: "OpenTable" },
   { code: "digichef", label: "Digichef" },

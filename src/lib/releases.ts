@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Bouton « Réserver » au choix",
+    highlights: [
+      { text: "Collez une seule fois un lien ALTAIR derrière le bouton « Réserver » d'Instagram, de votre fiche Google et de votre site. Vous choisissez ensuite dans ALTAIR où il mène : votre page de réservation ALTAIR, TheFork, OpenTable ou Zenchef, et vous pouvez changer quand vous voulez.", href: "/reservations/horaires" },
+      { text: "Les réservations faites sur la page ALTAIR depuis Google ou Instagram arrivent toutes seules dans l'agenda avec leur origine. Vous voyez aussi le nombre de clics sur chaque bouton." },
+      { text: "Celles prises directement sur TheFork, OpenTable ou Zenchef restent chez eux pour l'instant : ALTAIR n'a pas encore d'accès partenaire vérifié." },
+    ],
+  },
+  {
     version: "0.101.0",
     date: "2026-11-30",
     title: "Centre des connexions",

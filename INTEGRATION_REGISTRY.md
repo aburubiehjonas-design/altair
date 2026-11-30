@@ -27,8 +27,12 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Logiciel de paie, facturation électronique, expert-comptable | 2 | 6 | À choisir | ? | — | Export des éléments de paie, rapports PDF | Ajoutés le 30/11/2026, aucun prestataire choisi |
 | Tripadvisor, RedNote | 2–3 | 8 | Inconnue | ? | Inconnue | Avis saisis ou importés (Tripadvisor) | Ajoutés le 30/11/2026, non vérifiés |
 | Outlook (Microsoft 365) | 2 | 6 | Microsoft Graph (à vérifier) | ? | OAuth 2.0 (à vérifier) | Gmail en envoi | Ajouté le 30/11/2026, non vérifié |
+| Réserver avec Google | 2 | 7 | Programme partenaire Google (plateformes agréées) | ? | Inconnue | Lien de réservation de la fiche Google vers le bouton « Réserver » d'ALTAIR (v0.102) | Ajouté le 30/11/2026, non vérifié |
 | Just Eat, Zenchef | 2–3 | 7 | Inconnue | ? | Inconnue | Réservations saisies dans ALTAIR (Zenchef) | Ajoutés le 30/11/2026, non vérifiés |
 | Site internet du restaurant | 1 | 7 | Page de réservation publique d'ALTAIR | ? (pas de connecteur externe) | Lien public avec jeton | Réservation en ligne ALTAIR (opérationnelle) | Pas de widget |
+
+## Bouton « Réserver » (v0.102, 30/11/2026)
+Un lien ALTAIR par emplacement (Instagram, Google, site) redirige vers la page ALTAIR, TheFork, OpenTable ou Zenchef selon le choix du restaurant (ADR-113). Ce n'est pas une intégration : aucune réservation n'est lue chez ces plateformes (K-179).
 
 ## Centre des connexions (v0.101, 30/11/2026)
 Chaque service a une fiche `/connect/[service]`. Santé calculée à l'affichage (non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes, en erreur avec nouvel essai, reprise suspendue) : jamais « en bonne santé » sans lecture réelle réussie. Historique `integration_sync_runs` (compteurs et erreurs seulement). Synchronisation automatique désactivée par défaut, seulement pour Pennylane, reprise 15 min × 2ⁿ puis suspension après 6 échecs (ADR-112). Déconnexion : accès, pièces lues et historique effacés, rien n'est supprimé chez l'éditeur.

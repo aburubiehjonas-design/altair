@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.102.0] — 30/11/2026 — Bouton « Réserver » au choix
+### Ajouté
+- **Bouton « Réserver » par emplacement** (Réservations › Horaires et capacité) : un lien ALTAIR fixe pour Instagram, un pour la fiche Google et un pour le site (`/reserver/<jeton>/bouton/<emplacement>`), à coller une seule fois. Chacun mène au canal choisi dans ALTAIR : page de réservation ALTAIR, TheFork, OpenTable ou Zenchef. Changer de canal ne demande aucune retouche sur Instagram ou Google.
+- **Liens des pages du restaurant** chez TheFork, OpenTable et Zenchef (https et domaine de la plateforme vérifiés). Repli automatique si le canal choisi n'est plus disponible : page ALTAIR si elle est ouverte, sinon la première plateforme renseignée.
+- **Réservations marquées par origine** : une réservation prise sur la page ALTAIR depuis le bouton Google arrive dans l'agenda avec l'origine « Google », depuis Instagram avec « Réseaux sociaux ». Clics par emplacement et réservations par origine sur 30 jours.
+- Registre : « Réserver avec Google » ajouté (programme partenaire, non vérifié) ; TheFork, OpenTable et Zenchef ont pour mode de secours le bouton « Réserver ». Leurs réservations restent chez eux tant qu'aucun accès partenaire n'est vérifié.
+### Technique
+- Migration 0080 : `booking_channels` (canal par emplacement, liens), `booking_button_clicks` (compteurs journaliers, aucune donnée personnelle). Origine de réservation `google`. ADR-113, K-179.
+### Tests
+- `booking-channels` (unitaire : domaines, repli, origine ; intégration : droits, cloisonnement, redirection, clics, repli page fermée, origine des réservations). Parcours e2e « bouton Réserver ».
+
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.

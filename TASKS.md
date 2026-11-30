@@ -350,3 +350,8 @@
 - [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
+
+## Terminé (v0.102, 30/11/2026, bouton « Réserver »)
+- [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
+- [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
+- [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-179)
