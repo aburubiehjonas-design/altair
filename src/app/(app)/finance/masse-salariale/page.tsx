@@ -112,7 +112,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
                       <option value="" disabled>Choisir…</option>
                       {people.map(({ employee: e }) => <option key={e.id} value={e.id}>{e.firstName} {e.lastName}</option>)}
                     </Select></div>
-                  <div><Label htmlFor="pb-date" required>Date</Label><Input id="pb-date" name="date" type="date" required defaultValue={today < period.to ? today : period.to} /></div>
+                  <div><Label htmlFor="pb-date" required>Date</Label><Input id="pb-date" name="date" type="date" required defaultValue={today < period.from ? period.from : today > period.to ? period.to : today} /></div>
                   <div><Label htmlFor="pb-label" required>Libellé</Label><Input id="pb-label" name="label" required maxLength={120} placeholder="ex. prime de fin d'année" /></div>
                   <div><Label htmlFor="pb-amount" required>Montant brut (€)</Label><Input id="pb-amount" name="amountGross" inputMode="decimal" required placeholder="ex. 150" /></div>
                 </div>
