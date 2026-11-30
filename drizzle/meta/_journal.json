@@ -624,6 +624,13 @@
       "when": 1796050436814,
       "tag": "0088_conges",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796050496814,
+      "tag": "0089_appli_salarie",
+      "breakpoints": true
     }
   ]
 }

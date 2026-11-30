@@ -378,6 +378,14 @@
 - [x] Trésorerie (solde du jour) et objectif de CA du mois dans la vue côte à côte
 - [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
 
+## Application salarié et pointeuse (v0.121, 30/11/2026, fil parallèle)
+- [x] Pointage depuis le téléphone, zone GPS facultative (distance seulement), refus tracés
+- [x] Report automatique des heures pointées dans le planning chaque matin (droits de la personne qui l'active)
+- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration
+- [x] Barre d'onglets salarié (Planning, Pointer, Échanges, Messages, Profil), raccourcis de l'application
+- [ ] Solde de congés dans l'espace salarié (fil « congés payés », `myLeaveBalance`)
+- [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
