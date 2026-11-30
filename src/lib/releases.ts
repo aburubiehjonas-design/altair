@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.100.0",
+    version: "0.101.0",
     date: "2026-11-30",
     title: "Référencement",
     highlights: [
@@ -27,7 +27,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Campagnes suggérées et version SMS",
     highlights: [
@@ -37,7 +37,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.98.0",
+    version: "0.99.0",
     date: "2026-11-30",
     title: "Analyse de la clientèle",
     highlights: [
@@ -47,13 +47,23 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.97.0",
+    version: "0.98.0",
     date: "2026-11-30",
     title: "Programme de fidélité",
     highlights: [
       { text: "Lancez un programme de fidélité par établissement : une récompense (dessert offert, coupe de champagne…) toutes les N visites. Les visites se comptent toutes seules à partir des réservations honorées, sans rien saisir.", href: "/clients/fidelite" },
       { text: "La fiche client affiche sa carte de fidélité : visites, récompense disponible, bouton « Remettre » et historique. Une visite sans réservation peut être ajoutée à la main, avec un motif." },
       { text: "Deux nouveaux publics de campagne : « Récompense de fidélité à offrir » et « À une visite d'une récompense ».", href: "/marketing/nouvelle" },
+    ],
+  },
+  {
+    version: "0.97.0",
+    date: "2026-11-30",
+    title: "Prévisions et simulateur",
+    highlights: [
+      { text: "Nouvelle page Prévisions : le chiffre d'affaires attendu jour par jour, calculé sur le même jour de la semaine l'an dernier et relevé par les couverts déjà réservés, avec une fourchette basse et haute.", href: "/finance/previsions" },
+      { text: "Le seuil de rentabilité du mois : le chiffre d'affaires à faire pour couvrir vos charges, et le jour où vous l'avez atteint (point mort)." },
+      { text: "Un simulateur « et si » : changez vos prix, vos couverts, votre food cost, la masse salariale ou une charge, et voyez l'effet sur le résultat. Rien n'est enregistré, et ce n'est jamais un résultat comptable." },
     ],
   },
   {

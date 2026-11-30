@@ -2185,7 +2185,7 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
-  /** Version SMS facultative (v0.99) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  /** Version SMS facultative (v0.100) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
   smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
@@ -3157,7 +3157,7 @@ export const duerpVersions = pgTable("duerp_versions", {
 ]);
 
 /**
- * Programme de fidélité d'un établissement (v0.97) : une récompense toutes les N visites honorées
+ * Programme de fidélité d'un établissement (v0.98) : une récompense toutes les N visites honorées
  * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
  * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
  */
@@ -3201,7 +3201,7 @@ export const loyaltyEvents = pgTable("loyalty_events", {
 ]);
 
 /**
- * Référencement (v0.100) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * Référencement (v0.101) : fiche publique d'un établissement, source unique des informations à reprendre partout
  * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
  */
 export const seoProfiles = pgTable("seo_profiles", {

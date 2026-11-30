@@ -317,11 +317,17 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Marketing et fidélité (30/11/2026, fil parallèle)
-- [x] v0.97 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
-- [x] v0.98 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
-- [x] v0.99 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
-- [x] v0.100 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
+- [x] v0.98 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
+- [x] v0.99 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
+- [x] v0.100 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
+- [x] v0.101 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [ ] Menus prédéfinis et menus d'événement reliés aux demandes de groupe
+## Prévisions et simulateur (30/11/2026, livré en v0.97)
+- [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
+- [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
+- [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
+- [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
+- [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
