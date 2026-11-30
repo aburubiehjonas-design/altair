@@ -34,7 +34,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   try { d = await leaveDetail(s.ctx, id); } catch (e) { if (e instanceof LeaveError) notFound(); throw e; }
   const { row, leaves, adjustments, today } = d;
   const { cp, rc } = row;
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const canManage = hasPermission(s.ctx, "team.manage");
   const unit = LEAVE_UNITS.find((u) => u.code === cp.unit)!;
   const periods = [...cp.periods].reverse();
   return (

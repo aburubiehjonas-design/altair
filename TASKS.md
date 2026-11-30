@@ -256,6 +256,17 @@
 - [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-156)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
+## Suppression d'une société (v0.122)
+- [x] Service `company-deletion.ts` : propriétaire avec accès complet seulement (`structure.manage`, rôle `owner`, `establishmentIds === null`), société filtrée par `organization_id`, nom retapé exactement, une seule transaction avec verrou sur l'organisation
+- [x] Réutilisation du parcours de `establishment-deletion.ts`, généralisé à un périmètre d'établissements (`previewScope` / `purgeScope`) : la société est la racine, ses participations et tous ses établissements sont effacés ensemble (y compris DUERP, affichages, liens contrôleur, lots DLC et versions de fiches des v0.91 à v0.96)
+- [x] Migration 0090 : réglage `altair.purge_establishment` à plusieurs identifiants ; transferts de stock entre deux établissements effacés ensemble effaçables (`altair_purge_covers`)
+- [x] Refus de la dernière société et de celle qui porte tous les établissements (K-204) ; société sans établissement supprimable
+- [x] Transfert de stock vers un établissement d'une autre société : suppression refusée, rien n'est effacé
+- [x] Audit : `company.delete` (nombres par table) et un `establishment.delete` par établissement (`via: "company.delete"`) ; journal conservé
+- [x] Page `/administration/societes/[id]/supprimer` (ce qui sera effacé, exports par établissement, confirmation) et lien « Supprimer cette société… » sur l'administration, affiché seulement quand la suppression est possible
+- [x] Tests d'intégration `company-deletion.test.ts` (aperçu, droits, nom, transfert bloquant, suppression complète avec Pennylane, participation et tables récentes, dernière société, société vide)
+- [ ] Suppression complète du compte ou de l'organisation
+- [ ] Étape e2e de la suppression d'une société
 ## Qualité continue (v0.99)
 - [x] Suppression définitive d'un plan de salle (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés, audit gardé ; refusée si une réservation a utilisé ses tables (archiver à la place). Demande du porteur du 30/11.
 - [x] K-123 : transfert de stock refusé s'il est daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée (message avec la première date possible, contrôle relu dans la transaction, aide sous le champ date) ; FIN-STOCK-008 complété, reste K-172

@@ -483,7 +483,7 @@ export async function setPhoneSettings(ctx: AccessContext, establishmentId: stri
   assertPermission(ctx, "clock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const v = phoneSettingsSchema.parse(input);
-  if (v.autoApply && !hasPermission(ctx.role, "team.manage")) throw new ClockError("Le report automatique demande le droit de gérer le planning.");
+  if (v.autoApply && !hasPermission(ctx, "team.manage")) throw new ClockError("Le report automatique demande le droit de gérer le planning.");
   const hasZone = v.lat !== null && v.lng !== null;
   const before = await qrSettings(ctx.organizationId, establishmentId, dbx);
   const t = schema.clockQrSettings;
@@ -585,7 +585,7 @@ export async function runClockAutoApply(now: Date = new Date(), dbx: DB = defaul
       .returning({ id: schema.clockQrSettings.establishmentId });
     if (!claimed) continue;
     const actor = r.autoApplyBy ? await loadAccessContext(r.autoApplyBy, r.organizationId, dbx) : null;
-    if (!actor || !hasPermission(actor.role, "clock.manage") || !hasPermission(actor.role, "team.manage") || (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))) {
+    if (!actor || !hasPermission(actor, "clock.manage") || !hasPermission(actor, "team.manage") || (actor.establishmentIds !== null && !actor.establishmentIds.includes(r.establishmentId))) {
       await writeAudit(dbx, { organizationId: r.organizationId, userId: null, action: "clock.auto_apply_skipped", entityType: "establishment", entityId: r.establishmentId, after: { day, reason: "droits de la personne qui a activé le report" } });
       continue;
     }

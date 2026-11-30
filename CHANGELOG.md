@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.122.0] — 30/11/2026 — Suppression d'une société, d'une participation et d'une idée
+### Ajouté
+- **Supprimer une idée** (`/idees/[id]`, et lien dans `/idees/gestion`) : la direction (propriétaire, administrateur, directeur) et l'auteur peuvent supprimer, après confirmation ; votes, commentaires, capture, doublons regroupés et notifications liées partent dans la même transaction ; le sujet d'entraide lié est conservé, détaché. Audit `feedback.delete`. Auparavant aucune suppression n'existait.
+- **Retirer une participation** entre sociétés (Administration, bouton « Retirer » avec confirmation) : propriétaire ou administrateur avec accès à tous les établissements. Audit `holding.delete`.
+- **Administrateur fondateur** : dans l'organisation de test de la plateforme (`is_test`), le super-administrateur peut supprimer établissements, sociétés, participations et idées quel que soit son rôle ; ailleurs, il n'a que les droits de son rôle.
+- Administration : quand la suppression est impossible (dernier établissement, seule société, société qui porte tous les établissements), la page explique pourquoi et quoi faire, au lieu de masquer le lien.
+- **Supprimer une société** (Administration › Société › « Supprimer cette société… ») : réservé au propriétaire ayant accès à tous les établissements. La page liste tout ce qui sera effacé (établissements, participations, données par thème, accès retirés) avec les liens d'export, puis demande de retaper le nom exact.
+- L'effacement se fait en une seule transaction : établissements de la société et toutes leurs données (y compris connexions Pennylane et jetons, DUERP, affichages, liens contrôleur, lots DLC), participations, puis la société. Le journal d'audit est conservé.
+- Refus clair pour la dernière société de l'organisation, ou si un transfert de stock la relie à une autre société.
+### Technique
+- Le parcours de suppression d'un établissement est réutilisé pour un ensemble d'établissements. Migration 0090 (gardes de purge multi-établissements, y compris les versions publiées du DUERP). ADR-133, K-204, K-205.
+### Tests
+- `company-deletion` (intégration, avec des lignes des tables v0.91 à v0.96, participations, super-administrateur en organisation de test et refusé en organisation réelle), `establishment-deletion` (super-administrateur), `feedback-delete` (auteur, direction, doublons, autre organisation).
 ## [0.121.0] — 30/11/2026 — Application salarié : pointage par téléphone, zone GPS, échanges de shift
 ### Ajouté
 - **Pointage depuis le téléphone** (`/moi/pointer`) : le salarié connecté à son espace pointe arrivée, pauses et départ sans passer par la borne, heure du serveur, source « Téléphone ». Activation par établissement dans `/pointeuse/telephone` (clock.manage). La page garde le parcours QR (`?b=…&t=…`).

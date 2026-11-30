@@ -48,7 +48,7 @@ export const comparePeriod = (period: Period, mode: CompareMode): Period => (mod
 
 export async function groupDashboard(ctx: AccessContext, period: Period, mode: CompareMode, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "dashboard.view");
-  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx.role, p);
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const previous = comparePeriod(period, mode);
   // Établissements visibles : filtrés par organisation ET par périmètre de l'utilisateur.
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name, city: r.e.city, companyId: r.e.companyId, companyName: r.companyName }));

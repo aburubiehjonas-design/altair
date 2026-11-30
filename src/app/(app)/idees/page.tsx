@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { feedbackCounts, listFeedback } from "@/lib/services/feedback";
 import { FEEDBACK_KINDS, FEEDBACK_STATUSES, moduleLabel, moduleOptions } from "@/lib/feedback/rules";
-import { Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { IdeasNav } from "./nav";
 import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDay } from "./ui";
 
@@ -34,6 +34,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
           <Link href="/idees/nouvelle" className={buttonClass()}>Proposer une idée</Link>
         </>} />
       <IdeasNav current="/idees" manage={manage} />
+      {one(sp.supprimee) === "1" && <div className="mb-4"><Alert tone="success" title="Idée supprimée, avec ses votes, ses commentaires et sa capture." /></div>}
       <nav aria-label="Statuts" className="mb-4 flex flex-wrap gap-1.5">
         {tabs.map((t) => (
           <Link key={t.code} href={qs({ statut: t.code })} aria-current={status === t.code ? "page" : undefined}
