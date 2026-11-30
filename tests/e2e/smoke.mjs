@@ -1994,7 +1994,7 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/conformite");
-  await g.page.locator("[data-testid=readiness]").first().getByText("Non vérifiable").waitFor();
+  await g.page.locator("[data-testid=readiness]").first().getByText("Non vérifiable", { exact: true }).waitFor();
   await g.page.locator("[data-testid=sos-button]").click();
   await g.page.waitForURL(/\/conformite\/sos/);
   await g.page.locator("[data-testid=sos-inspectors] a", { hasText: "Commission de sécurité" }).click();
