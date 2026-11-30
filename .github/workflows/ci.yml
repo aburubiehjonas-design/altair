@@ -17,9 +17,16 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  # Tests Vitest répartis en 4 morceaux parallèles, chacun avec sa propre base PostgreSQL (ADR-xxx-CI).
+  # Les fichiers de test remettent leur base à zéro : des bases séparées évitent toute interférence.
+  tests:
+    name: tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16-alpine
@@ -42,9 +49,43 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
+
+  # Typage, construction (cache Next.js) et dépendances de production sans faille connue.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ALTAIR_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm test
+      - name: Failles connues des dépendances de production (niveau élevé ou critique)
+        run: pnpm audit --prod --audit-level high
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build
+
+  # Nom conservé : les fils et le déploiement attendent « verify ». Vert seulement si tous les morceaux et contrôles le sont.
+  verify:
+    needs: [tests, checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Résultat
+        run: |
+          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }}"
+          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs) sur l'application construite, base neuve et organisation de démonstration.
   # Job indépendant : il ne conditionne ni les images ni le déploiement (conditions inchangées, voir DECISIONS.md ADR-080).
@@ -81,9 +122,18 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm db:migrate
       - run: pnpm db:seed-demo
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm build
       - name: Démarrer l'application
         run: |

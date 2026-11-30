@@ -10,7 +10,7 @@
 ### Sécurité
 - **Rien n'est publié sans accès Meta vérifié** : sans connexion, une publication due reste « planifiée, en attente d'accès ». Aucune publication pour une organisation de démonstration ou suspendue. Image servie à Meta par une adresse publique non devinable, seulement pour une publication planifiée ou publiée. Droits : `marketing.view`, `marketing.manage`, `connect.manage` (connexion). Programmation, modification, validation, annulation, image, publication et connexion tracées à l'audit.
 ### Technique
-- Migration 0080 (`social_settings`, `social_posts`). `src/lib/social/rules.ts` (heure de Paris, légendes, contenus automatiques, Figures), `src/lib/social/meta.ts` (client Graph API v23.0 prêt à s'activer, transport fictif `ALTAIR_META_TRANSPORT=mock`), `src/lib/services/social.ts` ; génération, publication (3 essais au plus) et relecture des statistiques (toutes les 6 heures pendant 30 jours) dans le planificateur. ADR-113, K-179, K-180.
+- Migration 0080 (`social_settings`, `social_posts`). `src/lib/social/rules.ts` (heure de Paris, légendes, contenus automatiques, Figures), `src/lib/social/meta.ts` (client Graph API v23.0 prêt à s'activer, transport fictif `ALTAIR_META_TRANSPORT=mock`), `src/lib/services/social.ts` ; génération, publication (3 essais au plus) et relecture des statistiques (toutes les 6 heures pendant 30 jours) dans le planificateur. ADR-114, K-179, K-180.
 ### Tests
 - `social-rules.test.ts` (unitaires : heure d'été, créneaux, hashtags, limites Instagram, Figures, client Meta et ses erreurs) et `social.test.ts` (intégration : programmation, image, attente d'accès, publication simulée, statistiques, échecs et essais, génération automatique, validation, droits, isolation, démonstration) ; scénario e2e.
 
