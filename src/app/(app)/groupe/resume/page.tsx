@@ -34,6 +34,10 @@ export default async function GroupSummaryPage() {
         <Card className="mb-6 space-y-4" id="envoi" data-group-schedules>
           <CardTitle hint="Propriétaire, direction et gérants">Envois automatiques</CardTitle>
           {!mail && <Alert tone="warning" title="Boîte d'envoi non configurée">Connectez la boîte Gmail de l&apos;organisation dans Équipe › E-mails : sans elle, aucun résumé ne part.</Alert>}
+          <p className="text-sm text-muted" data-group-sms>
+            Par SMS ou sur le téléphone : chaque membre de l&apos;équipe coché reçoit aussi le chiffre d&apos;affaires et les alertes urgentes en quelques mots, selon ses choix dans{" "}
+            <Link href="/notifications" className="text-accent hover:underline">Notifications</Link> (sujet « Résumé du groupe », numéro de téléphone à renseigner). Les SMS sont simulés tant qu&apos;aucun prestataire n&apos;est choisi : rien n&apos;est envoyé ni facturé.
+          </p>
           {schedules.length === 0 ? <p className="text-sm text-muted">Aucun envoi programmé.</p> : (
             <ul className="divide-y divide-border text-sm">{schedules.map(({ s: x }) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 py-2" data-schedule>

@@ -13,7 +13,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure, OperatingResult, Period } from "@/lib/finance";
-import { FINANCE_KPIS, budgetAttainmentFigure, buildWeeklySummary, lowestReadiness, sumBalances, rankFlags, type CompareMode, type FinanceKpi, type Rank, type SummaryEstablishment } from "@/lib/group/consolidation";
+import { FINANCE_KPIS, budgetAttainmentFigure, buildWeeklySummary, groupSmsText, lowestReadiness, sumBalances, rankFlags, type CompareMode, type FinanceKpi, type Rank, type SummaryEstablishment } from "@/lib/group/consolidation";
 import { lastWeek, monthOf, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { countFigure } from "@/lib/reports/closing";
 import { getOperatingResult } from "./reporting";
@@ -174,8 +174,10 @@ const toSummary = (l: GroupLine, companyName: string): SummaryEstablishment => (
 export async function groupSummary(ctx: AccessContext, organizationName: string, period: Period, today: string, appUrl: string, dbx: DB = defaultDb) {
   const g = await groupDashboard(ctx, period, "precedente", today, dbx);
   const establishments = g.companies.flatMap((c) => c.establishments.map((e) => toSummary(e, c.name)));
+  const total = g.total ? toSummary(g.total, "") : establishments.length === 1 ? establishments[0]! : null;
   return {
     dashboard: g,
+    sms: groupSmsText(organizationName, g.period, total),
     summary: buildWeeklySummary({ organizationName, period: g.period, previous: g.previous, total: g.total ? toSummary(g.total, "") : null, establishments, appUrl }),
   };
 }

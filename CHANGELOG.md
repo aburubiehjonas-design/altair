@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.131.0] — 30/11/2026 — Résumé du groupe par SMS
+### Ajouté
+- **Résumé du groupe par SMS et sur le téléphone** (demande du porteur) : nouveau sujet « Résumé du groupe » du centre de notifications (cloche, push, **SMS activé par défaut**). À chaque envoi programmé du résumé, les membres de l'équipe destinataires reçoivent, selon leurs choix, un SMS court : chiffre d'affaires HT de l'ensemble et son évolution, alertes urgentes, lien vers le tableau de bord (« Donnée manquante » si le CA n'est pas connu). L'e-mail reste réglé par la liste des destinataires.
+- `dispatchNotification` accepte un modèle de SMS préparé par le module (un modèle personnalisé par l'organisation l'emporte).
+### Notes
+- SMS toujours simulés (aucun prestataire choisi) : rien n'est envoyé ni facturé, l'historique l'indique « Simulé ». Les adresses saisies hors équipe ne reçoivent que l'e-mail.
+
 ## [0.130.0] — 30/11/2026 — Centre de notifications
 ### Ajouté
 - **Centre de notifications unique** pour tous les modules (`dispatchNotification`) : cloche, e-mail (file Gmail existante), **push** sur téléphone et ordinateur (application installée ou navigateur, Web Push) et **SMS** par adaptateur de prestataire. Sujets : planning, congés et absences, alertes et automatisations, rapports programmés, réservations en ligne, avis clients, mes idées, idées et entraide, tests.

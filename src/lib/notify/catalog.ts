@@ -41,6 +41,8 @@ export const CATEGORIES: readonly Category[] = [
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans chaque règle (« prévenir par e-mail »)", href: "/automatisations" }, push: on, sms: off } },
   { code: "rapports", label: "Rapports programmés", description: "Rapport de gestion ou de fermeture envoyé.", kinds: ["rapport"],
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" }, push: off, sms: none } },
+  { code: "resume_groupe", label: "Résumé du groupe", description: "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.", kinds: ["resume_groupe"],
+    channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
   { code: "reservations", label: "Réservations en ligne", description: "Nouvelle réservation ou demande de groupe arrivée par le site.", kinds: ["reservation_en_ligne", "groupe_en_ligne"],
     channels: { in_app: on, email: off, push: on, sms: off } },
   { code: "avis", label: "Avis clients", description: "Avis à traiter selon vos règles de réponse, avis transmis.", kinds: ["avis_alerte", "avis_transmis"],

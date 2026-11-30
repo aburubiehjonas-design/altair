@@ -1,5 +1,8 @@
 
 
+## Terminé (v0.131, 30/11/2026, résumé du groupe par SMS)
+- [x] Sujet « Résumé du groupe » du centre de notifications (cloche, push, SMS par défaut) ; SMS court (CA HT, évolution, alertes urgentes, lien) aux membres destinataires de l'envoi programmé ; modèle de SMS fourni par le module.
+
 ## Terminé (v0.130, 30/11/2026, centre de notifications)
 - [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)
 - [x] Préférences par sujet et par canal, appareils push, numéro SMS, notification d'essai (`/notifications/preferences`)
