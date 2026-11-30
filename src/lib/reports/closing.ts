@@ -104,6 +104,23 @@ export function ratingFigure(key: string, label: string, ratings: readonly numbe
   return build(key, label, sum.div(ratings.length).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1), "count", o);
 }
 
+/**
+ * Pourcentage num / den × 100 (1 décimale, décimal exact) ; dénominateur nul = « Donnée manquante » (jamais 0 %).
+ */
+export function percentFigure(key: string, label: string, num: number, den: number, o: FigureOpts): Figure {
+  if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || num < 0 || den < 0) throw new RangeError(`${label} : nombres entiers positifs attendus`);
+  if (den === 0) return build(key, label, null, "percent", o);
+  return build(key, label, new D(num).times(100).div(den).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1), "percent", o);
+}
+
+/** Moyenne d'une liste de durées en jours entiers (1 décimale, décimal exact) ; liste vide = « Donnée manquante ». */
+export function averageDaysFigure(key: string, label: string, days: readonly number[], o: FigureOpts): Figure {
+  if (days.some((d) => !Number.isSafeInteger(d) || d < 0)) throw new RangeError(`${label} : jours entiers positifs attendus`);
+  if (!days.length) return build(key, label, null, "count", o);
+  const sum = days.reduce((a, d) => a.plus(d), new D(0));
+  return build(key, label, sum.div(days.length).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1), "count", o);
+}
+
 /** Montant en euros (chaîne décimale ou Money) ; `null` = « Donnée manquante ». */
 export function eurFigure(key: string, label: string, amount: Money | string | null, o: FigureOpts): Figure {
   return build(key, label, amount === null ? null : (typeof amount === "string" ? Money.of(amount) : amount).round().toFixed(), "EUR", o);

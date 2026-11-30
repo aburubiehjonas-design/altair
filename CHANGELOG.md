@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.90.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
+## [0.91.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
 - **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.
 - **Code couleur** vert / orange / rouge / gris / bleu sur les obligations activées, et nouvel état **« en cours de traitement »** (note obligatoire).
@@ -9,9 +9,21 @@
 ### Sécurité
 - Le dossier respecte la sensibilité des documents et les droits (documents.view, haccp.view, team.view, team.sensitive). Préparation tracée au journal d'audit (liste des pièces) et chaque pièce confidentielle ou restreinte inscrite au journal des téléchargements (`sos_zip`) avant l'envoi.
 ### Technique
-- Migration 0071 (`compliance_items` : état `en_cours` et contrainte de note ; `file_downloads.source` : `sos_zip`). Registre du personnel CSV extrait dans `src/lib/team/register-csv.ts`. ADR-100, K-151 à K-153.
+- Migration 0072 (`compliance_items` : état `en_cours` et contrainte de note ; `file_downloads.source` : `sos_zip`). Registre du personnel CSV extrait dans `src/lib/team/register-csv.ts`. ADR-101, K-155 à K-157.
 ### Tests
 - `compliance-sos.test.ts` (score, couleurs, S.O.S., dossier, droits, sensibilité) et extension de `compliance-rules.test.ts`.
+
+## [0.90.0] — 30/11/2026 — Réputation : règles de réponse et analyse
+### Ajouté
+- **Règles par note** (`/reputation/reponses`) : 5 ★ remercier, 4 ★ remercier et inviter, 3 ★ demander un retour, 2 ★ transmettre à un responsable, 1 ★ alerte immédiate. Réglables par organisation, surchargées par établissement.
+- **Alerte 1 ★** dans l'application (propriétaire, administrateurs, direction ayant accès), e-mail en option via la file d'envoi (jamais en démonstration, sans texte ni auteur de l'avis). **Transmission 2 ★** au responsable désigné, « Je m'en occupe », « Transmettre à… », filtre « Transmis à moi ». Seuls les avis des 7 derniers jours déclenchent alerte et transmission.
+- **Brouillons de réponse par modèle** (jamais d'IA, indiqué à l'écran) : ton, langue (fr/en), signature, modèles personnalisés, mots interdits bloquants (avertissement et refus à l'enregistrement). Rien n'est publié sur Google, Meta ou Tripadvisor.
+- **Analyse** (`/reputation/analyse`) : courbe mensuelle de la note et comparatif entre établissements (moyenne, nombre, taux et délai de réponse) en Figures, « Donnée manquante » sans avis.
+- Déclencheur d'automatisation « Nouvel avis 1 ou 2 étoiles ».
+### Technique
+- Migration 0071. ADR-100, K-151 à K-154.
+### Tests
+- `reputation-rules` (unitaires et intégration), `automation-rules`.
 
 ## [0.89.0] — 30/11/2026 — Rapport journalier de fermeture
 ### Ajouté

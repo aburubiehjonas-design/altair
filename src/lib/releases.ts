@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.90.0",
+    version: "0.91.0",
     date: "2026-11-30",
     title: "Score de préparation et mode S.O.S. contrôle",
     highlights: [
       { text: "Un bouton « Un contrôleur est dans mon établissement » ouvre le mode S.O.S. : choisissez l'organisme (URSSAF, inspection du travail, DDPP, commission de sécurité…) et téléchargez en un clic un dossier ZIP avec sommaire, limité aux pièces qui le concernent.", href: "/conformite/sos" },
       { text: "Score de préparation administrative sur 100 avec code couleur (vert, orange, rouge, gris, bleu). Il n'est calculé que sur les obligations validées par un professionnel : aujourd'hui il affiche donc « non vérifiable ». Ce n'est pas une certification.", href: "/conformite" },
       { text: "Une obligation peut être marquée « en cours de traitement » en décrivant la démarche engagée." },
+    ],
+  },
+  {
+    version: "0.90.0",
+    date: "2026-11-30",
+    title: "Réputation : règles de réponse et analyse",
+    highlights: [
+      { text: "Un avis 1 étoile vous alerte tout de suite, un avis 2 étoiles est transmis au responsable de l'établissement.", href: "/reputation" },
+      { text: "Choisissez le ton, la langue, la signature et les mots interdits de vos réponses : ALTAIR prépare un brouillon par note, que vous copiez vous-même. Rien n'est publié automatiquement.", href: "/reputation/reponses" },
+      { text: "Suivez la courbe mensuelle de votre note et comparez vos établissements : moyenne, taux et délai de réponse.", href: "/reputation/analyse" },
     ],
   },
   {

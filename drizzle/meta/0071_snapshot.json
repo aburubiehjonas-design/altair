@@ -1,5 +1,5 @@
 {
-  "id": "381cdeba-422b-45e4-b556-325a3ef54208",
+  "id": "daa9a56f-33c5-429b-953d-283d5f41e0b6",
   "prevId": "1b9b111e-601c-4dae-9ff6-05761b769de5",
   "version": "7",
   "dialect": "postgresql",
@@ -4851,11 +4851,7 @@
       "checkConstraints": {
         "compliance_items_status_ck": {
           "name": "compliance_items_status_ck",
-          "value": "\"compliance_items\".\"status\" IN ('verifie', 'non_applicable_declare', 'en_cours')"
-        },
-        "compliance_items_in_progress_ck": {
-          "name": "compliance_items_in_progress_ck",
-          "value": "\"compliance_items\".\"status\" <> 'en_cours' OR \"compliance_items\".\"note\" IS NOT NULL"
+          "value": "\"compliance_items\".\"status\" IN ('verifie', 'non_applicable_declare')"
         },
         "compliance_items_proof_ck": {
           "name": "compliance_items_proof_ck",
@@ -8690,7 +8686,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -16486,6 +16482,183 @@
       },
       "isRLSEnabled": false
     },
+    "public.reputation_policies": {
+      "name": "reputation_policies",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "levels": {
+          "name": "levels",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "tone": {
+          "name": "tone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "forbidden_words": {
+          "name": "forbidden_words",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_alerts": {
+          "name": "email_alerts",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "escalate_to": {
+          "name": "escalate_to",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reputation_policies_org_uq": {
+          "name": "reputation_policies_org_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"reputation_policies\".\"establishment_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reputation_policies_est_uq": {
+          "name": "reputation_policies_est_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"reputation_policies\".\"establishment_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "reputation_policies_organization_id_organizations_id_fk": {
+          "name": "reputation_policies_organization_id_organizations_id_fk",
+          "tableFrom": "reputation_policies",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reputation_policies_establishment_id_establishments_id_fk": {
+          "name": "reputation_policies_establishment_id_establishments_id_fk",
+          "tableFrom": "reputation_policies",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "reputation_policies_escalate_to_users_id_fk": {
+          "name": "reputation_policies_escalate_to_users_id_fk",
+          "tableFrom": "reputation_policies",
+          "tableTo": "users",
+          "columnsFrom": [
+            "escalate_to"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "reputation_policies_updated_by_users_id_fk": {
+          "name": "reputation_policies_updated_by_users_id_fk",
+          "tableFrom": "reputation_policies",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "reputation_policies_tone_ck": {
+          "name": "reputation_policies_tone_ck",
+          "value": "\"reputation_policies\".\"tone\" IS NULL OR \"reputation_policies\".\"tone\" IN ('formel', 'chaleureux', 'sobre')"
+        },
+        "reputation_policies_lang_ck": {
+          "name": "reputation_policies_lang_ck",
+          "value": "\"reputation_policies\".\"language\" IS NULL OR \"reputation_policies\".\"language\" IN ('fr', 'en')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.reputation_settings": {
       "name": "reputation_settings",
       "schema": "",
@@ -17617,6 +17790,36 @@
           "primaryKey": false,
           "notNull": false
         },
+        "assigned_to": {
+          "name": "assigned_to",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "assigned_at": {
+          "name": "assigned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "assigned_by": {
+          "name": "assigned_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rule_action": {
+          "name": "rule_action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alerted_at": {
+          "name": "alerted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -17673,6 +17876,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "reviews_assigned_idx": {
+          "name": "reviews_assigned_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "assigned_to",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"reviews\".\"assigned_to\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -17715,6 +17940,32 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "reviews_assigned_to_users_id_fk": {
+          "name": "reviews_assigned_to_users_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "users",
+          "columnsFrom": [
+            "assigned_to"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "reviews_assigned_by_users_id_fk": {
+          "name": "reviews_assigned_by_users_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "users",
+          "columnsFrom": [
+            "assigned_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "reviews_created_by_users_id_fk": {
           "name": "reviews_created_by_users_id_fk",
           "tableFrom": "reviews",
@@ -17740,6 +17991,10 @@
         "reviews_source_ck": {
           "name": "reviews_source_ck",
           "value": "\"reviews\".\"source\" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'direct', 'autre')"
+        },
+        "reviews_rule_action_ck": {
+          "name": "reviews_rule_action_ck",
+          "value": "\"reviews\".\"rule_action\" IS NULL OR \"reviews\".\"rule_action\" IN ('remercier', 'remercier_inviter', 'demander_retour', 'transmettre', 'alerte')"
         }
       },
       "isRLSEnabled": false

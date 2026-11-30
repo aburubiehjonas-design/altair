@@ -23,7 +23,7 @@ import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rul
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
 import { lateFeedbackCount } from "./feedback";
-import { lateNegativeReviews } from "./reputation";
+import { immediateReviewAlerts, lateNegativeReviews } from "./reputation";
 import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { RESPONSE_DAYS } from "@/lib/feedback/rules";
 import { belowSmicEmployees } from "./team";
@@ -85,11 +85,16 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         detail: `Date de préavis saisie dans le document ; vérifiez les clauses du contrat · ${docCategoryLabel(d.category)} · ${d.establishment}`, href: `/documents/${d.id}`, date: d.noticeOn });
     }
   }
-  // Réputation : avis négatifs (1-2 étoiles) sans réponse depuis plus de 2 jours.
+  // Réputation : avis négatifs (1-2 étoiles) sans réponse depuis plus de 2 jours ; avant ce délai, les avis à « alerte
+  // immédiate » (règles de réponse, v0.90) sont signalés dès le jour même. Un même avis n'apparaît qu'une fois.
   if (can("reviews.view")) {
+    for (const r of await immediateReviewAlerts(ctx, establishmentIds, today, dbx)) {
+      out.push({ kind: "avis", severity: "danger", title: `Avis ${r.rating} ★ sans réponse${r.author ? ` (${r.author})` : ""}`,
+        detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")} · alerte immédiate`, href: `/reputation/${r.id}`, date: r.reviewedOn });
+    }
     for (const r of await lateNegativeReviews(ctx, establishmentIds, today, dbx)) {
       out.push({ kind: "avis", severity: r.rating === 1 ? "danger" : "warning", title: `Avis ${r.rating} ★ sans réponse${r.author ? ` (${r.author})` : ""}`,
-        detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")}`, href: `/reputation/${r.id}`, date: r.reviewedOn });
+        detail: `${reviewSourceLabel(r.source)} · reçu le ${r.reviewedOn.split("-").reverse().join("/")}${r.assigneeName ? ` · transmis à ${r.assigneeName}` : ""}`, href: `/reputation/${r.id}`, date: r.reviewedOn });
     }
   }
   // Hausses de prix (FIN-PURCH-004) : par établissement, au seuil et sur la fenêtre réglés (défaut du cahier des charges :

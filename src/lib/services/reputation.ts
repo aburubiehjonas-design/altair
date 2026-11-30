@@ -4,12 +4,20 @@
  * Droits : `reviews.view` (lecture), `reviews.manage` (saisie, import, réponse, réglages).
  * ALTAIR ne lit ni ne publie rien sur Google : l'API Business Profile doit d'abord être accordée par Google.
  */
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { REVIEW_SOURCES, isTheme, parseReviewsCsv, replyDraft, reviewFingerprint, reviewStats, themeStats, themesOf, type ReviewSource } from "@/lib/reputation/rules";
+import { assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
+import {
+  IMMEDIATE_WINDOW_DAYS, REPLY_DELAY_DAYS, REVIEW_SOURCES, buildReplyDraft, establishmentReviewStats, findForbiddenWords, isReplyAction, isTheme, levelOf, monthlyRatings,
+  parseReviewsCsv, reputationPeriod, reviewFingerprint, reviewStats, sourceLabel, themeStats, themesOf, type EffectivePolicy, type Level, type ReplyAction, type ReputationPeriodCode, type ReviewSource,
+} from "@/lib/reputation/rules";
+import { averageDaysFigure, countFigure, isIsoDay, percentFigure, ratingFigure, type FigureOpts } from "@/lib/reports/closing";
 import { writeAudit } from "./audit";
+import { notify } from "./feedback";
+import { activeMailConfig, enqueueMail } from "./mail";
+import { isValidAssignee, reputationPolicyFor, reviewAssignees, reviewRecipients } from "./reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 
 export class ReviewError extends Error {}
@@ -47,8 +55,107 @@ export async function addReview(ctx: AccessContext, input: ReviewInput, today: s
     const [r] = await tx.insert(V).values({ organizationId: ctx.organizationId, ...v, fingerprint, createdBy: ctx.userId }).onConflictDoNothing().returning();
     if (!r) throw new ReviewError("Cet avis est déjà enregistré.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.create", entityType: "review", entityId: r.id, after: { source: r.source, rating: r.rating, reviewedOn: r.reviewedOn } });
-    return r;
+    const applied = await applyReviewRules(tx, ctx, v.establishmentId, [r], today, "single");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.rule", entityType: "review", entityId: r.id,
+      after: { action: applied.actions.get(r.id) ?? null, notified: applied.notified, emailed: applied.emailed, assignedTo: applied.assignedTo } });
+    const [fresh] = await tx.select().from(V).where(eq(V.id, r.id));
+    return fresh ?? r;
   });
+}
+
+/* ───────── Règles de réponse appliquées à l'enregistrement (v0.90, ADR-100) ───────── */
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Inserted = { id: string; rating: number; reviewedOn: string; source: string };
+const ALERT_ROLES: Role[] = ["owner", "admin", "director"];
+const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/**
+ * Applique la règle de la note à des avis tout juste insérés (dans la transaction de saisie ou d'import) : action recopiée dans
+ * `rule_action` ; pour un avis récent (moins de 7 jours), alerte immédiate (cloche aux propriétaires et à la direction, e-mail
+ * si demandé, boîte active et organisation réelle) ou transmission (responsable désigné, sinon les gérants de l'établissement).
+ * La personne qui saisit n'est pas prévenue elle-même (K-151). Rien n'est publié ni envoyé au client.
+ */
+async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: string, rows: Inserted[], today: string, mode: "single" | "import") {
+  const out = { actions: new Map<string, ReplyAction>(), notified: 0, emailed: 0, alerted: 0, assigned: 0, assignedTo: null as string | null };
+  if (!rows.length) return out;
+  const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+  const byAction = new Map<ReplyAction, string[]>();
+  for (const r of rows) {
+    const a = policy.levels[Number(levelOf(r.rating)) as Level].action;
+    out.actions.set(r.id, a);
+    byAction.set(a, [...(byAction.get(a) ?? []), r.id]);
+  }
+  for (const [a, ids] of byAction) await tx.update(V).set({ ruleAction: a }).where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, ids)));
+  const since = minusDays(today, IMMEDIATE_WINDOW_DAYS);
+  const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
+  const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
+  const toPass = recent.filter((r) => out.actions.get(r.id) === "transmettre");
+  if (!toAlert.length && !toPass.length) return out;
+  const [est] = await tx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, establishmentId));
+  const estName = est?.name ?? "établissement";
+  const label = (xs: Inserted[]) => (new Set(xs.map((x) => x.rating)).size === 1 ? `${xs[0]!.rating} ★` : "négatifs");
+  const listHref = `/reputation?${new URLSearchParams({ e: establishmentId, f: "a_repondre" })}`;
+
+  if (toAlert.length) {
+    // Idempotent : une alerte n'est posée qu'une fois par avis.
+    const marked = await tx.update(V).set({ alertedAt: new Date() }).where(and(inArray(V.id, toAlert.map((r) => r.id)), isNull(V.alertedAt))).returning({ id: V.id });
+    const alerted = toAlert.filter((r) => marked.some((m) => m.id === r.id));
+    out.alerted = alerted.length;
+    if (alerted.length) {
+      const people = (await reviewRecipients(tx, ctx.organizationId, establishmentId, ALERT_ROLES)).filter((p) => p.id !== ctx.userId);
+      const one = alerted.length === 1 && mode === "single" ? alerted[0]! : null;
+      const title = one ? `Avis ${one.rating} ★ reçu : ${estName}` : `${alerted.length} avis ${label(alerted)} importés : ${estName}`;
+      await notify(tx, ctx.organizationId, people.map((p) => p.id), {
+        kind: "avis_alerte", title,
+        body: one ? `${sourceLabel(one.source)} · ${ddmm(one.reviewedOn)} · alerte immédiate (règle ${one.rating} ★)` : "Alerte immédiate (règles de réponse) : avis récents à traiter.",
+        href: one ? `/reputation/${one.id}` : listHref,
+      });
+      out.notified += people.length;
+      const [org] = await tx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+      // E-mail : seulement si demandé, organisation réelle et boîte d'envoi active (sinon : cloche seulement).
+      const cfg = policy.emailAlerts && org && !org.isDemo ? await activeMailConfig(ctx.organizationId, tx) : null;
+      if (cfg) {
+        for (const p of people) {
+          // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.
+          const what = one ? `Un avis ${one.rating} ★ (${sourceLabel(one.source)}, ${one.reviewedOn.split("-").reverse().join("/")}) vient d'être enregistré pour ${estName}.`
+            : `${alerted.length} avis ${label(alerted)} récents viennent d'être importés pour ${estName}.`;
+          const sent = await enqueueMail(tx, ctx.organizationId, {
+            kind: "avis_alerte", to: p.email, subject: title,
+            text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\nALTAIR ne publie rien : la réponse se prépare dans ALTAIR puis se copie sur la plateforme.\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/reputation/reponses\n\n${cfg.senderName}`,
+          }, cfg);
+          if (sent) out.emailed++;
+        }
+      }
+    }
+  }
+
+  if (toPass.length) {
+    const target = policy.escalateTo && (await isValidAssignee(tx, ctx.organizationId, establishmentId, policy.escalateTo)) ? policy.escalateTo : null;
+    let people: string[];
+    if (target) {
+      const set = await tx.update(V).set({ assignedTo: target, assignedAt: new Date(), assignedBy: null })
+        .where(and(inArray(V.id, toPass.map((r) => r.id)), isNull(V.assignedTo))).returning({ id: V.id });
+      out.assigned = set.length;
+      out.assignedTo = set.length ? target : null;
+      people = [target];
+    } else {
+      let managers = await reviewRecipients(tx, ctx.organizationId, establishmentId, ["manager"]);
+      if (!managers.length) managers = await reviewRecipients(tx, ctx.organizationId, establishmentId, ["owner", "director"]);
+      people = managers.map((m) => m.id);
+    }
+    people = people.filter((u) => u !== ctx.userId);
+    const one = toPass.length === 1 && mode === "single" ? toPass[0]! : null;
+    await notify(tx, ctx.organizationId, people, {
+      kind: "avis_transmis",
+      title: one ? `Avis ${one.rating} ★ ${target ? "transmis" : "à prendre en charge"} : ${estName}` : `${toPass.length} avis ${label(toPass)} ${target ? "transmis" : "à prendre en charge"} : ${estName}`,
+      body: one ? `${sourceLabel(one.source)} · ${ddmm(one.reviewedOn)} · ${target ? "transmis à vous" : "à prendre en charge"} (règle ${one.rating} ★)` : "Transmission (règles de réponse) : avis récents à traiter.",
+      href: one ? `/reputation/${one.id}` : listHref,
+    });
+    out.notified += people.length;
+  }
+  return out;
 }
 
 /** Import d'un fichier : les lignes valides sont ajoutées, les doublons ignorés, les erreurs rendues ligne par ligne. */
@@ -63,8 +170,10 @@ export async function importReviews(ctx: AccessContext, establishmentId: string,
     const inserted = await tx.insert(V).values(parsed.rows.map((r) => ({
       organizationId: ctx.organizationId, establishmentId, source: r.source, reviewedOn: r.reviewedOn, rating: r.rating, author: r.author, text: r.text,
       fingerprint: reviewFingerprint(r), createdBy: ctx.userId,
-    }))).onConflictDoNothing().returning({ id: V.id });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.import", entityType: "establishment", entityId: establishmentId, after: { added: inserted.length, lines: parsed.rows.length, errors: parsed.errors.length } });
+    }))).onConflictDoNothing().returning({ id: V.id, rating: V.rating, reviewedOn: V.reviewedOn, source: V.source });
+    const applied = await applyReviewRules(tx, ctx, establishmentId, inserted, today, "import");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.import", entityType: "establishment", entityId: establishmentId,
+      after: { added: inserted.length, lines: parsed.rows.length, errors: parsed.errors.length, alerted: applied.alerted, assigned: applied.assigned, notified: applied.notified, emailed: applied.emailed } });
     return { added: inserted.length, duplicates: parsed.rows.length - inserted.length, errors: parsed.errors };
   });
 }
@@ -75,6 +184,11 @@ export async function saveReply(ctx: AccessContext, id: string, replyText: strin
   const before = await load(ctx, id, dbx);
   const text = replyText.trim().slice(0, 5000);
   if (text && text.length < 5) throw new ReviewError("Réponse trop courte.");
+  if (text) {
+    const words = (await reputationPolicyFor(ctx, [before.establishmentId], dbx)).get(before.establishmentId)!.forbiddenWords;
+    const bad = findForbiddenWords(text, words);
+    if (bad.length) throw new ReviewError(`La réponse contient un mot interdit : « ${bad[0]} ». Modifiez-la avant de l'enregistrer.`);
+  }
   await dbx.transaction(async (tx) => {
     await tx.update(V).set({ replyText: text || null, repliedAt: text ? (before.repliedAt ?? now) : null, repliedBy: text ? ctx.userId : null }).where(eq(V.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: text ? "review.reply" : "review.reply_removed", entityType: "review", entityId: id, before: { replied: !!before.repliedAt }, after: { replied: !!text } });
@@ -99,7 +213,7 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
   });
 }
 
-export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous"] as const;
+export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous", "transmis"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
 export async function listReviews(ctx: AccessContext, opts: { selection: string | "all"; filter?: ReviewFilter; source?: string; theme?: string }, today: string, dbx: DB = defaultDb) {
@@ -112,7 +226,7 @@ export async function listReviews(ctx: AccessContext, opts: { selection: string 
   const f = opts.filter ?? "tous";
   const theme = opts.theme && isTheme(opts.theme) ? opts.theme : null;
   const rows = all.map(({ r, est }) => ({ ...r, establishmentName: est, themes: themesOf(r.text) }))
-    .filter((r) => (f === "a_repondre" ? !r.repliedAt : f === "negatifs" ? r.rating <= 2 : true) && (!opts.source || r.source === opts.source) && (!theme || r.themes.includes(theme)))
+    .filter((r) => (f === "a_repondre" ? !r.repliedAt : f === "negatifs" ? r.rating <= 2 : f === "transmis" ? r.assignedTo === ctx.userId && !r.repliedAt : true) && (!opts.source || r.source === opts.source) && (!theme || r.themes.includes(theme)))
     .slice(0, 300);
   const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
   return { rows, stats, themes: themeStats(all.map(({ r }) => r).filter((r) => r.reviewedOn > yearAgo)) };
@@ -124,7 +238,39 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, r.establishmentId));
   const settings = await getSettings(ctx, r.establishmentId, dbx);
   const name = est?.name ?? "notre établissement";
-  return { review: r, establishmentName: name, draft: replyDraft(r, name, settings.signature || `L'équipe de ${name}`) };
+  const policy = (await reputationPolicyFor(ctx, [r.establishmentId], dbx)).get(r.establishmentId)!;
+  const level = policy.levels[Number(levelOf(r.rating)) as Level];
+  const built = buildReplyDraft(r, { establishment: name, signature: settings.signature || `L'équipe de ${name}`, action: level.action, template: level.template, tone: policy.tone, language: policy.language, forbiddenWords: policy.forbiddenWords });
+  const [assignee] = r.assignedTo ? await dbx.select({ id: schema.users.id, name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, r.assignedTo)) : [];
+  return {
+    review: r, establishmentName: name,
+    draft: built.text, draftBlocked: built.blocked, draftMethod: built.method,
+    /** Règle enregistrée avec l'avis (sinon celle d'aujourd'hui) et action qui a servi au brouillon. */
+    ruleAction: isReplyAction(r.ruleAction) ? r.ruleAction : null, action: level.action, tone: policy.tone, language: policy.language, forbiddenWords: policy.forbiddenWords,
+    assignee: assignee ?? null,
+    /** Assistant IA non branché sur les réponses (clé absente, K-152) : brouillons par modèle seulement. */
+    aiActive: false as const,
+  };
+}
+
+/** Transmettre un avis à un responsable (ou le reprendre soi-même : « Je m'en occupe ») ; null = retirer la transmission. */
+export async function assignReview(ctx: AccessContext, id: string, userId: string | null, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.manage");
+  const before = await load(ctx, id, dbx);
+  if (userId !== null) {
+    if (!isUuid(userId)) throw new ReviewError("Responsable invalide.");
+    const ok = (await reviewAssignees(ctx, before.establishmentId, dbx)).some((a) => a.id === userId);
+    if (!ok) throw new ReviewError("Responsable invalide : il doit pouvoir gérer les avis et accéder à cet établissement.");
+  }
+  await dbx.transaction(async (tx) => {
+    await tx.update(V).set(userId ? { assignedTo: userId, assignedAt: now, assignedBy: ctx.userId } : { assignedTo: null, assignedAt: null, assignedBy: null })
+      .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)));
+    if (userId && userId !== ctx.userId) {
+      const [est] = await tx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, before.establishmentId));
+      await notify(tx, ctx.organizationId, [userId], { kind: "avis_transmis", title: `Avis ${before.rating} ★ transmis : ${est?.name ?? "établissement"}`, body: `${sourceLabel(before.source)} · ${ddmm(before.reviewedOn)} · à prendre en charge`, href: `/reputation/${id}` });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.assign", entityType: "review", entityId: id, before: { assignedTo: before.assignedTo }, after: { assignedTo: userId } });
+  });
 }
 
 export async function getSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -145,11 +291,107 @@ export async function saveSettings(ctx: AccessContext, establishmentId: string, 
   });
 }
 
-/** Avis négatifs (1-2 étoiles) sans réponse depuis plus de 2 jours, pour les alertes. */
+/** Avis négatifs (1-2 étoiles) sans réponse depuis plus de 2 jours, pour les alertes (avec le responsable s'il a été transmis). */
 export async function lateNegativeReviews(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
   if (!establishmentIds.length) return [];
   const limit = new Date(Date.parse(`${today}T12:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
-  return dbx.select({ id: V.id, establishmentId: V.establishmentId, rating: V.rating, source: V.source, author: V.author, reviewedOn: V.reviewedOn }).from(V)
+  const U = alias(schema.users, "assignee");
+  return dbx.select({ id: V.id, establishmentId: V.establishmentId, rating: V.rating, source: V.source, author: V.author, reviewedOn: V.reviewedOn, assigneeName: U.displayName }).from(V)
+    .leftJoin(U, eq(U.id, V.assignedTo))
     .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, establishmentIds), isNull(V.repliedAt), sql`${V.rating} <= 2`, sql`${V.reviewedOn} <= ${limit}`))
     .orderBy(V.reviewedOn);
 }
+
+/**
+ * Avis à alerte immédiate (règle « alerte ») sans réponse et pas encore « en retard » (moins de 2 jours) : signalés dès le jour
+ * même ; ensuite, lateNegativeReviews prend le relais (aucun doublon).
+ */
+export async function immediateReviewAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb) {
+  if (!establishmentIds.length) return [];
+  return dbx.select({ id: V.id, establishmentId: V.establishmentId, rating: V.rating, source: V.source, author: V.author, reviewedOn: V.reviewedOn }).from(V)
+    .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, establishmentIds), isNull(V.repliedAt), eq(V.ruleAction, "alerte"),
+      gt(V.reviewedOn, minusDays(today, REPLY_DELAY_DAYS)), lte(V.reviewedOn, today)))
+    .orderBy(desc(V.reviewedOn));
+}
+
+/* ───────── Analyse : comparatif entre établissements et courbe mensuelle (Figures) ───────── */
+
+const SOURCES = ["Avis saisis ou importés (module Réputation)"];
+const MANUAL_WARNING = "Google et Meta ne sont pas connectés : avis saisis ou importés à la main (K-085).";
+const DELAY_WARNING = "Date d'enregistrement de la réponse dans ALTAIR, pas la date de publication sur la plateforme (K-153).";
+
+async function orgIsDemo(organizationId: string, dbx: DB) {
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  return !!o?.isDemo;
+}
+
+/** Période du comparatif : préréglage (90 jours, 12 mois, année) ou dates ISO, `from ≤ to`, 3 ans au plus. */
+export function comparisonPeriod(opts: { preset?: string | null; from?: string | null; to?: string | null }, today: string) {
+  if (opts.from || opts.to) {
+    const from = opts.from ?? "", to = opts.to ?? "";
+    if (!isIsoDay(from) || !isIsoDay(to)) throw new ReviewError("Période invalide (dates AAAA-MM-JJ).");
+    if (from > to) throw new ReviewError("Période invalide : la date de début est après la date de fin.");
+    if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 1096 * 86_400_000) throw new ReviewError("Période trop longue (3 ans au plus).");
+    return { from, to, code: null as ReputationPeriodCode | null };
+  }
+  const code = (["90j", "12m", "annee"] as const).find((c) => c === opts.preset) ?? "12m";
+  return { ...reputationPeriod(code, today), code };
+}
+
+/**
+ * Comparatif entre établissements (et ligne « Ensemble ») sur une période : note moyenne, nombre d'avis, taux de réponse,
+ * délai moyen de réponse. Chaque valeur est une Figure ; un établissement sans avis donne « Donnée manquante », jamais 0.
+ */
+export async function reputationComparison(ctx: AccessContext, opts: { selection: string | "all"; preset?: string | null; from?: string | null; to?: string | null }, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  const period = comparisonPeriod(opts, today);
+  const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
+  if (!ests.length) return { period, rows: [], total: null };
+  const names = await dbx.select({ id: schema.establishments.id, name: schema.establishments.name }).from(schema.establishments)
+    .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, ests))).orderBy(schema.establishments.name);
+  const all = await dbx.select({ establishmentId: V.establishmentId, rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt }).from(V)
+    .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests), gte(V.reviewedOn, period.from), lte(V.reviewedOn, period.to)));
+  const o: FigureOpts = {
+    period: { from: period.from, to: period.to }, sources: SOURCES, warnings: [MANUAL_WARNING], reliability: "medium",
+    isDemo: await orgIsDemo(ctx.organizationId, dbx), missingReason: "Aucun avis sur la période.", formula: "",
+  };
+  const line = (establishmentId: string | null, name: string, rows: typeof all) => {
+    const st = establishmentReviewStats(rows, period);
+    return {
+      establishmentId, name,
+      average: ratingFigure("reviews.cmp.average", "Note moyenne (sur 5)", st.ratings, { ...o, formula: "somme des notes ÷ nombre d'avis de la période (1 décimale)" }),
+      count: countFigure("reviews.cmp.count", "Avis", st.count || null, { ...o, formula: "nombre d'avis datés dans la période" }),
+      responseRate: percentFigure("reviews.cmp.response_rate", "Taux de réponse", st.replied, st.count, { ...o, formula: "avis avec réponse enregistrée ÷ avis de la période × 100" }),
+      responseDelay: averageDaysFigure("reviews.cmp.response_days", "Délai moyen de réponse (jours)", st.delays, {
+        ...o, reliability: "low", formula: "moyenne (date d'enregistrement de la réponse, heure de Paris − date de l'avis), en jours entiers",
+        warnings: [DELAY_WARNING, MANUAL_WARNING], missingReason: st.count ? "Aucune réponse enregistrée sur la période." : "Aucun avis sur la période.",
+      }),
+    };
+  };
+  return { period, rows: names.map((e) => line(e.id, e.name, all.filter((r) => r.establishmentId === e.id))), total: names.length > 1 ? line(null, "Ensemble", all) : null };
+}
+
+/** Note moyenne mois par mois (12 mois par défaut) : chaque point est une Figure ; un mois sans avis = « Donnée manquante ». */
+export async function reputationMonthly(ctx: AccessContext, opts: { selection: string | "all" }, today: string, months = 12, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  const n = Math.min(36, Math.max(1, Math.trunc(months)));
+  const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
+  const points = monthlyRatings([], today, n);
+  const from = `${points[0]!.month}-01`;
+  const rows = ests.length ? await dbx.select({ rating: V.rating, reviewedOn: V.reviewedOn }).from(V)
+    .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests), gte(V.reviewedOn, from), lte(V.reviewedOn, today))) : [];
+  const isDemo = await orgIsDemo(ctx.organizationId, dbx);
+  return monthlyRatings(rows, today, n).map((p) => {
+    const [y, m] = p.month.split("-").map(Number) as [number, number];
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    return {
+      month: p.month, count: p.count,
+      figure: ratingFigure("reviews.monthly.average", "Note moyenne du mois (sur 5)", p.ratings, {
+        period: { from: `${p.month}-01`, to: last < today ? last : today }, sources: SOURCES, warnings: [MANUAL_WARNING], reliability: "medium", isDemo,
+        formula: "somme des notes ÷ nombre d'avis du mois (1 décimale)", missingReason: "Aucun avis ce mois-ci.",
+      }),
+    };
+  });
+}
+
+export type { EffectivePolicy };
