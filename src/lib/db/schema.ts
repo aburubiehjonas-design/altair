@@ -3034,3 +3034,70 @@ export const complianceItems = pgTable("compliance_items", {
   check("compliance_items_in_progress_ck", sql`${t.status} <> 'en_cours' OR ${t.note} IS NOT NULL`),
   check("compliance_items_proof_ck", sql`(${t.status} <> 'verifie' OR ${t.documentId} IS NOT NULL) AND (${t.status} <> 'non_applicable_declare' OR ${t.reason} IS NOT NULL)`),
 ]);
+
+/**
+ * DUERP (v0.93, ADR-103) : unités de travail d'un établissement. Modèle « à valider par un professionnel » (src/lib/compliance/duerp.ts).
+ * Brouillon modifiable ; seules les versions publiées (duerp_versions) sont figées.
+ */
+export const duerpUnits = pgTable("duerp_units", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  /** Nombre de personnes exposées, saisi (jamais déduit). */
+  headcount: integer("headcount"),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("duerp_units_est_idx").on(t.organizationId, t.establishmentId),
+  uniqueIndex("duerp_units_name_uq").on(t.establishmentId, sql`lower(${t.name})`).where(sql`${t.archivedAt} IS NULL`),
+  check("duerp_units_headcount_ck", sql`${t.headcount} IS NULL OR ${t.headcount} >= 0`),
+]);
+
+/** Risque d'une unité : danger, situation, mesures existantes, cotation saisie (1 à 4), action de prévention. */
+export const duerpRisks = pgTable("duerp_risks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  unitId: uuid("unit_id").notNull().references(() => duerpUnits.id, { onDelete: "cascade" }),
+  hazard: text("hazard").notNull(),
+  situation: text("situation").notNull(),
+  existingMeasures: text("existing_measures"),
+  gravity: integer("gravity"),
+  probability: integer("probability"),
+  plannedAction: text("planned_action"),
+  actionOwner: text("action_owner"),
+  actionDue: date("action_due", { mode: "string" }),
+  actionStatus: text("action_status"),
+  /** Proposé par le modèle ALTAIR (à revoir) ou saisi par l'établissement. */
+  fromTemplate: boolean("from_template").notNull().default(false),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("duerp_risks_unit_idx").on(t.unitId),
+  index("duerp_risks_est_idx").on(t.organizationId, t.establishmentId),
+  check("duerp_risks_scale_ck", sql`(${t.gravity} IS NULL OR ${t.gravity} BETWEEN 1 AND 4) AND (${t.probability} IS NULL OR ${t.probability} BETWEEN 1 AND 4)`),
+  check("duerp_risks_action_ck", sql`${t.actionStatus} IS NULL OR (${t.actionStatus} IN ('a_faire', 'en_cours', 'faite') AND ${t.plannedAction} IS NOT NULL)`),
+]);
+
+/** Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid_mutation), numérotée par établissement. */
+export const duerpVersions = pgTable("duerp_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  versionNo: integer("version_no").notNull(),
+  /** Motif de la mise à jour, saisi. */
+  note: text("note").notNull(),
+  snapshot: jsonb("snapshot").notNull(),
+  /** Sans clé étrangère : la ligne est figée (une mise à null à la suppression du compte serait refusée). */
+  publishedBy: uuid("published_by"),
+  publishedByName: text("published_by_name").notNull(),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
+  index("duerp_versions_org_idx").on(t.organizationId),
+]);

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.93.0",
+    date: "2026-11-30",
+    title: "Document unique (DUERP)",
+    highlights: [
+      { text: "Rédigez votre document unique d'évaluation des risques par unité de travail (cuisine, plonge, salle, bar, réserve…) en partant d'un modèle restaurant à revoir ligne par ligne.", href: "/conformite/duerp" },
+      { text: "Notez la gravité et la probabilité de chaque risque : ALTAIR calcule la priorité et suit les actions de prévention (responsable, échéance, état)." },
+      { text: "Publiez une version datée et figée, téléchargeable en PDF. L'historique reste intact et la dernière version part dans le dossier S.O.S. de l'inspection du travail. Modèle à valider par un professionnel." },
+    ],
+  },
+  {
     version: "0.92.0",
     date: "2026-11-30",
     title: "Score de préparation et mode S.O.S. contrôle",

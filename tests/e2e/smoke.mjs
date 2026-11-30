@@ -2014,6 +2014,33 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   await g.ctx.close();
 });
 
+await step("DUERP : modèle restaurant, cotation, version publiée en PDF", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/duerp");
+  await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
+  await g.page.click("button:has-text('Charger le modèle restaurant')");
+  await g.page.getByText(/Modèle chargé : \d+ unités/).waitFor();
+  await g.page.reload();
+  const risk = g.page.locator("[data-unit='Cuisine'] li[data-risk]").first();
+  await risk.locator("summary", { hasText: "Évaluer ou modifier" }).click();
+  await risk.locator("select[name=gravity]").selectOption("3");
+  await risk.locator("select[name=probability]").selectOption("3");
+  await risk.locator("button:has-text('Enregistrer')").click();
+  await risk.getByText("Risque enregistré.").waitFor();
+  await g.page.fill("#pub-note", "Création (e2e)");
+  await g.page.click("button:has-text('Publier une nouvelle version')");
+  await g.page.getByText("Version 1 publiée et figée.").waitFor();
+  await g.page.reload();
+  await g.page.locator("[data-unit='Cuisine']").getByText(/Priorité élevée \(3×3\)/).waitFor();
+  await shot(g.page, "70-duerp");
+  const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-testid=duerp-versions] a", { hasText: "PDF" }).first().click()]);
+  assert.match(dl.suggestedFilename(), /^duerp-v1\.pdf$/);
+  const pdf = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

@@ -55,6 +55,7 @@ export default async function SosInspectorPage({ params, searchParams }: { param
           ) : <EmptyState title="Aucun document rangé pour cet organisme">{f.inspector.docCategories.length ? <>Catégories recherchées : {f.inspector.docCategories.map(docCategoryLabel).join(", ")}. <Link href={`/documents/nouveau?e=${f.establishment.id}`} className="text-accent hover:underline">Ajouter un document</Link></> : "Aucune catégorie liée."}</EmptyState>}
           <ul className="mt-3 space-y-1 text-xs text-muted">
             {f.inspector.haccp && <li>{f.haccp ? "Dossier HACCP (relevés, réceptions, nettoyage, traçabilité) : inclus dans le ZIP." : "Dossier HACCP : non inclus (droit HACCP requis)."}</li>}
+            {f.inspector.duerp && <li>Dernière version publiée du DUERP : incluse dans le ZIP si elle existe (<Link href={`/conformite/duerp?e=${f.establishment.id}`} className="text-accent hover:underline">DUERP</Link>).</li>}
             {f.inspector.register && <li>{f.register ? "Registre unique du personnel : inclus dans le ZIP." : "Registre du personnel : non inclus (droit Équipe requis)."}</li>}
           </ul>
         </Card>
