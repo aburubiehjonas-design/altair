@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.108.0",
+    date: "2026-11-30",
+    title: "Historique des prix des offres fournisseurs",
+    highlights: [
+      { text: "Chaque offre fournisseur garde maintenant l'historique de ses prix (saisie, mercuriale), avec la variation en % : ouvrez « Historique » sur la page de prix d'un article.", href: "/achats/prix" },
+      { text: "Quand vous modifiez à la main l'offre de votre fournisseur habituel, son prix devient le prix catalogue : une hausse au-delà de votre seuil apparaît dans les alertes, comme pour une mercuriale importée." },
+    ],
+  },
+  {
     version: "0.107.0",
     date: "2026-11-30",
     title: "Bons de livraison lus gratuitement, sans clé d'IA",

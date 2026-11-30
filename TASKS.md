@@ -175,7 +175,7 @@
 - [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
 - [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
-- [ ] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120)
+- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.108)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
 - [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)

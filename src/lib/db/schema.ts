@@ -3322,3 +3322,24 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);
+
+/**
+ * Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou contenu connu (création, modification à la
+ * main, mercuriale importée ; reprise de l'existant à la migration). L'offre garde son prix courant.
+ */
+export const supplierOfferPrices = pgTable("supplier_offer_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  offerId: uuid("offer_id").notNull().references(() => supplierOffers.id, { onDelete: "cascade" }),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
+  contentUnit: text("content_unit").notNull(),
+  effectiveDate: date("effective_date", { mode: "string" }).notNull(),
+  source: text("source").notNull(),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
+  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+]);

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.108.0] — 30/11/2026 — Historique des prix d'offre (K-120)
+### Ajouté
+- **Historique des prix d'offre** (`supplier_offer_prices`) : un point à la création, à chaque changement de prix ou de contenu (saisie ou mercuriale importée), reprise du prix courant des offres existantes à la migration ; affiché sous chaque offre (page de prix d'un article) avec la variation en %.
+- **Offre modifiée à la main chez le fournisseur habituel** : le prix ramené à l'unité de stock devient le prix catalogue et un changement `manual` est tracé ; la hausse est mesurée et alertée comme une mercuriale importée. Offre d'un autre fournisseur, d'une autre référence ou au contenu non convertible : historique seulement.
+### Technique
+- Migration 0082 (table et reprise). ADR-119 ; K-120 résolu.
+### Tests
+- `offer-price-history.test.ts`.
+
 ## [0.107.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
 ### Modifié
 - **Lecture locale et gratuite par défaut** : la photo ou le PDF du bon de livraison est lu par Tesseract 5 (français + anglais) installé dans l'image du serveur ; un PDF produit par un logiciel est lu directement (`pdftotext -layout`), un PDF scanné est converti en images (`pdftoppm`, 200 dpi, 3 pages au plus). Aucun service externe, aucun coût.
