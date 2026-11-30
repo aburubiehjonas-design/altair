@@ -1,13 +1,13 @@
 # Journal des modifications
 
-## [0.101.0] — 30/11/2026 — Configuration guidée, sans saisie
+## [0.102.0] — 30/11/2026 — Configuration guidée, sans saisie
 ### Ajouté
 - **Carte depuis les ventes** (`/configuration/carte`, §20 étape 13) : chaque produit vendu des fichiers de caisse déjà importés (format v2) est proposé avec son dernier prix TTC vendu (montant ÷ quantité, numérique PostgreSQL), son taux de TVA et un type deviné de la catégorie (boisson, dessert, entrée, accompagnement, plat, modifiable). Une case cochée crée la fiche **et** la correspondance produit vendu → fiche (stock théorique, menu engineering). Prix absent : vide, jamais 0. Fiches sans ingrédients : coût matière « Donnée manquante » jusqu'à complément.
 - **Fournisseurs depuis Pennylane** (`/configuration/fournisseurs`, étape 14) : tiers des factures fournisseurs synchronisées, regroupés sans tenir compte de la casse ni des accents, sans doublon avec les fournisseurs existants.
 - **Import en masse par fichier** CSV ou Excel (.xlsx) des salariés (`/configuration/salaries`, étape 12) et des fournisseurs : en-tête reconnu par ses libellés usuels, aperçu sans écriture (« à créer », « déjà présent », « erreur »), puis import tout ou rien. Dates JJ/MM/AAAA, ISO ou série Excel ; civilité ; équipe par défaut. NIR et IBAN jamais lus depuis un fichier ; aucun contrat créé.
 - Carte « Remplissage automatique » sur `/configuration` quand ALTAIR a trouvé des produits ou des fournisseurs à reprendre ; les étapes 12 à 14 mènent à ces pages.
 ### Technique
-- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-113, K-177.
+- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-115, K-180.
 ### Tests
 - `setup-files.test.ts` (unitaires), `setup-autofill.test.ts` (carte, Pennylane, fichiers, doublons, tout ou rien, droits, isolation), scénario e2e d'import de salariés.
 ### Ajouté (parcours guidé)
@@ -18,9 +18,21 @@
 - Cashpad, réseaux sociaux et WhatsApp restent « en attente d'accès », les obligations réglementaires « en attente de validation » : jamais cochés, jamais comptés.
 - Lien vers la configuration guidée depuis la liste « Bien démarrer » et dans le menu (Système).
 ### Technique (parcours guidé)
-- Service `src/lib/services/setup-guide.ts`, migration 0079 (`organizations.onboarding_skipped`). ADR-112, K-176.
+- Service `src/lib/services/setup-guide.ts`, migration 0080 (`organizations.onboarding_skipped`). ADR-114, K-179.
 ### Tests (parcours guidé)
 - `setup-guide.test.ts` (20 étapes présentes, informations manquantes, réglage express, isolation, droits, « pas concerné »).
+## [0.101.0] — 30/11/2026 — Centre des connexions
+### Ajouté
+- **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
+- **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
+- **Synchronisation manuelle** depuis la fiche et **synchronisation automatique** réglable (1 h à 1 semaine) par le planificateur interne, avec **reprise automatique** après une erreur (15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle) puis suspension après 6 échecs consécutifs ; une lecture manuelle réussie ou une réactivation relance.
+- **Déconnexion avec effacement complet** depuis le centre : accès, données lues et historique des synchronisations de l'établissement effacés dans une seule transaction ; rien n'est supprimé chez l'éditeur. Gmail et la clé d'IA se déconnectent aussi depuis leur fiche.
+- **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
+- Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
+### Technique
+- Migration 0079 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-112, K-176 à K-178.
+### Tests
+- `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
