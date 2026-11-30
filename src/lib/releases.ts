@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.98.0",
+    version: "0.99.0",
     date: "2026-11-30",
     title: "Ventes détaillées, tickets et import automatique des fichiers de caisse",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Retrouvez chaque ticket avec ses articles, ses remises, ses offerts et ses paiements. Recherche par numéro, produit ou code article, et repérage des tickets à vérifier (annulations, remboursements, paiements différents du total).", href: "/ventes/tickets" },
       { text: "Importez l'export de votre caisse tel quel : la première fois, ALTAIR vous propose l'association des colonnes ; ensuite, chaque fichier du même format s'importe sans rien saisir.", href: "/ventes" },
       { text: "Les tickets se retrouvent aussi dans la recherche générale, et la page Résultat mène directement au détail des ventes." },
+    ],
+  },
+  {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Recommandations ALTAIR",
+    highlights: [
+      { text: "Nouvel onglet Recommandations dans Intelligence : ALTAIR relit vos achats, ventes, fiches techniques et objectifs et vous propose quoi faire (négocier une hausse, changer de fournisseur, revoir le prix d'un plat, vérifier un jour de ventes anormal), avec le gain estimé et le calcul. Fonctionne sans clé d'IA.", href: "/intelligence/recommandations" },
+      { text: "Chaque recommandation indique ses hypothèses et son niveau de confiance : ce sont des estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans vous." },
+      { text: "Une fois la clé ajoutée, l'assistant saura aussi répondre sur votre objectif du mois, la rentabilité de chaque plat et les économies possibles.", href: "/intelligence" },
     ],
   },
   {

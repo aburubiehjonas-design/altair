@@ -16,11 +16,11 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
-## Terminé (30/11/2026, v0.98 « Ventes détaillées »)
+## Terminé (30/11/2026, v0.99 « Ventes détaillées »)
 - [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
 - [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
 - [x] Import automatique des exports de caisse par profil de colonnes mémorisé
-- [ ] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (K-173, §12 Challenges)
+- [ ] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (K-175, §12 Challenges)
 - [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
 
 ## Terminé (28/11/2026)
@@ -329,6 +329,11 @@
 - [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
 - [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
 - [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
+
+## Intelligence §16 (30/11/2026, fil parallèle)
+- [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
+- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

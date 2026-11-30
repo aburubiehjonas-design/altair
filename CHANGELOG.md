@@ -1,15 +1,26 @@
 # Journal des modifications
 
-## [0.98.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
+## [0.99.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
 ### Ajouté
 - **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
 - **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
 - **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
 - Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
 ### Technique
-- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0077 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-108, K-170 à K-173.
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0077 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-109, K-172 à K-175.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+
+## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
+### Ajouté
+- **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.
+- Sources : hausses de prix au-delà du seuil réglé (impact annuel à volume constant), offres moins chères que le dernier prix payé (économie sur 12 mois), « chevaux de labour » (prix moyen HT qui rejoint la marge moyenne du groupe, gain sur 12 mois) et « poids morts » sur 90 jours de ventes, jours de ventes ≥ 20 % sous la moyenne des 4 mêmes jours de semaine précédents ou sans vente importée, CA HT par jour nécessaire pour atteindre l'objectif du mois, food / beverage / labor cost à 2 points ou plus au-dessus de l'objectif.
+- Classement par gravité puis par impact ; total des gains estimés (achats et carte) ; filtre par établissement ; sources non accessibles au rôle listées sans être lues.
+- **Assistant** : trois outils de plus (`recommandations`, `budget_du_mois`, `carte`) ; consigne d'appeler d'abord les recommandations pour « comment gagner plus » ; deux nouvelles questions d'exemple. Sans clé, la page de l'assistant renvoie vers les recommandations.
+### Technique
+- `src/lib/intelligence/rules.ts` (règles pures, sans flottant), `src/lib/services/recommendations.ts` (lecture seule, droits par source, une source en erreur n'empêche pas les autres). Aucune migration. ADR-108, K-170, K-171.
+### Tests
+- `intelligence-rules.test.ts` (unitaires : anomalies de ventes, rythme, prix conseillé, annualisation, classement, Figures) et `recommendations.test.ts` (intégration : hausse, baisse, objectif, droits, isolation, outils de l'assistant) ; `assistant.test.ts` mis à jour.
 
 ## [0.97.0] — 30/11/2026 — Prévisions et simulateur
 ### Ajouté
