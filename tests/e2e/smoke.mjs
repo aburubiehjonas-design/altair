@@ -189,6 +189,27 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await ro.ctx.close();
 });
 
+await step("prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/finance/previsions?h=7");
+  await p.locator("[data-forecast]").getByText(/Chiffre d'affaires prévu/).waitFor();
+  assert.equal(await p.locator("[data-forecast-day]").count(), 7);
+  await p.locator("[data-break-even]").getByText(/Seuil de rentabilité/).first().waitFor();
+  const sim = p.locator("[data-simulator]");
+  await sim.getByLabel("Prix de vente (%)").fill("5");
+  await sim.getByRole("button", { name: "Simuler" }).click();
+  await p.waitForURL(/[?&]p=5/);
+  await p.locator('[data-sim-line="revenue"]').waitFor();
+  await shot(p, "70-previsions");
+  await p.goto(BASE + "/finance/previsions?f=abc");
+  await p.getByText(/Food cost visé : nombre invalide/).waitFor();
+  const ro = await loginAs("demo.lecture@altair.local");
+  await ro.page.waitForURL(BASE + "/");
+  await ro.page.goto(BASE + "/finance/previsions");
+  await ro.page.locator("[data-simulator]").waitFor();
+  await ro.ctx.close();
+});
+
 await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
   const p = owner.page;
   const violations = [];

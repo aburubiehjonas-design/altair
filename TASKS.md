@@ -316,14 +316,21 @@
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## Prévisions et simulateur (30/11/2026, livré en v0.97)
+- [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
+- [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
+- [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
+- [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
+- [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
 
-## Terminé (v0.97, 30/11/2026, centre des connexions)
+## Terminé (v0.98, 30/11/2026, centre des connexions)
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
 - [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
 - [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
 - [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
-- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-168)
-- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-166)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-172)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-170)
