@@ -44,6 +44,9 @@ export const RELEASES = [
       { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
       { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
       { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
+    ],
+  },
+  {
     version: "0.98.0",
     date: "2026-11-30",
     title: "Recommandations ALTAIR",
