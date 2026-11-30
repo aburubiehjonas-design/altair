@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { ROLE_LABEL } from "@/lib/auth/permissions";
+import { PERMISSION_GROUPS } from "@/lib/auth/permission-catalog";
+import { MemberError, getMemberAccess } from "@/lib/services/members";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { resetMemberPermissionsAction, setMemberPermissionsAction } from "../../member-actions";
+
+export const metadata: Metadata = { title: "Accès d'un membre" };
+
+export default async function MemberAccessPage({ params }: { params: Promise<{ id: string }> }) {
+  const s = await requirePage("members.manage");
+  const { id } = await params;
+  if (s.ctx.role !== "owner") {
+    return <><PageHeader eyebrow="Administration" title="Accès personnalisés" /><Alert tone="warning" title="Seul le propriétaire ajoute ou retire des accès à une personne." /></>;
+  }
+  let m;
+  try { m = await getMemberAccess(s.ctx, id); } catch (e) { if (e instanceof MemberError) notFound(); throw e; }
+  const base = new Set<string>(m.roleDefaults), added = new Set<string>(m.added), removed = new Set<string>(m.removed);
+  const has = (p: string) => (base.has(p) && !removed.has(p)) || added.has(p);
+  return (
+    <>
+      <PageHeader eyebrow="Administration" title={`Accès de ${m.name}`}
+        description={`Rôle : ${ROLE_LABEL[m.role]}. Cochez ou décochez chaque accès : ce qui diffère du rôle est signalé. Les changements s'appliquent dès sa prochaine page, sans reconnexion.`}
+        actions={<Link href="/administration" className="text-sm text-muted hover:text-fg">← Retour aux membres</Link>} />
+      <ActionForm action={setMemberPermissionsAction} hidden={{ id: m.id }} submit="Enregistrer les accès" className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          {PERMISSION_GROUPS.map((g) => (
+            <Card key={g.module}>
+              <CardTitle>{g.module}</CardTitle>
+              <ul className="space-y-1.5 text-sm">
+                {g.items.map((i) => (
+                  <li key={i.code}>
+                    <label className="flex items-start gap-2" data-permission={i.code}>
+                      <input type="checkbox" name="permissions" value={i.code} defaultChecked={has(i.code)} className="mt-0.5 accent-[var(--accent)]" />
+                      <span className="flex-1">{i.label}{i.sensitive && <span className="ml-1 text-[11px] text-warning">sensible</span>}</span>
+                      {added.has(i.code) ? <Badge tone="success">ajouté</Badge> : removed.has(i.code) ? <Badge tone="warning">retiré</Badge> : base.has(i.code) ? <span className="text-[11px] text-muted">rôle</span> : null}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ))}
+        </div>
+      </ActionForm>
+      {(m.added.length > 0 || m.removed.length > 0) && (
+        <div className="mt-4">
+          <ActionForm action={resetMemberPermissionsAction} hidden={{ id: m.id }} submit="Revenir aux accès du rôle" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent" confirm="Retirer tous les accès personnalisés de cette personne ?" />
+        </div>
+      )}
+    </>
+  );
+}

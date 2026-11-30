@@ -26,7 +26,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
   const period: Period = sp.from || sp.to ? scope.period : { from: addDays(today, -90), to: today };
-  const canEdit = hasPermission(s.ctx.role, "recipes.manage");
+  const canEdit = hasPermission(s.ctx, "recipes.manage");
   const orgWide = s.ctx.establishmentIds === null;
   const canMap = canEdit && orgWide;
   const [sold, mappings, recipes] = await Promise.all([

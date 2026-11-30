@@ -20,7 +20,7 @@ export default async function SetMenusPage({ searchParams }: { searchParams: Pro
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const today = todayParis();
   const menus = await listSetMenus(s.ctx, scope.selection, today);
-  const manage = hasPermission(s.ctx.role, "quotes.manage");
+  const manage = hasPermission(s.ctx, "quotes.manage");
   const newHref = `/commercial/menus/nouveau${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
   return (
     <>

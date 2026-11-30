@@ -26,7 +26,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
   const h = await headers();
   const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const g = await getSeo(s.ctx, est.id, todayParis(), origin);
-  const manage = hasPermission(s.ctx.role, "marketing.manage");
+  const manage = hasPermission(s.ctx, "marketing.manage");
   const p = g.profile, i = g.input;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);

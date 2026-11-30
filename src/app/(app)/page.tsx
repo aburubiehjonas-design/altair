@@ -26,12 +26,12 @@ const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "s
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();
   // Compte « Employé » : son espace remplace le centre de commande.
-  if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "self.view")) redirect("/moi");
-  if (!hasPermission(s0.ctx.role, "dashboard.view") && hasPermission(s0.ctx.role, "haccp.view")) redirect("/haccp");
+  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "self.view")) redirect("/moi");
+  if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "haccp.view")) redirect("/haccp");
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const canFinance = hasPermission(s.ctx.role, "finance.view");
-  const start = hasPermission(s.ctx.role, "structure.manage") ? await gettingStarted(s.ctx) : null;
+  const canFinance = hasPermission(s.ctx, "finance.view");
+  const start = hasPermission(s.ctx, "structure.manage") ? await gettingStarted(s.ctx) : null;
   const startCard = start?.show ? <GettingStarted steps={start.steps} done={start.done} total={start.total} /> : null;
 
   if (!scope.establishments.length) {
@@ -39,13 +39,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <>
         <PageHeader eyebrow={s.org.name} title="Centre de commande" />
         {startCard}
-        <EmptyState title="Aucun établissement configuré" action={hasPermission(s.ctx.role, "structure.manage") ? <Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link> : undefined}>
+        <EmptyState title="Aucun établissement configuré" action={hasPermission(s.ctx, "structure.manage") ? <Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link> : undefined}>
           Les indicateurs s&apos;afficheront dès qu&apos;un établissement aura été créé et que des ventes auront été importées.
         </EmptyState>
       </>
     );
   }
-  const canSales = hasPermission(s.ctx.role, "sales.view");
+  const canSales = hasPermission(s.ctx, "sales.view");
   const today = todayParis();
   const periods = [scope.period, sameLastYear(scope.period), sameYearsBack(scope.period, 2)] as const;
   // Tout est lancé en même temps : les lectures en base se chevauchent au lieu de s'enchaîner.

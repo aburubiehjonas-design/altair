@@ -239,7 +239,7 @@ export async function smsExport(ctx: AccessContext, id: string, today: string, d
  * Réservé aux personnes qui voient la finance ; sinon null.
  */
 export async function campaignReturn(ctx: AccessContext, c: { establishmentId: string; sentAt: Date | null; results: { honoredCovers: number } | null }, today: string, dbx: DB = defaultDb): Promise<Figure | null> {
-  if (!hasPermission(ctx.role, "finance.view") || !c.sentAt || !c.results) return null;
+  if (!hasPermission(ctx, "finance.view") || !c.sentAt || !c.results) return null;
   const from = c.sentAt.toISOString().slice(0, 10);
   const end = new Date(c.sentAt.getTime() + (RESULT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
   const period = { from, to: end < today ? end : today < from ? from : today };

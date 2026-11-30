@@ -17,7 +17,7 @@ export default async function TasksTodayPage({ searchParams }: { searchParams: P
   const s = await requirePage("tasks.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canDo = hasPermission(s.ctx.role, "tasks.do"), canManage = hasPermission(s.ctx.role, "tasks.manage");
+  const canDo = hasPermission(s.ctx, "tasks.do"), canManage = hasPermission(s.ctx, "tasks.manage");
   const d = est ? await dayTasks(s.ctx, est.id) : null;
   const todo = d ? d.tasks.filter((t) => !t.completion) : [];
   const done = d ? d.tasks.filter((t) => t.completion) : [];

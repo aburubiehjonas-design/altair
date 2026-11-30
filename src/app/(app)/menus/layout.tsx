@@ -12,7 +12,7 @@ export default async function MenusLayout({ children }: { children: ReactNode })
         { href: "/menus/correspondances", label: "Ventes ↔ fiches" },
         { href: "/menus/engineering", label: "Menu engineering" },
         // Formules, menus de groupe et d'événement : gérés avec les devis (Commercial).
-        ...(hasPermission(s.ctx.role, "quotes.view") ? [{ href: "/commercial/menus", label: "Mes menus et événements" }] : []),
+        ...(hasPermission(s.ctx, "quotes.view") ? [{ href: "/commercial/menus", label: "Mes menus et événements" }] : []),
       ]} />
       {children}
     </>

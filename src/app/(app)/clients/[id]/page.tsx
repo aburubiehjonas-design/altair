@@ -28,10 +28,10 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   let g;
   try { g = await getCustomer(s.ctx, id, today); } catch (e) { if (e instanceof CustomerError) notFound(); throw e; }
   const c = g.customer, st = g.stats;
-  const canManage = hasPermission(s.ctx.role, "customers.manage") && !c.anonymizedAt;
+  const canManage = hasPermission(s.ctx, "customers.manage") && !c.anonymizedAt;
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
   // Export RGPD complet : seulement avec un accès à toute l'organisation (K-137).
-  const canPrivacyExport = hasPermission(s.ctx.role, "privacy.manage") && hasPermission(s.ctx.role, "customers.manage") && s.ctx.establishmentIds === null;
+  const canPrivacyExport = hasPermission(s.ctx, "privacy.manage") && hasPermission(s.ctx, "customers.manage") && s.ctx.establishmentIds === null;
   const [dups, known] = canManage ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx)]) : [[], []];
   const loyalty = await customerLoyalty(s.ctx, c.id, today);
   const tiles: [string, string][] = [
@@ -47,9 +47,9 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           {c.anonymizedAt && <Badge tone="neutral">Anonymisée le {fmtDateTime(c.anonymizedAt)}</Badge>}
           {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
         </span>}
-        actions={(!c.anonymizedAt && (hasPermission(s.ctx.role, "reservations.manage") || hasPermission(s.ctx.role, "quotes.manage"))) || canPrivacyExport ? <div className="flex flex-wrap items-start gap-2">
-          {!c.anonymizedAt && hasPermission(s.ctx.role, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
-          {!c.anonymizedAt && hasPermission(s.ctx.role, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
+        actions={(!c.anonymizedAt && (hasPermission(s.ctx, "reservations.manage") || hasPermission(s.ctx, "quotes.manage"))) || canPrivacyExport ? <div className="flex flex-wrap items-start gap-2">
+          {!c.anonymizedAt && hasPermission(s.ctx, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
+          {!c.anonymizedAt && hasPermission(s.ctx, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
           {canPrivacyExport && (
             <details className="text-sm" data-privacy-export>
               <summary className={`${btn} cursor-pointer list-none`}>Export RGPD (ZIP)</summary>
