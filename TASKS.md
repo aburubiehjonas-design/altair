@@ -373,10 +373,16 @@
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
-- [x] v0.119 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
+- [x] v0.120 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
-- [ ] Rappel par e-mail d'une check-list en retard (K-199)
-- [ ] Sorties d'espèces dans le comptage de caisse (K-200)
+- [ ] Rappel par e-mail d'une check-list en retard (K-200)
+- [ ] Sorties d'espèces dans le comptage de caisse (K-201)
+
+## Tableau de bord groupe
+- [x] v0.119 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu
+- [ ] Envoi réel du résumé du lundi (destinataires, programmation dans Rapports) après accord du porteur (K-199)
+- [x] Trésorerie (solde du jour) et objectif de CA du mois dans la vue côte à côte
+- [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

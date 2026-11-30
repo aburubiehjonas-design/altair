@@ -261,7 +261,7 @@ export const checklistTemplateSchema = z.object({
   items: z.array(z.string().trim().max(200)).transform((a) => a.filter(Boolean)).refine((a) => a.length > 0, "Ajoutez au moins un point de contrôle").refine((a) => a.length <= 60, "60 points au maximum"),
   dueBy: z.string().trim().optional().transform((v) => v || null)
     .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (ex. 10:30)"),
-  /** v0.119 : moment du service et équipe du planning (attribution automatique), points avec photo de preuve. */
+  /** v0.120 : moment du service et équipe du planning (attribution automatique), points avec photo de preuve. */
   moment: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isMoment(v), "Moment invalide"),
   team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
   photoItems: z.array(z.coerce.number().int().min(0)).max(60).default([]),
@@ -340,7 +340,7 @@ export const checklistRunSchema = z.object({
 
 /**
  * Check-list remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés.
- * v0.119 : un point marqué « photo de preuve » exige une photo quand il est répondu « Oui » ou « Non » ; une photo est acceptée sur tout point.
+ * v0.120 : un point marqué « photo de preuve » exige une photo quand il est répondu « Oui » ou « Non » ; une photo est acceptée sur tout point.
  */
 export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema>, dbx: DB = defaultDb, photos: Record<number, Uint8Array> = {}) {
   assertPermission(ctx, "haccp.record");

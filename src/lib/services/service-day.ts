@@ -1,5 +1,5 @@
 /**
- * Service du jour (v0.119) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
+ * Service du jour (v0.120) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
  * - Check-lists d'ouverture, de service et de fermeture (modèles du HACCP avec moment et équipe) : la logique des check-lists,
  *   du plan de nettoyage et des tâches reste celle des modules existants, rien n'est dupliqué.
  * - Tâches du jour désignées à une personne ou à une équipe du planning.

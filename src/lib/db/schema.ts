@@ -1506,7 +1506,7 @@ export const checklistTemplates = pgTable("checklist_templates", {
   items: jsonb("items").$type<string[]>().notNull(),
   /** Heure limite facultative (« HH:MM », heure de Paris) : passée sans check-list remplie, l'alerte devient importante. */
   dueBy: text("due_by"),
-  /** Moment du service (v0.119) : ouverture, service ou fermeture ; null = quand on veut. Sert à l'attribution depuis le planning. */
+  /** Moment du service (v0.120) : ouverture, service ou fermeture ; null = quand on veut. Sert à l'attribution depuis le planning. */
   moment: text("moment"),
   /** Équipe du planning concernée (Cuisine, Salle, Bar…) ; null = toute l'équipe. */
   team: text("team"),
@@ -1544,7 +1544,7 @@ export const checklistRuns = pgTable("checklist_runs", {
   createdAt: createdAt(),
 }, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt)]);
 
-/** Photo de preuve d'un point de check-list (v0.119) : jamais modifiée ni supprimée. */
+/** Photo de preuve d'un point de check-list (v0.120) : jamais modifiée ni supprimée. */
 export const checklistRunPhotos = pgTable("checklist_run_photos", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -1663,7 +1663,7 @@ export const taskDefinitions = pgTable("task_definitions", {
   dueTime: text("due_time"),
   /** Personne désignée (sinon toute l'équipe). */
   assigneeUserId: uuid("assignee_user_id").references(() => users.id),
-  /** Équipe du planning (v0.119) : la tâche revient à qui travaille dans cette équipe ce jour-là (à l'heure limite si elle est fixée). */
+  /** Équipe du planning (v0.120) : la tâche revient à qui travaille dans cette équipe ce jour-là (à l'heure limite si elle est fixée). */
   team: text("team"),
   /** Photo de preuve exigée pour cocher la tâche. */
   photoRequired: boolean("photo_required").notNull().default(false),
@@ -3479,7 +3479,7 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);
 
-/* ──────────────── Service du jour (v0.119) : caisse, cahier de liaison, incidents ──────────────── */
+/* ──────────────── Service du jour (v0.120) : caisse, cahier de liaison, incidents ──────────────── */
 
 /**
  * Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal, fond de caisse.

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.119.0] — 30/11/2026 — Service du jour sans papier
+## [0.120.0] — 30/11/2026 — Service du jour sans papier
 ### Ajouté
 - **Mon service** (`/service`, menu « Mon espace » et onglet « Service » sur téléphone, comptes Employé et Cuisine compris) : ce qui revient à la personne connectée aujourd'hui, **attribué automatiquement depuis le planning du jour** : check-lists d'ouverture (à qui commence le plus tôt dans l'équipe), de fermeture (à qui finit le plus tard, shifts après minuit compris), de service (toute l'équipe présente, à l'heure limite si elle est fixée), tâches d'équipe, nettoyages dus du plan HACCP, comptage de caisse pour qui ferme ; reste de l'équipe et « qui est de service ».
 - **Check-lists par moment et par équipe** (logique HACCP existante, rien de dupliqué) : champs « Moment du service » et « Équipe du planning » ; check-lists types Ouverture et Fermeture (cuisine) plus Ouverture salle et Fermeture salle.
@@ -14,10 +14,22 @@
 ### Sécurité
 - Nouveaux droits « logbook.use » (direction, gérant, chef, employé, cuisine) et « cash.count » (direction, gérant, employé) ; incidents sur « maintenance.report » / « maintenance.manage » ; annulation d'un comptage : « finance.view ». Écritures auditées (sans recopier les photos) ; photos limitées à 5 Mo, type reconnu par signature.
 ### Technique
-- Migration 0088 (`cash_counts`, `checklist_run_photos`, `logbook_entries`, `logbook_reads`, `incidents` ; colonnes `moment`, `team`, `photo_items` des check-lists, `team`, `photo_required` des tâches, photo des tâches cochées) ; gardes en base : comptages annulables seulement, photos de check-list immuables, messages et incidents jamais supprimés. `src/lib/ops/service.ts` (règles pures), services `service-day`, `cash-counts`, `logbook`, `incidents`, `photo-proof`. ADR-128, K-199, K-200.
+- Migration 0088 (`cash_counts`, `checklist_run_photos`, `logbook_entries`, `logbook_reads`, `incidents` ; colonnes `moment`, `team`, `photo_items` des check-lists, `team`, `photo_required` des tâches, photo des tâches cochées) ; gardes en base : comptages annulables seulement, photos de check-list immuables, messages et incidents jamais supprimés. `src/lib/ops/service.ts` (règles pures), services `service-day`, `cash-counts`, `logbook`, `incidents`, `photo-proof`. ADR-129, K-200, K-201.
 ### Tests
 - `service-rules.test.ts` (unitaires : attribution, caisse en décimal, écart inconnu jamais 0, rappel puis relance) ; `service-reminders.test.ts` (intégration : rappel à la personne désignée, relance aux responsables, sans doublon, établissement fermé) ; `service-day.test.ts` (intégration : attribution par le planning, photos obligatoires, comptage à l'aveugle et écart, cahier de liaison, incidents, section du rapport de fermeture, droits et isolation).
 
+## [0.119.0] — 30/11/2026 — Tableau de bord groupe
+### Ajouté
+- **Tableau de bord groupe** (`/groupe`, module « Groupe » du menu Pilotage) : une ligne par établissement, regroupées par société, avec le total de chaque société de plusieurs établissements et de l'ensemble. Indicateurs : CA HT, couverts, ticket moyen, marge brute, marge opérationnelle, food cost, masse salariale / CA (résultat estimé), note moyenne des avis de la période (Réputation), objectif de CA du mois atteint (Budget, au prorata des jours écoulés), solde bancaire à aujourd'hui (Banque ; total = somme des soldes connus, établissement sans compte signalé, jamais compté 0), score de préparation administrative (Conformité ; total = le plus bas, jamais une moyenne), alertes du jour urgentes et à surveiller (centre d'alertes).
+- Comparaison avec la période précédente ou la même période N-1 (évolution en % ou en points, couleur selon le sens favorable) ; meilleur et moins bon établissement signalés par indicateur (au moins deux valeurs connues et différentes ; une valeur manquante n'est jamais classée).
+- Détail : nom de l'établissement vers son centre de commande, chaque cellule vers le module (ventes, résultat, masse salariale, analyse des avis, conformité, alertes), même période ; carte des 3 alertes principales par établissement.
+- **Résumé hebdomadaire** (`/groupe/resume`) : semaine écoulée (lundi → dimanche) comparée à la précédente, texte de l'e-mail du lundi (objet, ensemble puis chaque établissement, lien vers le tableau de bord). **Aperçu seulement : aucun e-mail mis en file ni envoyé** (K-199).
+### Sécurité
+- Page sous « dashboard.view » ; chaque bloc suit le droit de son module (finance.view, bank.view, reviews.view, compliance.view ; alertes filtrées par le centre d'alertes). Établissements filtrés par organisation et par périmètre de l'utilisateur. Lecture seule.
+### Technique
+- `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` et `budgetVsActual` appelés par établissement, par société et pour l'ensemble, `treasury` par établissement ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-128, K-199. Aucune migration.
+### Tests
+- `group-consolidation.test.ts` (unitaires), `group-dashboard.test.ts` (intégration : sociétés et totaux identiques au moteur, Donnée manquante, classement, avis, conformité non vérifiable, N-1, périmètre limité, rôle sans finance, isolation, résumé sans e-mail), scénario e2e (comparaison N-1, résumé, détail).
 ## [0.118.0] — 30/11/2026 — Suivi des recommandations : ignorées et traitées
 ### Ajouté
 - **Ignorer une recommandation** avec une raison, pendant 7, 30 ou 90 jours : elle quitte la liste et le total des gains, apparaît dans « Ignorées » (raison, auteur, échéance) et revient à l'échéance si les chiffres la justifient toujours. « Rétablir » la fait revenir tout de suite.

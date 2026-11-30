@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.119.0",
+    version: "0.120.0",
     date: "2026-11-30",
     title: "Le service du jour sans papier",
     highlights: [
@@ -26,6 +26,16 @@ export const RELEASES = [
       { text: "Une check-list pas faite à l'heure ? La personne désignée par le planning reçoit un rappel dans la cloche, puis les responsables 30 minutes plus tard." },
       { text: "Comptage de caisse à la fermeture : on compte billets et pièces, le total se fait tout seul et le fond de caisse est repris de la veille. La direction voit l'écart avec les espèces des ventes.", href: "/service/caisse" },
       { text: "Cahier de liaison entre les services (lu par qui, à traiter, photo) et registre des incidents (client, accident, casse, vol…) : tout remonte dans le rapport de fermeture du jour.", href: "/service/liaison" },
+    ],
+  },
+  {
+    version: "0.119.0",
+    date: "2026-11-30",
+    title: "Tableau de bord du groupe",
+    highlights: [
+      { text: "Nouvelle page « Groupe » : tous vos établissements et sociétés côte à côte (chiffre d'affaires, couverts, ticket moyen, marges, food cost, masse salariale, objectif du mois, trésorerie, note des avis, conformité, alertes du jour), avec le total de chaque société et de l'ensemble.", href: "/groupe" },
+      { text: "Comparez avec la période précédente ou la même période l'an dernier ; le meilleur et le moins bon établissement sont signalés pour chaque indicateur, et un clic ouvre le détail du module.", href: "/groupe" },
+      { text: "Le résumé de la semaine du lundi est prêt à lire : ALTAIR le prépare mais ne l'envoie pas encore par e-mail.", href: "/groupe/resume" },
     ],
   },
   {
