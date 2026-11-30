@@ -124,9 +124,20 @@ export const isCashMethod = (label: string) => /esp[eè]ce|cash|liquide|num[eé]
  * Écart de caisse : compté − (fond de caisse du début + espèces encaissées).
  * Sans espèces connues ou sans fond de caisse, l'attendu est inconnu : null (« Donnée manquante »), jamais 0.
  */
-export function cashGap(counted: Money, openingFloat: Money | null, cashSales: Money | null) {
+export const CASH_WITHDRAWAL_KINDS = [
+  { code: "fournisseur", label: "Fournisseur payé en espèces" },
+  { code: "banque", label: "Dépôt en banque" },
+  { code: "pourboires", label: "Pourboires reversés" },
+  { code: "avance", label: "Avance ou achat de dépannage" },
+  { code: "autre", label: "Autre sortie" },
+] as const;
+export type CashWithdrawalKind = (typeof CASH_WITHDRAWAL_KINDS)[number]["code"];
+export const withdrawalKindLabel = (code: string) => CASH_WITHDRAWAL_KINDS.find((k) => k.code === code)?.label ?? code;
+
+/** Attendu = fond de caisse du début + espèces encaissées − sorties d'espèces du jour ; inconnu si le fond ou les ventes manquent. */
+export function cashGap(counted: Money, openingFloat: Money | null, cashSales: Money | null, withdrawals: Money = Money.zero()) {
   if (openingFloat === null || cashSales === null) return { expected: null, gap: null };
-  const expected = openingFloat.add(cashSales);
+  const expected = openingFloat.add(cashSales).sub(withdrawals);
   return { expected, gap: counted.sub(expected) };
 }
 

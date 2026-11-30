@@ -3517,6 +3517,35 @@ export const cashCounts = pgTable("cash_counts", {
   check("cash_counts_amounts_ck", sql`${t.countedTotal} >= 0 AND (${t.openingFloat} IS NULL OR ${t.openingFloat} >= 0) AND (${t.floatKept} IS NULL OR ${t.floatKept} >= 0)`),
 ]);
 
+/**
+ * Sortie d'espèces de la caisse pendant la journée (fournisseur payé en liquide, dépôt en banque, pourboires reversés, avance…).
+ * Déduite des espèces attendues au comptage de fermeture. Jamais modifiée ni supprimée, annulable avec motif.
+ */
+export const cashWithdrawals = pgTable("cash_withdrawals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Journée de service (Paris). */
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  /** fournisseur, banque, pourboires, avance, autre */
+  kind: text("kind").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  label: text("label").notNull(),
+  /** Photo du reçu ou du bordereau (facultative). */
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("cash_withdrawals_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  check("cash_withdrawals_kind_ck", sql`${t.kind} IN ('fournisseur', 'banque', 'pourboires', 'avance', 'autre')`),
+  check("cash_withdrawals_amount_ck", sql`${t.amount} > 0`),
+]);
+
 /** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
 export const logbookEntries = pgTable("logbook_entries", {
   id: uuid("id").primaryKey().defaultRandom(),

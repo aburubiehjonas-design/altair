@@ -9,7 +9,7 @@ import { importSalesFile } from "@/lib/services/sales";
 import { getChecklistTemplate, readChecklistPhoto, saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp-routines";
 import { completeTask, dayTasks, readTaskPhoto, saveTask } from "@/lib/services/tasks";
 import { checklistDuties, myServiceDay } from "@/lib/services/service-day";
-import { cancelCashCount, cashDay, previousFloat, recordCashCount } from "@/lib/services/cash-counts";
+import { cancelCashCount, cancelCashWithdrawal, cashDay, previousFloat, readWithdrawalPhoto, recordCashCount, recordCashWithdrawal } from "@/lib/services/cash-counts";
 import { listLogbook, markLogbookDone, markLogbookRead, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, listIncidents, reportIncident } from "@/lib/services/incidents";
 import { closingReport } from "@/lib/services/closing-report";
@@ -114,6 +114,26 @@ describe("comptage de caisse", () => {
     await expect(cancelCashCount(waiter, r.id, "Erreur de saisie")).rejects.toThrow(PermissionDeniedError);
     await expect(db.execute(sql`update cash_counts set counted_total = 1 where id = ${r.id}`)).rejects.toThrow();
   });
+  it("sorties d'espèces notées par l'équipe et déduites de l'attendu ; annulées par la direction, jamais supprimées", async () => {
+    const w = await recordCashWithdrawal(waiter, { establishmentId: est, kind: "fournisseur", amount: "20,00", label: "Pain du boulanger" });
+    expect(w.amount).toBe("20.00");
+    const typo = await recordCashWithdrawal(waiter, { establishmentId: est, kind: "autre", amount: "5", label: "Erreur" }, PNG);
+    expect((await readWithdrawalPhoto(waiter, typo.id)).mime).toBe("image/png");
+    await expect(readWithdrawalPhoto(B.ctx, typo.id)).rejects.toThrow();
+    await expect(cancelCashWithdrawal(waiter, typo.id, "Erreur de saisie")).rejects.toThrow(PermissionDeniedError);
+    await cancelCashWithdrawal(A.ctx, typo.id, "Erreur de saisie");
+    await expect(cancelCashWithdrawal(A.ctx, typo.id, "Encore")).rejects.toThrow(/déjà annulée/);
+    const boss = await cashDay(A.ctx, est, today);
+    expect([boss.withdrawals.total.toFixed(), boss.expected!.toFixed(), boss.gap!.toFixed()]).toEqual(["20.00", "196.00", "15.70"]);
+    const blind = await cashDay(waiter, est, today);
+    expect([blind.withdrawals.rows.length, blind.expected]).toEqual([2, null]);
+    await expect(recordCashWithdrawal(waiter, { establishmentId: est, kind: "banque", amount: "0", label: "Dépôt" })).rejects.toThrow(/supérieur à 0/);
+    await expect(recordCashWithdrawal(waiter, { establishmentId: est, kind: "casino" as "autre", amount: "10", label: "X" })).rejects.toThrow(/Type de sortie/);
+    await expect(recordCashWithdrawal(opener, { establishmentId: est, kind: "banque", amount: "10", label: "Dépôt" })).rejects.toThrow(PermissionDeniedError);
+    await expect(recordCashWithdrawal(B.ctx, { establishmentId: est, kind: "banque", amount: "10", label: "Dépôt" })).rejects.toThrow();
+    await expect(db.execute(sql`delete from cash_withdrawals where id = ${w.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`update cash_withdrawals set amount = 1 where id = ${w.id}`)).rejects.toThrow();
+  });
 });
 
 describe("cahier de liaison et incidents", () => {
@@ -150,7 +170,8 @@ describe("rapport de fermeture", () => {
     expect(v("service.incidents")!.value).toBe("1");
     expect(v("service.logbook")!.value).toBe("1");
     expect(v("service.photos")!.value).toBe("5"); // 2 check-list + 1 tâche + 1 message + 1 ticket de caisse
-    expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "-4.30", "estimated"]);
+    expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "15.70", "estimated"]);
+    expect(v("service.cash_withdrawals")!.value).toBe("20.00");
     expect(sec.tables.map((t) => t.title)).toEqual(["Ouverture et fermeture", "Incidents", "Cahier de liaison"]);
     const j1 = sec.lines.find((l) => l.figure.key === "service.cash_counted")!;
     expect(j1.j1!.value).toBe("150.00");

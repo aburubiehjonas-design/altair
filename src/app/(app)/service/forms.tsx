@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Camera } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
-import { cashCountAction, closeIncidentAction, logbookDoneAction, postLogbookAction, reportIncidentAction } from "./actions";
+import { cashCountAction, cashWithdrawalAction, closeIncidentAction, logbookDoneAction, postLogbookAction, reportIncidentAction } from "./actions";
 
 type Opt = { code: string; label: string };
 const area = "w-full rounded-lg border border-border bg-surface-2 p-3 text-sm text-fg focus:border-accent focus:outline-none";
@@ -78,6 +78,19 @@ export function CashCountForm({ establishmentId, denominations, previousFloat }:
       </div>
       <div><Label htmlFor="cc-com">Commentaire</Label><Input id="cc-com" name="comment" maxLength={1000} placeholder="Ex. 2 € de pièces étrangères mises de côté" /></div>
       <PhotoField label="Photo du ticket Z ou de l'enveloppe (facultative)" />
+    </ActionForm>
+  );
+}
+
+export function CashWithdrawalForm({ establishmentId, kinds }: { establishmentId: string; kinds: readonly Opt[] }) {
+  return (
+    <ActionForm action={cashWithdrawalAction} hidden={{ establishmentId }} submit="Noter la sortie" reset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><Label htmlFor="cw-kind">Type</Label><Select id="cw-kind" name="kind" defaultValue="fournisseur">{kinds.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
+        <div><Label htmlFor="cw-amount" required>Montant (€)</Label><Input id="cw-amount" name="amount" inputMode="decimal" required placeholder="ex. 45,50" /></div>
+      </div>
+      <div><Label htmlFor="cw-label" required>Pour quoi</Label><Input id="cw-label" name="label" required minLength={2} maxLength={200} placeholder="Ex. Pain du boulanger, dépôt Crédit Agricole, pourboires de la semaine" /></div>
+      <PhotoField label="Photo du reçu ou du bordereau (facultative)" />
     </ActionForm>
   );
 }

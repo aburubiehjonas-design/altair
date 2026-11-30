@@ -2492,6 +2492,11 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.locator("li", { hasText: "Livraison du boucher reportée à demain 8 h (e2e)" }).locator('img[alt="Photo jointe au message"]').waitFor();
   await shot(p, "60-service-liaison-mobile");
   await p.goto(BASE + "/service/caisse"); await pick();
+  await p.fill("#cw-amount", "12,50");
+  await p.fill("#cw-label", "Pain du boulanger (e2e)");
+  await p.click("button:has-text('Noter la sortie')");
+  await p.getByText("Sortie notée : 12,50 €.", { exact: false }).waitFor();
+  await p.getByText("Pain du boulanger (e2e)").waitFor();
   await p.getByLabel("Nombre de 50 €").fill("3");
   await p.getByLabel("Nombre de 50 c").fill("4");
   await p.getByText("Total compté : 152,00 €").waitFor();

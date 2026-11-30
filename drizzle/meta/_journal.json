@@ -624,6 +624,13 @@
       "when": 1796052723791,
       "tag": "0088_service_du_jour",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796053641709,
+      "tag": "0089_sorties_especes",
+      "breakpoints": true
     }
   ]
 }

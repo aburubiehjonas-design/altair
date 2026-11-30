@@ -71,3 +71,12 @@ describe("rappel des check-lists en retard", () => {
     expect(checklistReminderStage("1000", false, "12:00")).toBeNull();
   });
 });
+
+describe("sorties d'espèces", () => {
+  it("déduites de l'attendu ; sans fond ou sans ventes, l'attendu reste inconnu", () => {
+    const g = cashGap(Money.of("200"), Money.of("150"), Money.of("100"), Money.of("45.50"));
+    expect([g.expected!.toFixed(), g.gap!.toFixed()]).toEqual(["204.50", "-4.50"]);
+    expect(cashGap(Money.of("200"), null, Money.of("100"), Money.of("10")).expected).toBeNull();
+    expect(cashGap(Money.of("250"), Money.of("150"), Money.of("100")).gap!.toFixed()).toBe("0.00");
+  });
+});

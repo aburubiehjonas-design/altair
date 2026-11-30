@@ -359,7 +359,10 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
     const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(cc)
       .where(and(eq(cc.organizationId, ctx.organizationId), eq(cc.establishmentId, est), eq(cc.businessDay, d), sql`${cc.cancelledAt} IS NULL AND ${cc.photo} IS NOT NULL`,
         can("finance.view") ? undefined : eq(cc.countedBy, ctx.userId)));
-    photos += Number(n!.n);
+    const cw = schema.cashWithdrawals;
+    const [w] = await dbx.select({ n: sql<number>`count(*)::int` }).from(cw)
+      .where(and(eq(cw.organizationId, ctx.organizationId), eq(cw.establishmentId, est), eq(cw.businessDay, d), sql`${cw.cancelledAt} IS NULL AND ${cw.photo} IS NOT NULL`));
+    photos += Number(n!.n) + Number(w!.n);
   }
   figures.push(countFigure("service.photos", "Photos de preuve", photos, opts(d, { formula: "Photos jointes ce jour aux check-lists, tâches, incidents, messages et comptages de caisse que votre rôle peut voir", sources: ["Service du jour"] })));
   if (can("finance.view") && can("cash.count") && can("sales.view")) {
@@ -369,7 +372,8 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
     figures.push(eurFigure("service.cash_counted", "Caisse comptée (fermeture)", c.closing ? c.closing.countedTotal : null, opts(d, { status: "real_unvalidated", reliability: "high", formula: "Σ billets et pièces × valeur, dernier comptage de fermeture non annulé", sources: src, missingReason: missing })));
     const estOpts = (formula: string) => opts(d, { status: "estimated", reliability: "medium", formula, sources: [...src, "Ventes importées (modes de paiement espèces)"], warnings: c.warnings,
       missingReason: c.closing ? (c.warnings[0] ?? "Attendu inconnu.") : missing });
-    figures.push(eurFigure("service.cash_expected", "Espèces attendues (fond + ventes)", c.expected, estOpts("Fond de caisse du début + Σ ventes TTC payées en espèces (ventes importées)")));
+    figures.push(eurFigure("service.cash_withdrawals", "Sorties d'espèces du jour", c.withdrawals.total.toFixed(), opts(d, { status: "real_unvalidated", reliability: "high", formula: "Σ sorties d'espèces non annulées notées ce jour (fournisseur, banque, pourboires…)", sources: src })));
+    figures.push(eurFigure("service.cash_expected", "Espèces attendues (fond + ventes − sorties)", c.expected, estOpts("Fond de caisse du début + Σ ventes TTC payées en espèces (ventes importées) − Σ sorties d'espèces du jour")));
     figures.push(eurFigure("service.cash_gap", "Écart de caisse (compté − attendu)", c.gap, estOpts("Caisse comptée − espèces attendues")));
     if (main) notes.push("Écart de caisse : contrôle de gestion, pas un résultat comptable ; la caisse officielle (Cashpad ou fichier de caisse) n'est jamais modifiée.");
   } else if (can("cash.count")) {

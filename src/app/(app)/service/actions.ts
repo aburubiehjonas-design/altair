@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { cancelCashCount, recordCashCount } from "@/lib/services/cash-counts";
+import { cancelCashCount, cancelCashWithdrawal, recordCashCount, recordCashWithdrawal } from "@/lib/services/cash-counts";
 import { markLogbookDone, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, reportIncident } from "@/lib/services/incidents";
 import { CASH_DENOMINATIONS } from "@/lib/ops/service";
@@ -48,6 +48,15 @@ export async function cashCountAction(_p: FormState, f: FormData): Promise<FormS
 }
 export async function cancelCashCountAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("cash.count", async (ctx) => { await cancelCashCount(ctx, str(f, "id"), str(f, "reason")); return "Comptage annulé (il reste visible avec le motif)."; });
+}
+export async function cashWithdrawalAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("cash.count", async (ctx) => {
+    const r = await recordCashWithdrawal(ctx, { establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "autre", amount: str(f, "amount"), label: str(f, "label") }, await photoOf(f));
+    return `Sortie notée : ${r.amount.replace(".", ",")} €. Elle sera déduite des espèces attendues à la fermeture.`;
+  });
+}
+export async function cancelCashWithdrawalAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("cash.count", async (ctx) => { await cancelCashWithdrawal(ctx, str(f, "id"), str(f, "reason")); return "Sortie annulée (elle reste visible avec le motif)."; });
 }
 export async function reportIncidentAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.report", async (ctx) => {
