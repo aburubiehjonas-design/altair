@@ -8,7 +8,7 @@
 - **Repos compensateur** : réglage « heures supplémentaires converties en repos » ; chaque semaine terminée crédite les heures au-delà de 35 h majorées (+10/+20/+50 %, HCR) d'après les shifts validés ou la pointeuse ; un jour « Repos compensateur » décompte 1/5 des heures hebdomadaires du contrat.
 - Solde CP ou RC affiché sur chaque demande d'absence en attente ; carte « Mon solde de congés » dans l'espace salarié (`myLeaveBalance`).
 ### Technique
-- Migration 0080 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-113, K-179 et K-180.
+- Migration 0080 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-114, K-179 et K-180.
 ### Tests
 - `tests/unit/leave.test.ts` (règles d'acquisition, imputation, négatif, maladie, sans solde, plafond, RC) et `tests/integration/leave.test.ts` (droits, cloisonnement, filtres, réglages, reprises auditées, RC sur heures validées, demande acceptée, solde du salarié). Scénario e2e « compteurs de congés ».
 
