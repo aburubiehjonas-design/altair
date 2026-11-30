@@ -138,7 +138,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
-  // Un point qui se termine par « [photo] » exige une photo de preuve (v0.101).
+  // Un point qui se termine par « [photo] » exige une photo de preuve (v0.103).
   const lines = str(f, "items").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const photoItems = lines.flatMap((l, i) => (/\[photo\]$/i.test(l) ? [i] : []));
   const items = lines.map((l) => l.replace(/\s*\[photo\]$/i, ""));
