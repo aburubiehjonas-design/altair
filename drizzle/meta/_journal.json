@@ -603,6 +603,20 @@
       "when": 1796047608020,
       "tag": "0085_masquer_salarie",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796047409279,
+      "tag": "0086_ia_prix_plat",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796047979262,
+      "tag": "0087_ia_recos_ignorees",
+      "breakpoints": true
     }
   ]
 }
