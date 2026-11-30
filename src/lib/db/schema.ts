@@ -276,6 +276,48 @@ export const salesServicePeriods = pgTable("sales_service_periods", {
   check("sales_service_periods_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
 ]);
 
+/**
+ * Profils d'import des fichiers de caisse (v0.102) : association colonnes du fichier → format ALTAIR v2, reconnue par la
+ * signature des en-têtes. Le même export se réimporte ensuite sans aucune saisie. Niveau organisation.
+ */
+export const salesImportProfiles = pgTable("sales_import_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  headerSignature: text("header_signature").notNull(),
+  headers: jsonb("headers").$type<string[]>().notNull(),
+  mapping: jsonb("mapping").notNull(),
+  useCount: integer("use_count").notNull().default(0),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("sales_import_profiles_sig_uq").on(t.organizationId, t.headerSignature),
+  check("sales_import_profiles_name_ck", sql`length(${t.name}) BETWEEN 1 AND 80`),
+]);
+
+/**
+ * Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie par la direction pour un nom de serveur
+ * (clé normalisée) dans un établissement. employee_id NULL = « pas un salarié » (compte de caisse partagé, etc.).
+ * Les associations automatiques (un seul salarié correspond) ne sont pas stockées : elles sont recalculées à la lecture.
+ */
+export const salesServerLinks = pgTable("sales_server_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  serverKey: text("server_key").notNull(),
+  serverLabel: text("server_label").notNull(),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("sales_server_links_uq").on(t.establishmentId, t.serverKey),
+  index("sales_server_links_org_idx").on(t.organizationId),
+  check("sales_server_links_key_ck", sql`length(${t.serverKey}) BETWEEN 1 AND 120`),
+]);
+
 export const expenseEntries = pgTable("expense_entries", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

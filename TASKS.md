@@ -16,6 +16,14 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
+## Terminé (30/11/2026, v0.102 « Ventes détaillées »)
+- [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
+- [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
+- [x] Import automatique des exports de caisse par profil de colonnes mémorisé
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
+- [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
+
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
@@ -327,8 +335,8 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Configuration guidée §20 (30/11/2026, fil parallèle)
-- [x] v0.102 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
-- [x] v0.102 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
+- [x] v0.103 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
+- [x] v0.103 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
 - [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
 
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)

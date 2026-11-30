@@ -232,7 +232,8 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
 
       {sales && (
         <section className="mt-8 space-y-4" aria-label="Ventes">
-          <h2 className="text-lg font-semibold">Ventes</h2>
+          <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold">Ventes
+            <Link href={`/ventes/analyse?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`} className={buttonClass("secondary", "sm")}>Ventes détaillées (produits, heures, serveurs, tickets)</Link></h2>
           <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <FigureCard figure={sales.tickets} />
             <FigureCard figure={sales.averageTicketTtc} />
