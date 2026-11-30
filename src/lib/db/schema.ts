@@ -1076,6 +1076,8 @@ export const emailOutbox = pgTable("email_outbox", {
   text: text("text").notNull(),
   /** Pièce jointe : document signé (référence, le contenu est lu à l'envoi). */
   signatureRequestId: uuid("signature_request_id"),
+  /** Pièce jointe PDF stockée une fois pour plusieurs destinataires (rapports programmés, v0.88). */
+  attachmentId: uuid("attachment_id").references((): AnyPgColumn => emailAttachments.id, { onDelete: "set null" }),
   /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
   listUnsubscribe: text("list_unsubscribe"),
   /** en_attente, envoye, echec */
@@ -1089,6 +1091,22 @@ export const emailOutbox = pgTable("email_outbox", {
 }, (t) => [
   index("email_outbox_pending_idx").on(t.organizationId, t.status),
   check("email_outbox_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec')`),
+]);
+
+/** Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). */
+export const emailAttachments = pgTable("email_attachments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  mime: text("mime").notNull().default("application/pdf"),
+  /** null : contenu purgé après l'envoi. */
+  content: bytea("content"),
+  size: integer("size").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("email_attachments_org_idx").on(t.organizationId, t.createdAt),
+  check("email_attachments_mime_ck", sql`${t.mime} = 'application/pdf'`),
+  check("email_attachments_size_ck", sql`${t.size} >= 0 AND ${t.size} <= 5242880`),
 ]);
 
 /**
@@ -2055,6 +2073,14 @@ export const reportSchedules = pgTable("report_schedules", {
   /** null = tous les établissements accessibles au créateur. */
   establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
   frequency: text("frequency").notNull(),
+  /** Nom du rapport (objet de l'e-mail). */
+  name: text("name").notNull().default("Rapport de gestion"),
+  /** Heure d'envoi (Paris), au quart d'heure, de 05:00 à 22:45. */
+  sendTime: text("send_time").notNull().default("07:00"),
+  /** Jours d'envoi pour la fréquence « daily » (ISO : 1 = lundi … 7 = dimanche). */
+  weekdays: jsonb("weekdays").$type<number[]>(),
+  attachPdf: boolean("attach_pdf").notNull().default(true),
+  notifyInApp: boolean("notify_in_app").notNull().default(true),
   recipients: jsonb("recipients").$type<string[]>().notNull().default([]),
   /** Dernière période envoyée (AAAA-MM-JJ de début) : jamais deux envois pour la même période. */
   lastPeriodFrom: date("last_period_from", { mode: "string" }),
@@ -2064,7 +2090,9 @@ export const reportSchedules = pgTable("report_schedules", {
   createdAt: createdAt(),
 }, (t) => [
   index("report_schedules_org_idx").on(t.organizationId),
-  check("report_schedules_freq_ck", sql`${t.frequency} IN ('weekly', 'monthly')`),
+  check("report_schedules_freq_ck", sql`${t.frequency} IN ('daily', 'weekly', 'monthly')`),
+  check("report_schedules_time_ck", sql`${t.sendTime} ~ '^(0[5-9]|1[0-9]|2[0-2]):(00|15|30|45)$'`),
+  check("report_schedules_days_ck", sql`${t.frequency} <> 'daily' OR (CASE WHEN jsonb_typeof(${t.weekdays}) = 'array' THEN jsonb_array_length(${t.weekdays}) >= 1 ELSE false END)`),
 ]);
 
 /**
@@ -2409,6 +2437,10 @@ export const automationRules = pgTable("automation_rules", {
   /** Destinataires (membres de l'organisation) ; chacun ne reçoit que ce qu'il a le droit de voir. */
   recipientIds: jsonb("recipient_ids").$type<string[]>().notNull().default([]),
   byEmail: boolean("by_email").notNull().default(false),
+  /** ALORS : notify (prévenir) ou préparer un brouillon (bon de commande, demande d'avoir, demande d'intervention). */
+  action: text("action").notNull().default("notify"),
+  /** Seuils de la règle (chaînes décimales, jamais de flottant ; minutes en entier). */
+  params: jsonb("params").$type<{ thresholdPct?: string; minAmountEur?: string; minutes?: number }>().notNull().default({}),
   enabled: boolean("enabled").notNull().default(true),
   lastTriggeredAt: timestamp("last_triggered_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -2417,7 +2449,55 @@ export const automationRules = pgTable("automation_rules", {
 }, (t) => [
   index("automation_rules_org_idx").on(t.organizationId, t.enabled),
   check("automation_rules_severity_ck", sql`${t.minSeverity} IN ('warning', 'danger')`),
+  check("automation_rules_action_ck", sql`${t.action} IN ('notify', 'draft_purchase_order', 'draft_credit_request', 'draft_maintenance_request')`),
 ]);
+
+/**
+ * Brouillons préparés par une automatisation (v0.88) : rien n'est créé dans les modules (commandes, avoirs, maintenance)
+ * tant qu'une personne n'a pas validé ; la création se fait alors par le service existant, avec les droits de cette personne.
+ */
+export const automationDrafts = pgTable("automation_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  ruleId: uuid("rule_id").references(() => automationRules.id, { onDelete: "set null" }),
+  /** Copie du nom de la règle (gardée si la règle est supprimée). */
+  ruleName: text("rule_name").notNull(),
+  /** purchase_order, credit_request, maintenance_request */
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  summary: text("summary"),
+  /** Saisie préparée pour le service cible (montants en chaînes décimales, jamais de flottant). */
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  sourceHref: text("source_href"),
+  /** Créateur de la règle : ses droits ont servi à préparer le brouillon. */
+  preparedFor: uuid("prepared_for").notNull().references(() => users.id),
+  /** pending, validated, discarded, expired */
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  discardReason: text("discard_reason"),
+  resultEntityType: text("result_entity_type"),
+  resultEntityId: uuid("result_entity_id"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("automation_drafts_org_idx").on(t.organizationId, t.status, t.createdAt),
+  index("automation_drafts_est_idx").on(t.organizationId, t.establishmentId, t.status),
+  check("automation_drafts_kind_ck", sql`${t.kind} IN ('purchase_order', 'credit_request', 'maintenance_request')`),
+  check("automation_drafts_status_ck", sql`${t.status} IN ('pending', 'validated', 'discarded', 'expired')`),
+  check("automation_drafts_validated_ck", sql`${t.status} <> 'validated' OR (${t.decidedBy} IS NOT NULL AND ${t.resultEntityType} IS NOT NULL)`),
+  check("automation_drafts_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/** Occurrences déjà traitées par une règle qui prépare : la même occurrence ne donne jamais deux brouillons. */
+export const automationOccurrences = pgTable("automation_occurrences", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleId: uuid("rule_id").notNull().references(() => automationRules.id, { onDelete: "cascade" }),
+  occurrenceKey: text("occurrence_key").notNull(),
+  draftId: uuid("draft_id").references(() => automationDrafts.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("automation_occurrences_uq").on(t.ruleId, t.occurrenceKey), index("automation_occurrences_org_key_idx").on(t.organizationId, t.occurrenceKey)]);
 
 /** Journal des déclenchements : une situation n'est signalée qu'une fois par jour, par règle et par personne. */
 export const automationRuns = pgTable("automation_runs", {

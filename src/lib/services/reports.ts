@@ -1,6 +1,7 @@
 /**
  * Rapports (lot 8, étape 3) : rapport de gestion d'une période (PDF), exports CSV pour Excel ou le comptable,
- * et envoi automatique par e-mail chaque lundi (semaine écoulée) ou le 1er du mois (mois écoulé).
+ * et envoi automatique par e-mail chaque lundi (semaine écoulée), le 1er du mois (mois écoulé) ou les jours choisis (veille),
+ * à l'heure choisie, PDF joint et notification dans ALTAIR (v0.88).
  * Le rapport réutilise les moteurs existants (résultat estimé, trésorerie, devis, documents) : aucun chiffre recalculé à part.
  * Chaque section n'apparaît que si le rôle peut consulter les données correspondantes.
  */
@@ -15,7 +16,7 @@ import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 import { quoteStatusLabel } from "@/lib/quotes/rules";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { SALES_CHANNEL_LABEL, type SalesChannel } from "@/lib/imports/sales-csv-v2";
-import { csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
+import { addDaysIso, csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
 import { treasury } from "./bank";
 import { dueDocuments } from "./business-docs";
@@ -96,9 +97,9 @@ export async function managementReport(ctx: AccessContext, selection: string | "
 
 export type ManagementReport = Awaited<ReturnType<typeof managementReport>>;
 
-export async function reportPdf(r: ManagementReport, organization: string) {
+export async function reportPdf(r: ManagementReport, organization: string, title = "Rapport de gestion") {
   const b: Block[] = [
-    { kind: "title", text: `Rapport de gestion` },
+    { kind: "title", text: title },
     { kind: "para", text: `${r.label} · ${r.establishments.join(", ")}`, align: "center" },
     { kind: "para", text: `Établi le ${r.generatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })} par ALTAIR. Chiffres estimés à partir des données saisies et importées : ils ne remplacent pas la comptabilité officielle (Pennylane).`, size: 8, align: "center" },
   ];
@@ -112,7 +113,7 @@ export async function reportPdf(r: ManagementReport, organization: string) {
     }
     if (s.table) b.push({ kind: "space", size: 4 }, { kind: "table", size: 9, columns: s.table.columns.map((c, i) => ({ label: c, width: i === 0 ? 65 : 35, align: i === 0 ? "left" as const : "right" as const })), rows: s.table.rows });
   }
-  return renderPdf(b, { title: `Rapport de gestion ${r.label}`, author: organization, footer: `${organization} · rapport ${r.label}` });
+  return renderPdf(b, { title: `${title} ${r.label}`, author: organization, footer: `${organization} · rapport ${r.label}` });
 }
 
 /* ───────── Exports CSV ───────── */
@@ -189,13 +190,47 @@ async function exportTable(ctx: AccessContext, code: string, selection: string |
 
 /* ───────── Envoi automatique ───────── */
 
+/** Heures d'envoi possibles (Paris), au quart d'heure : le planificateur passe toutes les 15 minutes. Même règle que la contrainte SQL. */
+export const SEND_TIMES: readonly string[] = Array.from({ length: (22 - 5 + 1) * 4 }, (_, i) => `${String(5 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+export const DEFAULT_REPORT_NAME = "Rapport de gestion";
+export const FREQUENCIES = [
+  { code: "monthly", label: "Chaque mois (le 1er, mois écoulé)" },
+  { code: "weekly", label: "Chaque lundi (semaine écoulée)" },
+  { code: "daily", label: "Chaque jour choisi (journée de la veille)" },
+] as const;
+export const WEEKDAYS = [
+  { n: 1, label: "Lundi", short: "lun." }, { n: 2, label: "Mardi", short: "mar." }, { n: 3, label: "Mercredi", short: "mer." }, { n: 4, label: "Jeudi", short: "jeu." },
+  { n: 5, label: "Vendredi", short: "ven." }, { n: 6, label: "Samedi", short: "sam." }, { n: 7, label: "Dimanche", short: "dim." },
+] as const;
+const bool = (d: boolean) => z.union([z.boolean(), z.string()]).optional().nullable().transform((v) => (v === undefined || v === null ? d : typeof v === "boolean" ? v : v === "on" || v === "true" || v === "1"));
+
 export const scheduleSchema = z.object({
+  name: z.string().trim().optional().nullable().transform((v) => v || DEFAULT_REPORT_NAME).refine((v) => v.length >= 2 && v.length <= 80, "Nom du rapport : 2 à 80 caractères"),
   establishmentId: z.string().uuid().optional().nullable().or(z.literal("")).transform((v) => v || null),
-  frequency: z.enum(["weekly", "monthly"], { message: "Fréquence invalide" }),
+  frequency: z.enum(["daily", "weekly", "monthly"], { message: "Fréquence invalide" }),
+  sendTime: z.string().optional().nullable().transform((v) => v || "07:00").refine((v) => SEND_TIMES.includes(v), "Heure d'envoi : entre 05:00 et 22:45, au quart d'heure"),
+  weekdays: z.array(z.union([z.number(), z.string()])).optional().nullable()
+    .transform((a, c) => {
+      const out = [...new Set((a ?? []).map((x) => Number(x)))].sort((x, y) => x - y);
+      if (out.some((x) => !Number.isInteger(x) || x < 1 || x > 7)) { c.addIssue({ code: "custom", message: "Jour de la semaine invalide" }); return z.NEVER; }
+      return out;
+    }),
+  attachPdf: bool(true),
+  notifyInApp: bool(true),
   recipients: z.string().transform((v) => [...new Set(v.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))])
     .refine((a) => a.length >= 1 && a.length <= 10, "Entre 1 et 10 adresses")
     .refine((a) => a.every((x) => z.string().email().safeParse(x).success), "Adresse e-mail invalide"),
+}).transform((v, c) => {
+  if (v.frequency === "daily" && !v.weekdays.length) { c.addIssue({ code: "custom", message: "Envoi quotidien : cochez au moins un jour", path: ["weekdays"] }); return z.NEVER; }
+  return { ...v, weekdays: v.frequency === "daily" ? v.weekdays : null };
 });
+
+/** Libellé d'un envoi programmé : « Rapport de gestion · chaque lundi à 07:00 ». */
+export function scheduleLabel(s: { name: string; frequency: string; sendTime: string; weekdays: number[] | null }) {
+  const f = s.frequency === "weekly" ? "chaque lundi (semaine écoulée)" : s.frequency === "daily" ? "chaque jour choisi (veille)" : "chaque mois (mois écoulé)";
+  const days = s.frequency === "daily" && s.weekdays?.length ? ` · ${s.weekdays.length === 7 ? "tous les jours" : s.weekdays.map((n) => WEEKDAYS.find((w) => w.n === n)?.short ?? n).join(" ")}` : "";
+  return `${s.name} · ${f} à ${s.sendTime}${days}`;
+}
 
 export async function listSchedules(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "reports.manage");
@@ -208,8 +243,10 @@ export async function addSchedule(ctx: AccessContext, input: z.input<typeof sche
   assertPermission(ctx, "reports.manage");
   const v = scheduleSchema.parse(input);
   if (v.establishmentId) { const ids = await resolveEstablishmentScope(ctx, v.establishmentId, dbx); if (!ids.length) throw new PermissionDeniedError("establishment"); }
-  const [row] = await dbx.insert(schema.reportSchedules).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, frequency: v.frequency, recipients: v.recipients, createdBy: ctx.userId }).returning();
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.schedule", entityType: "report", entityId: row!.id, after: { frequency: v.frequency, recipients: v.recipients.length } });
+  const [row] = await dbx.insert(schema.reportSchedules).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, name: v.name, frequency: v.frequency, sendTime: v.sendTime,
+    weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients, createdBy: ctx.userId }).returning();
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.schedule", entityType: "report", entityId: row!.id,
+    after: { name: v.name, frequency: v.frequency, sendTime: v.sendTime, weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients.length } });
   return row!;
 }
 
@@ -221,32 +258,50 @@ export async function removeSchedule(ctx: AccessContext, id: string, dbx: DB = d
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.unschedule", entityType: "report", entityId: id });
 }
 
-/** Période due pour un envoi : la semaine écoulée (à partir du lundi) ou le mois écoulé (à partir du 1er). */
-export function duePeriod(frequency: string, today: string): Period { return frequency === "weekly" ? lastWeek(today) : lastMonth(today); }
+/** Période due pour un envoi : la veille (quotidien), la semaine écoulée (à partir du lundi) ou le mois écoulé (à partir du 1er). */
+export function duePeriod(frequency: string, today: string): Period {
+  if (frequency === "daily") { const y = addDaysIso(today, -1); return { from: y, to: y }; }
+  return frequency === "weekly" ? lastWeek(today) : lastMonth(today);
+}
 
-function reportMail(r: ManagementReport, link: string | null, sender: string) {
+/** PDF joint au plus : au-delà, l'e-mail garde le lien et le dit (contrainte email_attachments_size_ck). */
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+function reportMail(r: ManagementReport, link: string | null, sender: string, name = DEFAULT_REPORT_NAME, pdf: "joint" | "trop_lourd" | "non" = "non") {
   const lines = r.sections.flatMap((s) => [`\n${s.title}`, ...s.lines.slice(0, 6).map((l) => `- ${l.label} : ${l.value}${l.previous ? ` (avant : ${l.previous})` : ""}${l.lastYear ? ` (N-1 : ${l.lastYear})` : ""}`), ...(s.table && !s.lines.length ? s.table.rows.slice(0, 5).map((row) => `- ${row.join(" : ")}`) : [])]);
   return {
-    subject: `Rapport de gestion : ${r.label}`,
-    text: `Bonjour,\n\nVoici l'essentiel de ${r.label} (${r.establishments.join(", ")}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle.\n${lines.join("\n")}\n\nLe rapport complet (PDF) et les exports pour Excel : ${link ?? "ALTAIR › Rapports"}\n\n${sender}\n— Envoyé avec ALTAIR.`,
+    subject: `${name} : ${r.label}`,
+    text: `Bonjour,\n\nVoici l'essentiel de ${r.label} (${r.establishments.join(", ")}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle.\n${lines.join("\n")}\n\n${pdf === "joint" ? "Le rapport complet est joint en PDF. " : pdf === "trop_lourd" ? "Le PDF dépasse 5 Mo : il n'est pas joint, ouvrez-le dans ALTAIR. " : ""}Le rapport complet (PDF) et les exports pour Excel : ${link ?? "ALTAIR › Rapports"}\n\n${sender}\n— Envoyé avec ALTAIR.`,
   };
 }
 
 /**
- * Envoie les rapports programmés dont la période est échue et pas encore envoyée (appelé toutes les heures par le planificateur).
+ * Envoie les rapports programmés dont la période est échue et pas encore envoyée (appelé toutes les 15 minutes par le planificateur).
  * Le rapport est établi avec les droits de la personne qui a programmé l'envoi (rôle et établissements autorisés,
  * relus à chaque envoi) ; si elle a quitté l'organisation, est désactivée ou n'a plus le droit de programmer, rien n'est envoyé.
+ * `opts` (planificateur) : heure et jour de Paris ; un envoi ne part qu'à partir de son heure, et pour « daily » les jours cochés.
+ * Sans `opts` : pas de contrôle d'heure ni de jour (compatibilité). Arrêt d'urgence des automatisations : rien n'est envoyé
+ * ni réservé (l'envoi part après la reprise si la période est encore due).
  */
-export async function runDueSchedules(today: string, appUrl: string | null, dbx: DB = defaultDb): Promise<{ sent: number; skipped: number }> {
+export async function runDueSchedules(today: string, appUrl: string | null, dbx: DB = defaultDb, opts?: { hhmm?: string; isoWeekday?: number; /** Tests : appelé juste avant la transaction de réservation (simule un arrêt d'urgence pendant la préparation). */ beforeClaim?: () => Promise<void> }): Promise<{ sent: number; skipped: number }> {
   let sent = 0, skipped = 0;
-  const due = await dbx.select({ s: schema.reportSchedules, disabledAt: schema.users.disabledAt, isDemo: schema.organizations.isDemo }).from(schema.reportSchedules)
+  const due = await dbx.select({ s: schema.reportSchedules, disabledAt: schema.users.disabledAt, isDemo: schema.organizations.isDemo, orgName: schema.organizations.name }).from(schema.reportSchedules)
     .innerJoin(schema.users, eq(schema.users.id, schema.reportSchedules.createdBy))
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.reportSchedules.organizationId))
     .where(eq(schema.reportSchedules.active, true));
   const orgs = new Set<string>();
-  for (const { s, disabledAt, isDemo } of due) {
+  const paused = new Map<string, boolean>();
+  for (const { s, disabledAt, isDemo, orgName } of due) {
+    if (opts?.hhmm && s.sendTime > opts.hhmm) continue;
+    if (s.frequency === "daily" && opts?.isoWeekday && !(s.weekdays ?? []).includes(opts.isoWeekday)) continue;
     const period = duePeriod(s.frequency, today);
     if (s.lastPeriodFrom && s.lastPeriodFrom >= period.from) continue;
+    // Lecture rapide (évite de construire un rapport inutile) ; une fois l'arrêt vu, il vaut pour tout le passage. Relu dans la réservation.
+    if (!paused.get(s.organizationId)) {
+      const [st] = await dbx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, s.organizationId));
+      paused.set(s.organizationId, !!st?.paused);
+    }
+    if (paused.get(s.organizationId)) { skipped++; continue; }
     if (isDemo || disabledAt) { skipped++; continue; }
     const cfg = await activeMailConfig(s.organizationId, dbx);
     if (!cfg) { skipped++; continue; }
@@ -256,12 +311,30 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
       if (!ctx || !hasPermission(ctx.role, "reports.manage")) { skipped++; continue; }
       const r = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
       const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}) });
+      const pdf = s.attachPdf ? Buffer.from(await reportPdf(r, orgName, s.name)) : null;
+      const pdfState = !pdf ? "non" as const : pdf.length > MAX_ATTACHMENT_BYTES ? "trop_lourd" as const : "joint" as const;
+      const link = (cfg.appUrl || appUrl) ? `${cfg.appUrl || appUrl}/rapports?${q}` : null;
+      await opts?.beforeClaim?.();
       await dbx.transaction(async (tx) => {
+        // Arrêt d'urgence relu (et verrouillé) au moment de réserver : un arrêt pendant la préparation du rapport ou du PDF bloque l'envoi.
+        const [stop] = await tx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, s.organizationId)).for("share");
+        if (stop?.paused) { paused.set(s.organizationId, true); skipped++; return; }
         const claimed = await tx.update(schema.reportSchedules).set({ lastPeriodFrom: period.from, lastSentAt: new Date() })
           .where(and(eq(schema.reportSchedules.id, s.id), sql`(${schema.reportSchedules.lastPeriodFrom} IS NULL OR ${schema.reportSchedules.lastPeriodFrom} < ${period.from})`)).returning({ id: schema.reportSchedules.id });
         if (!claimed.length) return;
-        for (const to of s.recipients) await enqueueMail(tx, s.organizationId, { kind: "rapport", to, ...reportMail(r, (cfg.appUrl || appUrl) ? `${cfg.appUrl || appUrl}/rapports?${q}` : null, cfg.senderName) }, cfg);
-        await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { period, recipients: s.recipients.length } });
+        // Un seul PDF stocké, partagé par tous les destinataires ; contenu vidé après l'envoi (purgeSentAttachments).
+        const [att] = pdf && pdfState === "joint" ? await tx.insert(schema.emailAttachments).values({ organizationId: s.organizationId, fileName: `${s.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-").toLowerCase() || "rapport"}-${period.from}${period.to !== period.from ? `-${period.to}` : ""}.pdf`, content: pdf, size: pdf.length }).returning({ id: schema.emailAttachments.id }) : [];
+        for (const to of s.recipients) await enqueueMail(tx, s.organizationId, { kind: "rapport", to, attachmentId: att?.id ?? null, ...reportMail(r, link, cfg.senderName, s.name, pdfState) }, cfg);
+        let notified = 0;
+        if (s.notifyInApp) {
+          // Cloche : la personne qui a programmé l'envoi et les membres dont l'adresse figure parmi les destinataires.
+          const people = await tx.select({ id: schema.users.id }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+            .where(and(eq(schema.memberships.organizationId, s.organizationId), isNull(schema.users.disabledAt),
+              sql`(${schema.users.id} = ${s.createdBy} OR lower(${schema.users.email}) IN (${sql.join(s.recipients.map((x) => sql`${x}`), sql`, `)}))`));
+          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${r.label}`.slice(0, 200), body: `Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: `/rapports?${q}` })));
+          notified = people.length;
+        }
+        await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { period, recipients: s.recipients.length, attached: pdfState === "joint", notified } });
         sent++; orgs.add(s.organizationId);
       });
     } catch (e) {

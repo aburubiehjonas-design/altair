@@ -16,7 +16,12 @@ function fail(e: unknown): FormState {
 
 export async function addScheduleAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reports.manage");
-  try { await addSchedule(s.ctx, { establishmentId: str(f, "establishmentId"), frequency: str(f, "frequency") as "weekly", recipients: str(f, "recipients") }); } catch (e) { return fail(e); }
+  try {
+    await addSchedule(s.ctx, {
+      name: str(f, "name"), establishmentId: str(f, "establishmentId"), frequency: str(f, "frequency") as "weekly", sendTime: str(f, "sendTime") || "07:00",
+      weekdays: f.getAll("weekdays").map(String), attachPdf: f.get("attachPdf") === "on", notifyInApp: f.get("notifyInApp") === "on", recipients: str(f, "recipients"),
+    });
+  } catch (e) { return fail(e); }
   revalidatePath("/rapports");
   return { status: "success", message: "Envoi automatique enregistré." };
 }

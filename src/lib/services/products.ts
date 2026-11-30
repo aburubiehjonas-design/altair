@@ -216,9 +216,12 @@ export async function stockMovementsUnchecked(ctx: AccessContext, establishmentI
     .from(schema.stockLosses)
     .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, toIncl)));
   const purchased = new Map<string, D>(), lost = new Map<string, D>(), last = new Map<string, string>(), lossReasons = new Map<string, Set<string>>();
+  /** Dernière entrée (achat ou réception, transfert reçu ; toutes dates ≤ toIncl) : les pertes et les ventes n'en sont pas. */
+  const lastInflow = new Map<string, string>();
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
   for (const p of [...purchases, ...receptions]) {
     bump(last, p.itemId!, p.date);
+    if (p.kind !== "credit_note") bump(lastInflow, p.itemId!, p.date);
     if (p.date <= since) continue;
     const q = new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1);
     purchased.set(p.itemId!, (purchased.get(p.itemId!) ?? new D(0)).plus(q));
@@ -231,7 +234,8 @@ export async function stockMovementsUnchecked(ctx: AccessContext, establishmentI
   }
   const tr = await transferMovementsUnchecked(ctx, establishmentId, sinceExcl, toIncl, undefined, dbx);
   for (const [id, d] of tr.last) bump(last, id, d);
-  return { purchased, lost, last, lossReasons, transferIn: tr.transferIn, transferOut: tr.transferOut };
+  for (const [id, d] of tr.lastIn) bump(lastInflow, id, d);
+  return { purchased, lost, last, lossReasons, lastInflow, transferIn: tr.transferIn, transferOut: tr.transferOut };
 }
 
 /**
@@ -287,7 +291,7 @@ export interface StockRow {
   /** Transferts reçus d'un autre établissement et envoyés, depuis le dernier inventaire (FIN-STOCK-008). */
   transferredIn: D;
   transferredOut: D;
-  price: { price: string; date: string; supplier: string; source: PriceSource } | null;
+  price: { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null } | null;
   /** Données de valorisation (stock de départ, couches d'entrée, dernier prix) : coût de sortie d'un transfert. */
   valuationInput: ValuationInput;
   /** Valeur selon la méthode de l'organisation (null = prix inconnu ou stock inconnu). */
@@ -301,6 +305,11 @@ export interface StockRow {
   /** Quantité à commander pour atteindre le stock cible (null si cible ou stock inconnu). */
   toOrder: D | null;
   lastMovement: string | null;
+  /**
+   * Dernière entrée de stock (inventaire validé où le produit est compté, achat ou réception, transfert reçu), ou null :
+   * repère d'un épisode de réapprovisionnement (clé d'occurrence des automatisations, v0.88). Une perte ou une vente ne la change pas.
+   */
+  lastInflow: string | null;
   /** Seuil de surstock propre au produit, en jours (FIN-STOCK-007) ; null = réglage de l'établissement. */
   overstockDays: number | null;
   /** Stock théorique (FIN-STOCK-005), chiffre séparé : null si non demandé. Ne modifie ni quantity, ni status, ni toOrder. */
@@ -344,9 +353,9 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
   const prices = await lastPrices(ctx, [establishmentId], asOf, items.map((i) => i.id), dbx);
   const method = await getValuationMethod(ctx, dbx);
   const lots = method === "dernier_prix" ? new Map() : await stockLots(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
-  const { purchased, lost, last, lossReasons, transferIn, transferOut } = await stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx);
+  const { purchased, lost, last, lossReasons, lastInflow, transferIn, transferOut } = await stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx);
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
-  if (inv) for (const id of counted.keys()) bump(last, id, inv.countDate);
+  if (inv) for (const id of counted.keys()) { bump(last, id, inv.countDate); bump(lastInflow, id, inv.countDate); }
   const theo = opts.theoretical ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx) : null;
 
   return items.map((item) => {
@@ -369,6 +378,7 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
       minStock, targetStock, status,
       toOrder: quantity !== null && targetStock ? D.max(targetStock.minus(quantity), 0) : null,
       lastMovement: last.get(item.id) ?? null,
+      lastInflow: lastInflow.get(item.id) ?? null,
       overstockDays: s?.overstockDays ?? null,
       theoretical: theo ? theoreticalRow(theo, item.id, quantity, lossReasons.get(item.id)) : null,
     };

@@ -203,6 +203,20 @@
 - [ ] Journal des téléchargements des PDF générés (K-135) ; versions des fichiers salariés (K-134)
 - [ ] Sous-traitants, registre des violations, durées de conservation appliquées (cahier des charges §15.13)
 
+## Automatisations qui préparent (v0.88)
+- [x] Migration 0069 (`automatisations`) : `automation_rules.action` et `params`, `automation_drafts`, `automation_occurrences` (unique règle + occurrence), `report_schedules` (nom, heure, jours, PDF joint, notification), `email_attachments` et `email_outbox.attachment_id`
+- [x] Actions « préparer un bon de commande » (seuil de stock, quantité au stock cible, colis, fournisseur du dernier prix ou offre unique), « préparer une demande d'avoir » (écart de réception), « préparer une demande d'intervention » (problème ouvert, entretien en retard) ; aucune commande, aucun envoi, aucun paiement automatique
+- [x] `/automatisations/brouillons` : liste par statut et établissement, fiche modifiable (lignes, fournisseur, date), validation sous `purchases.manage` ou `maintenance.manage` (création du bon de commande en brouillon, de la demande d'avoir ou prise en charge du problème), écart avec motif, expiration à 14 jours
+- [x] Idempotence : une occurrence (produit + dernière entrée de stock, commande + lignes, problème, entretien + échéance, pointage du jour) ne produit jamais deux brouillons ni deux alertes
+- [x] Déclencheurs financiers : masse salariale (seuil réglable), food cost au-dessus de l'objectif (sinon « Donnée manquante »), écart de stock inexpliqué au-delà d'un montant (Decimal, pas de flottant)
+- [x] Déclencheurs de pointage : retard (≥ tolérance), sortie non pointée, heures au-delà du planning ; e-mail sans nom (K-139)
+- [x] Droits du créateur relus à chaque passe, destinataires filtrés par droit et établissement ; arrêt d'urgence qui arrête aussi les brouillons et les rapports programmés
+- [x] Rapports quotidiens, hebdomadaires ou mensuels avec nom, heure (quart d'heure), jours de la semaine, PDF joint (stocké une fois, purgé après envoi) et notification dans ALTAIR
+- [x] Tests : unitaires `automation-rules`, `clock-plan-gaps`, `report-schedule` ; intégration `automation-drafts`, `automation-triggers`, `reports`, `automations`
+- [ ] Pastille « brouillons à valider » dans le menu (K-144)
+- [ ] Envoi de la demande d'intervention par la boîte connectée, après accord du porteur (K-143)
+- [ ] Rattrapage d'un rapport quotidien manqué (K-142)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

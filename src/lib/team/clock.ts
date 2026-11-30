@@ -142,29 +142,66 @@ export function serviceMinutes(hhmm: string): number {
 
 export type PlannedShift = { startTime: string; endTime: string; breakMinutes: number };
 
+/** Écarts structurés entre le prévu et le pointé d'une journée de service (minutes entières, jamais de montant). */
+export interface PlanGaps {
+  /** Aucun shift prévu ce jour. */
+  noShift: boolean;
+  /** Shift prévu, aucun pointage, et l'heure de début (+ tolérance) est passée. */
+  noClock: boolean;
+  /** Heure de début du premier shift (« HH:MM »), null sans shift. */
+  firstStart: string | null;
+  /** Fin du dernier shift en minutes de journée de service (après minuit : +24 h), null sans shift. */
+  plannedEndMinutes: number | null;
+  /** Arrivée − début prévu (peut être négatif) ; null sans shift ou sans pointage. */
+  lateMinutes: number | null;
+  /** Fin prévue − départ de la dernière période terminée ; null sinon. */
+  earlyMinutes: number | null;
+  /** Une période de travail n'a pas de départ pointé. */
+  openSession: boolean;
+  /** Minutes travaillées, null si une période n'est pas terminée. */
+  workedMinutes: number | null;
+  /** Somme des shifts prévus (pauses déduites). */
+  plannedMinutes: number;
+  /** workedMinutes − plannedMinutes, null sans shift ou si une période n'est pas terminée. */
+  overtimeMinutes: number | null;
+  /** Minute « maintenant » de la journée `day` (Infinity si la journée est passée, -Infinity si elle est à venir). */
+  nowMinutes: number;
+}
+
+export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): PlanGaps {
+  const nowMinutes = serviceDay(now) === day ? serviceMinutes(parisHHMM(now)) : day < serviceDay(now) ? Infinity : -Infinity;
+  const worked = workedMinutes(sessions);
+  const openSession = sessions.some((x) => x.end === null);
+  if (!shifts.length) {
+    return { noShift: true, noClock: false, firstStart: null, plannedEndMinutes: null, lateMinutes: null, earlyMinutes: null, openSession, workedMinutes: worked, plannedMinutes: 0, overtimeMinutes: null, nowMinutes };
+  }
+  const first = [...shifts].sort((a, b) => serviceMinutes(a.startTime) - serviceMinutes(b.startTime))[0]!;
+  const lastEnd = Math.max(...shifts.map((x) => { const st = serviceMinutes(x.startTime); let en = serviceMinutes(x.endTime); if (en <= st) en += 1440; return en; }));
+  const planned = shifts.reduce((t, x) => t + plannedMinutes(x), 0);
+  const base = { noShift: false, firstStart: first.startTime, plannedEndMinutes: lastEnd, openSession, workedMinutes: worked, plannedMinutes: planned, nowMinutes };
+  if (!sessions.length) {
+    return { ...base, noClock: nowMinutes > serviceMinutes(first.startTime) + LATE_TOLERANCE_MINUTES, lateMinutes: null, earlyMinutes: null, overtimeMinutes: null };
+  }
+  const arrive = serviceMinutes(parisHHMM(sessions[0]!.start));
+  const lastSession = sessions[sessions.length - 1]!;
+  const earlyMinutes = lastSession.end ? lastEnd - serviceMinutes(parisHHMM(lastSession.end)) : null;
+  return { ...base, noClock: false, lateMinutes: arrive - serviceMinutes(first.startTime), earlyMinutes, overtimeMinutes: worked === null ? null : worked - planned };
+}
+
 /** Écarts entre le prévu et le pointé (retard, départ anticipé, absence, présence hors planning). */
 export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[], now: Date, day: string): string[] {
+  const g = planGaps(shifts, sessions, now, day);
   const out: string[] = [];
-  if (!shifts.length) {
+  if (g.noShift) {
     if (sessions.length) out.push("Pointé sans shift prévu");
     return out;
   }
-  const first = [...shifts].sort((a, b) => serviceMinutes(a.startTime) - serviceMinutes(b.startTime))[0]!;
-  const lastEnd = Math.max(...shifts.map((s) => { const st = serviceMinutes(s.startTime); let en = serviceMinutes(s.endTime); if (en <= st) en += 1440; return en; }));
-  const nowMin = serviceDay(now) === day ? serviceMinutes(parisHHMM(now)) : day < serviceDay(now) ? Infinity : -Infinity;
   if (!sessions.length) {
-    if (nowMin > serviceMinutes(first.startTime) + LATE_TOLERANCE_MINUTES) out.push(`Pas de pointage (prévu à ${first.startTime})`);
+    if (g.noClock) out.push(`Pas de pointage (prévu à ${g.firstStart})`);
     return out;
   }
-  const arrive = serviceMinutes(parisHHMM(sessions[0]!.start));
-  const late = arrive - serviceMinutes(first.startTime);
-  if (late > LATE_TOLERANCE_MINUTES) out.push(`Retard de ${late} min`);
-  const lastSession = sessions[sessions.length - 1]!;
-  if (lastSession.end) {
-    const leave = serviceMinutes(parisHHMM(lastSession.end));
-    const early = lastEnd - leave;
-    if (early > LATE_TOLERANCE_MINUTES) out.push(`Départ ${early} min avant la fin prévue`);
-  }
+  if (g.lateMinutes !== null && g.lateMinutes > LATE_TOLERANCE_MINUTES) out.push(`Retard de ${g.lateMinutes} min`);
+  if (g.earlyMinutes !== null && g.earlyMinutes > LATE_TOLERANCE_MINUTES) out.push(`Départ ${g.earlyMinutes} min avant la fin prévue`);
   return out;
 }
 

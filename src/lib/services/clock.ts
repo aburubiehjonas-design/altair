@@ -9,7 +9,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  CLOCK_KINDS, OFFLINE_MAX_AGE_HOURS, PIN_LOCK_MINUTES, PIN_MAX_FAILURES, allowedNext, buildSessions, compareWithPlan, parisHHMM,
+  CLOCK_KINDS, OFFLINE_MAX_AGE_HOURS, PIN_LOCK_MINUTES, PIN_MAX_FAILURES, allowedNext, buildSessions, compareWithPlan, parisHHMM, planGaps,
   pinProblem, plannedMinutes, serviceDay, stateAfter, workedMinutes, type ClockKind,
 } from "@/lib/team/clock";
 import { hashPassword, verifyPassword } from "./auth";
@@ -268,15 +268,16 @@ export async function punchOffline(ctx: AccessContext, input: z.input<typeof off
 /* ───────────── Responsable : présences, corrections ───────────── */
 
 /** Journée de pointage : chaque salarié prévu ou pointé, ses périodes, ses heures et les écarts. */
-export async function dayBoard(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const d = isoDate.parse(day);
+/**
+ * Lignes du jour (pointages, shifts prévus, écarts) d'un établissement. Ne vérifie aucun droit : l'appelant a vérifié
+ * clock.view et l'établissement (dayBoard, déclencheurs « pointage » des automatisations).
+ */
+export async function clockDayRowsUnchecked(ctx: AccessContext, establishmentId: string, d: string, now: Date, dbx: DB = defaultDb) {
   const all = await dbx.select().from(schema.clockEvents).where(and(eq(schema.clockEvents.organizationId, ctx.organizationId), eq(schema.clockEvents.establishmentId, establishmentId), eq(schema.clockEvents.day, d))).orderBy(asc(schema.clockEvents.at));
   const shifts = await dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId), eq(schema.shifts.date, d)));
   const ids = [...new Set([...all.map((e) => e.employeeId), ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : []))])];
   const people = ids.length ? await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))) : [];
-  const rows = people.map((p) => {
+  return people.map((p) => {
     const events = all.filter((e) => e.employeeId === p.id);
     const valid = events.filter((e) => e.status !== "annule");
     const counted = valid.filter((e) => e.status === "ok");
@@ -291,8 +292,16 @@ export async function dayBoard(ctx: AccessContext, establishmentId: string, day:
       state: stateAfter((counted[counted.length - 1]?.kind ?? null) as ClockKind | null),
       issues: [...issues, ...gaps, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
       pending,
+      planGaps: planGaps(mineShifts, sessions, now, d),
     };
   }).sort((a, b) => a.employee.team.localeCompare(b.employee.team) || a.employee.name.localeCompare(b.employee.name));
+}
+
+export async function dayBoard(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = isoDate.parse(day);
+  const rows = await clockDayRowsUnchecked(ctx, establishmentId, d, now, dbx);
   const staff = await dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, birthName: schema.employees.birthName })
     .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt)))
     .orderBy(asc(schema.employees.firstName));

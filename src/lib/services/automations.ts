@@ -1,14 +1,22 @@
 /**
- * Automatisations : « SI une situation apparaît ALORS prévenir ces personnes » (cloche, et e-mail si la boîte d'envoi est configurée).
- * Les situations viennent des alertes d'ALTAIR et des relances commerciales, recalculées avec les droits de chaque destinataire :
- * personne ne reçoit ce qu'il ne pourrait pas voir. Aucune règle ne modifie de données. Arrêt d'urgence : tout s'arrête.
+ * Automatisations : « SI une situation apparaît ALORS prévenir ces personnes » (cloche, et e-mail si la boîte d'envoi est configurée),
+ * ou « ALORS préparer un brouillon » (v0.88 : bon de commande, demande d'avoir, demande d'intervention, voir automation-drafts.ts).
+ * Les situations viennent des alertes d'ALTAIR, des relances commerciales et des déclencheurs calculés (finances, pointage :
+ * automation-triggers.ts), recalculées avec les droits de chaque destinataire : personne ne reçoit ce qu'il ne pourrait pas voir.
+ * Un brouillon est préparé avec les droits du créateur de la règle et n'existe dans son module qu'après validation humaine.
+ * Arrêt d'urgence : tout s'arrête (signalements, brouillons, rapports programmés).
  * Droits : `automations.manage` (propriétaire, administrateur, direction).
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { EVENT_WINDOW_HOURS, GROUP_COVERS, MAX_ITEMS_PER_PASS, SEVERITIES, TRIGGERS, inRunWindow, isEventTrigger, matches, situationKey, triggerLabel, type Situation } from "@/lib/automations/rules";
+import {
+  ACTIONS, ACTION_PERMISSION, EVENT_WINDOW_HOURS, GROUP_COVERS, MAX_ITEMS_PER_PASS, RuleParamsError, SEVERITIES, TRIGGERS, inRunWindow, isActionAllowed, isComputedTrigger,
+  isDraftAction, isEventTrigger, isOnceTrigger, matches, parseRuleParams, situationKey, triggerLabel, type DraftAction, type RuleParams, type Situation,
+} from "@/lib/automations/rules";
+import { computedSituations } from "./automation-triggers";
+import { countPendingDrafts, prepareDrafts, previewDrafts } from "./automation-drafts";
 import { listAlerts } from "./alerts";
 import { dueFollowUps } from "./commercial";
 import { loadAccessContext } from "./access";
@@ -16,7 +24,8 @@ import { activeMailConfig, enqueueMail } from "./mail";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
-export class AutomationError extends Error {}
+export { AutomationError } from "@/lib/automations/errors";
+import { AutomationError } from "@/lib/automations/errors";
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const R = schema.automationRules;
 
@@ -27,6 +36,14 @@ export const ruleSchema = z.object({
   establishmentId: z.string().uuid().optional().nullable().or(z.literal("")).transform((v) => v || null),
   recipientIds: z.array(z.string().uuid()).min(1, "Choisissez au moins une personne à prévenir").max(30),
   byEmail: z.boolean().default(false),
+  /** ALORS : prévenir (défaut) ou préparer un brouillon (v0.88). */
+  action: z.enum(ACTIONS.map((a) => a.code) as [string, ...string[]], { message: "Action invalide" }).default("notify"),
+  /** Seuils (chaînes décimales ; minutes entières), validés selon la situation (PARAMS_SPEC). */
+  params: z.record(z.string(), z.unknown()).optional().nullable(),
+}).transform((v, c) => {
+  if (!isActionAllowed(v.action, v.trigger)) { c.addIssue({ code: "custom", message: "Cette action n'est pas possible pour cette situation.", path: ["action"] }); return z.NEVER; }
+  try { return { ...v, params: parseRuleParams(v.trigger, v.params) as RuleParams }; }
+  catch (e) { c.addIssue({ code: "custom", message: e instanceof RuleParamsError ? e.message : "Seuil invalide.", path: ["params"] }); return z.NEVER; }
 });
 export type RuleInput = z.input<typeof ruleSchema>;
 
@@ -38,6 +55,8 @@ export async function members(ctx: AccessContext, dbx: DB = defaultDb) {
 }
 
 async function checkInput(ctx: AccessContext, v: z.output<typeof ruleSchema>, dbx: DB) {
+  // Règle qui prépare un brouillon : son auteur doit lui-même pouvoir créer ce brouillon (aucune élévation de droits).
+  if (isDraftAction(v.action)) assertPermission(ctx, ACTION_PERMISSION[v.action as DraftAction]);
   if (v.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
   const ids = [...new Set(v.recipientIds)];
   const ok = await dbx.select({ id: schema.memberships.userId }).from(schema.memberships)
@@ -71,7 +90,11 @@ export async function updateRule(ctx: AccessContext, id: string, input: RuleInpu
   const v = ruleSchema.parse(input);
   const recipientIds = await checkInput(ctx, v, dbx);
   return dbx.transaction(async (tx) => {
-    const [r] = await tx.update(R).set({ ...v, recipientIds, updatedAt: new Date() }).where(eq(R.id, id)).returning();
+    // Règle « préparer un brouillon » modifiée par une autre personne : elle en devient l'auteur et la règle tourne désormais
+    // avec SES droits (établissements compris). Sinon, une personne limitée à un établissement pourrait faire préparer des
+    // brouillons ailleurs en empruntant les droits plus larges du créateur (aucune élévation).
+    const owner = isDraftAction(v.action) && before.createdBy !== ctx.userId ? { createdBy: ctx.userId } : {};
+    const [r] = await tx.update(R).set({ ...v, recipientIds, ...owner, updatedAt: new Date() }).where(eq(R.id, id)).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "automation.update", entityType: "automation_rule", entityId: id, before, after: r });
     return r!;
   });
@@ -130,7 +153,7 @@ export async function automationsOverview(ctx: AccessContext, dbx: DB = defaultD
   const [counts] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.automationRuns)
     .innerJoin(R, eq(R.id, schema.automationRuns.ruleId))
     .where(and(eq(schema.automationRuns.organizationId, ctx.organizationId), sql`${schema.automationRuns.createdAt} > now() - interval '7 days'`, visibleRuns));
-  return { rules: rules.map((x) => ({ ...x.r, establishmentName: x.est })), runs, last7Days: Number(counts?.n ?? 0), state: await automationState(ctx.organizationId, dbx) };
+  return { rules: rules.map((x) => ({ ...x.r, establishmentName: x.est })), runs, last7Days: Number(counts?.n ?? 0), state: await automationState(ctx.organizationId, dbx), pendingDrafts: await countPendingDrafts(ctx, dbx) };
 }
 
 /** Situations visibles par une personne, pour un type donné, sur les établissements de la règle. */
@@ -160,13 +183,19 @@ async function eventsFor(person: AccessContext, trigger: string, ests: string[],
   return [];
 }
 
-async function situationsFor(person: AccessContext, rule: { trigger: string; establishmentId: string | null }, today: string, dbx: DB, now: Date = new Date()): Promise<Situation[]> {
+async function situationsFor(person: AccessContext, rule: { trigger: string; establishmentId: string | null; params?: RuleParams }, today: string, dbx: DB, now: Date = new Date(), notes?: string[]): Promise<Situation[]> {
   let ests: string[];
   if (rule.establishmentId) ests = canAccessEstablishment(person, rule.establishmentId) ? [rule.establishmentId] : [];
   else if (person.establishmentIds) ests = [...person.establishmentIds];
   else ests = (await dbx.select({ id: schema.establishments.id }).from(schema.establishments).where(eq(schema.establishments.organizationId, person.organizationId))).map((e) => e.id);
   if (!ests.length) return [];
   if (isEventTrigger(rule.trigger)) return eventsFor(person, rule.trigger, ests, today, now, dbx);
+  // Finances et pointage (v0.88) : calculés avec les droits de la personne (automation-triggers.ts).
+  if (isComputedTrigger(rule.trigger, rule.params ?? {})) {
+    const r = await computedSituations(person, { trigger: rule.trigger, params: rule.params ?? {} }, ests, today, now, dbx);
+    notes?.push(...r.notes);
+    return r.items;
+  }
   if (rule.trigger === "relance") {
     if (!hasPermission(person.role, "quotes.view")) return [];
     const due = await dueFollowUps(person, ests, today, dbx);
@@ -176,10 +205,15 @@ async function situationsFor(person: AccessContext, rule: { trigger: string; est
 }
 
 /** Ce qu'une règle signalerait maintenant (sans rien envoyer) : pour vérifier une règle avant de compter dessus. */
-export async function previewRule(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
+export async function previewRule(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb, now: Date = new Date()) {
   assertPermission(ctx, "automations.manage");
   const rule = await load(ctx, id, dbx);
-  const out: { name: string; items: Situation[] }[] = [];
+  const out: { name: string; items: Situation[]; notes?: string[] }[] = [];
+  if (isDraftAction(rule.action)) {
+    // Règle qui prépare : ce qui serait préparé (rien n'est écrit), avec les droits du créateur limités à ceux qui regardent.
+    const p = await previewDrafts(ctx, rule, today, now, dbx);
+    return [{ name: "Brouillons qui seraient préparés", dryRun: true, notes: p.note ? [p.note] : [], items: p.items.map((x): Situation => ({ kind: x.kind, severity: "warning", title: x.title, detail: x.summary, href: "/automatisations/brouillons" })) }];
+  }
   for (const uid of rule.recipientIds) {
     const person = await loadAccessContext(uid, ctx.organizationId, dbx);
     const [u] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, uid));
@@ -187,7 +221,8 @@ export async function previewRule(ctx: AccessContext, id: string, today: string,
     // L'aperçu est lu par l'auteur de la règle : on ne lui montre que ce qui touche ses propres établissements.
     const seen: AccessContext = ctx.establishmentIds === null ? person
       : { ...person, establishmentIds: person.establishmentIds === null ? [...ctx.establishmentIds] : person.establishmentIds.filter((e) => ctx.establishmentIds!.includes(e)) };
-    out.push({ name: u.name, items: (await situationsFor(seen, rule, today, dbx)).filter((s) => matches(rule, s)) });
+    const notes: string[] = [];
+    out.push({ name: u.name, items: (await situationsFor(seen, rule, today, dbx, now, notes)).filter((s) => matches(rule, s)), notes });
   }
   return out;
 }
@@ -197,7 +232,7 @@ export async function previewRule(ctx: AccessContext, id: string, today: string,
  * (cloche ; e-mail récapitulatif si demandé, boîte configurée et organisation réelle). Rien pendant l'arrêt d'urgence.
  */
 export async function runAutomations(organizationId: string, today: string, parisHour: number, dbx: DB = defaultDb, now: Date = new Date()) {
-  const res = { rules: 0, notified: 0, emailed: 0, paused: false, outsideHours: false };
+  const res = { rules: 0, notified: 0, emailed: 0, drafts: 0, paused: false, outsideHours: false };
   if (!inRunWindow(parisHour)) { res.outsideHours = true; return res; }
   if ((await automationState(organizationId, dbx)).paused) { res.paused = true; return res; }
   const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
@@ -206,12 +241,20 @@ export async function runAutomations(organizationId: string, today: string, pari
   const cfg = org.isDemo ? null : await activeMailConfig(organizationId, dbx);
   for (const rule of rules) {
     res.rules++;
+    if (isDraftAction(rule.action)) {
+      // Règle « préparer » : droits du créateur, idempotence par occurrence, arrêt d'urgence relu dans chaque transaction.
+      try {
+        const d = await prepareDrafts(rule, today, now, dbx, { cfg });
+        res.drafts += d.drafts; res.notified += d.notified; res.emailed += d.emailed;
+      } catch (e) { console.error("[automatisations] brouillons", rule.id, e); }
+      continue;
+    }
     let fired = false;
     for (const uid of rule.recipientIds) {
       const person = await loadAccessContext(uid, organizationId, dbx);
       if (!person) continue;
       let found = (await situationsFor(person, rule, today, dbx, now)).filter((s) => matches(rule, s));
-      if (found.length && isEventTrigger(rule.trigger)) {
+      if (found.length && isOnceTrigger(rule.trigger)) {
         // Un événement déjà signalé (un autre jour) ne revient pas.
         const seen = new Set((await dbx.select({ k: schema.automationRuns.itemKey }).from(schema.automationRuns)
           .where(and(eq(schema.automationRuns.ruleId, rule.id), eq(schema.automationRuns.userId, uid), inArray(schema.automationRuns.itemKey, found.map(situationKey))))).map((x) => x.k));
@@ -236,9 +279,14 @@ export async function runAutomations(organizationId: string, today: string, pari
         if (rule.byEmail && cfg) {
           const [u] = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, uid));
           if (u) {
-            const lines = fresh.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
+            // Pointage : l'e-mail ne nomme personne (K-139) ; les noms restent dans la cloche, réservée à « clock.view ».
+            const clock = TRIGGERS.find((t) => t.code === rule.trigger)?.group === "pointage";
+            // Un lien par établissement et par journée (l'URL ne contient ni nom ni salarié, seulement l'établissement et la date).
+            const clockLinks = [...new Map(fresh.map((s) => [s.href, 0])).keys()].slice(0, 10);
+            const lines = clock ? `• ${fresh.length} pointage(s) à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
+              : fresh.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
             const sent = await enqueueMail(tx, organizationId, { kind: "automatisation", to: u.email,
-              subject: `${rule.name} : ${fresh.length} situation(s) à regarder`,
+              subject: clock ? `${rule.name} : ${fresh.length} pointage(s) à vérifier` : `${rule.name} : ${fresh.length} situation(s) à regarder`,
               text: `Bonjour ${u.name.split(" ")[0] ?? u.name},\n\nLa règle « ${rule.name} » a repéré :\n\n${lines}\n\nCet e-mail est envoyé par une automatisation d'ALTAIR. Pour la modifier ou tout arrêter : ${cfg.appUrl}/automatisations\n\n${cfg.senderName}` }, cfg);
             if (sent) res.emailed++;
           }
@@ -252,12 +300,12 @@ export async function runAutomations(organizationId: string, today: string, pari
 }
 
 /** Passe du planificateur sur toutes les organisations qui ont au moins une règle active. */
-export async function runAllAutomations(today: string, parisHour: number, dbx: DB = defaultDb) {
+export async function runAllAutomations(today: string, parisHour: number, dbx: DB = defaultDb, now: Date = new Date()) {
   const orgs = await dbx.selectDistinct({ id: R.organizationId }).from(R).where(eq(R.enabled, true));
-  let notified = 0, emailed = 0;
+  let notified = 0, emailed = 0, drafts = 0;
   for (const o of orgs) {
-    try { const r = await runAutomations(o.id, today, parisHour, dbx); notified += r.notified; emailed += r.emailed; }
+    try { const r = await runAutomations(o.id, today, parisHour, dbx, now); notified += r.notified; emailed += r.emailed; drafts += r.drafts; }
     catch (e) { console.error("[automatisations]", o.id, e); }
   }
-  return { notified, emailed };
+  return { notified, emailed, drafts };
 }

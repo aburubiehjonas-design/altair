@@ -141,7 +141,11 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
   });
 }
 
-export interface OutgoingMail { kind: string; to: string; subject: string; text: string; signatureRequestId?: string | null; /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null }
+export interface OutgoingMail {
+  kind: string; to: string; subject: string; text: string; signatureRequestId?: string | null;
+  /** URL https de désabonnement en un clic (campagnes). */ listUnsubscribe?: string | null;
+  /** Pièce jointe PDF déjà stockée dans email_attachments (rapports programmés, v0.88). */ attachmentId?: string | null;
+}
 
 /**
  * Met un e-mail en file, dans la transaction de l'action qui le provoque. Sans boîte active : rien (renvoie false).
@@ -152,7 +156,7 @@ export async function enqueueMail(dbx: DB | Tx, organizationId: string, mail: Ou
   if (!active) return false;
   const to = mail.to.trim().toLowerCase();
   if (!z.string().email().safeParse(to).success) return false;
-  await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null });
+  await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, attachmentId: mail.attachmentId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null });
   return true;
 }
 
@@ -202,15 +206,23 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
     const signIds = pending.map((m) => m.signatureRequestId).filter((x): x is string => !!x);
     const docs = signIds.length ? await dbx.select({ id: schema.signatureRequests.id, pdf: schema.signatureRequests.signedPdf, fileName: schema.signatureRequests.fileName })
       .from(schema.signatureRequests).where(inArray(schema.signatureRequests.id, signIds)) : [];
+    const attIds = [...new Set(pending.map((m) => m.attachmentId).filter((x): x is string => !!x))];
+    const atts = attIds.length ? await dbx.select({ id: schema.emailAttachments.id, fileName: schema.emailAttachments.fileName, content: schema.emailAttachments.content, mime: schema.emailAttachments.mime })
+      .from(schema.emailAttachments).where(and(inArray(schema.emailAttachments.id, attIds), eq(schema.emailAttachments.organizationId, organizationId))) : [];
     for (const m of pending) {
       const doc = docs.find((d) => d.id === m.signatureRequestId);
+      const att = m.attachmentId ? atts.find((a) => a.id === m.attachmentId) : undefined;
+      // Pièce jointe purgée (envoi très tardif ou renvoi) : l'e-mail part sans elle et le dit.
+      const attachmentGone = !!m.attachmentId && !att?.content;
       try {
         // Mode « log » (tests, e2e) : une adresse en « @refus-temporaire.invalid » simule un refus temporaire de Gmail.
         if (logTransport() && m.toEmail.endsWith("@refus-temporaire.invalid")) throw Object.assign(new Error("simulé"), { responseCode: 421 });
         await t.sendMail({
-          from: { name: cfg.senderName, address: cfg.address }, replyTo: cfg.address, to: m.toEmail, subject: m.subject, text: m.text,
+          from: { name: cfg.senderName, address: cfg.address }, replyTo: cfg.address, to: m.toEmail, subject: m.subject,
+          text: attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text,
           headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, cfg.address) : undefined,
-          attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }] : undefined,
+          attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }]
+            : att?.content ? [{ filename: att.fileName, content: Buffer.from(att.content), contentType: att.mime }] : undefined,
         });
         // Un code de signature, un lien d'invitation ou de nouveau mot de passe ne restent pas lisibles en base une fois envoyés.
         const scrub = ALWAYS_SCRUBBED.includes(m.kind) ? { text: SCRUBBED_TEXT }
@@ -256,6 +268,20 @@ export async function scrubExpiredLinks(dbx: DB = defaultDb, now = new Date()): 
   return rows.length;
 }
 
+/**
+ * Pièces jointes (rapports programmés) : contenu vidé dès qu'aucun e-mail lié n'est en attente, et au plus tard 7 jours après
+ * leur création. La ligne reste (nom, taille) ; un renvoi part sans la pièce jointe, avec la mention « PDF disponible dans ALTAIR ».
+ */
+export async function purgeSentAttachments(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const a = schema.emailAttachments;
+  const rows = await dbx.update(a).set({ content: null })
+    .where(and(sql`${a.content} IS NOT NULL`, or(
+      sql`NOT EXISTS (SELECT 1 FROM email_outbox o WHERE o.attachment_id = ${a.id} AND o.status = 'en_attente')`,
+      lt(a.createdAt, new Date(now.getTime() - 7 * 86_400_000)))))
+    .returning({ id: a.id });
+  return rows.length;
+}
+
 /** Relance des e-mails restés en file (planificateur) : organisations avec des e-mails en attente de moins de 7 jours. */
 export async function deliverAllPending(dbx: DB = defaultDb, now = new Date()): Promise<{ sent: number; failed: number }> {
   const o = schema.emailOutbox;
@@ -270,6 +296,7 @@ export async function deliverAllPending(dbx: DB = defaultDb, now = new Date()): 
       if (r.sent < 50) break;
     }
   }
+  try { await purgeSentAttachments(now, dbx); } catch (e) { console.error("[mail] purge des pièces jointes", e); }
   return { sent, failed };
 }
 

@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
@@ -134,5 +134,98 @@ describe("devis : dates de Paris", () => {
     expect(nov.sections.find((s) => s.title === "Devis")!.lines[0]!.value).toMatch(/^2 · /);
     const oct = await managementReport(A.ctx, est, { from: "2026-10-01", to: "2026-10-31" }, TODAY);
     expect(oct.sections.find((s) => s.title === "Devis")).toBeUndefined();
+  });
+});
+
+describe("envoi programmé v0.88 : nom, heure, jours, PDF joint, notification, arrêt d'urgence", () => {
+  it("quotidien : pas avant l'heure ni un jour non coché ; une fois pour la veille ; PDF joint et notification ; purge après l'envoi", async () => {
+    const { vi } = await import("vitest");
+    const nodemailer = (await import("nodemailer")).default;
+    const { deliverOutbox, purgeSentAttachments } = await import("@/lib/services/mail");
+    const { setPaused } = await import("@/lib/services/automations");
+    const C = await makeTenant("Quotidien");
+    const coC = await createCompany(C.ctx, { legalName: "Quotidien SAS" });
+    const estC = (await createEstablishment(C.ctx, { companyId: coC.id, name: "Le Quotidien" })).id;
+    expect((await importSalesFile(C.ctx, { establishmentId: estC, fileName: "v.csv", content: "date;reference;categorie;montant_ttc;taux_tva;couverts\n2026-11-30;Q1;Cuisine;55,00;10;2", today: "2026-11-30" })).ok).toBe(true);
+    await db.insert(schema.integrationConnections).values({ organizationId: C.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "quotidien@example.com", senderName: "Le Quotidien", appUrl: "http://localhost:3000" } });
+    await expect(addSchedule(C.ctx, { name: "Point du matin", frequency: "daily", sendTime: "08:15", recipients: "a@example.com" })).rejects.toThrow(/au moins un jour/);
+    const sc = await addSchedule(C.ctx, { name: "Point du matin", establishmentId: estC, frequency: "daily", sendTime: "08:15", weekdays: ["2", "3"], recipients: `${C.ctx.userId.slice(0, 4)}@example.com, compta@example.com` });
+    expect([sc.name, sc.sendTime, sc.weekdays, sc.attachPdf, sc.notifyInApp]).toEqual(["Point du matin", "08:15", [2, 3], true, true]);
+    const mine = () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, C.ctx.organizationId));
+    // Mardi 1er décembre 2026 (ISO 2) à 08:00 : trop tôt ; lundi : jour non coché.
+    await runDueSchedules("2026-12-01", null, db, { hhmm: "08:00", isoWeekday: 2 });
+    await runDueSchedules("2026-11-30", null, db, { hhmm: "09:00", isoWeekday: 1 });
+    expect(await mine()).toHaveLength(0);
+    // Arrêt d'urgence : rien n'est envoyé ni réservé.
+    await setPaused(C.ctx, true, "Test de l'arrêt");
+    await runDueSchedules("2026-12-01", null, db, { hhmm: "08:15", isoWeekday: 2 });
+    expect(await mine()).toHaveLength(0);
+    const [still] = await db.select().from(schema.reportSchedules).where(eq(schema.reportSchedules.id, sc.id));
+    expect(still!.lastPeriodFrom).toBeNull();
+    await setPaused(C.ctx, false, null);
+    // Arrêt pressé pendant la préparation du rapport et du PDF : relu dans la réservation, rien n'est réservé ni mis en file.
+    expect((await runDueSchedules("2026-12-01", null, db, { hhmm: "08:15", isoWeekday: 2, beforeClaim: () => setPaused(C.ctx, true, "Arrêt pendant l'envoi").then(() => undefined) })).sent).toBe(0);
+    expect(await mine()).toHaveLength(0);
+    const [still2] = await db.select().from(schema.reportSchedules).where(eq(schema.reportSchedules.id, sc.id));
+    expect(still2!.lastPeriodFrom).toBeNull();
+    await setPaused(C.ctx, false, null);
+    const sends: { attachments?: { filename: string; content: Buffer }[]; text: string }[] = [];
+    const real = nodemailer.createTransport.bind(nodemailer);
+    const spy = vi.spyOn(nodemailer, "createTransport").mockImplementation(((opts: Parameters<typeof nodemailer.createTransport>[0]) => {
+      const tr = real(opts);
+      const send = tr.sendMail.bind(tr);
+      tr.sendMail = ((m: (typeof sends)[number]) => { sends.push({ text: m.text, attachments: m.attachments?.map((a) => ({ filename: a.filename, content: Buffer.from(a.content) })) }); return send(m as never); }) as never;
+      return tr;
+    }) as never);
+    try {
+      await runDueSchedules("2026-12-01", null, db, { hhmm: "08:15", isoWeekday: 2 });
+      const mails = await mine();
+      expect(mails).toHaveLength(2);
+      expect(mails[0]!.subject).toBe("Point du matin : le 30/11/2026");
+      expect(mails.every((m) => m.attachmentId && m.attachmentId === mails[0]!.attachmentId)).toBe(true); // un seul PDF stocké pour les deux
+      expect(mails[0]!.text).toContain("joint en PDF");
+      expect(sends).toHaveLength(2);
+      expect(sends[0]!.attachments![0]!.filename).toBe("point-du-matin-2026-11-30.pdf");
+      expect(Buffer.from(sends[0]!.attachments![0]!.content).subarray(0, 5).toString()).toBe("%PDF-");
+      const bellC = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, C.ctx.userId), eq(schema.notifications.kind, "rapport")));
+      expect(bellC.map((n) => n.title)).toEqual(["Point du matin : le 30/11/2026"]);
+      // Même jour, plus tard : rien de plus ; le lendemain (ISO 3) : la nouvelle veille part.
+      await runDueSchedules("2026-12-01", null, db, { hhmm: "12:00", isoWeekday: 2 });
+      expect(await mine()).toHaveLength(2);
+      // Purge : plus aucun e-mail en attente, le contenu du PDF est vidé (la ligne reste).
+      expect(await purgeSentAttachments(new Date())).toBeGreaterThanOrEqual(1);
+      const [att] = await db.select().from(schema.emailAttachments).where(eq(schema.emailAttachments.id, mails[0]!.attachmentId!));
+      expect([att!.content, att!.size > 0]).toEqual([null, true]);
+      // Renvoi après purge : l'e-mail part sans la pièce jointe, avec la mention.
+      await db.update(schema.emailOutbox).set({ status: "en_attente", attempts: 0, nextAttemptAt: null }).where(eq(schema.emailOutbox.id, mails[0]!.id));
+      sends.length = 0;
+      await deliverOutbox(C.ctx.organizationId, db);
+      expect(sends).toHaveLength(1);
+      expect(sends[0]!.attachments).toBeUndefined();
+      expect(sends[0]!.text).toContain("PDF disponible dans ALTAIR");
+      await runDueSchedules("2026-12-02", null, db, { hhmm: "08:30", isoWeekday: 3 });
+      const after = await mine();
+      expect(after).toHaveLength(4);
+      expect(after.filter((m) => m.subject === "Point du matin : le 01/12/2026")).toHaveLength(2);
+    } finally { spy.mockRestore(); }
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, C.ctx.organizationId), eq(schema.auditLog.action, "report.sent")));
+    expect(audit[0]!.after).toMatchObject({ attached: true, notified: 1 });
+    const sched = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, C.ctx.organizationId), eq(schema.auditLog.action, "report.schedule")));
+    expect(sched[0]!.after).toMatchObject({ name: "Point du matin", frequency: "daily", sendTime: "08:15", weekdays: [2, 3] });
+  });
+
+  it("sans PDF ni notification : e-mail seul (lien), aucune pièce jointe", async () => {
+    const C = await makeTenant("SansPdf");
+    const coC = await createCompany(C.ctx, { legalName: "Sans PDF SAS" });
+    const estC = (await createEstablishment(C.ctx, { companyId: coC.id, name: "Sans PDF" })).id;
+    expect((await importSalesFile(C.ctx, { establishmentId: estC, fileName: "v.csv", content: "date;reference;categorie;montant_ttc;taux_tva;couverts\n2026-11-02;Q1;Cuisine;55,00;10;2", today: "2026-11-30" })).ok).toBe(true);
+    await db.insert(schema.integrationConnections).values({ organizationId: C.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "sanspdf@example.com", senderName: "Sans PDF", appUrl: "http://localhost:3000" } });
+    await addSchedule(C.ctx, { establishmentId: estC, frequency: "monthly", sendTime: "07:00", attachPdf: false, notifyInApp: false, recipients: "x@example.com" });
+    await runDueSchedules("2026-12-01", null, db, { hhmm: "07:00", isoWeekday: 2 });
+    const mails = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, C.ctx.organizationId));
+    expect(mails.map((m) => [m.subject, m.attachmentId])).toEqual([["Rapport de gestion : novembre 2026", null]]);
+    expect(await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, C.ctx.userId), eq(schema.notifications.kind, "rapport")))).toHaveLength(0);
   });
 });

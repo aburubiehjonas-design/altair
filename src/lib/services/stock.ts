@@ -37,9 +37,10 @@ export type PriceSource = "facture" | "reception" | "catalogue" | "transfert";
  * fournisseur, et en FIFO il est valorisé aux couches les plus anciennes).
  */
 export async function lastPrices(ctx: AccessContext, establishmentIds: string[], asOf: string | null, itemIds?: string[], dbx: DB = defaultDb, opts: { preferNewerCatalog?: boolean; excludeTransfers?: boolean } = {}) {
-  const out = new Map<string, { price: string; date: string; supplier: string; source: PriceSource }>();
+  /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
+  const out = new Map<string, { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }>();
   if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
-  const rows = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name })
+  const rows = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name, supplierId: schema.purchaseInvoices.supplierId })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
@@ -50,9 +51,9 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
       itemIds ? inArray(schema.purchaseInvoiceLines.itemId, itemIds) : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
     ))
     .orderBy(desc(schema.purchaseInvoices.invoiceDate), desc(schema.purchaseInvoiceLines.createdAt));
-  for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "facture" });
+  for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "facture", supplierId: r.supplierId });
   // Réceptions de commandes : prix réellement livré, retenu s'il est plus récent que la dernière facture.
-  const rec = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, price: schema.purchaseOrderLines.receivedUnitPriceHt, date: schema.purchaseOrders.receivedDate, supplier: schema.suppliers.name, qty: schema.purchaseOrderLines.receivedQuantity })
+  const rec = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, price: schema.purchaseOrderLines.receivedUnitPriceHt, date: schema.purchaseOrders.receivedDate, supplier: schema.suppliers.name, supplierId: schema.purchaseOrders.supplierId, qty: schema.purchaseOrderLines.receivedQuantity })
     .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
     .where(and(
@@ -67,15 +68,15 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     if (seen.has(r.itemId) || !r.price || !r.date) continue;
     seen.add(r.itemId);
     const cur = out.get(r.itemId);
-    if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "reception" });
+    if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "reception", supplierId: r.supplierId });
   }
   if (!opts.excludeTransfers) {
     for (const [id, tr] of await lastTransferPricesUnchecked(ctx, establishmentIds, asOf, itemIds, dbx)) {
       const cur = out.get(id);
-      if (!cur || cur.date < tr.date) out.set(id, { ...tr, source: "transfert" });
+      if (!cur || cur.date < tr.date) out.set(id, { ...tr, source: "transfert", supplierId: null });
     }
   }
-  const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name, createdAt: schema.purchaseItems.createdAt })
+  const catalog = await dbx.select({ id: schema.purchaseItems.id, price: schema.purchaseItems.catalogPriceHt, date: schema.purchaseItems.catalogPriceDate, supplier: schema.suppliers.name, supplierId: schema.purchaseItems.defaultSupplierId, createdAt: schema.purchaseItems.createdAt })
     .from(schema.purchaseItems).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
     .where(and(
       eq(schema.purchaseItems.organizationId, ctx.organizationId), sql`${schema.purchaseItems.catalogPriceHt} IS NOT NULL`,
@@ -94,7 +95,7 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     if (!cand) continue;
     const cur = out.get(c.id);
     // À date égale, le prix catalogue l'emporte : une mercuriale appliquée le jour d'une réception est le prix du jour.
-    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date)) out.set(c.id, { price: cand.price, date: cand.date, supplier: cand.supplier ?? "Prix catalogue", source: "catalogue" });
+    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date)) out.set(c.id, { price: cand.price, date: cand.date, supplier: cand.supplier ?? "Prix catalogue", source: "catalogue", supplierId: c.supplierId });
   }
   return out;
 }

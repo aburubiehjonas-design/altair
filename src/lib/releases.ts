@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.88.0",
+    date: "2026-11-30",
+    title: "Automatisations qui préparent",
+    highlights: [
+      { text: "Les automatisations peuvent maintenant préparer un bon de commande quand un produit passe sous son seuil, une demande d'avoir après un écart de livraison ou une demande d'intervention. Vous validez avant que quoi que ce soit soit créé.", href: "/automatisations/brouillons" },
+      { text: "Nouvelles alertes : masse salariale ou coût matière trop élevés, écart de stock, retard ou oubli de pointage, heures au-delà du planning.", href: "/automatisations" },
+      { text: "Les rapports programmés peuvent partir chaque jour à l'heure choisie, avec un nom, le PDF joint et une notification dans ALTAIR.", href: "/rapports" },
+    ],
+  },
+  {
     version: "0.87.0",
     date: "2026-11-30",
     title: "Coffre documentaire et RGPD",

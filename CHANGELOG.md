@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.88.0] — 30/11/2026 — Automatisations qui préparent
+### Ajouté
+- **Brouillons d'actions** (`/automatisations/brouillons`) : une règle peut préparer un bon de commande au seuil de stock, une demande d'avoir sur écart de réception ou une demande d'intervention. Rien n'est créé ni envoyé sans validation par un rôle autorisé (`purchases.manage`, `maintenance.manage`) ; le bon validé reste un brouillon de commande ; la demande d'intervention donne un texte à copier et un lien `mailto:`. Un brouillon non traité expire après 14 jours.
+- **Nouveaux déclencheurs** : ratio de masse salariale, coût matière au-dessus de la cible, écart de stock inexpliqué (calculs Decimal, « Donnée manquante » si la cible manque) ; retard de pointage, sortie non pointée, heures au-delà du planning.
+- **Rapports programmés** quotidiens, hebdomadaires ou mensuels, avec nom, heure d'envoi, jours de la semaine, PDF joint (5 Mo au plus) et notification dans l'application. Les envois passent par la file d'envoi existante et ses garde-fous.
+### Sécurité
+- Clé d'idempotence par occurrence (jamais deux brouillons pour la même situation, même via deux règles). Droits du créateur relus à chaque passage. L'arrêt d'urgence couvre aussi brouillons et rapports programmés.
+### Technique
+- Migration 0069. ADR-098, K-139 à K-144.
+### Tests
+- Tests unitaires (`clock-plan-gaps`, `report-schedule`, `automation-rules`) et d'intégration (`automation-drafts`, `automation-triggers`, `reports`).
+
 ## [0.87.0] — 30/11/2026 — Coffre documentaire et RGPD
 ### Ajouté
 - **Niveaux de sensibilité** des documents (normal, confidentiel, restreint), minimum fixé par catégorie ; les documents restreints sont masqués partout aux rôles sans droit.

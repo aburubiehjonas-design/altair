@@ -61,6 +61,11 @@
 | Téléchargement tracé (`file_downloads`) | Qui, quand, quel fichier (et quelle version), ouvert, téléchargé ou exporté, pour les niveaux confidentiel et restreint | — |
 | Demande RGPD (`privacy_requests`) | Demande d'accès, de rectification, d'effacement ou d'opposition ; reçue le, date visée (saisie, facultative), statut, traitée le et par qui, suite donnée ; aucun délai légal calculé | dates |
 | Export RGPD individuel | ZIP (JSON, CSV, fichiers) des données d'une personne dans l'organisation, avec un LISEZMOI listant le contenu et les exclusions ; « à vérifier avant transmission » | — |
+| Brouillon d'automatisation (`automation_drafts`, v0.88) | Bon de commande, demande d'avoir ou demande d'intervention préparé par une règle ; à valider, validé, écarté (motif) ou expiré (14 jours) ; n'existe dans les modules qu'après validation par une personne habilitée | — |
+| Occurrence (`automation_occurrences.occurrence_key`) | Identifiant de la situation qui a produit un brouillon ou une alerte unique (ex. produit + date de la dernière entrée de stock) ; la même occurrence ne produit jamais deux fois | texte |
+| Quantité proposée (brouillon de commande) | Stock cible − stock actuel, sinon stock minimum − stock actuel, arrondie au colis supérieur ; montant = quantité × dernier prix connu (Decimal) ; « Donnée manquante » sans prix ou sans fournisseur | unité de stock, EUR |
+| Seuils d'une règle (`automation_rules.params`) | `thresholdPct` (masse salariale ou food cost, %), `minAmountEur` (écart de stock inexpliqué, en valeur absolue, EUR), `minutes` (retard, sortie non pointée, heures au-delà du planning) ; décimaux saisis en texte, jamais en flottant | %, EUR, minutes |
+| Rapport programmé (`report_schedules`, v0.88) | Nom, fréquence (quotidien : la veille ; hebdomadaire ; mensuel), heure d'envoi (heure de Paris, au quart d'heure), jours de la semaine, PDF joint, notification dans ALTAIR | — |
 | Coût de sortie (`stock_transfer_lines.unit_cost`) | (valeur exacte du stock Q − valeur exacte de Q − q) ÷ q selon la méthode de valorisation de l'organisation ; figé à la création | EUR, 6 décimales |
 | Menu engineering | Matrice popularité (règle des 70 %) × marge unitaire sur coût matière (moyenne pondérée), par type de plat : Étoile, Cheval de labour, Énigme, Poids mort (FIN-MENU-001) | — |
 | Organisation | Client SaaS (tenant) | — |

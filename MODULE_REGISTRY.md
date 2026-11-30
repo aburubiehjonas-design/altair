@@ -30,13 +30,13 @@ La page `/modules` affiche l'état de tous les modules ; `tests/unit/registries.
 | HACCP | 20 | 5 | En développement | Équipements, relevés de température, contrôles à réception, tableau de bord (v0.20.0), nettoyage, check-lists, huiles (v0.21.0), traçabilité, températures produit, dossier PDF (v0.22.0) |
 | Tâches | 21 | 5 | En développement | Tâches récurrentes, heure limite, cochées sur téléphone, retards en alerte (v0.23.0) |
 | Maintenance | 22 | 5 | En développement | Registre des équipements, pannes avec photo, interventions et coûts, échéances (v0.23.0) |
-| Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | En développement (v0.38.0) | Envoi Gmail (v0.19.0), devis avec accord en ligne (v0.29.0), documents et échéances (v0.30.0), demandes commerciales avec relances et devis liés (v0.36.0), automatisations SI/ALORS avec arrêt d'urgence (v0.38.0) ; documents v0.87 : fichiers remplacés gardés, doublons exacts, date de préavis, sensibilité et journal des téléchargements, export ZIP (ADR-096, ADR-097) |
+| Gmail, Commercial, Devis, Documents, Automatisations | 30–35 | 6 | En développement (v0.38.0) | Envoi Gmail (v0.19.0), devis avec accord en ligne (v0.29.0), documents et échéances (v0.30.0), demandes commerciales avec relances et devis liés (v0.36.0), automatisations SI/ALORS avec arrêt d'urgence (v0.38.0), v0.88 : brouillons de commande, de demande d'avoir et de demande d'intervention à valider, déclencheurs financiers et de pointage (ADR-098) ; documents v0.87 : fichiers remplacés gardés, doublons exacts, date de préavis, sensibilité et journal des téléchargements, export ZIP (ADR-096, ADR-097) |
 | Plan de salle | 27 | 7 | En développement (v0.26.0) | Éditeur de salles et de tables, état en direct |
 | Réservations | 27 | 7 | En développement (v0.26.0) | Agenda, créneaux, tables, e-mails, service en direct |
 | Clientèle (+ Voice) | 28–29 | 7 | En développement (v0.26.0) | Fiches clients, consentements, export, RGPD ; téléphonie non commencée |
 | Studio, Réseaux sociaux, Réputation | 24–26 | 8 | En développement (v0.40.0) | Réputation : avis saisis ou importés, indicateurs, réponses préparées, alerte, QR code (v0.40.0) ; Studio et Réseaux sociaux non commencés |
 | Marketing | 23 | 8 | En développement (v0.32.0) | Campagnes e-mail segmentées aux clients d'accord, désabonnement, résultats en réservations ; réseaux sociaux, avis, SMS plus tard |
-| Rapports | 34 | 9 | En développement (v0.31.0) | Rapport de gestion PDF, exports CSV pour Excel, envoi automatique hebdomadaire ou mensuel ; pièce jointe et .xlsx plus tard |
+| Rapports | 34 | 9 | En développement (v0.31.0) | Rapport de gestion PDF, exports CSV pour Excel, envoi automatique hebdomadaire ou mensuel ; v0.88 : rapport quotidien, nom, heure et jours d'envoi, PDF joint, notification dans ALTAIR (ADR-098) |
 | Investissements | 36 | 10 | En développement (v0.37.0) | Simulations de rachat, travaux, ouverture : emprunt, amortissement, EBE retraité, DSCR, scénarios dégradés, variantes |
 
 Les spécifications détaillées sont dans `docs/modules/`.
