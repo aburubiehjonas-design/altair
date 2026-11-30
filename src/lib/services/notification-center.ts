@@ -38,6 +38,8 @@ export interface NotificationInput {
   /** Contenu d'e-mail préparé par le module (sinon : modèle). Un modèle personnalisé par l'organisation l'emporte. */
   /** false : l'e-mail de cette notification part déjà autrement (boîte de l'organisation, liste de destinataires). */
   email?: ((p: { firstName: string; link: string | null; cfg: MailConfig }) => { subject: string; text: string }) | null | false;
+  /** Modèle de SMS préparé par le module (variables {{…}} acceptées), sinon le modèle par défaut. Un modèle de l'organisation l'emporte. */
+  sms?: string | null;
 }
 export interface DispatchResult { inApp: number; email: number; push: number; sms: number }
 
@@ -106,7 +108,7 @@ export async function dispatchNotification(dbx: DB | Tx, organizationId: string,
     }
     // SMS : prestataire simulé, rien ne part
     if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) {
-      const m = renderFor("sms", tpl("sms") ?? DEFAULT_TEMPLATES.sms, vars);
+      const m = renderFor("sms", tpl("sms") ?? (n.sms ? { subject: "", body: n.sms } : DEFAULT_TEMPLATES.sms), vars);
       const r = await sms.send(p.phone, m.body);
       await dbx.insert(D).values({ ...base, userId: p.id, channel: "sms", status: r.status, target: maskPhone(p.phone), provider: sms.code, error: r.error, sentAt: r.status === "echec" ? null : new Date() });
       res.sms++;

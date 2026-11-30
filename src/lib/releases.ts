@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.131.0",
+    date: "2026-11-30",
+    title: "Le résumé du groupe aussi par SMS",
+    highlights: [
+      { text: "Le résumé programmé de vos établissements peut aussi arriver par SMS ou sur votre téléphone : chiffre d'affaires, évolution et alertes urgentes en une ligne, avec le lien vers le détail. Activez-le dans Notifications, sujet « Résumé du groupe ».", href: "/groupe/resume" },
+      { text: "Les SMS restent simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé.", href: "/notifications" },
+    ],
+  },
+  {
     version: "0.130.0",
     date: "2026-11-30",
     title: "Toutes vos notifications au même endroit",

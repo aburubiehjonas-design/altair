@@ -147,6 +147,21 @@ export function buildWeeklySummary(input: WeeklySummaryInput): WeeklySummary {
 }
 
 /**
+ * Texte court du résumé pour un SMS (320 caractères au plus, coupé par le centre de notifications) : CA HT de l'ensemble et
+ * son évolution, alertes urgentes, lien. Une valeur absente reste « Donnée manquante ».
+ */
+export function groupSmsText(organizationName: string, period: Period, total: SummaryEstablishment | null): string {
+  const parts: string[] = [];
+  const ca = total?.finance?.revenueHt;
+  if (total?.finance) {
+    if (!ca || ca.current.value === null) parts.push("CA HT : Donnée manquante");
+    else { const c = figureChange(ca.current, ca.previous); parts.push(`CA HT ${figureText(ca.current)}${c.text ? ` (${c.text})` : ""}`); }
+  }
+  if (total?.alerts) parts.push(`${total.alerts.danger} alerte(s) urgente(s)`);
+  return `ALTAIR ${organizationName}, ${periodLabel(period)} : ${parts.length ? parts.join(", ") : "résumé disponible"}. {{lien}}`;
+}
+
+/**
  * Trésorerie d'un ensemble : somme exacte des soldes bancaires connus (module Banque), comme la tuile du centre de commande.
  * Un établissement sans compte n'est jamais compté pour 0 : il est signalé ; aucun solde connu = « Donnée manquante ».
  */

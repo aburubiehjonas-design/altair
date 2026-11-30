@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Figure } from "@/lib/finance";
-import { budgetAttainmentFigure, buildWeeklySummary, figureText, isCompareMode, lowestReadiness, rankFlags, sumBalances } from "@/lib/group/consolidation";
+import { budgetAttainmentFigure, buildWeeklySummary, figureText, groupSmsText, isCompareMode, lowestReadiness, rankFlags, sumBalances } from "@/lib/group/consolidation";
 
 const fig = (value: string | null, unit: Figure["unit"] = "percent", label = "x"): Figure => ({
   key: "k", label, value, unit, status: value === null ? "missing" : "estimated", reliability: "medium", formula: "f", sources: [], period: { from: "2026-11-01", to: "2026-11-30" },
@@ -72,5 +72,15 @@ describe("tableau de bord groupe : règles pures", () => {
     expect(s.text).toContain("Alertes : 1 urgente(s), 2 à surveiller");
     expect(s.text).toContain("https://altair.example/groupe?from=2026-11-23&to=2026-11-29&cmp=precedente");
     expect(s.text).toContain("Pennylane");
+  });
+
+  it("SMS du résumé : CA et évolution, alertes urgentes, donnée manquante jamais 0", () => {
+    const P = { from: "2026-11-23", to: "2026-11-29" };
+    const base = { name: "Groupe", companyName: "", reviewAverage: null, reviewCount: null, readiness: null };
+    const full = groupSmsText("AJM", P, { ...base, finance: { revenueHt: { current: fig("1200.00", "EUR"), previous: fig("1000.00", "EUR") } }, alerts: { danger: 2, warning: 1, top: [] } });
+    expect(full.replace(/[\u00a0\u202f]/g, " ")).toBe("ALTAIR AJM, du 23/11/2026 au 29/11/2026 : CA HT 1 200,00 € (+20,0 %), 2 alerte(s) urgente(s). {{lien}}");
+    const missing = groupSmsText("AJM", P, { ...base, finance: { revenueHt: { current: fig(null, "EUR"), previous: fig(null, "EUR") } }, alerts: null });
+    expect(missing).toContain("CA HT : Donnée manquante");
+    expect(groupSmsText("AJM", P, null)).toContain("résumé disponible");
   });
 });
