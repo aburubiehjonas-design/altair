@@ -76,6 +76,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <div><label htmlFor="s-v" className="mb-1 block text-[11px] text-muted">Afficher</label><Select id="s-v" name="vue" defaultValue={view} className="h-9 text-[13px]"><option value="tous">Tous les produits</option><option value="alertes">En alerte</option><option value="sans-mouvement">Sans mouvement ({STALE_DAYS} j)</option></Select></div>
           <div className="flex items-end"><button className={buttonClass("secondary", "sm") + " h-9 w-full"}>Filtrer</button></div>
         </form>
+        {all.some((r) => r.levelSource === "theorique") && <p className="mb-4 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-info">Réglage de l&apos;établissement : les états et les quantités à commander suivent le stock théorique (estimation ventes × fiches) quand il est calculable, marqué « théo. ». <Link href={`/stocks/seuils?e=${est}`} className="underline">Modifier</Link></p>}
         {noInventory && <p className="mb-4 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-info">Aucun inventaire validé pour cet établissement : le stock part d&apos;un premier comptage. <Link href="/stocks/inventaires" className="underline">Faire un inventaire</Link></p>}
         {!all.length ? (
           <EmptyState title="Aucun produit" action={canManage ? <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm")}>Créer un produit</Link> : undefined}>
@@ -99,7 +100,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
                     <td className="num text-right">{r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}</td>
                     <td className="num text-right">{r.price ? <span title={r.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${r.price.supplier}, facture du ${day(r.price.date)}`}>{formatUnitPrice(r.price.price)}{r.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-xs text-muted">Donnée manquante</span>}</td>
                     <td className="num text-right">{r.value ? <span title={r.unitCost && r.method !== "dernier_prix" ? `Coût unitaire retenu : ${formatUnitPrice(r.unitCost.toString())}` : undefined}>{formatEUR(r.value)}</span> : "—"}</td>
-                    <td>{statusBadge(r)}</td>
+                    <td>{statusBadge(r)}{r.levelSource === "theorique" && <span className="ml-1 text-[10px] text-muted" title="État et quantité à commander calculés sur le stock théorique (réglage de l'établissement)">théo.</span>}</td>
                   </tr>
                 ))}
               </tbody>

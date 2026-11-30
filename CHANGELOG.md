@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.91.0] — 30/11/2026 — Prévisions et simulateur
+## [0.92.0] — 30/11/2026 — Prévisions et simulateur
 ### Ajouté
 - **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».
 - **Seuil de rentabilité et point mort** du mois choisi, depuis le résultat opérationnel estimé : charges fixes ÷ taux de marge sur coûts variables (achats alimentaires, boissons et commissions bancaires variables ; le reste fixe, hypothèse à valider), marge de sécurité, jour où le seuil est atteint au rythme moyen (FIN-FORECAST-002).
@@ -8,9 +8,21 @@
 ### Sécurité
 - Droit `finance.view`, organisation et établissements contrôlés ; les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client). Lecture seule, sans écriture ni journal d'audit.
 ### Technique
-- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-101, FIN-FORECAST-001 à 004, K-155 à K-158.
+- `src/lib/finance/forecast.ts` (Decimal, aucun flottant), `src/lib/services/forecast.ts`, module « Prévisions » au registre. Pas de migration. ADR-102, FIN-FORECAST-001 à 004, K-157 à K-160.
 ### Tests
 - Tests unitaires `forecast` et d'intégration `forecast`, scénario e2e « prévisions ».
+
+## [0.91.0] — 30/11/2026 — Stocks et fiches : versions, code article, dates limites
+### Ajouté
+- **Fiches techniques versionnées** (K-115) : changer les ingrédients, les quantités, les portions ou le rendement crée une version datée (« Nouvelle composition à partir du », aujourd'hui par défaut, jamais dans le futur ni avant la version précédente). Historique « Versions de la composition » sur la fiche. Stock théorique, écart théorique / réel et menu engineering appliquent à chaque jour de vente la version en vigueur.
+- **Code article** (K-117) : colonne facultative `code_article` du format de ventes v2 (alias `code_produit`, `sku`, `plu`, `ref_article`) et code saisi sur la correspondance (`/menus/correspondances`) : une vente portant ce code reste associée à sa fiche même renommée en caisse ; un code ne peut servir qu'à une correspondance.
+- **Base du stock** (K-118, Stocks › Seuils de stock) : réglage par établissement, stock compté par défaut ; en option, états « rupture » / « sous le minimum », quantités à commander, alertes et bons de commande préparés suivent le stock théorique quand il est calculable (marqué « théo. »). La valeur du stock reste au compté.
+- **Dates limites** (`/stocks/dates-limites`) : DLC ou DDM (ex-DLUO) et n° de lot à la réception d'une commande ou saisis à la main ; reste estimé premier entré, premier sorti ; états « dépassée », « à surveiller », « probablement écoulé » ; clôture tracée (écoulé, jeté, rendu, erreur) et lien « Déclarer une perte ». Préavis réglable (2 jours par défaut, 0 à 30).
+- **Alerte « Dates limites »** dans le centre d'alertes (DLC dépassée = urgente) et déclencheur d'automatisation « Produit périmé ou proche de sa date limite (DLC / DDM) ».
+### Technique
+- Migration 0072 : `recipe_versions` (version d'origine remplie pour les fiches existantes), `stock_expiry_lots`, `sales_entries.product_code`, `sales_product_recipes.match_code`, `stock_rotation_settings.level_basis` et `expiry_alert_days`. ADR-101, K-155, K-156 ; K-115, K-117, K-118 mis à jour.
+### Tests
+- `recipe-versions` (unitaires : versions, tranches, fusion, code article v2), `stocks-fiches-suite` (intégration : versions, code article, base du stock, dates limites, alertes, droits et isolation).
 
 ## [0.90.0] — 30/11/2026 — Réputation : règles de réponse et analyse
 ### Ajouté

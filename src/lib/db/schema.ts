@@ -200,6 +200,8 @@ export const salesEntries = pgTable("sales_entries", {
   discountTtc: money("discount_ttc"),
   /** Valeur offerte au prix de la carte (TTC, information de gestion). */
   compTtc: money("comp_ttc"),
+  /** Code article de la caisse (csv_altair_v2, colonne facultative code_article, K-117) : retrouve la fiche même si le libellé change. */
+  productCode: text("product_code"),
 }, (t) => [
   uniqueIndex("sales_entries_row_uq").on(t.establishmentId, t.rowHash),
   index("sales_entries_period_idx").on(t.organizationId, t.establishmentId, t.businessDate),
@@ -587,6 +589,32 @@ export const recipeLines = pgTable("recipe_lines", {
   check("recipe_lines_self_ck", sql`${t.subRecipeId} IS NULL OR ${t.subRecipeId} <> ${t.recipeId}`),
 ]);
 
+/**
+ * Versions d'une fiche technique (K-115) : composition (portions, rendement, lignes) applicable à partir d'une date.
+ * La version 1 n'a pas de date (« depuis toujours ») ; une modification de composition crée une version datée.
+ * La consommation théorique et le menu engineering appliquent à chaque jour de vente la version en vigueur ce jour-là.
+ */
+export const recipeVersions = pgTable("recipe_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  recipeId: uuid("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  /** NULL = version d'origine (s'applique à toutes les ventes antérieures à la version suivante). */
+  effectiveFrom: date("effective_from", { mode: "string" }),
+  portions: numeric("portions", { precision: 10, scale: 2 }).notNull(),
+  yieldQuantity: numeric("yield_quantity", { precision: 19, scale: 4 }),
+  yieldUnit: text("yield_unit"),
+  lines: jsonb("lines").$type<{ itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }[]>().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("recipe_versions_no_uq").on(t.recipeId, t.version),
+  uniqueIndex("recipe_versions_from_uq").on(t.recipeId, t.effectiveFrom),
+  uniqueIndex("recipe_versions_origin_uq").on(t.recipeId).where(sql`${t.effectiveFrom} IS NULL`),
+  index("recipe_versions_org_idx").on(t.organizationId, t.effectiveFrom),
+  check("recipe_versions_ck", sql`${t.version} >= 1 AND ${t.portions} > 0 AND ((${t.version} = 1) = (${t.effectiveFrom} IS NULL))`),
+]);
+
 /* ──────────────── Stock en continu et pertes (lot 3 bis, étape 1) ──────────────── */
 
 /** Seuils de stock d'un produit pour un établissement (en unité de stock). */
@@ -616,12 +644,15 @@ export const salesProductRecipes = pgTable("sales_product_recipes", {
   recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
   /** Portions de la fiche consommées par unité vendue (ex. 0.5 pour une demi-portion). */
   portionsPerSale: numeric("portions_per_sale", { precision: 10, scale: 4 }),
+  /** Code article de la caisse (K-117) : une vente portant ce code suit cette correspondance, quel que soit son libellé. */
+  matchCode: text("match_code"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("sales_product_recipes_key_uq").on(t.organizationId, t.matchKey),
+  uniqueIndex("sales_product_recipes_code_uq").on(t.organizationId, t.matchCode).where(sql`${t.matchCode} IS NOT NULL`),
   index("sales_product_recipes_recipe_idx").on(t.recipeId),
   check("sales_product_recipes_ck", sql`(${t.recipeId} IS NULL AND ${t.portionsPerSale} IS NULL) OR (${t.recipeId} IS NOT NULL AND ${t.portionsPerSale} > 0)`),
 ]);
@@ -634,12 +665,52 @@ export const stockRotationSettings = pgTable("stock_rotation_settings", {
   overstockDays: integer("overstock_days"),
   /** Fenêtre de calcul de la consommation moyenne journalière (paramètre de méthode, pas un seuil métier). */
   lookbackDays: integer("lookback_days").notNull().default(28),
+  /**
+   * Base des états (rupture, sous le minimum) et des quantités à commander (K-118) : « compte » (stock compté en continu, défaut)
+   * ou « theorique » (stock théorique quand il est calculable pour le produit, sinon le compté). La valeur du stock reste au compté.
+   */
+  levelBasis: text("level_basis").notNull().default("compte"),
+  /** Alerte de péremption : jours avant la DLC / DDM (0 = le jour même). Préférence de l'établissement, pas une règle sanitaire. */
+  expiryAlertDays: integer("expiry_alert_days").notNull().default(2),
   updatedBy: uuid("updated_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("stock_rotation_settings_est_uq").on(t.establishmentId),
   check("stock_rotation_overstock_ck", sql`${t.overstockDays} IS NULL OR ${t.overstockDays} BETWEEN 1 AND 365`),
   check("stock_rotation_lookback_ck", sql`${t.lookbackDays} BETWEEN 7 AND 365`),
+  check("stock_rotation_basis_ck", sql`${t.levelBasis} IN ('compte', 'theorique')`),
+  check("stock_rotation_expiry_ck", sql`${t.expiryAlertDays} BETWEEN 0 AND 30`),
+]);
+
+/**
+ * Lot reçu avec une date limite (DLC ou DDM, ex-DLUO) : saisi à la réception d'une commande ou à la main (livraison sans commande).
+ * Le reste en stock est estimé à la lecture (premier entré, premier sorti) ; un lot est clos quand il est écoulé, jeté ou retourné.
+ */
+export const stockExpiryLots = pgTable("stock_expiry_lots", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  /** dlc (date limite de consommation) ou ddm (date de durabilité minimale, ex-DLUO). */
+  kind: text("kind").notNull(),
+  expiresOn: date("expires_on", { mode: "string" }).notNull(),
+  receivedOn: date("received_on", { mode: "string" }).notNull(),
+  /** Quantité reçue, en unité de stock du produit. */
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  lotNumber: text("lot_number"),
+  orderLineId: uuid("order_line_id").references(() => purchaseOrderLines.id, { onDelete: "set null" }),
+  /** ecoule (consommé), perte (déclaré en perte), retour (rendu au fournisseur), erreur (saisie erronée). */
+  closedReason: text("closed_reason"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("stock_expiry_lots_open_idx").on(t.organizationId, t.establishmentId, t.expiresOn).where(sql`${t.closedAt} IS NULL`),
+  index("stock_expiry_lots_item_idx").on(t.establishmentId, t.itemId),
+  check("stock_expiry_lots_kind_ck", sql`${t.kind} IN ('dlc', 'ddm')`),
+  check("stock_expiry_lots_qty_ck", sql`${t.quantity} > 0`),
+  check("stock_expiry_lots_close_ck", sql`(${t.closedAt} IS NULL) = (${t.closedReason} IS NULL) AND (${t.closedReason} IS NULL OR ${t.closedReason} IN ('ecoule', 'perte', 'retour', 'erreur'))`),
 ]);
 
 /** Perte déclarée (casse, péremption…) : quantité en unité de stock, valorisée au dernier prix connu. Annulable, jamais modifiée. */

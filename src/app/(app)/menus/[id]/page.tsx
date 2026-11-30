@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ChefHat, Copy } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { COURSES, DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT, getRecipe } from "@/lib/services/stock";
+import { COURSES, DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT, getRecipe, recipeVersionHistory } from "@/lib/services/stock";
 import { D, Money, PORTION_UNIT, formatEUR, formatQuantity, formatUnitPrice, formatVatRate, suggestedPrice } from "@/lib/finance";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -26,7 +26,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx.role, "recipes.manage");
-  const opts = canManage ? await recipeFormOptions(s.ctx) : null;
+  const [opts, versions] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id)]);
   const margin = r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
   const suggestion = cost.costPerPortion ? suggestedPrice(cost.costPerPortion, margin, r.vatRate) : null;
   const grossMargin = cost.foodCostPct ? new D(100).minus(cost.foodCostPct) : null;
@@ -102,6 +102,19 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
               </div>
             )}
           </Card>
+          {versions.length > 0 && (
+            <Card className="print:hidden">
+              <CardTitle hint="Chaque vente utilise la composition en vigueur ce jour-là (stock théorique, menu engineering)">Versions de la composition</CardTitle>
+              <ul className="space-y-1 text-sm" data-versions={versions.length}>
+                {versions.map((v, i) => (
+                  <li key={v.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span><span className="font-medium">Version {v.version}</span>{i === 0 && <Badge tone="success" className="ml-2">en vigueur</Badge>}</span>
+                    <span className="text-muted">{v.effectiveFrom ? `à partir du ${v.effectiveFrom.split("-").reverse().join("/")}` : "composition d'origine"} · {frDecimal(v.portions)} portion(s) · {v.lineCount} ingrédient(s){v.createdBy ? ` · ${v.createdBy}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {(r.steps.length > 0 || r.method) && (
             <Card>
               <CardTitle>Fabrication</CardTitle>

@@ -505,6 +505,13 @@
       "when": 1796035171789,
       "tag": "0071_reputation",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796037842424,
+      "tag": "0072_stocks_fiches_suite",
+      "breakpoints": true
     }
   ]
 }

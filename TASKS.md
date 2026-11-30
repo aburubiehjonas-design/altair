@@ -276,6 +276,8 @@
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
+- [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
+- [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
@@ -307,12 +309,12 @@
 - [ ] E-mail lors d'une connexion depuis un nouvel appareil
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
 
-## Prévisions et simulateur (30/11/2026, livré en v0.91)
+## Prévisions et simulateur (30/11/2026, livré en v0.92)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
 - [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
 - [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
-- [ ] Classement fixe / variable paramétrable (K-155), non-venues déduites (K-156), sources externes (K-158)
+- [ ] Classement fixe / variable paramétrable (K-157), non-venues déduites (K-158), sources externes (K-160)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

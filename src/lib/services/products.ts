@@ -312,8 +312,21 @@ export interface StockRow {
   lastInflow: string | null;
   /** Seuil de surstock propre au produit, en jours (FIN-STOCK-007) ; null = réglage de l'établissement. */
   overstockDays: number | null;
-  /** Stock théorique (FIN-STOCK-005), chiffre séparé : null si non demandé. Ne modifie ni quantity, ni status, ni toOrder. */
+  /** Stock théorique (FIN-STOCK-005), chiffre séparé : null si non demandé. Ne modifie jamais quantity (stock compté). */
   theoretical: TheoreticalStock | null;
+  /**
+   * Stock qui fixe l'état et la quantité à commander (K-118) : « compte » par défaut ; « theorique » si l'établissement l'a choisi
+   * ET que le théorique est calculable et couvert pour ce produit (sinon repli sur le compté). La valeur reste au compté.
+   */
+  levelSource: "compte" | "theorique";
+  levelQuantity: D | null;
+}
+
+/** Base des états et des quantités à commander d'un établissement (K-118). */
+export async function stockLevelBasisUnchecked(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<"compte" | "theorique"> {
+  const R = schema.stockRotationSettings;
+  const [r] = await dbx.select({ b: R.levelBasis }).from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, establishmentId)));
+  return r?.b === "theorique" ? "theorique" : "compte";
 }
 
 export interface TheoreticalStock {
@@ -356,7 +369,8 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
   const { purchased, lost, last, lossReasons, lastInflow, transferIn, transferOut } = await stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx);
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
   if (inv) for (const id of counted.keys()) { bump(last, id, inv.countDate); bump(lastInflow, id, inv.countDate); }
-  const theo = opts.theoretical ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx) : null;
+  const basis = await stockLevelBasisUnchecked(ctx, establishmentId, dbx);
+  const theo = opts.theoretical || basis === "theorique" ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx) : null;
 
   return items.map((item) => {
     const p = purchased.get(item.id) ?? new D(0), l = lost.get(item.id) ?? new D(0);
@@ -371,16 +385,20 @@ export async function stockLevels(ctx: AccessContext, establishmentId: string, o
       lots: lots.get(item.id) ?? [], lastPrice: price?.price ?? null,
     };
     const val = quantity === null ? null : valueStock(method, quantity, valuationInput);
-    const status: StockStatus = quantity === null ? "inconnu" : quantity.lte(0) ? "rupture" : minStock && quantity.lt(minStock) ? "sous_minimum" : "ok";
+    const theoretical = theo ? theoreticalRow(theo, item.id, quantity, lossReasons.get(item.id)) : null;
+    const useTheo = basis === "theorique" && !!theoretical?.covered && theoretical.quantity !== null;
+    const level = useTheo ? theoretical!.quantity : quantity;
+    const status: StockStatus = level === null ? "inconnu" : level.lte(0) ? "rupture" : minStock && level.lt(minStock) ? "sous_minimum" : "ok";
     return {
       item, quantity, baseline: inv && base ? { date: inv.countDate, quantity: base } : null, purchased: p, lost: l, transferredIn: tin, transferredOut: tout, price, valuationInput,
       value: val?.value ?? null, unitCost: val?.unitCost ?? null, method,
       minStock, targetStock, status,
-      toOrder: quantity !== null && targetStock ? D.max(targetStock.minus(quantity), 0) : null,
+      toOrder: level !== null && targetStock ? D.max(targetStock.minus(level), 0) : null,
       lastMovement: last.get(item.id) ?? null,
       lastInflow: lastInflow.get(item.id) ?? null,
       overstockDays: s?.overstockDays ?? null,
-      theoretical: theo ? theoreticalRow(theo, item.id, quantity, lossReasons.get(item.id)) : null,
+      theoretical,
+      levelSource: useTheo ? "theorique" as const : "compte" as const, levelQuantity: level,
     };
   });
 }
