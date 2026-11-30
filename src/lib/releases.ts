@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.117.0",
+    version: "0.119.0",
     date: "2026-11-30",
     title: "Le service du jour sans papier",
     highlights: [
@@ -26,6 +26,24 @@ export const RELEASES = [
       { text: "Une check-list pas faite à l'heure ? La personne désignée par le planning reçoit un rappel dans la cloche, puis les responsables 30 minutes plus tard." },
       { text: "Comptage de caisse à la fermeture : on compte billets et pièces, le total se fait tout seul et le fond de caisse est repris de la veille. La direction voit l'écart avec les espèces des ventes.", href: "/service/caisse" },
       { text: "Cahier de liaison entre les services (lu par qui, à traiter, photo) et registre des incidents (client, accident, casse, vol…) : tout remonte dans le rapport de fermeture du jour.", href: "/service/liaison" },
+    ],
+  },
+  {
+    version: "0.118.0",
+    date: "2026-11-30",
+    title: "Recommandations : ignorer ou marquer comme traitées",
+    highlights: [
+      { text: "Une recommandation qui ne vous concerne pas ? Ignorez-la avec une raison, pour 7, 30 ou 90 jours. Elle revient ensuite seulement si les chiffres la justifient encore.", href: "/intelligence/recommandations" },
+      { text: "Une fois l'e-mail envoyé ou le nouveau prix appliqué, la recommandation passe dans « Traitées récemment » : votre liste ne montre que ce qui reste à faire.", href: "/intelligence/recommandations" },
+    ],
+  },
+  {
+    version: "0.117.0",
+    date: "2026-11-30",
+    title: "Nouveau prix d'un plat proposé par ALTAIR",
+    highlights: [
+      { text: "Pour un plat très vendu mais peu rentable, cliquez sur « Préparer le nouveau prix » : ALTAIR propose un prix TTC qui rejoint la marge moyenne de vos plats, avec le calcul.", href: "/intelligence/recommandations" },
+      { text: "Ajustez le prix puis appliquez-le à la fiche technique en un clic. La caisse n'est pas modifiée : changez aussi le prix dans Cashpad.", href: "/intelligence/actions" },
     ],
   },
   {

@@ -1,5 +1,5 @@
 /**
- * Rappels automatiques des check-lists en retard (v0.117), lancés par le planificateur toutes les 15 minutes.
+ * Rappels automatiques des check-lists en retard (v0.119), lancés par le planificateur toutes les 15 minutes.
  * - Dès l'heure limite passée : notification (cloche) aux personnes désignées par le planning du jour.
  * - 30 minutes plus tard, toujours pas faite : relance aux responsables de l'établissement (droit haccp.manage).
  * - Personne au planning ce jour-là (établissement fermé) : aucun rappel.

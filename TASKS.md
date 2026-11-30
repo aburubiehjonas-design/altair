@@ -367,14 +367,16 @@
 ## Intelligence §16 (30/11/2026, fil parallèle)
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
 - [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
-- [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
+- [x] v0.117 : nouveau prix d'un plat proposé puis appliqué à la fiche
+- [x] v0.118 : suivi des recommandations (ignorées avec raison, traitées masquées 30 jours)
+- [ ] Autres actions de niveau 2 : bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
-- [x] v0.117 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
+- [x] v0.119 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
-- [ ] Rappel par e-mail d'une check-list en retard (K-197)
-- [ ] Sorties d'espèces dans le comptage de caisse (K-198)
+- [ ] Rappel par e-mail d'une check-list en retard (K-199)
+- [ ] Sorties d'espèces dans le comptage de caisse (K-200)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

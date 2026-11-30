@@ -4,7 +4,7 @@
  * Fonctionne sans clé d'IA. Chaque source n'est lue que si le rôle peut ouvrir l'écran correspondant ; une source
  * en erreur n'empêche pas les autres (elle est signalée dans `unavailable`). Lecture seule : rien n'est écrit.
  */
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
@@ -14,6 +14,7 @@ import {
   SALES_LOOKBACK_DAYS, SALES_REFERENCE_WEEKS, annualize, impactFigure, monthPace, priceToGroupMargin, rankRecommendations,
   salesAnomalies, salesAnomalyText, totalImpact, type Recommendation,
 } from "@/lib/intelligence/rules";
+import { RECO_DECIDE, recoDomain, splitRecommendations, type FollowStatus, type FollowedReco, type SplitResult } from "@/lib/intelligence/follow-up";
 import { organizationPriceRises } from "./price-rises";
 import { offersOverview } from "./supplier-offers";
 import { menuEngineering } from "./menu-engineering";
@@ -47,7 +48,11 @@ async function dailySales(ctx: AccessContext, establishmentIds: string[], from: 
 }
 
 export interface RecommendationsResult {
-  items: Recommendation[];
+  /** Recommandations à traiter (sans les ignorées ni les traitées récemment), avec l'action en attente éventuelle. */
+  items: FollowedReco[];
+  /** Traitées par une action depuis moins de TREATED_HIDE_DAYS jours, et ignorées en cours (v0.117). */
+  treated: SplitResult["treated"];
+  ignored: SplitResult["ignored"];
   total: ReturnType<typeof totalImpact>;
   /** Sources lues (libellés), et sources non lues faute de droit ou en erreur. */
   analysed: string[];
@@ -137,6 +142,7 @@ export async function listRecommendations(ctx: AccessContext, establishmentIds: 
               warnings: ["Une hausse de prix peut réduire les ventes : volume supposé constant."] }),
             hypotheses: ["Volumes des 90 derniers jours maintenus sur 12 mois.", "Coût matière au prix d'achat actuel."],
             confidence: "moyenne", sources: ["Menu engineering (ventes × fiches techniques)"], href: "/menus/engineering", establishment: null,
+            proposal: { kind: "price_change", matchKey: i.key },
           });
         } else if (i.quadrant === "dog") {
           items.push({
@@ -214,5 +220,29 @@ export async function listRecommendations(ctx: AccessContext, establishmentIds: 
   });
 
   const ranked = rankRecommendations(items);
-  return { items: ranked, total: totalImpact(ranked.filter((r) => r.domain === "achats" || r.domain === "carte")), analysed, unavailable, computedAt };
+  const split = await followUp(ctx, ranked, today, dbx);
+  return {
+    items: split.active, treated: split.treated, ignored: split.ignored,
+    total: totalImpact(split.active.filter((r) => r.domain === "achats" || r.domain === "carte")), analysed, unavailable, computedAt,
+  };
+}
+
+/** Actions de la file et recommandations ignorées de l'organisation, appliquées à la liste calculée (v0.117). */
+async function followUp(ctx: AccessContext, ranked: Recommendation[], today: string, dbx: DB): Promise<SplitResult> {
+  const A = schema.aiActions, R = schema.aiRecoDismissals;
+  const ids = ranked.map((r) => r.id);
+  const actions = ids.length ? await dbx.select({ sourceKey: A.sourceKey, actionId: A.id, status: A.status, decidedAt: A.decidedAt, createdAt: A.createdAt }).from(A)
+    .where(and(eq(A.organizationId, ctx.organizationId), inArray(A.sourceKey, ids))) : [];
+  const dismissals = await dbx.select({ recoId: R.recoId, title: R.title, reason: R.reason, until: R.until, by: schema.users.displayName, createdAt: R.createdAt }).from(R)
+    .leftJoin(schema.users, eq(schema.users.id, R.dismissedBy))
+    .where(and(eq(R.organizationId, ctx.organizationId), gt(R.until, today)));
+  const present = new Set(ids);
+  // Une recommandation ignorée qui n'apparaît plus n'est montrée qu'aux rôles qui peuvent agir sur son domaine.
+  const visible = dismissals.filter((d) => { const dom = recoDomain(d.recoId); return present.has(d.recoId) || (!!dom && RECO_DECIDE[dom].every((p) => hasPermission(ctx, p))); });
+  return splitRecommendations(
+    ranked,
+    actions.map((a) => ({ sourceKey: a.sourceKey, actionId: a.actionId, status: a.status as FollowStatus, decidedAt: a.decidedAt ? a.decidedAt.toISOString() : null, createdAt: a.createdAt.toISOString() })),
+    visible.map((d) => ({ ...d, createdAt: d.createdAt.toISOString() })),
+    today,
+  );
 }

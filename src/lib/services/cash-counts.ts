@@ -1,5 +1,5 @@
 /**
- * Comptage de caisse (v0.117) : à la fermeture (ou à l'ouverture), billets et pièces comptés sur la tablette.
+ * Comptage de caisse (v0.119) : à la fermeture (ou à l'ouverture), billets et pièces comptés sur la tablette.
  * - Total en décimal exact (Money), jamais de flottant ; fond de caisse repris automatiquement du comptage précédent.
  * - L'écart compare au fond de caisse + espèces encaissées lues dans les ventes de la caisse officielle (fichier importé ;
  *   Cashpad n'est jamais appelé ni modifié). Sans ventes en espèces connues : « Donnée manquante », jamais 0.
