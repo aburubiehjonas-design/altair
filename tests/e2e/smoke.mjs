@@ -1470,8 +1470,9 @@ await step("centre des connexions : santé, historique, synchronisation automati
   await p.waitForURL(BASE + "/connect/pennylane");
   const row = p.locator('li[data-health="healthy"]');
   await row.waitFor();
-  await p.locator("[data-sync-history]").getByText("Partielle").first().waitFor();
-  await p.locator("[data-missing]").getByText(/Transactions bancaires non lues/).first().waitFor();
+  // Depuis v0.102 le transport simulé fournit aussi transactions et comptes bancaires : synchronisation complète.
+  await p.locator("[data-sync-history]").getByText("Réussie").first().waitFor();
+  await p.locator("[data-held]").getByText(/Comptes bancaires et soldes/).first().waitFor();
   await row.locator('select[name="enabled"]').selectOption("1");
   await row.locator('select[name="intervalHours"]').selectOption("6");
   await row.getByRole("button", { name: "Enregistrer" }).click();
