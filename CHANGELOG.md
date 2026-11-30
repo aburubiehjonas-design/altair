@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.123.0] — 30/11/2026 — Résumé du groupe envoyé par e-mail
+### Ajouté
+- **Résumé du groupe par e-mail** (`/groupe/resume`, à la demande du porteur le 30/11/2026) : envoi automatique programmé par le propriétaire, la direction ou un gérant, chaque semaine au **jour et à l'heure choisis** (semaine écoulée), le 1er du mois (mois écoulé) ou les jours cochés (la veille), jusqu'à 10 destinataires cochés parmi les membres de l'équipe (propriétaire, direction, gérants, comptable) ou saisis en adresses, par la boîte Gmail de l'organisation ; période comparée à la précédente, ensemble puis chaque établissement, lien vers le tableau de bord. Nouveau type « groupe » des envois programmés de Rapports (même planificateur, même arrêt d'urgence, une seule fois par période, droits de la personne qui programme relus à chaque envoi). Aperçu de la semaine dernière sur la page. SMS : à brancher sur le centre de notifications (K-199).
+- Migration 0091 (`report_schedules_kind_ck` accepte « groupe »). `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` et `budgetVsActual` appelés par établissement, par société et pour l'ensemble, `treasury` par établissement ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-128, K-199.
+
 ## [0.122.0] — 30/11/2026 — Suppression d'une société, d'une participation et d'une idée
 ### Ajouté
 - **Supprimer une idée** (`/idees/[id]`, et lien dans `/idees/gestion`) : la direction (propriétaire, administrateur, directeur) et l'auteur peuvent supprimer, après confirmation ; votes, commentaires, capture, doublons regroupés et notifications liées partent dans la même transaction ; le sujet d'entraide lié est conservé, détaché. Audit `feedback.delete`. Auparavant aucune suppression n'existait.

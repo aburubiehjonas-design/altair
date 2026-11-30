@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.123.0",
+    date: "2026-11-30",
+    title: "Résumé du groupe envoyé par e-mail",
+    highlights: [
+      { text: "Recevez le résumé du groupe par e-mail automatiquement : choisissez la fréquence, le jour, l'heure et les destinataires parmi les membres de l'équipe. Les gérants peuvent aussi le programmer.", href: "/groupe/resume" },
+    ],
+  },
+  {
     version: "0.122.0",
     date: "2026-11-30",
     title: "Suppression d'une société, d'une participation et d'une idée",

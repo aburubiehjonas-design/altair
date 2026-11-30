@@ -9,7 +9,7 @@
  * Droits : « dashboard.view » pour la page, puis chaque bloc selon le droit de son module (finance, avis, conformité).
  * Lecture seule : aucune écriture, donc aucun journal d'audit.
  */
-import { eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure, OperatingResult, Period } from "@/lib/finance";
@@ -168,14 +168,33 @@ const toSummary = (l: GroupLine, companyName: string): SummaryEstablishment => (
 });
 
 /**
- * Résumé hebdomadaire : semaine écoulée (lundi → dimanche) comparée à la précédente. Aperçu seulement : ALTAIR ne l'envoie
- * pas (aucun e-mail mis en file, K-199). Les chiffres sont ceux du tableau de bord groupe, donc des mêmes moteurs.
+ * Résumé du groupe pour une période, comparée à la période précédente. Les chiffres sont ceux du tableau de bord groupe,
+ * donc des mêmes moteurs. Envoyé par e-mail par les envois programmés de Rapports (type « groupe », jour et heure choisis).
  */
-export async function weeklyGroupSummary(ctx: AccessContext, organizationName: string, today: string, appUrl: string, dbx: DB = defaultDb) {
-  const g = await groupDashboard(ctx, lastWeek(today), "precedente", today, dbx);
+export async function groupSummary(ctx: AccessContext, organizationName: string, period: Period, today: string, appUrl: string, dbx: DB = defaultDb) {
+  const g = await groupDashboard(ctx, period, "precedente", today, dbx);
   const establishments = g.companies.flatMap((c) => c.establishments.map((e) => toSummary(e, c.name)));
   return {
     dashboard: g,
     summary: buildWeeklySummary({ organizationName, period: g.period, previous: g.previous, total: g.total ? toSummary(g.total, "") : null, establishments, appUrl }),
   };
+}
+
+/** Résumé de la semaine écoulée (lundi → dimanche), comparée à la précédente : aperçu affiché dans /groupe/resume. */
+export const weeklyGroupSummary = (ctx: AccessContext, organizationName: string, today: string, appUrl: string, dbx: DB = defaultDb) =>
+  groupSummary(ctx, organizationName, lastWeek(today), today, appUrl, dbx);
+
+/** Rôles proposés comme destinataires du résumé du groupe (personnes qui pilotent les chiffres). */
+export const SUMMARY_RECIPIENT_ROLES = ["owner", "admin", "director", "manager", "accountant"] as const;
+
+/**
+ * Membres actifs de l'organisation à cocher comme destinataires du résumé (sans retaper les adresses). Réservé à qui peut
+ * programmer le résumé ; filtré par organisation ; comptes désactivés exclus.
+ */
+export async function summaryRecipientCandidates(ctx: AccessContext, dbx: DB = defaultDb) {
+  const { canScheduleGroupSummary } = await import("./reports");
+  if (!canScheduleGroupSummary(ctx)) return [];
+  const m = schema.memberships, u = schema.users;
+  return dbx.select({ name: u.displayName, email: u.email, role: m.role }).from(m).innerJoin(u, eq(u.id, m.userId))
+    .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt), inArray(m.role, [...SUMMARY_RECIPIENT_ROLES]))).orderBy(asc(u.displayName));
 }

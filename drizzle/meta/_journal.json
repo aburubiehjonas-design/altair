@@ -638,6 +638,13 @@
       "when": 1796050556814,
       "tag": "0090_suppression_societe",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796054094367,
+      "tag": "0091_resume_groupe",
+      "breakpoints": true
     }
   ]
 }
