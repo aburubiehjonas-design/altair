@@ -568,6 +568,13 @@
       "when": 1796047257149,
       "tag": "0080_roles_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796047608020,
+      "tag": "0081_masquer_salarie",
+      "breakpoints": true
     }
   ]
 }

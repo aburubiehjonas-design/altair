@@ -172,7 +172,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     dbx.select().from(schema.planningAbsences).where(and(inArray(schema.planningAbsences.employeeId, empIds), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
   ]) : [[], []];
   // Présents : sous contrat au moins un jour de la semaine, ou déjà planifiés.
-  const rows = emps.map((e) => {
+  const all = emps.map((e) => {
     const own = contracts.filter((c) => c.employeeId === e.id);
     const byDay = Object.fromEntries(days.map((d) => [d, own.find((c) => isActiveOn(c, d)) ?? null]));
     const contract = days.map((d) => byDay[d]).find(Boolean) ?? null;
@@ -188,7 +188,11 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
       validated: empShifts.filter((x) => x.validatedAt).length,
       cost: rate ? grossCost(minutes, rate) : null, hiredOn: contract ? contractChains(own).find((ch) => ch.versions.some((v) => v.id === contract.id))?.root.startDate ?? null : null,
     };
-  }).filter((r) => r.shifts.length || r.absences.length || (!r.employee.archivedAt && r.contract));
+  });
+  // Masqués du planning (ou sortis) : affichés seulement s'ils ont un shift ou une absence cette semaine.
+  const hidden = all.filter((r) => !r.shifts.length && !r.absences.length && !r.employee.archivedAt && r.contract && r.employee.planningHidden)
+    .map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
+  const rows = all.filter((r) => r.shifts.length || r.absences.length || (!r.employee.archivedAt && r.contract && !r.employee.planningHidden));
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
     alerts.push(...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences));
@@ -200,7 +204,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   const cost = rows.reduce((t, r) => (r.cost ? t.plus(r.cost) : t), new D(0));
   const teams = [...new Set([...rows.map((r) => r.employee.team), ...unassigned.map((s) => s.team)])];
   return {
-    monday, days, rows, unassigned, teams, alerts, plannedMinutes, cost: costKnown ? cost : null, costPartial: !costKnown ? cost : null,
+    monday, days, rows, hidden, unassigned, teams, alerts, plannedMinutes, cost: costKnown ? cost : null, costPartial: !costKnown ? cost : null,
     status: week?.publishedAt ? (week.changedAt ? "modifie" : "publie") : "brouillon" as "brouillon" | "publie" | "modifie",
     publishedAt: week?.publishedAt ?? null, shiftCount: shiftRows.length,
     budget: { salesForecastHt: week?.salesForecastHt ? new D(week.salesForecastHt) : null, hoursBudget: week?.hoursBudget ? new D(week.hoursBudget) : null },

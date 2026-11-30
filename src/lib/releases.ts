@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.104.0",
+    date: "2026-11-30",
+    title: "Masquer ou supprimer un salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, « Masquer du planning » : il reste dans l'équipe et le registre, mais n'encombre plus le planning tant que rien ne lui est posé.", href: "/equipe" },
+      { text: "Une fiche créée par erreur (sans contrat, pointage ni document) peut être supprimée définitivement. Les autres se sortent des effectifs, comme la loi l'exige." },
+    ],
+  },
+  {
     version: "0.103.0",
     date: "2026-11-30",
     title: "Planning plus rapide",

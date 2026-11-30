@@ -627,6 +627,36 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await shot(p, "25b-planning-rapide");
 });
 
+await step("équipe : masquer du planning, supprimer une fiche créée par erreur", async () => {
+  const p = owner.page;
+  // Masquer : le salarié de test disparaît du planning tant qu'il n'a rien de planifié la semaine affichée.
+  await p.goto(BASE + "/equipe?q=" + first);
+  await p.getByRole("link", { name: `${first} Testeur` }).click();
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Masquer du planning" }).click();
+  await p.getByText("Salarié masqué du planning.").waitFor();
+  await p.goto(BASE + "/planning?semaine=2026-12-07");
+  await p.locator("[data-hidden-employees]", { hasText: `${first} Testeur` }).waitFor();
+  await p.locator("[data-hidden-employees]").getByRole("link", { name: `${first} Testeur` }).click();
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Afficher au planning" }).click();
+  await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
+  // Supprimer : seulement une fiche sans contrat, pointage ni document.
+  await p.goto(BASE + "/equipe/nouveau");
+  await p.fill("#e-team", "Salle");
+  await p.fill("#e-firstName", "Doublon");
+  await p.fill("#e-birthName", "Erreur");
+  await p.getByLabel("Saisir le contrat maintenant").uncheck();
+  await p.click("button:has-text('Créer le salarié')");
+  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
+  await p.waitForLoadState("networkidle");
+  p.once("dialog", (d) => d.accept());
+  await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
+  await p.waitForURL(/\/equipe\?supprime=1/);
+  await p.getByText("Fiche salarié supprimée.").waitFor();
+  assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
+});
+
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe/employeur");

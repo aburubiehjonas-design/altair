@@ -285,6 +285,14 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             ))}
           </tr>
         )}
+        {w.hidden.some((h) => h.team === team) && (
+          <tr className="border-b border-border/60" data-hidden-employees>
+            <td colSpan={w.days.length + 1} className="px-3 py-1.5 text-[11px] text-muted">
+              Masqués du planning :{" "}
+              {w.hidden.filter((h) => h.team === team).map((h, i) => <span key={h.id}>{i > 0 && ", "}<Link href={`/equipe/${h.id}`} className="hover:text-fg">{h.name}</Link></span>)}
+            </td>
+          </tr>
+        )}
       </>
     );
   }

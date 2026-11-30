@@ -960,6 +960,8 @@ export const employees = pgTable("employees", {
   /** Compte ALTAIR du salarié (espace salarié, étape 5). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Masqué du planning (toujours dans les effectifs) : n'y apparaît plus sauf s'il a un shift ou une absence la semaine affichée. */
+  planningHidden: boolean("planning_hidden").notNull().default(false),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),

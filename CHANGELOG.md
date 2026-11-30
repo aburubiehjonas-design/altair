@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.104.0] — 30/11/2026 — Masquer ou supprimer un salarié
+### Ajouté
+- **Masquer du planning** (`setEmployeePlanningHidden`, colonne `employees.planning_hidden`) : un salarié qui reste dans les effectifs (direction non planifiée, absence longue) n'apparaît plus au planning, sauf s'il a un shift ou une absence la semaine affichée ; ligne « Masqués du planning » sous chaque équipe avec un lien vers la fiche, badge dans la liste de l'équipe, « Dupliquer la semaine » ne le replanifie pas.
+- **Supprimer une fiche créée par erreur** (`deleteEmployee`) : seulement sans contrat (registre du personnel), pointage, document, signature, demande RGPD ni accès ALTAIR relié ; la fiche affiche ce qui bloque. Sinon, la sortie des effectifs reste la voie normale (fiche conservée).
+### Sécurité
+- `team.manage`, établissement vérifié, audit `employee.planning_hide` / `employee.planning_show` / `employee.delete` (matricule et équipe seulement, sans nom).
+### Technique
+- Migration 0081 (`employees.planning_hidden`). K-181.
+### Tests
+- `employee-hide-delete.test.ts` ; scénario e2e « masquer du planning, supprimer une fiche créée par erreur ».
+
 ## [0.103.0] — 30/11/2026 — Planning plus rapide
 ### Ajouté
 - **Glisser-déposer** (`planning/dnd.tsx`) : un shift se dépose sur une autre case (salarié ou « à pourvoir », autre jour) ; Alt / Ctrl = copie ; vue Jour : la barre se décale par pas de 15 min, le bord droit change la fin. Chaque dépôt passe par `moveShift` (mêmes contrôles qu'une modification ; un shift validé ne bouge pas).

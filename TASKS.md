@@ -327,8 +327,9 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Rôles, planning et équipe (30/11/2026, fil parallèle)
-- [x] v0.100 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
-- [x] v0.101 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
+- [x] v0.104 : masquer un salarié du planning, supprimer une fiche créée par erreur
+- [x] v0.102 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
+- [x] v0.103 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
 - [ ] Compteurs de congés payés (acquis / pris / solde N-1 et N)
 - [ ] Salariés masqués ou supprimés, documents automatiques (planning PDF, relevé d'heures), SMS prêts à brancher
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
