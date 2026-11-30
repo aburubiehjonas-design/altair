@@ -7,7 +7,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, addDays, compareOffers, comparisonBase, convertQuantity, normalizeStockPrice, potentialSaving } from "@/lib/finance";
+import { D, addDays, compareOffers, comparisonBase, convertQuantity, normalizeStockPrice, offerUnitPrice, potentialSaving } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { PURCHASE_UNITS } from "./purchases";
 import { purchasedQuantities } from "./products";
@@ -52,6 +52,48 @@ export async function listOffers(ctx: AccessContext, ref: { itemId?: string; sup
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.supplierOffers.itemId))
     .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), cond, ref.includeArchived ? undefined : isNull(schema.supplierOffers.archivedAt)))
     .orderBy(asc(schema.purchaseItems.name), asc(schema.suppliers.name));
+}
+
+type OfferRow = typeof schema.supplierOffers.$inferSelect;
+/** Choix parmi les offres actives d'un même fournisseur pour un produit : référence de la fiche produit, sinon la plus récente. */
+export function pickOffer<T extends Pick<OfferRow, "supplierRef" | "priceDate" | "updatedAt">>(offers: T[], itemSupplierRef: string | null): T | null {
+  if (!offers.length) return null;
+  const ref = itemSupplierRef?.trim().toLowerCase() || null;
+  const byRef = ref ? offers.find((o) => o.supplierRef?.trim().toLowerCase() === ref) : undefined;
+  if (byRef) return byRef;
+  const recency = (o: T) => o.priceDate ?? o.updatedAt.toISOString().slice(0, 10);
+  return [...offers].sort((a, b) => recency(b).localeCompare(recency(a)) || b.updatedAt.getTime() - a.updatedAt.getTime())[0]!;
+}
+
+export interface OfferPrice {
+  /** Prix HT par unité de stock du produit (6 décimales) ; null si l'unité de l'offre est incompatible ou le prix nul. */
+  price: string | null;
+  offerId: string; label: string | null; supplierRef: string | null; priceDate: string | null;
+  /** Nombre d'offres actives de ce fournisseur pour ce produit (plusieurs références possibles). */
+  count: number;
+}
+
+/**
+ * Prix des offres actives d'UN fournisseur pour des produits (préremplissage des bons de commande, K-122, FIN-PURCH-006).
+ * Plusieurs offres actives pour un produit : celle dont la référence correspond à la référence fournisseur de la fiche produit
+ * (casse ignorée), sinon la plus récente (date du prix, à défaut dernière modification). Les offres sont propres à
+ * l'organisation, pas à un établissement : l'appelant a déjà contrôlé l'établissement de la commande.
+ */
+export async function offerPricesFor(ctx: AccessContext, supplierId: string, items: { id: string; unit: string; supplierRef: string | null }[], dbx: DB = defaultDb): Promise<Map<string, OfferPrice>> {
+  assertPermission(ctx, "purchases.view");
+  const out = new Map<string, OfferPrice>();
+  if (!isUuid(supplierId) || !items.length) return out;
+  const rows = await dbx.select().from(schema.supplierOffers)
+    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.supplierId, supplierId), isNull(schema.supplierOffers.archivedAt),
+      inArray(schema.supplierOffers.itemId, items.map((i) => i.id))));
+  for (const item of items) {
+    const mine = rows.filter((o) => o.itemId === item.id);
+    const chosen = pickOffer(mine, item.supplierRef);
+    if (!chosen) continue;
+    const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
+    out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length });
+  }
+  return out;
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */

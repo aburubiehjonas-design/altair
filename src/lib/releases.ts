@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Centre des connexions",
     highlights: [
@@ -25,6 +25,20 @@ export const RELEASES = [
       { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
       { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
       { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

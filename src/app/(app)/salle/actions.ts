@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FloorError, createRoom, duplicateRoom, saveLayout, setRoomArchived, type LayoutInput } from "@/lib/services/floor-plan";
+import { FloorError, createRoom, duplicateRoom, saveLayout, setRoomArchived, deleteRoom, type LayoutInput } from "@/lib/services/floor-plan";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -50,4 +50,11 @@ export async function archiveRoomAction(_p: FormState, f: FormData): Promise<For
   try { await setRoomArchived(s.ctx, str(f, "id"), archived); } catch (e) { return fail(e); }
   revalidatePath("/salle", "layout");
   return { status: "success", message: archived ? "Salle archivée (ses tables sont retirées du plan)." : "Salle réactivée." };
+}
+
+export async function deleteRoomAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("floor.manage");
+  try { await deleteRoom(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/salle", "layout");
+  redirect("/salle?supprime=1");
 }

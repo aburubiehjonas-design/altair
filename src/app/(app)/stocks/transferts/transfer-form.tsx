@@ -17,7 +17,7 @@ export function TransferForm({ establishments, items, today }: { establishments:
       <div className="grid gap-3 sm:grid-cols-3">
         <div><Label htmlFor="tr-from" required>Depuis</Label><Select id="tr-from" name="fromEstablishmentId" required defaultValue={establishments[0]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         <div><Label htmlFor="tr-to" required>Vers</Label><Select id="tr-to" name="toEstablishmentId" required defaultValue={establishments[1]?.id}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-        <div><Label htmlFor="tr-date" required>Date</Label><Input id="tr-date" name="transferDate" type="date" max={today} defaultValue={today} required /></div>
+        <div><Label htmlFor="tr-date" required>Date</Label><Input id="tr-date" name="transferDate" type="date" max={today} defaultValue={today} required aria-describedby="tr-date-hint" /><p id="tr-date-hint" className="mt-1 text-xs text-muted">Après le dernier inventaire validé des deux établissements.</p></div>
       </div>
       <div className="space-y-2">
         {rows.map((r, i) => {

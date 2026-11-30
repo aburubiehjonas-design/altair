@@ -15,6 +15,25 @@ export const weekOf = (day: string): Period => {
   const from = addDaysIso(day, -wd);
   return { from, to: addDaysIso(from, 6) };
 };
+/** Jour ISO de la semaine d'une date civile (1 = lundi … 7 = dimanche), calculé en UTC. */
+export const isoWeekdayOf = (day: string) => ((d(day).getUTCDay() + 6) % 7) + 1;
+
+/**
+ * Occurrence la plus récente déjà passée d'un envoi quotidien (K-142, ADR-109) : un jour coché O (≤ aujourd'hui) à l'heure
+ * `sendTime` (heure de Paris). Aujourd'hui compte s'il est coché et que `hhmm` ≥ `sendTime` (envoi normal) ; sinon on remonte
+ * au plus `lookbackDays` jours (rattrapage, `catchUp`). Période envoyée : la veille de l'occurrence. null si aucun jour coché
+ * dans la fenêtre. Une seule occurrence, la plus récente : les plus anciennes ne sont jamais renvoyées.
+ */
+export function dailyOccurrence(today: string, hhmm: string, sendTime: string, weekdays: readonly number[], lookbackDays = 7): { occurrence: string; period: Period; catchUp: boolean } | null {
+  const at = (occurrence: string, catchUp: boolean) => { const y = addDaysIso(occurrence, -1); return { occurrence, period: { from: y, to: y }, catchUp }; };
+  if (weekdays.includes(isoWeekdayOf(today)) && hhmm >= sendTime) return at(today, false);
+  for (let j = 1; j <= lookbackDays; j++) {
+    const day = addDaysIso(today, -j);
+    if (weekdays.includes(isoWeekdayOf(day))) return at(day, true);
+  }
+  return null;
+}
+
 export const lastMonth = (today: string): Period => monthOf(addDaysIso(monthOf(today).from, -1));
 export const lastWeek = (today: string): Period => weekOf(addDaysIso(weekOf(today).from, -1));
 
