@@ -544,22 +544,15 @@
     {
       "idx": 77,
       "version": "7",
-      "when": 1796042612538,
-      "tag": "0077_lots_cloture_auto",
+      "when": 1796042854389,
+      "tag": "0077_qualite",
       "breakpoints": true
     },
     {
       "idx": 78,
       "version": "7",
-      "when": 1796042678172,
+      "when": 1796045780521,
       "tag": "0078_controle_fournisseur",
-      "breakpoints": true
-    },
-    {
-      "idx": 79,
-      "version": "7",
-      "when": 1796043976422,
-      "tag": "0079_correspondances_datees",
       "breakpoints": true
     }
   ]

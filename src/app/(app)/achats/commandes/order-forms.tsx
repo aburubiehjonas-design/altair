@@ -36,9 +36,14 @@ export function NewOrderForm({ establishments, suppliers, defaults }: { establis
   );
 }
 
+/** Étiquette courte de la source du prix prérempli (K-122) ; le détail est dans l'infobulle. */
+const PRICE_SOURCE_TAG: Record<string, string> = { offre: "offre", facture: "dernier", reception: "dernier", transfert: "dernier", catalogue: "cat." };
+
 export type CatalogRow = {
   itemId: string; name: string; unit: string; family: string | null; supplierRef: string | null; packLabel: string | null; packSize: string | null;
-  stock: string | null; incoming: string; status: string; price: string | null; priceSource: string | null; suggested: string | null;
+  stock: string | null; incoming: string; status: string; price: string | null; priceSource: string | null;
+  /** Explication de la source du prix prérempli (offre, dernier prix, catalogue), K-122. */
+  priceHint: string | null; suggested: string | null;
 };
 
 export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
@@ -137,14 +142,14 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
                   </div>
                   <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
                     <Input aria-label={`Prix ${r.name}`} value={v.price} onChange={(e) => set(r.itemId, { price: e.target.value })} inputMode="decimal" className="h-11 w-20! text-right lg:h-8 lg:w-24!" placeholder="0,00" />
-                    {r.priceSource === "catalogue" && <span className="text-[10px] text-muted" title="Prix catalogue">cat.</span>}
-                    {r.priceSource === "offre" && <span className="text-[10px] text-muted" title="Prix de l'offre du fournisseur (ramené à l'unité de stock)">offre</span>}
+                    {r.priceSource && <span className={`text-[10px] ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`} title={r.priceHint ?? undefined}>{PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}</span>}
                   </div>
                   <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">{ht ? formatEUR(ht) : ""}</span>
                 </li>
               );
             })}
           </ul>
+          <p className="border-t border-border px-3 py-2 text-[11px] text-muted">Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »), sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.</p>
         </div>
       )}
       {others.length > 0 && (

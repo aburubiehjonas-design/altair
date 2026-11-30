@@ -15,7 +15,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, convertQuantity, formatEUR } from "@/lib/finance";
+import { D, Money, convertQuantity, formatEUR, offerUnitPrice } from "@/lib/finance";
 import {
   ACTION_PERMISSION, DRAFT_EXPIRY_DAYS, DRAFT_KIND_LABEL, KIND_PERMISSION, actionKind, creditOccurrenceKey, isDraftAction, maintenanceOccurrenceKey,
   reorderAmount, stockOccurrenceKey, type DraftAction, type DraftKind,
@@ -27,6 +27,7 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { activeMailConfig, enqueueMail, type MailConfig } from "./mail";
 import { stockLevels } from "./products";
+import { pickOffer } from "./supplier-offers";
 import { createOrder, receptionGaps, saveOrderDraft, RECEPTION_ALERT_DAYS } from "./orders";
 import { createCreditRequest, suggestionsFromOrder, CREDIT_REASONS, type CreditReason } from "./credit-requests";
 import { equipmentRegister, listIssues, setIssueStatus } from "./maintenance";
@@ -103,10 +104,15 @@ async function purchaseOrderCandidates(ctx: AccessContext, est: string, estName:
     let supplierId: string | null = r.price?.supplierId && !suppliers.get(r.price.supplierId)?.archivedAt ? r.price.supplierId : null;
     let price: string | null = supplierId ? r.price!.price : null, source: string | null = supplierId ? r.price!.source : null;
     const mine = offers.filter((x) => x.o.itemId === r.item.id);
-    if (!supplierId && mine.length === 1) {
+    const offerPrice = (o: typeof schema.supplierOffers.$inferSelect) => offerUnitPrice({ priceHt: o.priceHt, contentQuantity: o.contentQuantity, contentUnit: o.contentUnit }, r.item.unit)?.toFixed(6) ?? null;
+    if (supplierId) {
+      // Même règle que les bons de commande (K-122) : l'offre active de ce fournisseur l'emporte sur le dernier prix payé.
+      const own = pickOffer(mine.filter((x) => x.o.supplierId === supplierId).map((x) => x.o), r.item.supplierRef);
+      const p = own ? offerPrice(own) : null;
+      if (p) { price = p; source = "offre"; }
+    } else if (mine.length === 1) {
       supplierId = mine[0]!.o.supplierId;
-      try { const per = convertQuantity(mine[0]!.o.contentQuantity, mine[0]!.o.contentUnit, r.item.unit); price = per.gt(0) ? new D(mine[0]!.o.priceHt).div(per).toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed() : null; source = price ? "offre" : null; }
-      catch { price = null; source = null; }
+      price = offerPrice(mine[0]!.o); source = price ? "offre" : null;
     }
     if (price !== null && !new D(price).gt(0)) { price = null; source = null; }
     const q = reorderAmount({ quantity: r.levelQuantity, minStock: r.minStock, targetStock: r.targetStock, packSize: r.item.packSize });

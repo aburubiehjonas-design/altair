@@ -1,30 +1,29 @@
 # Journal des modifications
 
-## [0.102.0] — 30/11/2026 — Commandes au prix de l'offre, attendu selon les ventes
+## [0.103.0] — 30/11/2026 — Inventaire : attendu selon les ventes
 ### Ajouté
-- **Bon de commande au prix de l'offre (K-122)** : `orderCatalog` reprend l'offre active du fournisseur de la commande, ramenée à l'unité de stock (offre à la référence du produit d'abord, sinon la moins chère) ; une facture ou une réception de ce fournisseur plus récente que l'offre reste prioritaire (`orderPrice`). Contenu non convertible (colis, carton) : offre ignorée, dernier prix connu. Les produits avec une offre de ce fournisseur entrent dans son catalogue de commande ; « Commander à nouveau » en profite. Repère « offre » à côté du prix.
 - **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.
 ### Tests
-- `order-offer-price.test.ts`.
+- `account.test.ts` : le test de rejeu TOTP rejoue le code réellement accepté (il échouait parfois au changement de fenêtre de 30 s).
 
-## [0.101.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
+## [0.102.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
 ### Ajouté
 - **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.
 - Consommation théorique, écart théorique / réel et menu engineering découpent la période aux dates de changement (comme les versions de fiches, K-115).
 ### Sécurité
 - Mêmes droits qu'avant (`recipes.manage`, membres sans restriction d'établissement) ; date d'effet jamais dans le futur ni avant un changement déjà daté ; changements audités (`previousValidUntil`).
 ### Technique
-- Migration 0079. ADR-117 ; K-115 mis à jour.
+- Migration 0078 (même migration que la v0.100). ADR-117 ; K-115 mis à jour.
 ### Tests
 - `mapping-history.test.ts`.
 
-## [0.100.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
+## [0.101.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
 ### Ajouté
 - `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
 ### Tests
 - `supplier-control.test.ts` (demande d'avoir).
 
-## [0.99.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
+## [0.100.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
 ### Ajouté
 - **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
 - **Comparaison ligne à ligne** (`matchDocument`) : appariement par référence (code-barres, référence fournisseur) puis par libellé (nom du produit, libellés déjà vus sur ses factures, offres fournisseur) ; quantité exacte en unité de stock (g→kg, cl→L, colis × conditionnement), prix unitaire HT au centime ; états manquant, quantité différente, prix différent, produit non commandé, à vérifier ; incidence HT.
@@ -45,10 +44,23 @@
 #### Sécurité
 - Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
 #### Technique
-- Migration 0077 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
+- Migration 0078 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
 #### Tests
 - `stock-expiry-auto.test.ts`.
 
+## [0.99.0] — 30/11/2026 — Qualité continue
+### Ajouté
+- **Suppression d'un plan de salle** (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés définitivement, audit conservé ; refusée si une réservation a utilisé ses tables (archiver le plan dans ce cas).
+- **Pastille des brouillons** (K-144) : l'entrée Automatisations du menu affiche le nombre de brouillons à valider (selon les droits et les établissements, 99+) et mène à `/automatisations/brouillons`.
+### Corrigé
+- **Transfert avant inventaire refusé** (K-123) : un transfert daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée est refusé, avec la première date possible.
+- **Prix des offres dans les bons de commande** (K-122, FIN-PURCH-006) : prix prérempli à l'offre active du fournisseur de la commande (par unité de stock), sinon dernier prix connu ; aussi pour « Commander à nouveau ».
+- **Rattrapage d'un rapport quotidien manqué** (K-142) : la dernière occurrence manquée des 7 derniers jours est envoyée une fois, à partir de 5 h, marquée « (envoi rattrapé) ».
+- **Journal des fichiers générés** (K-135, en partie) : rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients inscrits au journal des téléchargements avant leur remise (empreinte SHA-256) ; carte « Fichiers générés téléchargés » dans Administration.
+### Technique
+- Migration 0077 (`0077_qualite` : nouvelles sources de `file_downloads`). ADR-109, ADR-110 ; K-172, K-173, K-174.
+### Tests
+- Unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`, `floor-plan`.
 ## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
 ### Ajouté
 - **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.

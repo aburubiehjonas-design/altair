@@ -20,7 +20,8 @@ function fail(e: unknown): FormState {
   console.error("[brouillons]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
-const refresh = (id: string) => { revalidatePath("/automatisations"); revalidatePath("/automatisations/brouillons"); revalidatePath(`/automatisations/brouillons/${id}`); };
+// La mise en page est revalidée pour la pastille « brouillons à valider » du menu (K-144).
+const refresh = (id: string) => { revalidatePath("/automatisations"); revalidatePath("/automatisations/brouillons"); revalidatePath(`/automatisations/brouillons/${id}`); revalidatePath("/", "layout"); };
 
 /** Lignes du formulaire : line-<n>-item, line-<n>-amount, line-<n>-price (bon de commande) ; credit-<n>-quantity, credit-<n>-price (avoir). */
 function overrides(f: FormData): ValidateOverrides {

@@ -17,17 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.102.0",
+    version: "0.103.0",
     date: "2026-11-30",
-    title: "Commandes au prix de l'offre fournisseur",
+    title: "Inventaire : stock attendu selon les ventes",
     highlights: [
-      { text: "Un bon de commande reprend maintenant le prix de l'offre active du fournisseur (ramené au kg, au litre ou à la pièce), sauf si sa dernière facture est plus récente : c'est alors le prix réellement payé.", href: "/achats/commandes" },
-      { text: "Un produit pour lequel le fournisseur a une offre apparaît dans sa liste de commande, même s'il n'est pas son fournisseur habituel." },
       { text: "Pendant un inventaire, chaque produit associé à une fiche affiche aussi le stock attendu d'après les ventes de caisse, pour repérer tout de suite un écart.", href: "/stocks/inventaires" },
     ],
   },
   {
-    version: "0.101.0",
+    version: "0.102.0",
     date: "2026-11-30",
     title: "Associations ventes ↔ fiches datées",
     highlights: [
@@ -36,7 +34,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.100.0",
+    version: "0.101.0",
     date: "2026-11-30",
     title: "Demande d'avoir préremplie depuis Pennylane",
     highlights: [
@@ -44,7 +42,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Contrôle fournisseur au centime près, dates limites automatiques",
     highlights: [
@@ -54,6 +52,20 @@ export const RELEASES = [
       { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
       { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
       { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

@@ -153,7 +153,7 @@
 - [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
 - [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
 - [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
-- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.102)
+- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.103)
 - [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
@@ -169,8 +169,8 @@
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
 - [ ] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
-- [x] Bons de commande préremplis au prix de l'offre (K-122, v0.102)
-- [ ] Refuser ou confirmer un transfert daté avant un inventaire validé (K-123)
+- [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
+- [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
 
 ## Socle de conformité (v0.86)
 - [x] Migration 0067 (`conformite`) : `regulatory_obligations` (référentiel global, CHECK validation / activation), `establishment_regulatory_profiles`, `compliance_items`, `employees.medical_visit_next_due`, `employee_contracts.dpae_*` ; catalogue de 32 obligations inséré, toutes « à valider par un professionnel » et inactives (COMPLIANCE_REGISTER.md)
@@ -200,7 +200,8 @@
 - [ ] Faire valider les modèles RGPD et décider des durées de conservation (K-131)
 - [ ] Délai de réponse aux demandes validé par un professionnel avant toute alerte (K-132)
 - [ ] Export ZIP en tâche de fond au-delà de 200 Mo (K-133) ; stockage objet et purge des versions (K-134)
-- [ ] Journal des téléchargements des PDF générés (K-135) ; versions des fichiers salariés (K-134)
+- [x] Journal des téléchargements des PDF générés (K-135, v0.99 : rapports, documents RH, exports confidentiels)
+- [ ] Versions des fichiers salariés (K-134)
 - [ ] Sous-traitants, registre des violations, durées de conservation appliquées (cahier des charges §15.13)
 
 ## Automatisations qui préparent (v0.88)
@@ -213,9 +214,9 @@
 - [x] Droits du créateur relus à chaque passe, destinataires filtrés par droit et établissement ; arrêt d'urgence qui arrête aussi les brouillons et les rapports programmés
 - [x] Rapports quotidiens, hebdomadaires ou mensuels avec nom, heure (quart d'heure), jours de la semaine, PDF joint (stocké une fois, purgé après envoi) et notification dans ALTAIR
 - [x] Tests : unitaires `automation-rules`, `clock-plan-gaps`, `report-schedule` ; intégration `automation-drafts`, `automation-triggers`, `reports`, `automations`
-- [ ] Pastille « brouillons à valider » dans le menu (K-144)
+- [x] Pastille « brouillons à valider » dans le menu (K-144, v0.99)
 - [ ] Envoi de la demande d'intervention par la boîte connectée, après accord du porteur (K-143)
-- [ ] Rattrapage d'un rapport quotidien manqué (K-142)
+- [x] Rattrapage d'un rapport quotidien manqué (K-142, v0.99)
 
 ## Rapport journalier de fermeture (v0.89)
 - [x] Migration 0070 (`rapport_fermeture`) : `report_schedules.kind` (`gestion` par défaut, `fermeture` = quotidien et un établissement, contraintes `report_schedules_kind_ck` et `report_schedules_closing_ck`)
@@ -247,6 +248,15 @@
 - [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-156)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
+## Qualité continue (v0.99)
+- [x] Suppression définitive d'un plan de salle (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés, audit gardé ; refusée si une réservation a utilisé ses tables (archiver à la place). Demande du porteur du 30/11.
+- [x] K-123 : transfert de stock refusé s'il est daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée (message avec la première date possible, contrôle relu dans la transaction, aide sous le champ date) ; FIN-STOCK-008 complété, reste K-172
+- [x] K-122 : bons de commande préremplis au prix de l'offre active du fournisseur de la commande (prix par unité de stock, référence de la fiche puis offre la plus récente), sinon dernier prix connu, sinon prix catalogue ; étiquette « offre / dernier / cat. » avec infobulle et légende ; « Commander à nouveau », ajout manuel et brouillons automatiques suivent la même règle (FIN-PURCH-006)
+- [x] K-142 : rapport quotidien manqué rattrapé une fois (dernière occurrence, 7 jours au plus, à partir de 5 h, jamais avant la création de l'envoi ni après un arrêt d'urgence levé), objet « (envoi rattrapé) », mention dans l'e-mail, la cloche et l'audit (ADR-109) ; reste K-173
+- [x] K-144 : pastille « brouillons à valider » sur l'entrée Automatisations du menu (comptage filtré par droits et établissements, 99+), lien vers `/automatisations/brouillons`, mise à jour après validation ou abandon
+- [x] K-135 : migration `0077_qualite` (sources `generated_report`, `generated_hr_document`, `data_export`), journal inscrit avant la remise du fichier (empreinte SHA-256) pour les rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients ; carte « Fichiers générés téléchargés » dans Administration (ADR-110) ; reste K-174
+- [x] Tests : unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
@@ -277,11 +287,11 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [x] Clôture automatique des lots à date limite (v0.99) : perte « péremption » et inventaire validé
-- [x] Contrôle fournisseur au détail près (v0.99) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.100)
+- [x] Clôture automatique des lots à date limite (v0.100) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.100) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.101)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-176)
-- [x] Versionner les correspondances Ventes ↔ fiches (v0.101)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.102)
 - [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
