@@ -8,5 +8,7 @@ export default defineConfig({
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     fileParallelism: false,
     setupFiles: ["tests/setup-env.ts"],
+    // La première remise à zéro d'un fichier peut rejouer toutes les migrations (empreinte changée) : plus de 10 s sur un runner chargé.
+    hookTimeout: 60_000,
   },
 });
