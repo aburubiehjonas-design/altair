@@ -3,7 +3,8 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 29/11/2026.
-- **Version en production** : **0.94.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Version en production** : **0.95.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.95** : lien temporaire en lecture seule pour le contrôleur (`/controle`, jeton en empreinte, durée courte, révocable, consultations comptées et tracées ; migration 0076, ADR-105).
 - **Livré en v0.94** : générateur d'affichages salariés et clients (`/conformite/affichages` : 22 modèles à valider, champs préremplis depuis ALTAIR, PDF A4/A3 unitaire ou complet, photo de l'installation, validation par le responsable ; migration 0075, ADR-104).
 - **Livré en v0.93** : DUERP versionné (`/conformite/duerp` : unités de travail, risques cotés gravité × probabilité, actions de prévention, modèle restaurant sans cotation, versions publiées figées en PDF, dernière version dans le dossier S.O.S. de l'inspection du travail ; migration 0074, ADR-103).
 - **Livré en v0.78** : inscription publique avec confirmation de l'e-mail, protections contre les abus et liste « Bien démarrer », société TEST et console `/plateforme`, isolation entre restaurants revue (`tenant-isolation.test.ts`), suppression d'un établissement, effacement des données Pennylane à la déconnexion (migrations 0056 à 0059).
@@ -44,11 +45,11 @@ Le registre compte 434 fonctionnalités. Répartition par priorité et par statu
 |---|---|---|---|---|---|---|---|---|
 | P0 Fondations | 18 | 1 | 1 | 13 | 1 | 0 | 0 | 34 |
 | P1 Rentabilité et données réelles | 39 | 0 | 10 | 41 | 14 | 0 | 23 | 127 |
-| P2 Administration et conformité | 32 | 0 | 3 | 48 | 5 | 16 | 37 | 141 |
+| P2 Administration et conformité | 33 | 0 | 3 | 47 | 5 | 16 | 37 | 141 |
 | P3 Automatisations | 11 | 0 | 10 | 19 | 6 | 2 | 24 | 72 |
 | P4 Marketing | 3 | 0 | 2 | 5 | 7 | 0 | 11 | 28 |
 | P5 Intelligence avancée | 1 | 0 | 1 | 10 | 4 | 2 | 14 | 32 |
-| **Total** | **104** | **1** | **27** | **136** | **37** | **20** | **109** | **434** |
+| **Total** | **105** | **1** | **27** | **135** | **37** | **20** | **109** | **434** |
 
 Manques principaux :
 
@@ -313,7 +314,7 @@ Manques principaux :
 | 15.2 SOS | Bouton « un contrôleur est dans mon établissement » et choix de l'organisme | Opérationnelle en production | v0.92 : bouton sur `/conformite`, `/conformite/sos`, 18 organismes (`inspections.ts`), `compliance-sos.test.ts` | — | — | S |
 | 15.2 SOS | Fiche par organisme | En attente de validation réglementaire | v0.92 : rôle indicatif, documents disponibles, pièces manquantes (obligations validées en rouge), pièces susceptibles d'être demandées (cahier des charges, à valider) ; droits, délais, sanctions « à documenter » (K-158) | Validation juridique | Fiches sourcées et validées | M |
 | 15.2 SOS | Dossier PDF ou ZIP avec sommaire | Opérationnelle en production | v0.92 : ZIP `00-sommaire.pdf` + documents des catégories de l'organisme + HACCP + registre selon les droits, tracé (audit, `file_downloads` `sos_zip`) ; pas encore plannings, pointages, bulletins (K-159) | — | Rubriques équipe et finance | M |
-| 15.2 SOS | Consultation sécurisée pour le contrôleur | En développement | v0.92 : dossier limité aux rubriques de l'organisme et à la sensibilité lisible par le rôle ; pas encore de lien temporaire (K-158) | — | Lien en lecture seule journalisé | M |
+| 15.2 SOS | Consultation sécurisée pour le contrôleur | Opérationnelle en production | v0.95 : lien temporaire en lecture seule (`compliance-share.ts`, `/controle`), jeton en empreinte, révocable, consultations tracées ; `compliance-share.test.ts` (K-164) | — | Envoi par e-mail, QR code | S |
 | 15.3 URSSAF | Registre du personnel, contrats, avenants, types de contrats | Opérationnelle en production | `/equipe/registre`, `team.test.ts` l.90-109, `hr.ts`. Apprentissage et stage enregistrés mais non générés | — | Ranger dans le dossier URSSAF | S |
 | 15.3 URSSAF | DPAE | En attente de validation réglementaire | v0.86 : `employee_contracts.dpae_*` sur le contrat initial, `recordDpae` audité, bloc DPAE sur la fiche, alerte « contrat commencé sans DPAE enregistrée » regroupée par établissement (`compliance.test.ts`) ; aucun délai affiché (SOC-DPAE « source à documenter ») | Juriste social (délai, cas non assujettis, K-130) | Valider SOC-DPAE, puis délai cité dans l'alerte | S |
 | 15.3 URSSAF | Bulletins, DSN, cotisations, attestations, exonérations | En développement | Fichiers « bulletin » côté salarié ; rien pour la DSN | Cabinet de paie | Catégories dédiées, import par lot | M |

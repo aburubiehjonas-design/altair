@@ -314,7 +314,7 @@
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
 - [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
 - [x] v0.94 : générateur d'affichages (modèles à valider)
-- [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
+- [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

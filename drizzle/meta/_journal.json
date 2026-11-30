@@ -537,8 +537,15 @@
     {
       "idx": 76,
       "version": "7",
-      "when": 1796041474341,
-      "tag": "0076_lots_cloture_auto",
+      "when": 1796040178521,
+      "tag": "0076_lien_controleur",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796042612538,
+      "tag": "0077_lots_cloture_auto",
       "breakpoints": true
     }
   ]

@@ -52,7 +52,7 @@ export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promi
 }
 
 /** Événements comptés par adresse IP : échecs de connexion ou de double authentification, demandes d'inscription et de renvoi du lien. */
-export type ThrottleKind = "login" | "mfa" | "signup" | "signup_resend";
+export type ThrottleKind = "login" | "mfa" | "signup" | "signup_resend" | "share";
 /** Types comptés comme échecs par isThrottled. */
 const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
 
