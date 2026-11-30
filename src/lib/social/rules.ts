@@ -1,0 +1,209 @@
+/**
+ * Réseaux sociaux : règles pures (réseaux, statuts, créneaux de publication à l'heure de Paris, légendes, contenus générés
+ * automatiquement, statistiques en Figures). Aucun appel externe ici ; aucune valeur inventée : une statistique non lue
+ * chez Meta est une « Donnée manquante ».
+ */
+import type { Figure } from "@/lib/finance/data-status";
+import { shortAuthor, type EventContent, type ReviewContent, type StudioFormat } from "@/lib/studio/rules";
+
+export const SOCIAL_NETWORKS = [
+  { code: "instagram", label: "Instagram" },
+  { code: "facebook", label: "Facebook" },
+] as const;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number]["code"];
+export const isNetwork = (c: unknown): c is SocialNetwork => SOCIAL_NETWORKS.some((n) => n.code === c);
+export const networkLabel = (c: string) => SOCIAL_NETWORKS.find((n) => n.code === c)?.label ?? c;
+
+export const SOCIAL_SOURCES = {
+  manuel: "Programmée à la main",
+  menu_du_jour: "Menu du jour (automatique)",
+  evenement: "Événement (automatique)",
+  fermeture: "Fermeture exceptionnelle (automatique)",
+  avis: "Avis client (automatique)",
+} as const;
+export type SocialSource = keyof typeof SOCIAL_SOURCES;
+
+export const SOCIAL_STATUSES = {
+  a_valider: { label: "À valider", tone: "warning" },
+  planifie: { label: "Planifiée", tone: "info" },
+  publie: { label: "Publiée", tone: "success" },
+  partiel: { label: "Publiée en partie", tone: "warning" },
+  echec: { label: "Échec", tone: "danger" },
+  annule: { label: "Annulée", tone: "neutral" },
+} as const;
+export type SocialStatus = keyof typeof SOCIAL_STATUSES;
+export const statusLabel = (s: string) => (SOCIAL_STATUSES as Record<string, { label: string }>)[s]?.label ?? s;
+/** Statuts encore modifiables (date, légende, réseaux, annulation). */
+export const EDITABLE_STATUSES: readonly SocialStatus[] = ["a_valider", "planifie", "echec"];
+
+/** Formats publiables dans le fil : la story passe par une autre API, pas encore prise en charge. */
+export const POSTABLE_FORMATS: readonly StudioFormat[] = ["carre", "portrait", "facebook"];
+export const isPostableFormat = (f: string): f is "carre" | "portrait" | "facebook" => (POSTABLE_FORMATS as readonly string[]).includes(f);
+
+export const MAX_CAPTION = 2200;
+export const MAX_HASHTAGS = 30;
+export const MAX_ATTEMPTS = 3;
+
+/* ──────────────── Heure de Paris ──────────────── */
+
+export const isHHMM = (v: unknown): v is string => typeof v === "string" && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+
+/** Décalage de Paris par rapport à UTC (minutes) à un instant donné. */
+function parisOffsetMinutes(at: Date): number {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
+  const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"));
+  return Math.round((asUtc - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+/** Instant correspondant à « jour à HH:MM, heure de Paris » (heure d'été comprise). */
+export function parisInstant(day: string, hhmm: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isHHMM(hhmm)) throw new Error("Date ou heure invalide");
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  const [h, mi] = hhmm.split(":").map(Number) as [number, number];
+  const naive = Date.UTC(y, m - 1, d, h, mi);
+  let t = naive - parisOffsetMinutes(new Date(naive)) * 60_000;
+  t = naive - parisOffsetMinutes(new Date(t)) * 60_000;
+  return new Date(t);
+}
+
+export const parisDay = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+export const parisTime = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+
+export function addDaysIso(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Prochain créneau « HH:MM, heure de Paris » à partir de `now` (aujourd'hui si l'heure n'est pas passée, sinon demain). */
+export function nextSlot(now: Date, hhmm: string, minDay?: string): Date {
+  let day = parisDay(now);
+  if (minDay && minDay > day) day = minDay;
+  const at = parisInstant(day, hhmm);
+  return at.getTime() >= now.getTime() ? at : parisInstant(addDaysIso(day, 1), hhmm);
+}
+
+/** « samedi 6 décembre » (avec l'année si elle diffère de celle de référence). */
+export function frLongDay(day: string, refDay?: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  const withYear = !refDay || refDay.slice(0, 4) !== day.slice(0, 4);
+  return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC" });
+}
+
+/* ──────────────── Légendes ──────────────── */
+
+/** Hashtags saisis dans les réglages : « #bistrot paris, #faitmaison » → ["#bistrotparis", "#faitmaison"]. */
+export function parseHashtags(raw: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const part of (raw ?? "").split(/[,;\n]+|(?=#)/)) {
+    const t = part.replace(/^#+/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_]/g, "");
+    if (t && !out.includes(`#${t}`)) out.push(`#${t}`);
+  }
+  return out.slice(0, MAX_HASHTAGS);
+}
+
+export const countHashtags = (caption: string) => (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
+
+/** Ajoute les hashtags de l'établissement absents de la légende, sans dépasser les limites d'Instagram. */
+export function withHashtags(caption: string, tags: string[]): string {
+  const base = caption.trim();
+  const present = new Set((base.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.toLowerCase()));
+  const room = MAX_HASHTAGS - present.size;
+  const add = tags.filter((t) => !present.has(t.toLowerCase())).slice(0, Math.max(0, room));
+  const out = add.length ? `${base}\n\n${add.join(" ")}` : base;
+  return out.length <= MAX_CAPTION ? out : base.slice(0, MAX_CAPTION);
+}
+
+/** Problèmes bloquants d'une légende (vide, trop longue, trop de hashtags pour Instagram). */
+export function captionProblems(caption: string, networks: readonly string[]): string[] {
+  const p: string[] = [];
+  const c = caption.trim();
+  if (!c) p.push("La légende est vide.");
+  if (c.length > MAX_CAPTION) p.push(`Légende trop longue (${c.length} caractères, ${MAX_CAPTION} au plus).`);
+  if (networks.includes("instagram") && countHashtags(c) > MAX_HASHTAGS) p.push(`Instagram accepte ${MAX_HASHTAGS} hashtags au plus.`);
+  return p;
+}
+
+/* ──────────────── Contenus générés automatiquement ──────────────── */
+
+/** Visuel « Événement » annonçant une fermeture exceptionnelle (jour entier), à partir du calendrier des réservations. */
+export function closureEventContent(day: string, note: string | null, today: string): EventContent {
+  return {
+    title: "Fermeture exceptionnelle",
+    when: frLongDay(day, today).replace(/^./, (c) => c.toUpperCase()),
+    description: (note ?? "").trim().slice(0, 300) || "Nous serons fermés ce jour-là. Merci de votre compréhension, à très vite !",
+    cta: "Réservez pour un autre jour",
+  };
+}
+
+/** Visuel « Avis » : seulement le prénom et l'initiale du client, texte repris tel quel. */
+export function reviewVisualContent(r: { rating: number; author: string | null; text: string; sourceLabel: string }): ReviewContent {
+  return { text: r.text.trim().slice(0, 600), author: shortAuthor(r.author), rating: r.rating, source: r.sourceLabel.slice(0, 40) };
+}
+
+/* ──────────────── Statistiques ──────────────── */
+
+export const STAT_METRICS = [
+  { code: "reach", label: "Personnes touchées" },
+  { code: "likes", label: "J'aime et réactions" },
+  { code: "comments", label: "Commentaires" },
+  { code: "shares", label: "Partages" },
+  { code: "saved", label: "Enregistrements" },
+] as const;
+export type StatMetric = (typeof STAT_METRICS)[number]["code"];
+
+type StatRow = { stats: Record<string, Record<string, string>>; statsAt: Date | null; publishedAt: Date | null; networks: string[]; id: string };
+
+/**
+ * Totaux par indicateur sur les publications publiées de la période. Un indicateur que Meta n'a rendu pour aucune
+ * publication reste « Donnée manquante » (jamais 0) ; s'il manque pour une partie des publications, l'avertissement le dit.
+ */
+export function statFigures(rows: StatRow[], period: { from: string; to: string }, network: SocialNetwork | "all", computedAt: Date): Figure[] {
+  const published = rows.filter((r) => r.publishedAt);
+  return STAT_METRICS.map((m) => {
+    let total = 0n, seen = 0, expected = 0;
+    const evidence: string[] = [];
+    let lastSync: Date | null = null;
+    for (const r of published) {
+      for (const n of network === "all" ? r.networks : r.networks.filter((x) => x === network)) {
+        expected++;
+        const v = r.stats[n]?.[m.code];
+        if (v !== undefined && /^\d+$/.test(v)) {
+          total += BigInt(v); seen++; evidence.push(r.id);
+          if (r.statsAt && (!lastSync || r.statsAt > lastSync)) lastSync = r.statsAt;
+        }
+      }
+    }
+    const warnings: string[] = [];
+    if (seen && seen < expected) warnings.push(`Lu pour ${seen} publication(s) sur ${expected} : total partiel.`);
+    if (!expected) warnings.push("Aucune publication publiée sur la période.");
+    return {
+      key: `social.${m.code}`, label: m.label, value: seen ? total.toString() : null, unit: "count",
+      status: seen ? "real_unvalidated" : "missing", reliability: seen ? (seen === expected ? "high" : "medium") : "none",
+      formula: `Somme de « ${m.code} » lue chez Meta pour chaque publication publiée${network === "all" ? "" : ` sur ${networkLabel(network)}`}`,
+      sources: ["Meta Graph API (statistiques des publications)"], period, lastSyncAt: lastSync?.toISOString() ?? null,
+      computedAt: computedAt.toISOString(), validation: "not_applicable", evidence: [...new Set(evidence)], warnings, isDemo: false,
+    } satisfies Figure;
+  });
+}
+
+/** Statistiques renvoyées par Meta → chaînes d'entiers (toute valeur non entière est ignorée, jamais arrondie). */
+export function cleanStats(raw: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of STAT_METRICS) {
+    const v = raw[m.code];
+    if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) out[m.code] = String(v);
+    else if (typeof v === "string" && /^\d{1,15}$/.test(v)) out[m.code] = v;
+  }
+  return out;
+}
+
+/** Largeur et hauteur d'un PNG (en-tête IHDR) ; null si ce n'est pas un PNG. */
+export function pngSize(b: Uint8Array): { w: number; h: number } | null {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (b.length < 24 || !sig.every((x, i) => b[i] === x)) return null;
+  if (String.fromCharCode(b[12]!, b[13]!, b[14]!, b[15]!) !== "IHDR") return null;
+  const u32 = (o: number) => ((b[o]! << 24) >>> 0) + (b[o + 1]! << 16) + (b[o + 2]! << 8) + b[o + 3]!;
+  return { w: u32(16), h: u32(20) };
+}
