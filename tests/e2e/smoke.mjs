@@ -1764,7 +1764,7 @@ await step("marketing : campagne aux clients d'accord, aperçu, envoi bloqué en
   await pub.close();
 });
 
-await step("assistant IA : désactivé sans clé, jamais relié en démonstration", async () => {
+await step("assistant IA : désactivé sans clé, jamais relié en démonstration ; recommandations sans clé", async () => {
   const p = owner.page;
   await p.goto(BASE + "/intelligence");
   await p.getByText("Assistant non activé").waitFor();
@@ -1774,6 +1774,11 @@ await step("assistant IA : désactivé sans clé, jamais relié en démonstratio
   await p.goto(BASE + "/intelligence/reglages");
   await p.getByText("Non activé", { exact: true }).waitFor();
   await p.getByText(/aucune clé ne s.ajoute ici/).waitFor();
+  // Recommandations : calculées sans clé, avec la mention « estimation, pas un résultat comptable ».
+  await p.goto(BASE + "/intelligence/recommandations");
+  await p.getByRole("heading", { name: "Recommandations" }).waitFor();
+  await p.getByText(/Estimation de gestion calculée par ALTAIR, pas un résultat comptable/).waitFor();
+  await shot(p, "41b-recommandations");
 });
 
 await step("thème clair", async () => {

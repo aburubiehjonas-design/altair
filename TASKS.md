@@ -315,6 +315,11 @@
 - [x] v0.94 : générateur d'affichages (modèles à valider)
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## Intelligence §16 (30/11/2026, fil parallèle)
+- [x] v0.96 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
+- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
