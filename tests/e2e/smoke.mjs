@@ -2026,7 +2026,7 @@ await step("ventes détaillées : produits, grille jours × heures, services, ti
   await g.page.locator("[data-section=heatmap] td[data-cell]").first().waitFor();
   await g.page.locator("[data-section=services]").getByText("Midi", { exact: true }).first().waitFor();
   await g.page.locator("[data-section=servers]").getByText("Lou", { exact: true }).first().waitFor();
-  await shot(g.page, "70-ventes-detaillees");
+  await shot(g.page, "73-ventes-detaillees");
   await g.page.selectOption("#d-service", { label: "Soir" });
   await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
   await g.page.waitForURL(/service=Soir/);
@@ -2038,7 +2038,7 @@ await step("ventes détaillées : produits, grille jours × heures, services, ti
   await g.page.locator("tr[data-ticket] a").first().click();
   await g.page.waitForURL(/\/ventes\/tickets\/detail\?/);
   await g.page.locator("[data-section=ticket-lines]").getByText("Plat du soir").waitFor();
-  await shot(g.page, "71-fiche-ticket");
+  await shot(g.page, "74-fiche-ticket");
   await g.ctx.close();
 });
 
@@ -2058,7 +2058,7 @@ await step("import automatique : export de caisse inconnu associé une fois, pui
   assert.equal(await g.page.inputValue("#map_reference"), "N° addition");
   assert.equal(await g.page.inputValue("#montant_mode"), "unit_price");
   await g.page.fill("#profile_name", "Caisse e2e");
-  await shot(g.page, "72-import-association");
+  await shot(g.page, "75-import-association");
   await g.page.click("text=Convertir et importer");
   await g.page.getByText("1 ligne(s) importée(s) depuis caisse-j1.csv avec le profil « Caisse e2e »").waitFor();
   await g.page.setInputFiles("#file", f2);
@@ -2066,6 +2066,9 @@ await step("import automatique : export de caisse inconnu associé une fois, pui
   await g.page.getByText("1 ligne(s) importée(s) depuis caisse-j2.csv avec le profil « Caisse e2e »").waitFor();
   await g.page.reload();
   await g.page.locator("[data-profile='Caisse e2e']").waitFor();
+  await g.ctx.close();
+});
+
 await step("DUERP : modèle restaurant, cotation, version publiée en PDF", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
