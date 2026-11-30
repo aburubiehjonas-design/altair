@@ -9,7 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
-import { archiveChecklistTemplateAction, checklistPresetsAction } from "../actions";
+import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 
 export const metadata: Metadata = { title: "Check-lists" };
@@ -32,7 +32,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           {!active.length ? (
-            <EmptyState title="Aucune check-list">{canManage ? <div className="mt-3"><ActionForm action={checklistPresetsAction} hidden={{ establishmentId: est.id }} submit="Créer les check-lists d’ouverture et de fermeture (cuisine et salle)" /></div> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
+            <EmptyState title="Aucune check-list">{canManage ? <Link href={`/haccp/checklists/modeles?e=${est.id}`} className="text-accent hover:underline">Créer une check-list</Link> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {active.map(({ template: t, lastDoneAt, doneToday }) => (

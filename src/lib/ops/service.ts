@@ -72,20 +72,6 @@ export function dutyLabel(people: readonly Pick<DutyShift, "name">[], team: stri
   return team ? `${team} : personne au planning` : "Personne au planning";
 }
 
-/** Délai après l'heure limite au-delà duquel une check-list non faite est signalée aux responsables (minutes). */
-export const CHECKLIST_ESCALATION_MINUTES = 30;
-
-/**
- * Rappel d'une check-list du jour : null tant que l'heure limite n'est pas passée (ou si elle est faite),
- * « rappel » à la personne désignée dès l'heure limite, « relance » aux responsables 30 minutes plus tard.
- */
-export function checklistReminderStage(dueBy: string | null, done: boolean, nowHHMM: string): "rappel" | "relance" | null {
-  if (done || !dueBy || !/^\d{2}:\d{2}$/.test(dueBy) || !/^\d{2}:\d{2}$/.test(nowHHMM)) return null;
-  const late = minutes(nowHHMM) - minutes(dueBy);
-  if (late < 0) return null;
-  return late >= CHECKLIST_ESCALATION_MINUTES ? "relance" : "rappel";
-}
-
 /* ──────────────── Caisse ──────────────── */
 
 /** Billets et pièces en euros, du plus grand au plus petit. Les valeurs sont des chaînes décimales. */

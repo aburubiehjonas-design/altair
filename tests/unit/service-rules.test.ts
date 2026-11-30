@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
-import { CHECKLIST_ESCALATION_MINUTES, cashGap, checklistReminderStage, cashTotal, dutyFor, dutyLabel, isCashMethod, parseEuro, shiftSpan, type DutyShift } from "@/lib/ops/service";
+import { cashGap, cashTotal, dutyFor, dutyLabel, isCashMethod, parseEuro, shiftSpan, type DutyShift } from "@/lib/ops/service";
 
 const s = (name: string, team: string, startTime: string, endTime: string, userId: string | null = null): DutyShift => ({ employeeId: name, userId, name, team, startTime, endTime, tag: null });
 const day = [
@@ -55,19 +55,6 @@ describe("comptage de caisse en décimal", () => {
   it("reconnaît les espèces dans les libellés de caisse", () => {
     expect(["Espèces", "ESPECES", "Cash", "liquide"].every(isCashMethod)).toBe(true);
     expect(["CB", "Carte bancaire", "Ticket restaurant"].some(isCashMethod)).toBe(false);
-  });
-});
-
-describe("rappel des check-lists en retard", () => {
-  it("rien avant l'heure limite ni si faite, rappel dès l'heure limite, relance 30 minutes après", () => {
-    expect(checklistReminderStage("10:00", false, "09:59")).toBeNull();
-    expect(checklistReminderStage("10:00", false, "10:00")).toBe("rappel");
-    expect(checklistReminderStage("10:00", false, "10:29")).toBe("rappel");
-    expect(checklistReminderStage("10:00", false, "10:30")).toBe("relance");
-    expect(CHECKLIST_ESCALATION_MINUTES).toBe(30);
-    expect(checklistReminderStage("10:00", true, "12:00")).toBeNull();
-    expect(checklistReminderStage(null, false, "12:00")).toBeNull();
-    expect(checklistReminderStage("1000", false, "12:00")).toBeNull();
   });
 });
 

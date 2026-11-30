@@ -8,7 +8,7 @@ import {
   HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, recordTemperatures, saveEquipment, setEquipmentArchived, type EquipmentInput, type ReceptionInput,
 } from "@/lib/services/haccp";
 import {
-  archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createChecklistPresets, createCleaningPreset, recordCleaning, recordOilCheck,
+  archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
 } from "@/lib/services/haccp-routines";
 import { cancelProductTemperature, cancelTrace, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
@@ -142,7 +142,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   const lines = str(f, "items").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const photoItems = lines.flatMap((l, i) => (/\[photo\]$/i.test(l) ? [i] : []));
   const items = lines.map((l) => l.replace(/\s*\[photo\]$/i, ""));
-  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items, dueBy: str(f, "dueBy"), moment: str(f, "moment"), team: str(f, "team"), photoItems }); } catch (e) { return toError(e); }
+  try { await saveChecklistTemplate(s.ctx, id, { establishmentId: est, name: str(f, "name"), items, dueBy: str(f, "dueBy"), photoItems }); } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/checklists?e=${est}`);
 }
@@ -150,9 +150,6 @@ export async function archiveChecklistTemplateAction(f: FormData): Promise<void>
   const s = await requirePage("haccp.manage");
   await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
   revalidatePath("/haccp", "layout");
-}
-export async function checklistPresetsAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("haccp.manage", async (ctx) => { const n = await createChecklistPresets(ctx, str(f, "establishmentId")); return n ? `${n} check-list(s) type créée(s) : ouverture et fermeture de la cuisine et de la salle, attribuées automatiquement selon le planning, modifiables.` : "Les check-lists types existent déjà."; });
 }
 
 export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -1012,7 +1012,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await ctx.close();
 });
 
-await step("HACCP sur téléphone : nettoyage, check-list d'ouverture avec un « Non », contrôle d'huile non conforme", async () => {
+await step("HACCP sur téléphone : nettoyage, check-list avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");

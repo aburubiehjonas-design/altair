@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.128.0] — 30/11/2026 — Plus de check-lists d'ouverture et de fermeture
+### Retiré (demande du porteur : « ça ne sert à rien »)
+- **Check-lists d'ouverture et de fermeture** : plus de check-lists types (cuisine et salle), plus d'attribution par le planning dans « Mon service », plus de rappels dans la cloche, plus de lignes « ouverture / fermeture non faites » dans le rapport de fermeture. Les modèles existants d'ouverture ou de fermeture sont **archivés** (jamais supprimés, restaurables depuis HACCP › Check-lists ; l'historique des passages reste consultable).
+- Champs « Moment du service » et « Équipe du planning » retirés du formulaire des check-lists ; le moteur de check-lists HACCP (check-lists libres, photo de preuve sur un point) reste disponible.
+### Inchangé
+- « Mon service » garde les tâches attribuées par le planning, le comptage de caisse (sans fond de caisse), les sorties d'espèces, le cahier de liaison et les incidents.
+### Technique
+- Migration 0095 (archivage des modèles d'ouverture et de fermeture). Colonnes `moment` / `team` des check-lists conservées sans usage (pas de migration destructive). Démo : une check-list « Contrôles cuisine (démo) » remplace les check-lists types. ADR-138.
+### Tests
+- `service-day.test.ts`, `haccp-routines.test.ts` mis à jour ; `service-reminders.test.ts` supprimé avec le service.
+
 ## [0.127.0] — 30/11/2026 — Service du jour sans papier
 ### Ajouté
 - **Mon service** (`/service`, menu « Mon espace » et onglet « Service » sur téléphone, comptes Employé et Cuisine compris) : ce qui revient à la personne connectée aujourd'hui, **attribué automatiquement depuis le planning du jour** : check-lists d'ouverture (à qui commence le plus tôt dans l'équipe), de fermeture (à qui finit le plus tard, shifts après minuit compris), de service (toute l'équipe présente, à l'heure limite si elle est fixée), tâches d'équipe, nettoyages dus du plan HACCP, comptage de caisse pour qui ferme ; reste de l'équipe et « qui est de service ».

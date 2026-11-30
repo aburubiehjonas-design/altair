@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.128.0",
+    date: "2026-11-30",
+    title: "Plus de check-lists d'ouverture et de fermeture",
+    highlights: [
+      { text: "Les check-lists d'ouverture et de fermeture sont retirées : plus de rappels, plus rien à remplir dans « Mon service ». Celles déjà créées sont archivées, pas effacées.", href: "/service" },
+      { text: "« Mon service » garde vos tâches du jour, le comptage de caisse, les sorties d'espèces, le cahier de liaison et les incidents.", href: "/service" },
+    ],
+  },
+  {
     version: "0.127.0",
     date: "2026-11-30",
     title: "Le service du jour sans papier",

@@ -33,7 +33,6 @@ import { receptionGaps } from "./orders";
 import { listReadings, listReceptionControls, todayRound } from "./haccp";
 import { cleaningDueOn, listChecklistRuns, listChecklistTemplates, listOilChecks } from "./haccp-routines";
 import { dayTasks } from "./tasks";
-import { checklistDuties } from "./service-day";
 import { cashDay } from "./cash-counts";
 import { listIncidents } from "./incidents";
 import { listLogbook } from "./logbook";
@@ -308,7 +307,7 @@ async function tasksSection(ctx: AccessContext, est: string, d: string, main: bo
 }
 
 /**
- * Service du jour (v0.127) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
+ * Service du jour (v0.127) : photos de preuve,
  * comptage de caisse (montants avec finance.view seulement), incidents et cahier de liaison du jour.
  */
 async function serviceSection(ctx: AccessContext, est: string, d: string, main: boolean, now: Date, opts: (d: string, o: Omit<FigureOpts, "period" | "isDemo">) => FigureOpts, dbx: DB): Promise<Built> {
@@ -317,19 +316,10 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
   const period = dayPeriod(d);
   let photos = 0;
   if (can("haccp.view")) {
-    const duties = await checklistDuties(ctx, est, d, now, dbx);
-    const src = ["Check-lists (HACCP) attribuées par le planning du jour (Service du jour)"];
-    for (const [moment, key, label] of [["ouverture", "service.opening_missed", "Check-lists d'ouverture non faites"], ["fermeture", "service.closing_missed", "Check-lists de fermeture non faites"]] as const) {
-      const list = duties.filter((x) => x.moment === moment);
-      figures.push(countFigure(key, label, list.length ? list.filter((x) => !x.run).length : null, opts(d, { formula: `Check-lists « ${moment} » actives sans passage non annulé ce jour`, sources: src,
-        missingReason: `Aucune check-list d'${moment === "ouverture" ? "ouverture" : "fermeture"} configurée (HACCP › Check-lists, champ « Moment du service »).` })));
-    }
-    photos += duties.reduce((t, x) => t + (x.run?.photoCount ?? 0), 0);
-    if (main) {
-      const shown = duties.filter((x) => x.moment === "ouverture" || x.moment === "fermeture");
-      if (shown.length) tables.push({ title: "Ouverture et fermeture", columns: ["Check-list", "Prévue pour (planning)", "Faite"],
-        rows: shown.map((x) => [x.template.name, dutyLabel(x.people, x.template.team), x.run ? `${parisHHMM(new Date(x.run.doneAt))} par ${x.run.by}${x.run.noCount ? ` (${x.run.noCount} non)` : ""}` : "Non faite"]) });
-    }
+    const r = schema.checklistRuns, tpl = schema.checklistTemplates;
+    const [p] = await dbx.select({ n: sql<number>`coalesce(sum(${r.photoCount}), 0)::int` }).from(r).innerJoin(tpl, eq(tpl.id, r.templateId))
+      .where(and(eq(tpl.organizationId, ctx.organizationId), eq(tpl.establishmentId, est), sql`${r.cancelledAt} IS NULL AND (${r.doneAt} AT TIME ZONE 'Europe/Paris')::date = ${d}::date`));
+    photos += Number(p!.n);
   }
   if (can("tasks.view")) {
     const tc = schema.taskCompletions;
