@@ -2509,6 +2509,30 @@ await step("rôles : le propriétaire ajoute puis retire la banque au gérant", 
   await g.ctx.close();
 });
 
+await step("tableau de bord groupe : établissements côte à côte, total, comparaison N-1, détail et résumé de la semaine non envoyé", async () => {
+  const { ctx, page: p } = await loginAs("demo.direction@altair.local");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/groupe");
+  const table = p.getByRole("table", { name: "Indicateurs par établissement" });
+  await table.waitFor();
+  assert.ok(await table.locator("tr[data-line=establishment]").count() >= 2, "au moins deux établissements");
+  await table.locator("tr[data-line=total]").getByText("Ensemble du groupe").waitFor();
+  await p.getByLabel("Comparer à").selectOption("n1");
+  await p.getByRole("button", { name: "Appliquer" }).click();
+  await p.waitForURL(/cmp=n1/);
+  await p.getByText(/à la même période un an avant/).waitFor();
+  await shot(p, "80-groupe");
+  await p.getByRole("link", { name: "Voir le résumé de la semaine dernière" }).click();
+  await p.waitForURL(/\/groupe\/resume/);
+  await p.getByText("Aperçu : cet e-mail n'est pas envoyé").waitFor();
+  await p.locator("[data-weekly-summary]").getByText(/Ensemble du groupe/).waitFor();
+  await p.goto(BASE + "/groupe");
+  await table.locator("tr[data-line=establishment] th a").first().click();
+  await p.waitForURL(/\/\?e=/);
+  await p.getByRole("heading", { name: "Centre de commande" }).waitFor();
+  await ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

@@ -372,6 +372,12 @@
 - [ ] Autres actions de niveau 2 : bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
+## Tableau de bord groupe
+- [x] v0.119 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu
+- [ ] Envoi réel du résumé du lundi (destinataires, programmation dans Rapports) après accord du porteur (K-199)
+- [x] Trésorerie (solde du jour) et objectif de CA du mois dans la vue côte à côte
+- [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
