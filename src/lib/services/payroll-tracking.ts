@@ -1,5 +1,5 @@
 /**
- * Suivi de la masse salariale d'un établissement (v0.93, FIN-PAYROLL-005 à 008) : prévu (planning) / réel (validé ou
+ * Suivi de la masse salariale d'un établissement (v0.96, FIN-PAYROLL-005 à 008) : prévu (planning) / réel (validé ou
  * pointé), chargé avec le coefficient versionné, ratio au CA HT importé, projection et jours au-dessus du seuil.
  * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
  */

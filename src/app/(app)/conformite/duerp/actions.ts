@@ -1,0 +1,59 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { ComplianceError } from "@/lib/services/compliance";
+import { archiveDuerpRisk, archiveDuerpUnit, loadDuerpTemplate, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance-duerp";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ComplianceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[duerp]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const ok = (message: string): FormState => { revalidatePath("/conformite/duerp"); return { status: "success", message }; };
+
+export async function loadTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try { const r = await loadDuerpTemplate(s.ctx, str(f, "establishmentId")); return ok(`Modèle chargé : ${r.units} unités et ${r.risks} risques à évaluer.`); } catch (e) { return fail(e); }
+}
+
+export async function saveUnitAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try {
+    await saveDuerpUnit(s.ctx, { establishmentId: str(f, "establishmentId"), id: str(f, "id") || null, name: str(f, "name"), description: str(f, "description"), headcount: str(f, "headcount") });
+    return ok("Unité de travail enregistrée.");
+  } catch (e) { return fail(e); }
+}
+
+export async function archiveUnitAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try { await archiveDuerpUnit(s.ctx, str(f, "id")); return ok("Unité supprimée du brouillon (les versions publiées restent intactes)."); } catch (e) { return fail(e); }
+}
+
+export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try {
+    await saveDuerpRisk(s.ctx, {
+      unitId: str(f, "unitId"), id: str(f, "id") || null, hazard: str(f, "hazard"), situation: str(f, "situation"), existingMeasures: str(f, "existingMeasures"),
+      gravity: str(f, "gravity"), probability: str(f, "probability"), plannedAction: str(f, "plannedAction"), actionOwner: str(f, "actionOwner"), actionDue: str(f, "actionDue"), actionStatus: str(f, "actionStatus"),
+    });
+    return ok("Risque enregistré.");
+  } catch (e) { return fail(e); }
+}
+
+export async function archiveRiskAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try { await archiveDuerpRisk(s.ctx, str(f, "id")); return ok("Risque retiré du brouillon."); } catch (e) { return fail(e); }
+}
+
+export async function publishAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try {
+    const v = await publishDuerp(s.ctx, str(f, "establishmentId"), { note: str(f, "note"), authorName: s.user.displayName || s.user.email });
+    return ok(`Version ${v.versionNo} publiée et figée.`);
+  } catch (e) { return fail(e); }
+}

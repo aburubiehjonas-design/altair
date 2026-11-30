@@ -2024,7 +2024,95 @@ await step("masse salariale : prévu, réel, ratio et détail par jour", async (
   await g.page.getByText("Semaine prochaine").click();
   await g.page.waitForURL(/p=semaine-suivante/);
   await g.page.locator("[data-section=payroll-tracking]").waitFor();
-  await shot(g.page, "70-masse-salariale");
+  await shot(g.page, "masse-salariale");
+  await g.ctx.close();
+});
+
+await step("DUERP : modèle restaurant, cotation, version publiée en PDF", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/duerp");
+  await g.page.waitForLoadState("networkidle");
+  await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
+  await g.page.click("button:has-text('Charger le modèle restaurant')");
+  // La carte « Démarrer » disparaît dès que la page se met à jour : on attend les unités chargées, pas le message.
+  await g.page.locator("[data-unit='Cuisine']").waitFor();
+  await g.page.reload();
+  await g.page.waitForLoadState("networkidle");
+  const risk = g.page.locator("[data-unit='Cuisine'] li[data-risk]").first();
+  await risk.locator("summary", { hasText: "Évaluer ou modifier" }).click();
+  await risk.locator("select[name=gravity]").selectOption("3");
+  await risk.locator("select[name=probability]").selectOption("3");
+  await risk.locator("button:has-text('Enregistrer')").click();
+  await risk.getByText("Risque enregistré.").waitFor();
+  await g.page.fill("#pub-note", "Création (e2e)");
+  await g.page.click("button:has-text('Publier une nouvelle version')");
+  await g.page.getByText("Version 1 publiée et figée.").waitFor();
+  await g.page.reload();
+  await g.page.locator("[data-unit='Cuisine']").getByText(/Priorité élevée \(3×3\)/).waitFor();
+  await shot(g.page, "70-duerp");
+  const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-testid=duerp-versions] a", { hasText: "PDF" }).first().click()]);
+  assert.match(dl.suggestedFilename(), /^duerp-v1\.pdf$/);
+  const pdf = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  await g.ctx.close();
+});
+
+await step("affichages : licence préremplie, PDF A3, tous les affichages en A4", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/affichages");
+  await g.page.waitForLoadState("networkidle");
+  await g.page.getByText("Modèles à valider par un professionnel").first().waitFor();
+  const item = g.page.locator("li[data-posting=mediation]");
+  await item.locator("summary").click();
+  await item.locator("[name=v_mediateur]").fill("Médiateur (e2e)");
+  await item.locator("[name=v_coordonnees]").fill("exemple.invalid");
+  await item.locator("button:has-text('Enregistrer')").first().click();
+  await item.getByText("Affiche enregistrée.").waitFor();
+  await g.page.reload();
+  await g.page.locator("li[data-posting=mediation]").getByText("Prête à imprimer").waitFor();
+  await shot(g.page, "71-affichages");
+  const [one] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("li[data-posting=mediation] a", { hasText: "A3" }).click()]);
+  assert.match(one.suggestedFilename(), /^affiche-mediation-A3\.pdf$/);
+  const [all] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-testid=postings-download] a", { hasText: "Tout en A4" }).click()]);
+  const pdf = await import("node:fs").then((fs) => all.path().then((f) => fs.readFileSync(f)));
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  const doc = await PDFDocument.load(pdf);
+  assert.ok(doc.getPageCount() >= 20, `une affiche par page (${doc.getPageCount()})`);
+  await g.ctx.close();
+});
+
+await step("lien contrôleur : création, consultation sans compte sur téléphone, ZIP, révocation", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/sos");
+  await g.page.locator("[data-testid=sos-inspectors] a", { hasText: "Commission de sécurité" }).click();
+  await g.page.waitForURL(/\/conformite\/sos\/commission_securite\?e=/);
+  await g.page.waitForLoadState("networkidle");
+  const card = g.page.locator("[data-testid=sos-share]");
+  await card.locator("#sh-hours").selectOption("1");
+  await card.locator("#sh-label").fill("Commission (e2e)");
+  await card.locator("button:has-text('Créer le lien')").click();
+  const link = await card.getByLabel("Lien à copier").inputValue();
+  assert.match(link, /\/controle#jeton=[A-Za-z0-9_-]{43}$/);
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + new URL(link).pathname + new URL(link).hash);
+  await p.locator("[data-testid=share-view]").getByText("Dossier de contrôle : Commission de sécurité").waitFor();
+  await shot(p, "72-lien-controleur");
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.click("button:has-text('Télécharger le dossier (ZIP)')")]);
+  assert.match(dl.suggestedFilename(), /^dossier-controle-commission_securite-.*\.zip$/);
+  await g.page.reload();
+  await g.page.waitForLoadState("networkidle");
+  const row = card.locator("li[data-share=actif]", { hasText: "Commission (e2e)" });
+  await row.getByText(/2 consultations/).waitFor();
+  g.page.once("dialog", (d) => d.accept());
+  await row.locator("button:has-text('Révoquer')").click();
+  await card.locator("li[data-share=revoque]", { hasText: "Commission (e2e)" }).waitFor();
+  await p.reload();
+  await p.getByText("Ce lien n'est plus valable").waitFor();
+  await ctx.close();
   await g.ctx.close();
 });
 

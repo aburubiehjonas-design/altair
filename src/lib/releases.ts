@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.93.0",
+    version: "0.96.0",
     date: "2026-11-30",
     title: "Suivi de la masse salariale : prévu, réel et ratio",
     highlights: [
@@ -26,6 +26,36 @@ export const RELEASES = [
       { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
       { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
       { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
+    version: "0.95.0",
+    date: "2026-11-30",
+    title: "Lien temporaire pour le contrôleur",
+    highlights: [
+      { text: "Depuis le mode S.O.S. contrôle, créez un lien en lecture seule à donner au contrôleur : il voit les pièces de son organisme et télécharge le dossier, sans compte ALTAIR.", href: "/conformite/sos" },
+      { text: "Le lien dure 1 heure, 4 heures, 24 heures ou 3 jours, et vous pouvez le révoquer à tout moment. Chaque consultation est comptée et inscrite au journal." },
+      { text: "Le contrôleur ne voit pas votre suivi interne (pièces manquantes, référentiel à valider) et le registre du personnel lui est transmis sans données sensibles." },
+    ],
+  },
+  {
+    version: "0.94.0",
+    date: "2026-11-30",
+    title: "Affichages à imprimer",
+    highlights: [
+      { text: "Préparez les affiches pour vos salariés (inspection du travail, médecine du travail, horaires, consignes incendie, DUERP…) et pour vos clients (licence, prix, allergènes, médiation…), avec les informations déjà saisies dans ALTAIR.", href: "/conformite/affichages" },
+      { text: "Imprimez une affiche ou toutes d'un coup, en A4 ou en A3. Un champ vide s'imprime « À compléter » : rien n'est inventé." },
+      { text: "Photographiez l'affiche une fois posée et faites-la valider par le responsable. Modèles à valider par un professionnel ; ALTAIR ne reproduit aucun modèle officiel." },
+    ],
+  },
+  {
+    version: "0.93.0",
+    date: "2026-11-30",
+    title: "Document unique (DUERP)",
+    highlights: [
+      { text: "Rédigez votre document unique d'évaluation des risques par unité de travail (cuisine, plonge, salle, bar, réserve…) en partant d'un modèle restaurant à revoir ligne par ligne.", href: "/conformite/duerp" },
+      { text: "Notez la gravité et la probabilité de chaque risque : ALTAIR calcule la priorité et suit les actions de prévention (responsable, échéance, état)." },
+      { text: "Publiez une version datée et figée, téléchargeable en PDF. L'historique reste intact et la dernière version part dans le dossier S.O.S. de l'inspection du travail. Modèle à valider par un professionnel." },
     ],
   },
   {

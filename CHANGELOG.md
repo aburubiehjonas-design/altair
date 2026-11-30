@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.93.0] — 30/11/2026 — Suivi de la masse salariale : prévu, réel et ratio
+## [0.96.0] — 30/11/2026 — Suivi de la masse salariale : prévu, réel et ratio
 ### Ajouté
 - **Suivi de la masse salariale** (`/finance/masse-salariale`, §8 « masse salariale prévisionnelle et réelle », FIN-PAYROLL-005 à 008) : masse salariale chargée **prévue** (planning, semaines publiées ou non) et **réelle estimée** (heures validées, sinon pointées, jamais le planning, arrêtée à aujourd'hui), **écart** réel − prévu sur les seuls jours réalisés, **projection** fin de période (réel + planning restant, statut prévisionnel), CA HT importé, **ratio masse salariale / CA** réel et planning, seuil d'alerte, jours au-dessus du seuil. Toutes ces valeurs sont des Figures ; un jour passé sans validation ni pointage n'a pas de réel (« Non confirmé », jamais 0).
 - Détail **jour par jour**, **par équipe** (équipe du shift) et **par semaine** ; périodes rapides (cette semaine, semaine prochaine, ce mois, mois précédent) et période libre de 93 jours au plus.
@@ -8,9 +8,47 @@
 ### Sécurité
 - Droit « finance.view » ; le détail par jour, semaine et équipe exige en plus « team.view » (un montant journalier pourrait révéler un salaire, K-109). Organisation et établissement filtrés (`requireEstablishment`). Lecture seule, aucune écriture.
 ### Technique
-- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-103, K-160, K-161.
+- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-106, K-165, K-166.
 ### Tests
 - `payroll-tracking.test.ts` (unitaires : prévu, réel, écart, projection, coefficient versionné, taux manquant, brouillon, ratio, seuil, équipes, semaines ; intégration : lecture en base, droits, isolation, coût chargé du planning) et un scénario e2e.
+
+## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
+### Ajouté
+- **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.
+- **Page publique `/controle`** (sans compte, non indexée) : établissement, organisme, échéance du lien, pièces transmises, téléchargement du dossier ZIP (même contenu que le mode S.O.S.).
+### Sécurité
+- Jeton de 32 octets aléatoires, **seule son empreinte SHA-256 est conservée** ; il voyage dans le fragment de l'adresse (`#jeton=`) et le ZIP se demande en POST (jamais dans une URL ni un journal serveur). Réponse identique pour un lien faux, expiré ou révoqué ; limitation par adresse IP des jetons invalides.
+- Droits de l'auteur relus à chaque consultation : auteur retiré de l'organisation, de l'établissement ou privé des droits Conformité/Documents = lien inopérant. 10 liens actifs au plus par établissement.
+- Sommaire transmis **sans suivi interne** (manques, référentiel à valider) ; registre du personnel sans données sensibles. Création, révocation et chaque consultation auditées (`compliance.share_*`), téléchargements des documents confidentiels inscrits au journal.
+### Technique
+- Migration 0076 (`inspection_shares`). ADR-105, K-164 ; K-158 mis à jour.
+### Tests
+- `compliance-share.test.ts`, scénario e2e « lien contrôleur » (téléphone sans compte, ZIP, révocation).
+
+## [0.94.0] — 30/11/2026 — Affichages à imprimer
+### Ajouté
+- **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).
+- **Champs personnalisables**, préremplis seulement depuis les données saisies (nom de l'établissement, IDCC, service de santé au travail, licence du profil réglementaire) ; un champ vide s'imprime « À compléter ». Aucun texte de loi ni modèle officiel reproduit : l'affiche le signale et laisse le texte validé à coller.
+- **PDF A4 ou A3**, une affiche ou toutes (« Télécharger tous mes affichages », ou par public), avec date de mise à jour, emplacement, photo de l'installation (JPEG, PNG, WebP vérifiés, 5 Mo) et validation par le responsable (photo et champs exigés ; toute modification la retire).
+### Sécurité
+- `compliance.view` pour lire et imprimer, `compliance.manage` pour écrire ; écritures auditées ; contrainte en base sur la photo et la validation.
+### Technique
+- Migration 0075 (`posting_records`). ADR-104, K-162 et K-163.
+### Tests
+- `compliance-postings.test.ts`, `postings-rules.test.ts`, scénario e2e affichages.
+
+## [0.93.0] — 30/11/2026 — Document unique (DUERP)
+### Ajouté
+- **DUERP** (`/conformite/duerp`, §15.4) par établissement : unités de travail, risques (famille de danger, situation, mesures existantes), cotation saisie gravité × probabilité de 1 à 4 (priorité faible / moyenne / élevée, méthode proposée par ALTAIR), actions de prévention (responsable, échéance, état).
+- **Modèle restaurant** : 6 unités et 24 dangers génériques proposés, sans cotation ni mesure présumée, marqués « proposé par le modèle ». Aucune périodicité légale, aucun seuil, aucune sanction.
+- **Versions publiées** : instantané figé et numéroté avec motif, PDF (mention « modèle à valider par un professionnel », signatures de l'employeur et du professionnel consulté), historique.
+- Le dossier S.O.S. de l'**inspection du travail** emporte la dernière version publiée.
+### Sécurité
+- `compliance.view` pour lire, `compliance.manage` pour écrire ; chaque écriture auditée ; versions en ajout seul en base (trigger), effacées seulement avec leur établissement.
+### Technique
+- Migration 0074 (`duerp_units`, `duerp_risks`, `duerp_versions`). ADR-103, K-160 et K-161.
+### Tests
+- `compliance-duerp.test.ts`, `duerp-rules.test.ts`, scénario e2e DUERP.
 
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
