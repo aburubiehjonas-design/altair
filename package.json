@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.106.0",
+  "version": "0.107.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -63,6 +63,9 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "0.25.12"
+    }
   }
 }

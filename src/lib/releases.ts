@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.107.0",
+    date: "2026-11-30",
+    title: "Pages plus rapides sur de gros volumes",
+    highlights: [
+      { text: "Le tableau de bord s'affiche deux fois plus vite avec un historique de ventes important (5 s ramenées à 2,3 s pour 550 000 lignes de ventes), le résultat estimé et les simulations d'investissement aussi.", href: "/" },
+      { text: "Les calculs restent exacts au centime : ils sont seulement faits plus efficacement." },
+    ],
+  },
+  {
     version: "0.106.0",
     date: "2026-11-30",
     title: "Inventaire : stock attendu selon les ventes",
