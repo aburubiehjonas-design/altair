@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.101.0",
+    version: "0.102.0",
     date: "2026-11-30",
     title: "Tableau de bord du groupe",
     highlights: [
       { text: "Nouvelle page « Groupe » : tous vos établissements et sociétés côte à côte (chiffre d'affaires, couverts, ticket moyen, marges, food cost, masse salariale, note des avis, conformité, alertes du jour), avec le total de chaque société et de l'ensemble.", href: "/groupe" },
       { text: "Comparez avec la période précédente ou la même période l'an dernier ; le meilleur et le moins bon établissement sont signalés pour chaque indicateur, et un clic ouvre le détail du module.", href: "/groupe" },
       { text: "Le résumé de la semaine du lundi est prêt à lire : ALTAIR le prépare mais ne l'envoie pas encore par e-mail.", href: "/groupe/resume" },
+    ],
+  },
+  {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Centre des connexions",
+    highlights: [
+      { text: "Chaque service a maintenant sa fiche dans ALTAIR Connect : état de santé, dernière et prochaine synchronisation, erreurs, données récupérées, données manquantes et historique des synchronisations.", href: "/connect" },
+      { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
+      { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
+      { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
     ],
   },
   {

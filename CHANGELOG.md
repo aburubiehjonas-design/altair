@@ -1,18 +1,30 @@
 # Journal des modifications
 
-## [0.101.0] — 30/11/2026 — Tableau de bord groupe
+## [0.102.0] — 30/11/2026 — Tableau de bord groupe
 ### Ajouté
 - **Tableau de bord groupe** (`/groupe`, module « Groupe » du menu Pilotage) : une ligne par établissement, regroupées par société, avec le total de chaque société de plusieurs établissements et de l'ensemble. Indicateurs : CA HT, couverts, ticket moyen, marge brute, marge opérationnelle, food cost, masse salariale / CA (résultat estimé), note moyenne des avis de la période (Réputation), score de préparation administrative (Conformité ; total = le plus bas, jamais une moyenne), alertes du jour urgentes et à surveiller (centre d'alertes).
 - Comparaison avec la période précédente ou la même période N-1 (évolution en % ou en points, couleur selon le sens favorable) ; meilleur et moins bon établissement signalés par indicateur (au moins deux valeurs connues et différentes ; une valeur manquante n'est jamais classée).
 - Détail : nom de l'établissement vers son centre de commande, chaque cellule vers le module (ventes, résultat, masse salariale, analyse des avis, conformité, alertes), même période ; carte des 3 alertes principales par établissement.
-- **Résumé hebdomadaire** (`/groupe/resume`) : semaine écoulée (lundi → dimanche) comparée à la précédente, texte de l'e-mail du lundi (objet, ensemble puis chaque établissement, lien vers le tableau de bord). **Aperçu seulement : aucun e-mail mis en file ni envoyé** (K-176).
+- **Résumé hebdomadaire** (`/groupe/resume`) : semaine écoulée (lundi → dimanche) comparée à la précédente, texte de l'e-mail du lundi (objet, ensemble puis chaque établissement, lien vers le tableau de bord). **Aperçu seulement : aucun e-mail mis en file ni envoyé** (K-179).
 ### Sécurité
 - Page sous « dashboard.view » ; chaque bloc suit le droit de son module (finance.view, reviews.view, compliance.view ; alertes filtrées par le centre d'alertes). Établissements filtrés par organisation et par périmètre de l'utilisateur. Lecture seule.
 ### Technique
-- `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` appelé par établissement, par société et pour l'ensemble ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-112, K-176. Aucune migration.
+- `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` appelé par établissement, par société et pour l'ensemble ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-113, K-179. Aucune migration.
 ### Tests
 - `group-consolidation.test.ts` (unitaires), `group-dashboard.test.ts` (intégration : sociétés et totaux identiques au moteur, Donnée manquante, classement, avis, conformité non vérifiable, N-1, périmètre limité, rôle sans finance, isolation, résumé sans e-mail), scénario e2e (comparaison N-1, résumé, détail).
 
+## [0.101.0] — 30/11/2026 — Centre des connexions
+### Ajouté
+- **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
+- **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
+- **Synchronisation manuelle** depuis la fiche et **synchronisation automatique** réglable (1 h à 1 semaine) par le planificateur interne, avec **reprise automatique** après une erreur (15 min, 30 min, 1 h, 2 h… plafonné à l'intervalle) puis suspension après 6 échecs consécutifs ; une lecture manuelle réussie ou une réactivation relance.
+- **Déconnexion avec effacement complet** depuis le centre : accès, données lues et historique des synchronisations de l'établissement effacés dans une seule transaction ; rien n'est supprimé chez l'éditeur. Gmail et la clé d'IA se déconnectent aussi depuis leur fiche.
+- **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
+- Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
+### Technique
+- Migration 0079 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-112, K-176 à K-178.
+### Tests
+- `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.
