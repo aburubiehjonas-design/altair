@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, FileDown, Sheet } from "lucide-react";
+import { Download, FileDown, Moon, Sheet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { PRESETS, periodLabel } from "@/lib/reports/period";
-import { EXPORTS, FREQUENCIES, ReportError, SEND_TIMES, WEEKDAYS, listSchedules, managementReport, scheduleLabel } from "@/lib/services/reports";
+import { EXPORTS, FREQUENCIES, REPORT_KINDS, ReportError, SEND_TIMES, WEEKDAYS, listSchedules, managementReport, scheduleLabel } from "@/lib/services/reports";
 import { activeMailConfig } from "@/lib/services/mail";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -29,14 +29,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset })}`;
   const many = q.scope.establishments.length > 1;
+  // Lien « Programmer l'envoi quotidien » depuis le rapport de fermeture : type et établissement présélectionnés.
+  const preKind = (Array.isArray(sp.type) ? sp.type[0] : sp.type) === "fermeture" ? "fermeture" : "gestion";
+  const preEst = preKind === "fermeture" && q.scope.selection !== "all" ? q.scope.selection : "";
+  const closingHref = `/rapports/fermeture?${new URLSearchParams(q.scope.selection !== "all" ? { e: q.scope.selection } : {})}`;
 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Pilotage" title="Rapports" description="Le rapport de gestion d'une période en PDF, les exports pour Excel ou votre comptable, et l'envoi automatique par e-mail."
-        actions={r ? <div className="flex flex-wrap gap-2">
+        actions={<div className="flex flex-wrap gap-2">
+          <Link href={closingHref} className={btn} data-closing-link><Moon className="h-4 w-4" aria-hidden />Rapport de fermeture</Link>
+          {r && <>
           <a href={`/rapports/pdf?${q.qs}`} target="_blank" rel="noopener" className={btn}><FileDown className="h-4 w-4" aria-hidden />Voir le PDF</a>
           <a href={`/rapports/pdf?${q.qs}&dl=1`} className={btn}><Download className="h-4 w-4" aria-hidden />Télécharger</a>
-        </div> : undefined} />
+          </>}
+        </div>} />
 
       <nav aria-label="Période" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {PRESETS.map((p) => <Link key={p.code} href={href(p.code)} className={pill(q.preset === p.code)} aria-current={q.preset === p.code ? "true" : undefined}>{p.label}</Link>)}
@@ -104,7 +111,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             )}
 
             {manage && (
-              <Card className="min-w-0 space-y-4">
+              <Card className="min-w-0 space-y-4" id="envoi">
                 <h2 className="font-semibold">Envoi automatique par e-mail</h2>
                 {!mail && <Alert tone="warning" title="Boîte d'envoi non configurée">Configurez-la dans Équipe › E-mails : sans elle, aucun rapport ne part.</Alert>}
                 {schedules.length === 0 ? <p className="text-sm text-muted">Aucun envoi programmé.</p> : (
@@ -112,17 +119,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <li key={x.id} className="flex flex-wrap items-center gap-2 py-2" data-schedule>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{scheduleLabel(x)}</span>
-                        <span className="block text-xs text-muted">{establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
+                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
                       </span>
                       <ActionForm action={removeScheduleAction} hidden={{ id: x.id }} submit="Supprimer" pending="…" className="space-y-1" buttonClass={`${small} text-danger hover:border-danger`} confirm="Supprimer cet envoi automatique ?" />
                     </li>
                   ))}</ul>
                 )}
                 <ActionForm action={addScheduleAction} submit="Programmer l'envoi" pending="Enregistrement…" reset>
-                  <div><Label htmlFor="sc-n" required>Nom du rapport</Label><Input id="sc-n" name="name" defaultValue="Rapport de gestion" required minLength={2} maxLength={80} /></div>
+                  <div className="min-w-0"><Label htmlFor="sc-k" required>Type de rapport</Label>
+                    <Select id="sc-k" name="kind" defaultValue={preKind} className="h-11 w-full lg:h-9">{REPORT_KINDS.map((k) => <option key={k.code} value={k.code}>{k.code === "gestion" ? "Gestion (période)" : "Fermeture (un établissement, la veille, jours cochés)"}</option>)}</Select>
+                    <p className="mt-1 text-xs text-muted">Fermeture : choisissez « Chaque jour choisi » et un établissement ; le rapport porte sur la journée de la veille.</p></div>
+                  <div><Label htmlFor="sc-n" required>Nom du rapport</Label><Input id="sc-n" name="name" defaultValue={preKind === "fermeture" ? "Rapport de fermeture" : "Rapport de gestion"} required minLength={2} maxLength={80} /></div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="min-w-0"><Label htmlFor="sc-f" required>Fréquence</Label>
-                      <Select id="sc-f" name="frequency" defaultValue="monthly" className="h-11 w-full lg:h-9">{FREQUENCIES.map((f) => <option key={f.code} value={f.code}>{f.code === "monthly" ? "Le 1er du mois (mois écoulé)" : f.label}</option>)}</Select></div>
+                      <Select id="sc-f" name="frequency" defaultValue={preKind === "fermeture" ? "daily" : "monthly"} className="h-11 w-full lg:h-9">{FREQUENCIES.map((f) => <option key={f.code} value={f.code}>{f.code === "monthly" ? "Le 1er du mois (mois écoulé)" : f.label}</option>)}</Select></div>
                     <div className="min-w-0"><Label htmlFor="sc-t" required>Heure d&apos;envoi</Label>
                       <Select id="sc-t" name="sendTime" defaultValue="07:00" className="h-11 w-full lg:h-9">{SEND_TIMES.map((t) => <option key={t} value={t}>{t.replace(":", " h ")}</option>)}</Select></div>
                   </div>
@@ -139,7 +149,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="notifyInApp" defaultChecked className="h-4 w-4" />Notification dans ALTAIR</label>
                   </div>
                   {many && <div><Label htmlFor="sc-e">Établissement</Label>
-                    <Select id="sc-e" name="establishmentId" defaultValue="" className="h-11 w-full lg:h-9"><option value="">Tous les établissements</option>{q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+                    <Select id="sc-e" name="establishmentId" defaultValue={preEst} className="h-11 w-full lg:h-9"><option value="">Tous les établissements</option>{q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
                   {!many && q.scope.establishments[0] && <input type="hidden" name="establishmentId" value={q.scope.establishments[0].id} />}
                   <div><Label htmlFor="sc-r" required>Destinataires</Label><Input id="sc-r" name="recipients" placeholder="vous@exemple.fr, comptable@exemple.fr" required maxLength={800} />
                     <p className="mt-1 text-xs text-muted">Jusqu&apos;à 10 adresses, séparées par des virgules. Le rapport part à l&apos;heure choisie (à 15 minutes près), avec vos droits d&apos;accès. L&apos;arrêt d&apos;urgence des automatisations le suspend aussi.</p></div>

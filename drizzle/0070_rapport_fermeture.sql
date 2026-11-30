@@ -1,0 +1,3 @@
+ALTER TABLE "report_schedules" ADD COLUMN "kind" text DEFAULT 'gestion' NOT NULL;--> statement-breakpoint
+ALTER TABLE "report_schedules" ADD CONSTRAINT "report_schedules_kind_ck" CHECK ("report_schedules"."kind" IN ('gestion', 'fermeture'));--> statement-breakpoint
+ALTER TABLE "report_schedules" ADD CONSTRAINT "report_schedules_closing_ck" CHECK ("report_schedules"."kind" <> 'fermeture' OR ("report_schedules"."frequency" = 'daily' AND "report_schedules"."establishment_id" IS NOT NULL));

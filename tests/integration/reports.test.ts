@@ -81,6 +81,8 @@ describe("envoi automatique", () => {
     await expect(addSchedule(A.ctx, { establishmentId: est, frequency: "monthly", recipients: "x@example.com" }).then(() => addSchedule(B.ctx, { establishmentId: est, frequency: "monthly", recipients: "x@example.com" }))).rejects.toThrow(PermissionDeniedError);
     const rows = await listSchedules(A.ctx);
     expect(rows).toHaveLength(1);
+    // v0.89 : un envoi existant ou programmé sans type reste un rapport de gestion.
+    expect(rows[0]!.s.kind).toBe("gestion");
     await expect(removeSchedule(B.ctx, rows[0]!.s.id)).rejects.toThrow(/introuvable/);
     await removeSchedule(A.ctx, rows[0]!.s.id);
     expect(await listSchedules(A.ctx)).toHaveLength(0);

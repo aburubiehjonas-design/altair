@@ -2,6 +2,7 @@
  * Rapports (lot 8, étape 3) : rapport de gestion d'une période (PDF), exports CSV pour Excel ou le comptable,
  * et envoi automatique par e-mail chaque lundi (semaine écoulée), le 1er du mois (mois écoulé) ou les jours choisis (veille),
  * à l'heure choisie, PDF joint et notification dans ALTAIR (v0.88).
+ * Depuis v0.89, un envoi programmé peut aussi être un rapport de fermeture (`kind = fermeture`, la veille, un établissement : `closing-report.ts`).
  * Le rapport réutilise les moteurs existants (résultat estimé, trésorerie, devis, documents) : aucun chiffre recalculé à part.
  * Chaque section n'apparaît que si le rôle peut consulter les données correspondantes.
  */
@@ -18,6 +19,7 @@ import { xlsxDoc } from "@/lib/reports/xlsx";
 import { SALES_CHANNEL_LABEL, type SalesChannel } from "@/lib/imports/sales-csv-v2";
 import { addDaysIso, csvAmount, csvDoc, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
+import { closingMail, closingReport, closingReportPdf } from "./closing-report";
 import { treasury } from "./bank";
 import { dueDocuments } from "./business-docs";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
@@ -26,14 +28,16 @@ import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { todayParis } from "@/lib/web/scope";
+import { fmtMinutes } from "@/lib/team/clock";
 
-export class ReportError extends Error {}
+import { ReportError } from "@/lib/reports/errors";
+export { ReportError };
 
 export interface ReportLine { label: string; value: string; previous?: string | null; lastYear?: string | null; note?: string | null }
 export interface ReportSection { title: string; lines: ReportLine[]; table?: { columns: string[]; rows: string[][] } }
 
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const show = (f: Figure) => (f.value === null ? "Donnée manquante" : f.unit === "EUR" || f.unit === "EUR_per_cover" ? formatEUR(Money.of(f.value)) : f.unit === "percent" ? `${f.value.replace(".", ",")} %` : f.value);
+const show = (f: Figure) => (f.value === null ? "Donnée manquante" : f.unit === "EUR" || f.unit === "EUR_per_cover" ? formatEUR(Money.of(f.value)) : f.unit === "percent" ? `${f.value.replace(".", ",")} %` : f.unit === "minutes" ? fmtMinutes(Number(f.value)) : f.value);
 const statusNote = (f: Figure) => (f.value === null ? f.warnings[0] ?? null : DATA_STATUS_LABEL[f.status]);
 const frDate = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "");
 
@@ -193,6 +197,13 @@ async function exportTable(ctx: AccessContext, code: string, selection: string |
 /** Heures d'envoi possibles (Paris), au quart d'heure : le planificateur passe toutes les 15 minutes. Même règle que la contrainte SQL. */
 export const SEND_TIMES: readonly string[] = Array.from({ length: (22 - 5 + 1) * 4 }, (_, i) => `${String(5 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
 export const DEFAULT_REPORT_NAME = "Rapport de gestion";
+export const CLOSING_REPORT_NAME = "Rapport de fermeture";
+/** Types de rapport programmables (v0.89) : le rapport de fermeture est quotidien (veille) et porte sur un seul établissement. */
+export const REPORT_KINDS = [
+  { code: "gestion", label: "Rapport de gestion" },
+  { code: "fermeture", label: "Rapport de fermeture (un établissement, la veille, jours cochés)" },
+] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number]["code"];
 export const FREQUENCIES = [
   { code: "monthly", label: "Chaque mois (le 1er, mois écoulé)" },
   { code: "weekly", label: "Chaque lundi (semaine écoulée)" },
@@ -205,6 +216,7 @@ export const WEEKDAYS = [
 const bool = (d: boolean) => z.union([z.boolean(), z.string()]).optional().nullable().transform((v) => (v === undefined || v === null ? d : typeof v === "boolean" ? v : v === "on" || v === "true" || v === "1"));
 
 export const scheduleSchema = z.object({
+  kind: z.enum(["gestion", "fermeture"], { message: "Type de rapport invalide" }).optional().nullable().transform((v) => v ?? "gestion"),
   name: z.string().trim().optional().nullable().transform((v) => v || DEFAULT_REPORT_NAME).refine((v) => v.length >= 2 && v.length <= 80, "Nom du rapport : 2 à 80 caractères"),
   establishmentId: z.string().uuid().optional().nullable().or(z.literal("")).transform((v) => v || null),
   frequency: z.enum(["daily", "weekly", "monthly"], { message: "Fréquence invalide" }),
@@ -221,13 +233,16 @@ export const scheduleSchema = z.object({
     .refine((a) => a.length >= 1 && a.length <= 10, "Entre 1 et 10 adresses")
     .refine((a) => a.every((x) => z.string().email().safeParse(x).success), "Adresse e-mail invalide"),
 }).transform((v, c) => {
+  if (v.kind === "fermeture" && v.frequency !== "daily") { c.addIssue({ code: "custom", message: "Rapport de fermeture : envoi quotidien uniquement (jours cochés)", path: ["frequency"] }); return z.NEVER; }
+  if (v.kind === "fermeture" && !v.establishmentId) { c.addIssue({ code: "custom", message: "Rapport de fermeture : choisissez un établissement", path: ["establishmentId"] }); return z.NEVER; }
   if (v.frequency === "daily" && !v.weekdays.length) { c.addIssue({ code: "custom", message: "Envoi quotidien : cochez au moins un jour", path: ["weekdays"] }); return z.NEVER; }
-  return { ...v, weekdays: v.frequency === "daily" ? v.weekdays : null };
+  const name = v.kind === "fermeture" && v.name === DEFAULT_REPORT_NAME ? CLOSING_REPORT_NAME : v.name;
+  return { ...v, name, weekdays: v.frequency === "daily" ? v.weekdays : null };
 });
 
 /** Libellé d'un envoi programmé : « Rapport de gestion · chaque lundi à 07:00 ». */
-export function scheduleLabel(s: { name: string; frequency: string; sendTime: string; weekdays: number[] | null }) {
-  const f = s.frequency === "weekly" ? "chaque lundi (semaine écoulée)" : s.frequency === "daily" ? "chaque jour choisi (veille)" : "chaque mois (mois écoulé)";
+export function scheduleLabel(s: { name: string; frequency: string; sendTime: string; weekdays: number[] | null; kind?: string | null }) {
+  const f = s.kind === "fermeture" ? "fermeture de la veille" : s.frequency === "weekly" ? "chaque lundi (semaine écoulée)" : s.frequency === "daily" ? "chaque jour choisi (veille)" : "chaque mois (mois écoulé)";
   const days = s.frequency === "daily" && s.weekdays?.length ? ` · ${s.weekdays.length === 7 ? "tous les jours" : s.weekdays.map((n) => WEEKDAYS.find((w) => w.n === n)?.short ?? n).join(" ")}` : "";
   return `${s.name} · ${f} à ${s.sendTime}${days}`;
 }
@@ -243,10 +258,10 @@ export async function addSchedule(ctx: AccessContext, input: z.input<typeof sche
   assertPermission(ctx, "reports.manage");
   const v = scheduleSchema.parse(input);
   if (v.establishmentId) { const ids = await resolveEstablishmentScope(ctx, v.establishmentId, dbx); if (!ids.length) throw new PermissionDeniedError("establishment"); }
-  const [row] = await dbx.insert(schema.reportSchedules).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, name: v.name, frequency: v.frequency, sendTime: v.sendTime,
+  const [row] = await dbx.insert(schema.reportSchedules).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, kind: v.kind, name: v.name, frequency: v.frequency, sendTime: v.sendTime,
     weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients, createdBy: ctx.userId }).returning();
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "report.schedule", entityType: "report", entityId: row!.id,
-    after: { name: v.name, frequency: v.frequency, sendTime: v.sendTime, weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients.length } });
+    after: { kind: v.kind, name: v.name, frequency: v.frequency, sendTime: v.sendTime, weekdays: v.weekdays, attachPdf: v.attachPdf, notifyInApp: v.notifyInApp, recipients: v.recipients.length } });
   return row!;
 }
 
@@ -309,11 +324,26 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
       // Droits réels de la personne (dont la restriction à certains établissements), jamais « tous les établissements » par défaut.
       const ctx = await loadAccessContext(s.createdBy, s.organizationId, dbx);
       if (!ctx || !hasPermission(ctx.role, "reports.manage")) { skipped++; continue; }
-      const r = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
-      const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}) });
-      const pdf = s.attachPdf ? Buffer.from(await reportPdf(r, orgName, s.name)) : null;
+      // Rapport de fermeture (v0.89) : la veille (période quotidienne), un seul établissement (contrainte SQL), mêmes garde-fous.
+      const closing = s.kind === "fermeture";
+      if (closing && (!s.establishmentId || s.frequency !== "daily")) { skipped++; continue; }
+      const built = closing
+        ? await (async () => {
+          // Horloge cohérente avec `today` (le planificateur passe le jour de Paris courant ; les tests, un jour fixe).
+          const now = todayParis() === today ? new Date() : new Date(`${today}T12:00:00Z`);
+          const c = await closingReport(ctx, s.establishmentId!, period.from, now, dbx);
+          return { label: c.label, path: `/rapports/fermeture?${new URLSearchParams({ e: s.establishmentId!, jour: period.from })}`, pdf: () => closingReportPdf(c, orgName, s.name),
+            mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => closingMail(c, link, cfg.senderName, s.name, pdfState) };
+        })()
+        : await (async () => {
+          const r = await managementReport(ctx, s.establishmentId ?? "all", period, today, dbx);
+          const q = new URLSearchParams({ p: "perso", du: period.from, au: period.to, ...(s.establishmentId ? { e: s.establishmentId } : {}) });
+          return { label: r.label, path: `/rapports?${q}`, pdf: () => reportPdf(r, orgName, s.name),
+            mail: (link: string | null, pdfState: "joint" | "trop_lourd" | "non") => reportMail(r, link, cfg.senderName, s.name, pdfState) };
+        })();
+      const pdf = s.attachPdf ? Buffer.from(await built.pdf()) : null;
       const pdfState = !pdf ? "non" as const : pdf.length > MAX_ATTACHMENT_BYTES ? "trop_lourd" as const : "joint" as const;
-      const link = (cfg.appUrl || appUrl) ? `${cfg.appUrl || appUrl}/rapports?${q}` : null;
+      const link = (cfg.appUrl || appUrl) ? `${cfg.appUrl || appUrl}${built.path}` : null;
       await opts?.beforeClaim?.();
       await dbx.transaction(async (tx) => {
         // Arrêt d'urgence relu (et verrouillé) au moment de réserver : un arrêt pendant la préparation du rapport ou du PDF bloque l'envoi.
@@ -324,17 +354,17 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
         if (!claimed.length) return;
         // Un seul PDF stocké, partagé par tous les destinataires ; contenu vidé après l'envoi (purgeSentAttachments).
         const [att] = pdf && pdfState === "joint" ? await tx.insert(schema.emailAttachments).values({ organizationId: s.organizationId, fileName: `${s.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-").toLowerCase() || "rapport"}-${period.from}${period.to !== period.from ? `-${period.to}` : ""}.pdf`, content: pdf, size: pdf.length }).returning({ id: schema.emailAttachments.id }) : [];
-        for (const to of s.recipients) await enqueueMail(tx, s.organizationId, { kind: "rapport", to, attachmentId: att?.id ?? null, ...reportMail(r, link, cfg.senderName, s.name, pdfState) }, cfg);
+        for (const to of s.recipients) await enqueueMail(tx, s.organizationId, { kind: "rapport", to, attachmentId: att?.id ?? null, ...built.mail(link, pdfState) }, cfg);
         let notified = 0;
         if (s.notifyInApp) {
           // Cloche : la personne qui a programmé l'envoi et les membres dont l'adresse figure parmi les destinataires.
           const people = await tx.select({ id: schema.users.id }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
             .where(and(eq(schema.memberships.organizationId, s.organizationId), isNull(schema.users.disabledAt),
               sql`(${schema.users.id} = ${s.createdBy} OR lower(${schema.users.email}) IN (${sql.join(s.recipients.map((x) => sql`${x}`), sql`, `)}))`));
-          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${r.label}`.slice(0, 200), body: `Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: `/rapports?${q}` })));
+          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${built.label}`.slice(0, 200), body: `Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path })));
           notified = people.length;
         }
-        await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { period, recipients: s.recipients.length, attached: pdfState === "joint", notified } });
+        await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { kind: s.kind, period, recipients: s.recipients.length, attached: pdfState === "joint", notified } });
         sent++; orgs.add(s.organizationId);
       });
     } catch (e) {

@@ -275,5 +275,22 @@ Estimations de gestion : aucune de ces valeurs n'est un résultat comptable (Pen
 - Effets : sortie de A et entrée dans B à la même date (stock en continu, écart théorique / réel, entrées valorisées de B au coût du transfert, prix de B « Transfert depuis A » pour la valorisation de B), jamais un prix fournisseur (exclu des hausses, de l'impact annuel, de la mercuriale, du comparatif d'offres et du coût des fiches techniques de l'organisation). Coût des marchandises : − valeur pour A, + valeur pour B (§7 bis), total du groupe inchangé.
 - Un établissement concerné par un transfert ne peut pas être supprimé (K-123 pour les transferts datés avant un inventaire déjà validé).
 
+## 19. Rapport de fermeture (v0.89, `src/lib/reports/closing.ts`, `src/lib/services/closing-report.ts`)
+Une journée (jour civil de Paris), un établissement. Chaque valeur reste la Figure du moteur du module (ventes FIN-SALES, résultat estimé §7, masse salariale FIN-PAYROLL, stock FIN-STOCK, écart théorique FIN-STOCK-005) : aucun chiffre recalculé à part. Une donnée absente reste « Donnée manquante » avec son motif ; les ventes viennent seulement des fichiers de caisse importés (Cashpad n'est pas connecté, jamais appelé) ; ce sont des estimations, jamais un résultat comptable (Pennylane).
+
+### FIN-CLOSE-001 — comparaisons
+- **J-1** : la veille ; **même jour de la semaine N-1** : J-364 (52 semaines avant, même jour de la semaine) ; **même date N-1** : même jour civil un an avant, 29 février → 28 février (FIN-COMPARE-002).
+- Chaque comparaison rappelle le même calcul sur l'autre jour ; l'évolution n'est donnée que si les deux valeurs existent (jamais 0 inventé). Durées : écart en heures et minutes (« +0 h 45 »), pas en pourcentage.
+- La même date N-1 n'est montrée que pour les ventes ; les sections opérationnelles (HACCP, tâches, pointage, masse salariale) comparent J-1 et le même jour de la semaine N-1 ; stocks et avis : J-1.
+
+### FIN-CLOSE-002 — objectif du jour
+- Objectif du jour = objectif du mois (Finance › Budget) ÷ nombre de jours du mois (prorata linéaire), montant arrondi au centime, couverts à l'unité, statut « prévisionnel », fiabilité faible (K-146). Aucun objectif saisi : « Donnée manquante ».
+- Un ratio (labor cost %) n'est pas proratisé : l'objectif du jour est celui du mois.
+
+### FIN-CLOSE-003 — journée en cours, pas de résultat du jour
+- Jour consulté = aujourd'hui : chaque chiffre présent devient au mieux « provisoire » avec l'avertissement « Journée en cours : chiffres provisoires » (un statut plus faible, par exemple « estimé », est gardé) ; une date future est refusée.
+- Le rapport ne calcule pas de résultat opérationnel du jour : des charges mensuelles proratisées à la journée seraient trompeuses. Seuls les ventes, la masse salariale chargée estimée et le labor cost du jour sont montrés (droit « finance.view »).
+- Montants en euros (ventes, valeur des pertes, écart inexpliqué, masse salariale) seulement avec « finance.view » ; sans ce droit, l'écart inexpliqué est donné en nombre de produits.
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

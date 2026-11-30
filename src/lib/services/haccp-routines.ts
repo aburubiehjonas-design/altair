@@ -191,6 +191,32 @@ export async function cleaningPlan(ctx: AccessContext, establishmentId: string, 
   }));
 }
 
+/**
+ * Postes de nettoyage dus un jour donné (rapport de fermeture, v0.89) : contrairement à `cleaningPlan` (dernier passage connu,
+ * pour aujourd'hui), « dû » se décide avec le dernier passage AU PLUS TARD LA VEILLE, et « fait » compte les passages de ce jour.
+ * Postes actuels non archivés et créés au plus tard ce jour-là (le plan n'est pas historisé : K-145).
+ */
+export async function cleaningDueOn(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new HaccpError("Date invalide.");
+  const zones = await dbx.select().from(schema.cleaningZones)
+    .where(and(eq(schema.cleaningZones.organizationId, ctx.organizationId), eq(schema.cleaningZones.establishmentId, establishmentId), isNull(schema.cleaningZones.archivedAt)));
+  if (!zones.length) return [];
+  const tasks = await dbx.select().from(schema.cleaningTasks)
+    .where(and(inArray(schema.cleaningTasks.zoneId, zones.map((z0) => z0.id)), isNull(schema.cleaningTasks.archivedAt), sql`${dayOf(schema.cleaningTasks.createdAt)} <= ${day}::date`))
+    .orderBy(asc(schema.cleaningTasks.position), asc(schema.cleaningTasks.name));
+  if (!tasks.length) return [];
+  const r = schema.cleaningRecords, ids = tasks.map((t) => t.id);
+  const before = await dbx.select({ id: r.taskId, last: sql<string>`max(${dayOf(r.doneAt)})::text` }).from(r)
+    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), sql`${dayOf(r.doneAt)} < ${day}::date`)).groupBy(r.taskId);
+  const onDay = await dbx.select({ id: r.taskId, n: sql<number>`count(*)::int` }).from(r)
+    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), sql`${dayOf(r.doneAt)} = ${day}::date`)).groupBy(r.taskId);
+  const last = new Map(before.map((x) => [x.id, x.last])), n = new Map(onDay.map((x) => [x.id, Number(x.n)]));
+  const zoneName = new Map(zones.map((z0) => [z0.id, z0.name]));
+  return tasks.map((t) => ({ task: t, zone: zoneName.get(t.zoneId) ?? "", due: cleaningDue(t.frequency, last.get(t.id) ?? null, day), doneOn: n.get(t.id) ?? 0 }));
+}
+
 export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.record");
   const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), taskIds: z.array(z.string().uuid("Poste invalide")).max(200), comment: optText(500) }).parse(input);
