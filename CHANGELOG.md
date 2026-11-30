@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.98.0] — 30/11/2026 — Bandeau de coût du planning et salaire calculé automatiquement
+### Ajouté
+- **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).
+- **Ventes budgétées sans saisie** : jour saisi, sinon CA prévu de la semaine réparti selon les ventes N-1 du même jour de semaine (à parts égales à défaut), sinon budget du mois ÷ jours, sinon ventes N-1 ; saisie par jour facultative dans le bandeau.
+- **Productivité minimale** (€ HT / heure) dans les paramètres versionnés de Finance › Masse salariale.
+- **Salaire mensuel ⇄ taux horaire** dans la fiche contrat (FIN-PAYROLL-012) : remplir l'un calcule l'autre ; heures payées = durée × 52 ÷ 12 avec heures au-delà de 35 h majorées HCR (35 h = 151,67 h, 39 h = 170,73 h, 42 h = 186,33 h). La conversion d'un salaire mensuel en taux horaire (masse salariale estimée) applique la même règle.
+### Sécurité
+- Bandeau sous « team.view », ventes N-1 seulement avec « sales.view », saisie des ventes du jour sous « team.manage » avec audit `planning.day_budgets` ; organisation et établissement filtrés.
+### Technique
+- Migration 0077 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-108, K-168, K-169.
+### Tests
+- `shift-cost.test.ts` (majorations, temps partiel, 39 h, heures max, productivité, % des ventes, conversions), `planning-strip.test.ts` (intégration : ventes budgétées, audit, droits, isolation) et un scénario e2e.
+
 ## [0.97.0] — 30/11/2026 — Suivi de la masse salariale : prévu, réel et ratio
 ### Ajouté
 - **Suivi de la masse salariale** (`/finance/masse-salariale`, §8 « masse salariale prévisionnelle et réelle », FIN-PAYROLL-005 à 008) : masse salariale chargée **prévue** (planning, semaines publiées ou non) et **réelle estimée** (heures validées, sinon pointées, jamais le planning, arrêtée à aujourd'hui), **écart** réel − prévu sur les seuls jours réalisés, **projection** fin de période (réel + planning restant, statut prévisionnel), CA HT importé, **ratio masse salariale / CA** réel et planning, seuil d'alerte, jours au-dessus du seuil. Toutes ces valeurs sont des Figures ; un jour passé sans validation ni pointage n'a pas de réel (« Non confirmé », jamais 0).

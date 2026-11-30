@@ -489,6 +489,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#c_k-startDate", "2026-01-05");
   await p.fill("#c_k-weeklyHours", "39");
   await p.fill("#c_k-hourlyRateGross", "12,50");
+  assert.equal(await p.inputValue("#c_k-monthlyGross"), "2134,17", "salaire mensuel calculé (39 h, heures majorées HCR)");
   await p.click("button:has-text('Créer le salarié')");
   await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("Fiche salarié créée.").waitFor();
@@ -2115,6 +2116,23 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await p.reload();
   await p.getByText("Ce lien n'est plus valable").waitFor();
   await ctx.close();
+  await g.ctx.close();
+});
+
+await step("planning : bandeau de coût par jour et semaine, ventes budgétées", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/planning");
+  const strip = g.page.locator("[data-section=planning-strip]");
+  await strip.waitFor();
+  await strip.getByText("Coût estimé des shifts").waitFor();
+  await strip.getByText("Ventes budgétées par jour (facultatif)").click();
+  const first = strip.locator("input[name^=d_]").first();
+  await first.fill("1234");
+  await strip.getByRole("button", { name: "Enregistrer" }).click();
+  await strip.getByText("Ventes budgétées enregistrées.").waitFor();
+  await strip.getByText(/1\D?234,00/).first().waitFor();
+  await shot(g.page, "planning-bandeau");
   await g.ctx.close();
 });
 

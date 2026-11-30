@@ -218,6 +218,20 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Par équipe : équipe du shift ; un réel sans shift (pointage seul) prend l'équipe de la fiche salarié. Par semaine : lundi → dimanche, tronquée à la période.
 - « finance.view » pour les totaux ; détail par jour, semaine et équipe seulement avec « team.view » (K-109). Période de 93 jours au plus.
 
+### FIN-PAYROLL-009 — coût des shifts du planning (v0.98, `src/lib/finance/shift-cost.ts`)
+- Par salarié, shifts de la semaine (lundi → dimanche, cet établissement) triés par date et heure de début ; chaque minute a une position dans la semaine.
+- Taux : contrat en vigueur le dernier jour planifié du salarié dans la semaine. Majoration selon la position : temps partiel, de la durée du contrat au dixième au-delà +10 %, puis +25 % jusqu'à 35 h ; au-delà de 35 h +10 % (36e à 39e), +20 % (40e à 43e), +50 % (44e et suivantes), y compris pour les heures prévues au contrat (39 h, 42 h). Heures « supp. » = minutes au-delà de la durée du contrat (35 h pour un extra).
+- Coût = minutes × taux × (1 + majoration) × (1 + coefficient du jour) ; sans coefficient : brut, signalé. Sans taux : non valorisé, signalé.
+
+### FIN-PAYROLL-010 — heures max, productivité, % des ventes
+- Heures max = ventes budgétées ÷ productivité minimale (paramètre versionné, aucune valeur par défaut). Productivité = ventes budgétées ÷ heures planifiées. % = coût ÷ ventes budgétées × 100 ; maximum = seuil de FIN-PAYROLL-004. Sans ventes ou sans paramètre : « Donnée manquante », aucun dépassement signalé.
+
+### FIN-PAYROLL-011 — ventes budgétées d'un jour
+- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) budget CA du mois ÷ nombre de jours du mois ; 4) ventes réelles J-364. Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
+
+### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
+- Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).
+
 ## 17. Stock théorique et menu engineering (v0.84, `src/lib/finance/{theoretical-stock,menu-engineering}.ts`, `src/lib/services/{sales-recipes,theoretical-stock,menu-engineering}.ts`)
 Tout est calculé à la lecture (aucune valeur théorique stockée) : changer une correspondance ou une fiche requalifie aussi le passé, ce qui est tracé au journal d'audit. Statut `estimated` partout, avec la mention « estimation de gestion, pas une écriture de stock ». Calcul exact en décimal (`D`), sans arrondi intermédiaire ; quantités affichées par `formatQuantity`, montants arrondis au centime (`Money.round`). Cashpad n'est jamais appelé.
 
