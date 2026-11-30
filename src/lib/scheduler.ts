@@ -13,6 +13,7 @@ import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { runSignatureReminders } from "@/lib/services/signatures";
+import { runGoogleReviews } from "@/lib/services/google-business";
 import { todayParis } from "@/lib/web/scope";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
@@ -49,6 +50,10 @@ export async function tick(now = new Date()) {
     // Automatisations d'abord : leurs e-mails partent dans la même passe.
     const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
     if (a.notified || a.drafts) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
+    // Avis Google (v0.132) : synchronisation (25 min au plus) et publication automatique des réponses dues (8 h – 22 h).
+    // Rien sans identifiant client Google configuré ; organisations de démonstration exclues ; arrêt d'urgence respecté.
+    const gr = await runGoogleReviews(now);
+    if (gr.added || gr.published) console.info(`[planificateur] avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
     // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
     const xp = await expireStaleDrafts(now);
     if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);

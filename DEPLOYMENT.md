@@ -56,6 +56,9 @@ cd /opt/altair
 docker compose -f docker-compose.prod.yml --env-file .env --profile tools run --rm migrate node_modules/.bin/tsx scripts/create-admin.ts
 ```
 
+### Avis Google (v0.132, seulement après l'accord de Google)
+Aucune variable propre : la lecture des avis et la publication des réponses utilisent l'**unique application Google d'ALTAIR** (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, retour `https://<ALTAIR_DOMAIN>/connect/oauth/google/retour`, ADR-142) et le compte Google relié par chaque restaurant avec « Se connecter avec Google » ; `ALTAIR_ENCRYPTION_KEY` est requise (jetons chiffrés). Étapes côté Google (porteur), dans le **même** projet Google Cloud : formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné ; quota 0 jusqu'à l'accord, 300 requêtes par minute ensuite), activation des API My Business Account Management, Business Information et Google My Business, scope `https://www.googleapis.com/auth/business.manage` sur l'écran de consentement. Voir INTEGRATION_REGISTRY.md (K-221).
+
 ## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`) — https://altair.klencio.fr (en service depuis le 28/11/2026)
 Serveur : OVH VPS-4 (8 vCores, 24 Go, 200 Go), Ubuntu 26.04 LTS, Klencio sans Docker (Nginx → PHP-FPM → MariaDB).
 Détail complet et règles de Klencio : [`deploy/KLENCIO-COHABITATION.md`](deploy/KLENCIO-COHABITATION.md).
