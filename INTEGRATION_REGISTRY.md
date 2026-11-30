@@ -15,8 +15,9 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | WhatsApp Business | 2 | 7 | Cloud API | D | Jeton système | — | Non configuré |
 | TikTok / YouTube | 3 | 8 | Content Posting API (audit) / Data API | D | OAuth 2.0 | Export manuel | Non configuré |
 | Stripe ou équivalent | 2 | 7 | API Stripe | D | Clés serveur | — | Non choisi |
-| TheFork | 2 | 7 | Accès partenaire agréé (à confirmer) | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
-| OpenTable | 3 | 7 | Programme partenaire (à confirmer) | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
+| TheFork | 2 | 7 | Accès partenaire agréé (à confirmer) ; aucune documentation officielle publique trouvée (recherche du 30/11/2026, seulement des fiches de tiers) | ? | Inconnue | **Fichier CSV pivot (v0.128)** | Connecteur prêt, « API non confirmée » (30/11/2026) |
+| OpenTable | 3 | 7 | Portail partenaires dev.opentable.com (trouvé le 30/11/2026, conditions non lues) | ? | Inconnue | **Fichier CSV pivot (v0.128)** | Connecteur prêt, « API non confirmée » (30/11/2026) |
+| Réserver avec Google | 2 | 7 | Google Actions Center, verticale Reservations, réservée aux plateformes agréées (pages trouvées le 30/11/2026, non relues en détail) | ? | Inconnue | Fichier CSV pivot (v0.128) | Connecteur prêt, « API non confirmée » ; ALTAIR n'est pas plateforme partenaire |
 | Digichef | 3 | 7 | Inconnue | ? | Inconnue | Import de fichier (à créer) | Non vérifié (28/11/2026) |
 | Banque (connexion directe) | 2 | 7 | Agrégateur DSP2 à choisir | ? | — | **Import des relevés CSV/OFX (opérationnel, /banque/import)** | Aucun agrégateur choisi ni contacté au 29/11/2026 (K-072) |
 | Uber Eats / Deliveroo | 3 | 7 | Inconnue (accès partenaire, à confirmer) | ? | Inconnue | — | Non vérifié au 29/11/2026 : aucune documentation consultée, aucun appel |
@@ -38,6 +39,9 @@ Un lien ALTAIR par emplacement (Instagram, Google, site) redirige vers la page A
 
 ## Centre des connexions (v0.101, 30/11/2026)
 Chaque service a une fiche `/connect/[service]`. Santé calculée à l'affichage (non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes, en erreur avec nouvel essai, reprise suspendue) : jamais « en bonne santé » sans lecture réelle réussie. Historique `integration_sync_runs` (compteurs et erreurs seulement). Synchronisation automatique désactivée par défaut, seulement pour Pennylane, reprise 15 min × 2ⁿ puis suspension après 6 échecs (ADR-112). Déconnexion : accès, pièces lues et historique effacés, rien n'est supprimé chez l'éditeur.
+
+## Réservations des plateformes (v0.128, 30/11/2026)
+Connecteur par plateforme (`src/lib/integrations/booking-partners.ts`, service `partner-bookings.ts`) : il ne s'active qu'avec un accès vérifié ; aucun appel n'est fait aujourd'hui. Transport simulé `ALTAIR_BOOKING_PARTNERS_TRANSPORT=mock` pour les tests uniquement.
 
 ## Source et date de vérification (depuis le 29/11/2026)
 Chaque fiche de `registry.ts` porte `source` (ce qui a été consulté : documentation officielle, appel réel, ou constat qu'aucune source n'a été consultée) et `checkedOn` (date de la dernière vérification, AAAA-MM-JJ), affichés sur chaque carte de /connect. `tests/unit/registries.test.ts` refuse une fiche sans source, sans date valide ou datée dans le futur. Les connecteurs jamais étudiés (Google Calendar, Drive, Analytics, Search Console, Meta, WhatsApp, TikTok, YouTube, SMS, téléphonie, signature) portent la date du 29/11/2026 avec la mention « Aucune documentation relue » : cette date est celle du constat « non configuré », pas d'une vérification de l'API.
