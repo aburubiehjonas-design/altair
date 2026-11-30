@@ -3,8 +3,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { TeamError, addContract, createEmployee, endContract, setEmployeeArchived, updateEmployee } from "@/lib/services/team";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { TeamError, addContract, createEmployee, endContract, recordDpae, setEmployeeArchived, updateEmployee } from "@/lib/services/team";
+import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -27,8 +28,13 @@ const EMPLOYEE_FIELDS = ["establishmentId", "team", "gender", "firstName", "birt
 const CONTRACT_FIELDS = ["kind", "startDate", "endDate", "trialEndDate", "position", "level", "step", "category", "weeklyHours", "hourlyRateGross", "monthlyGross", "cddReason", "replacedPerson", "mealBenefit"] as const;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-function employeeValues(f: FormData, prefix = "") {
+function employeeValues(f: FormData, prefix = "", sensitive = false) {
   const v: Record<string, unknown> = Object.fromEntries(EMPLOYEE_FIELDS.map((k) => [k, str(f, prefix + k)]));
+  // Titre de séjour et dernière visite (ADR-095) : réservés à team.sensitive ; absents pour les autres rôles (valeurs conservées).
+  if (!sensitive) for (const k of ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate"] as const) delete v[k];
+  // Prochaine visite médicale (ADR-095) : transmise seulement pour un rôle team.sensitive dont le formulaire affiche le champ ;
+  // sinon la clé est absente et la date enregistrée reste inchangée.
+  if (sensitive && f.has("medicalVisitNextDue")) v.medicalVisitNextDue = str(f, "medicalVisitNextDue");
   // Champs sensibles : absents du formulaire = inchangés ; case « effacer » = vidés.
   for (const k of ["socialSecurity", "iban"] as const) {
     const raw = f.get(k);
@@ -44,7 +50,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
   let id: string;
   try {
     const withContract = f.get("withContract") === "on";
-    id = (await createEmployee(s.ctx, { ...employeeValues(f), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
+    id = (await createEmployee(s.ctx, { ...employeeValues(f, "", hasPermission(s.ctx.role, "team.sensitive")), ...(withContract ? { contract: contractValues(f, "c_") } : {}) } as never)).id;
   } catch (e) {
     const r = toError(e);
     // Les erreurs du contrat initial portent le préfixe « contract. » : on les rattache aux champs c_*.
@@ -58,7 +64,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
 export async function updateEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
-    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f) as never);
+    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx.role, "team.sensitive")) as never);
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: "Fiche salarié enregistrée." };
   } catch (e) { return toError(e); }
@@ -103,3 +109,16 @@ export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promi
     return { ...idle, status: "success", message: r.exited ? `Salarié sorti des effectifs. ${exitMessage(r.exited)}` : "Salarié réintégré. Son accès à ALTAIR et son code PIN ne sont pas rendus d'office." };
   } catch (e) { return toError(e); }
 }
+
+/** DPAE enregistrée sur le contrat initial (ADR-094) : date et n° d'accusé, déclaration « non concerné » avec motif, ou effacement. */
+export async function recordDpaeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  try {
+    await recordDpae(s.ctx, str(f, "contractId"), { status: str(f, "status") || null, declaredOn: str(f, "declaredOn"), reference: str(f, "reference"), note: str(f, "note") });
+  } catch (e) { const r = toError(e); return { status: "error", message: r.message }; }
+  revalidatePath("/equipe", "layout");
+  revalidatePath("/conformite", "layout");
+  revalidatePath("/alertes");
+  return { status: "success", message: str(f, "status") ? "DPAE enregistrée dans ALTAIR." : "Saisie DPAE effacée." };
+}
+

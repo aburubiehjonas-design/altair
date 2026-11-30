@@ -33,6 +33,8 @@
 | Lecture seule | ✓ | ✓ | — | — | — | — | — | — |
 Tout rôle peut être restreint à une liste d'établissements.
 
+**Conformité (v0.86, ADR-092 à ADR-095).** `compliance.view` (direction, gérant, comptable, lecture seule ; propriétaire et administrateur via toutes les permissions) et `compliance.manage` (direction, gérant). Chef, employé et compte Cuisine n'ont aucun accès. Le référentiel `regulatory_obligations` est global (aucune donnée de client) ; sa validation et son activation sont réservées aux super-administrateurs de la plateforme, avec audit sans organisation et contraintes CHECK en base. Les données RH de conformité (alertes titre de travail, prochaine visite médicale, DPAE ; page `/conformite/rh` ; champ `medical_visit_next_due`) exigent `team.view` **et** `team.sensitive`, comme le NIR et l'IBAN ; elles sont filtrées avant l'assistant IA (`alertsForAssistant`) et n'alimentent aucune automatisation. Le numéro du titre de séjour n'est jamais renvoyé par le suivi RH. Titre de séjour (type, n°, fin de validité) et dates de visite médicale ne sont rendus qu'avec `team.sensitive` sur la fiche salarié, la liste et le registre du personnel ; sans ce droit, ils ne sont ni affichés ni modifiables (valeurs conservées). La DPAE n'est pas une donnée sensible : lisible avec `team.view`, saisie avec `team.manage` sur la fiche ; seul le suivi regroupé `/conformite/rh` exige `team.sensitive`. Limite : les contrats générés reprennent le titre de séjour pour `team.manage` (K-125).
+
 ## 3. Bloquants avant production (voir KNOWN_ISSUES)
 Row Level Security,
 chiffrement des secrets d'intégration (coffre ou KMS), sauvegardes chiffrées + test de restauration, gestion des invitations

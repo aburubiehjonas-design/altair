@@ -16,6 +16,8 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { formStamp, registerRestaurant } from "@/lib/services/signup";
 import { seal } from "@/lib/auth/secret-box";
 import { savePayrollParameters } from "@/lib/services/payroll-cost";
+import { addDocument } from "@/lib/services/business-docs";
+import { saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -44,10 +46,14 @@ async function fill(ctx: typeof A.ctx, est: string, tag: string) {
   const inv = (await createInventory(ctx, { establishmentId: est, countDate: "2026-11-15" })).id;
   await saveInventoryCounts(ctx, inv, [{ itemId: beurre, quantity: "2" }]);
   await validateInventory(ctx, inv);
+  // Conformité (v0.86) : profil réglementaire et obligation « vérifiée » avec son justificatif (document en restrict).
+  await saveRegulatoryProfile(ctx, est, { terrace: "oui", seatingCapacity: "40" });
+  const proof = await addDocument(ctx, { establishmentId: est, category: "controle", title: `Contrôle ${tag} (fictif)` }, null);
+  await setComplianceItem(ctx, { establishmentId: est, obligationCode: "SEC-VERIFICATIONS", status: "verifie", documentId: proof });
 }
 
 const countFor = async (est: string) => {
-  const tables = ["sales_import_batches", "sales_entries", "sales_payments", "sales_service_periods", "purchase_invoices", "employees", "shifts", "equipment", "temperature_readings", "reception_controls", "inventories"];
+  const tables = ["sales_import_batches", "sales_entries", "sales_payments", "sales_service_periods", "purchase_invoices", "employees", "shifts", "equipment", "temperature_readings", "reception_controls", "inventories", "establishment_regulatory_profiles", "compliance_items", "business_documents"];
   const out: Record<string, number> = {};
   for (const t of tables) out[t] = Number(((await db.execute(sql.raw(`SELECT count(*)::int AS n FROM ${t} WHERE establishment_id = '${est}'`))).rows[0] as { n: number }).n);
   return out;
@@ -117,6 +123,7 @@ describe("Suppression d'un établissement", () => {
     expect(g.team).toMatchObject({ employees: 1, employee_contracts: 2, shifts: 1, payroll_parameters: 1 });
     expect(g.haccp).toMatchObject({ equipment: 1, temperature_readings: 1, reception_controls: 1 });
     expect(g.stock).toMatchObject({ inventories: 1, inventory_lines: 1 });
+    expect(g.compliance).toMatchObject({ establishment_regulatory_profiles: 1, compliance_items: 1 });
     expect(p.accessesRemoved).toBe(1);
     // L'aperçu ne modifie rien.
     expect((await countFor(paris)).sales_entries).toBe(3);

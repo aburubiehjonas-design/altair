@@ -49,4 +49,15 @@ describe("RBAC", () => {
     expect(hasPermission("director", "automations.manage")).toBe(true);
     for (const r of ["manager", "accountant", "chef", "staff", "cuisine", "viewer"] as const) expect(hasPermission(r, "automations.manage")).toBe(false);
   });
+  it("conformité (v0.86) : ni employé, ni cuisine, ni chef ; lecture seule et comptable en consultation", () => {
+    for (const r of ["staff", "cuisine", "chef"] as const) {
+      expect(hasPermission(r, "compliance.view")).toBe(false);
+      expect(hasPermission(r, "compliance.manage")).toBe(false);
+    }
+    for (const r of ["viewer", "accountant"] as const) {
+      expect(hasPermission(r, "compliance.view")).toBe(true);
+      expect(hasPermission(r, "compliance.manage")).toBe(false);
+    }
+    for (const r of ["owner", "admin", "director", "manager"] as const) expect(hasPermission(r, "compliance.manage")).toBe(true);
+  });
 });

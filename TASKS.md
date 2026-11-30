@@ -172,6 +172,20 @@
 - [ ] Bons de commande préremplis au prix de l'offre (K-122)
 - [ ] Refuser ou confirmer un transfert daté avant un inventaire validé (K-123)
 
+## Socle de conformité (v0.86)
+- [x] Migration 0067 (`conformite`) : `regulatory_obligations` (référentiel global, CHECK validation / activation), `establishment_regulatory_profiles`, `compliance_items`, `employees.medical_visit_next_due`, `employee_contracts.dpae_*` ; catalogue de 32 obligations inséré, toutes « à valider par un professionnel » et inactives (COMPLIANCE_REGISTER.md)
+- [x] Règles pures `src/lib/compliance/rules.ts` : applicabilité proposée (jamais « obligatoire »), présentation (source, URL, vérification, badge de validation, délai seulement si validée et active), état d'un élément (« non vérifiable » par défaut, jamais « conforme »), états RH sur les dates saisies, textes d'alerte neutres
+- [x] Service `compliance.ts` : référentiel, profil réglementaire (upsert audité), état par établissement (obligations activées / à valider, justificatif du module Documents suivi jusqu'à la version courante), suivi et alertes RH (`team.sensitive`), validation et activation par un super-administrateur (audit plateforme)
+- [x] Équipe : date de prochaine visite (réservée à `team.sensitive`, conservée si non transmise), DPAE sur le contrat initial (`recordDpae`, audit)
+- [x] Pages `/conformite` (obligations, justificatifs, non applicable déclaré), `/conformite/profil`, `/conformite/rh` ; section « Conformité RH » dans `/alertes` ; bloc DPAE sur la fiche salarié ; module « Conformité » dans le registre (En attente de validation réglementaire)
+- [x] Permissions `compliance.view` et `compliance.manage` ; alertes RH exclues de l'assistant IA ; suppression d'un établissement : profil et suivi effacés
+- [x] Tests : unitaires `compliance-rules`, `permissions` ; intégration `compliance`, compléments `tenant-isolation`, `establishment-deletion`
+- [ ] Vérifier chaque obligation sur la source officielle (URL, date) et la faire valider par un professionnel (K-126)
+- [ ] Écran de validation dans `/plateforme` (K-129)
+- [x] Masquer titre de séjour et visites médicales aux rôles sans `team.sensitive` (K-125, reste : contrats générés)
+- [ ] Score de préparation, mode S.O.S., affichages obligatoires après validation (K-127)
+- [ ] Déclencheur d'automatisation et notifications « Conformité RH » (K-128)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

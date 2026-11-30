@@ -842,6 +842,8 @@ export const employees = pgTable("employees", {
   /** Santé : reconnaissance de handicap (RQTH), visite d'information et de prévention, suivi renforcé. */
   disability: boolean("disability").notNull().default(false),
   medicalVisitDate: date("medical_visit_date"),
+  /** Prochaine visite (date saisie par le restaurateur, jamais calculée par ALTAIR). Réservée à team.sensitive (ADR-095). */
+  medicalVisitNextDue: date("medical_visit_next_due"),
   reinforcedMedical: boolean("reinforced_medical").notNull().default(false),
   /** Compte ALTAIR du salarié (espace salarié, étape 5). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
@@ -880,10 +882,19 @@ export const employeeContracts = pgTable("employee_contracts", {
   replacedPerson: text("replaced_person"),
   mealBenefit: text("meal_benefit"),
   endReason: text("end_reason"),
+  /**
+   * DPAE enregistrée par le restaurateur (ADR-094), sur le contrat initial seulement : null = non renseignée,
+   * « enregistree » (date + n° d'accusé facultatif) ou « non_concernee_declaree » (motif obligatoire, déclaration du restaurateur).
+   */
+  dpaeStatus: text("dpae_status"),
+  dpaeDeclaredOn: date("dpae_declared_on"),
+  dpaeReference: text("dpae_reference"),
+  dpaeNote: text("dpae_note"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
+  check("employee_contracts_dpae_ck", sql`(${t.dpaeStatus} IS NULL OR ${t.dpaeStatus} IN ('enregistree', 'non_concernee_declaree')) AND (${t.dpaeStatus} IS DISTINCT FROM 'enregistree' OR ${t.dpaeDeclaredOn} IS NOT NULL) AND (${t.dpaeStatus} IS DISTINCT FROM 'non_concernee_declaree' OR ${t.dpaeNote} IS NOT NULL)`),
   index("employee_contracts_emp_idx").on(t.employeeId, t.startDate),
   check("employee_contracts_kind_ck", sql`${t.kind} IN ('cdi', 'cdd', 'extra', 'saisonnier', 'apprentissage', 'professionnalisation', 'stage', 'dirigeant')`),
   check("employee_contracts_dates_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
@@ -2623,4 +2634,111 @@ export const stockTransferLines = pgTable("stock_transfer_lines", {
   uniqueIndex("stock_transfer_lines_item_uq").on(t.transferId, t.itemId),
   index("stock_transfer_lines_item_idx").on(t.organizationId, t.itemId),
   check("stock_transfer_lines_ck", sql`${t.quantity} > 0 AND ${t.unitCost} >= 0`),
+]);
+
+/* ───────────── Conformité (lot 11, v0.86) ───────────── */
+
+/** Conditions d'applicabilité d'une obligation, en données (src/lib/compliance/rules.ts). */
+export type ApplicabilityRuleJson = { kinds?: string[]; requires?: string[]; idcc?: string[]; minHeadcount?: number };
+
+/**
+ * Référentiel des obligations réglementaires (ADR-092) : donnée de référence GLOBALE de la plateforme, sans organization_id
+ * (aucune donnée de client). Validation et activation réservées à un super-administrateur. Une ligne n'est activée comme
+ * exigence que si un professionnel l'a validée et que la source officielle (URL + date de vérification) est documentée.
+ */
+export const regulatoryObligations = pgTable("regulatory_obligations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull(),
+  title: text("title").notNull(),
+  domain: text("domain").notNull(),
+  /** Explication neutre, sans délai, seuil ni sanction. */
+  description: text("description"),
+  /** Conditions d'applicabilité proposées (à confirmer) ; null = applicabilité à documenter. */
+  applicability: jsonb("applicability").$type<ApplicabilityRuleJson | null>(),
+  /** documentee | a_documenter */
+  sourceStatus: text("source_status").notNull(),
+  /** Texte officiel (ex. « Arrêté du 21 décembre 2009 »). */
+  sourceReference: text("source_reference"),
+  /** null = « URL à documenter ». */
+  sourceUrl: text("source_url"),
+  /** Où la référence a été trouvée dans le dépôt ALTAIR (traçabilité de la reprise). */
+  referenceOrigin: text("reference_origin").notNull(),
+  cataloguedOn: date("catalogued_on", { mode: "string" }).notNull(),
+  /** Date de vérification par ALTAIR sur la source officielle ; null = non vérifiée. */
+  verifiedAt: date("verified_at", { mode: "string" }),
+  /** non_validee | validee_par_professionnel */
+  validationStatus: text("validation_status").notNull().default("non_validee"),
+  validatorName: text("validator_name"),
+  /** Avocat, expert-comptable, juriste social… */
+  validatorQuality: text("validator_quality"),
+  validatedOn: date("validated_on", { mode: "string" }),
+  /** Délai ou périodicité, texte saisi à la validation ; jamais affiché si la ligne n'est pas validée et active. */
+  legalDelayText: text("legal_delay_text"),
+  /** Lien avec un contrôle RH d'ALTAIR : work_permit | medical_visit | dpae | null. */
+  hrCheck: text("hr_check"),
+  active: boolean("active").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("regulatory_obligations_code_uq").on(t.code),
+  check("regulatory_obligations_domain_ck", sql`${t.domain} IN ('hygiene', 'social', 'securite', 'fiscal', 'affichage', 'licences', 'consommateurs', 'environnement', 'donnees_personnelles')`),
+  check("regulatory_obligations_source_ck", sql`${t.sourceStatus} IN ('documentee', 'a_documenter') AND (${t.sourceStatus} = 'a_documenter' OR ${t.sourceReference} IS NOT NULL)`),
+  check("regulatory_obligations_validation_ck", sql`${t.validationStatus} IN ('non_validee', 'validee_par_professionnel') AND (${t.validationStatus} = 'non_validee' OR (${t.validatorName} IS NOT NULL AND ${t.validatorQuality} IS NOT NULL AND ${t.validatedOn} IS NOT NULL))`),
+  check("regulatory_obligations_active_ck", sql`NOT ${t.active} OR (${t.validationStatus} = 'validee_par_professionnel' AND ${t.sourceStatus} = 'documentee' AND ${t.sourceUrl} IS NOT NULL AND ${t.verifiedAt} IS NOT NULL)`),
+  check("regulatory_obligations_hr_ck", sql`${t.hrCheck} IS NULL OR ${t.hrCheck} IN ('work_permit', 'medical_visit', 'dpae')`),
+]);
+
+/** Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). */
+export const establishmentRegulatoryProfiles = pgTable("establishment_regulatory_profiles", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  onSite: boolean("on_site"),
+  takeaway: boolean("takeaway"),
+  delivery: boolean("delivery"),
+  seatingCapacity: integer("seating_capacity"),
+  /** Catégorie ERP « si connue » : '1' à '5'. */
+  erpCategory: text("erp_category"),
+  erpType: text("erp_type"),
+  /** Effectif déclaré par le restaurateur (jamais présenté comme l'effectif légal). */
+  headcountDeclared: integer("headcount_declared"),
+  alcoholLicence: text("alcohol_licence"),
+  terrace: boolean("terrace"),
+  music: boolean("music"),
+  cameras: boolean("cameras"),
+  fryer: boolean("fryer"),
+  minorsEmployed: boolean("minors_employed"),
+  foreignWorkers: boolean("foreign_workers"),
+  franchise: boolean("franchise"),
+  notes: text("notes"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("establishment_regulatory_profiles_org_idx").on(t.organizationId),
+  check("establishment_regulatory_profiles_erp_ck", sql`${t.erpCategory} IS NULL OR ${t.erpCategory} IN ('1', '2', '3', '4', '5')`),
+  check("establishment_regulatory_profiles_licence_ck", sql`${t.alcoholLicence} IS NULL OR ${t.alcoholLicence} IN ('aucune', 'petite_licence_restaurant', 'licence_restaurant', 'licence_3', 'licence_4', 'petite_licence_emporter', 'licence_emporter', 'inconnue')`),
+  check("establishment_regulatory_profiles_counts_ck", sql`(${t.seatingCapacity} IS NULL OR ${t.seatingCapacity} >= 0) AND (${t.headcountDeclared} IS NULL OR ${t.headcountDeclared} >= 0)`),
+]);
+
+/**
+ * Suivi d'une obligation pour un établissement (ADR-093). L'absence de ligne vaut « non vérifiable ».
+ * « verifie » exige un justificatif du module Documents (même établissement) ; « non_applicable_declare » exige un motif.
+ */
+export const complianceItems = pgTable("compliance_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  obligationId: uuid("obligation_id").notNull().references(() => regulatoryObligations.id, { onDelete: "restrict" }),
+  status: text("status").notNull(),
+  documentId: uuid("document_id").references(() => businessDocuments.id, { onDelete: "restrict" }),
+  note: text("note"),
+  reason: text("reason"),
+  verifiedBy: uuid("verified_by").references(() => users.id, { onDelete: "set null" }),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("compliance_items_uq").on(t.organizationId, t.establishmentId, t.obligationId),
+  index("compliance_items_document_idx").on(t.documentId),
+  check("compliance_items_status_ck", sql`${t.status} IN ('verifie', 'non_applicable_declare')`),
+  check("compliance_items_proof_ck", sql`(${t.status} <> 'verifie' OR ${t.documentId} IS NOT NULL) AND (${t.status} <> 'non_applicable_declare' OR ${t.reason} IS NOT NULL)`),
 ]);

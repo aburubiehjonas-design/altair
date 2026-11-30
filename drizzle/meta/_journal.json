@@ -470,6 +470,13 @@
       "when": 1795992194179,
       "tag": "0066_achats_rentables",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795996053445,
+      "tag": "0067_conformite",
+      "breakpoints": true
     }
   ]
 }
