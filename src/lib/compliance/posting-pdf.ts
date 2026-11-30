@@ -9,7 +9,8 @@ export interface PosterInput { title: string; lines: string[]; establishment: st
 
 function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
-  return (t: string) => [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"')].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+  // Les retours à la ligne des champs longs sont gardés (découpés ensuite par wrap) : ils ne font pas partie du jeu de la police.
+  return (t: string) => [...t.replace(/\r\n?/g, "\n").replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"')].map((c) => (c === "\n" || charset.has(c.codePointAt(0)!) ? c : "?")).join("");
 }
 
 function wrap(text: string, font: PDFFont, size: number, width: number) {

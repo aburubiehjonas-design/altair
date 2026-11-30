@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.96.0] — 30/11/2026 — Centre des connexions
+## [0.97.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
 - **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
@@ -9,9 +9,21 @@
 - **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
 - Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
 ### Technique
-- Migration 0077 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-106, K-165 à K-167.
+- Migration 0077 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-107, K-166 à K-168.
 ### Tests
 - `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
+## [0.96.0] — 30/11/2026 — Conformité plus automatique
+### Ajouté
+- **Affiches reliées à la carte** : « Prix des consommations » (prix TTC par rubrique) et « Allergènes » (nouveau champ « allergènes par plat », contient / traces possibles, sous-recettes comprises) calculés depuis les fiches techniques vendues non archivées. Un plat sans allergène renseigné est signalé « à vérifier », jamais « sans allergène ».
+- **Champs automatiques** : un champ enregistré à l'identique de la valeur tirée d'ALTAIR n'est pas figé et suit les données (prix, licence, IDCC…) ; seule une saisie différente le fige. État et validation se calculent sur les valeurs à jour.
+- **Justificatif proposé** sur `/conformite` : document déjà rangé qui ressemble à l'obligation (mots communs, catégorie liée au domaine, non échu), présélectionné et signalé « proposé » ; l'obligation ne passe « vérifiée » qu'après confirmation du responsable.
+### Corrigé
+- PDF des affiches : les retours à la ligne des champs longs s'imprimaient « ? ».
+### Technique
+- Aucune migration. ADR-106, K-165 ; K-163 mis à jour.
+### Tests
+- `compliance-postings.test.ts` (carte, champ automatique), `postings-rules.test.ts` (rapprochement des justificatifs, textes de la carte), e2e affichages.
+
 ## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
 ### Ajouté
 - **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.

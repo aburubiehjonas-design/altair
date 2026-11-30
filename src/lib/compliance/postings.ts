@@ -14,7 +14,7 @@ export type PostingAudience = "salaries" | "clients";
 export const AUDIENCE_LABEL: Record<PostingAudience, string> = { salaries: "Destinées aux salariés", clients: "Destinées aux clients" };
 
 /** Sources de préremplissage (données déjà saisies dans ALTAIR). */
-export type Prefill = "establishment_name" | "establishment_address" | "idcc" | "occupational_health" | "licence";
+export type Prefill = "establishment_name" | "establishment_address" | "idcc" | "occupational_health" | "licence" | "menu_prices" | "menu_allergens";
 
 export interface PostingField { key: string; label: string; prefill?: Prefill; long?: boolean; placeholder?: string }
 export interface PostingModel {
@@ -67,11 +67,11 @@ export const POSTINGS: PostingModel[] = [
   { code: "licence", audience: "clients", title: "Licence de débit de boissons", body: ["{etablissement}", "Licence : {licence}", "Numéro ou récépissé : {numero}"],
     fields: [{ key: "etablissement", label: "Établissement", prefill: "establishment_name" }, { key: "licence", label: "Licence", prefill: "licence" }, { key: "numero", label: "Numéro ou récépissé" }] },
   { code: "prix", audience: "clients", title: "Prix des consommations", body: ["{prix}", "{service}"],
-    fields: [{ key: "prix", label: "Consommations et prix TTC", long: true }, { key: "service", label: "Mention relative au service" }] },
+    fields: [{ key: "prix", label: "Consommations et prix TTC", long: true, prefill: "menu_prices" }, { key: "service", label: "Mention relative au service" }] },
   { code: "origine_viandes", audience: "clients", title: "Origine des viandes", body: ["{origines}"],
     fields: [{ key: "origines", label: "Viandes et pays d'origine", long: true }] },
-  { code: "allergenes", audience: "clients", title: "Allergènes", body: ["{texte}"],
-    fields: [{ key: "texte", label: "Comment le client est informé (carte, classeur, personnel)", long: true }] },
+  { code: "allergenes", audience: "clients", title: "Allergènes", body: ["{liste}", "{texte}"],
+    fields: [{ key: "liste", label: "Allergènes par plat", long: true, prefill: "menu_allergens" }, { key: "texte", label: "Comment le client est informé (carte, classeur, personnel)", long: true }] },
   { code: "eau", audience: "clients", title: "Eau potable", body: ["{texte}"],
     fields: [{ key: "texte", label: "Texte validé", long: true }] },
   { code: "videosurveillance", audience: "clients", title: "Vidéoprotection", body: ["{texte}", "Responsable : {responsable}", "Contact pour exercer vos droits : {contact}"], officialModelWarning: true,
@@ -108,3 +108,28 @@ export function postingState(model: PostingModel, record: { values: Record<strin
 
 export const PAPER = { A4: [595.28, 841.89], A3: [841.89, 1190.55] } as const;
 export type Paper = keyof typeof PAPER;
+
+/** Plat vendu, tel que lu dans les fiches techniques (prix TTC en texte décimal, allergènes calculés). */
+export type MenuEntry = { name: string; courseLabel: string; priceTtc: string; allergens: { contains: readonly string[]; traces: readonly string[] } };
+
+/** Liste des prix TTC par rubrique de la carte, ou null si aucune fiche n'a de prix de vente. */
+export function menuPricesText(menu: readonly MenuEntry[], fmt: (priceTtc: string) => string): string | null {
+  if (!menu.length) return null;
+  const out: string[] = [];
+  let course = "";
+  for (const m of menu) {
+    if (m.courseLabel !== course) { course = m.courseLabel; out.push(course); }
+    out.push(`${m.name} : ${fmt(m.priceTtc)}`);
+  }
+  return out.join("\n");
+}
+
+/** Allergènes par plat (« contient » puis « traces possibles »), ou null s'il n'y a aucun plat vendu. */
+export function menuAllergensText(menu: readonly MenuEntry[], label: (code: string) => string): string | null {
+  if (!menu.length) return null;
+  return menu.map((m) => {
+    const c = m.allergens.contains.map(label), t = m.allergens.traces.map(label);
+    const parts = [c.length ? `contient ${c.join(", ")}` : "allergènes à vérifier (aucun renseigné dans la fiche technique)", ...(t.length ? [`traces possibles : ${t.join(", ")}`] : [])];
+    return `${m.name} : ${parts.join(" ; ")}`;
+  }).join("\n");
+}

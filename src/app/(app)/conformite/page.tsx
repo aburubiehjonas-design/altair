@@ -6,6 +6,7 @@ import { dueLabel } from "@/lib/business-docs/rules";
 import { APPLICABILITY_LABEL, DOMAINS, ITEM_STATE_LABEL, ITEM_STATE_TONE, READINESS_COLOR, READINESS_COLOR_LABEL, READINESS_COLOR_TONE, READINESS_FORMULA, type ReadinessColor } from "@/lib/compliance/rules";
 import { complianceOverview, type OverviewRow } from "@/lib/services/compliance";
 import { listDocuments } from "@/lib/services/business-docs";
+import { suggestProof, type ProofCandidate } from "@/lib/compliance/proof-suggest";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
@@ -22,8 +23,8 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   const today = todayParis();
   const manage = hasPermission(s.ctx.role, "compliance.manage") && hasPermission(s.ctx.role, "documents.view");
   const overview = await complianceOverview(s.ctx, scope.establishmentIds, today);
-  const docsByEst = new Map<string, { id: string; title: string }[]>();
-  if (manage) for (const id of scope.establishmentIds) docsByEst.set(id, (await listDocuments(s.ctx, { selection: id }, today)).rows.map((d) => ({ id: d.id, title: d.title })));
+  const docsByEst = new Map<string, ProofCandidate[]>();
+  if (manage) for (const id of scope.establishmentIds) docsByEst.set(id, (await listDocuments(s.ctx, { selection: id }, today)).rows.map((d) => ({ id: d.id, title: d.title, category: d.category, dueState: d.due.state })));
   return (
     <>
       <PageHeader eyebrow="ALTAIR Conformité" title="Conformité"
@@ -83,11 +84,13 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   );
 }
 
-function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; docs: { id: string; title: string }[]; manage: boolean }) {
+function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; docs: ProofCandidate[]; manage: boolean }) {
   return (
     <ul className="divide-y divide-border">
       {rows.map((r) => {
         const o = r.obligation, d = r.display, key = `${est}-${o.code}`;
+        // Proposition automatique tirée des documents rangés : jamais appliquée sans confirmation du responsable.
+        const proposed = manage && !r.item?.documentId && r.item?.status !== "non_applicable_declare" ? suggestProof(o, docs) : null;
         return (
           <li key={o.code} className="py-3 text-sm" data-obligation={o.code}>
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -101,6 +104,7 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                 <p className="mt-0.5 text-xs text-muted">{APPLICABILITY_LABEL[r.applicability]}</p>
                 {d.delayText && <p className="mt-0.5 text-xs">Délai indiqué par {o.validatorName} : {d.delayText}</p>}
                 {r.document && <p className="mt-0.5 text-xs">Justificatif : {r.document.masked ? <span>{r.document.title}</span> : <Link href={`/documents/${r.document.id}`} className="text-accent hover:underline">{r.document.title}</Link>} · {dueLabel(r.document.due.state, r.document.due.days)}</p>}
+                {proposed && <p className="mt-0.5 text-xs text-info" data-proposed={proposed.id}>Justificatif proposé par ALTAIR : {proposed.title} (à confirmer avec « Marquer vérifié »)</p>}
                 {r.item?.status === "non_applicable_declare" && r.item.reason && <p className="mt-0.5 text-xs text-muted">Motif déclaré : {r.item.reason}</p>}
                 {r.item?.status === "en_cours" && r.item.note && <p className="mt-0.5 text-xs text-muted">En cours : {r.item.note}</p>}
               </div>
@@ -116,8 +120,8 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                 <div className="mt-2 grid gap-3 lg:grid-cols-4">
                   <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "verifie" }} submit="Marquer vérifié" className="space-y-2 rounded-lg border border-border p-3" buttonClass={small}>
                     <div><Label htmlFor={`doc-${key}`} required>Justificatif (module Documents)</Label>
-                      <Select id={`doc-${key}`} name="documentId" defaultValue={r.item?.documentId ?? ""}>
-                        <option value="">Choisir…</option>{docs.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+                      <Select id={`doc-${key}`} name="documentId" defaultValue={r.item?.documentId ?? proposed?.id ?? ""}>
+                        <option value="">Choisir…</option>{docs.map((x) => <option key={x.id} value={x.id}>{x.title}{x.id === proposed?.id ? " (proposé)" : ""}</option>)}
                       </Select>
                       <Link href={`/documents/nouveau?e=${est}`} className="mt-1 inline-block text-[11px] text-accent hover:underline">Ajouter un document</Link></div>
                     <div><Label htmlFor={`note-${key}`}>Note</Label><Input id={`note-${key}`} name="note" maxLength={500} defaultValue={r.item?.note ?? ""} /></div>
