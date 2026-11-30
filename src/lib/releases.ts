@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.101.0",
+    version: "0.102.0",
     date: "2026-11-30",
     title: "Référencement",
     highlights: [
@@ -27,7 +27,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.100.0",
+    version: "0.101.0",
     date: "2026-11-30",
     title: "Campagnes suggérées et version SMS",
     highlights: [
@@ -37,7 +37,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Analyse de la clientèle",
     highlights: [
@@ -47,13 +47,23 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.98.0",
+    version: "0.99.0",
     date: "2026-11-30",
     title: "Programme de fidélité",
     highlights: [
       { text: "Lancez un programme de fidélité par établissement : une récompense (dessert offert, coupe de champagne…) toutes les N visites. Les visites se comptent toutes seules à partir des réservations honorées, sans rien saisir.", href: "/clients/fidelite" },
       { text: "La fiche client affiche sa carte de fidélité : visites, récompense disponible, bouton « Remettre » et historique. Une visite sans réservation peut être ajoutée à la main, avec un motif." },
       { text: "Deux nouveaux publics de campagne : « Récompense de fidélité à offrir » et « À une visite d'une récompense ».", href: "/marketing/nouvelle" },
+    ],
+  },
+  {
+    version: "0.98.0",
+    date: "2026-11-30",
+    title: "Recommandations ALTAIR",
+    highlights: [
+      { text: "Nouvel onglet Recommandations dans Intelligence : ALTAIR relit vos achats, ventes, fiches techniques et objectifs et vous propose quoi faire (négocier une hausse, changer de fournisseur, revoir le prix d'un plat, vérifier un jour de ventes anormal), avec le gain estimé et le calcul. Fonctionne sans clé d'IA.", href: "/intelligence/recommandations" },
+      { text: "Chaque recommandation indique ses hypothèses et son niveau de confiance : ce sont des estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans vous." },
+      { text: "Une fois la clé ajoutée, l'assistant saura aussi répondre sur votre objectif du mois, la rentabilité de chaque plat et les économies possibles.", href: "/intelligence" },
     ],
   },
   {
