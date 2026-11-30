@@ -21,7 +21,7 @@ import { GettingStarted } from "@/components/onboarding/getting-started";
 const tile = "block rounded-[var(--radius-card)] border border-border bg-surface p-5 hover:border-accent";
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 export const metadata: Metadata = { title: "Centre de commande" };
-const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["reception", "écart(s) de réception"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"], ["masse_salariale", "masse salariale"], ["surstock", "surstock(s)"], ["peremption", "date(s) limite(s)"], ["tresorerie", "trésorerie"]];
+const ALERT_KIND_LABELS: [AlertKind, string][] = [["prix", "prix"], ["stock", "stock"], ["commande", "commande(s)"], ["reception", "écart(s) de réception"], ["avoir", "avoir(s)"], ["marge", "marge(s)"], ["fiche", "fiche(s) incomplète(s)"], ["masse_salariale", "masse salariale"], ["surstock", "surstock(s)"], ["peremption", "date(s) limite(s)"], ["ecart_fournisseur", "écart(s) fournisseur"], ["tresorerie", "trésorerie"]];
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s0 = await requirePage();

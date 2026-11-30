@@ -14,6 +14,7 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { getRotationSettings } from "./theoretical-stock";
+import { allocateFifo } from "./stock-expiry-auto";
 
 export class ExpiryError extends Error {}
 
@@ -119,22 +120,7 @@ export interface ExpiryRow {
   state: ExpiryState;
 }
 
-/**
- * Répartit le stock actuel d'un produit sur ses lots ouverts, du plus récent au plus ancien (premier entré, premier sorti) :
- * les lots les plus anciens sont réputés consommés en premier. Fonction pure.
- */
-export function allocateFifo<T extends { receivedOn: string; quantity: string; createdAt?: Date }>(lots: readonly T[], stock: D | null): Map<T, D | null> {
-  const out = new Map<T, D | null>();
-  const sorted = [...lots].sort((a, b) => (b.receivedOn.localeCompare(a.receivedOn)) || ((b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0)));
-  let left = stock === null ? null : D.max(stock, 0);
-  for (const l of sorted) {
-    if (left === null) { out.set(l, null); continue; }
-    const take = D.min(new D(l.quantity), left);
-    out.set(l, take);
-    left = left.minus(take);
-  }
-  return out;
-}
+export { allocateFifo };
 
 /** Lots ouverts d'un établissement avec reste estimé et état, du plus urgent au moins urgent. Sans droit : l'appelant vérifie. */
 async function openLotsUnchecked(ctx: AccessContext, establishmentId: string, asOf: string, alertDays: number, dbx: DB): Promise<ExpiryRow[]> {

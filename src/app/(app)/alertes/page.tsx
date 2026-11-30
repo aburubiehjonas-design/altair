@@ -25,6 +25,7 @@ const sections = (priceHint: string): { kind: AlertKind; title: string; hint: st
   { kind: "document_preavis", title: "Préavis à envoyer", hint: "Date de préavis saisie dans un document (ALTAIR ne calcule aucun délai) : vérifiez les clauses du contrat" },
   { kind: "prix", title: "Hausses de prix", hint: priceHint },
   { kind: "stock", title: "Ruptures et stocks bas", hint: "Selon les seuils de chaque produit" },
+  { kind: "ecart_fournisseur", title: "Écarts fournisseur", hint: "Bon de livraison lu sur photo ou facture Pennylane qui ne correspond pas à la commande : produit manquant, quantité ou prix différent (au centime), produit non commandé" },
   { kind: "peremption", title: "Dates limites", hint: "Lots à DLC ou DDM dépassée ou dans le préavis de l'établissement, dont il resterait du stock (estimation premier entré, premier sorti : vérifiez l'étiquette)" },
   { kind: "surstock", title: "Surstock", hint: "Jours de couverture au rythme des ventes × fiches au-delà du seuil réglé (Stocks › Rotation)" },
   { kind: "commande", title: "Commandes en retard", hint: "Envoyées ou confirmées, date de livraison dépassée" },

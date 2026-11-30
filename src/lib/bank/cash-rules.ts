@@ -1,5 +1,5 @@
 /**
- * Trésorerie automatique depuis Pennylane (v0.102) : fonctions pures, montants en chaînes décimales manipulées avec `Money`.
+ * Trésorerie automatique depuis Pennylane (v0.107) : fonctions pures, montants en chaînes décimales manipulées avec `Money`.
  * - classement d'une transaction (catégorie Pennylane reconnue, sinon règles ALTAIR) ;
  * - rapprochement transaction ↔ facture (fournisseur ou client) ou ↔ journée de ventes (remise carte, dépôt d'espèces) ;
  * - échéances de TVA à partir du régime renseigné (jamais deviné) et TVA estimée de la période.
