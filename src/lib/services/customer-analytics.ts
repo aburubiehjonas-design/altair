@@ -1,5 +1,5 @@
 /**
- * Analyse de la clientèle (v0.96) : fidélisation, fréquence, non-venues, habitués à faire revenir, meilleurs clients,
+ * Analyse de la clientèle (v0.97) : fidélisation, fréquence, non-venues, habitués à faire revenir, meilleurs clients,
  * calculés automatiquement sur les réservations rattachées aux fiches, croisés avec les ventes importées
  * (part des couverts identifiés, valeur estimée) quand la personne a le droit de voir la finance.
  */

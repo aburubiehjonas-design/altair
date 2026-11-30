@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { ActionForm } from "@/components/ui/action-form";
+import { listInspectionShares, SHARE_DURATIONS, SHARE_DURATION_LABEL, SHARE_STATE_LABEL } from "@/lib/services/compliance-share";
+import { createShareAction, revokeShareAction } from "../../actions";
 import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
 import { inspectorByCode, SOS_GOOD_PRACTICES, TO_DOCUMENT } from "@/lib/compliance/inspections";
 import { ITEM_STATE_LABEL, ITEM_STATE_TONE, READINESS_COLOR_LABEL, READINESS_COLOR_TONE } from "@/lib/compliance/rules";
 import { sosFile } from "@/lib/services/compliance-sos";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 
 export const metadata: Metadata = { title: "S.O.S. contrôle" };
@@ -22,6 +26,9 @@ export default async function SosInspectorPage({ params, searchParams }: { param
   if (scope.selection === "all") notFound();
   const today = todayParis();
   const f = await sosFile(s.ctx, scope.selection, organisme, today);
+  const canShare = hasPermission(s.ctx.role, "compliance.manage") && f.canDownload;
+  const shares = (await listInspectionShares(s.ctx, f.establishment.id)).filter((x) => x.inspectorCode === f.inspector.code);
+  const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
   return (
     <>
       <PageHeader eyebrow="S.O.S. contrôle" title={f.inspector.label} description={`${f.establishment.name} · ${f.inspector.role} (description indicative, à valider par un professionnel)`}
@@ -36,6 +43,28 @@ export default async function SosInspectorPage({ params, searchParams }: { param
           </form>
         ) : <p className="text-sm text-muted">Votre rôle ne permet pas de télécharger les documents : demandez au responsable de l&apos;établissement.</p>}
         <p className="mt-2 text-xs text-muted">Le dossier se limite aux rubriques de cet organisme et aux documents que votre rôle peut lire. Sa préparation est inscrite au journal (liste des pièces).</p>
+      </Card>
+
+      <Card className="mb-5" data-testid="sos-share">
+        <CardTitle hint="Lecture seule, durée courte, révocable ; chaque consultation est enregistrée">Lien temporaire pour le contrôleur</CardTitle>
+        {canShare && (
+          <ActionForm action={createShareAction} hidden={{ establishmentId: f.establishment.id, inspector: f.inspector.code }} submit="Créer le lien" className="mb-3 flex flex-wrap items-end gap-3 space-y-0">
+            <div><Label htmlFor="sh-hours">Valable</Label><Select id="sh-hours" name="hours" defaultValue="4">{SHARE_DURATIONS.map((h) => <option key={h} value={h}>{SHARE_DURATION_LABEL[h]}</option>)}</Select></div>
+            <div className="min-w-48 flex-1"><Label htmlFor="sh-label">Destinataire (facultatif)</Label><Input id="sh-label" name="label" maxLength={120} placeholder="Ex. : contrôleur, service, date de visite" /></div>
+          </ActionForm>
+        )}
+        <p className="text-xs text-muted">Le contrôleur voit la liste des pièces et télécharge le même dossier que ci-dessus, sans votre suivi interne (manques, référentiel à valider) et avec le registre du personnel sans données sensibles. Le lien cesse de fonctionner à son échéance, à sa révocation ou si son auteur perd ses droits.</p>
+        {shares.length > 0 && (
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {shares.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-share={x.state}>
+                <span>{x.label ?? "Sans destinataire"}<span className="block text-xs text-muted">Créé le {dt(x.createdAt)} par {x.createdByName} · jusqu&apos;au {dt(x.expiresAt)} · {x.accessCount} consultation{x.accessCount > 1 ? "s" : ""}{x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}</span></span>
+                <span className="flex items-center gap-2"><Badge tone={x.state === "actif" ? "success" : "neutral"}>{SHARE_STATE_LABEL[x.state]}</Badge>
+                  {canShare && x.state === "actif" && <ActionForm action={revokeShareAction} hidden={{ establishmentId: f.establishment.id, id: x.id }} submit="Révoquer" confirm="Révoquer ce lien ? Le contrôleur ne pourra plus l'ouvrir." className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-danger" />}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
