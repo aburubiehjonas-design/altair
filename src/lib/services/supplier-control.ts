@@ -180,7 +180,7 @@ export type PennylaneInvoiceState = "non_connecte" | "aucune_facture" | "lignes_
  * Facture fournisseur Pennylane de la commande : d'abord par numéro (facture ALTAIR liée à la commande), sinon même
  * fournisseur (nom ressemblant) et date proche de la livraison, en retenant celle dont les lignes collent le mieux.
  */
-async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
+export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
   const R = schema.pennylaneRecords;
   const [conn] = await dbx.select({ id: schema.integrationConnections.id, status: schema.integrationConnections.status }).from(schema.integrationConnections)
     .where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId), eq(schema.integrationConnections.provider, "pennylane"), eq(schema.integrationConnections.establishmentId, o.establishmentId)));

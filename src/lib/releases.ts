@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Demande d'avoir préremplie depuis Pennylane",
+    highlights: [
+      { text: "Quand la facture Pennylane d'une commande affiche un prix plus élevé que celui commandé, ou une quantité supérieure à ce qui a été reçu, la demande d'avoir reprend ces lignes toute seule, avec le détail de l'écart.", href: "/achats/avoirs" },
+    ],
+  },
+  {
     version: "0.98.0",
     date: "2026-11-30",
     title: "Contrôle fournisseur au centime près",

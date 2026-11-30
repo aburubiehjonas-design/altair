@@ -9,6 +9,7 @@ import { saveAiSettings, getAiSettings } from "@/lib/services/assistant";
 import { savePennylaneToken } from "@/lib/services/pennylane";
 import { SupplierControlError, acknowledgeSupplierGaps, deliveryNoteControl, pennylaneInvoiceControl, readDeliveryNoteFile, scanDeliveryNote, supplierGaps } from "@/lib/services/supplier-control";
 import { listAlerts } from "@/lib/services/alerts";
+import { suggestionsFromOrder } from "@/lib/services/credit-requests";
 import { matches } from "@/lib/automations/rules";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
@@ -146,5 +147,22 @@ describe("Facture Pennylane comparée à la commande", () => {
     const gaps = await supplierGaps(A.ctx, [est]);
     expect(gaps.map((g) => g.source).sort()).toEqual(["bon_de_livraison", "pennylane"]);
     expect(gaps.find((g) => g.source === "pennylane")!.summary).toBe("Facture PF-77 : 1 prix différent · incidence +1,00 € HT");
+  });
+
+  it("demande d'avoir préremplie : écart de prix repris de la facture Pennylane, jamais en double", async () => {
+    const withReception = (await suggestionsFromOrder(A.ctx, po))!;
+    expect(withReception.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.note])).toEqual([["Tomates grappe", "Prix commandé 2,8 €"]]);
+    expect(withReception.pennylane).toEqual({ number: "PF-77", added: 0 });
+    // Prix saisi à la réception = prix commandé : seule la facture Pennylane révèle l'écart.
+    const o = (await getOrder(A.ctx, po))!;
+    const tomates = o.lines.find((l) => l.name === "Tomates grappe")!.line.itemId;
+    const po2 = (await createOrder(A.ctx, { establishmentId: est, supplierId: o.order.supplierId, expectedDate: TODAY })).id;
+    await saveOrderDraft(A.ctx, po2, { expectedDate: TODAY, lines: [{ itemId: tomates, amount: "10", unitPriceHt: "2.80" }] });
+    await sendOrder(A.ctx, po2);
+    const l2 = (await getOrder(A.ctx, po2))!.lines[0]!.line.id;
+    await receiveOrder(A.ctx, po2, { receivedDate: TODAY, lines: [{ lineId: l2, receivedQuantity: "10", receivedUnitPriceHt: "2.80" }] });
+    const r = (await suggestionsFromOrder(A.ctx, po2))!;
+    expect(r.suggestions.filter((x) => x.reason === "erreur_prix").map((x) => [x.label, x.quantity, x.unitPriceHt, x.note])).toEqual([["Tomates grappe", "10", "0.1", "Facture Pennylane PF-77 : 2,9 € au lieu de 2,8 € commandé"]]);
+    expect(r.pennylane).toEqual({ number: "PF-77", added: 1 });
   });
 });

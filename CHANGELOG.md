@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.99.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
+### Ajouté
+- `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
+### Tests
+- `supplier-control.test.ts` (demande d'avoir).
+
 ## [0.98.0] — 30/11/2026 — Contrôle fournisseur au détail près
 ### Ajouté
 - **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
