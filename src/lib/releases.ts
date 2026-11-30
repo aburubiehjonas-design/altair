@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.93.0",
+    version: "0.95.0",
     date: "2026-11-30",
     title: "Centre des connexions",
     highlights: [
@@ -25,6 +25,26 @@ export const RELEASES = [
       { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
       { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
       { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
+    ],
+  },
+  {
+    version: "0.94.0",
+    date: "2026-11-30",
+    title: "Affichages à imprimer",
+    highlights: [
+      { text: "Préparez les affiches pour vos salariés (inspection du travail, médecine du travail, horaires, consignes incendie, DUERP…) et pour vos clients (licence, prix, allergènes, médiation…), avec les informations déjà saisies dans ALTAIR.", href: "/conformite/affichages" },
+      { text: "Imprimez une affiche ou toutes d'un coup, en A4 ou en A3. Un champ vide s'imprime « À compléter » : rien n'est inventé." },
+      { text: "Photographiez l'affiche une fois posée et faites-la valider par le responsable. Modèles à valider par un professionnel ; ALTAIR ne reproduit aucun modèle officiel." },
+    ],
+  },
+  {
+    version: "0.93.0",
+    date: "2026-11-30",
+    title: "Document unique (DUERP)",
+    highlights: [
+      { text: "Rédigez votre document unique d'évaluation des risques par unité de travail (cuisine, plonge, salle, bar, réserve…) en partant d'un modèle restaurant à revoir ligne par ligne.", href: "/conformite/duerp" },
+      { text: "Notez la gravité et la probabilité de chaque risque : ALTAIR calcule la priorité et suit les actions de prévention (responsable, échéance, état)." },
+      { text: "Publiez une version datée et figée, téléchargeable en PDF. L'historique reste intact et la dernière version part dans le dossier S.O.S. de l'inspection du travail. Modèle à valider par un professionnel." },
     ],
   },
   {

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.93.0] — 30/11/2026 — Centre des connexions
+## [0.95.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
 - **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
@@ -9,9 +9,33 @@
 - **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
 - Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
 ### Technique
-- Migration 0074 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-103, K-160 à K-162.
+- Migration 0076 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-105, K-164 à K-166.
 ### Tests
 - `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
+## [0.94.0] — 30/11/2026 — Affichages à imprimer
+### Ajouté
+- **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).
+- **Champs personnalisables**, préremplis seulement depuis les données saisies (nom de l'établissement, IDCC, service de santé au travail, licence du profil réglementaire) ; un champ vide s'imprime « À compléter ». Aucun texte de loi ni modèle officiel reproduit : l'affiche le signale et laisse le texte validé à coller.
+- **PDF A4 ou A3**, une affiche ou toutes (« Télécharger tous mes affichages », ou par public), avec date de mise à jour, emplacement, photo de l'installation (JPEG, PNG, WebP vérifiés, 5 Mo) et validation par le responsable (photo et champs exigés ; toute modification la retire).
+### Sécurité
+- `compliance.view` pour lire et imprimer, `compliance.manage` pour écrire ; écritures auditées ; contrainte en base sur la photo et la validation.
+### Technique
+- Migration 0075 (`posting_records`). ADR-104, K-162 et K-163.
+### Tests
+- `compliance-postings.test.ts`, `postings-rules.test.ts`, scénario e2e affichages.
+
+## [0.93.0] — 30/11/2026 — Document unique (DUERP)
+### Ajouté
+- **DUERP** (`/conformite/duerp`, §15.4) par établissement : unités de travail, risques (famille de danger, situation, mesures existantes), cotation saisie gravité × probabilité de 1 à 4 (priorité faible / moyenne / élevée, méthode proposée par ALTAIR), actions de prévention (responsable, échéance, état).
+- **Modèle restaurant** : 6 unités et 24 dangers génériques proposés, sans cotation ni mesure présumée, marqués « proposé par le modèle ». Aucune périodicité légale, aucun seuil, aucune sanction.
+- **Versions publiées** : instantané figé et numéroté avec motif, PDF (mention « modèle à valider par un professionnel », signatures de l'employeur et du professionnel consulté), historique.
+- Le dossier S.O.S. de l'**inspection du travail** emporte la dernière version publiée.
+### Sécurité
+- `compliance.view` pour lire, `compliance.manage` pour écrire ; chaque écriture auditée ; versions en ajout seul en base (trigger), effacées seulement avec leur établissement.
+### Technique
+- Migration 0074 (`duerp_units`, `duerp_risks`, `duerp_versions`). ADR-103, K-160 et K-161.
+### Tests
+- `compliance-duerp.test.ts`, `duerp-rules.test.ts`, scénario e2e DUERP.
 
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté

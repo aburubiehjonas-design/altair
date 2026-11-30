@@ -27,6 +27,8 @@ export interface Inspector {
   haccp: boolean;
   /** Registre unique du personnel (CSV) inclus si l'utilisateur a team.view. */
   register: boolean;
+  /** Dernière version publiée du DUERP (PDF) incluse si elle existe (v0.93). */
+  duerp?: boolean;
   /** Pièces susceptibles d'être demandées (cahier des charges, à valider). */
   pieces: string[];
 }
@@ -57,7 +59,7 @@ export const INSPECTORS: Inspector[] = [
   { code: "urssaf", label: "URSSAF", role: "Organisme de recouvrement des cotisations sociales ; contrôle de l'application de la législation sociale.", specSection: "§15.3",
     domains: ["social"], docCategories: ["contrat", "fiscal"], haccp: false, register: true, pieces: [...SOCIAL_PIECES, "DSN et justificatifs de cotisations", "Attestations de vigilance des prestataires lorsque requises"] },
   { code: "inspection_travail", label: "Inspection du travail", role: "Contrôle de l'application du droit du travail dans l'établissement.", specSection: "§15.4",
-    domains: ["social", "affichage"], docCategories: ["controle", "contrat"], haccp: false, register: true, pieces: INSPECTION_PIECES },
+    domains: ["social", "affichage"], docCategories: ["controle", "contrat"], haccp: false, register: true, duerp: true, pieces: INSPECTION_PIECES },
   { code: "fiscal", label: "Administration fiscale", role: "Contrôle des déclarations fiscales et de la comptabilité.", specSection: "§15.5",
     domains: ["fiscal"], docCategories: ["fiscal", "juridique", "banque", "contrat"], haccp: false, register: false, pieces: FISCAL_PIECES },
   { code: "ddpp", label: "DDPP / DDETSPP", role: "Services départementaux chargés notamment de l'hygiène alimentaire et de la protection des consommateurs.", specSection: "§15.6 et §15.7",

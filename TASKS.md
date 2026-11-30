@@ -311,18 +311,18 @@
 
 ## Conformité §15, suite (30/11/2026, fil parallèle)
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
-- [ ] Modèle de DUERP versionné (à valider par un professionnel)
-- [ ] Générateur d'affichages obligatoires (modèles à valider)
+- [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
+- [x] v0.94 : générateur d'affichages (modèles à valider)
 - [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
 
-## Terminé (v0.93, 30/11/2026, centre des connexions)
+## Terminé (v0.95, 30/11/2026, centre des connexions)
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
 - [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
 - [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
 - [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
-- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-162)
-- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-160)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-166)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-164)
