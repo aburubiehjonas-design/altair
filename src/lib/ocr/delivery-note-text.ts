@@ -98,7 +98,7 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     if (!date && /\b(date|livre|livraison|le)\b/.test(n)) date = isoDate(r);
   }
   date ??= rows.slice(0, 40).map(isoDate).find((d) => d !== null) ?? null;
-  const supplierName = rows.find((r) => /[a-z]{3}/i.test(r) && !/\d{3}/.test(r) && r.length <= 60)?.slice(0, 150) ?? null;
+  const supplierName = rows.find((r) => /[a-z]{3}/i.test(r) && !/\d{3}/.test(r) && r.length <= 60 && !/livraison|facture|date|client|\bBL\b/i.test(r))?.slice(0, 150) ?? null;
   const lines: TextNoteLine[] = [];
   for (const r of rows) {
     const p = parseProductLine(r);
