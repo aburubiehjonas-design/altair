@@ -159,7 +159,6 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   shifts: { included: true, file: "planning.csv (sans les commentaires libres du planning)" },
   planning_absences: { included: true, file: "absences.csv (sans les commentaires libres du planning)" },
   absence_requests: { included: true, file: "absences.csv" },
-  leave_adjustments: { included: true, file: "conges_reprises.csv (les compteurs eux-mêmes sont recalculés, jamais stockés)" },
   clock_events: { included: true, file: "pointages.csv" },
   sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
@@ -173,7 +172,6 @@ export const CUSTOMER_EXPORT_TABLES: Record<string, { included: true; file: stri
   quotes: { included: true, file: "devis.csv" },
   leads: { included: true, file: "demandes_commerciales.csv" },
   campaign_recipients: { included: true, file: "campagnes.csv (sans les jetons de désabonnement)" },
-  loyalty_events: { included: true, file: "fidelite.csv" },
   privacy_requests: { included: true, file: "demandes_rgpd.csv" },
 };
 
@@ -251,10 +249,6 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
     ...abs.map((a) => ["planning", a.date, a.date, a.kind, a.part, "", "", "", iso(a.createdAt)]),
     ...reqs.map((r) => ["demande", r.startDate, r.endDate, r.kind, r.part, r.status, r.comment, r.decisionNote, iso(r.createdAt)]),
   ]));
-
-  const L = schema.leaveAdjustments;
-  const adj = await dbx.select().from(L).where(mine(L)).orderBy(asc(L.effectiveDate));
-  entries.push(csvEntry("conges_reprises.csv", ["Compteur", "Date", "Nombre", "Motif", "Créée le"], adj.map((a) => [a.counter, a.effectiveDate, a.amount, a.reason, iso(a.createdAt)])));
 
   const K = schema.clockEvents;
   const clocks = await dbx.select().from(K).where(mine(K)).orderBy(asc(K.at));
@@ -389,10 +383,6 @@ export async function exportCustomerData(ctx: AccessContext, customerId: string,
   const camp = await dbx.select({ email: CR.email, at: CR.createdAt, unsub: CR.unsubscribedAt, title: MC.title, subject: MC.subject, sentAt: MC.sentAt }).from(CR)
     .innerJoin(MC, and(eq(MC.id, CR.campaignId), eq(MC.organizationId, org))).where(and(eq(CR.organizationId, org), eq(CR.customerId, c.id))).orderBy(asc(CR.createdAt));
   entries.push(csvEntry("campagnes.csv", ["Campagne", "Objet", "Envoyée le", "Adresse", "Désabonné le"], camp.map((x) => [x.title, x.subject, iso(x.sentAt), x.email, iso(x.unsub)])));
-
-  const LE = schema.loyaltyEvents;
-  const loyalty = await dbx.select().from(LE).where(and(eq(LE.organizationId, org), eq(LE.customerId, c.id))).orderBy(asc(LE.createdAt));
-  entries.push(csvEntry("fidelite.csv", ["Établissement", "Mouvement", "Visites", "Libellé", "Le"], loyalty.map((x) => [estName.get(x.establishmentId) ?? "", x.kind === "recompense" ? "Récompense remise" : "Ajustement", x.visits, x.label, iso(x.createdAt)])));
 
   entries.push(await requestsCsv(ctx, eq(P.customerId, c.id), dbx));
   entries.unshift(await readme(ctx, dbx, c.anonymizedAt ? "client anonymisé" : `client ${[c.firstName, c.lastName].filter(Boolean).join(" ")}`, CUSTOMER_EXPORT_TABLES,

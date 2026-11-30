@@ -7,13 +7,11 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { CustomerError, anonymizeCustomer, createCustomer, mergeCustomers, setConsent, updateCustomer, type CustomerInput } from "@/lib/services/customers";
 import type { FormState } from "@/components/ui/action-form";
-import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/loyalty";
-import { todayParis } from "@/lib/web/scope";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof CustomerError || e instanceof LoyaltyError || e instanceof TagError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof CustomerError || e instanceof TagError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[clients]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -62,29 +60,4 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/clients", "layout");
   revalidatePath("/reservations", "layout");
   return { status: "success", message: `Fiches fusionnées : ${r.reservations} réservation(s), ${r.quotes} devis et ${r.leads} demande(s) rattachés à cette fiche.` };
-}
-
-export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("customers.manage");
-  try {
-    await saveProgram(s.ctx, { establishmentId: str(f, "establishmentId"), active: str(f, "active") === "1", visitsPerReward: str(f, "visitsPerReward"), rewardLabel: str(f, "rewardLabel"), startsOn: str(f, "startsOn") });
-  } catch (e) { return fail(e); }
-  revalidatePath("/clients", "layout");
-  revalidatePath("/marketing", "layout");
-  return { status: "success", message: "Programme de fidélité enregistré." };
-}
-
-export async function redeemRewardAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("customers.manage");
-  let r;
-  try { r = await redeemReward(s.ctx, { establishmentId: str(f, "establishmentId"), customerId: str(f, "customerId") }, todayParis()); } catch (e) { return fail(e); }
-  revalidatePath("/clients", "layout");
-  return { status: "success", message: `Récompense remise : « ${r.event.label} ». ${r.remaining.available > 0 ? `Encore ${r.remaining.available} disponible(s).` : `Prochaine dans ${r.remaining.toNext} visite(s).`}` };
-}
-
-export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("customers.manage");
-  try { await adjustLoyalty(s.ctx, { establishmentId: str(f, "establishmentId"), customerId: str(f, "customerId"), visits: str(f, "visits"), reason: str(f, "reason") }, todayParis()); } catch (e) { return fail(e); }
-  revalidatePath("/clients", "layout");
-  return { status: "success", message: "Ajustement enregistré." };
 }

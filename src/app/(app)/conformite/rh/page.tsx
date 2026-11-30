@@ -16,7 +16,7 @@ const TONE: Record<DateState, "danger" | "warning" | "neutral" | "success"> = { 
 export default async function ConformiteRhPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // compliance.view est vérifié par le layout ; les données RH exigent team.view ET team.sensitive (ADR-095).
   const s = await requirePage("team.sensitive");
-  const canView = hasPermission(s.ctx, "team.view");
+  const canView = hasPermission(s.ctx.role, "team.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: true });
   const data = canView ? await hrComplianceRows(s.ctx, scope.establishmentIds, todayParis()) : { rows: [] };
   return (

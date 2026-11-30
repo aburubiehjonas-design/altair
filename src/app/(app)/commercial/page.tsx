@@ -26,7 +26,7 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
   const filter = FILTERS.find((f) => f.code === sp.f)?.code ?? "en_cours";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
-  const manage = hasPermission(s.ctx, "quotes.manage");
+  const manage = hasPermission(s.ctx.role, "quotes.manage");
   const list = await listLeads(s.ctx, { selection: scope.selection, filter, q }, today);
   const st = list.stats;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;

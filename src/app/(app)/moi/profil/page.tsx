@@ -10,8 +10,6 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { cancelRequestAction, requestAbsenceAction, updateContactAction } from "../actions";
 import { mySignatures } from "@/lib/services/signatures";
-import { myLeaveBalance } from "@/lib/services/leave";
-import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 
 export const metadata: Metadata = { title: "Mon profil" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -33,7 +31,7 @@ export default async function MyProfile() {
       </>
     );
   }
-  const [files, requests, signatures, leave] = await Promise.all([myFiles(s.ctx), myAbsenceRequests(s.ctx), mySignatures(s.ctx), myLeaveBalance(s.ctx)]);
+  const [files, requests, signatures] = await Promise.all([myFiles(s.ctx), myAbsenceRequests(s.ctx), mySignatures(s.ctx)]);
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   const e = p.employee, c = p.current;
   const payslips = files.filter((f) => f.category === "bulletin");
@@ -61,21 +59,6 @@ export default async function MyProfile() {
               </li>
             ))}
           </ul>
-        </Card>
-      )}
-      {leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
-        <Card className="mb-6" data-my-leave>
-          <CardTitle hint={`Calcul automatique au ${day(todayParis())}, à titre indicatif : votre bulletin de paie fait foi`}>Mon solde de congés</CardTitle>
-          {leave.cp.eligible && (
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-              <div><dt className="text-xs text-muted">Solde N-1</dt><dd className={`text-lg font-semibold tabular-nums ${isNegative(leave.cp.balancePrev) ? "text-danger" : ""}`}>{fmtDays(leave.cp.balancePrev)}</dd></div>
-              <div><dt className="text-xs text-muted">Solde N (en cours d&apos;acquisition)</dt><dd className={`text-lg font-semibold tabular-nums ${isNegative(leave.cp.balanceCur) ? "text-danger" : ""}`}>{fmtDays(leave.cp.balanceCur)}</dd></div>
-              <div><dt className="text-xs text-muted">Solde total</dt><dd className={`text-lg font-semibold tabular-nums ${isNegative(leave.cp.total) ? "text-danger" : ""}`}>{fmtDays(leave.cp.total)}</dd></div>
-              <div><dt className="text-xs text-muted">Après les congés déjà posés</dt><dd className="text-lg font-semibold tabular-nums">{fmtDays(leave.cp.projected)}</dd></div>
-            </dl>
-          )}
-          {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && <p className="mt-3 text-sm">Repos compensateur : <strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>{fmtRestHours(leave.rc.balanceMin)}</strong></p>}
-          <p className="mt-2 text-xs text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()} ; acquisition du 1er juin au 31 mai.</p>
         </Card>
       )}
       <div className="grid gap-6 xl:grid-cols-2">

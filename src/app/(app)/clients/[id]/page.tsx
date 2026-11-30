@@ -10,9 +10,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "../../haccp/ui";
-import { adjustLoyaltyAction, anonymizeAction, consentAction, mergeCustomerAction, redeemRewardAction, updateCustomerAction } from "../actions";
-import { customerLoyalty } from "@/lib/services/loyalty";
-import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
+import { anonymizeAction, consentAction, mergeCustomerAction, updateCustomerAction } from "../actions";
 import { CustomerFields } from "../customer-fields";
 
 export const metadata: Metadata = { title: "Fiche client" };
@@ -28,12 +26,11 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   let g;
   try { g = await getCustomer(s.ctx, id, today); } catch (e) { if (e instanceof CustomerError) notFound(); throw e; }
   const c = g.customer, st = g.stats;
-  const canManage = hasPermission(s.ctx, "customers.manage") && !c.anonymizedAt;
+  const canManage = hasPermission(s.ctx.role, "customers.manage") && !c.anonymizedAt;
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
   // Export RGPD complet : seulement avec un accès à toute l'organisation (K-137).
-  const canPrivacyExport = hasPermission(s.ctx, "privacy.manage") && hasPermission(s.ctx, "customers.manage") && s.ctx.establishmentIds === null;
+  const canPrivacyExport = hasPermission(s.ctx.role, "privacy.manage") && hasPermission(s.ctx.role, "customers.manage") && s.ctx.establishmentIds === null;
   const [dups, known] = canManage ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx)]) : [[], []];
-  const loyalty = await customerLoyalty(s.ctx, c.id, today);
   const tiles: [string, string][] = [
     ["Visites", String(st.visits)], ["Couverts servis", String(st.covers)], ["Non venues", String(st.noShows)], ["Annulations", String(st.cancelled)],
     ["Première visite", st.firstVisit ? fmt(st.firstVisit) : "—"], ["Dernière visite", st.lastVisit ? fmt(st.lastVisit) : "—"],
@@ -47,9 +44,9 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           {c.anonymizedAt && <Badge tone="neutral">Anonymisée le {fmtDateTime(c.anonymizedAt)}</Badge>}
           {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
         </span>}
-        actions={(!c.anonymizedAt && (hasPermission(s.ctx, "reservations.manage") || hasPermission(s.ctx, "quotes.manage"))) || canPrivacyExport ? <div className="flex flex-wrap items-start gap-2">
-          {!c.anonymizedAt && hasPermission(s.ctx, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
-          {!c.anonymizedAt && hasPermission(s.ctx, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
+        actions={(!c.anonymizedAt && (hasPermission(s.ctx.role, "reservations.manage") || hasPermission(s.ctx.role, "quotes.manage"))) || canPrivacyExport ? <div className="flex flex-wrap items-start gap-2">
+          {!c.anonymizedAt && hasPermission(s.ctx.role, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
+          {!c.anonymizedAt && hasPermission(s.ctx.role, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
           {canPrivacyExport && (
             <details className="text-sm" data-privacy-export>
               <summary className={`${btn} cursor-pointer list-none`}>Export RGPD (ZIP)</summary>
@@ -99,35 +96,6 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         </div>
 
         <div className="space-y-4">
-          {loyalty.map((l) => (
-            <Card key={l.program.id} data-loyalty-card={l.establishment}>
-              <h2 className="mb-1 font-semibold">Fidélité{loyalty.length > 1 ? ` · ${l.establishment}` : ""}</h2>
-              <p className="mb-2 text-xs text-muted">{l.program.visitsPerReward} visites = {l.program.rewardLabel}{l.program.active ? "" : " · programme en pause"}</p>
-              <div className="mb-2 h-2 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((l.state.progress * 100) / l.program.visitsPerReward)}%` }} /></div>
-              <p className="mb-3 text-sm" data-loyalty-summary>{loyaltySummary(l.state, l.program.visitsPerReward)}</p>
-              {canManage && l.program.active && l.state.available > 0 && (
-                <ActionForm action={redeemRewardAction} hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }} submit={`Remettre : ${l.program.rewardLabel}`} buttonClass={`${btn} mb-3 w-full bg-accent text-white`}
-                  confirm={`Remettre « ${l.program.rewardLabel} » ? ${l.program.visitsPerReward} visites seront retirées du solde.`} />
-              )}
-              {canManage && l.program.active && (
-                <details className="mb-2 text-sm">
-                  <summary className="cursor-pointer text-accent">Ajuster le nombre de visites</summary>
-                  <ActionForm action={adjustLoyaltyAction} hidden={{ establishmentId: l.program.establishmentId, customerId: c.id }} submit="Enregistrer l'ajustement" buttonClass={`${btn} mt-2 w-full border border-border`} reset>
-                    <div><Label htmlFor={`la-v-${l.program.id}`} required>Visites (+ ou −)</Label><Input id={`la-v-${l.program.id}`} name="visits" type="number" inputMode="numeric" min={-MAX_ADJUSTMENT} max={MAX_ADJUSTMENT} step={1} required placeholder="Ex. 1 ou -1" /></div>
-                    <div><Label htmlFor={`la-r-${l.program.id}`} required>Motif</Label><Input id={`la-r-${l.program.id}`} name="reason" required minLength={3} maxLength={120} placeholder="Ex. Visite sans réservation" /></div>
-                  </ActionForm>
-                </details>
-              )}
-              {l.history.length > 0 && (
-                <ul className="divide-y divide-border text-xs">{l.history.map((h) => (
-                  <li key={h.id} className="flex justify-between gap-2 py-1.5">
-                    <span>{h.kind === "recompense" ? `Récompense remise : ${h.label}` : `Ajustement : ${h.label}`}<span className="block text-muted">{fmtDateTime(h.createdAt)}{h.by ? ` · ${h.by}` : ""}</span></span>
-                    <span className="num shrink-0 font-medium">{h.visits > 0 ? "+" : ""}{h.visits}</span>
-                  </li>
-                ))}</ul>
-              )}
-            </Card>
-          ))}
           <Card>
             <h2 className="mb-1 font-semibold">Consentements marketing</h2>
             <p className="mb-3 text-xs text-muted">Sans accord, le client ne reçoit que les messages liés à ses réservations (confirmation, modification, annulation).</p>

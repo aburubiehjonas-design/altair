@@ -15,7 +15,6 @@ export function GettingStarted({ steps, done, total }: { steps: StartStep[]; don
         {all ? "Tout est prêt : vos indicateurs se rempliront au fil de vos saisies et imports." : "Quelques réglages pour que vos tableaux de bord affichent vos vrais chiffres. Chaque étape se coche toute seule une fois faite."}
       </p>
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-border" aria-hidden><div className="h-full bg-accent" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></div>
-      <p className="mb-3 text-sm"><Link href="/configuration" className="font-medium text-accent hover:underline">Ouvrir la configuration guidée</Link> <span className="text-muted">: toutes les étapes, les informations manquantes et la prochaine chose à faire.</span></p>
       <ol className="grid gap-2 sm:grid-cols-2">
         {steps.map((s) => {
           const body = (

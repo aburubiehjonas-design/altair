@@ -30,7 +30,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
   const today = todayParis();
   const rawM = typeof sp.m === "string" ? sp.m : "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawM) ? rawM : today.slice(0, 7);
-  const canEdit = hasPermission(s.ctx, "budget.manage");
+  const canEdit = hasPermission(s.ctx.role, "budget.manage");
   const b = await budgetVsActual(s.ctx, scope.establishmentIds, month, today);
   const single = scope.selection !== "all" ? scope.establishments.find((e) => e.id === scope.selection) : scope.establishments.length === 1 ? scope.establishments[0] : undefined;
   const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;

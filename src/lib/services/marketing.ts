@@ -7,17 +7,13 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { MAX_MARKETING_PER_DAY, MAX_PER_CAMPAIGN, MAX_SMS_LENGTH, RESULT_DAYS, SEGMENTS, campaignText, inSegment, isSegment, personalize } from "@/lib/marketing/rules";
-import { Money, type Figure } from "@/lib/finance";
-import { eurFigure, missingFigure } from "@/lib/reports/closing";
-import { getOperatingResult } from "./reporting";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { MAX_MARKETING_PER_DAY, MAX_PER_CAMPAIGN, RESULT_DAYS, SEGMENTS, campaignText, inSegment, isSegment, personalize } from "@/lib/marketing/rules";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { hashToken } from "./auth";
 import { writeAudit } from "./audit";
 import { requireEstablishment, resolveEstablishmentScope } from "./scope";
 import { tagSegment } from "@/lib/customers/tags";
-import { loyaltyStatesFor } from "./loyalty";
 
 export class CampaignError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -28,12 +24,11 @@ export const campaignSchema = z.object({
   segment: z.string().trim().refine(isSegment, "Choisissez les destinataires"),
   subject: z.string().trim().min(3, "Objet obligatoire").max(150),
   body: z.string().trim().min(10, "Message trop court").max(5000, "Message trop long (5 000 caractères au plus)"),
-  smsText: z.string().trim().max(MAX_SMS_LENGTH, `Version SMS : ${MAX_SMS_LENGTH} caractères au plus`).optional().nullable().transform((v) => (v ? v : null)),
 });
 export type CampaignInput = z.input<typeof campaignSchema>;
 
 /** Clients d'accord de l'établissement, avec leur historique de visites (réservations honorées dans cet établissement). */
-async function audience(ctx: AccessContext, establishmentId: string, segment: string, today: string, dbx: DB, channel: "email" | "sms" = "email") {
+async function audience(ctx: AccessContext, establishmentId: string, segment: string, today: string, dbx: DB) {
   const c = schema.customers, r = schema.reservations;
   const st = dbx.select({
     customerId: r.customerId,
@@ -43,17 +38,13 @@ async function audience(ctx: AccessContext, establishmentId: string, segment: st
   }).from(r).where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), sql`${r.customerId} is not null`)).groupBy(r.customerId).as("st");
   // Une fiche sans aucune réservation (saisie à la main) n'est visible que d'une personne qui a accès à tous les établissements.
   const anywhere = sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id})`;
-  const reach = channel === "email" ? and(eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`) : and(eq(c.consentSms, true), sql`coalesce(${c.phone}, '') <> ''`);
-  const rows = await dbx.select({ id: c.id, email: c.email, phone: c.phone, firstName: c.firstName, vip: c.vip, tags: c.tags, birthday: c.birthday, visits: st.visits, firstVisit: st.firstVisit, lastVisit: st.lastVisit })
+  const rows = await dbx.select({ id: c.id, email: c.email, firstName: c.firstName, vip: c.vip, tags: c.tags, birthday: c.birthday, visits: st.visits, firstVisit: st.firstVisit, lastVisit: st.lastVisit })
     .from(c).leftJoin(st, eq(st.customerId, c.id))
-    .where(and(eq(c.organizationId, ctx.organizationId), reach, isNull(c.anonymizedAt),
+    .where(and(eq(c.organizationId, ctx.organizationId), eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`, isNull(c.anonymizedAt),
       ctx.establishmentIds === null ? sql`(${st.customerId} is not null or not ${anywhere})` : sql`${st.customerId} is not null`));
   const seen = new Set<string>();
-  // Fidélité : seulement si l'établissement a un programme actif ; un client sans visite part de zéro.
-  const loyalty = await loyaltyStatesFor(ctx.organizationId, establishmentId, today, dbx);
-  const loyaltyOf = (id: string) => (loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null);
-  return rows.map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), visits: x.visits ?? 0, loyalty: loyaltyOf(x.id) }))
-    .filter((x) => { const key = channel === "email" ? x.email : x.phone!; return inSegment(segment, x, today) && !seen.has(key) && seen.add(key); });
+  return rows.map((x) => ({ ...x, email: x.email!.toLowerCase(), visits: x.visits ?? 0 }))
+    .filter((x) => inSegment(segment, x, today) && !seen.has(x.email) && seen.add(x.email));
 }
 
 /** Nombre de destinataires par segment (pour choisir avant d'écrire). */
@@ -99,7 +90,7 @@ export async function updateCampaign(ctx: AccessContext, id: string, input: Camp
 export async function duplicateCampaign(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
-  return createCampaign(ctx, { establishmentId: c.establishmentId, title: `${c.title} (copie)`.slice(0, 120), segment: c.segment, subject: c.subject, body: c.body, smsText: c.smsText }, dbx);
+  return createCampaign(ctx, { establishmentId: c.establishmentId, title: `${c.title} (copie)`.slice(0, 120), segment: c.segment, subject: c.subject, body: c.body }, dbx);
 }
 
 export async function deleteCampaign(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -112,20 +103,19 @@ export async function deleteCampaign(ctx: AccessContext, id: string, dbx: DB = d
 
 /** Résultats : désabonnements et réservations des destinataires dans les 30 jours suivant l'envoi (corrélation, pas preuve). */
 async function results(ids: string[], dbx: DB) {
-  if (!ids.length) return new Map<string, { unsubscribed: number; bookings: number; covers: number; honored: number; honoredCovers: number }>();
+  if (!ids.length) return new Map<string, { unsubscribed: number; bookings: number; covers: number; honored: number }>();
   const cr = schema.campaignRecipients, r = schema.reservations, mc = schema.marketingCampaigns;
   const [unsub, bookings] = await Promise.all([
     dbx.select({ id: cr.campaignId, n: sql<number>`count(*) filter (where ${cr.unsubscribedAt} is not null)::int` }).from(cr).where(inArray(cr.campaignId, ids)).groupBy(cr.campaignId),
     dbx.select({ id: cr.campaignId, n: sql<number>`count(${r.id})::int`, covers: sql<number>`coalesce(sum(${r.covers}), 0)::int`,
-      honored: sql<number>`count(${r.id}) filter (where ${r.status} in ('arrivee','terminee'))::int`,
-      honoredCovers: sql<number>`coalesce(sum(${r.covers}) filter (where ${r.status} in ('arrivee','terminee')), 0)::int` })
+      honored: sql<number>`count(${r.id}) filter (where ${r.status} in ('arrivee','terminee'))::int` })
       .from(cr).innerJoin(mc, eq(mc.id, cr.campaignId))
       .innerJoin(r, and(eq(r.customerId, cr.customerId), eq(r.establishmentId, mc.establishmentId), sql`${r.createdAt} >= ${mc.sentAt}`, sql`${r.createdAt} < ${mc.sentAt} + make_interval(days => ${RESULT_DAYS})`))
       .where(inArray(cr.campaignId, ids)).groupBy(cr.campaignId),
   ]);
-  const m = new Map<string, { unsubscribed: number; bookings: number; covers: number; honored: number; honoredCovers: number }>();
-  for (const id of ids) m.set(id, { unsubscribed: unsub.find((u) => u.id === id)?.n ?? 0, bookings: 0, covers: 0, honored: 0, honoredCovers: 0 });
-  for (const b of bookings) Object.assign(m.get(b.id)!, { bookings: b.n, covers: b.covers, honored: b.honored, honoredCovers: b.honoredCovers });
+  const m = new Map<string, { unsubscribed: number; bookings: number; covers: number; honored: number }>();
+  for (const id of ids) m.set(id, { unsubscribed: unsub.find((u) => u.id === id)?.n ?? 0, bookings: 0, covers: 0, honored: 0 });
+  for (const b of bookings) Object.assign(m.get(b.id)!, { bookings: b.n, covers: b.covers, honored: b.honored });
   return m;
 }
 
@@ -145,9 +135,8 @@ export async function getCampaign(ctx: AccessContext, id: string, today: string,
   const c = await load(ctx, id, dbx);
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, c.establishmentId));
   const pending = c.status === "brouillon" ? (await audience(ctx, c.establishmentId, c.segment, today, dbx)).length : null;
-  const smsAudienceCount = c.smsText ? (await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms")).length : null;
   const res = c.status === "envoyee" ? (await results([c.id], dbx)).get(c.id)! : null;
-  return { ...c, establishment: est?.name ?? "", audienceCount: pending, smsAudienceCount, results: res, preview: campaignText(c.body, "Camille", { establishment: est?.name ?? "", unsubscribe: "(lien personnel de désabonnement)" }) };
+  return { ...c, establishment: est?.name ?? "", audienceCount: pending, results: res, preview: campaignText(c.body, "Camille", { establishment: est?.name ?? "", unsubscribe: "(lien personnel de désabonnement)" }) };
 }
 
 /** Envoie un exemplaire de test à l'adresse donnée (sans lien de désabonnement réel). */
@@ -218,35 +207,4 @@ export async function unsubscribe(token: string, now: Date = new Date(), dbx: DB
     if (!row.unsubscribedAt) await writeAudit(tx, { organizationId: row.organizationId, userId: null, action: "campaign.unsubscribe", entityType: "customer", entityId: row.customerId, after: { campaignId: row.campaignId } });
   });
   return true;
-}
-
-/**
- * Version SMS : ALTAIR n'envoie aucun SMS (aucun prestataire relié). Export des numéros des clients d'accord SMS du segment,
- * avec le message personnalisé, pour un outil d'envoi choisi par le restaurant. Export tracé (données personnelles).
- */
-export async function smsExport(ctx: AccessContext, id: string, today: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "marketing.manage");
-  const c = await load(ctx, id, dbx);
-  if (!c.smsText) throw new CampaignError("Cette campagne n'a pas de version SMS.");
-  const list = await audience(ctx, c.establishmentId, c.segment, today, dbx, "sms");
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "campaign.sms_export", entityType: "campaign", entityId: id, after: { recipients: list.length, segment: c.segment } });
-  return { title: c.title, rows: list.map((p) => ({ phone: p.phone!, firstName: p.firstName ?? "", message: personalize(c.smsText!, p.firstName) })) };
-}
-
-/**
- * Chiffre estimé généré par une campagne envoyée : couverts des réservations honorées des destinataires dans les 30 jours
- * × panier moyen TTC par couvert de l'établissement sur la même fenêtre. Corrélation, jamais un résultat comptable.
- * Réservé aux personnes qui voient la finance ; sinon null.
- */
-export async function campaignReturn(ctx: AccessContext, c: { establishmentId: string; sentAt: Date | null; results: { honoredCovers: number } | null }, today: string, dbx: DB = defaultDb): Promise<Figure | null> {
-  if (!hasPermission(ctx, "finance.view") || !c.sentAt || !c.results) return null;
-  const from = c.sentAt.toISOString().slice(0, 10);
-  const end = new Date(c.sentAt.getTime() + (RESULT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
-  const period = { from, to: end < today ? end : today < from ? from : today };
-  const res = await getOperatingResult(ctx, [c.establishmentId], period, dbx);
-  const o = { period, status: "estimated" as const, reliability: "low" as const, isDemo: res.averageTicketTtc.isDemo,
-    formula: `couverts des réservations honorées des destinataires dans les ${RESULT_DAYS} jours × panier moyen TTC par couvert de la période (corrélation, pas une preuve)`,
-    sources: ["Réservations des destinataires — ALTAIR Réservations", "Ventes importées (CSV) — module ALTAIR Ventes ; Cashpad reste la caisse officielle"], evidence: res.averageTicketTtc.evidence };
-  if (res.averageTicketTtc.value === null) return missingFigure("campaign.return", "Chiffre estimé généré", "EUR", "Panier moyen par couvert indisponible : ventes avec couverts à importer sur la période.", o);
-  return eurFigure("campaign.return", "Chiffre estimé généré", Money.of(res.averageTicketTtc.value).mul(String(c.results.honoredCovers)), o);
 }

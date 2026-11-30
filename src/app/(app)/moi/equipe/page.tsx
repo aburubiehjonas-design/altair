@@ -13,7 +13,7 @@ export default async function TeamDirectory({ searchParams }: { searchParams: Pr
   const { q = "" } = await searchParams;
   const people = await directory(s.ctx, q);
   const teams = [...new Set(people.map((p) => p.team))];
-  const canWrite = hasPermission(s.ctx, "messages.use");
+  const canWrite = hasPermission(s.ctx.role, "messages.use");
   return (
     <>
       <PageHeader eyebrow="Mon espace" title="L'équipe" description="Les collègues en poste dans votre établissement." />

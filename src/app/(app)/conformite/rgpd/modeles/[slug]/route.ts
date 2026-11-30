@@ -6,7 +6,7 @@ import { PrivacyError, privacyTemplate } from "@/lib/services/privacy";
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "privacy.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "privacy.view")) return new Response("Accès refusé", { status: 403 });
   const { slug } = await params;
   try {
     const t = await privacyTemplate(s.ctx, slug);

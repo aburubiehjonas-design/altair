@@ -156,7 +156,7 @@ export async function listSoldProducts(ctx: AccessContext, establishmentIds: str
   assertPermission(ctx, "recipes.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   if (!isoDate(period.from) || !isoDate(period.to)) throw new SalesRecipeError("Période invalide.");
-  const showAmounts = hasPermission(ctx, "sales.view");
+  const showAmounts = hasPermission(ctx.role, "sales.view");
   const r = await computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx);
   const mapByKey = new Map(r.mappings.map((m) => [m.matchKey, m]));
   const failed = new Map<string, ExplodeFailure>(r.theoretical.failed.map((f) => [f.key, f.reason]));

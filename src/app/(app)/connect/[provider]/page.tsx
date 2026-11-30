@@ -26,8 +26,8 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
   const d = await connectorDetail(s.ctx, provider);
   if (!d) notFound();
   const { def } = d;
-  const manage = hasPermission(s.ctx, "connect.manage");
-  const canSync = hasPermission(s.ctx, "bank.manage");
+  const manage = hasPermission(s.ctx.role, "connect.manage");
+  const canSync = hasPermission(s.ctx.role, "bank.manage");
   const erased = sp.deconnecte === "1" ? { records: num(sp.efface) ?? 0, history: num(sp.historique) ?? 0 } : null;
 
   return (

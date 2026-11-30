@@ -6,7 +6,7 @@
  */
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { PermissionDeniedError, assertPermission, hasPermission, memberSubject, type AccessContext, type Role } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { ReputationPolicyError, parsePolicyInput, resolvePolicy, findForbiddenWords, type EffectivePolicy, type PolicyRow } from "@/lib/reputation/rules";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -53,7 +53,7 @@ export async function getReputationPolicy(ctx: AccessContext, establishmentId: s
 /** Membres (rôle et établissements) d'une organisation, avec leur accès éventuel à un établissement donné. */
 export async function membersWithAccess(dbx: DB | Tx, organizationId: string, establishmentId: string | null) {
   const M = schema.memberships, ME = schema.membershipEstablishments;
-  const rows = await dbx.select({ id: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, role: M.role, pa: M.permissionsAdded, pr: M.permissionsRemoved, all: M.allEstablishments, membershipId: M.id })
+  const rows = await dbx.select({ id: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, role: M.role, all: M.allEstablishments, membershipId: M.id })
     .from(M).innerJoin(schema.users, eq(schema.users.id, M.userId)).where(and(eq(M.organizationId, organizationId), isNull(schema.users.disabledAt))).orderBy(schema.users.displayName);
   const restricted = rows.filter((r) => !r.all).map((r) => r.membershipId);
   const links = establishmentId && restricted.length
@@ -61,12 +61,12 @@ export async function membersWithAccess(dbx: DB | Tx, organizationId: string, es
     : [];
   const linked = new Set(links.map((l) => l.m));
   // establishmentId null : accès à tous les établissements exigé.
-  return rows.map((r) => ({ id: r.id, displayName: r.displayName, email: r.email, role: r.role as Role, subject: memberSubject({ role: r.role, permissionsAdded: r.pa, permissionsRemoved: r.pr }), access: r.all || (establishmentId !== null && linked.has(r.membershipId)) }));
+  return rows.map((r) => ({ id: r.id, displayName: r.displayName, email: r.email, role: r.role as Role, access: r.all || (establishmentId !== null && linked.has(r.membershipId)) }));
 }
 
 /** Responsables possibles pour un établissement (ou l'organisation) : `reviews.manage` et accès à l'établissement. */
 async function assignees(dbx: DB | Tx, organizationId: string, establishmentId: string | null) {
-  return (await membersWithAccess(dbx, organizationId, establishmentId)).filter((m) => m.access && hasPermission(m.subject, "reviews.manage"))
+  return (await membersWithAccess(dbx, organizationId, establishmentId)).filter((m) => m.access && hasPermission(m.role, "reviews.manage"))
     .map(({ id, displayName, role }) => ({ id, displayName, role }));
 }
 
@@ -90,7 +90,7 @@ export async function isValidAssignee(dbx: DB | Tx, organizationId: string, esta
  */
 export async function reviewRecipients(dbx: DB | Tx, organizationId: string, establishmentId: string, roles: readonly Role[]) {
   return (await membersWithAccess(dbx, organizationId, establishmentId))
-    .filter((m) => m.access && roles.includes(m.role) && hasPermission(m.subject, "reviews.view"))
+    .filter((m) => m.access && roles.includes(m.role) && hasPermission(m.role, "reviews.view"))
     .map(({ id, displayName, email, role }) => ({ id, displayName, email, role }));
 }
 

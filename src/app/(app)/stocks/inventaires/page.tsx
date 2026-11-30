@@ -20,8 +20,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   const scope = await loadScope(s.ctx, sp);
   const inventories = await listInventories(s.ctx, scope.establishmentIds);
   const validated = inventories.filter((i) => i.inv.status === "validated");
-  const canManage = hasPermission(s.ctx, "stock.manage");
-  const canSetMethod = hasPermission(s.ctx, "structure.manage");
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
+  const canSetMethod = hasPermission(s.ctx.role, "structure.manage");
   const method = await getValuationMethod(s.ctx);
   const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
   const b = typeof sp.fin === "string" ? sp.fin : validated[0]?.inv.id;

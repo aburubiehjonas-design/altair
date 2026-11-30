@@ -17,7 +17,7 @@ const small = "inline-flex h-8 items-center rounded-lg border border-border px-3
 export default async function SalesSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("sales.view");
   const scope = await loadScope(s.ctx, await searchParams);
-  const canEdit = hasPermission(s.ctx, "sales.import");
+  const canEdit = hasPermission(s.ctx.role, "sales.import");
   const orgWide = s.ctx.establishmentIds === null;
   const [{ families, rules }, periods, unmapped] = await Promise.all([
     listFamilies(s.ctx),

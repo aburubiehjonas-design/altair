@@ -21,7 +21,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const cat = typeof sp.c === "string" && DOC_CATEGORIES.some((c) => c.code === sp.c) ? sp.c : null;
   const archived = sp.archives === "1";
   const today = todayParis();
-  const manage = hasPermission(s.ctx, "documents.manage");
+  const manage = hasPermission(s.ctx.role, "documents.manage");
   const list = await listDocuments(s.ctx, { selection: scope.selection, category: cat, archived }, today);
   const annual = Money.sum(list.rows.filter((r) => r.annualCost).map((r) => Money.of(r.annualCost!)));
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;

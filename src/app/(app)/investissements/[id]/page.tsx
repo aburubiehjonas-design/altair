@@ -27,7 +27,7 @@ export default async function ScenarioPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const g = await getScenario(s.ctx, id).catch((e) => { if (e instanceof ScenarioError) notFound(); throw e; });
   const r = g.scenario, sim = g.sim;
-  const manage = hasPermission(s.ctx, "investments.manage");
+  const manage = hasPermission(s.ctx.role, "investments.manage");
   const hid = { id: r.id };
   const row = (label: string, value: string, strong = false) => <div className="flex justify-between gap-3"><dt className="text-muted">{label}</dt><dd className={`num ${strong ? "font-semibold" : ""}`}>{value}</dd></div>;
   return (

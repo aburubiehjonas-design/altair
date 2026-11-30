@@ -19,8 +19,8 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   const sp = await searchParams;
   let issue;
   try { issue = await getIssue(s.ctx, id); } catch (e) { if (e instanceof MaintenanceError) notFound(); throw e; }
-  const canManage = hasPermission(s.ctx, "maintenance.manage");
-  const interventions = canManage || hasPermission(s.ctx, "maintenance.view") ? await listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }) : [];
+  const canManage = hasPermission(s.ctx.role, "maintenance.manage");
+  const interventions = canManage || hasPermission(s.ctx.role, "maintenance.view") ? await listInterventions(s.ctx, issue.establishmentId, { issueId: issue.id }) : [];
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title={issue.title} description={`${issue.equipmentName} · signalée le ${fmtDateTime(issue.reportedAt)} par ${issue.by}`} />

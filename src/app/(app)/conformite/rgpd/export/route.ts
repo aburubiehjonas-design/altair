@@ -9,7 +9,7 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "privacy.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "privacy.manage")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const ip = requestIp(req);
   const opts = { requestId: sp.get("demande") || null, ip };

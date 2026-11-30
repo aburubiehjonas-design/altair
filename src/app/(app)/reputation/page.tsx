@@ -22,7 +22,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const today = todayParis();
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
-  const manage = hasPermission(s.ctx, "reviews.manage");
+  const manage = hasPermission(s.ctx.role, "reviews.manage");
   const theme = typeof sp.t === "string" && isTheme(sp.t) ? sp.t : undefined;
   const { rows, stats, themes } = await listReviews(s.ctx, { selection: scope.selection, filter, theme }, today);
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];

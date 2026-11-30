@@ -14,7 +14,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const { archives } = await searchParams;
   const showArchived = archives === "1";
   const suppliers = await listSuppliers(s.ctx, { includeArchived: showArchived });
-  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Fournisseurs" description="Base fournisseurs de l'organisation : coordonnées, délais de paiement, historique des factures." />

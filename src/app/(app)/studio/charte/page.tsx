@@ -20,7 +20,7 @@ export default async function BrandPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow={`Studio · ${est.name}`} title="Charte graphique"
         description="Couleurs, police, logo et coordonnées utilisés sur tous les visuels de cet établissement. Choisissez une palette de départ puis ajustez-la ; l'aperçu montre le rendu." />
       <BrandForm establishmentId={est.id} brand={brand} establishmentName={brand.establishmentName} logoUrl={brand.hasLogo ? `/studio/logo/${est.id}` : null}
-        canManage={hasPermission(s.ctx, "marketing.manage")} />
+        canManage={hasPermission(s.ctx.role, "marketing.manage")} />
     </>
   );
 }

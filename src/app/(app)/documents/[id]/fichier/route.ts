@@ -10,7 +10,7 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "documents.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "documents.view")) return new Response("Accès refusé", { status: 403 });
   const { id } = await params;
   try {
     const url = new URL(req.url);

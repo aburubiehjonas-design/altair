@@ -9,7 +9,7 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "dashboard.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "dashboard.view")) return new Response("Accès refusé", { status: 403 });
   const q = await reportQuery(s.ctx, spOf(req.url));
   try {
     const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today);

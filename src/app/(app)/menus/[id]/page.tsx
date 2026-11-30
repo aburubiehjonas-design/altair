@@ -25,7 +25,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   const data = await getRecipe(s.ctx, id);
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
-  const canManage = hasPermission(s.ctx, "recipes.manage");
+  const canManage = hasPermission(s.ctx.role, "recipes.manage");
   const [opts, versions] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id)]);
   const margin = r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
   const suggestion = cost.costPerPortion ? suggestedPrice(cost.costPerPortion, margin, r.vatRate) : null;

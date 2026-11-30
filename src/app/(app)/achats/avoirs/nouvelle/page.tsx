@@ -48,7 +48,7 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
           <EmptyState title="Aucun fournisseur" action={<Link href="/fournisseurs" className={buttonClass("primary", "sm")}>Créer un fournisseur</Link>} />
         ) : (
           <CreditRequestForm establishments={scope.establishments} suppliers={supplierOptions.map((x) => ({ id: x.id, name: x.name }))} items={items} reasons={CREDIT_REASONS}
-            defaults={{ establishmentId, supplierId, requestDate: todayParis(), purchaseOrderId, invoiceId }} initialLines={initial} receivedLines={received} reference={reference} canAdjustStock={hasPermission(s.ctx, "stock.manage")} />
+            defaults={{ establishmentId, supplierId, requestDate: todayParis(), purchaseOrderId, invoiceId }} initialLines={initial} receivedLines={received} reference={reference} canAdjustStock={hasPermission(s.ctx.role, "stock.manage")} />
         )}
       </Card>
     </>

@@ -32,7 +32,7 @@ export async function groupAction(_p: GroupState, f: FormData): Promise<GroupSta
   const s = (k: string) => String(f.get(k) ?? "");
   try {
     const r = await publicGroupRequest(s("token"), { eventKind: s("eventKind") as "groupe", eventDate: s("eventDate"), guests: s("guests"), contactName: s("contactName"), company: s("company"),
-      phone: s("phone"), email: s("email"), message: s("message"), menuId: s("menuId"), website: s("website") }, await requestMeta());
+      phone: s("phone"), email: s("email"), message: s("message"), website: s("website") }, await requestMeta());
     deliverAfterResponse(r.organizationId);
     return { status: "done", message: null };
   } catch (e) {

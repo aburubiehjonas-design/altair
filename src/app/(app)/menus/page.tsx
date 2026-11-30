@@ -16,7 +16,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const archived = sp.archives === "1";
   const recipes = (await listRecipes(s.ctx, { includeArchived: archived })).filter((r) => archived ? r.recipe.archivedAt : true);
-  const canManage = hasPermission(s.ctx, "recipes.manage");
+  const canManage = hasPermission(s.ctx.role, "recipes.manage");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Menus" title="Fiches techniques"

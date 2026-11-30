@@ -33,7 +33,7 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
 
 export default async function PurchaseSettingsPage() {
   const s = await requirePage("purchases.view");
-  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
   const org = await getPurchaseControl(s.ctx, null);
   const ests = await listEstablishments(s.ctx);
   const perEst = await Promise.all(ests.map(async (r) => ({ e: r.e, c: await getPurchaseControl(s.ctx, r.e.id) })));

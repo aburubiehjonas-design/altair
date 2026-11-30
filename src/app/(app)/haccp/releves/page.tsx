@@ -23,7 +23,7 @@ export default async function RoundPage({ searchParams }: { searchParams: Promis
         actions={<EstablishmentPicker action="/haccp/releves" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : !rows.length ? (
         <EmptyState title="Aucun équipement à relever"
-          action={hasPermission(s.ctx, "haccp.manage") ? <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>
+          action={hasPermission(s.ctx.role, "haccp.manage") ? <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>
           Demandez à votre responsable d&apos;ajouter les frigos et congélateurs dans ALTAIR.
         </EmptyState>
       ) : (

@@ -10,7 +10,7 @@ export default async function ReservationsLayout({ children }: { children: React
       <SubNav label="Sections réservations" items={[
         { href: "/reservations", label: "Agenda", exact: true },
         { href: "/reservations/service", label: "Service en direct" },
-        ...(hasPermission(s.ctx, "reservations.manage") ? [{ href: "/reservations/nouvelle", label: "Nouvelle réservation" }] : []),
+        ...(hasPermission(s.ctx.role, "reservations.manage") ? [{ href: "/reservations/nouvelle", label: "Nouvelle réservation" }] : []),
         { href: "/reservations/horaires", label: "Horaires et capacité" },
       ]} />
       {children}

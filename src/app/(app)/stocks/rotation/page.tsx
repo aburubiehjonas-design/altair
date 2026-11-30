@@ -26,7 +26,7 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
   const est = scope.establishmentIds[0];
   const header = <PageHeader eyebrow="ALTAIR Stocks" title="Rotation du stock" description="Jours de couverture de chaque produit au rythme de la consommation théorique (ventes × fiches) des derniers jours. Un seuil de surstock déclenche une alerte ; sans seuil, aucune alerte." />;
   if (!est) return <>{header}<EmptyState title="Aucun établissement accessible" /></>;
-  const canManage = hasPermission(s.ctx, "stock.manage");
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
   const r = await stockRotation(s.ctx, est, todayParis());
   const surstock = r.rows.filter((x) => x.state === "surstock").length, dormant = r.rows.filter((x) => x.state === "dormant").length;
   return (

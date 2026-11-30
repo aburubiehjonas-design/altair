@@ -24,7 +24,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ id: 
   if (!data) notFound();
   const { inv, lines } = data;
   const draft = inv.status === "draft";
-  const canManage = hasPermission(s.ctx, "stock.manage");
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
   let rows: CountRow[] = [];
   let late: Awaited<ReturnType<typeof lateOrders>> = [];
   if (draft && canManage) {

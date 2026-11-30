@@ -9,13 +9,11 @@ import { eventKindLabel, quoteStatusLabel } from "@/lib/quotes/rules";
 import { ACTIVITY_KINDS, LEAD_STAGES, LOST_REASONS, activityLabel, lostReasonLabel, sourceLabel, stageLabel } from "@/lib/commercial/rules";
 import { LeadError, getLead } from "@/lib/services/commercial";
 import { listEstablishments } from "@/lib/services/structure";
-import { menusForLead } from "@/lib/services/set-menus";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { STATUS_TONE, frDay } from "../../devis/ui";
 import { activityAction, attachQuoteAction, stageAction, updateLeadAction } from "../actions";
-import { chooseLeadMenuAction } from "../menus/actions";
 import { LeadFields, STAGE_TONE, area } from "../ui";
 
 export const metadata: Metadata = { title: "Demande commerciale" };
@@ -29,17 +27,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const today = todayParis();
   const g = await getLead(s.ctx, id, today).catch((e) => { if (e instanceof LeadError) notFound(); throw e; });
   const l = g.lead;
-  const manage = hasPermission(s.ctx, "quotes.manage");
+  const manage = hasPermission(s.ctx.role, "quotes.manage");
   const closed = l.stage === "gagne" || l.stage === "perdu";
   const ests = manage ? (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name })) : [];
   const hid = { id: l.id };
-  const menus = await menusForLead(s.ctx, l.id, today);
-  const quoteHref = `/devis/nouveau?lead=${l.id}&e=${l.establishmentId}${menus.chosen ? `&menu=${menus.chosen.id}` : ""}`;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title={l.title}
         description={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
-        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
+        actions={manage && !closed ? <Link href={`/devis/nouveau?lead=${l.id}&e=${l.establishmentId}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
         <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · clôturée le ${stamp(l.closedAt)}` : ""}</span>
@@ -95,36 +91,6 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <div className="min-w-0 space-y-6">
-          {(menus.chosen || menus.proposals.length > 0 || manage) && (
-            <Card data-lead-menus>
-              <CardTitle hint="Choisis selon la date, le nombre de personnes et le budget de la demande.">Menus proposés</CardTitle>
-              {menus.chosen && (
-                <div className="mb-3 rounded-xl border border-accent/40 bg-accent-soft p-3 text-sm" data-lead-chosen-menu>
-                  <p className="font-medium">Menu retenu : {menus.chosen.name}</p>
-                  <p className="num text-xs text-muted">{eur(menus.chosen.perPerson)} TTC / pers.{menus.chosen.total ? ` · ${eur(menus.chosen.total)} pour ${l.guests} pers.` : ""}</p>
-                  {manage && !closed && <div className="mt-2 flex flex-wrap gap-2">
-                    <Link href={`/devis/nouveau?lead=${l.id}&e=${l.establishmentId}&menu=${menus.chosen.id}`} className={small}>Devis avec ce menu</Link>
-                    <ActionForm action={chooseLeadMenuAction} hidden={{ leadId: l.id, menuId: "" }} submit="Retirer" buttonClass={small} className="space-y-0" />
-                  </div>}
-                </div>
-              )}
-              {menus.proposals.length === 0 ? (
-                <p className="text-sm text-muted">{menus.chosen ? "Aucun autre menu ne correspond." : "Aucun menu prédéfini ne correspond à cette demande."} {manage && <Link href="/commercial/menus/nouveau" className="text-accent hover:underline">Créer un menu</Link>}</p>
-              ) : (
-                <ul className="divide-y divide-border">{menus.proposals.map((m) => (
-                  <li key={m.id} className="py-2 text-sm">
-                    <div className="flex items-baseline justify-between gap-2"><span className="font-medium">{m.name}</span><span className="num">{eur(m.perPerson)} <span className="text-xs text-muted">/ pers.</span></span></div>
-                    <p className="text-xs text-muted">{[m.total ? `${eur(m.total)} pour ${l.guests} pers.` : null, ...m.reasons].filter(Boolean).join(" · ")}</p>
-                    {manage && !closed && <div className="mt-1 flex flex-wrap gap-2">
-                      <Link href={`/devis/nouveau?lead=${l.id}&e=${l.establishmentId}&menu=${m.id}`} className={small}>Devis avec ce menu</Link>
-                      <ActionForm action={chooseLeadMenuAction} hidden={{ leadId: l.id, menuId: m.id }} submit="Retenir" buttonClass={small} className="space-y-0" />
-                    </div>}
-                  </li>
-                ))}</ul>
-              )}
-            </Card>
-          )}
-
           <Card>
             <CardTitle>Contact</CardTitle>
             <dl className="space-y-1 text-sm">

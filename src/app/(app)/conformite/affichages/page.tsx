@@ -16,7 +16,7 @@ const area = "w-full rounded-lg border border-border bg-surface px-3 py-2 text-s
 export default async function AffichagesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("compliance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
-  const manage = hasPermission(s.ctx, "compliance.manage");
+  const manage = hasPermission(s.ctx.role, "compliance.manage");
   const est = scope.establishments.find((e) => e.id === scope.selection);
   const l = est ? await listPostings(s.ctx, est.id) : null;
   const pdf = (q: string) => `/conformite/affichages/pdf?e=${est?.id}&${q}`;

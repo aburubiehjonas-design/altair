@@ -19,13 +19,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const s = await requirePage("structure.view");
   const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
-  const canManage = hasPermission(s.ctx, "structure.manage");
+  const canManage = hasPermission(s.ctx.role, "structure.manage");
   // Suppression : propriétaire seulement, et jamais le dernier établissement.
   const canDelete = s.ctx.role === "owner" && s.ctx.establishmentIds === null && ests.length > 1;
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
-  const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;
+  const members = hasPermission(s.ctx.role, "members.manage") ? await listMembers(s.ctx) : null;
   const mfa = members ? await getMfaPolicy(s.ctx) : null;
-  const audit = hasPermission(s.ctx, "audit.view")
+  const audit = hasPermission(s.ctx.role, "audit.view")
     ? await db.select({ a: schema.auditLog, who: schema.users.displayName }).from(schema.auditLog).leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId))
         .where(eq(schema.auditLog.organizationId, s.ctx.organizationId)).orderBy(desc(schema.auditLog.createdAt)).limit(30)
     : null;

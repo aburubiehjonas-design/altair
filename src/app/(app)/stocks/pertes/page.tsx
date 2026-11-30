@@ -20,7 +20,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
-  const canManage = hasPermission(s.ctx, "stock.manage");
+  const canManage = hasPermission(s.ctx.role, "stock.manage");
   const [losses, items] = await Promise.all([listLosses(s.ctx, scope.establishmentIds, scope.period), canManage ? listItems(s.ctx) : []]);
   return (
     <>

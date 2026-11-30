@@ -19,7 +19,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   let r;
   try { r = await getRoom(s.ctx, id); } catch (e) { if (e instanceof FloorError) notFound(); throw e; }
-  const canManage = hasPermission(s.ctx, "floor.manage");
+  const canManage = hasPermission(s.ctx.role, "floor.manage");
   const siblings = (await listRooms(s.ctx, r.room.establishmentId)).map((x) => x.room);
   const items = toCanvas(r.items);
   const otherLabels = canManage ? (await establishmentTables(s.ctx, r.room.establishmentId)).filter((t) => t.roomId !== r.room.id).map((t) => ({ label: t.label ?? "", room: t.room })) : [];

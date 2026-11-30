@@ -14,8 +14,8 @@ export default async function ConformiteLayout({ children }: { children: ReactNo
         { href: "/conformite/affichages", label: "Affichages" },
         { href: "/conformite/profil", label: "Profil réglementaire" },
         // Données RH de conformité : team.sensitive seulement (ADR-095).
-        ...(hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "team.sensitive") ? [{ href: "/conformite/rh", label: "Suivi RH" }] : []),
-        ...(hasPermission(s.ctx, "privacy.view") ? [{ href: "/conformite/rgpd", label: "Données personnelles (RGPD)" }] : []),
+        ...(hasPermission(s.ctx.role, "team.view") && hasPermission(s.ctx.role, "team.sensitive") ? [{ href: "/conformite/rh", label: "Suivi RH" }] : []),
+        ...(hasPermission(s.ctx.role, "privacy.view") ? [{ href: "/conformite/rgpd", label: "Données personnelles (RGPD)" }] : []),
       ]} />
       {children}
     </>

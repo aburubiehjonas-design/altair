@@ -23,7 +23,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   let g;
   try { g = await getReservation(s.ctx, id); } catch (e) { if (e instanceof ReservationError) notFound(); throw e; }
   const r = g.reservation;
-  const canManage = hasPermission(s.ctx, "reservations.manage");
+  const canManage = hasPermission(s.ctx.role, "reservations.manage");
   const btn = "inline-flex h-11 items-center rounded-xl border px-4 text-sm font-medium lg:h-9";
   const moves: [string, string, string][] = ([
     ["confirmee", "Confirmer", "border-accent text-accent"], ["arrivee", "Arrivée", "border-success/60 text-success"], ["terminee", "Partie", "border-border"],
@@ -49,7 +49,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
       <PageHeader eyebrow="ALTAIR Réservations" title={r.name}
         description={<span className="flex flex-wrap items-center gap-2"><Badge tone={statusTone(r.status) as Tone}>{statusLabel(r.status)}</Badge>{g.visits > 0 && <span>{g.visits} visite(s)</span>}{g.noShows > 0 && <span className="text-danger">{g.noShows} non-venue(s)</span>}</span>}
         actions={<div className="flex flex-wrap gap-2">
-          {r.customerId && hasPermission(s.ctx, "customers.view") && <Link href={`/clients/${r.customerId}`} className={`${btn} border-border`}>Fiche client</Link>}
+          {r.customerId && hasPermission(s.ctx.role, "customers.view") && <Link href={`/clients/${r.customerId}`} className={`${btn} border-border`}>Fiche client</Link>}
           <Link href={`/reservations?e=${r.establishmentId}&d=${r.day}`} className={`${btn} border-border`}>Voir le jour</Link>
         </div>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">

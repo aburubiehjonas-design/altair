@@ -29,8 +29,6 @@ export interface Recommendation {
   sources: string[];
   href: string;
   establishment: string | null;
-  /** Action préparable depuis cette recommandation (niveau 2), validée par une personne. */
-  proposal?: { kind: "price_change"; matchKey: string };
 }
 
 export const RECO_DOMAIN_LABEL: Record<RecoDomain, string> = { achats: "Achats", carte: "Carte et prix", ventes: "Ventes", budget: "Objectifs du mois" };

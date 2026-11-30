@@ -24,7 +24,7 @@ const HR_SENSITIVE_REFUSED = "Votre rôle ne permet pas de saisir le titre de s�
 const HR_SENSITIVE_FIELDS = ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate", "medicalVisitNextDue"] as const;
 type HrSensitive = Record<(typeof HR_SENSITIVE_FIELDS)[number], string | null>;
 const hideHrSensitive = <T extends HrSensitive>(ctx: AccessContext, e: T): T =>
-  hasPermission(ctx, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])) };
+  hasPermission(ctx.role, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])) };
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(Object.entries(fields).filter(([k]) => !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k))) as Omit<T, (typeof HR_SENSITIVE_FIELDS)[number]>;
 
@@ -123,9 +123,9 @@ export async function createEmployee(ctx: AccessContext, input: EmployeeInput & 
   const data = employeeSchema.parse(input);
   const contract = input.contract ? contractSchema.parse(input.contract) : null;
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  if ((data.socialSecurity || data.iban) && !hasPermission(ctx, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
-  if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
-  if (!hasPermission(ctx, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
+  if ((data.socialSecurity || data.iban) && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
+  if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx.role, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
+  if (!hasPermission(ctx.role, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
   const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...fields } = data;
   return dbx.transaction(async (tx) => {
@@ -148,7 +148,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   if (!before) throw new TeamError("Salarié introuvable.");
   const data = employeeSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  const sensitive = hasPermission(ctx, "team.sensitive");
+  const sensitive = hasPermission(ctx.role, "team.sensitive");
   if (!sensitive && (data.socialSecurity !== undefined || data.iban !== undefined)) throw new TeamError("Votre rôle ne permet pas de modifier le NIR ou l'IBAN.");
   if (!sensitive && data.medicalVisitNextDue !== undefined) throw new TeamError(NEXT_DUE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
@@ -280,52 +280,6 @@ export async function setEmployeeArchived(ctx: AccessContext, id: string, archiv
   });
 }
 
-/** Masque un salarié du planning (absent longtemps, direction qui n'est pas planifiée…) ou le réaffiche ; il reste dans les effectifs. */
-export async function setEmployeePlanningHidden(ctx: AccessContext, id: string, hidden: boolean, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
-  await dbx.transaction(async (tx) => {
-    await tx.update(schema.employees).set({ planningHidden: hidden, updatedAt: new Date() }).where(eq(schema.employees.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: hidden ? "employee.planning_hide" : "employee.planning_show", entityType: "employee", entityId: id });
-  });
-}
-
-/**
- * Ce qui empêche de supprimer une fiche : tout ce que la loi impose de conserver (contrat = ligne du registre du personnel,
- * pointages, documents, signatures, demandes RGPD) ou un compte ALTAIR encore relié. Vide = fiche créée par erreur, supprimable.
- */
-export async function employeeDeletionBlockers(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.view");
-  const e = await loadEmployee(ctx, id, dbx);
-  if (!e) throw new TeamError("Salarié introuvable.");
-  const count = async (t: typeof schema.employeeContracts | typeof schema.clockEvents | typeof schema.employeeFiles | typeof schema.signatureRequests | typeof schema.privacyRequests) =>
-    (await dbx.select({ n: sql<number>`count(*)::int` }).from(t).where(eq(t.employeeId, id)))[0]!.n;
-  const [contracts, clocks, files, signatures, privacy] = await Promise.all([
-    count(schema.employeeContracts), count(schema.clockEvents), count(schema.employeeFiles), count(schema.signatureRequests), count(schema.privacyRequests),
-  ]);
-  const out: string[] = [];
-  if (contracts) out.push(`${contracts} contrat(s) (registre du personnel)`);
-  if (clocks) out.push(`${clocks} pointage(s)`);
-  if (files) out.push(`${files} document(s)`);
-  if (signatures) out.push(`${signatures} signature(s) électronique(s)`);
-  if (privacy) out.push(`${privacy} demande(s) RGPD`);
-  if (e.userId) out.push("un accès ALTAIR relié (retirez-le d'abord)");
-  return out;
-}
-
-/** Supprime définitivement une fiche créée par erreur (shifts et absences planifiés partent avec elle). Sinon : sortie des effectifs. */
-export async function deleteEmployee(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  const blockers = await employeeDeletionBlockers(ctx, id, dbx);
-  if (blockers.length) throw new TeamError(`Suppression impossible : ${blockers.join(", ")}. Sortez plutôt le salarié des effectifs : sa fiche est conservée comme la loi l'exige.`);
-  const e = (await loadEmployee(ctx, id, dbx))!;
-  await dbx.transaction(async (tx) => {
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "employee.delete", entityType: "employee", entityId: id, before: { registryNumber: e.registryNumber, team: e.team, establishmentId: e.establishmentId } });
-    await tx.delete(schema.employees).where(and(eq(schema.employees.id, id), eq(schema.employees.organizationId, ctx.organizationId)));
-  });
-}
-
 export type EmployeeListFilter = { status?: "actifs" | "sortis" | "tous"; team?: string; kind?: string; q?: string };
 
 /** Liste des salariés des établissements donnés, avec leur contrat en cours (ou le dernier). */
@@ -360,7 +314,7 @@ export async function getEmployee(ctx: AccessContext, id: string, opts: { reveal
   if (!e) return null;
   const contracts = await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id)).orderBy(desc(schema.employeeContracts.startDate));
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, e.establishmentId));
-  const canSee = hasPermission(ctx, "team.sensitive");
+  const canSee = hasPermission(ctx.role, "team.sensitive");
   const read = (v: string | null) => {
     if (!v) return null;
     try { const plain = open(v); return opts.reveal && canSee ? plain : mask(plain); } catch { return "Illisible (clé de chiffrement)"; }

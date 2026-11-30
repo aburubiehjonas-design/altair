@@ -36,12 +36,12 @@ function inspectorOrThrow(code: string): Inspector {
 
 /** Documents en cours (non archivés) des catégories de l'organisme, aux niveaux lisibles par le rôle, sans contenu. */
 async function inspectorDocuments(ctx: AccessContext, establishmentId: string, inspector: Inspector, today: string, dbx: DB) {
-  if (!inspector.docCategories.length || !hasPermission(ctx, "documents.view")) return [];
+  if (!inspector.docCategories.length || !hasPermission(ctx.role, "documents.view")) return [];
   const B = schema.businessDocuments;
   const rows = await dbx.select({ id: B.id, title: B.title, category: B.category, expiresOn: B.expiresOn, reminderDays: B.reminderDays, fileName: B.fileName, size: B.size,
     sha256: B.sha256, sensitivity: B.sensitivity, issuedOn: B.issuedOn })
     .from(B).where(and(eq(B.organizationId, ctx.organizationId), eq(B.establishmentId, establishmentId), isNull(B.archivedAt),
-      inArray(B.category, inspector.docCategories), inArray(B.sensitivity, readableLevels(ctx))))
+      inArray(B.category, inspector.docCategories), inArray(B.sensitivity, readableLevels(ctx.role))))
     .orderBy(asc(B.category), asc(B.title));
   return rows.map((d) => ({ ...d, due: dueState(d.expiresOn, d.reminderDays, today), hasFile: !!d.fileName && d.size !== null }));
 }
@@ -67,9 +67,9 @@ export async function sosFile(ctx: AccessContext, establishmentId: string, code:
     /** Manquant = obligation validée et activée sans justificatif valable (rouge). Rien n'est « manquant » dans le référentiel à valider. */
     missing: activated.filter((r) => READINESS_COLOR[r.state] === "rouge"),
     documents,
-    haccp: inspector.haccp && hasPermission(ctx, "haccp.view"),
-    register: inspector.register && hasPermission(ctx, "team.view"),
-    canDownload: hasPermission(ctx, "documents.view"),
+    haccp: inspector.haccp && hasPermission(ctx.role, "haccp.view"),
+    register: inspector.register && hasPermission(ctx.role, "team.view"),
+    canDownload: hasPermission(ctx.role, "documents.view"),
   };
 }
 
@@ -151,7 +151,7 @@ export async function sosDossier(ctx: AccessContext, establishmentId: string, co
   if (f.register) {
     const rows = await personnelRegister(ctx, [f.establishment.id], dbx);
     const name = safeZipName(["Personnel", `registre-du-personnel-${opts.today}.csv`], used);
-    generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, opts.external || !hasPermission(ctx, "team.sensitive"))), compress: true });
+    generated.push({ name, bytes: new TextEncoder().encode(registerCsv(rows, opts.external || !hasPermission(ctx.role, "team.sensitive"))), compress: true });
     included.push({ path: name, label: `Registre unique du personnel (${rows.length} ligne${rows.length > 1 ? "s" : ""})` });
   }
   for (const p of planned) included.push({ path: p.path, label: `${docCategoryLabel(p.d.category)} · ${dueLabel(p.d.due.state, p.d.due.days)}` });

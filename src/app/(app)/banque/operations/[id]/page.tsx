@@ -28,7 +28,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
   if (!row) notFound();
   await requireEstablishment(s.ctx, row.t.establishmentId);
   const t = row.t;
-  const manage = hasPermission(s.ctx, "bank.manage");
+  const manage = hasPermission(s.ctx.role, "bank.manage");
   const neg = Money.of(t.amount).isNegative();
   const sugg = manage && !t.purchaseInvoiceId ? await matchSuggestions(s.ctx, id).catch((e) => { if (e instanceof BankError) return []; throw e; }) : [];
   const keyword = t.label.replace(/[0-9/.:-]+/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 3).join(" ");

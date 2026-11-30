@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { AiActionError, canDecideKind, getAiAction, type NegotiationPayload, type PriceChangePayload } from "@/lib/services/ai-actions";
+import { hasPermission } from "@/lib/auth/permissions";
+import { AiActionError, getAiAction, type NegotiationPayload } from "@/lib/services/ai-actions";
 import { activeMailConfig } from "@/lib/services/mail";
 import { AI_ACTION_STATUS_LABEL, type AiActionStatus } from "@/lib/intelligence/actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { applyPriceChangeAction, discardAiActionAction, markActionDoneAction, validateNegotiationAction } from "../../actions";
+import { discardAiActionAction, markActionDoneAction, validateNegotiationAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Action à valider" };
 
@@ -19,9 +20,8 @@ export default async function AiActionPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const row = await getAiAction(s.ctx, id).catch((e) => { if (e instanceof AiActionError) return null; throw e; });
   if (!row) notFound();
-  const canDecide = canDecideKind(s.ctx, row.kind) && row.status === "pending";
-  if (row.kind === "price_change") return <PriceChange row={row} canDecide={canDecide} />;
   const p = row.payload as unknown as NegotiationPayload;
+  const canDecide = hasPermission(s.ctx.role, "purchases.manage") && row.status === "pending";
   const mail = await activeMailConfig(s.ctx.organizationId);
   return (
     <>
@@ -70,54 +70,6 @@ export default async function AiActionPage({ params }: { params: Promise<{ id: s
             </Card>
           )}
         </div>
-      </div>
-    </>
-  );
-}
-
-const eur = (v: string | null | undefined) => (v ? `${v.replace(".", ",")} €` : "Donnée manquante");
-const fr = (iso: string) => iso.split("-").reverse().join("/");
-
-function PriceChange({ row, canDecide }: { row: Awaited<ReturnType<typeof getAiAction>>; canDecide: boolean }) {
-  const p = row.payload as unknown as PriceChangePayload & { appliedPriceTtc?: string };
-  const lines: [string, string][] = [
-    ["Vendus sur la période", `${p.quantity} (du ${fr(p.periodFrom)} au ${fr(p.periodTo)})`],
-    ["Prix moyen encaissé", `${eur(p.averagePriceHt)} HT`], ["Coût matière", `${eur(p.unitCost)} HT`],
-    ["Marge moyenne du groupe", `${eur(p.groupMargin)} HT`], ["Prix moyen visé", `${eur(p.targetPriceHt)} HT`],
-    ["Prix actuel de la fiche", `${eur(p.currentPriceTtc)} TTC`], ["Prix proposé", `${eur(p.proposedPriceTtc)} TTC`],
-  ];
-  return (
-    <>
-      <PageHeader eyebrow="Actions à valider" title={row.title}
-        description="Prix proposé par ALTAIR pour un plat très vendu mais peu rentable : il rejoint la marge moyenne de son groupe, arrondi aux 10 centimes supérieurs. Estimation de gestion, à volume constant." />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge tone={row.status === "pending" ? "warning" : row.status === "discarded" ? "neutral" : "success"}>{AI_ACTION_STATUS_LABEL[row.status as AiActionStatus]}</Badge>
-        {row.sourceHref && <Link href={row.sourceHref} className="text-xs text-accent hover:underline">Ouvrir la fiche technique</Link>}
-        <Link href="/intelligence/actions" className="text-xs text-muted hover:underline">Toutes les actions</Link>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <Card>
-          <CardTitle hint={`Produit vendu : ${p.matchLabel}`}>{p.recipeName}</CardTitle>
-          <dl className="mb-4 space-y-1 text-sm" data-price-change>
-            {lines.map(([k, v]) => <div key={k} className="flex justify-between gap-2"><dt className="text-muted">{k}</dt><dd className="num">{v}</dd></div>)}
-          </dl>
-          {canDecide ? (
-            <ActionForm action={applyPriceChangeAction} hidden={{ id: row.id }} submit="Appliquer à la fiche" pending="Application…" confirm="Changer le prix de vente de la fiche technique ?">
-              <div><Label htmlFor="a-price" required>Nouveau prix TTC (€)</Label><Input id="a-price" name="price" inputMode="decimal" defaultValue={p.proposedPriceTtc.replace(".", ",")} required /></div>
-              <Alert tone="info" title="La caisse n'est pas modifiée">ALTAIR met à jour la fiche technique (coûts, marges, alertes). Changez aussi le prix dans Cashpad pour qu&apos;il s&apos;applique aux ventes.</Alert>
-            </ActionForm>
-          ) : (
-            <p className="text-sm text-muted">{p.appliedPriceTtc ? `Prix appliqué : ${eur(p.appliedPriceTtc)} TTC.` : row.discardReason ? `Écartée : ${row.discardReason}` : AI_ACTION_STATUS_LABEL[row.status as AiActionStatus]}</p>
-          )}
-        </Card>
-        {canDecide && (
-          <Card className="space-y-4">
-            <ActionForm action={markActionDoneAction} hidden={{ id: row.id }} submit="Traité hors ALTAIR" pending="…" buttonClass={buttonClass("secondary", "sm")} />
-            <ActionForm action={discardAiActionAction} hidden={{ id: row.id }} submit="Écarter" pending="…" buttonClass={buttonClass("secondary", "sm")}>
-              <div><Label htmlFor="a-reason" required>Pourquoi ?</Label><Input id="a-reason" name="reason" required minLength={3} /></div>
-            </ActionForm>
-          </Card>
-        )}
       </div>
     </>
   );

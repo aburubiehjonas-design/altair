@@ -9,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "compliance.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "compliance.view")) return new Response("Accès refusé", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const e = sp.get("e") ?? "", code = sp.get("code") ?? "";
   if (!UUID.test(e)) return new Response("Établissement invalide.", { status: 400 });

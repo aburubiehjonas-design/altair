@@ -9,7 +9,7 @@ import { requestIp } from "@/lib/web/request-ip";
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "dashboard.view")) return new Response("Accès refusé", { status: 403 });
+  if (!hasPermission(s.ctx.role, "dashboard.view")) return new Response("Accès refusé", { status: 403 });
   const q = await closingQuery(s.ctx, spOf(req.url));
   if (!q.establishmentId) return new Response("Aucun établissement accessible.", { status: 404 });
   try {

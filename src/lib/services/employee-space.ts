@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { ROLE_PERMISSIONS, assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
 import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
@@ -188,7 +188,7 @@ export async function uploadEmployeeFileDetailed(ctx: AccessContext, employeeId:
   if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
   if (input.category === "bulletin" && !period) throw new SpaceError("Indiquez le mois du bulletin.");
   // Un fichier de santé ne se dépose que si on peut le relire (team.sensitive, ADR-095/096).
-  if (!managerCanReadFile(ctx, input.category)) throw new SpaceError("Documents de santé : réservés aux rôles qui voient les données sensibles.");
+  if (!managerCanReadFile(ctx.role, input.category)) throw new SpaceError("Documents de santé : réservés aux rôles qui voient les données sensibles.");
   const title = (input.title?.trim() || (input.category === "bulletin" && period ? `Bulletin de paie ${period.split("-").reverse().join("/")}` : fileCategoryLabel(input.category))).slice(0, 120);
   const fileName = input.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "document";
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
@@ -198,7 +198,7 @@ export async function uploadEmployeeFileDetailed(ctx: AccessContext, employeeId:
       .innerJoin(schema.employees, eq(schema.employees.id, F.employeeId))
       .where(and(eq(F.organizationId, ctx.organizationId), eq(F.sha256, sha256))).orderBy(asc(F.createdAt)).limit(1);
     const duplicate: FileDuplicate = !d ? null
-      : canAccessEstablishment(ctx, d.est) && managerCanReadFile(ctx, d.category) ? { id: d.id, title: d.title, employeeId: d.employeeId } : { hidden: true };
+      : canAccessEstablishment(ctx, d.est) && managerCanReadFile(ctx.role, d.category) ? { id: d.id, title: d.title, employeeId: d.employeeId } : { hidden: true };
     const [row] = await tx.insert(F).values({
       organizationId: ctx.organizationId, employeeId: e.id, category: input.category, title, period, fileName, mime, size: input.bytes.length,
       data: Buffer.from(input.bytes), sha256, duplicateOfId: d?.id ?? null, visibleToEmployee: input.visibleToEmployee ?? true, uploadedBy: ctx.userId,
@@ -224,7 +224,7 @@ export async function listEmployeeFilesDetailed(ctx: AccessContext, employeeId: 
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   const rows = await dbx.select(fileColumns).from(schema.employeeFiles).where(and(eq(schema.employeeFiles.organizationId, ctx.organizationId), eq(schema.employeeFiles.employeeId, e.id)))
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
-  const files = rows.filter((f) => managerCanReadFile(ctx, f.category)).map((f) => ({ ...f, sensitivity: fileSensitivity(f.category) }));
+  const files = rows.filter((f) => managerCanReadFile(ctx.role, f.category)).map((f) => ({ ...f, sensitivity: fileSensitivity(f.category) }));
   return { files, hiddenCount: rows.length - files.length };
 }
 
@@ -250,7 +250,7 @@ export async function readEmployeeFile(ctx: AccessContext, fileId: string, opts:
     .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeFiles.employeeId))
     .where(and(eq(schema.employeeFiles.id, fileId), eq(schema.employeeFiles.organizationId, ctx.organizationId)));
   if (!f) throw new SpaceError("Fichier introuvable.");
-  const manager = hasPermission(ctx, "team.view") && canAccessEstablishment(ctx, f.est) && managerCanReadFile(ctx, f.f.category);
+  const manager = hasPermission(ctx.role, "team.view") && canAccessEstablishment(ctx, f.est) && managerCanReadFile(ctx.role, f.f.category);
   const self = f.userId === ctx.userId && f.f.visibleToEmployee;
   if (!manager && !self) throw new SpaceError("Fichier introuvable.");
   const sensitivity = fileSensitivity(f.f.category);
@@ -276,7 +276,7 @@ export async function deleteEmployeeFile(ctx: AccessContext, fileId: string, dbx
   if (!f) throw new SpaceError("Fichier introuvable.");
   await requireEstablishment(ctx, f.est, dbx);
   // Même règle que la lecture : un fichier de santé sans team.sensitive n'existe pas pour l'appelant.
-  if (!managerCanReadFile(ctx, f.category)) throw new SpaceError("Fichier introuvable.");
+  if (!managerCanReadFile(ctx.role, f.category)) throw new SpaceError("Fichier introuvable.");
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, fileId));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "file.delete", entityType: "employee", entityId: f.employeeId, before: { fileId, category: f.category, title: f.title } });
@@ -406,21 +406,12 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
  * n'obtient jamais de lien (il garde son mot de passe) : impossible de prendre la main sur le compte d'un autre.
  * Un compte d'une autre organisation n'est jamais rattaché (refus) : la personne n'a rien accepté.
  */
-export const EMPLOYEE_ACCESS_KINDS = ["staff", "cuisine", "rh"] as const;
-export type EmployeeAccessKind = (typeof EMPLOYEE_ACCESS_KINDS)[number];
-const isAccessKind = (k: string): k is EmployeeAccessKind => (EMPLOYEE_ACCESS_KINDS as readonly string[]).includes(k);
-
-/** On ne donne pas plus de droits qu'on en a : un responsable sans données sensibles n'ouvre pas un accès RH. */
-function assertCanGiveKind(ctx: AccessContext, kind: EmployeeAccessKind) {
-  const missing = ROLE_PERMISSIONS[kind].filter((p) => !hasPermission(ctx, p));
-  if (missing.length) throw new SpaceError("Cet accès donne des droits que vous n'avez pas vous-même : demandez au propriétaire ou à la direction.");
-}
+export type EmployeeAccessKind = "staff" | "cuisine";
 
 export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb, kind: EmployeeAccessKind = "staff"): Promise<
   { token: string; expiresAt: Date; emailed: boolean; reason: null } | { token: null; expiresAt: null; emailed: false; reason: "existing" | "shared_pending" }> {
   assertPermission(ctx, "team.manage");
-  if (!isAccessKind(kind)) throw new SpaceError("Type d'accès invalide.");
-  assertCanGiveKind(ctx, kind);
+  if (kind !== "staff" && kind !== "cuisine") throw new SpaceError("Type d'accès invalide.");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (e.archivedAt) throw new SpaceError("Ce salarié a quitté l'entreprise.");
   if (!e.email) throw new SpaceError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
@@ -442,7 +433,7 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     if (!m) {
       const [nm] = await tx.insert(schema.memberships).values({ userId: user.id, organizationId: ctx.organizationId, role: kind, allEstablishments: false }).returning({ id: schema.memberships.id });
       await tx.insert(schema.membershipEstablishments).values({ membershipId: nm!.id, establishmentId: e.establishmentId });
-    } else if (isAccessKind(m.role) && m.role !== kind) {
+    } else if ((m.role === "staff" || m.role === "cuisine") && m.role !== kind) {
       await tx.update(schema.memberships).set({ role: kind }).where(eq(schema.memberships.id, m.id));
     }
     await tx.update(schema.employees).set({ userId: user.id, updatedAt: new Date() }).where(eq(schema.employees.id, e.id));
@@ -471,18 +462,15 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
   });
 }
 
-/** Change le type d'accès d'un salarié déjà connecté : espace salarié complet, cuisine (HACCP seulement) ou RH et planning. */
+/** Change le type d'accès d'un salarié déjà connecté : espace salarié complet ou cuisine (HACCP seulement). */
 export async function setEmployeeAccessKind(ctx: AccessContext, employeeId: string, kind: EmployeeAccessKind, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  if (!isAccessKind(kind)) throw new SpaceError("Type d'accès invalide.");
-  assertCanGiveKind(ctx, kind);
+  if (kind !== "staff" && kind !== "cuisine") throw new SpaceError("Type d'accès invalide.");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!e.userId) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
   const [m] = await dbx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, ctx.organizationId)));
   if (!m) throw new SpaceError("Ce salarié n'a pas encore d'accès.");
-  if (!isAccessKind(m.role)) throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
-  // Retirer un accès RH demande aussi d'avoir ces droits.
-  assertCanGiveKind(ctx, m.role);
+  if (m.role !== "staff" && m.role !== "cuisine") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
   if (m.role === kind) return;
   await dbx.transaction(async (tx) => {
     await tx.update(schema.memberships).set({ role: kind }).where(eq(schema.memberships.id, m.id));
@@ -498,8 +486,7 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
   if (e.userId === ctx.userId) throw new SpaceError("Vous ne pouvez pas retirer votre propre accès.");
   await dbx.transaction(async (tx) => {
     const [m] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, e.userId!), eq(schema.memberships.organizationId, ctx.organizationId)));
-    if (m && !isAccessKind(m.role)) throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
-    if (m && isAccessKind(m.role)) assertCanGiveKind(ctx, m.role);
+    if (m && m.role !== "staff" && m.role !== "cuisine") throw new SpaceError("Ce compte a un rôle de responsable : modifiez-le depuis l'administration.");
     if (m) await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
     await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, e.userId!), eq(schema.accountInvites.organizationId, ctx.organizationId), isNull(schema.accountInvites.usedAt)));
     await tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, e.userId!), eq(schema.sessions.organizationId, ctx.organizationId)));

@@ -25,11 +25,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const sp = await searchParams;
   const today = todayParis();
   const d = await getDocument(s.ctx, id, today).catch((e) => { if (e instanceof DocError) notFound(); throw e; });
-  const manage = hasPermission(s.ctx, "documents.manage");
+  const manage = hasPermission(s.ctx.role, "documents.manage");
   const scope = manage ? await loadScope(s.ctx, {}, { allowAll: false }) : null;
   // Pas d'aperçu intégré pour un document confidentiel ou restreint : un simple affichage de la page ne doit pas compter comme téléchargement.
   const isImage = d.mime?.startsWith("image/") && d.sensitivity === "normal";
-  const canRestricted = hasPermission(s.ctx, "documents.sensitive");
+  const canRestricted = hasPermission(s.ctx.role, "documents.sensitive");
   const NOTICE_TONE = { passed: "danger", soon: "warning", ok: "success", none: "neutral" } as const;
   const stamp = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "—");
   return (

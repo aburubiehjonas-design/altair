@@ -19,7 +19,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
+  const canRecord = hasPermission(s.ctx.role, "haccp.record"), canManage = hasPermission(s.ctx.role, "haccp.manage");
   const today = todayParis();
   const [templates, runs] = est ? await Promise.all([listChecklistTemplates(s.ctx, est.id, { includeArchived: canManage }), listChecklistRuns(s.ctx, [est.id], { from: minus(today, 30), to: today })]) : [[], []];
   const active = templates.filter((t) => !t.template.archivedAt);

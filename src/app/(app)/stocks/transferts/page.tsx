@@ -16,7 +16,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const s = await requirePage("stock.view");
   const scope = await loadScope(s.ctx, await searchParams);
   const rows = await listTransfers(s.ctx, scope.establishmentIds, scope.period);
-  const canManage = hasPermission(s.ctx, "stock.manage") && scope.establishments.length > 1;
+  const canManage = hasPermission(s.ctx.role, "stock.manage") && scope.establishments.length > 1;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Transferts entre établissements"

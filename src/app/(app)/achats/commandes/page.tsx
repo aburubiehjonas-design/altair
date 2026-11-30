@@ -20,7 +20,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const status = typeof sp.statut === "string" ? sp.statut : "";
   const supplierId = typeof sp.fournisseur === "string" ? sp.fournisseur : "";
   const [orders, suppliers] = await Promise.all([listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, supplierId: supplierId || undefined }), listSuppliers(s.ctx, { includeArchived: true })]);
-  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canManage = hasPermission(s.ctx.role, "purchases.manage");
   const late = orders.filter((o) => o.late).length;
   return (
     <>

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
@@ -6,7 +5,7 @@ import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
 
 type Est = { id: string; name: string };
-type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean };
+type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; mfa: boolean; shared: boolean; hidden: boolean };
 const small = "inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
@@ -40,13 +39,11 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
             {m.self && <span className="text-xs text-muted">(vous)</span>}
-            {(m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
             {m.hidden ? <Badge tone="neutral">compte d&apos;une autre organisation</Badge>
               : m.mfa ? <Badge tone="success">double authentification</Badge> : m.lastLoginAt ? <Badge tone="neutral">sans double authentification</Badge> : null}
             {!m.hidden && !m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
           </div>
           <p className="text-xs text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
-          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="mt-1 inline-block text-xs text-accent hover:underline" data-custom-access>Ajouter ou retirer des accès</Link>}
           {m.editable && (
             <details className="mt-2">
               <summary className="cursor-pointer text-xs text-accent hover:underline">Modifier l&apos;accès</summary>
