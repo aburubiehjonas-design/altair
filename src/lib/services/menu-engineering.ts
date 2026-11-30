@@ -1,21 +1,21 @@
 /**
  * Menu engineering (v0.84, FIN-MENU-001, ADR-089) : popularité × marge unitaire sur coût matière, par type de plat.
- * Marge au prix d'achat actuel appliquée aux ventes passées (K-115) : estimation de gestion, pas un résultat comptable.
+ * Marge au prix d'achat actuel, composition des fiches en vigueur le jour de chaque vente (K-115) : estimation de gestion, pas un résultat comptable.
  * Droits : « recipes.view » ET « sales.view » (les prix moyens et marges révèlent le CA), chaque établissement contrôlé.
  */
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { eq } from "drizzle-orm";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, POPULARITY_FACTOR, classifyMenu, normalizeLabelKey, type Figure, type MenuProductInput, type Period } from "@/lib/finance";
+import { D, Money, POPULARITY_FACTOR, classifyMenu, costRecipeGraph, normalizeLabelKey, type Figure, type MenuProductInput, type Period } from "@/lib/finance";
 import { requireEstablishment } from "./scope";
 import { computeTheoreticalUnchecked, coverageFigure } from "./sales-recipes";
-import { COURSES, listRecipes } from "./stock";
+import { COURSES, listRecipes, recipeCostItemsUnchecked } from "./stock";
 
 export class MenuEngineeringError extends Error {}
 
 export const MENU_MENTIONS = [
   "Marge sur coût matière au prix d'achat actuel : estimation de gestion, pas un résultat comptable (Pennylane reste la comptabilité officielle).",
-  "Coût actuel des fiches appliqué à des ventes passées : une hausse de prix récente réduit la marge de toute la période.",
+  "Composition des fiches en vigueur le jour de chaque vente (versions), chiffrée au prix d'achat actuel : une hausse de prix récente réduit la marge de toute la période.",
 ];
 
 export async function menuEngineering(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
@@ -23,12 +23,25 @@ export async function menuEngineering(ctx: AccessContext, establishmentIds: stri
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(period.from) || !/^\d{4}-\d{2}-\d{2}$/.test(period.to) || period.from > period.to) throw new MenuEngineeringError("Période invalide.");
-  const [theo, recipes, [org]] = await Promise.all([
+  const [theo, recipes, costItems, [org]] = await Promise.all([
     computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx),
     listRecipes(ctx, { includeArchived: true }, dbx),
+    recipeCostItemsUnchecked(ctx, dbx),
     dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId)),
   ]);
   const costs = new Map(recipes.map((r) => [r.recipe.id, r]));
+  // Coût des portions vendues avec la version de fiche en vigueur sur chaque tranche (K-115) : Σ coût d'une portion × portions.
+  const soldCost = new Map<string, { cost: Money; known: boolean; quantity: D }>();
+  for (const seg of theo.segments) {
+    const segCosts = costRecipeGraph([...seg.graph.values()], costItems);
+    for (const m of seg.mapped) {
+      const c = segCosts.get(m.recipeId)?.costPerPortion ?? null;
+      const cur = soldCost.get(m.key) ?? { cost: Money.zero(), known: true, quantity: new D(0) };
+      if (c === null) cur.known = false; else cur.cost = cur.cost.add(c.mul(m.portions));
+      cur.quantity = cur.quantity.plus(m.quantity);
+      soldCost.set(m.key, cur);
+    }
+  }
   const mapByKey = new Map(theo.mappings.map((m) => [m.matchKey, m]));
   // Quantités et CA HT par produit vendu (libellés regroupés par clé normalisée).
   const agg = new Map<string, { label: string; quantity: D; revenue: Money }>();
@@ -47,7 +60,10 @@ export async function menuEngineering(ctx: AccessContext, establishmentIds: stri
     const r = costs.get(m.recipeId);
     if (!r) { notAnalysed.push({ label: p.label, reason: "fiche introuvable" }); continue; }
     if (r.recipe.course === "preparation") { notAnalysed.push({ label: p.label, reason: "associé à une préparation de base" }); continue; }
-    const unitCost = r.cost.costPerPortion ? r.cost.costPerPortion.mul(m.portionsPerSale ?? "1") : null;
+    const sc = soldCost.get(key);
+    // Coût unitaire moyen des ventes de la période (versions) ; sinon coût actuel de la fiche.
+    const unitCost = sc && sc.known && !sc.quantity.isZero() ? Money.of(sc.cost.amount.div(sc.quantity))
+      : sc && !sc.known ? null : r.cost.costPerPortion ? r.cost.costPerPortion.mul(m.portionsPerSale ?? "1") : null;
     products.push({ key, label: p.label, group: r.recipe.course, quantity: p.quantity, revenueHt: p.revenue.amount, unitCost });
   }
   const result = classifyMenu(products);
@@ -58,7 +74,7 @@ export async function menuEngineering(ctx: AccessContext, establishmentIds: stri
   const isDemo = !!org?.isDemo;
   const fig = (key: string, label: string, value: string | null, unit: Figure["unit"], formula: string): Figure => ({
     key, label, value, unit, status: value === null ? "missing" : "estimated", reliability: value === null ? "none" : coverage.reliability, formula,
-    sources: ["Ventes importées (format v2)", "Correspondances Ventes ↔ fiches", "Fiches techniques (coût actuel)"], period, lastSyncAt: theo.sales.lastSyncAt,
+    sources: ["Ventes importées (format v2)", "Correspondances Ventes ↔ fiches", "Fiches techniques (version en vigueur à la date de vente, prix actuels)"], period, lastSyncAt: theo.sales.lastSyncAt,
     computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings: MENU_MENTIONS, isDemo,
   });
   const groupFigures = groups.map((g) => ({

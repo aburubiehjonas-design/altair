@@ -71,7 +71,10 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   const ids = [...new Set([...f.keys()].filter((k) => k.startsWith("rq:")).map((k) => k.slice(3)))];
   const input: ReceptionInput = {
     receivedDate: str(f, "receivedDate"), receivedTime: str(f, "receivedTime"), deliveryNoteNumber: str(f, "deliveryNoteNumber"), comment: str(f, "comment"),
-    lines: ids.map((lineId) => ({ lineId, receivedQuantity: str(f, `rq:${lineId}`), receivedUnitPriceHt: str(f, `rp:${lineId}`), note: str(f, `rn:${lineId}`) })),
+    lines: ids.map((lineId) => ({
+      lineId, receivedQuantity: str(f, `rq:${lineId}`), receivedUnitPriceHt: str(f, `rp:${lineId}`), note: str(f, `rn:${lineId}`),
+      expiry: { expiresOn: str(f, `rd:${lineId}`), kind: (str(f, `rk:${lineId}`) || "dlc") as "dlc" | "ddm", lotNumber: str(f, `rl:${lineId}`) },
+    })),
   };
   const id = str(f, "id");
   try { await receiveOrder(s.ctx, id, input); } catch (e) { return toError(e); }

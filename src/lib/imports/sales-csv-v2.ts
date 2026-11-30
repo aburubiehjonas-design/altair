@@ -27,7 +27,7 @@ export const SALES_CHANNEL_LABEL: Record<SalesChannel, string> = {
 };
 
 /** Colonnes propres au format v2. Seule `type_ligne` déclenche la détection automatique du v2 (`sales-format.ts`). */
-export const V2_ONLY_COLUMNS = ["type_ligne", "ligne", "heure", "service", "produit", "quantite", "serveur", "table", "canal", "remise_ttc", "offert_ttc"] as const;
+export const V2_ONLY_COLUMNS = ["type_ligne", "ligne", "heure", "service", "produit", "code_article", "quantite", "serveur", "table", "canal", "remise_ttc", "offert_ttc"] as const;
 type V2Column = (typeof V2_ONLY_COLUMNS)[number];
 
 export const V2_HEADER_ALIASES: Record<string, V2Column> = {
@@ -36,6 +36,7 @@ export const V2_HEADER_ALIASES: Record<string, V2Column> = {
   heure: "heure", heure_vente: "heure", horaire: "heure",
   service: "service",
   produit: "produit", article: "produit", designation: "produit", libelle_produit: "produit",
+  code_article: "code_article", code_produit: "code_article", ref_article: "code_article", reference_article: "code_article", sku: "code_article", plu: "code_article",
   quantite: "quantite", qte: "quantite", qty: "quantite",
   serveur: "serveur", vendeur: "serveur",
   table: "table", numero_table: "table", n_table: "table",
@@ -59,6 +60,7 @@ export const SALES_V2_COLUMNS: readonly SalesColumnDoc[] = [
   { name: "table", required: "non", description: "Numéro ou nom de la table.", example: "12" },
   { name: "categorie", required: "non", description: "Catégorie de la caisse (Cuisine, Boissons…). Les familles de reporting se règlent dans Ventes › Réglages.", example: "Cuisine" },
   { name: "produit", required: "non", description: "Nom de l'article vendu (120 caractères max.).", example: "Plat du jour" },
+  { name: "code_article", required: "non", description: "Code de l'article dans la caisse (60 caractères max.). Facultatif : il garde l'association à la fiche technique même si le libellé change en caisse.", example: "PLT-012" },
   { name: "quantite", required: "non", description: "Quantité vendue, 3 décimales au plus, différente de 0 (négative pour un retour).", example: "2" },
   { name: "montant_ttc", required: "oui", description: "Montant encaissé TTC de la ligne, NET de remise et d'offert. Sur une ligne de paiement : montant réglé avec ce moyen.", example: "29,00" },
   { name: "taux_tva", required: "article", description: "Taux de TVA de l'article (20, 10, 5,5, 2,1 ou 0). Interdit sur une ligne de paiement.", example: "10" },
@@ -70,13 +72,13 @@ export const SALES_V2_COLUMNS: readonly SalesColumnDoc[] = [
 ];
 
 export const SALES_V2_TEMPLATE_EXAMPLE =
-  "type_ligne;date;heure;reference;ligne;service;canal;serveur;table;categorie;produit;quantite;montant_ttc;taux_tva;montant_ht;remise_ttc;offert_ttc;couverts;mode_paiement\n" +
-  "article;2026-11-02;12:31;T-000123;1;Midi;sur place;Julie;12;Cuisine;Plat du jour;2;29,00;10;26,36;0;0;2;\n" +
-  "article;2026-11-02;12:31;T-000123;2;Midi;sur place;Julie;12;Boissons;Verre de vin;2;10,00;20;8,33;2,00;0;;\n" +
-  "article;2026-11-02;12:31;T-000123;3;Midi;sur place;Julie;12;Desserts;Café gourmand;1;0,00;10;0,00;0;6,50;;\n" +
-  "paiement;2026-11-02;;T-000123;;;;;;;;;30,00;;;;;;CB\n" +
-  "paiement;2026-11-02;;T-000123;;;;;;;;;9,00;;;;;;Espèces\n" +
-  "article;2026-11-02;19:05;T-000124;1;Soir;à emporter;Marc;;Cuisine;Burger;1;14,50;10;13,18;;;1;CB\n";
+  "type_ligne;date;heure;reference;ligne;service;canal;serveur;table;categorie;produit;code_article;quantite;montant_ttc;taux_tva;montant_ht;remise_ttc;offert_ttc;couverts;mode_paiement\n" +
+  "article;2026-11-02;12:31;T-000123;1;Midi;sur place;Julie;12;Cuisine;Plat du jour;PLT-012;2;29,00;10;26,36;0;0;2;\n" +
+  "article;2026-11-02;12:31;T-000123;2;Midi;sur place;Julie;12;Boissons;Verre de vin;;2;10,00;20;8,33;2,00;0;;\n" +
+  "article;2026-11-02;12:31;T-000123;3;Midi;sur place;Julie;12;Desserts;Café gourmand;;1;0,00;10;0,00;0;6,50;;\n" +
+  "paiement;2026-11-02;;T-000123;;;;;;;;;;30,00;;;;;;CB\n" +
+  "paiement;2026-11-02;;T-000123;;;;;;;;;;9,00;;;;;;Espèces\n" +
+  "article;2026-11-02;19:05;T-000124;1;Soir;à emporter;Marc;;Cuisine;Burger;;1;14,50;10;13,18;;;1;CB\n";
 
 export interface ParsedSaleRowV2 extends ParsedSaleRow {
   formatVersion: 2;
@@ -85,6 +87,8 @@ export interface ParsedSaleRowV2 extends ParsedSaleRow {
   soldTime: string | null;
   service: string | null;
   product: string | null;
+  /** Code article de la caisse (K-117) ou null. */
+  productCode: string | null;
   /** décimal à 3 décimales ou null */
   quantity: string | null;
   serverName: string | null;
@@ -152,7 +156,7 @@ export function canonicalHeaders(content: string): string[] {
   return (parsed.data[0] ?? []).map((h) => V2_HEADERS[normalizeHeader(h)] ?? normalizeHeader(h));
 }
 
-const LIMITS: Partial<Record<V2Column, number>> = { ligne: 40, service: 40, produit: 120, serveur: 80, table: 20 };
+const LIMITS: Partial<Record<V2Column, number>> = { ligne: 40, service: 40, produit: 120, code_article: 60, serveur: 80, table: 20 };
 
 interface Draft {
   line: number;
@@ -168,6 +172,7 @@ interface Draft {
   soldTime: string | null;
   service: string | null;
   product: string | null;
+  productCode: string | null;
   quantity: D | null;
   serverName: string | null;
   tableLabel: string | null;
@@ -250,7 +255,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
     if (ticketRef.length > 120) err("reference", "référence trop longue (120 caractères max.)");
 
     if (kind === "payment") {
-      for (const c of ["taux_tva", "montant_ht", "produit", "quantite", "remise_ttc", "offert_ttc", "couverts"] as const) {
+      for (const c of ["taux_tva", "montant_ht", "produit", "code_article", "quantite", "remise_ttc", "offert_ttc", "couverts"] as const) {
         if (get(c)) err(c, `colonne « ${c} » interdite sur une ligne de paiement`);
       }
       const method = get("mode_paiement");
@@ -261,7 +266,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
       if (rowErrors.length) { errors.push(...rowErrors); markFailed(); return; }
       drafts.push({
         line, kind, businessDate, ticketRef, category: null, breakdown: null, coversRaw: null, paymentMethod: method, lineRef: null, soldTime: null,
-        service: null, product: null, quantity: null, serverName: null, tableLabel: null, channel: null, discount: null, comp: null, amount,
+        service: null, product: null, productCode: null, quantity: null, serverName: null, tableLabel: null, channel: null, discount: null, comp: null, amount,
       });
       return;
     }
@@ -322,7 +327,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
     const comp = money("offert_ttc", "montant offert");
     let channel: SalesChannel | null = null;
     if (get("canal")) { try { channel = parseChannel(get("canal")); } catch (e) { err("canal", (e as Error).message); } }
-    const lineRef = text("ligne"), service = text("service"), product = text("produit"), serverName = text("serveur"), tableLabel = text("table");
+    const lineRef = text("ligne"), service = text("service"), product = text("produit"), productCode = text("code_article"), serverName = text("serveur"), tableLabel = text("table");
     const pm = get("mode_paiement");
     if (pm.length > 40) err("mode_paiement", "mode de paiement trop long (40 caractères max.)");
 
@@ -332,7 +337,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
     }
     drafts.push({
       line, kind, businessDate, ticketRef, category: get("categorie").slice(0, 80) || null, breakdown, coversRaw, paymentMethod: pm || null,
-      lineRef, soldTime, service, product, quantity, serverName, tableLabel, channel, discount, comp, amount: null,
+      lineRef, soldTime, service, product, productCode, quantity, serverName, tableLabel, channel, discount, comp, amount: null,
     });
   });
 
@@ -396,12 +401,14 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
     const quantity = d.quantity ? d.quantity.toFixed(3) : null;
     const discountTtc = d.discount ? d.discount.toFixed() : null;
     const compTtc = d.comp ? d.comp.toFixed() : null;
-    const enriched = [d.lineRef, d.product, quantity, d.soldTime, d.service, d.serverName, d.tableLabel, d.channel].some((v) => v !== null)
+    const enriched = [d.lineRef, d.product, d.productCode, quantity, d.soldTime, d.service, d.serverName, d.tableLabel, d.channel].some((v) => v !== null)
       || (d.discount !== null && !d.discount.isZero()) || (d.comp !== null && !d.comp.isZero());
     const v1Fields = { businessDate: d.businessDate, ticketRef: d.ticketRef, category: d.category, ttc: b.ttc.toFixed(), rate: b.rate.toString(), paymentMethod };
     const rowHash = enriched
       ? sha256(["v2", v1Fields.businessDate, v1Fields.ticketRef, v1Fields.category ?? "", v1Fields.ttc, v1Fields.rate, paymentMethod ?? "",
-        d.lineRef ?? "", d.product ?? "", quantity ?? "", d.soldTime ?? "", d.service ?? "", d.serverName ?? "", d.tableLabel ?? "", d.channel ?? "", discountTtc ?? "", compTtc ?? ""].join("|"))
+        d.lineRef ?? "", d.product ?? "", quantity ?? "", d.soldTime ?? "", d.service ?? "", d.serverName ?? "", d.tableLabel ?? "", d.channel ?? "", discountTtc ?? "", compTtc ?? "",
+        // Code article (K-117) ajouté seulement s'il est fourni : les empreintes des fichiers déjà importés ne changent pas.
+        ...(d.productCode !== null ? [`code:${d.productCode}`] : [])].join("|"))
       : v1RowHash(v1Fields);
     const prev = seen.get(rowHash);
     if (prev) { errors.push({ line: d.line, message: `ligne en double (identique à la ligne ${prev}) — utilisez « quantite » ou « ligne » pour deux articles identiques` }); continue; }
@@ -412,7 +419,7 @@ export function parseSalesCsvV2(content: string, opts: { today?: string } = {}):
       line: d.line, businessDate: d.businessDate, ticketRef: d.ticketRef, category: d.category,
       amountHt: b.ht.toFixed(), vatRate: b.rate.toFixed(4), vatAmount: b.vat.toFixed(), amountTtc: b.ttc.toFixed(),
       covers: coversByLine.get(d.line) ?? null, paymentMethod, rowHash,
-      formatVersion: 2, lineRef: d.lineRef, soldTime: d.soldTime, service: d.service, product: d.product, quantity,
+      formatVersion: 2, lineRef: d.lineRef, soldTime: d.soldTime, service: d.service, product: d.product, productCode: d.productCode, quantity,
       serverName: d.serverName, tableLabel: d.tableLabel, channel: d.channel, discountTtc, compTtc,
     });
   }

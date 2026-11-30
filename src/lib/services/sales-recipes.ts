@@ -1,6 +1,7 @@
 /**
  * Correspondance produit vendu → fiche technique (v0.84, FIN-STOCK-004, ADR-088).
- * Clé = libellé produit normalisé des ventes au format v2 (pas de code article dans le v2, K-117). Niveau organisation,
+ * Clé = libellé produit normalisé des ventes au format v2 ; une correspondance peut aussi porter le code article de la caisse
+ * (colonne facultative code_article, K-117), prioritaire sur le libellé. Niveau organisation,
  * appliquée À LA LECTURE : changer une correspondance requalifie aussi le passé, ce qui est tracé au journal d'audit.
  * Aucune vente n'est modifiée ; Cashpad n'est jamais appelé.
  *
@@ -11,7 +12,7 @@ import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-or
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  D, EXPLODE_FAILURE_LABEL, Money, coveragePct, normalizeLabelKey, theoreticalConsumption,
+  D, EXPLODE_FAILURE_LABEL, Money, coveragePct, graphAsOf, mergeTheoretical, normalizeLabelKey, theoreticalConsumption, versionSegments,
   type ExplodeFailure, type Figure, type Period, type ProductMappingInput, type TheoreticalResult,
 } from "@/lib/finance";
 import { writeAudit } from "./audit";
@@ -38,20 +39,20 @@ async function orgIsDemo(ctx: AccessContext, dbx: DB) {
  * total HT et nombre de toutes les lignes (v1 compris, base de la couverture). Ne vérifie aucun droit : l'appelant le fait.
  */
 export async function soldQuantitiesUnchecked(ctx: AccessContext, establishmentIds: readonly string[], from: string, to: string, dbx: DB = defaultDb) {
-  if (!establishmentIds.length || from > to) return { sold: [] as { label: string; quantity: string; amountHt: string; lines: number; lastSale: string }[], totalHt: "0", lineCount: 0, lastSyncAt: null as string | null };
+  if (!establishmentIds.length || from > to) return { sold: [] as { label: string; code: string | null; quantity: string; amountHt: string; lines: number; lastSale: string }[], totalHt: "0", lineCount: 0, lastSyncAt: null as string | null };
   const S = schema.salesEntries;
   const where = and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, [...establishmentIds]), gte(S.businessDate, from), lte(S.businessDate, to));
   const [rows, [tot], [sync]] = await Promise.all([
     dbx.select({
-      label: S.product, quantity: sql<string>`sum(${S.quantity})::text`, amountHt: sql<string>`sum(${S.amountHt})::text`,
+      label: S.product, code: S.productCode, quantity: sql<string>`sum(${S.quantity})::text`, amountHt: sql<string>`sum(${S.amountHt})::text`,
       lines: sql<number>`count(*)::int`, lastSale: sql<string>`max(${S.businessDate})::text`,
-    }).from(S).where(and(where, eq(S.formatVersion, 2), isNotNull(S.product), sql`btrim(${S.product}) <> ''`, isNotNull(S.quantity))).groupBy(S.product),
+    }).from(S).where(and(where, eq(S.formatVersion, 2), isNotNull(S.product), sql`btrim(${S.product}) <> ''`, isNotNull(S.quantity))).groupBy(S.product, S.productCode),
     dbx.select({ ht: sql<string>`coalesce(sum(${S.amountHt}), 0)::text`, n: sql<number>`count(*)::int` }).from(S).where(where),
     dbx.select({ at: max(schema.salesImportBatches.createdAt) }).from(schema.salesImportBatches)
       .where(and(eq(schema.salesImportBatches.organizationId, ctx.organizationId), inArray(schema.salesImportBatches.establishmentId, [...establishmentIds]), eq(schema.salesImportBatches.status, "completed"))),
   ]);
   return {
-    sold: rows.map((r) => ({ label: r.label!, quantity: r.quantity, amountHt: r.amountHt, lines: r.lines, lastSale: r.lastSale })),
+    sold: rows.map((r) => ({ label: r.label!, code: r.code, quantity: r.quantity, amountHt: r.amountHt, lines: r.lines, lastSale: r.lastSale })),
     totalHt: tot?.ht ?? "0", lineCount: tot?.n ?? 0, lastSyncAt: sync?.at ? new Date(sync.at).toISOString() : null,
   };
 }
@@ -63,18 +64,33 @@ async function mappingsUnchecked(ctx: AccessContext, dbx: DB) {
 
 /**
  * Consommation théorique (FIN-STOCK-004) des établissements sur [from ; to], à partir des ventes, des correspondances
- * et de la composition actuelle des fiches (K-115). Ne vérifie aucun droit : l'appelant vérifie stock.view ou recipes.view
+ * et de la composition des fiches en vigueur chaque jour de vente (versions, K-115). Ne vérifie aucun droit : l'appelant vérifie stock.view ou recipes.view
  * et chaque établissement.
  */
 export async function computeTheoreticalUnchecked(ctx: AccessContext, establishmentIds: readonly string[], from: string, to: string, dbx: DB = defaultDb) {
-  const [sales, mappings, maps] = await Promise.all([soldQuantitiesUnchecked(ctx, establishmentIds, from, to, dbx), mappingsUnchecked(ctx, dbx), recipeGraphMaps(ctx, dbx)]);
+  const [mappings, maps] = await Promise.all([mappingsUnchecked(ctx, dbx), recipeGraphMaps(ctx, dbx)]);
   const mapByKey = new Map<string, ProductMappingInput>(mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]));
-  const theoretical = theoreticalConsumption({ sold: sales.sold, totalHt: sales.totalHt, lineCount: sales.lineCount, mappings: mapByKey, graph: maps.graph, items: maps.items });
-  return { theoretical, sales, mappings, recipes: maps.recipes, period: { from, to } as Period };
+  const byCode = new Map(mappings.filter((m) => m.matchCode).map((m) => [m.matchCode!, m.matchLabel]));
+  // Fiches versionnées (K-115) : la fenêtre est découpée aux dates de changement de composition, chaque tranche
+  // appliquant la version en vigueur. Une seule tranche (et une seule requête) si aucune fiche n'a changé dans la fenêtre.
+  const segments = versionSegments([...maps.versions.values()].flat(), from, to);
+  const parts = await Promise.all(segments.map(async (seg) => {
+    const raw = await soldQuantitiesUnchecked(ctx, establishmentIds, seg.from, seg.to, dbx);
+    // Code article (K-117) : une vente dont le code est associé suit la correspondance de ce code, même renommée en caisse.
+    const sold = raw.sold.map((x) => (x.code && byCode.has(x.code) ? { ...x, label: byCode.get(x.code)! } : x));
+    const graph = graphAsOf(maps.graph, maps.versions, seg.from);
+    return { sales: { ...raw, sold }, theoretical: theoreticalConsumption({ sold, totalHt: raw.totalHt, lineCount: raw.lineCount, mappings: mapByKey, graph, items: maps.items }), graph, period: seg };
+  }));
+  const theoretical = mergeTheoretical(parts.map((p) => p.theoretical));
+  const sales = {
+    sold: parts.flatMap((p) => p.sales.sold), totalHt: Money.sum(parts.map((p) => Money.of(p.sales.totalHt))).toFixed(),
+    lineCount: parts.reduce((n, p) => n + p.sales.lineCount, 0), lastSyncAt: parts[0]?.sales.lastSyncAt ?? null,
+  };
+  return { theoretical, sales, mappings, recipes: maps.recipes, period: { from, to } as Period, segments: parts.map((p) => ({ period: p.period, graph: p.graph, mapped: p.theoretical.mapped })), versioned: segments.length > 1 };
 }
 
 export const COVERAGE_FORMULA = "HT des lignes vendues associées à une fiche calculable ou déclarées hors stock ÷ HT de toutes les lignes de vente de la période (v1 compris)";
-export const THEORETICAL_MENTION = "Estimation de gestion, pas une écriture de stock : ventes × fiches techniques actuelles.";
+export const THEORETICAL_MENTION = "Estimation de gestion, pas une écriture de stock : ventes × fiches techniques (composition en vigueur le jour de la vente).";
 
 /** Figure « Couverture des ventes par les fiches » (percent). Sans vente : « Donnée manquante », jamais 0. */
 export async function coverageFigure(ctx: AccessContext, r: Awaited<ReturnType<typeof computeTheoreticalUnchecked>> | null, period: Period, extra: { warnings?: string[] } = {}, dbx: DB = defaultDb): Promise<Figure> {
@@ -87,7 +103,7 @@ export async function coverageFigure(ctx: AccessContext, r: Awaited<ReturnType<t
   return {
     key: "theoretical.coverage", label: "Couverture des ventes par les fiches", value, unit: "percent",
     status: value === null ? "missing" : "estimated", reliability: value === null ? "none" : c!.reliability,
-    formula: COVERAGE_FORMULA, sources: ["Ventes importées (format ALTAIR v2 : produit et quantité)", "Correspondances Ventes ↔ fiches", "Fiches techniques (composition actuelle)"],
+    formula: COVERAGE_FORMULA, sources: ["Ventes importées (format ALTAIR v2 : produit et quantité)", "Correspondances Ventes ↔ fiches", "Fiches techniques (composition en vigueur le jour de la vente)"],
     period, lastSyncAt: r?.sales.lastSyncAt ?? null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings,
     isDemo: await orgIsDemo(ctx, dbx),
   };
@@ -106,6 +122,8 @@ export async function listProductMappings(ctx: AccessContext, dbx: DB = defaultD
 export type SoldProductState = "mapped" | "ignored" | "unmapped" | "failed";
 export interface SoldProductRow {
   key: string; label: string; quantity: D; lines: number; lastSale: string;
+  /** Code article de la caisse (K-117), s'il est fourni dans les ventes. */
+  code: string | null;
   /** null sans « sales.view » (ADR-088) : le montant n'est pas communiqué. */
   amountHt: Money | null;
   state: SoldProductState; failure: string | null;
@@ -132,12 +150,13 @@ export async function listSoldProducts(ctx: AccessContext, establishmentIds: str
     if (cur) {
       cur.quantity = cur.quantity.plus(s.quantity); cur.lines += s.lines;
       if (s.lastSale > cur.lastSale) cur.lastSale = s.lastSale;
+      cur.code ??= s.code;
       if (cur.amountHt) cur.amountHt = cur.amountHt.add(Money.of(s.amountHt));
       continue;
     }
     const f = failed.get(key);
     agg.set(key, {
-      key, label: s.label.trim(), quantity: new D(s.quantity), lines: s.lines, lastSale: s.lastSale, amountHt: showAmounts ? Money.of(s.amountHt) : null,
+      key, label: s.label.trim(), code: s.code, quantity: new D(s.quantity), lines: s.lines, lastSale: s.lastSale, amountHt: showAmounts ? Money.of(s.amountHt) : null,
       state: !m ? "unmapped" : m.recipeId === null ? "ignored" : f ? "failed" : "mapped", failure: f ? EXPLODE_FAILURE_LABEL[f] : null,
       mappingId: m?.id ?? null, recipeId: m?.recipeId ?? null, portionsPerSale: m?.portionsPerSale ?? null,
     });
@@ -163,23 +182,37 @@ export function parsePortionsPerSale(raw: string | null | undefined): string {
   return new D(v).toFixed(4);
 }
 
-async function upsertMapping(ctx: AccessContext, label: string, recipeId: string | null, portionsPerSale: string | null, action: string, dbx: DB) {
+/** Code article de la caisse (K-117) : 1 à 60 caractères, espaces de bord retirés ; vide = aucun code. */
+export function parseArticleCode(raw: string | null | undefined): string | null {
+  const v = (raw ?? "").trim();
+  if (!v) return null;
+  if (v.length > 60) throw new SalesRecipeError("Code article trop long (60 caractères max.).");
+  return v;
+}
+
+async function upsertMapping(ctx: AccessContext, label: string, recipeId: string | null, portionsPerSale: string | null, action: string, code: string | null | undefined, dbx: DB) {
   const key = normalizeLabelKey(label);
   const M = schema.salesProductRecipes;
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchKey, key)));
-    const [row] = await tx.insert(M).values({ organizationId: ctx.organizationId, matchKey: key, matchLabel: label, recipeId, portionsPerSale, createdBy: ctx.userId })
-      .onConflictDoUpdate({ target: [M.organizationId, M.matchKey], set: { matchLabel: label, recipeId, portionsPerSale, updatedBy: ctx.userId, updatedAt: new Date() } })
+    // undefined = code inchangé ; null = retirer le code.
+    const matchCode = code === undefined ? before?.matchCode ?? null : code;
+    if (matchCode) {
+      const [other] = await tx.select({ id: M.id, label: M.matchLabel }).from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.matchCode, matchCode)));
+      if (other && other.id !== before?.id) throw new SalesRecipeError(`Le code article « ${matchCode} » est déjà associé à « ${other.label} ».`);
+    }
+    const [row] = await tx.insert(M).values({ organizationId: ctx.organizationId, matchKey: key, matchLabel: label, recipeId, portionsPerSale, matchCode, createdBy: ctx.userId })
+      .onConflictDoUpdate({ target: [M.organizationId, M.matchKey], set: { matchLabel: label, recipeId, portionsPerSale, matchCode, updatedBy: ctx.userId, updatedAt: new Date() } })
       .returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action, entityType: "sales_product_recipe", entityId: row!.id,
-      before: before ? { label: before.matchLabel, recipeId: before.recipeId, portionsPerSale: before.portionsPerSale } : undefined,
-      after: { label, key, recipeId, portionsPerSale } });
+      before: before ? { label: before.matchLabel, recipeId: before.recipeId, portionsPerSale: before.portionsPerSale, code: before.matchCode } : undefined,
+      after: { label, key, recipeId, portionsPerSale, code: matchCode } });
     return row!;
   });
 }
 
 /** Associe un produit vendu à une fiche (non archivée) de l'organisation. Remplace la correspondance existante. */
-export async function setProductMapping(ctx: AccessContext, input: { label: string; recipeId: string; portionsPerSale?: string | null }, dbx: DB = defaultDb) {
+export async function setProductMapping(ctx: AccessContext, input: { label: string; recipeId: string; portionsPerSale?: string | null; code?: string | null }, dbx: DB = defaultDb) {
   assertOrgWide(ctx);
   const label = cleanLabel(input.label);
   if (!isUuid(input.recipeId)) throw new SalesRecipeError("Choisissez une fiche technique.");
@@ -187,13 +220,13 @@ export async function setProductMapping(ctx: AccessContext, input: { label: stri
     .where(and(eq(schema.recipes.id, input.recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
   if (!r) throw new SalesRecipeError("Fiche technique introuvable.");
   if (r.archivedAt) throw new SalesRecipeError("Cette fiche est archivée : restaurez-la avant de l'associer.");
-  return upsertMapping(ctx, label, r.id, parsePortionsPerSale(input.portionsPerSale), "sales.product_recipe.set", dbx);
+  return upsertMapping(ctx, label, r.id, parsePortionsPerSale(input.portionsPerSale), "sales.product_recipe.set", input.code === undefined ? undefined : parseArticleCode(input.code), dbx);
 }
 
 /** Déclare un produit vendu « hors stock » (supplément, service, carte cadeau…) : il compte comme couvert, sans consommation. */
-export async function ignoreProduct(ctx: AccessContext, rawLabel: string, dbx: DB = defaultDb) {
+export async function ignoreProduct(ctx: AccessContext, rawLabel: string, dbx: DB = defaultDb, code?: string | null) {
   assertOrgWide(ctx);
-  return upsertMapping(ctx, cleanLabel(rawLabel), null, null, "sales.product_recipe.ignore", dbx);
+  return upsertMapping(ctx, cleanLabel(rawLabel), null, null, "sales.product_recipe.ignore", code === undefined ? undefined : parseArticleCode(code), dbx);
 }
 
 export async function deleteProductMapping(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

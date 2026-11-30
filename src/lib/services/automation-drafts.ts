@@ -109,10 +109,10 @@ async function purchaseOrderCandidates(ctx: AccessContext, est: string, estName:
       catch { price = null; source = null; }
     }
     if (price !== null && !new D(price).gt(0)) { price = null; source = null; }
-    const q = reorderAmount({ quantity: r.quantity, minStock: r.minStock, targetStock: r.targetStock, packSize: r.item.packSize });
+    const q = reorderAmount({ quantity: r.levelQuantity, minStock: r.minStock, targetStock: r.targetStock, packSize: r.item.packSize });
     const line: PurchaseOrderLine = {
       itemId: r.item.id, name: r.item.name, unit: r.item.unit, packSize: r.item.packSize, packLabel: r.item.packSize ? r.item.packLabel ?? "colis" : null,
-      stock: r.quantity?.toFixed(4) ?? null, minStock: r.minStock?.toFixed(4) ?? null, targetStock: r.targetStock?.toFixed(4) ?? null,
+      stock: r.levelQuantity?.toFixed(4) ?? null, minStock: r.minStock?.toFixed(4) ?? null, targetStock: r.targetStock?.toFixed(4) ?? null,
       amount: q.amount && q.amount.gt(0) ? q.amount.toFixed(4) : null, unitPriceHt: price, priceSource: source,
       occurrenceKey: stockOccurrenceKey(est, r.item.id, r.lastInflow),
     };
@@ -409,7 +409,7 @@ export async function getDraft(ctx: AccessContext, id: string, dbx: DB = default
   if (d.kind === "purchase_order" && hasPermission(ctx.role, "stock.view")) {
     const ids = new Set(((d.payload as unknown as PurchaseOrderPayload).lines ?? []).map((l) => l.itemId));
     live = new Map((await stockLevels(ctx, d.establishmentId, {}, dbx)).filter((r) => ids.has(r.item.id))
-      .map((r) => [r.item.id, { stock: r.quantity?.toFixed(4) ?? null, status: r.status, minStock: r.minStock?.toFixed(4) ?? null, targetStock: r.targetStock?.toFixed(4) ?? null }]));
+      .map((r) => [r.item.id, { stock: r.levelQuantity?.toFixed(4) ?? null, status: r.status, minStock: r.minStock?.toFixed(4) ?? null, targetStock: r.targetStock?.toFixed(4) ?? null }]));
   }
   return { draft: d, establishmentName: e?.name ?? "", decidedByName: by?.name ?? null, live };
 }

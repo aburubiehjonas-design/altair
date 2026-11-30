@@ -26,14 +26,14 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function setMappingAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("recipes.manage");
   return run("association", async () => {
-    await setProductMapping(s.ctx, { label: str(f, "label"), recipeId: str(f, "recipeId"), portionsPerSale: str(f, "portionsPerSale") });
+    await setProductMapping(s.ctx, { label: str(f, "label"), recipeId: str(f, "recipeId"), portionsPerSale: str(f, "portionsPerSale"), code: f.has("code") ? str(f, "code") : undefined });
     return `« ${str(f, "label").trim()} » associé (appliqué aussi aux ventes passées).`;
   });
 }
 
 export async function ignoreProductAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("recipes.manage");
-  return run("hors stock", async () => { await ignoreProduct(s.ctx, str(f, "label")); return `« ${str(f, "label").trim()} » déclaré hors stock.`; });
+  return run("hors stock", async () => { await ignoreProduct(s.ctx, str(f, "label"), undefined, f.has("code") ? str(f, "code") : undefined); return `« ${str(f, "label").trim()} » déclaré hors stock.`; });
 }
 
 export async function deleteMappingAction(_p: FormState, f: FormData): Promise<FormState> {

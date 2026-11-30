@@ -1,0 +1,177 @@
+/**
+ * Dates limites des lots reçus (DLC et DDM, ex-DLUO) : saisies à la réception d'une commande ou à la main, alerte de
+ * péremption et déclencheur d'automatisation « peremption ». Le reste d'un lot en stock est ESTIMÉ (premier entré, premier
+ * sorti) à partir du stock de l'établissement : ALTAIR ne trace pas la sortie de chaque lot. Aucune donnée n'est jetée ni
+ * déclarée en perte automatiquement. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement,
+ * audit pour toute écriture.
+ */
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { stockLevels } from "./products";
+import { getRotationSettings } from "./theoretical-stock";
+
+export class ExpiryError extends Error {}
+
+export const EXPIRY_KINDS = [
+  { code: "dlc", label: "DLC", long: "Date limite de consommation" },
+  { code: "ddm", label: "DDM", long: "Date de durabilité minimale (ex-DLUO)" },
+] as const;
+export type ExpiryKind = (typeof EXPIRY_KINDS)[number]["code"];
+export const CLOSE_REASONS = [
+  { code: "ecoule", label: "Écoulé (consommé)" },
+  { code: "perte", label: "Jeté (perte déclarée)" },
+  { code: "retour", label: "Rendu au fournisseur" },
+  { code: "erreur", label: "Saisie erronée" },
+] as const;
+export const expiryKindLabel = (k: string) => EXPIRY_KINDS.find((x) => x.code === k)?.label ?? k;
+
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const qty = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", ".")).refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)");
+const lotNo = z.string().trim().max(60, "N° de lot : 60 caractères au maximum").optional().nullable().transform((v) => v || null);
+
+/** Date limite saisie sur une ligne de réception : vide = aucune. */
+export const receptionExpirySchema = z.object({
+  expiresOn: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date limite au format AAAA-MM-JJ"),
+  kind: z.enum(["dlc", "ddm"]).optional().nullable().transform((v) => v ?? "dlc"),
+  lotNumber: lotNo,
+});
+export type ReceptionExpiry = z.output<typeof receptionExpirySchema>;
+
+export const expiryLotSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  itemId: z.string().uuid("Produit obligatoire"),
+  kind: z.enum(["dlc", "ddm"], { message: "Type de date : DLC ou DDM" }),
+  expiresOn: isoDate,
+  receivedOn: isoDate,
+  quantity: qty,
+  lotNumber: lotNo,
+});
+export type ExpiryLotInput = z.input<typeof expiryLotSchema>;
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Lots créés par une réception de commande (appelé dans la transaction de la réception, droits déjà vérifiés) :
+ * une ligne reçue (quantité > 0) avec une date limite donne un lot.
+ */
+export async function insertReceptionLotsUnchecked(tx: Tx, ctx: AccessContext, establishmentId: string, receivedOn: string,
+  lines: { orderLineId: string; itemId: string; quantity: string; expiry: ReceptionExpiry }[]) {
+  const rows = lines.filter((l) => l.expiry.expiresOn && new D(l.quantity).gt(0)).map((l) => ({
+    organizationId: ctx.organizationId, establishmentId, itemId: l.itemId, kind: l.expiry.kind, expiresOn: l.expiry.expiresOn!, receivedOn,
+    quantity: new D(l.quantity).toFixed(4), lotNumber: l.expiry.lotNumber, orderLineId: l.orderLineId, createdBy: ctx.userId,
+  }));
+  if (!rows.length) return [];
+  return tx.insert(schema.stockExpiryLots).values(rows).returning({ id: schema.stockExpiryLots.id });
+}
+
+/** Lot saisi à la main (livraison sans commande, production maison étiquetée…). */
+export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const data = expiryLotSchema.parse(input);
+  await requireEstablishment(ctx, data.establishmentId, dbx);
+  if (data.receivedOn > today()) throw new ExpiryError("La date de réception ne peut pas être dans le futur.");
+  const [item] = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!item) throw new ExpiryError("Produit introuvable.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.stockExpiryLots).values({
+      organizationId: ctx.organizationId, establishmentId: data.establishmentId, itemId: data.itemId, kind: data.kind, expiresOn: data.expiresOn,
+      receivedOn: data.receivedOn, quantity: new D(data.quantity).toFixed(4), lotNumber: data.lotNumber, createdBy: ctx.userId,
+    }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.expiry_lot.create", entityType: "stock_expiry_lot", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+/** Clôt un lot (écoulé, jeté, rendu, erreur de saisie). Une perte se déclare à part (Stocks › Pertes). */
+export async function closeExpiryLot(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ExpiryError("Lot introuvable.");
+  if (!CLOSE_REASONS.some((r) => r.code === reason)) throw new ExpiryError("Motif de clôture invalide.");
+  const L = schema.stockExpiryLots;
+  const [lot] = await dbx.select().from(L).where(and(eq(L.id, id), eq(L.organizationId, ctx.organizationId)));
+  if (!lot) throw new ExpiryError("Lot introuvable.");
+  await requireEstablishment(ctx, lot.establishmentId, dbx);
+  if (lot.closedAt) throw new ExpiryError("Ce lot est déjà clos.");
+  await dbx.transaction(async (tx) => {
+    const r = await tx.update(L).set({ closedReason: reason, closedAt: new Date(), closedBy: ctx.userId }).where(and(eq(L.id, id), isNull(L.closedAt))).returning({ id: L.id });
+    if (!r.length) throw new ExpiryError("Ce lot est déjà clos.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.expiry_lot.close", entityType: "stock_expiry_lot", entityId: id, before: { closedAt: null }, after: { reason } });
+  });
+  return lot;
+}
+
+export type ExpiryState = "perime" | "bientot" | "ok" | "ecoule_probable";
+export interface ExpiryRow {
+  lot: typeof schema.stockExpiryLots.$inferSelect;
+  item: { id: string; name: string; unit: string };
+  /** Reste estimé en stock (premier entré, premier sorti) ; null = stock du produit inconnu (aucun inventaire validé). */
+  remaining: D | null;
+  daysLeft: number;
+  state: ExpiryState;
+}
+
+/**
+ * Répartit le stock actuel d'un produit sur ses lots ouverts, du plus récent au plus ancien (premier entré, premier sorti) :
+ * les lots les plus anciens sont réputés consommés en premier. Fonction pure.
+ */
+export function allocateFifo<T extends { receivedOn: string; quantity: string; createdAt?: Date }>(lots: readonly T[], stock: D | null): Map<T, D | null> {
+  const out = new Map<T, D | null>();
+  const sorted = [...lots].sort((a, b) => (b.receivedOn.localeCompare(a.receivedOn)) || ((b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0)));
+  let left = stock === null ? null : D.max(stock, 0);
+  for (const l of sorted) {
+    if (left === null) { out.set(l, null); continue; }
+    const take = D.min(new D(l.quantity), left);
+    out.set(l, take);
+    left = left.minus(take);
+  }
+  return out;
+}
+
+/** Lots ouverts d'un établissement avec reste estimé et état, du plus urgent au moins urgent. Sans droit : l'appelant vérifie. */
+async function openLotsUnchecked(ctx: AccessContext, establishmentId: string, asOf: string, alertDays: number, dbx: DB): Promise<ExpiryRow[]> {
+  const L = schema.stockExpiryLots;
+  const lots = await dbx.select().from(L).where(and(eq(L.organizationId, ctx.organizationId), eq(L.establishmentId, establishmentId), isNull(L.closedAt))).orderBy(asc(L.expiresOn));
+  if (!lots.length) return [];
+  const levels = await stockLevels(ctx, establishmentId, { asOf, includeArchived: true }, dbx);
+  const byItem = new Map(levels.map((r) => [r.item.id, r]));
+  const groups = new Map<string, typeof lots>();
+  for (const l of lots) groups.set(l.itemId, [...(groups.get(l.itemId) ?? []), l]);
+  const remaining = new Map<string, D | null>();
+  for (const [itemId, xs] of groups) for (const [l, r] of allocateFifo(xs, byItem.get(itemId)?.levelQuantity ?? null)) remaining.set(l.id, r);
+  const missingItems = lots.filter((l) => !byItem.has(l.itemId)).map((l) => l.itemId);
+  const extra = missingItems.length ? await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit }).from(schema.purchaseItems)
+    .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, missingItems))) : [];
+  const names = new Map([...levels.map((r) => [r.item.id, { id: r.item.id, name: r.item.name, unit: r.item.unit }] as const), ...extra.map((i) => [i.id, i] as const)]);
+  return lots.map((lot) => {
+    const rem = remaining.get(lot.id) ?? null;
+    const daysLeft = daysBetween(asOf, lot.expiresOn);
+    const state: ExpiryState = rem !== null && rem.isZero() ? "ecoule_probable" : daysLeft < 0 ? "perime" : daysLeft <= alertDays ? "bientot" : "ok";
+    return { lot, item: names.get(lot.itemId) ?? { id: lot.itemId, name: "Produit inconnu", unit: "" }, remaining: rem, daysLeft, state };
+  });
+}
+
+/** Lots ouverts d'un établissement (page Stocks › Dates limites). */
+export async function listExpiryLots(ctx: AccessContext, establishmentId: string, asOf: string = today(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const settings = await getRotationSettings(ctx, establishmentId, dbx);
+  const rows = await openLotsUnchecked(ctx, establishmentId, asOf, settings.expiryAlertDays, dbx);
+  const order: ExpiryState[] = ["perime", "bientot", "ok", "ecoule_probable"];
+  rows.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.lot.expiresOn.localeCompare(b.lot.expiresOn));
+  return { rows, alertDays: settings.expiryAlertDays, asOf };
+}
+
+/** Lots à signaler (périmés ou dans le préavis, avec un reste estimé non nul ou inconnu) : centre d'alertes et automatisations. */
+export async function expiryAlerts(ctx: AccessContext, establishmentId: string, asOf: string = today(), dbx: DB = defaultDb) {
+  const r = await listExpiryLots(ctx, establishmentId, asOf, dbx);
+  return r.rows.filter((x) => x.state === "perime" || x.state === "bientot");
+}

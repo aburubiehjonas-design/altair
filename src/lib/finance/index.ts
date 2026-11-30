@@ -18,6 +18,7 @@ export * from "./sales-metrics";
 export * from "./payroll-cost";
 export * from "./service-periods";
 export * from "./theoretical-stock";
+export * from "./recipe-versions";
 export * from "./menu-engineering";
 export * from "./price-rise";
 export * from "./supplier-offers";
