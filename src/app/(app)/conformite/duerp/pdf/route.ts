@@ -9,7 +9,7 @@ const text = (body: string, status: number) => new Response(body, { status, head
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return text("Non authentifié", 401);
-  if (!hasPermission(s.ctx.role, "compliance.view")) return text("Accès refusé", 403);
+  if (!hasPermission(s.ctx, "compliance.view")) return text("Accès refusé", 403);
   const sp = new URL(req.url).searchParams;
   const e = sp.get("e") ?? "", v = sp.get("v");
   if (!UUID.test(e)) return text("Établissement invalide.", 400);

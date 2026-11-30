@@ -59,6 +59,13 @@ export function planningMail(o: { firstName: string; monday: string; sunday: str
   };
 }
 
+export function planningWithdrawnMail(o: { firstName: string; monday: string; sunday: string; sender: string }) {
+  return {
+    subject: `Planning retiré : semaine du ${frDate(o.monday)}`,
+    text: `Bonjour ${o.firstName},\n\nLe planning de la semaine du ${frDate(o.monday)} au ${frDate(o.sunday)} a été retiré pour être corrigé. Les horaires reçus précédemment ne sont plus valables : vous recevrez la nouvelle version dès sa publication.${sign(o.sender)}`,
+  };
+}
+
 export function absenceRequestMail(o: { employee: string; what: string; comment: string | null; link: string; sender: string }) {
   return {
     subject: `Demande d'absence : ${o.employee}`,

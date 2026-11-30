@@ -15,7 +15,7 @@ La page `/modules` affiche l'état de tous les modules ; `tests/unit/registries.
 | Masse salariale | 10 | 2 | Développée (v0.82) | Masse salariale chargée estimée (planning publié, pointages, contrats × coefficient de charges patronales saisi, à valider par l'expert-comptable) dans le labor cost et le résultat, sans double comptage avec la paie saisie ; paramètres versionnés ; alerte masse salariale / CA. Estimation, pas la paie (`/finance/masse-salariale`) |
 | Charges | 10 | 2 | En développement | Saisie, suppression tracée |
 | Ventes | 13 | 2 | En développement | Import CSV ALTAIR v1, historique des lots |
-| Groupe / Administration | 37 | 1 | En développement | Tableau de bord groupe `/groupe` (v0.107 : établissements et sociétés côte à côte, totaux, comparaison, résumé hebdomadaire en aperçu) ; sociétés, participations, établissements, membres (lecture), audit |
+| Groupe / Administration | 37 | 1 | En développement | Tableau de bord groupe `/groupe` (v0.119 : établissements et sociétés côte à côte, totaux, comparaison, résumé hebdomadaire en aperçu) ; sociétés, participations, établissements, membres (lecture), audit |
 | Intégrations (Connect) | 38 | 1 | En développement | Registre et états réels |
 | Intelligence | 8 | 9 | En attente d'accès API (v0.33.0) | Assistant en lecture seule sur les moteurs d'ALTAIR (rapport, alertes, réservations, devis), clé Anthropic, plafond mensuel ; assistants spécialisés plus tard |
 | Documents | 35 | 6 | En développement (v0.30.0) | Documents de l'établissement, échéances et alertes, renouvellement ; OCR plus tard |

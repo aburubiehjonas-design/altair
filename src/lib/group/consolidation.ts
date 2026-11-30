@@ -1,5 +1,5 @@
 /**
- * Tableau de bord groupe (v0.107) : règles pures, sans base de données.
+ * Tableau de bord groupe (v0.119) : règles pures, sans base de données.
  * Les valeurs viennent toutes des moteurs des autres modules (résultat estimé, réputation, conformité, alertes) :
  * ce fichier ne fait que les comparer, les classer et les mettre en forme (résumé hebdomadaire).
  */
@@ -129,7 +129,7 @@ function block(e: SummaryEstablishment, title: string): { title: string; items: 
 
 /**
  * Résumé hebdomadaire du groupe (semaine écoulée, lundi → dimanche, comparée à la semaine d'avant). Texte brut prêt pour un
- * e-mail ; ALTAIR ne l'envoie pas (aperçu seulement, K-186).
+ * e-mail ; ALTAIR ne l'envoie pas (aperçu seulement, K-199).
  */
 export function buildWeeklySummary(input: WeeklySummaryInput): WeeklySummary {
   const lines: WeeklySummary["lines"] = [];

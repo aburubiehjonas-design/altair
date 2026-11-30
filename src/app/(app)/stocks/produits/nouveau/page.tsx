@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Nouveau produit" };
 
 export default async function NewProductPage() {
   const s = await requirePage("stock.manage");
-  const [vocab, suppliers] = await Promise.all([productVocabulary(s.ctx), hasPermission(s.ctx.role, "purchases.view") ? listSuppliers(s.ctx) : []]);
+  const [vocab, suppliers] = await Promise.all([productVocabulary(s.ctx), hasPermission(s.ctx, "purchases.view") ? listSuppliers(s.ctx) : []]);
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Nouveau produit" description="Un produit est ce que vous stockez, comptez et utilisez dans vos recettes. Les factures d'achat le reconnaissent par son nom et son unité."

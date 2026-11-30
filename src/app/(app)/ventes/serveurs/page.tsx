@@ -23,13 +23,13 @@ const SOURCE = { auto: ["Automatique", "neutral"], manual: ["Choisi", "success"]
 
 export default async function ServersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("sales.view");
-  if (!hasPermission(s.ctx.role, "team.view")) {
+  if (!hasPermission(s.ctx, "team.view")) {
     return <><PageHeader eyebrow="ALTAIR Ventes" title="Serveurs et productivité" /><Alert tone="warning" title="Cette page affiche des données de salariés : elle demande l'accès au module Équipe." /></>;
   }
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const d = await getServerProductivity(s.ctx, scope.establishmentIds, scope.period);
-  const canManage = hasPermission(s.ctx.role, "team.manage");
+  const canManage = hasPermission(s.ctx, "team.manage");
   const estName = Object.fromEntries(scope.establishments.map((e) => [e.id, e.name]));
   const multi = new Set(d.rows.map((r) => r.establishmentId)).size > 1;
   const toFix = d.rows.filter((r) => !r.employeeId && r.source !== "manual").length;

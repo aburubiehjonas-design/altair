@@ -412,7 +412,7 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
  */
 export async function applyToPlanning(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "clock.manage");
-  if (!hasPermission(ctx.role, "team.manage")) throw new ClockError("Le report dans le planning demande le droit de gérer le planning.");
+  if (!hasPermission(ctx, "team.manage")) throw new ClockError("Le report dans le planning demande le droit de gérer le planning.");
   const board = await dayBoard(ctx, establishmentId, day, now, dbx);
   let applied = 0;
   const skipped: string[] = [];

@@ -31,7 +31,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
   const r: ClosingReport | null = q.establishmentId
     ? await closingReport(s.ctx, q.establishmentId, q.day).catch((e) => { if (e instanceof ReportError) { empty = e.message; return null; } throw e; })
     : null;
-  const manage = hasPermission(s.ctx.role, "reports.manage");
+  const manage = hasPermission(s.ctx, "reports.manage");
   const many = q.scope.establishments.length > 1;
   const nav = (day: string) => `/rapports/fermeture?${new URLSearchParams({ ...(q.establishmentId ? { e: q.establishmentId } : {}), jour: day })}`;
 

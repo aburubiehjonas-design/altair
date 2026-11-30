@@ -8,7 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer"]);
+export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
 export const importStatusEnum = pgEnum("import_status", ["completed", "rejected", "reverted"]);
 export const connectionStatusEnum = pgEnum("connection_status", ["not_configured", "pending_verification", "connected", "error", "disabled"]);
@@ -29,6 +29,8 @@ export const organizations = pgTable("organizations", {
   createdVia: text("created_via"),
   /** Liste « Bien démarrer » masquée par la direction (page d'accueil). */
   onboardingDismissedAt: timestamp("onboarding_dismissed_at", { withTimezone: true }),
+  /** Étapes de la configuration guidée (/configuration) déclarées « pas concerné » par la direction (clés de src/lib/services/setup-guide.ts). */
+  onboardingSkipped: jsonb("onboarding_skipped").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   /**
    * Société de test interne (essais du porteur sur des données réelles de test), distincte de la démonstration
    * (is_demo : données fictives de scripts/seed-demo.ts) et des restaurants en production (ni l'un ni l'autre).
@@ -91,6 +93,9 @@ export const memberships = pgTable("memberships", {
   role: roleEnum("role").notNull(),
   /** true = accès à tous les établissements ; false = limité à membership_establishments */
   allEstablishments: boolean("all_establishments").notNull().default(true),
+  /** Accès ajoutés ou retirés à cette personne par le propriétaire, en plus des droits de son rôle (codes de permission). */
+  permissionsAdded: text("permissions_added").array().notNull().default(sql`'{}'::text[]`),
+  permissionsRemoved: text("permissions_removed").array().notNull().default(sql`'{}'::text[]`),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
 
@@ -1005,6 +1010,8 @@ export const employees = pgTable("employees", {
   /** Compte ALTAIR du salarié (espace salarié, étape 5). */
   userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Masqué du planning (toujours dans les effectifs) : n'y apparaît plus sauf s'il a un shift ou une absence la semaine affichée. */
+  planningHidden: boolean("planning_hidden").notNull().default(false),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -1075,6 +1082,8 @@ export const shifts = pgTable("shifts", {
   /** Étiquette libre : Matin, Fermeture, Coupure… */
   tag: text("tag"),
   note: text("note"),
+  /** Couleur choisie pour le shift (clé de la palette SHIFT_COLORS) ; vide = couleur de l'équipe. */
+  color: text("color"),
   /** Heures réelles (étape 3) : saisies à la validation du shift. */
   actualStart: text("actual_start"),
   actualEnd: text("actual_end"),
@@ -1093,6 +1102,28 @@ export const shifts = pgTable("shifts", {
   index("shifts_emp_date_idx").on(t.employeeId, t.date),
   check("shifts_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shifts_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
+]);
+
+/** Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. */
+export const shiftTemplates = pgTable("shift_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** Équipe à laquelle le modèle est proposé en premier ; vide = toutes. */
+  team: text("team"),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  breakMinutes: integer("break_minutes").notNull().default(0),
+  tag: text("tag"),
+  color: text("color"),
+  position: integer("position").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("shift_templates_est_idx").on(t.establishmentId),
+  check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
+  check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
 ]);
 
 /** Journée non travaillée au planning : repos, congé, absence (une ligne par jour, demi-journée possible). */
@@ -2278,6 +2309,8 @@ export const marketingCampaigns = pgTable("marketing_campaigns", {
   segment: text("segment").notNull(),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
+  /** Version SMS facultative (v0.111) : jamais envoyée par ALTAIR, exportée avec les numéros des clients d'accord SMS. */
+  smsText: text("sms_text"),
   status: text("status").notNull().default("brouillon"),
   recipientsCount: integer("recipients_count").notNull().default(0),
   sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -2535,6 +2568,8 @@ export const leads = pgTable("leads", {
   nextAction: text("next_action"),
   ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"),
+  /** Menu prédéfini choisi par le client (formulaire en ligne) ou retenu par l'équipe. */
+  setMenuId: uuid("set_menu_id").references((): AnyPgColumn => setMenus.id, { onDelete: "set null" }),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -3293,13 +3328,104 @@ export const salesProductRecipeHistory = pgTable("sales_product_recipe_history",
 ]);
 
 /**
+ * Programme de fidélité d'un établissement (v0.109) : une récompense toutes les N visites honorées
+ * (réservations « arrivée » ou « terminée » à partir de la date de départ). Pas de points monétaires :
+ * la récompense est un libellé (« dessert offert »), jamais un montant comptable.
+ */
+export const loyaltyPrograms = pgTable("loyalty_programs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  active: boolean("active").notNull().default(true),
+  visitsPerReward: integer("visits_per_reward").notNull(),
+  rewardLabel: text("reward_label").notNull(),
+  /** Visites comptées à partir de ce jour (inclus). */
+  startsOn: date("starts_on", { mode: "string" }).notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("loyalty_programs_est_uq").on(t.establishmentId),
+  index("loyalty_programs_org_idx").on(t.organizationId),
+  check("loyalty_programs_visits_ck", sql`${t.visitsPerReward} BETWEEN 2 AND 50`),
+]);
+
+/**
+ * Mouvements de fidélité : ajustement manuel (visite non réservée, geste commercial, correction) ou récompense remise.
+ * `visits` est signé : une récompense retire le nombre de visites exigé au moment de la remise.
+ */
+export const loyaltyEvents = pgTable("loyalty_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  visits: integer("visits").notNull(),
+  label: text("label").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("loyalty_events_customer_idx").on(t.customerId, t.establishmentId),
+  index("loyalty_events_est_idx").on(t.establishmentId, t.createdAt),
+  check("loyalty_events_kind_ck", sql`${t.kind} IN ('ajustement', 'recompense')`),
+  check("loyalty_events_visits_ck", sql`${t.visits} <> 0 AND (${t.kind} <> 'recompense' OR ${t.visits} < 0)`),
+]);
+
+/**
+ * Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout
+ * (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). Nom et adresse viennent de l'établissement.
+ */
+export const seoProfiles = pgTable("seo_profiles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  description: text("description"),
+  cuisines: text("cuisines").array().notNull().default(sql`'{}'::text[]`),
+  priceRange: text("price_range"),
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  menuUrl: text("menu_url"),
+  /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
+  links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
+  keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_profiles_est_uq").on(t.establishmentId),
+  index("seo_profiles_org_idx").on(t.organizationId),
+  check("seo_profiles_price_ck", sql`${t.priceRange} IS NULL OR ${t.priceRange} IN ('€', '€€', '€€€', '€€€€')`),
+]);
+
+/**
+ * Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). L'empreinte des informations
+ * (nom, adresse, téléphone, site) au moment de la vérification permet de signaler tout seul une fiche à corriger.
+ */
+export const seoListings = pgTable("seo_listings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  directory: text("directory").notNull(),
+  url: text("url"),
+  status: text("status").notNull(),
+  napHash: text("nap_hash"),
+  checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
+  index("seo_listings_org_idx").on(t.organizationId),
+  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+]);
+
+/**
  * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
  * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
  */
 export const aiActions = pgTable("ai_actions", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  /** negotiation_email */
+  /** negotiation_email, price_change (v0.101) */
   kind: text("kind").notNull(),
   /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
   sourceKey: text("source_key").notNull(),
@@ -3308,7 +3434,7 @@ export const aiActions = pgTable("ai_actions", {
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   sourceHref: text("source_href"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  /** pending, sent (mis en file d'envoi Gmail), applied (appliqué dans ALTAIR), done_manual (traité hors ALTAIR), discarded */
   status: text("status").notNull().default("pending"),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -3317,8 +3443,58 @@ export const aiActions = pgTable("ai_actions", {
 }, (t) => [
   index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
   uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
-  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
-  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email', 'price_change')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'applied', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/**
+ * Recommandations ignorées (v0.117) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste
+ * jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours. Rien n'est supprimé des données.
+ */
+export const aiRecoDismissals = pgTable("ai_reco_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Identifiant stable de la recommandation (ex. achats.hausse.<produit>, carte.prix.<clé>). */
+  recoId: text("reco_id").notNull(),
+  /** Titre au moment où elle a été ignorée (lisible même si la recommandation a disparu depuis). */
+  title: text("title").notNull(),
+  reason: text("reason").notNull(),
+  until: date("until", { mode: "string" }).notNull(),
+  dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("ai_reco_dismissals_uq").on(t.organizationId, t.recoId),
+  check("ai_reco_dismissals_reason_ck", sql`length(trim(${t.reason})) >= 3`),
+]);
+
+/**
+ * Menus prédéfinis (v0.113) : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin…)
+ * avec leurs dates. Lignes par personne (prix TTC et taux de TVA), reprises telles quelles dans un devis.
+ */
+export const setMenus = pgTable("set_menus", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  occasion: text("occasion"),
+  description: text("description"),
+  lines: jsonb("lines").$type<{ label: string; description: string | null; unitPriceTtc: string; vatRate: string }[]>().notNull(),
+  minGuests: integer("min_guests"),
+  maxGuests: integer("max_guests"),
+  availableFrom: date("available_from", { mode: "string" }),
+  availableTo: date("available_to", { mode: "string" }),
+  /** Fiches techniques du menu (une portion par personne) : coût matière estimé. */
+  recipeIds: uuid("recipe_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("set_menus_est_idx").on(t.organizationId, t.establishmentId, t.category),
+  check("set_menus_category_ck", sql`${t.category} IN ('carte', 'groupe', 'evenement')`),
+  check("set_menus_guests_ck", sql`(${t.minGuests} IS NULL OR ${t.minGuests} > 0) AND (${t.maxGuests} IS NULL OR ${t.maxGuests} > 0) AND (${t.minGuests} IS NULL OR ${t.maxGuests} IS NULL OR ${t.minGuests} <= ${t.maxGuests})`),
+  check("set_menus_dates_ck", sql`${t.availableFrom} IS NULL OR ${t.availableTo} IS NULL OR ${t.availableFrom} <= ${t.availableTo}`),
 ]);

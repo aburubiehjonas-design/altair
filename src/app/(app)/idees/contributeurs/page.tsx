@@ -13,7 +13,7 @@ const small = "inline-flex h-8 items-center rounded-lg border border-border px-3
 
 export default async function ContributorsPage() {
   const s = await requirePage("feedback.use");
-  const manage = hasPermission(s.ctx.role, "feedback.manage");
+  const manage = hasPermission(s.ctx, "feedback.manage");
   const rows = await contributors(s.ctx);
   const active = rows.filter((r) => r.points > 0);
   const P = CONTRIBUTION_POINTS;

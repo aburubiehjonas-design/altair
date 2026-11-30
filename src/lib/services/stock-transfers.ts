@@ -179,13 +179,13 @@ export async function getTransfer(ctx: AccessContext, id: string, dbx: DB = defa
     .from(schema.stockTransferLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.stockTransferLines.itemId))
     .where(and(eq(schema.stockTransferLines.transferId, id), eq(schema.stockTransferLines.organizationId, ctx.organizationId)))
     .orderBy(asc(schema.purchaseItems.name));
-  const canCancel = !t.cancelledAt && hasPermission(ctx.role, "stock.manage") && inScope(ctx, t.fromEstablishmentId) && inScope(ctx, t.toEstablishmentId);
+  const canCancel = !t.cancelledAt && hasPermission(ctx, "stock.manage") && inScope(ctx, t.fromEstablishmentId) && inScope(ctx, t.toEstablishmentId);
   return { transfer: t, fromName: from?.name ?? "", toName: to?.name ?? "", authorName: author?.name ?? null, lines, canCancel };
 }
 
 /** Valeurs signées des transferts par établissement et catégorie (coût des marchandises). Droit « finance.view » ou « stock.view ». */
 export async function transferValuesByCategory(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
-  if (!hasPermission(ctx.role, "finance.view") && !hasPermission(ctx.role, "stock.view")) throw new PermissionDeniedError("finance.view");
+  if (!hasPermission(ctx, "finance.view") && !hasPermission(ctx, "stock.view")) throw new PermissionDeniedError("finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   return transferValuesByCategoryUnchecked(ctx, establishmentIds, period, dbx);
 }

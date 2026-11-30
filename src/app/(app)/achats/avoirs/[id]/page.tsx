@@ -22,7 +22,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
   if (!data) notFound();
   const { req: r, supplier, lines, order, invoice, creditNote, gap } = data;
   const status = r.status as CreditStatus;
-  const canManage = hasPermission(s.ctx.role, "purchases.manage");
+  const canManage = hasPermission(s.ctx, "purchases.manage");
   const open = status === "open" || status === "sent";
   const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);

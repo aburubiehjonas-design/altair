@@ -17,13 +17,135 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.107.0",
+    version: "0.119.0",
     date: "2026-11-30",
     title: "Tableau de bord du groupe",
     highlights: [
       { text: "Nouvelle page « Groupe » : tous vos établissements et sociétés côte à côte (chiffre d'affaires, couverts, ticket moyen, marges, food cost, masse salariale, objectif du mois, trésorerie, note des avis, conformité, alertes du jour), avec le total de chaque société et de l'ensemble.", href: "/groupe" },
       { text: "Comparez avec la période précédente ou la même période l'an dernier ; le meilleur et le moins bon établissement sont signalés pour chaque indicateur, et un clic ouvre le détail du module.", href: "/groupe" },
       { text: "Le résumé de la semaine du lundi est prêt à lire : ALTAIR le prépare mais ne l'envoie pas encore par e-mail.", href: "/groupe/resume" },
+    ],
+  },
+  {
+    version: "0.118.0",
+    date: "2026-11-30",
+    title: "Recommandations : ignorer ou marquer comme traitées",
+    highlights: [
+      { text: "Une recommandation qui ne vous concerne pas ? Ignorez-la avec une raison, pour 7, 30 ou 90 jours. Elle revient ensuite seulement si les chiffres la justifient encore.", href: "/intelligence/recommandations" },
+      { text: "Une fois l'e-mail envoyé ou le nouveau prix appliqué, la recommandation passe dans « Traitées récemment » : votre liste ne montre que ce qui reste à faire.", href: "/intelligence/recommandations" },
+    ],
+  },
+  {
+    version: "0.117.0",
+    date: "2026-11-30",
+    title: "Nouveau prix d'un plat proposé par ALTAIR",
+    highlights: [
+      { text: "Pour un plat très vendu mais peu rentable, cliquez sur « Préparer le nouveau prix » : ALTAIR propose un prix TTC qui rejoint la marge moyenne de vos plats, avec le calcul.", href: "/intelligence/recommandations" },
+      { text: "Ajustez le prix puis appliquez-le à la fiche technique en un clic. La caisse n'est pas modifiée : changez aussi le prix dans Cashpad.", href: "/intelligence/actions" },
+    ],
+  },
+  {
+    version: "0.116.0",
+    date: "2026-11-30",
+    title: "Masquer ou supprimer un salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, « Masquer du planning » : il reste dans l'équipe et le registre, mais n'encombre plus le planning tant que rien ne lui est posé.", href: "/equipe" },
+      { text: "Une fiche créée par erreur (sans contrat, pointage ni document) peut être supprimée définitivement. Les autres se sortent des effectifs, comme la loi l'exige." },
+    ],
+  },
+  {
+    version: "0.115.0",
+    date: "2026-11-30",
+    title: "Planning plus rapide",
+    highlights: [
+      { text: "Glissez un shift à la souris vers une autre personne ou un autre jour (Alt ou Ctrl pour le copier). Dans la vue Jour, faites glisser la barre pour décaler les horaires, ou son bord droit pour changer la fin.", href: "/planning" },
+      { text: "Shifts prédéfinis (Matin, Fermeture…) : créez-les une fois, puis glissez-les sur le planning ou ajoutez-les en un clic. ALTAIR vous propose vos horaires les plus fréquents.", href: "/planning/modeles" },
+      { text: "Couleurs par shift, salle et cuisine séparées par un bandeau dans la même vue (avec un filtre par équipe), numéro de semaine, heures du contrat, écart et cumul d'heures pour chaque salarié, bandeaux de repos et de congés." },
+      { text: "Supprimez les shifts de plusieurs personnes sur plusieurs jours en une fois, imprimez le planning en PDF (toutes équipes ou une seule) et dépubliez une semaine : les salariés sont prévenus par e-mail, à la publication comme au retrait." },
+      { text: "Sous le planning, les responsables voient les heures réellement pointées à la pointeuse. Les salariés ne les voient pas." },
+    ],
+  },
+  {
+    version: "0.114.0",
+    date: "2026-11-30",
+    title: "Rôles et accès sur mesure",
+    highlights: [
+      { text: "Nouveaux rôles : RH et planning, Contrôleur de gestion et Achats, en plus de Salarié, Responsable, Directeur et Propriétaire. Chacun ne voit que ce qui le concerne.", href: "/administration" },
+      { text: "Le propriétaire garde tous les accès et peut ajouter ou retirer chaque accès à une personne précise (par exemple montrer la banque à un responsable, ou lui retirer le marketing) : Administration, « Ajouter ou retirer des accès »." },
+      { text: "Sur la fiche d'un salarié, trois types d'accès : espace salarié complet, HACCP seulement, ou RH et planning. Un responsable ne peut pas donner un accès plus large que le sien." },
+    ],
+  },
+  {
+    version: "0.113.0",
+    date: "2026-11-30",
+    title: "Menus prédéfinis et menus d'événement",
+    highlights: [
+      { text: "Créez vos menus une fois pour toutes dans Commercial › Menus prédéfinis : formules de la carte, menus de groupe et menus d'événement (Noël, Saint-Valentin, Nouvel An…), avec prix par personne, nombre de convives et dates. Les dates des grandes occasions sont proposées toutes seules.", href: "/commercial/menus" },
+      { text: "Sur chaque demande de groupe, ALTAIR propose les menus qui correspondent à la date, au nombre de personnes et au budget. Un clic pour retenir un menu, un clic pour le devis déjà rempli." },
+      { text: "Vos clients voient vos menus de groupe et d'événement sur le formulaire de demande en ligne et peuvent en choisir un : la demande arrive avec le menu retenu." },
+    ],
+  },
+  {
+    version: "0.112.0",
+    date: "2026-11-30",
+    title: "Référencement",
+    highlights: [
+      { text: "Nouveau module Référencement : une seule fiche de votre restaurant, remplie automatiquement avec vos données (adresse, horaires de réservation, réservation en ligne, avis), à reprendre à l'identique sur Google, Apple Plans, Bing, TheFork, Tripadvisor et votre site.", href: "/referencement" },
+      { text: "Un score de visibilité vous dit quoi faire pour être mieux trouvé : description, mots-clés locaux, horaires, réponses aux avis, présence sur les annuaires." },
+      { text: "Le balisage pour Google et les assistants IA est généré tout seul, à coller sur votre site. Si votre téléphone ou votre adresse change, ALTAIR signale les annuaires à corriger." },
+    ],
+  },
+  {
+    version: "0.111.0",
+    date: "2026-11-30",
+    title: "Campagnes suggérées et version SMS",
+    highlights: [
+      { text: "Marketing propose chaque jour les campagnes utiles d'après vos clients : habitués à faire revenir, anniversaires, récompenses de fidélité, nouveaux clients. Un clic ouvre la campagne déjà rédigée, à relire.", href: "/marketing" },
+      { text: "Ajoutez une version SMS à une campagne : ALTAIR n'envoie pas de SMS, mais exporte les numéros des clients d'accord SMS avec le message personnalisé pour votre outil d'envoi." },
+      { text: "Une campagne envoyée affiche le chiffre estimé qu'elle a généré : couverts réservés par les destinataires dans les 30 jours × votre panier moyen (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
+    version: "0.110.0",
+    date: "2026-11-30",
+    title: "Analyse de la clientèle",
+    highlights: [
+      { text: "Nouvelle page Clients › Analyse : clients venus sur 12 mois, nouveaux clients, taux de retour, visites par client, jours entre deux visites et taux de non-venue, calculés tout seuls à partir des réservations.", href: "/clients/analyse" },
+      { text: "La liste des habitués qui ne sont pas revenus depuis 90 jours, avec ceux que vous pouvez joindre par e-mail, et vos meilleurs clients de l'année." },
+      { text: "Croisement avec vos ventes importées : part des couverts servis à des clients connus et chiffre estimé qu'ils représentent (estimation, pas un chiffre comptable)." },
+    ],
+  },
+  {
+    version: "0.109.0",
+    date: "2026-11-30",
+    title: "Programme de fidélité",
+    highlights: [
+      { text: "Lancez un programme de fidélité par établissement : une récompense (dessert offert, coupe de champagne…) toutes les N visites. Les visites se comptent toutes seules à partir des réservations honorées, sans rien saisir.", href: "/clients/fidelite" },
+      { text: "La fiche client affiche sa carte de fidélité : visites, récompense disponible, bouton « Remettre » et historique. Une visite sans réservation peut être ajoutée à la main, avec un motif." },
+      { text: "Deux nouveaux publics de campagne : « Récompense de fidélité à offrir » et « À une visite d'une récompense ».", href: "/marketing/nouvelle" },
+    ],
+  },
+  {
+    version: "0.108.0",
+    date: "2026-11-30",
+    title: "Configuration guidée, sans saisie",
+    highlights: [
+      { text: "Une nouvelle page « Configuration guidée » reprend toutes les étapes de mise en route, en 5 phases, avec votre pourcentage d'avancement et la prochaine chose à faire.", href: "/configuration" },
+      { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
+      { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
+      { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+      { text: "Votre carte se crée toute seule à partir des ventes déjà importées : chaque produit vendu devient une fiche à son dernier prix, déjà reliée aux ventes. Vous cochez et validez.", href: "/configuration/carte" },
+      { text: "Vos fournisseurs sont repris des factures Pennylane, ou d'un fichier exporté de votre comptabilité.", href: "/configuration/fournisseurs" },
+      { text: "Importez tous vos salariés d'un coup depuis un fichier de votre logiciel de paie ou d'un tableur, avec un aperçu avant de valider.", href: "/configuration/salaries" },
+    ],
+  },
+  {
+    version: "0.107.0",
+    date: "2026-11-30",
+    title: "Pages plus rapides sur de gros volumes",
+    highlights: [
+      { text: "Le tableau de bord s'affiche deux fois plus vite avec un historique de ventes important (5 s ramenées à 2,3 s pour 550 000 lignes de ventes), le résultat estimé et les simulations d'investissement aussi.", href: "/" },
+      { text: "Les calculs restent exacts au centime : ils sont seulement faits plus efficacement." },
     ],
   },
   {
