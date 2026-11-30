@@ -138,6 +138,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
                   <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
                     <Input aria-label={`Prix ${r.name}`} value={v.price} onChange={(e) => set(r.itemId, { price: e.target.value })} inputMode="decimal" className="h-11 w-20! text-right lg:h-8 lg:w-24!" placeholder="0,00" />
                     {r.priceSource === "catalogue" && <span className="text-[10px] text-muted" title="Prix catalogue">cat.</span>}
+                    {r.priceSource === "offre" && <span className="text-[10px] text-muted" title="Prix de l'offre du fournisseur (ramené à l'unité de stock)">offre</span>}
                   </div>
                   <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">{ht ? formatEUR(ht) : ""}</span>
                 </li>

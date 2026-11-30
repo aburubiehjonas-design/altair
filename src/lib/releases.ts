@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Commandes au prix de l'offre fournisseur",
+    highlights: [
+      { text: "Un bon de commande reprend maintenant le prix de l'offre active du fournisseur (ramené au kg, au litre ou à la pièce), sauf si sa dernière facture est plus récente : c'est alors le prix réellement payé.", href: "/achats/commandes" },
+      { text: "Un produit pour lequel le fournisseur a une offre apparaît dans sa liste de commande, même s'il n'est pas son fournisseur habituel." },
+      { text: "Pendant un inventaire, chaque produit associé à une fiche affiche aussi le stock attendu d'après les ventes de caisse, pour repérer tout de suite un écart.", href: "/stocks/inventaires" },
+    ],
+  },
+  {
     version: "0.101.0",
     date: "2026-11-30",
     title: "Associations ventes ↔ fiches datées",

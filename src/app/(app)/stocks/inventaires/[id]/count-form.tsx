@@ -17,6 +17,8 @@ export type CountRow = {
   quantity: string;
   /** Stock théorique à la date du comptage (null = inconnu, aucun inventaire validé avant). */
   theoretical: string | null;
+  /** Attendu selon les ventes × fiches (estimation) ; null si le produit n'est couvert par aucune fiche ou sans ventes. */
+  expected?: string | null;
   lastPrice: string | null;
   /** Code-barres normalisé du produit (scan). */
   barcode: string | null;
@@ -166,7 +168,8 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
 }
 
 function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry: Entry; total: D | null; invalid: boolean; onChange: (p: Partial<Entry>) => void }) {
-  const gap = total !== null && r.theoretical !== null ? total.minus(r.theoretical) : null;
+  const ref = r.expected ?? r.theoretical;
+  const gap = total !== null && ref != null ? total.minus(ref) : null;
   const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${frNum(r.packSize)} ${r.unit}` : null;
   return (
     <li className={cn("flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4", total !== null && "bg-success/5")}>
@@ -174,6 +177,7 @@ function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry:
         <p className="font-medium leading-snug">{r.name}</p>
         <p className="mt-0.5 text-[11px] text-muted">
           Théorique : {r.theoretical === null ? "inconnu" : `${frNum(r.theoretical)} ${r.unit}`}
+          {r.expected != null && <span className="ml-1.5" title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)">· attendu selon les ventes : {frNum(r.expected)} {r.unit}</span>}
           {gap !== null && !gap.isZero() && <span className={cn("ml-1.5 font-medium", gap.lt(0) ? "text-warning" : "text-info")}>écart {gap.gt(0) ? "+" : "−"}{frNum(gap.abs())} {r.unit}</span>}
           {r.lastPrice ? <span className="ml-1.5">· {r.lastPrice}</span> : <span className="ml-1.5 text-warning">· aucun prix</span>}
         </p>

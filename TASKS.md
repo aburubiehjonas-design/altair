@@ -153,7 +153,7 @@
 - [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
 - [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
 - [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
-- [ ] Colonne « Attendu théorique » sur la page d'un inventaire (`/stocks/inventaires/[id]`)
+- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.102)
 - [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
@@ -169,7 +169,7 @@
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
 - [ ] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
-- [ ] Bons de commande préremplis au prix de l'offre (K-122)
+- [x] Bons de commande préremplis au prix de l'offre (K-122, v0.102)
 - [ ] Refuser ou confirmer un transfert daté avant un inventaire validé (K-123)
 
 ## Socle de conformité (v0.86)

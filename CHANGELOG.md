@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.102.0] — 30/11/2026 — Commandes au prix de l'offre, attendu selon les ventes
+### Ajouté
+- **Bon de commande au prix de l'offre (K-122)** : `orderCatalog` reprend l'offre active du fournisseur de la commande, ramenée à l'unité de stock (offre à la référence du produit d'abord, sinon la moins chère) ; une facture ou une réception de ce fournisseur plus récente que l'offre reste prioritaire (`orderPrice`). Contenu non convertible (colis, carton) : offre ignorée, dernier prix connu. Les produits avec une offre de ce fournisseur entrent dans son catalogue de commande ; « Commander à nouveau » en profite. Repère « offre » à côté du prix.
+- **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.
+### Tests
+- `order-offer-price.test.ts`.
+
 ## [0.101.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
 ### Ajouté
 - **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.

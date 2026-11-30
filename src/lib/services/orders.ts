@@ -7,7 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
+import { D, Money, convertQuantity, deliveryFee, normalizedOfferPrice, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { insertReceptionLotsUnchecked, receptionExpirySchema } from "./stock-expiry";
 import { requireEstablishment } from "./scope";
@@ -275,19 +275,56 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     .where(and(eq(schema.purchaseOrders.organizationId, ctx.organizationId), eq(schema.purchaseOrders.establishmentId, o.establishmentId), inArray(schema.purchaseOrders.status, ["sent", "confirmed"]), ne(schema.purchaseOrders.id, orderId)));
   const incoming = new Map<string, D>();
   for (const r of open) incoming.set(r.itemId, (incoming.get(r.itemId) ?? new D(0)).plus(r.quantity));
+  const offers = await supplierOfferPrices(ctx, o.supplierId, dbx);
   return levels
-    .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id))
+    .filter((r) => r.item.defaultSupplierId === o.supplierId || boughtIds.has(r.item.id) || offers.has(r.item.id))
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
       const packSize = r.item.packSize ? new D(r.item.packSize) : null;
       const need = r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
       return {
         itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: r.item.packLabel, packSize,
-        stock: r.quantity, incoming: inc, status: r.status, price: r.price,
+        stock: r.quantity, incoming: inc, status: r.status, price: orderPrice(r.price, offers.get(r.item.id), o.supplierId),
         /** Recommandation en colis (ou en unité de stock sans conditionnement). */
         suggested: need && need.gt(0) ? packsFor(need, packSize) : null,
       };
     });
+}
+
+type OfferPrice = { price: string; date: string; supplier: string; source: "offre"; supplierId: string; ref: string | null };
+
+/**
+ * Prix de l'offre active de ce fournisseur pour chaque produit, ramené à l'unité de stock (K-122). Plusieurs offres pour un
+ * même produit (références différentes) : celle dont la référence est celle du produit, sinon la moins chère. Une offre
+ * dont le contenu ne se convertit pas dans l'unité de stock est ignorée (le dernier prix connu reste utilisé).
+ */
+async function supplierOfferPrices(ctx: AccessContext, supplierId: string, dbx: DB) {
+  const O = schema.supplierOffers;
+  const rows = await dbx.select({ offer: O, itemUnit: schema.purchaseItems.unit, itemRef: schema.purchaseItems.supplierRef, supplier: schema.suppliers.name })
+    .from(O).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, O.itemId)).innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .where(and(eq(O.organizationId, ctx.organizationId), eq(O.supplierId, supplierId), isNull(O.archivedAt), isNull(schema.purchaseItems.archivedAt)));
+  const out = new Map<string, OfferPrice & { value: D; refMatch: boolean }>();
+  for (const r of rows) {
+    const { value } = normalizedOfferPrice(r.offer, r.itemUnit);
+    if (value === null) continue;
+    const refMatch = !!r.offer.supplierRef && !!r.itemRef && r.offer.supplierRef.trim().toLowerCase() === r.itemRef.trim().toLowerCase();
+    const cur = out.get(r.offer.itemId);
+    if (cur && (cur.refMatch && !refMatch || (cur.refMatch === refMatch && cur.value.lte(value)))) continue;
+    out.set(r.offer.itemId, { price: value.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(6), date: r.offer.priceDate ?? r.offer.updatedAt.toISOString().slice(0, 10), supplier: r.supplier,
+      source: "offre", supplierId, ref: r.offer.supplierRef, value, refMatch });
+  }
+  return out;
+}
+
+/**
+ * Prix proposé sur une ligne de commande : l'offre active du fournisseur de la commande, sauf si une facture ou une
+ * réception de ce même fournisseur est plus récente que l'offre (le prix réellement payé fait alors foi). Fonction pure.
+ */
+export function orderPrice<P extends { price: string; date: string; source: string; supplierId?: string | null }>(last: P | null, offer: OfferPrice | undefined, supplierId: string): P | OfferPrice | null {
+  if (!offer) return last;
+  if (last && (last.source === "facture" || last.source === "reception") && last.supplierId === supplierId && last.date > offer.date) return last;
+  const { price, date, supplier, source, ref } = offer;
+  return { price, date, supplier, source, supplierId, ref };
 }
 
 /**
