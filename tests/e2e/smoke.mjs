@@ -2175,7 +2175,9 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
 });
 
 await step("application salarié : onglets, pointage par téléphone avec zone GPS, distance visible du responsable", async () => {
-  const p = owner.page;
+  const d = await loginAs("demo.direction@altair.local");
+  const p = d.page;
+  await p.waitForURL(BASE + "/");
   // La direction active le pointage par téléphone avec une zone de 150 m (coordonnées fictives).
   await p.goto(BASE + "/pointeuse/telephone");
   await p.locator("[data-phone-settings]").getByRole("checkbox", { name: /Autoriser le pointage depuis le téléphone/ }).check();
@@ -2212,6 +2214,7 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   // Le responsable voit le pointage « Téléphone » et la distance, jamais la position.
   await p.goto(BASE + "/pointeuse");
   await p.getByText(/Téléphone · à 13 m/).first().waitFor();
+  await d.ctx.close();
 });
 
 await step("mobile : navigation repliable", async () => {
