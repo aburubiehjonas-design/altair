@@ -7,6 +7,8 @@ import { TaskError, cancelCompletion, completeTask, saveTask, setTaskArchived } 
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+/** « Pour » : vide = toute l'équipe, « team:Cuisine » = une équipe du planning, sinon une personne. */
+const whoFor = (v: string) => (v.startsWith("team:") ? { assigneeUserId: "", team: v.slice(5) } : { assigneeUserId: v, team: "" });
 async function run(perm: "tasks.do" | "tasks.manage", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
   const s = await requirePage(perm);
   let message: string;
@@ -17,12 +19,18 @@ async function run(perm: "tasks.do" | "tasks.manage", fn: (ctx: Awaited<ReturnTy
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
   revalidatePath("/taches", "layout");
+  revalidatePath("/service", "layout");
   revalidatePath("/haccp");
   return { status: "success", message };
 }
 
 export async function completeTaskAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("tasks.do", async (ctx) => { await completeTask(ctx, { taskId: str(f, "taskId"), comment: str(f, "comment") }); return "Fait."; });
+  return run("tasks.do", async (ctx) => {
+    const file = f.get("photo");
+    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+    await completeTask(ctx, { taskId: str(f, "taskId"), comment: str(f, "comment"), photo });
+    return "Fait.";
+  });
 }
 export async function cancelCompletionAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("tasks.manage", async (ctx) => { await cancelCompletion(ctx, str(f, "id"), str(f, "reason")); return "Annulé (reste visible avec le motif)."; });
@@ -33,7 +41,7 @@ export async function saveTaskAction(_p: FormState, f: FormData): Promise<FormSt
     await saveTask(ctx, id, {
       establishmentId: str(f, "establishmentId"), title: str(f, "title"), instructions: str(f, "instructions"), category: str(f, "category") as "autre",
       frequency: str(f, "frequency") as "daily", weekdays: f.getAll("weekday").map(Number), monthDay: str(f, "monthDay") || null, onceDate: str(f, "onceDate"),
-      dueTime: str(f, "dueTime"), assigneeUserId: str(f, "assigneeUserId"),
+      dueTime: str(f, "dueTime"), ...whoFor(str(f, "assigneeUserId")), photoRequired: f.get("photoRequired") === "on",
     } as never);
     return id ? "Tâche modifiée." : "Tâche ajoutée.";
   });

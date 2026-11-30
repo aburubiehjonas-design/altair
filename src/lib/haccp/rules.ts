@@ -139,9 +139,9 @@ export function oilConform(temperature: string | null, polarPct: string | null):
   return { conform: problems.length === 0, problems };
 }
 
-/** Check-lists proposées à la création (modifiables ensuite). */
-export const CHECKLIST_PRESETS: readonly { name: string; items: readonly string[] }[] = [
-  { name: "Ouverture", items: [
+/** Check-lists types (v0.127 : moment du service et équipe du planning pour l'attribution automatique, points avec photo de preuve). */
+export const CHECKLIST_PRESETS: readonly { name: string; moment: "ouverture" | "service" | "fermeture"; team: string; dueBy?: string; photoItems?: readonly number[]; items: readonly string[] }[] = [
+  { name: "Ouverture", moment: "ouverture", team: "Cuisine", items: [
     "Tenue propre complète, cheveux attachés, mains lavées",
     "Températures des frigos et congélateurs relevées",
     "Lave-mains approvisionnés (savon, essuie-mains jetables)",
@@ -150,7 +150,7 @@ export const CHECKLIST_PRESETS: readonly { name: string; items: readonly string[
     "Aucun nuisible ni trace de nuisible constaté",
     "Poubelles vides et propres, sacs en place",
   ] },
-  { name: "Fermeture", items: [
+  { name: "Fermeture", moment: "fermeture", team: "Cuisine", photoItems: [6], items: [
     "Produits entamés filmés, étiquetés (date d'ouverture) et rangés au froid",
     "Restes et préparations refroidis et étiquetés",
     "Plans de travail, matériel et sols nettoyés",
@@ -158,6 +158,22 @@ export const CHECKLIST_PRESETS: readonly { name: string; items: readonly string[
     "Friteuses éteintes, huile filtrée ou couverte",
     "Poubelles sorties",
     "Portes des chambres froides fermées, gaz et feux éteints",
+  ] },
+  { name: "Ouverture salle", moment: "ouverture", team: "Salle", items: [
+    "Salle aérée, lumières et musique allumées",
+    "Tables dressées et propres, chaises en place",
+    "Toilettes propres et approvisionnées (savon, papier)",
+    "Terrasse installée (si ouverte)",
+    "Ardoise et menu du jour à jour, allergènes affichés",
+    "Terminal de paiement et caisse allumés",
+  ] },
+  { name: "Fermeture salle", moment: "fermeture", team: "Salle", photoItems: [5], items: [
+    "Tables débarrassées et nettoyées",
+    "Sols balayés",
+    "Terrasse rentrée et attachée",
+    "Comptage de caisse fait (Service › Caisse)",
+    "Lumières, musique et climatisation éteintes",
+    "Portes et fenêtres fermées, alarme activée",
   ] },
 ];
 

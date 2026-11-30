@@ -40,10 +40,11 @@ export default async function TasksTodayPage({ searchParams }: { searchParams: P
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{t.title}</p>
                   <p className="text-xs text-muted">{t.dueTime ? <span className={late ? "font-semibold text-danger" : ""}>Avant {t.dueTime.replace(":", " h ")}{late ? " : en retard" : ""}</span> : "Dans la journée"} · {taskCategoryLabel(t.category)}</p>
-                  {assignee && <p className="mt-1"><Badge tone={mine ? "accent" : "neutral"}>{mine ? "Pour vous" : assignee}</Badge></p>}
+                  {assignee ? <p className="mt-1"><Badge tone={mine ? "accent" : "neutral"}>{mine ? "Pour vous" : assignee}</Badge></p>
+                    : t.team ? <p className="mt-1"><Badge tone="neutral">Équipe {t.team}</Badge> <Link href={`/service?e=${est.id}`} className="text-[11px] text-accent hover:underline">qui est de service ?</Link></p> : null}
                   {t.instructions && <details className="mt-1 text-xs"><summary className="cursor-pointer text-muted">Consignes</summary><p className="mt-1 whitespace-pre-line">{t.instructions}</p></details>}
                 </div>
-                {canDo && <DoneButton taskId={t.id} title={t.title} />}
+                {canDo && <DoneButton taskId={t.id} title={t.title} photoRequired={t.photoRequired} />}
               </li>
             ))}</ul>
           </Card>}
@@ -53,7 +54,7 @@ export default async function TasksTodayPage({ searchParams }: { searchParams: P
               <li key={t.id} className="flex items-start gap-3 py-2 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-success">✓ {t.title}</p>
-                  <p className="text-xs text-muted">{fmtTime(c!.doneAt)} · {c!.by}{c!.comment && ` · ${c!.comment}`} · {describeTaskRule(t, t.dueTime)}</p>
+                  <p className="text-xs text-muted">{fmtTime(c!.doneAt)} · {c!.by}{c!.comment && ` · ${c!.comment}`} · {describeTaskRule(t, t.dueTime)}{c!.hasPhoto && <> · <a href={`/taches/photo/${c!.id}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">photo</a></>}</p>
                 </div>
                 {canManage && <CancelForm id={c!.id} action={cancelCompletionAction} />}
               </li>

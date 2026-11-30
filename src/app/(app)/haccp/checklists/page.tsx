@@ -32,7 +32,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           {!active.length ? (
-            <EmptyState title="Aucune check-list">{canManage ? <div className="mt-3"><ActionForm action={checklistPresetsAction} hidden={{ establishmentId: est.id }} submit="Créer les check-lists Ouverture et Fermeture" /></div> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
+            <EmptyState title="Aucune check-list">{canManage ? <div className="mt-3"><ActionForm action={checklistPresetsAction} hidden={{ establishmentId: est.id }} submit="Créer les check-lists d’ouverture et de fermeture (cuisine et salle)" /></div> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {active.map(({ template: t, lastDoneAt, doneToday }) => (

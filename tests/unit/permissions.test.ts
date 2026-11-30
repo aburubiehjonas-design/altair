@@ -26,7 +26,7 @@ describe("RBAC", () => {
   });
   it("le compte Cuisine ne voit que l'HACCP, les tâches, les pannes, la borne de pointage et la boîte à idées", () => {
     const allowed = PERMISSIONS.filter((p) => hasPermission("cuisine", p));
-    expect(allowed.sort()).toEqual(["clock.kiosk", "feedback.use", "haccp.record", "haccp.view", "maintenance.report", "maintenance.view", "tasks.do", "tasks.view"]);
+    expect(allowed.sort()).toEqual(["clock.kiosk", "feedback.use", "haccp.record", "haccp.view", "logbook.use", "maintenance.report", "maintenance.view", "tasks.do", "tasks.view"]);
   });
   it("pointeuse : seuls direction et gérants corrigent ; un employé n'ouvre pas la borne", () => {
     expect(hasPermission("manager", "clock.manage")).toBe(true);

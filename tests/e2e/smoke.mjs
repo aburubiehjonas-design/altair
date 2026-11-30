@@ -1125,7 +1125,7 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await m.click("button:has-text('Créer mon accès')");
   await m.waitForURL(/\/haccp$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-  for (const t of ["HACCP", "Relevés", "Tâches", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
+  for (const t of ["HACCP", "Relevés", "Service", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
   for (const url of ["/moi", "/stocks", "/equipe", "/messages", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
     await m.goto(BASE + url);
     await m.waitForURL(/acces-refuse/);
@@ -2562,6 +2562,56 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await g.ctx.close();
 });
 
+await step("service du jour sur téléphone : cahier de liaison avec photo, comptage de caisse, incident, section du rapport de fermeture", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  await p.goto(BASE + "/service"); await pick();
+  await p.getByRole("heading", { name: "Mon service" }).waitFor();
+  await p.getByText("Check-lists du jour").waitFor();
+  await p.getByRole("link", { name: /Cahier de liaison/ }).first().click();
+  await p.waitForURL(/\/service\/liaison/);
+  await p.fill("#lb-body", "Livraison du boucher reportée à demain 8 h (e2e)");
+  await p.selectOption("#lb-cat", "a_traiter");
+  await p.setInputFiles('input[name="photo"]', { name: "bon.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64") });
+  await p.click("button:has-text('Ajouter au cahier')");
+  await p.getByText("Message ajouté au cahier de liaison.").waitFor();
+  await p.locator("li", { hasText: "Livraison du boucher reportée à demain 8 h (e2e)" }).locator('img[alt="Photo jointe au message"]').waitFor();
+  await shot(p, "60-service-liaison-mobile");
+  await p.goto(BASE + "/service/caisse"); await pick();
+  await p.fill("#cw-amount", "12,50");
+  await p.fill("#cw-label", "Pain du boulanger (e2e)");
+  await p.click("button:has-text('Noter la sortie')");
+  await p.getByText("Sortie notée : 12,50 €.", { exact: false }).waitFor();
+  await p.getByText("Pain du boulanger (e2e)").waitFor();
+  await p.getByLabel("Nombre de 50 €").fill("3");
+  await p.getByLabel("Nombre de 50 c").fill("4");
+  await p.getByText("Total compté : 152,00 €").waitFor();
+  await p.click("button:has-text('Enregistrer le comptage')");
+  await p.getByText("Comptage enregistré : 152,00 €.").waitFor();
+  await p.getByText("Comptage de fermeture du jour").waitFor();
+  const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `caisse : pas de défilement horizontal (${scrollW}px)`);
+  await shot(p, "61-service-caisse-mobile");
+  await p.goto(BASE + "/service/incidents"); await pick();
+  await p.selectOption("#in-kind", "casse");
+  await p.fill("#in-title", "Plateau de verres cassé en salle (e2e)");
+  await p.fill("#in-act", "Zone nettoyée");
+  await p.click("button:has-text('Enregistrer l')");
+  await p.getByText("Incident enregistré", { exact: false }).waitFor();
+  await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByPlaceholder(/Suite donnée/).fill("Verres recommandés");
+  await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByRole("button", { name: "Clore l'incident" }).click();
+  await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByText("Verres recommandés", { exact: false }).waitFor();
+  await p.goto(BASE + "/rapports/fermeture");
+  if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  await p.getByText("Service : ouverture, fermeture, caisse et registres").first().waitFor();
+  await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
+  await ctx.close();
+});
+
 await step("rôles : le propriétaire ajoute puis retire la banque au gérant", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
@@ -2676,7 +2726,7 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await m.click("button[type=submit]");
   await m.waitForURL(/\/moi$/);
   const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-  for (const t of ["Planning", "Pointer", "Échanges", "Messages", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
+  for (const t of ["Planning", "Pointer", "Service", "Messages", "Profil"]) await tabs.getByRole("link", { name: t, exact: true }).waitFor();
   await tabs.getByRole("link", { name: "Pointer", exact: true }).click();
   await m.waitForURL(/\/moi\/pointer$/);
   const spot = m.locator("[data-phone-spot]").first();
