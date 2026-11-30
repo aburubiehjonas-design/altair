@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.97.0",
+    date: "2026-11-30",
+    title: "Prévisions et simulateur",
+    highlights: [
+      { text: "Nouvelle page Prévisions : le chiffre d'affaires attendu jour par jour, calculé sur le même jour de la semaine l'an dernier et relevé par les couverts déjà réservés, avec une fourchette basse et haute.", href: "/finance/previsions" },
+      { text: "Le seuil de rentabilité du mois : le chiffre d'affaires à faire pour couvrir vos charges, et le jour où vous l'avez atteint (point mort)." },
+      { text: "Un simulateur « et si » : changez vos prix, vos couverts, votre food cost, la masse salariale ou une charge, et voyez l'effet sur le résultat. Rien n'est enregistré, et ce n'est jamais un résultat comptable." },
+    ],
+  },
+  {
     version: "0.96.0",
     date: "2026-11-30",
     title: "Conformité plus automatique",
