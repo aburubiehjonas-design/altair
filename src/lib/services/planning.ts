@@ -9,9 +9,11 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
-  ABSENCE_KINDS, TIME_RE, absenceLabel, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
+  ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, span, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
-import { planningMail, type PlanningLine } from "@/lib/mail/messages";
+import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/mail/messages";
+import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
+import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { writeAudit } from "./audit";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
@@ -33,6 +35,7 @@ export const shiftSchema = z.object({
   breakMinutes: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 240, "Pause entre 0 et 240 minutes"),
   tag: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
   note: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
+  color: z.string().optional().nullable().transform((v) => (v ? v : null)).refine((v) => v === null || isShiftColor(v), "Couleur inconnue"),
 }).superRefine((s, ctx) => {
   if (s.startTime === s.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "La fin doit différer du début" });
   else if (s.breakMinutes >= span(s).end - span(s).start) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La pause dépasse la durée du shift" });
@@ -227,7 +230,7 @@ export async function duplicateWeek(ctx: AccessContext, establishmentId: string,
         || [...existing, ...toInsert.map((x) => x as typeof s)].some((x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end);
       if (clash) { skipped++; continue; }
     }
-    toInsert.push({ organizationId: ctx.organizationId, establishmentId, employeeId: s.employeeId, team: s.team, date, startTime: s.startTime, endTime: s.endTime, breakMinutes: s.breakMinutes, tag: s.tag, note: s.note, createdBy: ctx.userId });
+    toInsert.push({ organizationId: ctx.organizationId, establishmentId, employeeId: s.employeeId, team: s.team, date, startTime: s.startTime, endTime: s.endTime, breakMinutes: s.breakMinutes, tag: s.tag, note: s.note, color: s.color, createdBy: ctx.userId });
   }
   await dbx.transaction(async (tx) => {
     if (toInsert.length) await tx.insert(schema.shifts).values(toInsert);
@@ -249,9 +252,30 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
     await tx.insert(schema.planningWeeks).values({ organizationId: ctx.organizationId, establishmentId, weekStart: monday, publishedAt: published ? new Date() : null, publishedBy: published ? ctx.userId : null, changedAt: null })
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set: { publishedAt: published ? new Date() : null, publishedBy: published ? ctx.userId : null, changedAt: null } });
     if (published) emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, !!prior?.publishedAt);
+    else if (prior?.publishedAt) emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: published ? "planning.publish" : "planning.unpublish", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday, emailed } });
   });
   return { emailed };
+}
+
+/** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
+async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: string, monday: string) {
+  const cfg = await activeMailConfig(organizationId, tx);
+  if (!cfg) return 0;
+  const sunday = addDays(monday, 6);
+  const [ss, abs, emps] = await Promise.all([
+    tx.select({ e: schema.shifts.employeeId }).from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
+    tx.select({ e: schema.planningAbsences.employeeId }).from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId))),
+  ]);
+  const concerned = new Set([...ss.map((x) => x.e), ...abs.map((x) => x.e)]);
+  let n = 0;
+  for (const e of emps) {
+    if (!e.email || e.archivedAt || !concerned.has(e.id)) continue;
+    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName });
+    if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
+  }
+  return n;
 }
 
 async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean) {
@@ -422,3 +446,244 @@ export async function weekPerformance(ctx: AccessContext, establishmentId: strin
     },
   };
 }
+
+/* ───────────── Planning rapide : suppression en masse, glisser-déposer, shifts prédéfinis ───────────── */
+
+/**
+ * Supprime en une fois les shifts de plusieurs salariés (et/ou à pourvoir) sur les jours choisis d'une semaine.
+ * Les shifts déjà validés (heures réelles) sont gardés : ils servent à la paie.
+ */
+export async function deleteShifts(ctx: AccessContext, establishmentId: string, input: { employeeIds: string[]; dates: string[]; includeUnassigned?: boolean; team?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const ids = [...new Set(input.employeeIds)].filter(isUuid);
+  const dates = [...new Set(input.dates)].map((d) => isoDate.parse(d));
+  if (!dates.length) throw new PlanningError("Choisissez au moins un jour.");
+  if (!ids.length && !input.includeUnassigned) throw new PlanningError("Choisissez au moins un salarié ou les shifts à pourvoir.");
+  if (dates.length > 31) throw new PlanningError("31 jours au maximum en une fois.");
+  const who = or(
+    ids.length ? inArray(schema.shifts.employeeId, ids) : undefined,
+    input.includeUnassigned ? and(sql`${schema.shifts.employeeId} is null`, input.team ? eq(schema.shifts.team, input.team) : undefined) : undefined,
+  );
+  return dbx.transaction(async (tx) => {
+    const rows = await tx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.establishmentId, establishmentId),
+      inArray(schema.shifts.date, dates), who));
+    const del = rows.filter((x) => !x.validatedAt);
+    if (del.length) await tx.delete(schema.shifts).where(inArray(schema.shifts.id, del.map((x) => x.id)));
+    for (const m of new Set(del.map((x) => mondayOf(x.date)))) await markChanged(tx, ctx, establishmentId, m);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.bulk_delete", entityType: "establishment", entityId: establishmentId,
+      before: del, after: { deleted: del.length, keptValidated: rows.length - del.length, employees: ids.length, dates } });
+    return { deleted: del.length, keptValidated: rows.length - del.length };
+  });
+}
+
+/**
+ * Glisser-déposer : déplace (ou copie) un shift vers un autre salarié, une autre équipe, un autre jour, ou de nouveaux horaires.
+ * Mêmes contrôles qu'une modification ; un shift validé ne bouge pas.
+ */
+export async function moveShift(ctx: AccessContext, id: string, to: { employeeId?: string | null; team?: string | null; date?: string; startTime?: string; endTime?: string; copy?: boolean }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const s = await loadShift(ctx, id, dbx);
+  if (s.validatedAt && !to.copy) throw new PlanningError("Ce shift est validé : annulez d'abord la validation pour le déplacer.");
+  const employeeId = to.employeeId === undefined ? s.employeeId : to.employeeId;
+  const input: ShiftInput = {
+    establishmentId: s.establishmentId, employeeId, team: employeeId ? null : (to.team ?? s.team), date: to.date ?? s.date,
+    startTime: to.startTime ?? s.startTime, endTime: to.endTime ?? s.endTime, breakMinutes: s.breakMinutes, tag: s.tag, note: s.note, color: s.color,
+  };
+  return to.copy ? createShift(ctx, input, dbx) : updateShift(ctx, id, input, dbx);
+}
+
+export const templateSchema = z.object({
+  establishmentId: z.string().uuid(),
+  name: z.string().trim().min(1, "Nom obligatoire").max(40),
+  team: z.string().trim().max(40).optional().nullable().transform((v) => v || null),
+  startTime: time, endTime: time,
+  breakMinutes: z.union([z.number(), z.string()]).optional().transform((v) => (v === undefined || v === "" ? 0 : Number(v))).refine((v) => Number.isInteger(v) && v >= 0 && v <= 240, "Pause entre 0 et 240 minutes"),
+  tag: z.string().trim().max(30).optional().nullable().transform((v) => v || null),
+  color: z.string().optional().nullable().transform((v) => (v ? v : null)).refine((v) => v === null || isShiftColor(v), "Couleur inconnue"),
+}).superRefine((s, ctx) => {
+  if (s.startTime === s.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "La fin doit différer du début" });
+  else if (s.breakMinutes >= span(s).end - span(s).start) ctx.addIssue({ code: "custom", path: ["breakMinutes"], message: "La pause dépasse la durée du shift" });
+});
+export type TemplateInput = z.input<typeof templateSchema>;
+
+export async function listShiftTemplates(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.select().from(schema.shiftTemplates).where(and(eq(schema.shiftTemplates.organizationId, ctx.organizationId), eq(schema.shiftTemplates.establishmentId, establishmentId)))
+    .orderBy(asc(schema.shiftTemplates.position), asc(schema.shiftTemplates.startTime), asc(schema.shiftTemplates.name));
+}
+
+async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new PlanningError("Shift prédéfini introuvable.");
+  const [t] = await dbx.select().from(schema.shiftTemplates).where(and(eq(schema.shiftTemplates.id, id), eq(schema.shiftTemplates.organizationId, ctx.organizationId)));
+  if (!t) throw new PlanningError("Shift prédéfini introuvable.");
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  return t;
+}
+
+export async function saveShiftTemplate(ctx: AccessContext, id: string | null, input: TemplateInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const d = templateSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    if (id) {
+      const before = await loadTemplate(ctx, id, dbx);
+      if (before.establishmentId !== d.establishmentId) throw new PlanningError("Shift prédéfini introuvable.");
+      const [row] = await tx.update(schema.shiftTemplates).set(d).where(eq(schema.shiftTemplates.id, id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift_template.update", entityType: "shift_template", entityId: id, before, after: row });
+      return row!;
+    }
+    const [n] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.shiftTemplates).where(eq(schema.shiftTemplates.establishmentId, d.establishmentId));
+    if ((n?.n ?? 0) >= 40) throw new PlanningError("40 shifts prédéfinis au maximum par établissement.");
+    const [row] = await tx.insert(schema.shiftTemplates).values({ ...d, organizationId: ctx.organizationId, position: n?.n ?? 0, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift_template.create", entityType: "shift_template", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function deleteShiftTemplate(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const before = await loadTemplate(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.delete(schema.shiftTemplates).where(eq(schema.shiftTemplates.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift_template.delete", entityType: "shift_template", entityId: id, before });
+  });
+}
+
+/** Pose un shift prédéfini pour un salarié (ou à pourvoir dans une équipe) un jour donné. */
+export async function addShiftFromTemplate(ctx: AccessContext, templateId: string, target: { employeeId?: string | null; team?: string | null; date: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const t = await loadTemplate(ctx, templateId, dbx);
+  return createShift(ctx, {
+    establishmentId: t.establishmentId, employeeId: target.employeeId ?? null, team: target.employeeId ? null : (target.team ?? t.team), date: target.date,
+    startTime: t.startTime, endTime: t.endTime, breakMinutes: t.breakMinutes, tag: t.tag ?? t.name, color: t.color,
+  }, dbx);
+}
+
+/**
+ * Suggestions automatiques : les horaires les plus posés ces 8 dernières semaines (au moins 3 fois) qui ne sont pas encore
+ * des shifts prédéfinis. Rien n'est créé sans un clic.
+ */
+export async function suggestShiftTemplates(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const S = schema.shifts;
+  const rows = await dbx.select({ team: S.team, startTime: S.startTime, endTime: S.endTime, breakMinutes: S.breakMinutes, tag: sql<string | null>`min(${S.tag})`, n: sql<number>`count(*)::int` })
+    .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, establishmentId), gte(S.date, addDays(isoDate.parse(today), -56))))
+    .groupBy(S.team, S.startTime, S.endTime, S.breakMinutes).having(sql`count(*) >= 3`).orderBy(sql`count(*) desc`).limit(12);
+  const existing = await listShiftTemplates(ctx, establishmentId, dbx);
+  return rows.filter((r) => !existing.some((t) => t.startTime === r.startTime && t.endTime === r.endTime && t.breakMinutes === r.breakMinutes && (t.team ?? r.team) === r.team)).slice(0, 6);
+}
+
+/* ───────────── Heures pointées réelles sous le planning (responsables seulement) ───────────── */
+
+/**
+ * Horaires réellement pointés par salarié et par jour de la semaine (« 10:02–15:10 »), pour les rôles qui voient la pointeuse.
+ * null si le rôle n'a pas `clock.view` : l'appelant n'affiche alors rien.
+ */
+export async function clockedTimesForWeek(ctx: AccessContext, establishmentId: string, monday: string, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "clock.view")) return null;
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const from = mondayOf(isoDate.parse(monday)), to = addDays(from, 6);
+  const ev = await dbx.select().from(schema.clockEvents).where(and(eq(schema.clockEvents.organizationId, ctx.organizationId), eq(schema.clockEvents.establishmentId, establishmentId),
+    gte(schema.clockEvents.day, from), lte(schema.clockEvents.day, to), eq(schema.clockEvents.status, "ok"))).orderBy(asc(schema.clockEvents.at));
+  const out = new Map<string, { label: string; minutes: number | null; open: boolean }>();
+  const keys = new Set(ev.map((e) => `${e.employeeId}|${e.day}`));
+  for (const k of keys) {
+    const [emp, day] = k.split("|") as [string, string];
+    const { sessions } = buildSessions(ev.filter((e) => e.employeeId === emp && e.day === day).map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
+    if (!sessions.length) continue;
+    out.set(k, {
+      label: sessions.map((x) => `${parisHHMM(x.start)}–${x.end ? parisHHMM(x.end) : "…"}`).join(", "),
+      minutes: clockWorkedMinutes(sessions), open: sessions.some((x) => !x.end),
+    });
+  }
+  return out;
+}
+
+/* ───────────── Impression : planning de la semaine en PDF ───────────── */
+
+/** PDF de la semaine (toutes équipes ou une seule), équipes séparées et shifts colorés. Ne montre ni coûts ni heures pointées. */
+export async function weekPlanningPdf(ctx: AccessContext, establishmentId: string, anyDate: string, opts: { team?: string | null; now?: Date } = {}, dbx: DB = defaultDb) {
+  const w = await getWeek(ctx, establishmentId, anyDate, dbx);
+  const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, establishmentId));
+  const teams = w.teams.filter((t) => !opts.team || t === opts.team);
+  const shiftText = (x: { startTime: string; endTime: string; breakMinutes: number; tag: string | null }) => `${x.startTime}-${x.endTime}${x.breakMinutes ? ` (p.${x.breakMinutes})` : ""}${x.tag ? ` ${x.tag}` : ""}`;
+  const fr = (d: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(`${d}T12:00:00Z`));
+  const input = {
+    establishment: est?.name ?? "",
+    title: `Planning de la semaine du ${shortDate(w.monday)} au ${shortDate(addDays(w.monday, 6))}/${addDays(w.monday, 6).slice(0, 4)}${opts.team ? ` · ${opts.team}` : ""}`,
+    dayLabels: w.days.map(fr),
+    status: w.status === "publie" ? "Publié" : w.status === "modifie" ? "Modifié depuis la publication" : "Brouillon (non publié)",
+    generatedAt: `édité le ${(opts.now ?? new Date()).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`,
+    teams: teams.map((team) => {
+      const rows = w.rows.filter((r) => r.employee.team === team && !r.employee.archivedAt || (r.employee.team === team && r.shifts.length));
+      const open = w.unassigned.filter((x) => x.team === team);
+      return {
+        name: team, color: shiftColor({ team }).hex,
+        rows: [
+          ...rows.map((r) => ({
+            name: `${r.employee.firstName} ${r.employee.lastName}`, hours: `${fmtHours(r.minutes)}${r.contractMinutes !== null ? ` / ${fmtHours(r.contractMinutes)}` : ""}`,
+            cells: w.days.map((d) => [
+              ...r.absences.filter((a) => a.date === d).map((a) => ({ text: absenceLabel(a.kind), color: "#a1a1aa" })),
+              ...r.shifts.filter((x) => x.date === d).map((x) => ({ text: shiftText(x), color: shiftColor(x).hex })),
+            ]),
+          })),
+          ...(open.length ? [{ name: "À pourvoir", hours: "", cells: w.days.map((d) => open.filter((x) => x.date === d).map((x) => ({ text: shiftText(x), color: shiftColor(x).hex }))) }] : []),
+        ],
+      };
+    }).filter((t) => t.rows.length),
+  };
+  return { bytes: await renderPlanningPdf(input), fileName: `planning-${w.monday}${opts.team ? `-${opts.team.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : ""}.pdf` };
+}
+
+/* ───────────── Compteurs de la colonne salarié : cumul d'heures depuis le 1er janvier ───────────── */
+
+/**
+ * Écart cumulé (heures faites − heures du contrat) par salarié, du 1er janvier (ou du début du contrat) jusqu'à la fin
+ * de la semaine affichée. Heures réelles si le shift est validé, sinon planifiées. Contrat sans durée hebdomadaire : null.
+ * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
+ */
+/** Absences qui dispensent des heures du contrat (le repos hebdomadaire et l'indisponibilité n'en font pas partie). */
+const PAID_ABSENCE_KINDS = new Set(["conge_paye", "maladie", "evenement_familial", "recuperation", "ferie", "formation", "sans_solde"]);
+
+export async function cumulativeBalances(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6);
+  const yearStart = `${sunday.slice(0, 4)}-01-01`;
+  const emps = await dbx.select({ id: schema.employees.id }).from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId)));
+  const ids = emps.map((e) => e.id);
+  const out = new Map<string, { minutes: number; since: string } | null>();
+  if (!ids.length) return out;
+  const [contracts, rows, absences] = await Promise.all([
+    dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+    dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, ids), gte(schema.shifts.date, yearStart), lte(schema.shifts.date, sunday))),
+    dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, yearStart), lte(schema.planningAbsences.date, sunday))),
+  ]);
+  for (const id of ids) {
+    const own = contracts.filter((c) => c.employeeId === id);
+    let total = 0, since: string | null = null, unknown = false;
+    // Le compteur démarre à la première semaine planifiée dans ALTAIR (shift ou absence) : avant, les heures ne sont pas connues.
+    const first = [...rows.filter((s) => s.employeeId === id).map((s) => s.date), ...absences.filter((a) => a.employeeId === id).map((a) => a.date)].sort()[0];
+    if (!first) { out.set(id, null); continue; }
+    // Semaine par semaine, avec le contrat en vigueur le lundi (ou le premier jour couvert de la semaine).
+    for (let m = mondayOf(first); m <= monday; m = addDays(m, 7)) {
+      const days = weekDates(m).filter((d) => d >= yearStart && d <= sunday);
+      const c = days.map((d) => own.find((x) => isActiveOn(x, d))).find(Boolean);
+      if (!c) continue;
+      if (!c.weeklyHours) { unknown = true; break; }
+      const covered = days.filter((d) => isActiveOn(c, d)).length;
+      since ??= days.find((d) => isActiveOn(c, d)) ?? null;
+      // Congés, maladie, formation… posés au planning : la journée compte pour 1/5 de l'horaire hebdomadaire (demi-journée : 1/10).
+      const excused = absences.filter((a) => a.employeeId === id && days.includes(a.date) && PAID_ABSENCE_KINDS.has(a.kind)).reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
+      const due = Math.max(0, Math.round(Number(new D(c.weeklyHours).times(60).times(covered).div(7).minus(new D(c.weeklyHours).times(60).times(excused).div(10)).toFixed(0))));
+      const done = rows.filter((s) => s.employeeId === id && days.includes(s.date)).reduce((n, s) => n + (s.validatedAt ? realWorkedMinutes(s) ?? 0 : workedMinutes(s)), 0);
+      total += done - due;
+    }
+    out.set(id, unknown || !since ? null : { minutes: total, since });
+  }
+  return out;
+}
+

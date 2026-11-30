@@ -554,6 +554,13 @@
       "when": 1796045600490,
       "tag": "0078_roles_acces",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796045984577,
+      "tag": "0079_planning_rapide",
+      "breakpoints": true
     }
   ]
 }

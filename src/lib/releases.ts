@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Planning plus rapide",
+    highlights: [
+      { text: "Glissez un shift à la souris vers une autre personne ou un autre jour (Alt ou Ctrl pour le copier). Dans la vue Jour, faites glisser la barre pour décaler les horaires, ou son bord droit pour changer la fin.", href: "/planning" },
+      { text: "Shifts prédéfinis (Matin, Fermeture…) : créez-les une fois, puis glissez-les sur le planning ou ajoutez-les en un clic. ALTAIR vous propose vos horaires les plus fréquents.", href: "/planning/modeles" },
+      { text: "Couleurs par shift, salle et cuisine séparées par un bandeau dans la même vue (avec un filtre par équipe), numéro de semaine, heures du contrat, écart et cumul d'heures pour chaque salarié, bandeaux de repos et de congés." },
+      { text: "Supprimez les shifts de plusieurs personnes sur plusieurs jours en une fois, imprimez le planning en PDF (toutes équipes ou une seule) et dépubliez une semaine : les salariés sont prévenus par e-mail, à la publication comme au retrait." },
+      { text: "Sous le planning, les responsables voient les heures réellement pointées à la pointeuse. Les salariés ne les voient pas." },
+    ],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "Rôles et accès sur mesure",

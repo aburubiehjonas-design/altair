@@ -543,7 +543,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.fill("#sh-tag", "Fermeture");
   await p.click("button:has-text('Ajouter le shift')");
   await p.waitForURL(/\/planning\?e=.*semaine=2026-11-23$/);
-  await p.getByText("10:00–23:30").first().waitFor();
+  await p.getByText("10h00 - 23h30 (30mn)").first().waitFor();
   await p.getByText(`${first} Testeur : 13h le 23/11 : 11h maximum par jour`).waitFor();
   await p.getByRole("link", { name: `Ajouter un shift pour ${first} le 24/11` }).click();
   await p.fill("#sh-start", "08:00"); await p.fill("#sh-end", "12:00");
@@ -563,7 +563,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await shot(p, "24-planning-jour");
   // Heures réelles : validation du shift du 23/11, puis vue Heures et budget.
   await p.getByRole("link", { name: "Semaine", exact: true }).click();
-  await row.getByRole("link", { name: /10:00–23:30/ }).click();
+  await row.getByRole("link", { name: /10h00 - 23h30/ }).click();
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.getByText("✓").waitFor();
@@ -575,6 +575,56 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByText("Prévu : 12 000,00 €").waitFor();
   await p.getByText("Par salarié").waitFor();
   await shot(p, "25-heures-budget");
+});
+
+await step("planning rapide : shift prédéfini, glisser-déposer, suppression en masse, impression, dépublier", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.getByRole("link", { name: "Shifts prédéfinis" }).click();
+  await p.waitForURL(/\/planning\/modeles/);
+  await p.waitForLoadState("networkidle");
+  await p.fill("#tp-new-name", "Matin e2e");
+  await p.fill("#tp-new-start", "07:00");
+  await p.fill("#tp-new-end", "15:00");
+  await p.fill("#tp-new-break", "30");
+  await p.getByLabel("Vert").check();
+  await p.click("button:has-text('Ajouter le shift prédéfini')");
+  await p.locator("[data-templates]").getByText("Matin e2e").waitFor();
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  await p.locator("[data-week-number]", { hasText: "S. 48" }).waitFor();
+  const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
+  // Glisser le shift prédéfini sur le jeudi 26/11.
+  const cell = row.locator("td[data-drop$='|2026-11-26']");
+  await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
+  await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
+  // Puis déplacer ce shift au vendredi 27/11.
+  await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
+  await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
+  assert.equal(await cell.getByText("7h00 - 15h00").count(), 0);
+  // Suppression en masse : seul le vendredi coché.
+  await p.getByRole("link", { name: "Supprimer plusieurs shifts" }).click();
+  const bulk = p.locator("[data-bulk-delete]");
+  await bulk.waitFor();
+  await p.waitForLoadState("networkidle");
+  await bulk.getByLabel(`${first} Testeur`).check();
+  for (const box of await bulk.locator("input[name=dates]").all()) if ((await box.getAttribute("value")) !== "2026-11-27") await box.uncheck();
+  p.once("dialog", (d) => d.accept());
+  await bulk.getByRole("button", { name: "Supprimer les shifts sélectionnés" }).click();
+  await bulk.getByText(/1 shift\(s\) supprimé\(s\)/).waitFor();
+  // Impression : PDF de la semaine, puis seulement la cuisine.
+  const href = await p.locator("[data-print]").getAttribute("href");
+  const pdf = await p.request.get(BASE + href);
+  assert.equal(pdf.status(), 200);
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  // Dépublier : le planning n'est plus visible des salariés.
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  await p.getByRole("button", { name: "Dépublier" }).click();
+  await p.getByText(/Planning dépublié/).waitFor();
+  await p.getByRole("button", { name: "Publier la semaine" }).click();
+  await p.getByText("Planning publié.").first().waitFor();
+  await shot(p, "25b-planning-rapide");
 });
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
