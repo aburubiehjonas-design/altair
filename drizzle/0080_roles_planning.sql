@@ -1,3 +1,6 @@
+ALTER TYPE "public"."member_role" ADD VALUE 'rh';--> statement-breakpoint
+ALTER TYPE "public"."member_role" ADD VALUE 'controller';--> statement-breakpoint
+ALTER TYPE "public"."member_role" ADD VALUE 'purchasing';--> statement-breakpoint
 CREATE TABLE "shift_templates" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
@@ -16,6 +19,8 @@ CREATE TABLE "shift_templates" (
 	CONSTRAINT "shift_templates_break_ck" CHECK ("shift_templates"."break_minutes" >= 0 AND "shift_templates"."break_minutes" <= 240)
 );
 --> statement-breakpoint
+ALTER TABLE "memberships" ADD COLUMN "permissions_added" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "memberships" ADD COLUMN "permissions_removed" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "shifts" ADD COLUMN "color" text;--> statement-breakpoint
 ALTER TABLE "shift_templates" ADD CONSTRAINT "shift_templates_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "shift_templates" ADD CONSTRAINT "shift_templates_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
