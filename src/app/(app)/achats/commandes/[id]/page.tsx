@@ -11,6 +11,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { CancelOrderForm, OrderEditor, ReceptionForm, ReorderForm, type CatalogRow } from "../order-forms";
 import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
+import { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/supplier-control";
+import { SupplierControlCard } from "./supplier-control-card";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
 
 export const metadata: Metadata = { title: "Bon de commande" };
@@ -39,6 +41,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const requests = status === "received" ? await creditRequestsFor(s.ctx, { orderId: id }) : [];
   // Contrôle des quantités et des poids (FIN-PURCH-007) : commandé, reçu, facturé, écarts et tolérance.
   const control = status === "received" ? await receptionControl(s.ctx, id) : null;
+  // Contrôle fournisseur au détail près : bon de livraison lu sur photo, facture Pennylane rapprochée.
+  const supplierCheck = status === "sent" || status === "confirmed" || status === "received";
+  const bl = supplierCheck ? await deliveryNoteControl(s.ctx, id) : null;
+  const pl = status === "received" ? await pennylaneInvoiceControl(s.ctx, id) : null;
   const gapPct = (d: Dec | null) => (d === null ? "Donnée manquante" : `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`);
   const receivedRows = lines.map((l) => ({ ...l, gap: l.line.receivedQuantity !== null && !new D(l.line.receivedQuantity).eq(l.line.quantity) }));
   return (
@@ -160,10 +166,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </Card>
         </div>
       )}
+      {bl && (
+        <Card className="mt-6">
+          <SupplierControlCard orderId={id} canManage={canManage} canScan={canManage} bl={bl} pl={pl} ackAt={o.supplierGapsAckAt} />
+        </Card>
+      )}
       {(status === "sent" || status === "confirmed") && canManage && (
         <Card className="mt-6">
           <CardTitle hint="Quantités et prix réellement livrés">Réceptionner la livraison</CardTitle>
-          <ReceptionForm orderId={id} today={todayParis()} lines={lines.map((l) => ({ id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel }))} />
+          <ReceptionForm key={bl?.scan?.id ?? "commande"} orderId={id} today={todayParis()} prefill={bl?.prefill ?? null} deliveryNoteNumber={bl?.number ?? null}
+            lines={lines.map((l) => ({ id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel }))} />
         </Card>
       )}
     </>

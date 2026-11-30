@@ -1,0 +1,152 @@
+import { D } from "./decimal";
+import { Money } from "./money";
+import { convertQuantity } from "./stock";
+
+/**
+ * Rapprochement d'un document fournisseur (bon de livraison lu sur photo, facture Pennylane) avec les lignes d'une
+ * commande, au détail près : quantité exacte (en unité de stock) et prix unitaire HT au centime. Fonctions pures.
+ */
+
+export interface DocumentLine {
+  label: string;
+  reference?: string | null;
+  /** Quantité telle qu'écrite sur le document (chaîne décimale) ; null = illisible ou absente. */
+  quantity: string | null;
+  unit?: string | null;
+  unitPriceHt?: string | null;
+  lineHt?: string | null;
+}
+
+export interface ExpectedLine {
+  lineId: string; itemId: string; name: string; unit: string;
+  /** Autres libellés connus du produit (lignes de factures déjà saisies), code-barres ou référence. */
+  aliases?: readonly string[]; references?: readonly string[];
+  packSize?: string | null;
+  /** Quantité attendue en unité de stock et prix unitaire HT attendu (commande, ou réception pour une facture). */
+  quantity: string; unitPriceHt: string;
+}
+
+export type GapKind = "manquant" | "quantite" | "prix" | "en_plus" | "a_verifier";
+export interface MatchedLine {
+  expected: ExpectedLine | null;
+  doc: DocumentLine | null;
+  /** Quantité du document convertie en unité de stock ; null = unité inconnue ou quantité illisible. */
+  docQuantity: D | null;
+  /** Prix unitaire HT du document par unité de stock ; null = illisible. */
+  docUnitPrice: D | null;
+  quantityGap: D | null;
+  priceGap: D | null;
+  /** Incidence HT estimée de l'écart (quantité × prix du document − attendu), arrondie au centime ; null si incalculable. */
+  impactHt: Money | null;
+  gaps: GapKind[];
+  /** Pour « a_verifier » : pourquoi la ligne n'a pas pu être comparée entièrement. */
+  note: string | null;
+  score: number;
+}
+
+const STOP = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "et", "a", "au", "aux", "en", "x", "kg", "g", "l", "cl", "ml", "pce", "pc", "piece", "pieces", "colis", "carton", "u", "un", "une", "par", "sac", "bt", "btl"]);
+
+export function normalizeLabel(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function tokens(s: string): Set<string> {
+  return new Set(normalizeLabel(s).split(" ").filter((t) => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t)).map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)));
+}
+
+/** Ressemblance de deux libellés entre 0 et 1 (identiques après normalisation = 1, sinon part de mots communs). */
+export function labelSimilarity(a: string, b: string): number {
+  if (normalizeLabel(a) === normalizeLabel(b) && normalizeLabel(a)) return 1;
+  const x = tokens(a), y = tokens(b);
+  if (!x.size || !y.size) return 0;
+  let common = 0;
+  for (const t of x) if (y.has(t)) common++;
+  // Part des mots du libellé le plus court retrouvés dans l'autre (« Beurre doux » ↔ « BEURRE DOUX AOP 82% 1KG »).
+  return common / Math.min(x.size, y.size) * (common / Math.max(x.size, y.size)) ** 0.25;
+}
+
+export const MATCH_THRESHOLD = 0.6;
+
+function score(e: ExpectedLine, d: DocumentLine): number {
+  const ref = d.reference ? normalizeLabel(d.reference) : "";
+  if (ref && (e.references ?? []).some((r) => normalizeLabel(r) === ref)) return 1.01;
+  return Math.max(labelSimilarity(e.name, d.label), ...(e.aliases ?? []).map((a) => labelSimilarity(a, d.label)));
+}
+
+const UNIT_ALIASES: Record<string, string> = { kg: "kg", kilo: "kg", kilos: "kg", kgs: "kg", g: "g", gr: "g", grammes: "g", l: "L", litre: "L", litres: "L", lt: "L", cl: "cl", ml: "ml",
+  piece: "pièce", pieces: "pièce", pce: "pièce", pc: "pièce", u: "pièce", unite: "pièce", unites: "pièce", colis: "colis", carton: "carton", cartons: "carton", ct: "carton", bouteille: "bouteille", btl: "bouteille", bt: "bouteille", botte: "botte", bottes: "botte" };
+function unitOf(u: string | null | undefined): string | null {
+  if (!u) return null;
+  return UNIT_ALIASES[normalizeLabel(u).replace(/ /g, "")] ?? u;
+}
+
+/** Quantité du document en unité de stock, ou la raison pour laquelle elle ne peut pas l'être. */
+function toStock(e: ExpectedLine, q: D, rawUnit: string | null | undefined): { q: D | null; why: string | null } {
+  let unit = unitOf(rawUnit);
+  if (unit === "ml") { q = q.div(1000); unit = "L"; }
+  if (!unit || unit === e.unit) return { q, why: null };
+  if ((unit === "colis" || unit === "carton") && e.packSize && new D(e.packSize).gt(0)) return { q: q.times(e.packSize), why: null };
+  try { return { q: convertQuantity(q, unit, e.unit), why: null }; }
+  catch { return { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit}` }; }
+}
+
+const dec = (v: string | null | undefined) => {
+  if (v === null || v === undefined || v === "") return null;
+  try { return new D(String(v).replace(",", ".")); } catch { return null; }
+};
+
+/** Compare une ligne attendue à la ligne du document qui lui correspond (ou à rien). */
+export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 0): MatchedLine {
+  const base = { expected: e, doc: d, docQuantity: null, docUnitPrice: null, quantityGap: null, priceGap: null, impactHt: null, note: null, score: s };
+  if (e && !d) {
+    const q = new D(e.quantity);
+    return { ...base, gaps: q.gt(0) ? ["manquant"] : [], quantityGap: q.negated(), impactHt: Money.of(q.times(e.unitPriceHt)).round().negate() };
+  }
+  if (!e && d) return { ...base, gaps: ["en_plus"], impactHt: dec(d.lineHt) ? Money.of(dec(d.lineHt)!).round() : null };
+  if (!e || !d) return { ...base, gaps: [] };
+  const gaps: GapKind[] = [];
+  const notes: string[] = [];
+  const rawQ = dec(d.quantity);
+  let docQ: D | null = null;
+  if (rawQ === null) notes.push("quantité illisible");
+  else { const c = toStock(e, rawQ, d.unit); docQ = c.q; if (c.why) notes.push(c.why); }
+  // Prix par unité de stock : montant de ligne ÷ quantité si possible (le plus fiable), sinon prix unitaire du document.
+  let price: D | null = null;
+  const lineHt = dec(d.lineHt), unitPrice = dec(d.unitPriceHt);
+  if (lineHt !== null && docQ !== null && docQ.gt(0)) price = lineHt.div(docQ);
+  else if (unitPrice !== null && rawQ !== null && docQ !== null && rawQ.gt(0) && docQ.gt(0)) price = unitPrice.times(rawQ).div(docQ);
+  else if (unitPrice !== null && !d.unit) price = unitPrice;
+  const expQ = new D(e.quantity), expP = new D(e.unitPriceHt);
+  const quantityGap = docQ === null ? null : docQ.minus(expQ);
+  const priceGap = price === null ? null : price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expP.toDecimalPlaces(2, D.ROUND_HALF_UP));
+  if (quantityGap !== null && !quantityGap.isZero()) gaps.push(docQ!.isZero() ? "manquant" : "quantite");
+  if (priceGap !== null && !priceGap.isZero()) gaps.push("prix");
+  if (price === null && (lineHt !== null || unitPrice !== null)) notes.push("prix non comparable");
+  if (notes.length) gaps.push("a_verifier");
+  const impactHt = docQ !== null && price !== null ? Money.of(docQ.times(price)).round().sub(Money.of(expQ.times(expP)).round()) : null;
+  return { ...base, docQuantity: docQ, docUnitPrice: price, quantityGap, priceGap, impactHt, gaps, note: notes.join(" ; ") || null };
+}
+
+/**
+ * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
+ * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
+ */
+export function matchDocument(expected: readonly ExpectedLine[], doc: readonly DocumentLine[]) {
+  const pairs: { i: number; j: number; s: number }[] = [];
+  expected.forEach((e, i) => doc.forEach((d, j) => { const s = score(e, d); if (s >= MATCH_THRESHOLD) pairs.push({ i, j, s }); }));
+  pairs.sort((a, b) => b.s - a.s || a.i - b.i || a.j - b.j);
+  const ei = new Map<number, { j: number; s: number }>(), used = new Set<number>();
+  for (const p of pairs) if (!ei.has(p.i) && !used.has(p.j)) { ei.set(p.i, { j: p.j, s: p.s }); used.add(p.j); }
+  const lines = expected.map((e, i) => { const m = ei.get(i); return compareLine(e, m ? doc[m.j]! : null, m?.s ?? 0); });
+  doc.forEach((d, j) => { if (!used.has(j)) lines.push(compareLine(null, d)); });
+  const withGaps = lines.filter((l) => l.gaps.length);
+  return {
+    lines,
+    gapCount: withGaps.length,
+    status: (withGaps.some((l) => l.gaps.some((g) => g !== "a_verifier")) ? "ecart" : withGaps.length ? "a_verifier" : "ok") as "ok" | "ecart" | "a_verifier",
+    /** Somme des incidences calculables (positive = le fournisseur facture ou livre plus que prévu). */
+    impactHt: Money.sum(lines.map((l) => l.impactHt ?? Money.zero())),
+  };
+}
+export type DocumentMatch = ReturnType<typeof matchDocument>;
+
+export const GAP_LABELS: Record<GapKind, string> = { manquant: "Manquant", quantite: "Quantité différente", prix: "Prix différent", en_plus: "En plus (non commandé)", a_verifier: "À vérifier" };

@@ -1,17 +1,64 @@
 # Journal des modifications
 
-## [0.103.0] — 30/11/2026 — Tableau de bord groupe
+## [0.107.0] — 30/11/2026 — Tableau de bord groupe
 ### Ajouté
 - **Tableau de bord groupe** (`/groupe`, module « Groupe » du menu Pilotage) : une ligne par établissement, regroupées par société, avec le total de chaque société de plusieurs établissements et de l'ensemble. Indicateurs : CA HT, couverts, ticket moyen, marge brute, marge opérationnelle, food cost, masse salariale / CA (résultat estimé), note moyenne des avis de la période (Réputation), score de préparation administrative (Conformité ; total = le plus bas, jamais une moyenne), alertes du jour urgentes et à surveiller (centre d'alertes).
 - Comparaison avec la période précédente ou la même période N-1 (évolution en % ou en points, couleur selon le sens favorable) ; meilleur et moins bon établissement signalés par indicateur (au moins deux valeurs connues et différentes ; une valeur manquante n'est jamais classée).
 - Détail : nom de l'établissement vers son centre de commande, chaque cellule vers le module (ventes, résultat, masse salariale, analyse des avis, conformité, alertes), même période ; carte des 3 alertes principales par établissement.
-- **Résumé hebdomadaire** (`/groupe/resume`) : semaine écoulée (lundi → dimanche) comparée à la précédente, texte de l'e-mail du lundi (objet, ensemble puis chaque établissement, lien vers le tableau de bord). **Aperçu seulement : aucun e-mail mis en file ni envoyé** (K-184).
+- **Résumé hebdomadaire** (`/groupe/resume`) : semaine écoulée (lundi → dimanche) comparée à la précédente, texte de l'e-mail du lundi (objet, ensemble puis chaque établissement, lien vers le tableau de bord). **Aperçu seulement : aucun e-mail mis en file ni envoyé** (K-186).
 ### Sécurité
 - Page sous « dashboard.view » ; chaque bloc suit le droit de son module (finance.view, reviews.view, compliance.view ; alertes filtrées par le centre d'alertes). Établissements filtrés par organisation et par périmètre de l'utilisateur. Lecture seule.
 ### Technique
-- `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` appelé par établissement, par société et pour l'ensemble ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-115, K-184. Aucune migration.
+- `src/lib/group/consolidation.ts` (classement, plus bas score, texte du résumé), `src/lib/services/group-dashboard.ts` (aucun recalcul : `getOperatingResult` appelé par établissement, par société et pour l'ensemble ; `reputationComparison` accepte des sous-totaux `groups`). Registre des modules : « Groupe » pointe vers `/groupe`. ADR-118, K-186. Aucune migration.
 ### Tests
 - `group-consolidation.test.ts` (unitaires), `group-dashboard.test.ts` (intégration : sociétés et totaux identiques au moteur, Donnée manquante, classement, avis, conformité non vérifiable, N-1, périmètre limité, rôle sans finance, isolation, résumé sans e-mail), scénario e2e (comparaison N-1, résumé, détail).
+## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
+### Ajouté
+- **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.
+### Tests
+- `account.test.ts` : le test de rejeu TOTP rejoue le code réellement accepté (il échouait parfois au changement de fenêtre de 30 s).
+
+## [0.105.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
+### Ajouté
+- **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.
+- Consommation théorique, écart théorique / réel et menu engineering découpent la période aux dates de changement (comme les versions de fiches, K-115).
+### Sécurité
+- Mêmes droits qu'avant (`recipes.manage`, membres sans restriction d'établissement) ; date d'effet jamais dans le futur ni avant un changement déjà daté ; changements audités (`previousValidUntil`).
+### Technique
+- Migration 0081 (même migration que la v0.103). ADR-117 ; K-115 mis à jour.
+### Tests
+- `mapping-history.test.ts`.
+
+## [0.104.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
+### Ajouté
+- `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
+### Tests
+- `supplier-control.test.ts` (demande d'avoir).
+
+## [0.103.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
+### Ajouté
+- **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
+- **Comparaison ligne à ligne** (`matchDocument`) : appariement par référence (code-barres, référence fournisseur) puis par libellé (nom du produit, libellés déjà vus sur ses factures, offres fournisseur) ; quantité exacte en unité de stock (g→kg, cl→L, colis × conditionnement), prix unitaire HT au centime ; états manquant, quantité différente, prix différent, produit non commandé, à vérifier ; incidence HT.
+- **Réception préremplie** avec les quantités, prix et n° du bon lu.
+- **Facture Pennylane** retrouvée pour une commande reçue (numéro d'une facture ALTAIR liée, sinon même fournisseur et date de −7 à +45 jours, meilleure correspondance des lignes) et comparée aux prix commandés et aux quantités reçues. Lignes des factures des 120 derniers jours lues à chaque synchronisation (`pennylane_records.lines`).
+- **Alerte immédiate** : notification aux personnes qui gèrent les achats de l'établissement dès la lecture d'un bon en écart ; alerte « Écarts fournisseur » (30 jours) ; déclencheur d'automatisation `ecart_fournisseur` ; bouton « Écarts vus et traités ».
+### Sécurité
+- `purchases.manage` pour photographier et marquer traité, `purchases.view` pour lire ; organisation de démonstration non reliée au service d'IA ; fichiers servis en `no-store`, `nosniff` ; lecture et marquage audités.
+### Technique
+- Migration 0081 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-116, K-184, K-185.
+### Tests
+- `document-match.test.ts`, `supplier-control.test.ts` ; `pennylane.test.ts` mis à jour.
+
+### Également : clôture automatique des lots à date limite
+#### Ajouté
+- **Perte « péremption »** : les lots ouverts du produit déjà périmés à la date de la perte (DLC atteinte ou dépassée, DDM dépassée) sont clos « perte » d'eux-mêmes, du plus ancien au plus récent, jusqu'à épuisement de la quantité jetée ; lien `stock_expiry_lots.loss_id`. Annuler la perte rouvre ces lots. Aucun lot périmé : rien n'est clos.
+- **Inventaire validé** : le stock compté de chaque produit est réparti sur ses lots ouverts reçus au plus tard le jour du comptage (premier entré, premier sorti) ; les lots qui ne reçoivent plus rien sont clos « écoulé ». Un produit non compté n'est pas touché.
+#### Sécurité
+- Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
+#### Technique
+- Migration 0081 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
+#### Tests
+- `stock-expiry-auto.test.ts`.
 ## [0.102.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
 ### Ajouté — serveurs reliés aux salariés
 - **Serveurs et productivité** (`/ventes/serveurs`, FIN-SALES-010) : chaque nom de serveur de la caisse est relié à une fiche salarié de l'établissement, automatiquement si un seul salarié correspond (prénom + nom, « Prénom N. », ou prénom unique), sinon choisi une fois par la direction et mémorisé pour tous les imports suivants ; « pas un salarié » possible. Classement par CA HT par heure travaillée, avec CA HT, tickets, ticket moyen, heures et tickets par heure. Heures lues dans le module Équipe (validées, sinon pointées, sinon planning publié), sans saisie.

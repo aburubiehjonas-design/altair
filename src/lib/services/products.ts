@@ -17,6 +17,7 @@ import { lastPrices, type PriceSource } from "./stock";
 import { getValuationMethod, stockLots } from "./valuation";
 import { transferMovementsUnchecked } from "./stock-transfer-moves";
 import { computeTheoreticalUnchecked, coverageFigure } from "./sales-recipes";
+import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "./stock-expiry-auto";
 
 export class ProductError extends Error {}
 
@@ -464,8 +465,10 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
       organizationId: ctx.organizationId, establishmentId: data.establishmentId, itemId: item.id, lossDate: data.lossDate,
       quantity: quantity.toFixed(4), reason: data.reason, comment: data.comment, unitCost: price?.price ?? null, value: value?.toFixed() ?? null, createdBy: ctx.userId,
     }).returning();
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.create", entityType: "stock_loss", entityId: row!.id, after: row });
-    return row!;
+    // Perte « péremption » : les lots périmés qu'elle solde sont clos d'eux-mêmes (Stocks › Dates limites).
+    const closedLots = data.reason === "peremption" ? await closeLotsForLossUnchecked(tx, ctx, row!) : [];
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.create", entityType: "stock_loss", entityId: row!.id, after: { ...row, closedLots } });
+    return Object.assign(row!, { closedLots });
   });
 }
 
@@ -480,7 +483,8 @@ export async function cancelLoss(ctx: AccessContext, id: string, reason: string,
   if (loss.cancelledAt) throw new ProductError("Perte déjà annulée.");
   await dbx.transaction(async (tx) => {
     await tx.update(schema.stockLosses).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(schema.stockLosses.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.cancel", entityType: "stock_loss", entityId: id, before: loss, after: { reason: why } });
+    const reopenedLots = await reopenLotsForLossUnchecked(tx, ctx, id);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "loss.cancel", entityType: "stock_loss", entityId: id, before: loss, after: { reason: why, reopenedLots } });
   });
 }
 
