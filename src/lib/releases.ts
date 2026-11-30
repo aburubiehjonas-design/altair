@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.120.0",
+    date: "2026-11-30",
+    title: "Compteurs de congés payés et repos compensateur",
+    highlights: [
+      { text: "Nouvelle page « Compteurs de congés payés » : pour chaque salarié, acquis, pris et solde N-1 et N, solde total et congés déjà posés à venir, avec filtres par établissement et par contrat, recherche et export CSV. Les soldes négatifs sont en rouge.", href: "/equipe/conges" },
+      { text: "Tout se calcule seul à partir des contrats et du planning : 2,5 jours par mois (ou 2,08 en jours ouvrés, au choix), période du 1er juin au 31 mai, arrondi à l'entier supérieur, arrêt maladie et congé sans solde pris en compte. Les CP pris s'imputent d'abord sur N-1." },
+      { text: "Détail par salarié : mois par mois, congés comptés, reprise d'un ancien solde si besoin (motif obligatoire, journalisée)." },
+      { text: "Repos compensateur : si vous convertissez les heures supplémentaires en repos, chaque semaine terminée crédite ses heures sup majorées d'après les heures validées ou pointées ; un jour de récupération au planning est décompté." },
+      { text: "Les demandes d'absence affichent le solde du salarié avant d'accepter, et chaque salarié voit son solde dans son espace.", href: "/equipe/demandes" },
+    ],
+  },
+  {
     version: "0.119.0",
     date: "2026-11-30",
     title: "Tableau de bord du groupe",

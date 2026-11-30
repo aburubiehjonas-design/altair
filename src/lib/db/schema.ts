@@ -1201,6 +1201,39 @@ export const absenceRequests = pgTable("absence_requests", {
   check("absence_requests_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
 ]);
 
+/** Réglages des compteurs de congés d'un établissement (absence de ligne = jours ouvrables, heures sup payées). */
+export const leaveSettings = pgTable("leave_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** ouvrables (2,5 j/mois) ou ouvres (25/12 j/mois). */
+  cpUnit: text("cp_unit").notNull().default("ouvrables"),
+  /** Heures supplémentaires converties en repos compensateur de remplacement (au lieu d'être payées). */
+  overtimeAsRest: boolean("overtime_as_rest").notNull().default(false),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+}, (t) => [check("leave_settings_unit_ck", sql`${t.cpUnit} IN ('ouvrables', 'ouvres')`)]);
+
+/**
+ * Reprise ou correction d'un compteur (secours) : solde repris d'un ancien logiciel ou d'un bulletin, régularisation.
+ * Le calcul automatique reste la règle ; chaque ligne est datée, motivée et journalisée.
+ */
+export const leaveAdjustments = pgTable("leave_adjustments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** cp_n1, cp_n (jours) ou rc (heures). */
+  counter: text("counter").notNull(),
+  effectiveDate: date("effective_date").notNull(),
+  amount: numeric("amount", { precision: 8, scale: 2 }).notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("leave_adjustments_emp_idx").on(t.employeeId),
+  check("leave_adjustments_counter_ck", sql`${t.counter} IN ('cp_n1', 'cp_n', 'rc')`),
+  check("leave_adjustments_amount_ck", sql`${t.amount} <> 0 AND abs(${t.amount}) <= 500`),
+]);
+
 /** Conversation de la messagerie d'équipe : à deux, ou groupe avec un titre. */
 export const conversations = pgTable("conversations", {
   id: uuid("id").primaryKey().defaultRandom(),

@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.120.0] — 30/11/2026 — Compteurs de congés payés et repos compensateur
+### Ajouté
+- **Compteurs de congés payés** (`/equipe/conges`) : par salarié, Acquis / Pris / Solde N-1 et N, solde total, CP posés à venir et solde prévisionnel, repos compensateur ; filtres établissement, contrats en cours / terminés / tous, recherche ; soldes négatifs en rouge avec alerte ; export CSV (journal des fichiers générés).
+- **Détail** (`/equipe/conges/[id]`) : périodes d'acquisition mois par mois (jours retenus, jours réduits), arrondi légal, report, congés et absences comptés, semaines créditées en repos, reprises et corrections (secours, motif obligatoire, audit).
+- **Calcul automatique** (`src/lib/team/leave.ts`) : période du 1er juin au 31 mai, 2,5 jours ouvrables par mois terminé (30 max) ou 25/12 en jours ouvrés (25 max) selon le réglage de l'établissement, prorata des jours sous contrat, extras / stagiaires / dirigeants exclus, sans solde non acquis, maladie à 2 jours ouvrables par mois, arrondi à l'entier supérieur à la clôture, CP pris imputés sur N-1 puis N (dimanche, ou samedi et dimanche en ouvrés, non décomptés).
+- **Repos compensateur** : réglage « heures supplémentaires converties en repos » ; chaque semaine terminée crédite les heures au-delà de 35 h majorées (+10/+20/+50 %, HCR) d'après les shifts validés ou la pointeuse ; un jour « Repos compensateur » décompte 1/5 des heures hebdomadaires du contrat.
+- Solde CP ou RC affiché sur chaque demande d'absence en attente ; carte « Mon solde de congés » dans l'espace salarié (`myLeaveBalance`).
+### Technique
+- Migration 0088 : tables `leave_settings` (par établissement) et `leave_adjustments`. Service `leave.ts` (team.view / team.manage / self.view, filtrage organisation et établissement, audit). ADR-129, K-200 et K-201.
+### Tests
+- `tests/unit/leave.test.ts` (règles d'acquisition, imputation, négatif, maladie, sans solde, plafond, RC) et `tests/integration/leave.test.ts` (droits, cloisonnement, filtres, réglages, reprises auditées, RC sur heures validées, demande acceptée, solde du salarié). Scénario e2e « compteurs de congés ».
+
 ## [0.119.0] — 30/11/2026 — Tableau de bord groupe
 ### Ajouté
 - **Tableau de bord groupe** (`/groupe`, module « Groupe » du menu Pilotage) : une ligne par établissement, regroupées par société, avec le total de chaque société de plusieurs établissements et de l'ensemble. Indicateurs : CA HT, couverts, ticket moyen, marge brute, marge opérationnelle, food cost, masse salariale / CA (résultat estimé), note moyenne des avis de la période (Réputation), objectif de CA du mois atteint (Budget, au prorata des jours écoulés), solde bancaire à aujourd'hui (Banque ; total = somme des soldes connus, établissement sans compte signalé, jamais compté 0), score de préparation administrative (Conformité ; total = le plus bas, jamais une moyenne), alertes du jour urgentes et à surveiller (centre d'alertes).
