@@ -339,13 +339,21 @@
 - [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
-## Trésorerie et banque depuis Pennylane (30/11/2026, v0.101)
+## Trésorerie et banque depuis Pennylane (30/11/2026, v0.102)
 - [x] Soldes des comptes bancaires lus dans Pennylane, relevés en secours
 - [x] Classement et rapprochement automatiques (factures fournisseurs et clients, journées de ventes)
 - [x] Prévision 30/60/90 jours, échéancier, TVA estimée, alertes « Trésorerie »
-- [ ] Premier jeton réel : confirmer les champs (K-074, K-177), utiliser `matched_invoices`
+- [ ] Premier jeton réel : confirmer les champs (K-074, K-180), utiliser `matched_invoices`
 - [ ] Salaires et URSSAF dans la prévision depuis le planning (K-073)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.101, 30/11/2026, centre des connexions)
+- [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
+- [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
+- [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
+- [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)

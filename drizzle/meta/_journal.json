@@ -558,8 +558,15 @@
     {
       "idx": 79,
       "version": "7",
-      "when": 1796046930975,
-      "tag": "0079_tresorerie",
+      "when": 1796046432124,
+      "tag": "0079_centre_connexions",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796047703988,
+      "tag": "0080_tresorerie",
       "breakpoints": true
     }
   ]

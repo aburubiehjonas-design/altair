@@ -244,7 +244,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       });
     }
   }
-  // Trésorerie (v0.101) : prévision Pennylane sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
+  // Trésorerie (v0.102) : prévision Pennylane sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
   if (can("bank.view")) {
     for (const a of await treasuryAlerts(ctx, establishmentIds, today, dbx)) out.push({ kind: "tresorerie", severity: a.severity, title: a.title, detail: a.detail, href: a.href, date: a.date });
   }

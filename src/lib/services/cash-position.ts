@@ -1,5 +1,5 @@
 /**
- * Trésorerie automatique (v0.101) : tout part de Pennylane, en lecture seule, sans saisie.
+ * Trésorerie automatique (v0.102) : tout part de Pennylane, en lecture seule, sans saisie.
  * - Solde : comptes bancaires lus dans Pennylane (secours : relevés importés dans ALTAIR, signalé comme tel).
  * - Transactions Pennylane classées automatiquement (catégorie Pennylane, sinon règles ALTAIR) et rapprochées
  *   des factures fournisseurs et clients Pennylane et des journées de ventes de la caisse.
