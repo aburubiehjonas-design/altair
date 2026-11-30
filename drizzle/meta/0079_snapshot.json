@@ -1,5 +1,5 @@
 {
-  "id": "26815b41-5fe7-405e-b91f-a005049554c7",
+  "id": "8951d9c7-d78e-4998-9bbb-438697719c8c",
   "prevId": "40004304-2669-4693-95da-dc2075a0a1b2",
   "version": "7",
   "dialect": "postgresql",
@@ -10317,6 +10317,33 @@
           "primaryKey": false,
           "notNull": false
         },
+        "auto_sync": {
+          "name": "auto_sync",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "sync_interval_hours": {
+          "name": "sync_interval_hours",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 24
+        },
+        "next_sync_at": {
+          "name": "next_sync_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consecutive_failures": {
+          "name": "consecutive_failures",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -10385,7 +10412,181 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "integration_conn_interval_ck": {
+          "name": "integration_conn_interval_ck",
+          "value": "\"integration_connections\".\"sync_interval_hours\" BETWEEN 1 AND 168"
+        },
+        "integration_conn_failures_ck": {
+          "name": "integration_conn_failures_ck",
+          "value": "\"integration_connections\".\"consecutive_failures\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.integration_sync_runs": {
+      "name": "integration_sync_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trigger": {
+          "name": "trigger",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counts": {
+          "name": "counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "errors": {
+          "name": "errors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "integration_sync_runs_idx": {
+          "name": "integration_sync_runs_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "integration_sync_runs_organization_id_organizations_id_fk": {
+          "name": "integration_sync_runs_organization_id_organizations_id_fk",
+          "tableFrom": "integration_sync_runs",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "integration_sync_runs_establishment_id_establishments_id_fk": {
+          "name": "integration_sync_runs_establishment_id_establishments_id_fk",
+          "tableFrom": "integration_sync_runs",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "integration_sync_runs_user_id_users_id_fk": {
+          "name": "integration_sync_runs_user_id_users_id_fk",
+          "tableFrom": "integration_sync_runs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "integration_sync_runs_trigger_ck": {
+          "name": "integration_sync_runs_trigger_ck",
+          "value": "\"integration_sync_runs\".\"trigger\" IN ('manual', 'auto')"
+        },
+        "integration_sync_runs_outcome_ck": {
+          "name": "integration_sync_runs_outcome_ck",
+          "value": "\"integration_sync_runs\".\"outcome\" IN ('success', 'partial', 'error')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.inventories": {
@@ -13155,12 +13356,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "min_productivity_ht": {
-          "name": "min_productivity_ht",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -13261,10 +13456,6 @@
         "payroll_parameters_pct_ck": {
           "name": "payroll_parameters_pct_ck",
           "value": "(\"payroll_parameters\".\"employer_charge_pct\" IS NULL OR \"payroll_parameters\".\"employer_charge_pct\" BETWEEN 0 AND 100) AND (\"payroll_parameters\".\"labor_alert_pct\" IS NULL OR \"payroll_parameters\".\"labor_alert_pct\" BETWEEN 0 AND 100)"
-        },
-        "payroll_parameters_prod_ck": {
-          "name": "payroll_parameters_prod_ck",
-          "value": "\"payroll_parameters\".\"min_productivity_ht\" IS NULL OR \"payroll_parameters\".\"min_productivity_ht\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -13614,151 +13805,6 @@
         "planning_absences_part_ck": {
           "name": "planning_absences_part_ck",
           "value": "\"planning_absences\".\"part\" IN ('journee', 'matin', 'apres_midi')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.planning_day_budgets": {
-      "name": "planning_day_budgets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_ht": {
-          "name": "sales_ht",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "planning_day_budgets_uq": {
-          "name": "planning_day_budgets_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "planning_day_budgets_org_idx": {
-          "name": "planning_day_budgets_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "planning_day_budgets_organization_id_organizations_id_fk": {
-          "name": "planning_day_budgets_organization_id_organizations_id_fk",
-          "tableFrom": "planning_day_budgets",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_budgets_establishment_id_establishments_id_fk": {
-          "name": "planning_day_budgets_establishment_id_establishments_id_fk",
-          "tableFrom": "planning_day_budgets",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_budgets_updated_by_users_id_fk": {
-          "name": "planning_day_budgets_updated_by_users_id_fk",
-          "tableFrom": "planning_day_budgets",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "planning_day_budgets_ck": {
-          "name": "planning_day_budgets_ck",
-          "value": "\"planning_day_budgets\".\"sales_ht\" >= 0"
         }
       },
       "isRLSEnabled": false

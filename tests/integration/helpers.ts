@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -5,10 +8,50 @@ import { pool, db, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 
+/** Empreinte des migrations : si elle change (autre branche, nouvelle migration), la base est reconstruite. */
+let fingerprint: string | null = null;
+function migrationsFingerprint() {
+  if (fingerprint) return fingerprint;
+  const h = createHash("sha256");
+  for (const f of readdirSync("./drizzle").filter((x) => x.endsWith(".sql")).sort()) h.update(f).update(readFileSync(path.join("./drizzle", f)));
+  h.update(readFileSync("./drizzle/meta/_journal.json"));
+  return (fingerprint = h.digest("hex"));
+}
+
+const BASELINE = "_test_baseline";
+
+/**
+ * Remise à zéro rapide (ADR CI) : les migrations ne sont rejouées qu'une fois par empreinte.
+ * Ensuite, chaque fichier de test vide toutes les tables (TRUNCATE, aucun déclencheur ne s'y oppose)
+ * et recopie les lignes posées par les migrations (référentiels), gardées dans le schéma _test_baseline.
+ * ~30 ms au lieu de ~1,3 s par fichier.
+ */
 export async function resetTestDatabase() {
   if (!process.env.DATABASE_URL?.includes("test")) throw new Error("Refus : la base de test doit contenir « test » dans son nom.");
-  await pool.query("DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+  const fp = migrationsFingerprint();
+  const known = await pool.query<{ fp: string }>(`SELECT fp FROM ${BASELINE}._meta`).then((r) => r.rows[0]?.fp ?? null, () => null);
+  if (known === fp) {
+    const { rows } = await pool.query<{ t: string; seeded: boolean }>(
+      `SELECT c.relname AS t, EXISTS (SELECT 1 FROM pg_tables b WHERE b.schemaname = '${BASELINE}' AND b.tablename = c.relname) AS seeded
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`);
+    const q = (t: string) => `"${t.replaceAll('"', '""')}"`;
+    const restore = rows.filter((r) => r.seeded).map((r) => `INSERT INTO public.${q(r.t)} SELECT * FROM ${BASELINE}.${q(r.t)};`).join("\n");
+    await pool.query(`BEGIN; TRUNCATE TABLE ${rows.map((r) => `public.${q(r.t)}`).join(", ")} RESTART IDENTITY CASCADE;\n${restore}\nCOMMIT;`);
+    return;
+  }
+  await pool.query(`DROP SCHEMA IF EXISTS ${BASELINE} CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+  // Instantané des tables non vides juste après les migrations (référentiels, réglages de plateforme).
+  const { rows } = await pool.query<{ t: string }>(
+    `SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')`);
+  const seeded: string[] = [];
+  for (const r of rows) {
+    const { rows: [x] } = await pool.query<{ any: boolean }>(`SELECT EXISTS (SELECT 1 FROM public."${r.t.replaceAll('"', '""')}") AS any`);
+    if (x?.any) seeded.push(r.t);
+  }
+  await pool.query(`CREATE SCHEMA ${BASELINE};
+    ${seeded.map((t) => `CREATE TABLE ${BASELINE}."${t}" AS SELECT * FROM public."${t}";`).join("\n")}
+    CREATE TABLE ${BASELINE}._meta (fp text NOT NULL); INSERT INTO ${BASELINE}._meta VALUES ('${fp}');`);
 }
 
 let n = 0;

@@ -110,6 +110,32 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Tickets : même formule (couples distincts). Toutes les lignes de la période au format v2 : numéros de ticket réels, fiabilité élevée, sans avertissement (K-103 résolu pour le v2). Mélange v1/v2 : fiabilité moyenne, l'avertissement donne le nombre de lignes v1. Ticket moyen : même règle de fiabilité.
 - Modes de paiement : pour un ticket qui a des lignes de paiement, ce sont elles qui alimentent les cases (ses articles comptent comme renseignés) ; les autres tickets restent sur le mode de leur ligne. La somme est inchangée (paiements = TTC du ticket, FIN-SALES-002). L'avertissement « plusieurs moyens non représentable » n'est émis que s'il reste des lignes v1 (K-104 résolu pour le v2).
 
+### FIN-SALES-006 — tickets (v0.102, `src/lib/finance/sales-detail.ts`)
+- Un ticket = lignes de même (établissement, date de service, numéro). Totaux HT, TVA, TTC = sommes exactes des lignes ; couverts = somme des couverts déclarés (portés par la première ligne en v2), « Donnée manquante » si aucune ligne n'en porte ; articles = Σ quantités, manquant si une ligne n'a pas de quantité.
+- Paiements : lignes de paiement v2 du ticket. Écart = Σ paiements − TTC, signalé (jamais corrigé). Signaux : ligne négative (montant ou quantité), ticket à 0, remise, offert, écart de paiement, plusieurs serveurs. Ce sont des faits du fichier, à contrôler dans la caisse officielle.
+
+### FIN-SALES-007 — indicateurs détaillés et comparaison
+- Ticket moyen TTC = CA TTC ÷ tickets ; dépense par couvert = CA TTC ÷ couverts (tickets sans couverts inclus au numérateur, avertissement) ; articles par ticket = Σ quantités ÷ tickets (seulement si toutes les lignes ont une quantité). Arrondis au centime (Money) ou au centième.
+- Comparaison : période précédente de même durée ou même période N-1, avec les mêmes filtres. Évolution en % (pt pour un pourcentage), aucune si l'une des valeurs manque.
+- Filtres (service, jour de semaine ISO, canal, serveur, table) appliqués ligne à ligne : un ticket partagé est réparti entre les groupes. Le filtre et le détail serveur exigent « team.view » (K-114).
+
+### FIN-SALES-008 — produits
+- Regroupement par libellé normalisé (sans accents, casse ni espaces multiples). Prix moyen encaissé TTC = CA TTC ÷ quantité (après remise ; les offerts le font baisser). Taux de présence = tickets contenant le produit ÷ tickets × 100. Parts au centième par le plus fort reste (somme 100,00 %), non calculées si un montant est négatif.
+- Comparaison : CA et quantité du produit sur la période de comparaison ; 0 s'il n'y était pas vendu alors que la période a des ventes avec produit ; « Donnée manquante » si elle n'a aucune vente avec produit. Les produits vendus seulement sur la période de comparaison sont listés.
+
+### FIN-SALES-009 — jours × heures, services, serveurs, tables
+- Grille : CA HT d'un créneau (jour de semaine de la date de service × heure de vente) ÷ jours de vente de ce jour de semaine (jours où l'établissement a au moins une vente), arrondi au centime. Lignes sans heure hors grille (couverture affichée).
+- Service : colonne « service », sinon déduit de l'heure et des horaires réglés. CA moyen par service = CA HT ÷ occurrences (établissement × date × service).
+- Taux de remise d'un groupe = remises TTC ÷ (CA TTC + remises TTC) × 100.
+- Table : rotation = tickets de la table ÷ services occupés (jour × service) ; rotation moyenne = tickets avec table ÷ (table × jour × service) occupés.
+
+### FIN-SALES-010 — serveurs reliés aux salariés et CA par heure travaillée (v0.102, `src/lib/finance/server-productivity.ts`)
+- Clé d'un serveur : établissement + nom de caisse normalisé (casse, accents et espaces ignorés).
+- Association : celle enregistrée par la direction prime (y compris « pas un salarié ») ; sinon automatique quand **un seul** salarié de l'établissement correspond, au premier niveau non vide parmi : prénom + nom (dans les deux ordres), « Prénom N. », prénom seul. Plusieurs candidats : « à choisir », jamais deviné. Les associations automatiques ne sont pas stockées.
+- Heures : minutes retenues par jour pour ce salarié **dans le même établissement** sur la période (validées, sinon pointées, sinon planning publié ; même règle que FIN-PAYROLL-001).
+- CA HT par heure = CA HT du serveur × 60 ÷ minutes, arrondi au centime ; tickets par heure = tickets × 60 ÷ minutes, deux décimales. Statut « estimé ». Fiabilité haute si aucune minute ne vient du planning, moyenne si une partie, basse si toutes.
+- Sans association ou sans heures : « Donnée manquante » avec la raison, jamais 0. Classement par CA HT par heure ; les serveurs sans heures sont listés sans rang.
+
 ### FIN-COMPARE-002 — N-2
 - Même période deux ans avant (`sameYearsBack(p, 2)`), même règle que N-1 : un mois entier reste un mois entier, un 29 février devient le 28. « Donnée manquante » si les ventes N-2 ne sont pas importées.
 
@@ -199,7 +225,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Seuil = `labor_alert_pct` de la version la plus récente en vigueur aujourd'hui qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
 
-### FIN-PAYROLL-005 — suivi prévu / réel (v0.101, `src/lib/finance/payroll-tracking.ts`)
+### FIN-PAYROLL-005 — suivi prévu / réel (v0.103, `src/lib/finance/payroll-tracking.ts`)
 - **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
 - **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.
 - **Chargé** : × (1 + coefficient ÷ 100), version en vigueur le jour (`chargeRateAt`). Une tranche dont une minute valorisée n'a pas de coefficient : chargé « Donnée manquante », brut affiché. Minutes sans taux : non valorisées, signalées.
@@ -218,7 +244,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Par équipe : équipe du shift ; un réel sans shift (pointage seul) prend l'équipe de la fiche salarié. Par semaine : lundi → dimanche, tronquée à la période.
 - « finance.view » pour les totaux ; détail par jour, semaine et équipe seulement avec « team.view » (K-109). Période de 93 jours au plus.
 
-### FIN-PAYROLL-009 — coût des shifts du planning (v0.101, `src/lib/finance/shift-cost.ts`)
+### FIN-PAYROLL-009 — coût des shifts du planning (v0.103, `src/lib/finance/shift-cost.ts`)
 - Par salarié, shifts de la semaine (lundi → dimanche, cet établissement) triés par date et heure de début ; chaque minute a une position dans la semaine.
 - Taux : contrat en vigueur le dernier jour planifié du salarié dans la semaine. Majoration selon la position : temps partiel, de la durée du contrat au dixième au-delà +10 %, puis +25 % jusqu'à 35 h ; au-delà de 35 h +10 % (36e à 39e), +20 % (40e à 43e), +50 % (44e et suivantes), y compris pour les heures prévues au contrat (39 h, 42 h). Heures « supp. » = minutes au-delà de la durée du contrat (35 h pour un extra).
 - Coût = minutes × taux × (1 + majoration) × (1 + coefficient du jour) ; sans coefficient : brut, signalé. Sans taux : non valorisé, signalé.
@@ -232,7 +258,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 ### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
 - Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).
 
-### FIN-PAYROLL-013 — majorations dans le suivi prévu / réel (v0.102)
+### FIN-PAYROLL-013 — majorations dans le suivi prévu / réel (v0.103)
 - Le prévu et le réel de Finance › Masse salariale appliquent les mêmes majorations que le bandeau du planning (`premiumSegments`) : temps partiel +10 % jusqu'au dixième du contrat puis +25 % ; au-delà de 35 h, HCR +10 % (36e-39e), +20 % (40e-43e), +50 % (44e et suivantes), y compris les heures structurelles des contrats 39 h et 42 h ; un extra est majoré seulement au-delà de 35 h. Taux à valider par l'expert-comptable.
 - Position d'une heure : semaine du salarié (lundi → dimanche), ordre date puis heure de début, calculée séparément pour le prévu (shifts) et le réel (heures validées, sinon pointées). Le service lit les semaines entamées en entier : une période qui commence un mercredi situe bien les heures du mercredi après celles du lundi et du mardi.
 - Durée du contrat : contrat en vigueur le jour travaillé (`weeklyHours`, null pour un extra). Avertissement : heures réalisées avec majoration.

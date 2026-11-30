@@ -16,6 +16,14 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
+## Terminé (30/11/2026, v0.102 « Ventes détaillées »)
+- [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
+- [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
+- [x] Import automatique des exports de caisse par profil de colonnes mémorisé
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
+- [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
+
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
@@ -327,9 +335,9 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Masse salariale (30/11/2026, fil parallèle)
-- [x] v0.101 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
-- [x] v0.101 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
-- [x] Majorations dans la masse salariale prévue et réelle (Finance › Masse salariale, v0.102, FIN-PAYROLL-013)
+- [x] v0.103 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [x] v0.103 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
+- [x] Majorations dans la masse salariale prévue et réelle (Finance › Masse salariale, v0.103, FIN-PAYROLL-013)
 - [ ] Provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
 - [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
 
@@ -349,3 +357,11 @@
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.101, 30/11/2026, centre des connexions)
+- [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
+- [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
+- [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
+- [x] Catalogue porté à 39 services (16 ajoutés, tous « API non confirmée »)
+- [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
+- [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)

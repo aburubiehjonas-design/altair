@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
-import { importSalesAction, type ImportState } from "./actions";
+import { importSalesAction, type ImportState, type MappingStep } from "./actions";
+import { MAPPING_TARGETS, VAT_RATES } from "@/lib/imports/sales-mapping-targets";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -30,12 +31,20 @@ export function ImportForm({ establishments, defaultEstablishment }: { establish
           </Select>
         </div>
       </div>
-      <Button type="submit" disabled={pending}>{pending ? "Vérification et import…" : "Vérifier et importer"}</Button>
+      {(state.status === "mapping") && <MappingFields step={state.mapping} />}
+      <Button type="submit" disabled={pending}>{pending ? "Vérification et import…" : state.status === "mapping" ? "Convertir et importer" : "Vérifier et importer"}</Button>
       <div aria-live="polite">
         {state.status === "success" && (
-          <Alert tone="success" title={`${state.rows} ligne(s) importée(s) depuis ${state.fileName}${state.format === "v2" ? ` (format v2, ${state.payments} paiement(s))` : ""}`}>
+          <Alert tone="success" title={`${state.rows} ligne(s) importée(s) depuis ${state.fileName}${state.profile ? ` avec le profil « ${state.profile} »` : state.format === "v2" ? ` (format v2, ${state.payments} paiement(s))` : ""}`}>
             Total TTC {formatEUR(Money.of(state.totals.ttc))} · HT {formatEUR(Money.of(state.totals.ht))} · TVA {formatEUR(Money.of(state.totals.vat))}. Statut : donnée réelle non validée.
             {state.warnings.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs">{state.warnings.slice(0, 10).map((w, i) => <li key={i}>Ligne {w.line} : {w.message}</li>)}</ul>}
+          </Alert>
+        )}
+        {state.status === "mapping" && state.errors.length > 0 && (
+          <Alert tone="danger" title={state.message}>
+            <ul className="mt-2 max-h-64 list-disc overflow-auto pl-5 text-xs" data-testid="import-errors">
+              {state.errors.map((e, i) => <li key={i}>{e.line > 0 ? `Ligne ${e.line}` : "Fichier"}{e.column ? ` (${e.column})` : ""} : {e.message}</li>)}
+            </ul>
           </Alert>
         )}
         {state.status === "error" && (
@@ -54,5 +63,48 @@ export function ImportForm({ establishments, defaultEstablishment }: { establish
         )}
       </div>
     </form>
+  );
+}
+
+/** Étape d'association des colonnes d'un export de caisse inconnu (une seule fois par format, ensuite automatique). */
+function MappingFields({ step }: { step: MappingStep }) {
+  const sel = "h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-[13px]";
+  return (
+    <fieldset className="space-y-3 rounded-xl border border-accent/40 p-3" data-testid="mapping-step">
+      <legend className="px-1 text-sm font-semibold">Associer les colonnes de « {step.fileName} »</legend>
+      <p className="text-xs text-muted">ALTAIR a proposé une association d&apos;après les noms de colonnes : vérifiez-la. Gardez le même fichier sélectionné. Une colonne laissée sur « Non fournie » reste « Donnée manquante » (jamais 0).</p>
+      <input type="hidden" name="mapped" value="1" />
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {MAPPING_TARGETS.map((t) => (
+          <div key={t.key}>
+            <label htmlFor={`map_${t.key}`} className="mb-1 block text-[11px] text-muted">{t.label}{t.hint && <span className="block text-[10px]">{t.hint}</span>}</label>
+            <select id={`map_${t.key}`} name={`map_${t.key}`} defaultValue={step.suggestion.columns[t.key] ?? ""} className={sel}>
+              <option value="">Non fournie</option>
+              {step.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <div><label htmlFor="montant_mode" className="mb-1 block text-[11px] text-muted">Le montant est…</label>
+          <select id="montant_mode" name="montant_mode" defaultValue={step.suggestion.amountMode} className={sel}>
+            <option value="line_total">le total de la ligne</option><option value="unit_price">le prix unitaire (× quantité)</option>
+          </select></div>
+        <div><label htmlFor="tva_unique" className="mb-1 block text-[11px] text-muted">Sans colonne TVA : taux unique</label>
+          <select id="tva_unique" name="tva_unique" defaultValue={step.suggestion.fixedVatRate ?? ""} className={sel}>
+            <option value="">Aucun (colonne TVA obligatoire)</option>{VAT_RATES.map((r) => <option key={r} value={r}>{r.replace(".", ",")} %</option>)}
+          </select></div>
+        <div><label htmlFor="profile_name" className="mb-1 block text-[11px] text-muted">Nom du profil</label>
+          <input id="profile_name" name="profile_name" maxLength={80} defaultValue="Export de caisse" className={sel} /></div>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" defaultChecked /> Mémoriser pour importer automatiquement les prochains fichiers de ce format</label>
+      {step.sample.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs text-accent">Aperçu des premières lignes ({step.rowCount} ligne(s))</summary>
+          <div className="mt-2 overflow-x-auto"><table className="text-[11px]"><thead><tr>{step.headers.map((h) => <th key={h} className="px-2 text-left">{h}</th>)}</tr></thead>
+            <tbody>{step.sample.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-2">{c}</td>)}</tr>)}</tbody></table></div>
+        </details>
+      )}
+    </fieldset>
   );
 }

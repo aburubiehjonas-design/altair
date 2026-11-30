@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { convertWithMapping, headerSignature, isAltairFormat, mappingProblems, normalizeVatCell, readMapping, sniffCsv, suggestMapping } from "@/lib/imports/sales-mapping";
+import { parseSalesImport } from "@/lib/imports/sales-format";
+
+// Export de caisse fictif (aucun format réel de logiciel supposé).
+const EXPORT = [
+  "Date et heure,N° ticket,Article,Qté,Prix unitaire TTC,Taux TVA,Employé,N° table,Moyen de paiement,Remise",
+  "02/11/2026 12:31,A-1,Plat du jour,2,\"14,50\",10%,Julie,12,CB,",
+  "02/11/2026 12:35,A-1,\"Vin; verre\",2,5,0.2,Julie,12,CB,\"2,00\"",
+  "02/11/2026 19:05,A-2,Burger,1,\"14,50\",10,Marc,,Espèces,",
+].join("\n");
+
+describe("Import assisté d'un export de caisse (v0.102)", () => {
+  it("lit les en-têtes et le séparateur sans interpréter les données", () => {
+    const s = sniffCsv(EXPORT);
+    expect(s.delimiter).toBe(",");
+    expect(s.headers[1]).toBe("N° ticket");
+    expect(s.rowCount).toBe(3);
+    expect(s.errors).toEqual([]);
+  });
+  it("reconnaît un fichier déjà au format ALTAIR", () => {
+    expect(isAltairFormat(["date", "reference", "montant_ttc", "taux_tva"])).toBe(true);
+    expect(isAltairFormat(sniffCsv(EXPORT).headers)).toBe(false);
+  });
+  it("signature identique quel que soit l'ordre ou la casse des colonnes", () => {
+    expect(headerSignature(["Date", "Ticket"])).toBe(headerSignature(["ticket", " date "]));
+    expect(headerSignature(["Date", "Ticket"])).not.toBe(headerSignature(["Date", "Commande"]));
+  });
+  it("propose une association d'après les noms de colonnes, prix unitaire détecté", () => {
+    const m = suggestMapping(sniffCsv(EXPORT).headers);
+    expect(m.columns).toMatchObject({ date_heure: "Date et heure", reference: "N° ticket", produit: "Article", quantite: "Qté", montant_ttc: "Prix unitaire TTC", taux_tva: "Taux TVA", serveur: "Employé", table: "N° table", mode_paiement: "Moyen de paiement", remise_ttc: "Remise" });
+    expect(m.amountMode).toBe("unit_price");
+    expect(mappingProblems(m, sniffCsv(EXPORT).headers)).toEqual([]);
+  });
+  it("taux de TVA : pourcentage, fraction ou « % »", () => {
+    expect(normalizeVatCell("10%")).toBe("10");
+    expect(normalizeVatCell("0,055")).toBe("5,5");
+    expect(normalizeVatCell("20,0")).toBe("20");
+    expect(normalizeVatCell("")).toBe("");
+  });
+  it("convertit en ALTAIR v2 accepté par l'import : prix × quantité, date et heure séparées, colonnes non associées absentes", () => {
+    const m = suggestMapping(sniffCsv(EXPORT).headers);
+    const c = convertWithMapping(EXPORT, m);
+    expect(c.errors).toEqual([]);
+    const head = c.content.split("\n")[0]!;
+    expect(head).toBe("type_ligne;date;heure;reference;serveur;table;produit;quantite;montant_ttc;taux_tva;remise_ttc;mode_paiement");
+    const p = parseSalesImport(c.content, { today: "2026-11-29", format: "v2" });
+    expect(p.errors).toEqual([]);
+    expect(p.totals.ttc).toBe("53.50"); // 29,00 + 10,00 + 14,50
+    expect(p.rows.find((r) => r.product === "Vin; verre")).toMatchObject({ soldTime: "12:35:00", serverName: "Julie", tableLabel: "12" });
+    expect(p.rows.every((r) => r.channel === null || r.channel === undefined)).toBe(true);
+  });
+  it("association incomplète ou taux unique : problèmes nommés, avertissement tracé", () => {
+    expect(mappingProblems({ columns: {}, amountMode: "line_total", fixedVatRate: null }, ["a"])).toHaveLength(4);
+    const c = convertWithMapping("jour;ticket;total\n2026-11-02;T1;11,00\n", { columns: { date: "jour", reference: "ticket", montant_ttc: "total" }, amountMode: "line_total", fixedVatRate: "10" });
+    expect(c.errors).toEqual([]);
+    expect(c.warnings[0]!.message).toMatch(/Taux de TVA unique de 10 %/);
+    expect(parseSalesImport(c.content, { today: "2026-11-29", format: "v2" }).errors).toEqual([]);
+  });
+  it("erreur de date : numéro de ligne du fichier d'origine", () => {
+    const c = convertWithMapping("quand;ticket;total;tva\n2026-11-02;T1;11;10\npas une date 12h;T2;5;10\n", { columns: { date_heure: "quand", reference: "ticket", montant_ttc: "total", taux_tva: "tva" }, amountMode: "line_total", fixedVatRate: null });
+    expect(c.errors[0]).toMatchObject({ line: 3 });
+  });
+  it("lecture d'un profil enregistré : clés inconnues ignorées", () => {
+    expect(readMapping({ columns: { date: "D", pirate: "x" }, amountMode: "autre", fixedVatRate: "33" })).toEqual({ columns: { date: "D" }, amountMode: "line_total", fixedVatRate: null });
+    expect(readMapping(null)).toBeNull();
+  });
+});

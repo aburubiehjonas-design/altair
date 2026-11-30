@@ -1,0 +1,230 @@
+/**
+ * ALTAIR Connect, centre des connexions : catalogue, santé de chaque connexion, historique des synchronisations,
+ * synchronisation manuelle et automatique (planificateur interne, reprise progressive après erreur), déconnexion
+ * avec effacement des données lues. Aucune connexion n'est simulée : seuls les connecteurs réellement codés
+ * (Pennylane, Gmail en envoi, clé Anthropic) ont des actions ; les autres affichent leur mode de secours.
+ */
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
+import { connectionHealth, isValidInterval, nextSyncAfter, type Health } from "@/lib/integrations/health";
+import { PENNYLANE_KINDS, type Fetcher } from "@/lib/pennylane/client";
+import { listEstablishments } from "./structure";
+import { requireEstablishment } from "./scope";
+import { writeAudit } from "./audit";
+import { PENNYLANE_PROVIDER, disconnectPennylane, runPennylaneSync, syncPennylane } from "./pennylane";
+import { MAIL_PROVIDER, disconnectMail } from "./mail";
+import { AI_PROVIDER, removeAiKey } from "./assistant";
+
+export class ConnectError extends Error {}
+
+const IC = schema.integrationConnections;
+const RUNS = schema.integrationSyncRuns;
+
+/** Connecteurs qu'ALTAIR sait réellement lire, établissement par établissement (synchronisation manuelle et automatique). */
+export const SYNCABLE_PROVIDERS = [PENNYLANE_PROVIDER] as const;
+/** Connecteurs dont un accès peut être enregistré dans ALTAIR (donc déconnecté). */
+export const DISCONNECTABLE_PROVIDERS = [PENNYLANE_PROVIDER, MAIL_PROVIDER, AI_PROVIDER] as const;
+/** Page où l'accès se saisit (jeton, mot de passe d'application, clé). */
+export const SETUP_HREF: Record<string, string> = { [PENNYLANE_PROVIDER]: "/banque/pennylane", [MAIL_PROVIDER]: "/equipe/emails", [AI_PROVIDER]: "/intelligence/reglages" };
+const isSyncable = (p: string) => (SYNCABLE_PROVIDERS as readonly string[]).includes(p);
+const isPerEstablishment = isSyncable;
+
+/** Paramètres de correspondance : quel champ de l'éditeur alimente quel champ d'ALTAIR (lecture seule, documentés dans le code du connecteur). */
+export const MAPPINGS: Record<string, { from: string; to: string; note?: string }[]> = {
+  [PENNYLANE_PROVIDER]: [
+    { from: "id (ou v2_id)", to: "Identifiant externe", note: "Clé anti-doublon : une pièce relue est mise à jour, jamais dupliquée." },
+    { from: "invoice_number", to: "Numéro de pièce", note: "Rapproché du numéro des factures d'achat d'ALTAIR (sans tenir compte des majuscules ni de la ponctuation)." },
+    { from: "date / deadline", to: "Date / échéance" },
+    { from: "amount", to: "Montant TTC", note: "Si le numéro diffère : même montant TTC à 5 jours près." },
+    { from: "remaining_amount_with_tax", to: "Reste à payer ou à encaisser" },
+    { from: "payment_status (paid, to_be_paid, partial…)", to: "Statut de paiement (payé, à payer, partiel, inconnu)" },
+    { from: "supplier.name / customer.name", to: "Tiers" },
+  ],
+  [MAIL_PROVIDER]: [{ from: "Adresse Gmail et nom d'expéditeur", to: "Expéditeur des e-mails d'ALTAIR", note: "Envoi seulement : aucune lecture de la boîte." }],
+  [AI_PROVIDER]: [{ from: "Clé API Anthropic", to: "Assistant ALTAIR", note: "Les chiffres viennent des moteurs d'ALTAIR, jamais de l'IA." }],
+};
+
+export interface ConnectionView {
+  id: string | null;
+  establishmentId: string | null;
+  establishmentName: string | null;
+  status: string;
+  health: Health;
+  hasSecret: boolean;
+  lastSyncAt: Date | null;
+  lastError: string | null;
+  autoSync: boolean;
+  syncIntervalHours: number;
+  nextSyncAt: Date | null;
+  consecutiveFailures: number;
+}
+
+type Row = typeof IC.$inferSelect;
+/** Un service sans lecture de données (envoi d'e-mails, clé d'IA) ne « vieillit » pas : seul l'état du dernier test compte. */
+function rowHealth(r: Row | null, now: Date): Health {
+  const h = connectionHealth(r ? { status: r.status, hasSecret: !!r.secretEnc, lastSyncAt: r.lastSyncAt, autoSync: r.autoSync, syncIntervalHours: r.syncIntervalHours, consecutiveFailures: r.consecutiveFailures } : null, now);
+  return r && !isSyncable(r.provider) && h === "stale" ? "healthy" : h;
+}
+const view = (r: Row | null, now: Date, est: { id: string; name: string } | null): ConnectionView => ({
+  id: r?.id ?? null, establishmentId: est?.id ?? r?.establishmentId ?? null, establishmentName: est?.name ?? null,
+  status: r?.status ?? "not_configured",
+  health: rowHealth(r, now),
+  hasSecret: !!r?.secretEnc, lastSyncAt: r?.lastSyncAt ?? null, lastError: r?.lastError ?? null,
+  autoSync: r?.autoSync ?? false, syncIntervalHours: r?.syncIntervalHours ?? 24, nextSyncAt: r?.nextSyncAt ?? null, consecutiveFailures: r?.consecutiveFailures ?? 0,
+});
+
+/** Gravité pour résumer plusieurs connexions d'un même service (la pire l'emporte). */
+const SEVERITY: Record<Health, number> = { suspended: 6, failing: 5, stale: 4, never_synced: 3, healthy: 2, disabled: 1, not_configured: 0 };
+export const worstHealth = (hs: readonly Health[]): Health => hs.reduce<Health>((w, h) => (SEVERITY[h] > SEVERITY[w] ? h : w), "not_configured");
+
+/** Connexions visibles : celles de l'organisation, au niveau organisation ou d'un établissement accessible. */
+async function visibleConnections(ctx: AccessContext, dbx: DB, provider?: string) {
+  const scope = ctx.establishmentIds === null ? undefined
+    : or(isNull(IC.establishmentId), ctx.establishmentIds.length ? inArray(IC.establishmentId, [...ctx.establishmentIds]) : sql`false`);
+  return dbx.select().from(IC).where(and(eq(IC.organizationId, ctx.organizationId), provider ? eq(IC.provider, provider) : undefined, scope));
+}
+
+/** Catalogue : chaque connecteur avec sa disponibilité (registre) et la santé réelle de ses connexions. */
+export async function connectOverview(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.view");
+  const rows = await visibleConnections(ctx, dbx);
+  const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  const estName = new Map(ests.map((e) => [e.id, e]));
+  const items = CONNECTORS.map((def) => {
+    const mine = rows.filter((r) => r.provider === def.provider);
+    const connections = mine.map((r) => view(r, now, r.establishmentId ? estName.get(r.establishmentId) ?? null : null));
+    const health = worstHealth(connections.map((c) => c.health));
+    const lastSyncAt = connections.map((c) => c.lastSyncAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    const nextSyncAt = connections.map((c) => c.nextSyncAt).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+    const errors = connections.filter((c) => c.lastError).map((c) => ({ establishmentName: c.establishmentName, message: c.lastError! }));
+    return { def, availability: connectorAvailability(def), connections, health, lastSyncAt, nextSyncAt, errors,
+      actionable: (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(def.provider), syncable: isSyncable(def.provider) };
+  });
+  const active = items.filter((i) => i.connections.some((c) => c.hasSecret));
+  return {
+    items,
+    summary: {
+      catalogue: items.length,
+      connected: active.length,
+      healthy: active.filter((i) => i.health === "healthy").length,
+      attention: active.filter((i) => ["failing", "suspended", "stale", "never_synced"].includes(i.health)).length,
+      autoSync: rows.filter((r) => r.autoSync && r.secretEnc).length,
+    },
+  };
+}
+
+/** Fiche d'un connecteur : connexions (une par établissement pour Pennylane), historique, données détenues, correspondances. */
+export async function connectorDetail(ctx: AccessContext, provider: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.view");
+  const def = CONNECTORS.find((c) => c.provider === provider);
+  if (!def) return null;
+  const rows = await visibleConnections(ctx, dbx, provider);
+  const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  const connections = isPerEstablishment(provider)
+    ? ests.map((e) => view(rows.find((r) => r.establishmentId === e.id) ?? null, now, e))
+    : [view(rows.find((r) => r.establishmentId === null) ?? null, now, null)];
+  const estIds = ests.map((e) => e.id);
+  const runScope = isPerEstablishment(provider) ? (estIds.length ? inArray(RUNS.establishmentId, estIds) : sql`false`) : isNull(RUNS.establishmentId);
+  const history = await dbx.select({ r: RUNS, est: schema.establishments.name }).from(RUNS).leftJoin(schema.establishments, eq(schema.establishments.id, RUNS.establishmentId))
+    .where(and(eq(RUNS.organizationId, ctx.organizationId), eq(RUNS.provider, provider), runScope)).orderBy(desc(RUNS.startedAt)).limit(50);
+  return { def, availability: connectorAvailability(def), connections, history: history.map((h) => ({ ...h.r, establishmentName: h.est })),
+    held: await dataHeld(ctx, provider, estIds, dbx), missing: await missingData(def, connections, dbx, ctx),
+    mapping: MAPPINGS[provider] ?? [], syncable: isSyncable(provider), actionable: (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(provider),
+    setupHref: SETUP_HREF[provider] ?? null, perEstablishment: isPerEstablishment(provider) };
+}
+
+/** Données issues du service actuellement conservées dans ALTAIR (effacées à la déconnexion). */
+async function dataHeld(ctx: AccessContext, provider: string, estIds: string[], dbx: DB): Promise<{ label: string; count: number; establishmentName: string | null }[]> {
+  if (provider !== PENNYLANE_PROVIDER || !estIds.length) return [];
+  const P = schema.pennylaneRecords;
+  const rows = await dbx.select({ kind: P.kind, est: schema.establishments.name, n: sql<number>`count(*)::int` }).from(P)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, estIds))).groupBy(P.kind, schema.establishments.name).orderBy(asc(schema.establishments.name), asc(P.kind));
+  const label = new Map<string, string>(PENNYLANE_KINDS.map((k) => [k.kind, k.label]));
+  return rows.map((r) => ({ label: label.get(r.kind) ?? r.kind, count: r.n, establishmentName: r.est }));
+}
+
+/** Données attendues mais absentes : listes non lues (droit manquant) ou service sans accès vérifié. */
+async function missingData(def: ConnectorDef, connections: ConnectionView[], dbx: DB, ctx: AccessContext): Promise<string[]> {
+  if (def.provider !== PENNYLANE_PROVIDER) {
+    return connections.some((c) => c.hasSecret) ? [] : [`${def.dataScope.replace(/^Souhaité : /, "")} (aucun accès enregistré)`];
+  }
+  const out: string[] = [];
+  const rows = await dbx.select({ est: IC.establishmentId, cfg: IC.publicConfig }).from(IC).where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, PENNYLANE_PROVIDER), isNotNull(IC.secretEnc)));
+  for (const c of connections) {
+    if (!c.hasSecret) { out.push(`${c.establishmentName ?? "Établissement"} : aucune donnée Pennylane (non connecté).`); continue; }
+    const last = ((rows.find((r) => r.est === c.establishmentId)?.cfg ?? {}) as { lastSync?: Record<string, { error: string | null }> }).lastSync ?? {};
+    for (const k of PENNYLANE_KINDS) {
+      const ks = last[k.kind];
+      if (!ks) out.push(`${c.establishmentName} : ${k.label} jamais lues.`);
+      else if (ks.error) out.push(`${c.establishmentName} : ${k.label} non lues (${ks.error}). Droit requis : ${k.scope}.`);
+    }
+  }
+  return out;
+}
+
+/** Active ou coupe la synchronisation automatique d'une connexion (intervalle de 1 à 168 heures). */
+export async function setAutoSync(ctx: AccessContext, provider: string, establishmentId: string, input: { enabled: boolean; intervalHours: number }, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  if (!isSyncable(provider)) throw new ConnectError("Ce service ne se synchronise pas automatiquement.");
+  if (!isValidInterval(input.intervalHours)) throw new ConnectError("Intervalle entre 1 et 168 heures.");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [c] = await dbx.select().from(IC).where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, provider), eq(IC.establishmentId, establishmentId)));
+  if (!c?.secretEnc || c.status === "disabled") throw new ConnectError("Connectez d'abord ce service pour cet établissement.");
+  // Activation : première lecture au prochain passage du planificateur si rien n'a été lu depuis un intervalle, sinon à l'échéance normale.
+  // L'activation relance aussi une reprise suspendue (compteur d'échecs remis à 0).
+  const due = c.lastSyncAt ? new Date(Math.max(now.getTime(), c.lastSyncAt.getTime() + input.intervalHours * 3_600_000)) : now;
+  await dbx.transaction(async (tx) => {
+    await tx.update(IC).set({ autoSync: input.enabled, syncIntervalHours: input.intervalHours, nextSyncAt: input.enabled ? due : null, ...(input.enabled ? { consecutiveFailures: 0 } : {}) })
+      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "connect.auto_sync", entityType: "integration", entityId: c.id,
+      before: { autoSync: c.autoSync, intervalHours: c.syncIntervalHours }, after: { autoSync: input.enabled, intervalHours: input.intervalHours, establishmentId } });
+  });
+}
+
+/** Synchronisation manuelle depuis la fiche. */
+export async function syncNow(ctx: AccessContext, provider: string, establishmentId: string, dbx: DB = defaultDb, fetcher?: Fetcher) {
+  if (provider !== PENNYLANE_PROVIDER) throw new ConnectError("Ce service ne se synchronise pas depuis ALTAIR.");
+  return syncPennylane(ctx, establishmentId, dbx, fetcher);
+}
+
+/**
+ * Déconnexion depuis le centre : accès effacé et, pour un service qui lit des données (Pennylane), toutes les données lues
+ * et l'historique des lectures effacés, dans une seule transaction. Rien n'est jamais supprimé chez l'éditeur.
+ */
+export async function disconnectConnector(ctx: AccessContext, provider: string, establishmentId: string | null, dbx: DB = defaultDb): Promise<{ recordsDeleted: number; historyDeleted: number }> {
+  assertPermission(ctx, "connect.manage");
+  if (provider === PENNYLANE_PROVIDER) {
+    if (!establishmentId) throw new ConnectError("Choisissez l'établissement à déconnecter.");
+    return disconnectPennylane(ctx, establishmentId, dbx);
+  }
+  if (provider === MAIL_PROVIDER) { await disconnectMail(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
+  if (provider === AI_PROVIDER) { await removeAiKey(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
+  throw new ConnectError("Aucun accès enregistré pour ce service : rien à déconnecter.");
+}
+
+/**
+ * Planificateur interne : lit les connexions dont la synchronisation automatique est due. Une erreur sur une connexion
+ * n'arrête pas les autres ; la connexion en échec est reprogrammée avec un délai croissant (reprise automatique).
+ */
+export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, fetcher?: Fetcher) {
+  const due = await dbx.select().from(IC).where(and(eq(IC.autoSync, true), isNotNull(IC.secretEnc), ne(IC.status, "disabled"),
+    inArray(IC.provider, [...SYNCABLE_PROVIDERS]), isNotNull(IC.nextSyncAt), lte(IC.nextSyncAt, now))).orderBy(asc(IC.nextSyncAt)).limit(50);
+  let ok = 0, failed = 0;
+  for (const c of due) {
+    try {
+      const r = await runPennylaneSync(c, { userId: null, trigger: "auto" }, dbx, fetcher, now);
+      if (Object.values(r).some((k) => k && !k.error)) ok++; else failed++;
+    } catch (e) {
+      failed++;
+      console.error("[connect] synchronisation automatique", c.id, e);
+      // Erreur hors lecture (déchiffrement, base) : on reprogramme quand même, pour ne pas boucler à chaque passage.
+      const failures = c.consecutiveFailures + 1;
+      await dbx.update(IC).set({ consecutiveFailures: failures, status: "error", lastError: "Erreur technique pendant la synchronisation automatique.",
+        nextSyncAt: nextSyncAfter(now, true, c.syncIntervalHours, failures) }).where(eq(IC.id, c.id));
+    }
+  }
+  return { ok, failed };
+}

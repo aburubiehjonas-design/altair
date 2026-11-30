@@ -160,6 +160,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   planning_absences: { included: true, file: "absences.csv (sans les commentaires libres du planning)" },
   absence_requests: { included: true, file: "absences.csv" },
   clock_events: { included: true, file: "pointages.csv" },
+  sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
   signature_requests: { included: true, file: "signatures/ et signatures.csv (sans les empreintes de jetons et de codes)" },
@@ -252,6 +253,10 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const K = schema.clockEvents;
   const clocks = await dbx.select().from(K).where(mine(K)).orderBy(asc(K.at));
   entries.push(csvEntry("pointages.csv", ["Journée", "Heure", "Type", "Source", "Statut", "Motif", "Motif d'annulation"], clocks.map((k) => [k.day, iso(k.at), k.kind, k.source, k.status, k.reason, k.cancelReason])));
+
+  const NL = schema.salesServerLinks;
+  const links = await dbx.select().from(NL).where(mine(NL)).orderBy(asc(NL.serverLabel));
+  entries.push(csvEntry("noms_de_caisse.csv", ["Nom de serveur dans la caisse", "Associé le", "Modifié le"], links.map((l) => [l.serverLabel, iso(l.createdAt), iso(l.updatedAt)])));
 
   const [pin] = await dbx.select({ updatedAt: schema.clockPins.updatedAt }).from(schema.clockPins).where(mine(schema.clockPins));
   entries.push(json("code_pin.json", { codePinDefini: !!pin, modifieLe: pin?.updatedAt ?? null, note: "Le code lui-même n'est jamais exporté (seule son empreinte est conservée)." }));
