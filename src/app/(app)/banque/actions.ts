@@ -7,12 +7,13 @@ import {
   BankError, addRule, archivePlanItem, createDefaultRules, importStatement, matchInvoice, removeRule, saveAccount, savePlanItem, setAccountArchived, setCategory, setInvoicePaid, unmatchInvoice,
 } from "@/lib/services/bank";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
+import { CashError, saveCashSettings } from "@/lib/services/cash-position";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof BankError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof BankError || e instanceof CashError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[banque]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -118,4 +119,12 @@ export async function archivePlanAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("bank.manage");
   try { await archivePlanItem(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   return done("Flux retiré de la prévision.");
+}
+
+export async function cashSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("bank.manage");
+  try {
+    await saveCashSettings(s.ctx, str(f, "establishmentId"), { vatRegime: str(f, "vatRegime") as "monthly" | "quarterly" | "", vatDueDay: str(f, "vatDueDay"), alertThreshold: str(f, "alertThreshold") });
+  } catch (e) { return fail(e); }
+  return done("Réglages de trésorerie enregistrés.");
 }

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Votre trésorerie se calcule toute seule depuis Pennylane",
+    highlights: [
+      { text: "Nouvel onglet « Prévision et échéances » dans Banque : solde de vos comptes, prévision à 30, 60 ou 90 jours et échéancier, lus dans Pennylane sans rien saisir.", href: "/banque/tresorerie" },
+      { text: "Les transactions sont classées et rapprochées toutes seules des factures fournisseurs, des factures clients et des ventes de la caisse.", href: "/banque/tresorerie" },
+      { text: "TVA estimée avec sa date de paiement, et alertes quand la trésorerie va passer sous votre seuil ou qu'une facture est en retard.", href: "/alertes" },
+    ],
+    fixes: ["Une facture client en brouillon ou annulée dans Pennylane n'est plus comptée comme à encaisser."],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",

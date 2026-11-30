@@ -554,6 +554,13 @@
       "when": 1796045532036,
       "tag": "0078_ia_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796046930975,
+      "tag": "0079_tresorerie",
+      "breakpoints": true
     }
   ]
 }

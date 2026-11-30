@@ -339,6 +339,13 @@
 - [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
+## Trésorerie et banque depuis Pennylane (30/11/2026, v0.101)
+- [x] Soldes des comptes bancaires lus dans Pennylane, relevés en secours
+- [x] Classement et rapprochement automatiques (factures fournisseurs et clients, journées de ventes)
+- [x] Prévision 30/60/90 jours, échéancier, TVA estimée, alertes « Trésorerie »
+- [ ] Premier jeton réel : confirmer les champs (K-074, K-177), utiliser `matched_invoices`
+- [ ] Salaires et URSSAF dans la prévision depuis le planning (K-073)
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

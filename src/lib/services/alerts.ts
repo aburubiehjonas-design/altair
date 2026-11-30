@@ -32,8 +32,9 @@ import { hrComplianceAlerts } from "./compliance";
 import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
+import { treasuryAlerts } from "./cash-position";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption" | "tresorerie";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -242,6 +243,10 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         href: `/finance/resultat?e=${id}&from=${from}&to=${today}`, date: null,
       });
     }
+  }
+  // Trésorerie (v0.101) : prévision Pennylane sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
+  if (can("bank.view")) {
+    for (const a of await treasuryAlerts(ctx, establishmentIds, today, dbx)) out.push({ kind: "tresorerie", severity: a.severity, title: a.title, detail: a.detail, href: a.href, date: a.date });
   }
   // Boîte à idées : retours sans réponse au-delà du délai promis.
   if (can("feedback.manage")) {

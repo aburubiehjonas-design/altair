@@ -65,7 +65,7 @@ describe("Pennylane en lecture seule", () => {
     expect(JSON.stringify(c!.publicConfig)).not.toContain(TOKEN);
     const s = await getPennylaneSettings(A.ctx, est);
     expect(s).toMatchObject({ status: "connected", companyName: "Bistrot SAS", tokenHint: "WXYZ", hasToken: true });
-    expect(seen.map((x) => x.split("|")[1])).toEqual(["/me", "/supplier_invoices", "/customer_invoices", "/transactions"]);
+    expect(seen.map((x) => x.split("|")[1])).toEqual(["/me", "/supplier_invoices", "/customer_invoices", "/transactions", "/bank_accounts"]);
     // Une deuxième lecture met à jour sans doublon.
     await syncPennylane(A.ctx, est, db, fake);
     expect((await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est))).length).toBe(4);

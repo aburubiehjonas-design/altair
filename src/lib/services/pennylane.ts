@@ -97,7 +97,7 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
         await dbx.insert(schema.pennylaneRecords).values(chunk).onConflictDoUpdate({
           target: [schema.pennylaneRecords.establishmentId, schema.pennylaneRecords.kind, schema.pennylaneRecords.externalId],
           set: { number: sql`excluded.number`, label: sql`excluded.label`, thirdParty: sql`excluded.third_party`, date: sql`excluded.date`, dueDate: sql`excluded.due_date`,
-            amount: sql`excluded.amount`, remaining: sql`excluded.remaining`, paymentStatus: sql`excluded.payment_status`, currency: sql`excluded.currency`, raw: sql`excluded.raw`, syncedAt: now },
+            amount: sql`excluded.amount`, remaining: sql`excluded.remaining`, paymentStatus: sql`excluded.payment_status`, currency: sql`excluded.currency`, tax: sql`excluded.tax`, bankAccountRef: sql`excluded.bank_account_ref`, raw: sql`excluded.raw`, syncedAt: now },
         });
       }
       result[k.kind] = { count: rows.length, error: null, truncated };

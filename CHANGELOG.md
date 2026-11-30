@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.101.0] — 30/11/2026 — Trésorerie automatique depuis Pennylane
+### Ajouté
+- **Prévision et échéances** (`/banque/tresorerie`) : tout est lu dans Pennylane, en lecture seule, sans saisie. Solde des comptes bancaires Pennylane (nouvelle liste `GET /bank_accounts`, droit « bank_accounts:readonly ») ; secours signalé : relevés importés dans ALTAIR.
+- **Classement automatique** des transactions Pennylane des 90 derniers jours : catégorie posée dans Pennylane reconnue, sinon règles ALTAIR (mot du libellé → catégorie).
+- **Rapprochement automatique** : transaction ↔ facture fournisseur ou client Pennylane (montant exact, numéro ou nom dans le libellé, échéance) et remise carte ou dépôt d'espèces ↔ journée de ventes de la caisse (exact = sûr ; carte à 3 % près = « commission ? »). Recalculé à chaque affichage, rien n'est écrit dans Pennylane.
+- **Prévision 30, 60 ou 90 jours** : solde + factures à payer et à encaisser à leur échéance (retards comptés le premier jour) + flux prévus + encaissements de ventes estimés (moyenne par jour de la semaine) + **TVA estimée** à son échéance.
+- **Échéancier** fournisseurs, clients, TVA et flux prévus ; **TVA estimée** par période (collectée : caisse + factures clients ; déductible : factures fournisseurs ; extrapolée si la période est en cours) d'après le régime et le jour d'échéance réglés une fois (à confirmer avec l'expert-comptable).
+- **Alertes « Trésorerie »** (centre d'alertes, tableau de bord, automatisations) : passage sous le seuil dans les 30 jours, factures fournisseurs ou clients en retard, TVA à payer sous 10 jours, Pennylane non relu depuis 3 jours, 10 transactions ou plus non classées.
+### Corrigé
+- Une facture client Pennylane en brouillon, annulée, en devis ou en bon de commande n'est plus comptée comme une somme à encaisser.
+### Technique
+- Migration 0079 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-112, K-176, K-177.
+### Tests
+- `cash-rules.test.ts` (unitaires), `cash-position.test.ts` (intégration : solde, classement, rapprochements, échéancier, TVA, prévision, alertes, droits, déconnexion).
+
 ## [0.100.0] — 30/11/2026 — Actions à valider : e-mail de négociation fournisseur
 ### Ajouté
 - **Actions à valider** (`/intelligence/actions`, §16 niveau 2 « préparation avec validation humaine ») : depuis une recommandation d'achat (hausse de prix ou offre moins chère), bouton « Préparer l'e-mail au fournisseur ». ALTAIR rédige l'e-mail par modèle (sans service d'IA) avec les chiffres qu'il a calculés : prix avant / après et hausse, ou meilleure offre ramenée au kg ou au litre (sans nommer le concurrent), volumes annuels ; destinataire et interlocuteur repris de la fiche fournisseur.

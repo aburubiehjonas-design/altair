@@ -10,6 +10,7 @@ export default async function BankLayout({ children }: { children: ReactNode }) 
     <>
       <SubNav label="Sections banque" items={[
         { href: "/banque", label: "Trésorerie", exact: true },
+        { href: "/banque/tresorerie", label: "Prévision et échéances" },
         { href: "/banque/operations", label: "Opérations" },
         ...(manage ? [{ href: "/banque/import", label: "Importer un relevé" }] : []),
         { href: "/banque/previsions", label: "Flux prévus" },
