@@ -1,5 +1,28 @@
 # Journal des modifications
-- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+
+## [0.118.0] — 30/11/2026 — Suivi des recommandations : ignorées et traitées
+### Ajouté
+- **Ignorer une recommandation** avec une raison, pendant 7, 30 ou 90 jours : elle quitte la liste et le total des gains, apparaît dans « Ignorées » (raison, auteur, échéance) et revient à l'échéance si les chiffres la justifient toujours. « Rétablir » la fait revenir tout de suite.
+- **Recommandations traitées** : quand l'action préparée est envoyée, appliquée ou marquée traitée hors ALTAIR, la recommandation passe dans « Traitées récemment » pendant 30 jours. Une action en attente est signalée sur la recommandation (« Action préparée, à valider »), et le bouton de préparation disparaît.
+- L'assistant voit les recommandations actives, les traitées récemment et les ignorées (avec la raison).
+### Sécurité
+- Ignorer ou rétablir demande « ai.use » et les droits d'action du domaine : achats « purchases.manage », carte « recipes.manage » + « sales.view », ventes et budget « finance.view ». Une recommandation ignorée qui n'apparaît plus n'est montrée qu'aux rôles qui peuvent agir sur son domaine. Audit `ai.reco_dismiss` et `ai.reco_restore`.
+### Technique
+- Migration 0087 (`ai_reco_dismissals`, une ligne par recommandation et par organisation). Règles pures dans `src/lib/intelligence/follow-up.ts`. ADR-127, K-198.
+### Tests
+- `intelligence-follow-up.test.ts` (répartition, échéances, action la plus récente), `reco-follow-up.test.ts` (intégration : ignorer, remplacer, échéance, droits, rétablir, action en attente puis appliquée) et une étape e2e (ignorer puis rétablir).
+
+## [0.117.0] — 30/11/2026 — Nouveau prix d'un plat proposé par ALTAIR
+### Ajouté
+- **« Préparer le nouveau prix »** sur une recommandation de carte « très vendu mais peu rentable » (cheval de labour, 90 derniers jours) : ALTAIR recalcule côté serveur le prix moyen HT qui rejoint la marge moyenne du groupe, le convertit en TTC avec la TVA de la fiche et l'arrondit aux 10 centimes supérieurs.
+- Dans **Actions à valider** : chiffres utilisés (vendus, prix moyen encaissé, coût matière, marge du groupe, prix actuel et proposé), prix modifiable, « Appliquer à la fiche », « Traité hors ALTAIR » ou « Écarter ». Rappel : la caisse n'est pas modifiée, le prix est à changer aussi dans Cashpad.
+### Sécurité
+- Préparer et appliquer demandent « ai.use », « recipes.manage » et « sales.view » (les marges révèlent le chiffre d'affaires) ; la liste des actions n'affiche que les types que le rôle peut voir. Seulement quand une vente correspond à une portion de fiche. Ancien et nouveau prix tracés à l'audit (`recipe.price_update`).
+### Technique
+- Migration 0086 (types et états de `ai_actions` : `price_change`, `applied`). ADR-126, K-197.
+### Tests
+- `ai-price-change.test.ts` (intégration : recommandation, calcul serveur, refus, droits, application, audit) et `intelligence-actions.test.ts` (arrondi, saisie du prix).
+
 ## [0.116.0] — 30/11/2026 — Masquer ou supprimer un salarié
 ### Ajouté
 - **Masquer du planning** (`setEmployeePlanningHidden`, colonne `employees.planning_hidden`) : un salarié qui reste dans les effectifs (direction non planifiée, absence longue) n'apparaît plus au planning, sauf s'il a un shift ou une absence la semaine affichée ; ligne « Masqués du planning » sous chaque équipe avec un lien vers la fiche, badge dans la liste de l'équipe, « Dupliquer la semaine » ne le replanifie pas.
@@ -7,7 +30,7 @@
 ### Sécurité
 - `team.manage`, établissement vérifié, audit `employee.planning_hide` / `employee.planning_show` / `employee.delete` (matricule et équipe seulement, sans nom).
 ### Technique
-- Migration 0081 (`employees.planning_hidden`). K-196.
+- Migration 0085 (`employees.planning_hidden`). K-196.
 ### Tests
 - `employee-hide-delete.test.ts` ; scénario e2e « masquer du planning, supprimer une fiche créée par erreur ».
 
@@ -24,7 +47,7 @@
 ### Sécurité
 - Toutes les écritures : `team.manage`, établissement vérifié, audit (`shift.bulk_delete`, `shift_template.*`, `shift.update` pour un déplacement).
 ### Technique
-- Migration 0080 (`shift_templates`, `shifts.color`). ADR-125, K-195.
+- Migration 0084 (`shift_templates`, `shifts.color`). ADR-125, K-195.
 ### Tests
 - `planning-rapide.test.ts` ; scénario e2e « planning rapide ».
 
@@ -39,7 +62,7 @@
 - Destinataires des notifications (avis, réservations en ligne, boîte à idées) calculés sur les droits effectifs. Double authentification imposable aussi aux rôles RH et contrôleur de gestion.
 - Chaque changement d'accès est audité (`member.permissions`).
 ### Technique
-- Migration 0080 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
+- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
 ### Tests
 - `roles-custom.test.ts`, `roles-access.test.ts` ; tests existants adaptés aux nouveaux rôles et libellés.
 

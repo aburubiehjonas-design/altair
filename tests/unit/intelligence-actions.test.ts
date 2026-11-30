@@ -25,3 +25,17 @@ describe("negotiationEmail", () => {
     expect(validateActionSchema.parse({ to: " Paul@Maree.example ", subject: "Objet", text: "x".repeat(30) }).to).toBe("paul@maree.example");
   });
 });
+
+import { proposedPriceTtc, priceChangeSchema } from "@/lib/intelligence/actions";
+describe("proposedPriceTtc et saisie du prix", () => {
+  it("HT × (1 + TVA), arrondi aux 10 centimes supérieurs", () => {
+    expect(proposedPriceTtc("13.00", "0.10").toFixed()).toBe("14.30");
+    expect(proposedPriceTtc("13.01", "0.10").toFixed()).toBe("14.40");
+    expect(proposedPriceTtc("9.50", "0.20").toFixed()).toBe("11.40");
+  });
+  it("prix TTC saisi à la française, jamais zéro", () => {
+    expect(priceChangeSchema.parse({ priceTtc: " 14,50 € " }).priceTtc).toBe("14.50");
+    expect(priceChangeSchema.safeParse({ priceTtc: "0,00" }).success).toBe(false);
+    expect(priceChangeSchema.safeParse({ priceTtc: "abc" }).success).toBe(false);
+  });
+});

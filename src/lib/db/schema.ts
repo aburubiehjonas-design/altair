@@ -3425,7 +3425,7 @@ export const seoListings = pgTable("seo_listings", {
 export const aiActions = pgTable("ai_actions", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  /** negotiation_email */
+  /** negotiation_email, price_change (v0.101) */
   kind: text("kind").notNull(),
   /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
   sourceKey: text("source_key").notNull(),
@@ -3434,7 +3434,7 @@ export const aiActions = pgTable("ai_actions", {
   payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   sourceHref: text("source_href"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  /** pending, sent (mis en file d'envoi Gmail), applied (appliqué dans ALTAIR), done_manual (traité hors ALTAIR), discarded */
   status: text("status").notNull().default("pending"),
   decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
@@ -3443,10 +3443,30 @@ export const aiActions = pgTable("ai_actions", {
 }, (t) => [
   index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
   uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
-  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
-  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email', 'price_change')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'applied', 'done_manual', 'discarded')`),
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
+
+/**
+ * Recommandations ignorées (v0.117) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste
+ * jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours. Rien n'est supprimé des données.
+ */
+export const aiRecoDismissals = pgTable("ai_reco_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Identifiant stable de la recommandation (ex. achats.hausse.<produit>, carte.prix.<clé>). */
+  recoId: text("reco_id").notNull(),
+  /** Titre au moment où elle a été ignorée (lisible même si la recommandation a disparu depuis). */
+  title: text("title").notNull(),
+  reason: text("reason").notNull(),
+  until: date("until", { mode: "string" }).notNull(),
+  dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("ai_reco_dismissals_uq").on(t.organizationId, t.recoId),
+  check("ai_reco_dismissals_reason_ck", sql`length(trim(${t.reason})) >= 3`),
 ]);
 
 /**

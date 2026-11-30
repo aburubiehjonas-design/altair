@@ -10,7 +10,7 @@ export default async function IntelligenceLayout({ children }: { children: React
       <SubNav label="Sections assistant" items={[
         { href: "/intelligence", label: "Assistant", exact: true },
         { href: "/intelligence/recommandations", label: "Recommandations" },
-        ...(hasPermission(s.ctx, "purchases.view") ? [{ href: "/intelligence/actions", label: "Actions à valider" }] : []),
+        ...(hasPermission(s.ctx, "purchases.view") || hasPermission(s.ctx, "recipes.view") ? [{ href: "/intelligence/actions", label: "Actions à valider" }] : []),
         ...(hasPermission(s.ctx, "connect.manage") ? [{ href: "/intelligence/reglages", label: "Réglages" }] : []),
       ]} />
       {children}
