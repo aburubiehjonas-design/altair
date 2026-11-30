@@ -146,11 +146,11 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
   const [s, a, p] = useActionState(saveDayNoteAction, init);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit} className="flex items-center gap-1" data-day-note-form={date}>
+    <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <input name="text" defaultValue={text} maxLength={500} placeholder="Note…" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
         className="h-7 w-full min-w-0 rounded border border-transparent bg-transparent px-1 text-[11px] placeholder:text-muted/60 hover:border-border focus:border-accent focus:outline-none" />
-      <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted hover:text-fg" aria-label="Enregistrer la note">OK</button>
+      <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
       {s.status === "error" && <span role="status" className="text-[10px] text-danger">{s.message}</span>}
     </form>
   );

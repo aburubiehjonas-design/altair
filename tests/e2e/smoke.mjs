@@ -597,6 +597,8 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
   await p.locator("[data-week-number]", { hasText: "S. 48" }).waitFor();
+  // La petite question « vous a fait gagner du temps ? » peut apparaître en bas à droite, au-dessus des cases à viser.
+  await p.addStyleTag({ content: '[role=dialog][aria-label="Une petite question"]{display:none!important}' });
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
   // Glisser le shift prédéfini sur le jeudi 26/11.
   const cell = row.locator("td[data-drop$='|2026-11-26']");
