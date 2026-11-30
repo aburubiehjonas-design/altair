@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { createCompany, createEstablishment, createHolding } from "@/lib/services/structure";
+import { createCompany, createEstablishment, createHolding, deleteHolding } from "@/lib/services/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchases";
 import { importSalesFile } from "@/lib/services/sales";
 import { addContract, createEmployee } from "@/lib/services/team";
@@ -12,7 +12,8 @@ import { cancelTransfer, createTransfer } from "@/lib/services/stock-transfers";
 import { deleteCompany, previewCompanyDeletion } from "@/lib/services/company-deletion";
 import { loadAccessContext } from "@/lib/services/access";
 import { createUser } from "@/lib/services/auth";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
 import { seal } from "@/lib/auth/secret-box";
 import { addDocument } from "@/lib/services/business-docs";
 import { saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance";
@@ -195,5 +196,94 @@ describe("Suppression d'une société", () => {
     expect(await companyCount(Z)).toBe(0);
     expect(await companyCount(Y)).toBe(1);
     expect((await countFor(nice)).employees).toBe(1);
+  });
+});
+
+describe("Super-administrateur de la plateforme et participations", () => {
+  let admin: AccessContext;
+  beforeAll(async () => {
+    // Le fondateur : super-administrateur, membre de l'organisation avec un rôle quelconque et un accès limité.
+    const userId = await createUser({ email: "fondateur@test.local", displayName: "Fondateur", password: "MotDePasseTest-123" });
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, userId));
+    const [m] = await db.insert(schema.memberships).values({ userId, organizationId: A.ctx.organizationId, role: "manager", allEstablishments: false }).returning();
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: nice });
+    admin = { userId, organizationId: A.ctx.organizationId, role: "manager", establishmentIds: [nice] };
+  });
+  afterAll(async () => { await db.update(schema.organizations).set({ isTest: false }).where(eq(schema.organizations.id, A.ctx.organizationId)); });
+
+  it("organisation cliente (production) qui l'invite comme gérant ou employé : aucun droit de suppression", async () => {
+    const T = (await createCompany(A.ctx, { legalName: "Société Cliente" })).id;
+    const Q = (await createCompany(A.ctx, { legalName: "Filiale Cliente" })).id;
+    const h = await createHolding(A.ctx, { parentCompanyId: T, childCompanyId: Q, ownershipPct: "40" });
+    for (const role of ["manager", "staff"] as const) {
+      const c = { ...admin, role };
+      expect(await canDeleteStructure(c)).toBe(false);
+      expect(await canDeleteHolding(c)).toBe(false);
+      await expect(previewCompanyDeletion(c, T)).rejects.toThrow(PermissionDeniedError);
+      await expect(deleteCompany(c, { companyId: T, confirmName: "Société Cliente" })).rejects.toThrow(PermissionDeniedError);
+      await expect(deleteHolding(c, h.id)).rejects.toThrow(PermissionDeniedError);
+    }
+    expect(await companyCount(T)).toBe(1);
+    expect(await db.select().from(schema.companyHoldings).where(eq(schema.companyHoldings.id, h.id))).toHaveLength(1);
+    await deleteHolding(A.ctx, h.id);
+    await deleteCompany(A.ctx, { companyId: T, confirmName: "Société Cliente" });
+    await deleteCompany(A.ctx, { companyId: Q, confirmName: "Filiale Cliente" });
+    // À partir d'ici, l'organisation A est l'organisation de test du fondateur (is_test).
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, A.ctx.organizationId));
+  });
+
+  it("le super-administrateur supprime une société de SON organisation de test, jamais d'une autre", async () => {
+    expect(await canDeleteStructure(admin)).toBe(true);
+    const W = (await createCompany(A.ctx, { legalName: "Société Fondateur" })).id;
+    const coB = (await createCompany(B.ctx, { legalName: "Société B à garder" })).id;
+    await expect(previewCompanyDeletion(admin, coB)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteCompany(admin, { companyId: coB, confirmName: "Société B à garder" })).rejects.toThrow(PermissionDeniedError);
+    expect(await companyCount(coB)).toBe(1);
+    await expect(deleteCompany(admin, { companyId: W, confirmName: "Societe Fondateur" })).rejects.toThrow(/retapez exactement/);
+    await deleteCompany(admin, { companyId: W, confirmName: "Société Fondateur" });
+    expect(await companyCount(W)).toBe(0);
+    const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "company.delete"), eq(schema.auditLog.entityId, W)));
+    expect(a).toMatchObject({ organizationId: A.ctx.organizationId, userId: admin.userId });
+    // La dernière société reste protégée, même pour lui.
+    await expect(deleteCompany(admin, { companyId: Y, confirmName: "Holding Y" })).rejects.toThrow(/dernière société/);
+    // Le même compte sans le drapeau plateforme n'a plus ce droit.
+    await db.update(schema.users).set({ platformAdmin: false }).where(eq(schema.users.id, admin.userId));
+    const V = (await createCompany(A.ctx, { legalName: "Société V" })).id;
+    await expect(deleteCompany(admin, { companyId: V, confirmName: "Société V" })).rejects.toThrow(PermissionDeniedError);
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, admin.userId));
+    await deleteCompany(admin, { companyId: V, confirmName: "Société V" });
+  });
+
+  it("retire une participation : propriétaire, administrateur avec accès complet et super-administrateur ; jamais une autre organisation", async () => {
+    const P1 = (await createCompany(A.ctx, { legalName: "Filiale 1" })).id;
+    const P2 = (await createCompany(A.ctx, { legalName: "Filiale 2" })).id;
+    const h1 = await createHolding(A.ctx, { parentCompanyId: Y, childCompanyId: P1, ownershipPct: "100" });
+    const h2 = await createHolding(A.ctx, { parentCompanyId: Y, childCompanyId: P2, ownershipPct: "51,5" });
+    const h3 = await createHolding(A.ctx, { parentCompanyId: P1, childCompanyId: P2, ownershipPct: "10" });
+    const exists = async (id: string) => (await db.select().from(schema.companyHoldings).where(eq(schema.companyHoldings.id, id))).length === 1;
+    // Refus : directeur, administrateur limité, autre organisation (même propriétaire d'une autre organisation).
+    expect(await canDeleteHolding({ ...A.ctx, role: "director" })).toBe(false);
+    await expect(deleteHolding({ ...A.ctx, role: "director" }, h1.id)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteHolding({ ...A.ctx, role: "admin", establishmentIds: [nice] }, h1.id)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteHolding(B.ctx, h1.id)).rejects.toThrow(/introuvable/);
+    await expect(deleteHolding(A.ctx, "pas-un-uuid")).rejects.toThrow(/introuvable/);
+    expect(await exists(h1.id)).toBe(true);
+    // Administrateur avec accès complet (même droit que pour la créer).
+    await deleteHolding({ ...A.ctx, role: "admin" }, h1.id);
+    expect(await exists(h1.id)).toBe(false);
+    // Super-administrateur (rôle « Gérant », accès limité) dans son organisation de test.
+    await deleteHolding(admin, h2.id);
+    expect(await exists(h2.id)).toBe(false);
+    // Propriétaire.
+    await deleteHolding(A.ctx, h3.id);
+    expect(await exists(h3.id)).toBe(false);
+    // Les sociétés restent ; audit avec la participation retirée.
+    expect(await companyCount(P1)).toBe(1);
+    expect(await companyCount(P2)).toBe(1);
+    const audits = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "holding.delete"), inArray(schema.auditLog.entityId, [h1.id, h2.id, h3.id])));
+    expect(audits).toHaveLength(3);
+    const a2 = audits.find((x) => x.entityId === h2.id)!;
+    expect(a2).toMatchObject({ organizationId: A.ctx.organizationId, userId: admin.userId });
+    expect(a2.before).toMatchObject({ parentName: "Holding Y", childName: "Filiale 2", ownershipPct: "51.5000" });
   });
 });

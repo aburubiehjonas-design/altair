@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { CompanyDeletionError, deleteCompany } from "@/lib/services/company-deletion";
 import { EstablishmentDeletionError } from "@/lib/services/establishment-deletion";
@@ -9,12 +10,12 @@ import { EstablishmentDeletionError } from "@/lib/services/establishment-deletio
 export type DeleteCompanyState = { status: "idle" | "error"; message: string | null };
 
 export async function deleteCompanyAction(_p: DeleteCompanyState, f: FormData): Promise<DeleteCompanyState> {
-  const s = await requirePage("structure.manage");
+  const s = await requirePage(); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
   try {
     await deleteCompany(s.ctx, { companyId: String(f.get("companyId") ?? ""), confirmName: String(f.get("confirmName") ?? "") });
   } catch (e) {
     if (e instanceof CompanyDeletionError || e instanceof EstablishmentDeletionError) return { status: "error", message: e.message };
-    if (e instanceof PermissionDeniedError) return { status: "error", message: "Seul le propriétaire du compte (avec accès à tous les établissements) peut supprimer une société." };
+    if (e instanceof PermissionDeniedError) return { status: "error", message: DELETE_RIGHT_MESSAGE };
     console.error("[société] suppression", e);
     return { status: "error", message: "Erreur technique : rien n'a été effacé." };
   }

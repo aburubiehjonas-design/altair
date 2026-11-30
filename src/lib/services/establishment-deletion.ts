@@ -1,5 +1,5 @@
 /**
- * Suppression définitive d'un établissement (Administration, propriétaire seulement).
+ * Suppression définitive d'un établissement (Administration : propriétaire avec accès complet, ou super-administrateur de la plateforme dans son organisation ; voir structure-deletion-rights.ts).
  *
  * - Refusée s'il s'agit du dernier établissement de l'organisation.
  * - Confirmation forte : le nom exact de l'établissement doit être retapé.
@@ -17,9 +17,10 @@
  */
 import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { assertCanDeleteStructure, fullScope } from "./structure-deletion-rights";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export type Conn = DB | Tx;
@@ -161,9 +162,9 @@ export function summarize(counts: Map<string, number>, internal: Set<string> = I
 }
 
 async function guard(ctx: AccessContext, establishmentId: string, dbx: Conn) {
-  assertPermission(ctx, "structure.manage");
-  if (ctx.role !== "owner") throw new PermissionDeniedError("structure.manage");
-  const e = await requireEstablishment(ctx, establishmentId, dbx as DB);
+  // Propriétaire avec accès complet, ou super-administrateur de la plateforme (dans cette organisation seulement).
+  await assertCanDeleteStructure(ctx, dbx as DB);
+  const e = await requireEstablishment(fullScope(ctx), establishmentId, dbx as DB);
   const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
   return { e, isLast: (n?.n ?? 0) <= 1 };
 }

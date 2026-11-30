@@ -1,5 +1,5 @@
 /**
- * Suppression définitive d'une société (Administration, propriétaire avec accès complet seulement), v1.0, ADR-113.
+ * Suppression définitive d'une société (Administration, propriétaire avec accès complet ou super-administrateur de la plateforme), v1.0, ADR-113.
  *
  * - Efface la société, ses participations (holding / filiales) et TOUS ses établissements avec toutes leurs données,
  *   dans UNE transaction. Le parcours est celui de la suppression d'un établissement (establishment-deletion.ts) :
@@ -13,8 +13,9 @@
  */
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
+import { assertCanDeleteStructure } from "./structure-deletion-rights";
 import { INTERNAL, previewScope, purgeScope, summarize, type Conn, type DeletionGroup, type PurgeRoot } from "./establishment-deletion";
 
 export class CompanyDeletionError extends Error {
@@ -42,8 +43,8 @@ export interface CompanyDeletionPreview {
 }
 
 async function guard(ctx: AccessContext, companyId: string, dbx: Conn) {
-  assertPermission(ctx, "structure.manage");
-  if (ctx.role !== "owner" || ctx.establishmentIds !== null) throw new PermissionDeniedError("structure.manage");
+  // Propriétaire avec accès complet, ou super-administrateur de la plateforme (dans cette organisation seulement).
+  await assertCanDeleteStructure(ctx, dbx as DB);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(companyId)) throw new PermissionDeniedError("structure.manage");
   const [company] = await dbx.select().from(schema.companies)
     .where(and(eq(schema.companies.id, companyId), eq(schema.companies.organizationId, ctx.organizationId)));

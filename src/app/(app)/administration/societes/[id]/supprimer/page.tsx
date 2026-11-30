@@ -6,20 +6,22 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LAST_COMPANY_MESSAGE, previewCompanyDeletion, type CompanyDeletionPreview } from "@/lib/services/company-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
+import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Supprimer une société" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function DeleteCompanyPage({ params }: { params: Promise<{ id: string }> }) {
-  const s = await requirePage("structure.manage");
+  // Pas de permission de rôle ici : le super-administrateur de la plateforme peut supprimer quel que soit son rôle, dans une organisation de test seulement (canDeleteStructure).
+  const s = await requirePage();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  if (s.ctx.role !== "owner" || s.ctx.establishmentIds !== null) {
+  if (!(await canDeleteStructure(s.ctx))) {
     return (
       <>
         <PageHeader eyebrow="Administration" title="Supprimer une société" />
-        <Alert tone="warning" title="Seul le propriétaire du compte (avec accès à tous les établissements) peut supprimer une société." />
+        <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm"><Link href="/administration" className="underline">Retour à l&apos;administration</Link></p>
       </>
     );

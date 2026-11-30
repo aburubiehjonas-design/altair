@@ -6,7 +6,8 @@ import { hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { db, schema } from "@/lib/db/client";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { CompanyForm, EstablishmentForm, HoldingForm } from "./forms";
+import { CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
+import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
 import { getMfaPolicy, listMembers } from "@/lib/services/members";
 import { ActionForm } from "@/components/ui/action-form";
 import { requireMfaAction } from "./member-actions";
@@ -20,10 +21,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx.role, "structure.manage");
-  // Suppression : propriétaire seulement, et jamais le dernier établissement.
-  const canDelete = s.ctx.role === "owner" && s.ctx.establishmentIds === null && ests.length > 1;
-  // Suppression d'une société : propriétaire avec accès complet, jamais la dernière ni celle qui porte tous les établissements.
-  const canDeleteCompany = (id: string) => s.ctx.role === "owner" && s.ctx.establishmentIds === null && companies.length > 1 && ests.some(({ e }) => e.companyId !== id);
+  // Suppression (ADR-113, structure-deletion-rights.ts) : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
+  // Jamais le dernier établissement ni la dernière société : le lien est alors remplacé par l'explication (pas de bouton inutilisable).
+  const [mayDelete, mayDeleteHolding, orgEsts] = await Promise.all([
+    canDeleteStructure(s.ctx), canDeleteHolding(s.ctx),
+    db.select({ companyId: schema.establishments.companyId }).from(schema.establishments).where(eq(schema.establishments.organizationId, s.ctx.organizationId)),
+  ]);
+  const lastEstablishment = orgEsts.length <= 1;
+  /** Raison pour laquelle la société ne peut pas être supprimée, ou null. */
+  const companyBlock = (id: string) => companies.length <= 1 ? "c'est la seule société du compte"
+    : !orgEsts.some((e) => e.companyId !== id) ? "elle porte tous les établissements du compte" : null;
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   const members = hasPermission(s.ctx.role, "members.manage") ? await listMembers(s.ctx) : null;
   const mfa = members ? await getMfaPolicy(s.ctx) : null;
@@ -41,16 +48,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={`${companies.length} société(s)`}>Sociétés et participations</CardTitle>
+          {canManage && !mayDelete && <p className="mb-2 text-xs text-muted">Seul le propriétaire du compte (avec accès à tous les établissements) peut supprimer une société ou un établissement.{mayDeleteHolding ? " Vous pouvez retirer une participation." : ""}</p>}
           {companies.length === 0 ? <EmptyState title="Aucune société" /> : (
             <ul className="space-y-2">
               {companies.map((c) => (
                 <li key={c.id} className="rounded-lg border border-border px-3 py-2">
                   <div className="flex items-center gap-2"><span className="font-medium">{c.legalName}</span>{c.legalForm && <span className="text-xs text-muted">{c.legalForm}</span>}{c.isHolding && <Badge tone="accent">Holding</Badge>}</div>
                   <p className="text-xs text-muted">SIREN {c.siren ?? "non renseigné"}</p>
-                  {holdings.filter((h) => h.parentCompanyId === c.id).map((h) => (
-                    <p key={h.id} className="mt-1 text-xs">↳ détient <span className="num">{h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",")} %</span> de {name.get(h.childCompanyId)}</p>
-                  ))}
-                  {canDeleteCompany(c.id) && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
+                  {holdings.filter((h) => h.parentCompanyId === c.id).map((h) => {
+                    const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
+                    return (
+                      <div key={h.id} className="mt-1 text-xs">↳ détient <span className="num">{pct} %</span> de {name.get(h.childCompanyId)}
+                        {mayDeleteHolding && <DeleteHoldingButton id={h.id} label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`} />}</div>
+                    );
+                  })}
+                  {mayDelete && (companyBlock(c.id)
+                    ? <p className="mt-1 text-xs text-muted" data-delete-company-blocked={c.legalName}>Suppression impossible : {companyBlock(c.id)}. ALTAIR a besoin d&apos;au moins une société avec un établissement ; créez d&apos;abord une autre société et un établissement dans celle-ci (un établissement ne change pas de société).</p>
+                    : <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-company={c.legalName}>Supprimer cette société…</Link>)}
                 </li>
               ))}
             </ul>
@@ -67,7 +81,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
                   <p className="text-xs text-muted">SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} · {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}</p>
                   {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-3 mt-1 inline-block text-xs text-accent underline-offset-2 hover:underline" data-edit-establishment={e.name}>Modifier la fiche</Link>}
-                  {canDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
+                  {mayDelete && (lastEstablishment
+                    ? <p className="mt-1 text-xs text-muted" data-delete-establishment-blocked={e.name}>Suppression impossible : c&apos;est le dernier établissement du compte. Créez d&apos;abord un autre établissement si vous voulez remplacer celui-ci.</p>
+                    : <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>)}
                 </li>
               ))}
             </ul>

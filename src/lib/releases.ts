@@ -19,8 +19,10 @@ export const RELEASES = [
   {
     version: "1.0.0",
     date: "2026-11-30",
-    title: "Suppression d'une société",
+    title: "Suppression d'une société, d'une participation et d'une idée",
     highlights: [
+      { text: "Une idée peut maintenant être supprimée par la direction ou par son auteur, après confirmation.", href: "/idees" },
+      { text: "Une participation entre deux sociétés peut être retirée depuis Administration. Quand une suppression est impossible (dernier établissement, seule société), la page explique pourquoi et quoi faire.", href: "/administration" },
       { text: "Vous pouvez supprimer une société de votre compte depuis Administration : ALTAIR montre d'abord tout ce qui sera effacé et vous demande de retaper son nom.", href: "/administration" },
       { text: "La société, ses établissements et toutes leurs données sont effacés en une fois ; le journal d'audit est conservé. La suppression d'un seul établissement reste disponible." },
     ],
