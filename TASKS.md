@@ -410,6 +410,12 @@
 - [ ] Solde de congés dans l'espace salarié (fil « congés payés », `myLeaveBalance`)
 - [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone
 
+## Réservations des plateformes (30/11/2026, livré en v0.128)
+- [x] Connecteur TheFork / OpenTable / Réserver avec Google prêt (rapprochement, annulations, planificateur), « API non confirmée »
+- [x] Fichier de secours au format pivot
+- [ ] Obtenir l'accès partenaire TheFork (puis OpenTable) et écrire l'adaptateur réel (K-214)
+- [ ] Mappage de l'export natif TheFork dès qu'un export réel est fourni
+
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.

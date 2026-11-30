@@ -1,7 +1,7 @@
 /**
  * Service du jour (v0.127) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
  * - La logique du plan de nettoyage et des tâches reste celle des modules existants, rien n'est dupliqué.
- * - Pas de check-list d'ouverture ni de fermeture (retirées à la demande du porteur, ADR-129).
+ * - Pas de check-list d'ouverture ni de fermeture (retirées à la demande du porteur, ADR-139).
  * - Tâches du jour désignées à une personne ou à une équipe du planning.
  * - Cahier de liaison non lu, incidents ouverts, comptage de caisse à la fermeture.
  * Lecture seule : aucune écriture, donc aucun journal d'audit ici.

@@ -3,6 +3,7 @@ import { deliverAllPending } from "@/lib/services/mail";
 import { runAllAutomations } from "@/lib/services/automations";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
+import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
@@ -48,6 +49,9 @@ export async function tick(now = new Date()) {
     // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
     const xp = await expireStaleDrafts(now);
     if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);
+    // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
+    const pb = await runPartnerBookingSyncs(now);
+    if (pb.changed) console.info(`[planificateur] réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`);
     // Rappels des réservations du lendemain (établissements qui l'ont activé), avant l'envoi de la file.
     const rr = await runReservationReminders(todayParis(now), parisHour(now));
     if (rr.sent) console.info(`[planificateur] rappels de réservation : ${rr.sent}`);

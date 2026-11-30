@@ -1,15 +1,27 @@
 # Journal des modifications
 
-## [0.128.0] — 30/11/2026 — Plus de check-lists d'ouverture et de fermeture
+## [0.129.0] — 30/11/2026 — Plus de check-lists d'ouverture et de fermeture
 ### Retiré (demande du porteur : « ça ne sert à rien »)
 - **Check-lists d'ouverture et de fermeture** : plus de check-lists types (cuisine et salle), plus d'attribution par le planning dans « Mon service », plus de rappels dans la cloche, plus de lignes « ouverture / fermeture non faites » dans le rapport de fermeture. Les modèles existants d'ouverture ou de fermeture sont **archivés** (jamais supprimés, restaurables depuis HACCP › Check-lists ; l'historique des passages reste consultable).
 - Champs « Moment du service » et « Équipe du planning » retirés du formulaire des check-lists ; le moteur de check-lists HACCP (check-lists libres, photo de preuve sur un point) reste disponible.
 ### Inchangé
 - « Mon service » garde les tâches attribuées par le planning, le comptage de caisse (sans fond de caisse), les sorties d'espèces, le cahier de liaison et les incidents.
 ### Technique
-- Migration 0095 (archivage des modèles d'ouverture et de fermeture). Colonnes `moment` / `team` des check-lists conservées sans usage (pas de migration destructive). Démo : une check-list « Contrôles cuisine (démo) » remplace les check-lists types. ADR-138.
+- Migration 0096 (archivage des modèles d'ouverture et de fermeture). Colonnes `moment` / `team` des check-lists conservées sans usage (pas de migration destructive). Démo : une check-list « Contrôles cuisine (démo) » remplace les check-lists types. ADR-139.
 ### Tests
 - `service-day.test.ts`, `haccp-routines.test.ts` mis à jour ; `service-reminders.test.ts` supprimé avec le service.
+
+## [0.128.0] — 30/11/2026 — Réservations des plateformes dans l'agenda
+### Ajouté
+- **Réservations › Plateformes** (`/reservations/plateformes`) : TheFork, OpenTable et Réserver avec Google, une connexion par plateforme et par établissement, lue toutes les 15 minutes par le planificateur interne.
+- **Rapprochement** : création, modification (table gardée si le créneau ne change pas), annulation, non-venue et réouverture ; clé = référence de la plateforme (aucun doublon) ; un client arrivé ou parti n'est jamais modifié ; fiche client retrouvée ou créée ; aucun e-mail envoyé par ALTAIR (la plateforme confirme elle-même). Historique des lectures sans donnée client.
+- **« API non confirmée »** : tant que l'accès partenaire n'est pas obtenu et vérifié, « Relier » est refusé avec ce motif ; rien n'est simulé en production. Transport simulé (`ALTAIR_BOOKING_PARTNERS_TRANSPORT=mock`, références « DEMO ») pour les tests uniquement.
+- **Secours fichier** : CSV au format pivot ALTAIR (plateforme, reference, statut, date, heure, couverts, nom…), tout ou rien, relecture sans doublon. Formats natifs des plateformes non vérifiés.
+- Registre : TheFork et OpenTable revérifiés le 30/11/2026 (recherche web, sources notées) ; « Réserver avec Google » (Google Actions Center) ajouté ; tous « API non confirmée ». Origine de réservation « Google ».
+### Technique
+- Migration 0095 : `reservations.external_ref` (index unique établissement + origine + référence), `partner_booking_imports`. ADR-138, K-214.
+### Tests
+- `partner-bookings` (unitaire : rapprochement, fichier, connecteur indisponible ; intégration : droits, cloisonnement, doublons, modification, annulation, salle prioritaire, fichier, planificateur). Parcours e2e « plateformes ».
 
 ## [0.127.0] — 30/11/2026 — Service du jour sans papier
 ### Ajouté

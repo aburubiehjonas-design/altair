@@ -670,8 +670,15 @@
     {
       "idx": 95,
       "version": "7",
-      "when": 1796064267987,
-      "tag": "0095_retrait_checklists_ouverture_fermeture",
+      "when": 1796061063336,
+      "tag": "0095_reservations_plateformes",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796064555150,
+      "tag": "0096_retrait_checklists_ouverture_fermeture",
       "breakpoints": true
     }
   ]

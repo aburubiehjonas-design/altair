@@ -17,12 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.128.0",
+    version: "0.129.0",
     date: "2026-11-30",
     title: "Plus de check-lists d'ouverture et de fermeture",
     highlights: [
       { text: "Les check-lists d'ouverture et de fermeture sont retirées : plus de rappels, plus rien à remplir dans « Mon service ». Celles déjà créées sont archivées, pas effacées.", href: "/service" },
       { text: "« Mon service » garde vos tâches du jour, le comptage de caisse, les sorties d'espèces, le cahier de liaison et les incidents.", href: "/service" },
+    ],
+  },
+  {
+    version: "0.128.0",
+    date: "2026-11-30",
+    title: "Réservations TheFork, OpenTable et Google dans l'agenda",
+    highlights: [
+      { text: "Nouvel écran Réservations › Plateformes : les réservations prises sur TheFork, OpenTable et Google arriveront seules dans votre agenda, sans doublon, avec leurs modifications et annulations, dès que chaque plateforme donne son accès partenaire (pas encore le cas aujourd'hui).", href: "/reservations/plateformes" },
+      { text: "Un client déjà installé en salle n'est jamais modifié par une plateforme, et ALTAIR n'envoie aucun e-mail en double : la plateforme confirme elle-même." },
+      { text: "En attendant l'accès des plateformes, un fichier de secours permet de verser leurs réservations sans les ressaisir." },
     ],
   },
   {
