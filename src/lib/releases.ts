@@ -28,6 +28,81 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.108.0",
+    date: "2026-11-30",
+    title: "Configuration guidée, sans saisie",
+    highlights: [
+      { text: "Une nouvelle page « Configuration guidée » reprend toutes les étapes de mise en route, en 5 phases, avec votre pourcentage d'avancement et la prochaine chose à faire.", href: "/configuration" },
+      { text: "ALTAIR liste ce qui manque, établissement par établissement : SIRET, code APE, convention collective, adresse, horaires." },
+      { text: "Réglez en une fois le type d'établissement et les horaires du midi et du soir." },
+      { text: "Une étape ne vous concerne pas (pas de salarié, pas de Pennylane…) ? Cliquez « Pas concerné » : elle compte comme terminée, et vous pouvez revenir dessus." },
+      { text: "Votre carte se crée toute seule à partir des ventes déjà importées : chaque produit vendu devient une fiche à son dernier prix, déjà reliée aux ventes. Vous cochez et validez.", href: "/configuration/carte" },
+      { text: "Vos fournisseurs sont repris des factures Pennylane, ou d'un fichier exporté de votre comptabilité.", href: "/configuration/fournisseurs" },
+      { text: "Importez tous vos salariés d'un coup depuis un fichier de votre logiciel de paie ou d'un tableur, avec un aperçu avant de valider.", href: "/configuration/salaries" },
+    ],
+  },
+  {
+    version: "0.107.0",
+    date: "2026-11-30",
+    title: "Pages plus rapides sur de gros volumes",
+    highlights: [
+      { text: "Le tableau de bord s'affiche deux fois plus vite avec un historique de ventes important (5 s ramenées à 2,3 s pour 550 000 lignes de ventes), le résultat estimé et les simulations d'investissement aussi.", href: "/" },
+      { text: "Les calculs restent exacts au centime : ils sont seulement faits plus efficacement." },
+    ],
+  },
+  {
+    version: "0.106.0",
+    date: "2026-11-30",
+    title: "Inventaire : stock attendu selon les ventes",
+    highlights: [
+      { text: "Pendant un inventaire, chaque produit associé à une fiche affiche aussi le stock attendu d'après les ventes de caisse, pour repérer tout de suite un écart.", href: "/stocks/inventaires" },
+    ],
+  },
+  {
+    version: "0.105.0",
+    date: "2026-11-30",
+    title: "Associations ventes ↔ fiches datées",
+    highlights: [
+      { text: "Quand vous changez la fiche associée à un produit vendu, le changement s'applique à partir d'aujourd'hui : les ventes d'avant gardent l'ancienne fiche, et votre stock théorique passé ne bouge plus.", href: "/menus/correspondances" },
+      { text: "Pour corriger une erreur, choisissez « Toutes les ventes (correction) » : l'association s'applique alors aussi au passé." },
+    ],
+  },
+  {
+    version: "0.104.0",
+    date: "2026-11-30",
+    title: "Demande d'avoir préremplie depuis Pennylane",
+    highlights: [
+      { text: "Quand la facture Pennylane d'une commande affiche un prix plus élevé que celui commandé, ou une quantité supérieure à ce qui a été reçu, la demande d'avoir reprend ces lignes toute seule, avec le détail de l'écart.", href: "/achats/avoirs" },
+    ],
+  },
+  {
+    version: "0.103.0",
+    date: "2026-11-30",
+    title: "Contrôle fournisseur au centime près, dates limites automatiques",
+    highlights: [
+      { text: "À la livraison, photographiez le bon de livraison depuis la commande : ALTAIR le lit tout seul et compare chaque ligne à votre commande. Produit manquant, quantité différente, prix différent au centime, produit non commandé : tout est signalé immédiatement.", href: "/achats/commandes" },
+      { text: "La réception se remplit toute seule avec ce qui est écrit sur le bon : vous vérifiez et validez." },
+      { text: "Dès que Pennylane est connecté, la facture du fournisseur est retrouvée et comparée ligne à ligne aux prix de votre commande, sans rien saisir." },
+      { text: "Chaque écart arrive en notification, dans le centre d'alertes, et peut déclencher une automatisation. La lecture utilise la clé d'IA de l'assistant (même plafond mensuel)." },
+      { text: "Quand vous déclarez une perte « péremption », les lots déjà périmés de ce produit sont clos automatiquement, du plus ancien au plus récent, à hauteur de la quantité jetée. Si vous annulez la perte, ils se rouvrent.", href: "/stocks/dates-limites" },
+      { text: "Quand vous validez un inventaire, les lots que le stock compté ne couvre plus (les plus anciens partent en premier) sont clos « écoulé ». Plus rien à fermer à la main." },
+    ],
+  },
+  {
+    version: "0.102.0",
+    date: "2026-11-30",
+    title: "Ventes détaillées, import automatique et serveurs reliés à l'équipe",
+    highlights: [
+      { text: "Nouvelle page Ventes détaillées : produits les plus vendus (quantité, prix moyen, présence dans les tickets, évolution), affluence par jour et par heure, ventes par service, par serveur, par table (rotation) et par canal, comparées à la période précédente ou à l'an dernier.", href: "/ventes/analyse" },
+      { text: "Retrouvez chaque ticket avec ses articles, ses remises, ses offerts et ses paiements. Recherche par numéro, produit ou code article, et repérage des tickets à vérifier (annulations, remboursements, paiements différents du total).", href: "/ventes/tickets" },
+      { text: "Importez l'export de votre caisse tel quel : la première fois, ALTAIR vous propose l'association des colonnes ; ensuite, chaque fichier du même format s'importe sans rien saisir.", href: "/ventes" },
+      { text: "Les tickets se retrouvent aussi dans la recherche générale, et la page Résultat mène directement au détail des ventes." },
+      { text: "Chaque nom de serveur de votre caisse est relié tout seul à sa fiche salarié quand le prénom ou le nom suffit. Sinon, vous choisissez une seule fois et ALTAIR s'en souvient.", href: "/ventes/serveurs" },
+      { text: "Nouveau classement des serveurs : chiffre d'affaires, tickets, ticket moyen, heures travaillées et CA par heure, calculés avec les heures validées, pointées ou planifiées, sans rien saisir." },
+      { text: "Un nom de caisse partagé peut être marqué « pas un salarié ». Les chiffres restent des estimations de gestion, jamais une évaluation officielle." },
+    ],
+  },
+  {
     version: "0.101.0",
     date: "2026-11-30",
     title: "Centre des connexions",

@@ -51,7 +51,7 @@ export async function getReputationPolicy(ctx: AccessContext, establishmentId: s
 }
 
 /** Membres (rôle et établissements) d'une organisation, avec leur accès éventuel à un établissement donné. */
-async function membersWithAccess(dbx: DB | Tx, organizationId: string, establishmentId: string | null) {
+export async function membersWithAccess(dbx: DB | Tx, organizationId: string, establishmentId: string | null) {
   const M = schema.memberships, ME = schema.membershipEstablishments;
   const rows = await dbx.select({ id: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, role: M.role, all: M.allEstablishments, membershipId: M.id })
     .from(M).innerJoin(schema.users, eq(schema.users.id, M.userId)).where(and(eq(M.organizationId, organizationId), isNull(schema.users.disabledAt))).orderBy(schema.users.displayName);

@@ -1,0 +1,53 @@
+"use client";
+import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
+import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
+import type { ImportReport } from "@/lib/services/setup-autofill";
+
+export type ImportState = { status: "idle" | "success" | "error" | "preview"; message: string | null; report?: ImportReport | null };
+const IDLE: ImportState = { status: "idle", message: null };
+const TONE = { new: "success", duplicate: "neutral", error: "danger" } as const;
+const LABEL = { new: "à créer", duplicate: "déjà présent", error: "erreur" } as const;
+
+/** Import d'un fichier en deux temps : « Voir l'aperçu » (rien n'est créé), puis « Importer » (tout ou rien). Le fichier reste choisi entre les deux. */
+export function SetupImportForm({ action, children, hint }: { action: (s: ImportState, f: FormData) => Promise<ImportState>; children?: ReactNode; hint: ReactNode }) {
+  const [s, dispatch, pending] = useActionState(action, IDLE);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+    const fd = submitter ? new FormData(e.currentTarget, submitter) : new FormData(e.currentTarget);
+    startTransition(() => dispatch(fd));
+  };
+  const r = s.report;
+  const counts = r ? { new: r.lines.filter((l) => l.status === "new").length, duplicate: r.lines.filter((l) => l.status === "duplicate").length, error: r.lines.filter((l) => l.status === "error").length } : null;
+  return (
+    <form onSubmit={submit} className="space-y-3" data-setup-import>
+      {children}
+      <div>
+        <Label htmlFor="setup-file" required>Fichier CSV ou Excel (.xlsx)</Label>
+        <Input id="setup-file" name="file" type="file" required accept=".csv,.txt,.xlsx,text/csv" className="py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:text-fg" />
+        <p className="mt-1 text-[11px] text-muted">{hint}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center rounded-lg border border-border bg-surface-2 px-4 text-sm hover:border-border-strong disabled:opacity-50">{pending ? "Lecture…" : "Voir l'aperçu"}</button>
+        <button type="submit" name="mode" value="import" disabled={pending || !r || !r.dryRun || (counts?.error ?? 0) > 0 || (counts?.new ?? 0) === 0}
+          className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Import…" : `Importer${counts?.new ? ` ${counts.new} ligne(s)` : ""}`}</button>
+      </div>
+      <div aria-live="polite" className="space-y-3">
+        {s.message && <Alert tone={s.status === "success" ? "success" : s.status === "error" ? "danger" : "info"} title={s.message} />}
+        {r && r.lines.length > 0 && (
+          <>
+            <p className="text-xs text-muted">Colonnes reconnues : {Object.values(r.columns).map((c) => `« ${c} »`).join(", ")}.</p>
+            <div className="max-h-96 overflow-auto rounded-lg border border-border">
+              <table className={tableClass}>
+                <thead><tr><th>Ligne</th><th>Nom</th><th>État</th><th>Détail</th></tr></thead>
+                <tbody>{r.lines.map((l) => (
+                  <tr key={l.line} data-import-line={l.status}><td className="num">{l.line}</td><td>{l.label}</td><td><Badge tone={TONE[l.status]}>{LABEL[l.status]}</Badge></td><td className="text-xs text-muted">{l.message ?? ""}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}

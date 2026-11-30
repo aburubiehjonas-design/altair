@@ -10,9 +10,110 @@
 - L'effacement se fait en une seule transaction : établissements de la société et toutes leurs données (y compris connexions Pennylane et jetons, DUERP, affichages, liens contrôleur, lots DLC), participations, puis la société. Le journal d'audit est conservé.
 - Refus clair pour la dernière société de l'organisation, ou si un transfert de stock la relie à une autre société.
 ### Technique
-- Le parcours de suppression d'un établissement est réutilisé pour un ensemble d'établissements. Migration 0080 (gardes de purge multi-établissements, y compris les versions publiées du DUERP). ADR-113, K-179, K-180.
+- Le parcours de suppression d'un établissement est réutilisé pour un ensemble d'établissements. Migration 0083 (gardes de purge multi-établissements, y compris les versions publiées du DUERP). ADR-120, K-189, K-190.
 ### Tests
 - `company-deletion` (intégration, avec des lignes des tables v0.91 à v0.96, participations, super-administrateur en organisation de test et refusé en organisation réelle), `establishment-deletion` (super-administrateur), `feedback-delete` (auteur, direction, doublons, autre organisation).
+## [0.108.0] — 30/11/2026 — Configuration guidée, sans saisie
+### Ajouté
+- **Carte depuis les ventes** (`/configuration/carte`, §20 étape 13) : chaque produit vendu des fichiers de caisse déjà importés (format v2) est proposé avec son dernier prix TTC vendu (montant ÷ quantité, numérique PostgreSQL), son taux de TVA et un type deviné de la catégorie (boisson, dessert, entrée, accompagnement, plat, modifiable). Une case cochée crée la fiche **et** la correspondance produit vendu → fiche (stock théorique, menu engineering). Prix absent : vide, jamais 0. Fiches sans ingrédients : coût matière « Donnée manquante » jusqu'à complément.
+- **Fournisseurs depuis Pennylane** (`/configuration/fournisseurs`, étape 14) : tiers des factures fournisseurs synchronisées, regroupés sans tenir compte de la casse ni des accents, sans doublon avec les fournisseurs existants.
+- **Import en masse par fichier** CSV ou Excel (.xlsx) des salariés (`/configuration/salaries`, étape 12) et des fournisseurs : en-tête reconnu par ses libellés usuels, aperçu sans écriture (« à créer », « déjà présent », « erreur »), puis import tout ou rien. Dates JJ/MM/AAAA, ISO ou série Excel ; civilité ; équipe par défaut. NIR et IBAN jamais lus depuis un fichier ; aucun contrat créé.
+- Carte « Remplissage automatique » sur `/configuration` quand ALTAIR a trouvé des produits ou des fournisseurs à reprendre ; les étapes 12 à 14 mènent à ces pages.
+### Technique
+- `src/lib/services/setup-autofill.ts`, `src/lib/imports/setup-files.ts` (réutilise la lecture CSV/XLSX des mercuriales). Création par les services existants (`saveRecipe`, `setProductMapping`, `createSupplier`, `createEmployee`) : droits, audit et versions inchangés ; audit de synthèse `onboarding.menu_from_sales`, `onboarding.employees_import`, `onboarding.suppliers_import`. Aucune migration. ADR-119, K-188.
+### Tests
+- `setup-files.test.ts` (unitaires), `setup-autofill.test.ts` (carte, Pennylane, fichiers, doublons, tout ou rien, droits, isolation), scénario e2e d'import de salariés.
+### Ajouté (parcours guidé)
+- **Configuration guidée** (`/configuration`, cahier §20) : les 20 étapes du cahier (société, établissement, SIRET, activité, convention collective, Cashpad, Pennylane, banque, réseaux sociaux, Gmail, WhatsApp, salariés, carte, fournisseurs, charges fixes, documents, obligations, objectifs, rapports, collaborateurs) plus le représentant légal, les horaires et le premier import des ventes, regroupées en 5 phases. Chaque étape se coche d'après les données réellement saisies ; jamais à la main.
+- **Informations manquantes** établissement par établissement (« Bistrot : SIRET manquant », « aucun horaire de service »…) et **prochaine étape** mise en avant avec son bouton.
+- **Réglage express** par établissement : type (restaurant, brasserie, café, bar, autre) et horaires du midi et du soir en un formulaire (crée les services de réservation s'il n'y en a aucun, ne remplace jamais des horaires existants).
+- **« Pas concerné »** sur les étapes qui peuvent ne pas s'appliquer (salariés, carte, fournisseurs, Pennylane, banque, Gmail, documents, rapports, collaborateurs) : compté comme terminé, réversible, tracé dans l'audit.
+- Cashpad, réseaux sociaux et WhatsApp restent « en attente d'accès », les obligations réglementaires « en attente de validation » : jamais cochés, jamais comptés.
+- Lien vers la configuration guidée depuis la liste « Bien démarrer » et dans le menu (Système).
+### Technique (parcours guidé)
+- Service `src/lib/services/setup-guide.ts`, migration 0082 (`organizations.onboarding_skipped`). ADR-118, K-187.
+### Tests (parcours guidé)
+- `setup-guide.test.ts` (20 étapes présentes, informations manquantes, réglage express, isolation, droits, « pas concerné »).
+## [0.107.0] — 30/11/2026 — Pages plus rapides sur de gros volumes
+### Amélioré
+- Tableau de bord 5 s → 2,3 s, Résultat 1,4 s → 0,6 s, nouvelle simulation d'investissement 3,2 s → 1 s, mesurés sur une base de 550 000 lignes de ventes (2 établissements, 2 ans) et 214 000 lignes d'audit.
+### Technique
+- `ExactSum` (`src/lib/finance/exact-sum.ts`) : somme exacte en BigInt à l'échelle 10⁻⁴ des chaînes NUMERIC(19,4), repli decimal.js sinon ; utilisée par les indicateurs de ventes (TVA par taux, modes de paiement, répartitions, totaux). Aucun flottant.
+- `toDecimal` garde en mémoire (20 000 entrées au plus) les chaînes déjà analysées : les Decimal sont immuables.
+- Résultat estimé : lecture des 7 colonnes de ventes utiles (`listSalesTotals`) au lieu des 28.
+- Tableau de bord : résultats N, N-1, N-2, indicateurs de ventes, alertes, tuiles et budget lancés en parallèle.
+- Dépendances : `esbuild` forcé en 0.25.12 sous drizzle-kit (alerte Dependabot n° 1, serveur de développement seulement). `pnpm audit` : aucune faille.
+### Tests
+- `exact-sum.test.ts` : même total que `Money.sum`, valeur absolue, refus d'une chaîne invalide.
+## [0.106.0] — 30/11/2026 — Inventaire : attendu selon les ventes
+### Ajouté
+- **Inventaire en cours : attendu selon les ventes** : à côté du théorique (inventaire + achats − pertes), le stock attendu après les ventes × fiches pour les produits couverts ; l'écart affiché se mesure alors à cet attendu.
+### Tests
+- `account.test.ts` : le test de rejeu TOTP rejoue le code réellement accepté (il échouait parfois au changement de fenêtre de 30 s).
+
+## [0.105.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
+### Ajouté
+- **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.
+- Consommation théorique, écart théorique / réel et menu engineering découpent la période aux dates de changement (comme les versions de fiches, K-115).
+### Sécurité
+- Mêmes droits qu'avant (`recipes.manage`, membres sans restriction d'établissement) ; date d'effet jamais dans le futur ni avant un changement déjà daté ; changements audités (`previousValidUntil`).
+### Technique
+- Migration 0081 (même migration que la v0.103). ADR-117 ; K-115 mis à jour.
+### Tests
+- `mapping-history.test.ts`.
+
+## [0.104.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
+### Ajouté
+- `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
+### Tests
+- `supplier-control.test.ts` (demande d'avoir).
+
+## [0.103.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
+### Ajouté
+- **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
+- **Comparaison ligne à ligne** (`matchDocument`) : appariement par référence (code-barres, référence fournisseur) puis par libellé (nom du produit, libellés déjà vus sur ses factures, offres fournisseur) ; quantité exacte en unité de stock (g→kg, cl→L, colis × conditionnement), prix unitaire HT au centime ; états manquant, quantité différente, prix différent, produit non commandé, à vérifier ; incidence HT.
+- **Réception préremplie** avec les quantités, prix et n° du bon lu.
+- **Facture Pennylane** retrouvée pour une commande reçue (numéro d'une facture ALTAIR liée, sinon même fournisseur et date de −7 à +45 jours, meilleure correspondance des lignes) et comparée aux prix commandés et aux quantités reçues. Lignes des factures des 120 derniers jours lues à chaque synchronisation (`pennylane_records.lines`).
+- **Alerte immédiate** : notification aux personnes qui gèrent les achats de l'établissement dès la lecture d'un bon en écart ; alerte « Écarts fournisseur » (30 jours) ; déclencheur d'automatisation `ecart_fournisseur` ; bouton « Écarts vus et traités ».
+### Sécurité
+- `purchases.manage` pour photographier et marquer traité, `purchases.view` pour lire ; organisation de démonstration non reliée au service d'IA ; fichiers servis en `no-store`, `nosniff` ; lecture et marquage audités.
+### Technique
+- Migration 0081 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-116, K-184, K-185.
+### Tests
+- `document-match.test.ts`, `supplier-control.test.ts` ; `pennylane.test.ts` mis à jour.
+
+### Également : clôture automatique des lots à date limite
+#### Ajouté
+- **Perte « péremption »** : les lots ouverts du produit déjà périmés à la date de la perte (DLC atteinte ou dépassée, DDM dépassée) sont clos « perte » d'eux-mêmes, du plus ancien au plus récent, jusqu'à épuisement de la quantité jetée ; lien `stock_expiry_lots.loss_id`. Annuler la perte rouvre ces lots. Aucun lot périmé : rien n'est clos.
+- **Inventaire validé** : le stock compté de chaque produit est réparti sur ses lots ouverts reçus au plus tard le jour du comptage (premier entré, premier sorti) ; les lots qui ne reçoivent plus rien sont clos « écoulé ». Un produit non compté n'est pas touché.
+#### Sécurité
+- Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
+#### Technique
+- Migration 0081 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
+#### Tests
+- `stock-expiry-auto.test.ts`.
+## [0.102.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
+### Ajouté — serveurs reliés aux salariés
+- **Serveurs et productivité** (`/ventes/serveurs`, FIN-SALES-010) : chaque nom de serveur de la caisse est relié à une fiche salarié de l'établissement, automatiquement si un seul salarié correspond (prénom + nom, « Prénom N. », ou prénom unique), sinon choisi une fois par la direction et mémorisé pour tous les imports suivants ; « pas un salarié » possible. Classement par CA HT par heure travaillée, avec CA HT, tickets, ticket moyen, heures et tickets par heure. Heures lues dans le module Équipe (validées, sinon pointées, sinon planning publié), sans saisie.
+- Lien depuis le tableau « Par serveur » de `/ventes/analyse`.
+### Sécurité — serveurs
+- Lecture : droits `sales.view` et `team.view` ; association : `team.manage`, auditée (`sales.server_link`, `sales.server_unlink`). Les noms de caisse associés figurent dans l'export RGPD du salarié (`noms_de_caisse.csv`). Organisation et établissement contrôlés ; un salarié d'un autre établissement est refusé.
+### Technique — serveurs
+- `src/lib/finance/server-productivity.ts`, `src/lib/services/server-productivity.ts`. Migration 0080 (`sales_server_links`). ADR-114, K-183 ; K-182 résolu.
+### Tests — serveurs
+- Unitaires et intégration `server-productivity`, étape e2e « serveurs reliés ».
+### Ajouté
+- **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
+- **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.
+- **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
+- Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
+### Technique
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0080 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-113, K-179 à K-182.
+### Tests
+- `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
+
+
+
 ## [0.101.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.

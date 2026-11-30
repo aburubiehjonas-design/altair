@@ -1,5 +1,5 @@
 /**
- * Qui peut supprimer un établissement, une société ou une participation (Administration), ADR-113.
+ * Qui peut supprimer un établissement, une société ou une participation (Administration), ADR-120.
  *
  * - Établissement et société (effacement définitif de toutes les données) : le propriétaire avec accès à tous les
  *   établissements, et le super-administrateur de la plateforme (users.platform_admin, relu en base à chaque appel)

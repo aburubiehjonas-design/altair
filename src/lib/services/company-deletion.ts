@@ -1,5 +1,5 @@
 /**
- * Suppression définitive d'une société (Administration, propriétaire avec accès complet ou super-administrateur de la plateforme), v1.0, ADR-113.
+ * Suppression définitive d'une société (Administration, propriétaire avec accès complet ou super-administrateur de la plateforme), v1.0, ADR-120.
  *
  * - Efface la société, ses participations (holding / filiales) et TOUS ses établissements avec toutes leurs données,
  *   dans UNE transaction. Le parcours est celui de la suppression d'un établissement (establishment-deletion.ts) :

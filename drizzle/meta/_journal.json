@@ -565,8 +565,29 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1796046492124,
-      "tag": "0080_suppression_societe",
+      "when": 1796047230725,
+      "tag": "0080_ventes_detaillees",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796048541967,
+      "tag": "0081_controle_fournisseur",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796049433753,
+      "tag": "0082_configuration_guidee",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796049493753,
+      "tag": "0083_suppression_societe",
       "breakpoints": true
     }
   ]

@@ -21,7 +21,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx.role, "structure.manage");
-  // Suppression (ADR-113, structure-deletion-rights.ts) : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
+  // Suppression (ADR-120, structure-deletion-rights.ts) : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
   // Jamais le dernier établissement ni la dernière société : le lien est alors remplacé par l'explication (pas de bouton inutilisable).
   const [mayDelete, mayDeleteHolding, orgEsts] = await Promise.all([
     canDeleteStructure(s.ctx), canDeleteHolding(s.ctx),

@@ -1,0 +1,73 @@
+import { GAP_LABELS, formatEUR, formatQuantity, formatUnitPrice, type DocumentMatch } from "@/lib/finance";
+import { Badge, Button, CardTitle, tableClass } from "@/components/ui/primitives";
+import type { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/supplier-control";
+import { gapSummary } from "@/lib/services/supplier-control";
+import { DeliveryNoteForm } from "../order-forms";
+import { acknowledgeSupplierGapsAction } from "../actions";
+
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const signed = (n: { isZero(): boolean; isNegative(): boolean }, s: string) => (n.isZero() ? s : `${n.isNegative() ? "" : "+"}${s}`);
+
+/** Tableau ligne à ligne : attendu, document, écart. */
+function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel: string; expectedLabel: string }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className={tableClass}>
+        <thead><tr><th>Produit</th><th className="text-right">{expectedLabel}</th><th className="text-right">{docLabel}</th><th className="text-right">Prix attendu</th><th className="text-right">Prix {docLabel.toLowerCase()}</th><th className="text-right">Incidence HT</th><th>État</th></tr></thead>
+        <tbody>
+          {m.lines.map((l, i) => (
+            <tr key={l.expected?.lineId ?? `x${i}`} data-gap={l.gaps.join(" ") || "ok"} className={l.gaps.some((g) => g !== "a_verifier") ? "bg-warning/5" : ""}>
+              <td>{l.expected?.name ?? <span className="italic">{l.doc?.label}</span>}{l.expected && l.doc && l.doc.label !== l.expected.name && <span className="block text-[11px] text-muted">lu : {l.doc.label}</span>}</td>
+              <td className="num text-right">{l.expected ? `${formatQuantity(l.expected.quantity)} ${l.expected.unit}` : "—"}</td>
+              <td className={`num text-right ${l.gaps.includes("quantite") || l.gaps.includes("manquant") ? "font-semibold text-warning" : ""}`}>{!l.doc ? "absent" : l.docQuantity === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${formatQuantity(l.docQuantity)} ${l.expected?.unit ?? l.doc.unit ?? ""}`}</td>
+              <td className="num text-right">{l.expected ? formatUnitPrice(l.expected.unitPriceHt) : "—"}</td>
+              <td className={`num text-right ${l.gaps.includes("prix") ? "font-semibold text-warning" : ""}`}>{l.docUnitPrice === null ? (l.doc ? <span className="text-xs text-muted">Donnée manquante</span> : "—") : formatUnitPrice(l.docUnitPrice)}</td>
+              <td className="num text-right">{l.impactHt === null ? "—" : signed(l.impactHt, formatEUR(l.impactHt))}</td>
+              <td>{l.gaps.length ? <span className="flex flex-wrap gap-1">{l.gaps.map((g) => <Badge key={g} tone={g === "a_verifier" ? "neutral" : "warning"}>{GAP_LABELS[g]}</Badge>)}</span> : <Badge tone="success">OK</Badge>}
+                {l.note && <span className="block text-[11px] text-muted">{l.note}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const statusBadge = (m: DocumentMatch) => <Badge tone={m.status === "ok" ? "success" : m.status === "ecart" ? "warning" : "neutral"}>{m.status === "ok" ? "Conforme" : m.status === "ecart" ? `${m.gapCount} écart${m.gapCount > 1 ? "s" : ""}` : "À vérifier"}</Badge>;
+
+export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt }: {
+  orderId: string; canManage: boolean; canScan: boolean; ackAt: Date | null;
+  bl: Awaited<ReturnType<typeof deliveryNoteControl>>; pl: Awaited<ReturnType<typeof pennylaneInvoiceControl>> | null;
+}) {
+  const anyGap = (bl.match?.status === "ecart") || (pl?.match?.status === "ecart");
+  return (
+    <section className="space-y-6" data-supplier-control>
+      <div className="space-y-3">
+        <CardTitle hint="Lu automatiquement, comparé à la commande au détail près" action={bl.match ? statusBadge(bl.match) : undefined}>Bon de livraison</CardTitle>
+        {bl.scan && <p className="text-xs text-muted">Lu le {bl.scan.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}{bl.scan.extracted?.number ? ` · BL n° ${bl.scan.extracted.number}` : ""}{bl.scan.extracted?.date ? ` du ${day(bl.scan.extracted.date)}` : ""} · <a href={`/achats/commandes/${orderId}/bon-de-livraison?scan=${bl.scan.id}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">voir le document</a></p>}
+        {bl.scan?.status === "echec" && <p className="text-sm text-danger">Lecture impossible : {bl.scan.error}</p>}
+        {bl.match && <><p className="text-sm">{gapSummary(bl.match)}</p><MatchTable m={bl.match} expectedLabel="Commandé" docLabel="Livré" /></>}
+        {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}
+        {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
+      </div>
+      {pl && (
+        <div className="space-y-3 border-t border-border pt-4">
+          <CardTitle hint="Prix commandés et quantités reçues, ligne à ligne" action={pl.match ? statusBadge(pl.match) : undefined}>Facture Pennylane</CardTitle>
+          {pl.state === "non_connecte" && <p className="text-sm text-muted">Pennylane n&apos;est pas connecté pour cet établissement : dès qu&apos;il l&apos;est, la facture du fournisseur est retrouvée et comparée d&apos;elle-même. <a href="/banque/pennylane" className="text-accent hover:underline">Connecter Pennylane</a></p>}
+          {pl.state === "aucune_facture" && <p className="text-sm text-muted">Aucune facture de ce fournisseur trouvée dans Pennylane autour de la date de livraison (dernière synchronisation).</p>}
+          {pl.invoice && <p className="text-xs text-muted">Facture {pl.invoice.number ?? "sans numéro"} du {day(pl.invoice.date)}{pl.invoice.thirdParty ? ` · ${pl.invoice.thirdParty}` : ""} · retrouvée par {pl.how}</p>}
+          {pl.state === "lignes_absentes" && <p className="text-sm text-muted">Les lignes de cette facture n&apos;ont pas encore été lues dans Pennylane : elles le seront à la prochaine synchronisation.</p>}
+          {pl.match && <><p className="text-sm">{gapSummary(pl.match)}</p><MatchTable m={pl.match} expectedLabel="Reçu" docLabel="Facturé" /></>}
+        </div>
+      )}
+      {anyGap && canManage && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          {ackAt ? <p className="text-xs text-muted">Écarts marqués traités le {ackAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.</p> : (
+            <form action={acknowledgeSupplierGapsAction}><input type="hidden" name="id" value={orderId} /><Button type="submit" variant="secondary" size="sm">Écarts vus et traités</Button></form>
+          )}
+          <p className="text-[11px] text-muted">Une demande d&apos;avoir reprend les manquants et les erreurs de quantité.</p>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -42,7 +42,7 @@ export async function isPlatformAdmin(userId: string | null | undefined, dbx: DB
 /**
  * Super-administrateur de la plateforme ET organisation de test (`is_test`, hors démonstration) : seul cas où le
  * super-administrateur reçoit, dans l'organisation où il est connecté, les droits de suppression d'un propriétaire
- * (établissements, sociétés, participations, idées ; ADR-113). Dans une organisation cliente (production) ou de
+ * (établissements, sociétés, participations, idées ; ADR-120). Dans une organisation cliente (production) ou de
  * démonstration, il n'a que les droits de son rôle : un client qui l'invite pour l'assistance ne lui donne pas ces droits.
  * Relu en base à chaque appel.
  */
