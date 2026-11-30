@@ -1,5 +1,30 @@
 # Journal des modifications
 
+## [0.94.0] — 30/11/2026 — Affichages à imprimer
+### Ajouté
+- **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).
+- **Champs personnalisables**, préremplis seulement depuis les données saisies (nom de l'établissement, IDCC, service de santé au travail, licence du profil réglementaire) ; un champ vide s'imprime « À compléter ». Aucun texte de loi ni modèle officiel reproduit : l'affiche le signale et laisse le texte validé à coller.
+- **PDF A4 ou A3**, une affiche ou toutes (« Télécharger tous mes affichages », ou par public), avec date de mise à jour, emplacement, photo de l'installation (JPEG, PNG, WebP vérifiés, 5 Mo) et validation par le responsable (photo et champs exigés ; toute modification la retire).
+### Sécurité
+- `compliance.view` pour lire et imprimer, `compliance.manage` pour écrire ; écritures auditées ; contrainte en base sur la photo et la validation.
+### Technique
+- Migration 0075 (`posting_records`). ADR-104, K-162 et K-163.
+### Tests
+- `compliance-postings.test.ts`, `postings-rules.test.ts`, scénario e2e affichages.
+
+## [0.93.0] — 30/11/2026 — Document unique (DUERP)
+### Ajouté
+- **DUERP** (`/conformite/duerp`, §15.4) par établissement : unités de travail, risques (famille de danger, situation, mesures existantes), cotation saisie gravité × probabilité de 1 à 4 (priorité faible / moyenne / élevée, méthode proposée par ALTAIR), actions de prévention (responsable, échéance, état).
+- **Modèle restaurant** : 6 unités et 24 dangers génériques proposés, sans cotation ni mesure présumée, marqués « proposé par le modèle ». Aucune périodicité légale, aucun seuil, aucune sanction.
+- **Versions publiées** : instantané figé et numéroté avec motif, PDF (mention « modèle à valider par un professionnel », signatures de l'employeur et du professionnel consulté), historique.
+- Le dossier S.O.S. de l'**inspection du travail** emporte la dernière version publiée.
+### Sécurité
+- `compliance.view` pour lire, `compliance.manage` pour écrire ; chaque écriture auditée ; versions en ajout seul en base (trigger), effacées seulement avec leur établissement.
+### Technique
+- Migration 0074 (`duerp_units`, `duerp_risks`, `duerp_versions`). ADR-103, K-160 et K-161.
+### Tests
+- `compliance-duerp.test.ts`, `duerp-rules.test.ts`, scénario e2e DUERP.
+
 ## [0.92.0] — 30/11/2026 — Score de préparation et mode S.O.S. contrôle
 ### Ajouté
 - **Score de préparation administrative sur 100** (§15.1) par établissement, en Figure : (2 × vert + orange) × 100 ÷ (2 × obligations retenues), sur les seules obligations validées par un professionnel et activées, hors « non applicable ». Sans obligation retenue : « Non vérifiable » (valeur manquante, jamais 0 ni 100). Jamais présenté comme une certification.

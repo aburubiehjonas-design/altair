@@ -3,7 +3,9 @@
 Ce fichier sert de **point de reprise** pour toute nouvelle conversation de développement. Il compare le cahier des charges du porteur (`ALTAIR_MASTER_PLAN.md`, parties 1 et 2 et annexe condensée) à ce que contient réellement le dépôt. Chaque ligne s'appuie sur le code, les tests et la documentation (`ROADMAP.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `INTEGRATION_REGISTRY.md`, `src/lib/modules/registry.ts`, `src/lib/integrations/registry.ts`).
 
 - **Date de l'état des lieux** : 29/11/2026.
-- **Version en production** : **0.92.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Version en production** : **0.94.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.94** : générateur d'affichages salariés et clients (`/conformite/affichages` : 22 modèles à valider, champs préremplis depuis ALTAIR, PDF A4/A3 unitaire ou complet, photo de l'installation, validation par le responsable ; migration 0075, ADR-104).
+- **Livré en v0.93** : DUERP versionné (`/conformite/duerp` : unités de travail, risques cotés gravité × probabilité, actions de prévention, modèle restaurant sans cotation, versions publiées figées en PDF, dernière version dans le dossier S.O.S. de l'inspection du travail ; migration 0074, ADR-103).
 - **Livré en v0.78** : inscription publique avec confirmation de l'e-mail, protections contre les abus et liste « Bien démarrer », société TEST et console `/plateforme`, isolation entre restaurants revue (`tenant-isolation.test.ts`), suppression d'un établissement, effacement des données Pennylane à la déconnexion (migrations 0056 à 0059).
 - **Livré en v0.80** : fiche de l'établissement (SIRET vérifié, APE, IDCC), charges fixes récurrentes, « Bien démarrer » complet, filtre de Connect, page `/modules` aux 7 statuts, retrait de l'accès et du code PIN à la sortie d'un salarié, refus du seed de démonstration en production, e2e en CI. v0.79 (Studio de visuels) a été livrée en parallèle.
 - **Livré en v0.81** : coût des marchandises par variation de stock (K-019), double comptage charges/factures écarté du résultat avec « Garder »/« Exclure » (K-020), marge brute, TVA collectée par taux, tickets, ticket moyen, modes de règlement, N-2.
@@ -42,18 +44,18 @@ Le registre compte 434 fonctionnalités. Répartition par priorité et par statu
 |---|---|---|---|---|---|---|---|---|
 | P0 Fondations | 18 | 1 | 1 | 13 | 1 | 0 | 0 | 34 |
 | P1 Rentabilité et données réelles | 39 | 0 | 10 | 41 | 14 | 0 | 23 | 127 |
-| P2 Administration et conformité | 32 | 0 | 3 | 48 | 5 | 13 | 40 | 141 |
+| P2 Administration et conformité | 32 | 0 | 3 | 48 | 5 | 16 | 37 | 141 |
 | P3 Automatisations | 11 | 0 | 10 | 19 | 6 | 2 | 24 | 72 |
 | P4 Marketing | 3 | 0 | 2 | 5 | 7 | 0 | 11 | 28 |
 | P5 Intelligence avancée | 1 | 0 | 1 | 10 | 4 | 2 | 14 | 32 |
-| **Total** | **104** | **1** | **27** | **136** | **37** | **17** | **112** | **434** |
+| **Total** | **104** | **1** | **27** | **136** | **37** | **20** | **109** | **434** |
 
 Manques principaux :
 
 1. **Aucune source de ventes réelle.** Sans Cashpad, les ventes ne sont importées qu'en CSV. Depuis v0.83, le format pivot ALTAIR v2 accepte heure, service, produit, serveur, remises, offerts et paiements, mais aucun export réel de caisse n'a encore été converti (K-113). Depuis v0.84, ventes v2 × fiches donnent un stock théorique séparé, l'écart théorique / réel et le menu engineering (FIN-STOCK-004 à 007, FIN-MENU-001), mais leur fiabilité dépend d'imports v2 réguliers et des correspondances (par libellé, ou par code article depuis v0.91, K-117) ; les fiches sont versionnées depuis v0.91 (K-115). Il n'existe toujours pas de tableau de bord en temps réel ni de challenges serveurs.
 2. **Le résultat estimé n'est pas assez fidèle.** Les achats sont comptés comme consommés à la date de la facture (`src/lib/services/reporting.ts` l.11, K-019). La masse salariale chargée n'est pas calculée, car le labor cost vient d'une saisie manuelle. Une charge saisie et la facture équivalente peuvent être comptées deux fois. Il manque aussi la marge brute, l'EBE, la TVA collectée et le seuil de rentabilité.
 3. **Pennylane n'a jamais été appelé avec un vrai jeton** (K-074). Les chemins d'API sont déduits de la documentation et il n'y a pas de lecture planifiée.
-4. **Le centre de conformité n'est qu'un socle (§15, v0.86)** : référentiel de 32 obligations sourcé mais aucune validée ni activée (K-126), profil réglementaire et suivi RH (titre de travail, visite médicale, DPAE) sur les dates saisies. Score de préparation et mode S.O.S. livrés en v0.92 (score « non vérifiable » tant que rien n'est validé). Manquent encore : DUERP, affichages obligatoires, validation des modèles RGPD (registre des demandes et modèles livrés en v0.87, K-131), déclaration de la DPAE (seul son enregistrement existe). Le coffre `/documents` et le dossier HACCP restent les seuls dossiers assemblés.
+4. **Le centre de conformité n'est qu'un socle (§15, v0.86)** : référentiel de 32 obligations sourcé mais aucune validée ni activée (K-126), profil réglementaire et suivi RH (titre de travail, visite médicale, DPAE) sur les dates saisies. Score de préparation et mode S.O.S. livrés en v0.92 (score « non vérifiable » tant que rien n'est validé). DUERP livré en v0.93 (modèle à valider). Affichages livrés en v0.94 (modèles à valider). Manquent encore : DUERP, affichages obligatoires, validation des modèles RGPD (registre des demandes et modèles livrés en v0.87, K-131), déclaration de la DPAE (seul son enregistrement existe). Le coffre `/documents` et le dossier HACCP restent les seuls dossiers assemblés.
 5. ~~**Les automatisations se contentent de prévenir**~~ (traité en v0.88, ADR-098) : elles préparent des brouillons de commande, d'avoir et d'intervention qu'une personne valide, avec déclencheurs financiers et de pointage et rapports quotidiens ; il reste l'envoi au prestataire (K-143), les conditions composées et le rapport journalier de fermeture (lot 14).
 6. **Le marketing est presque vide** : réseaux sociaux, studio et calendrier éditorial ne sont pas commencés, les avis sont saisis à la main (K-085) et WhatsApp n'a pas de code.
 7. **Il n'y a ni inscription publique ni parcours guidé** (K-014). La v0.78 est en cours dans l'arbre de travail.
@@ -324,7 +326,7 @@ Manques principaux :
 | 15.3 URSSAF | Ne jamais fabriquer de déclaration, garder la trace des corrections | Opérationnelle en production | Correction avec motif (`clock.test.ts` l.102), audit, HACCP annulé et jamais modifié | — | Même règle pour la DPAE et la DSN | S |
 | 15.4 Inspection | Convention collective applicable | En développement | HCR IDCC 1979 en dur ; pas l'IDCC 1501 | Validation | Convention par établissement | M |
 | 15.4 Inspection | Vérification des plannings (nuit, mineurs, 12 semaines, pauses) | En développement | `checkEmployeeWeek` partiel ; nuit et mineurs absents | Juriste social | Règles mineurs et nuit | M |
-| 15.4 Inspection | DUERP et prévention | Non développée | Aucune occurrence | — | DUERP versionné | L |
+| 15.4 Inspection | DUERP et prévention | En attente de validation réglementaire | v0.93 : `/conformite/duerp`, `duerp_units`, `duerp_risks`, `duerp_versions` (ajout seul), modèle restaurant sans cotation, PDF par version, dans le dossier S.O.S. ; `compliance-duerp.test.ts`, `duerp-rules.test.ts`, e2e (K-160, K-161) | Relecture par un préventeur | Liens accidents, formations, EPI | M |
 | 15.4 Inspection | Médecine du travail (attestations, sans dossier médical) | En attente de validation réglementaire | v0.86 : `medical_visit_next_due` (date saisie, jamais calculée, `team.sensitive`), alerte sur la date saisie, `/conformite/rh` ; aucune périodicité légale affichée ; catégorie « sante » à risque | Validation de SOC-VISITE-INFO-PREVENTION | Limiter « sante », périodicité validée | S |
 | 15.4 Inspection | Règlement intérieur, CSE, harcèlement, égalité | Non développée | Stockage générique seulement | Juriste (seuils) | Référentiel avec seuils d'effectif | M |
 | 15.4 Inspection | Registres de sécurité, accidents, formations, EPI | Non développée | Aucune table | — | Registre des accidents et des formations | M |
@@ -358,8 +360,8 @@ Manques principaux :
 | 15.9 ERP | Fiche équipement | Opérationnelle en production | Table `equipment`, `tasks-maintenance.test.ts` l.80-82 | — | Types d'équipements de sécurité | S |
 | 15.9 ERP | Formations incendie, exercices d'évacuation | Non développée | Aucune table | — | Enregistrer avec échéance | S |
 | 15.9 ERP | Attestations d'accessibilité, mises en conformité | En développement | Dépôt générique ; interventions | — | Types au référentiel ERP | S |
-| 15.10 Affichages | Catalogue des affichages pour les salariés | Non développée | Aucune occurrence | Validation juridique | Catalogue versionné et prérempli | L |
-| 15.10 Affichages | Catalogue des affichages pour les clients | Non développée | Aucune affiche générée | Validation réglementaire | Affiches depuis les données | L |
+| 15.10 Affichages | Catalogue des affichages pour les salariés | En attente de validation réglementaire | v0.94 : 12 modèles (`postings.ts`), champs préremplis, PDF A4/A3, photo, validation ; `compliance-postings.test.ts` (K-162) | Validation juridique | Textes sourcés | M |
+| 15.10 Affichages | Catalogue des affichages pour les clients | En attente de validation réglementaire | v0.94 : 10 modèles, licence préremplie depuis le profil ; prix et allergènes saisis à la main (K-163) | Validation réglementaire | Liaison carte et allergènes | M |
 | 15.10 Affichages | Générateur d'affiches (A4 et A3, verrouillage, photo, validation, téléchargement groupé) | Non développée | `pdf.ts` en A4 seulement | Catalogues | A3, table des affiches installées, ZIP | M |
 | 15.11 Environnement | Déchets, biodéchets, huiles usagées, bac à graisse, rejets, acoustique | En développement | Documents génériques ; `/haccp/huiles` concerne la qualité de l'huile | — | Catégorie « Environnement » et bordereaux | M |
 | 15.11 Environnement | Emballages, vaisselle réemployable, gaspillage (AGEC) | Non développée | Rien | Validation AGEC, profil | Indicateurs depuis achats et pertes | L |
