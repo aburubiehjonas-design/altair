@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.95.0",
+    version: "0.96.0",
     date: "2026-11-30",
     title: "Centre des connexions",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
       { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
       { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
+    ],
+  },
+  {
+    version: "0.95.0",
+    date: "2026-11-30",
+    title: "Lien temporaire pour le contrôleur",
+    highlights: [
+      { text: "Depuis le mode S.O.S. contrôle, créez un lien en lecture seule à donner au contrôleur : il voit les pièces de son organisme et télécharge le dossier, sans compte ALTAIR.", href: "/conformite/sos" },
+      { text: "Le lien dure 1 heure, 4 heures, 24 heures ou 3 jours, et vous pouvez le révoquer à tout moment. Chaque consultation est comptée et inscrite au journal." },
+      { text: "Le contrôleur ne voit pas votre suivi interne (pièces manquantes, référentiel à valider) et le registre du personnel lui est transmis sans données sensibles." },
     ],
   },
   {

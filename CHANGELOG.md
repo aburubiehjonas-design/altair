@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.95.0] — 30/11/2026 — Centre des connexions
+## [0.96.0] — 30/11/2026 — Centre des connexions
 ### Ajouté
 - **Fiche par connecteur** (`/connect/[service]`, §2) : statut et santé de chaque connexion (une par établissement pour Pennylane), dernière synchronisation réussie, prochaine synchronisation, erreurs détectées, échecs consécutifs, autorisations, données récupérées (nombre de pièces conservées), données manquantes (listes non lues et droit requis), paramètres de correspondance des champs, historique des 50 dernières synchronisations.
 - **Santé** calculée sans rien supposer : non connecté, déconnecté, jamais synchronisé, en bonne santé, données anciennes (plus de 2 intervalles, ou 7 jours sans automatique), en erreur avec nouvel essai prévu, reprise suspendue.
@@ -9,9 +9,22 @@
 - **Catalogue complété** selon le cahier des charges : Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, logiciel de paie, facturation électronique, expert-comptable, Tripadvisor, RedNote, Outlook, Just Eat, Zenchef et site internet (39 services). Tous marqués « API non confirmée » au 30/11/2026, avec leur mode de secours quand il existe ; aucune connexion simulée.
 - Vue d'ensemble de `/connect` : services connectés, en bonne santé et à surveiller ; bouton « Gérer la connexion » ou « Voir la fiche » sur chaque carte.
 ### Technique
-- Migration 0076 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-105, K-164 à K-166.
+- Migration 0077 : table `integration_sync_runs` (compteurs et messages d'erreur seulement, jamais de donnée lue), colonnes `auto_sync`, `sync_interval_hours`, `next_sync_at`, `consecutive_failures` sur `integration_connections`. Service `connect.ts`, règles pures `integrations/health.ts`, `runPennylaneSync` utilisable sans personne connectée (planificateur). ADR-106, K-165 à K-167.
 ### Tests
 - `connect-health.test.ts` (santé, calendrier de reprise, catalogue du §2) et `connect-center.test.ts` (historique, santé, droits, cloisonnement entre établissements et clients, planificateur, suspension, déconnexion avec effacement). Parcours e2e « centre des connexions ».
+## [0.95.0] — 30/11/2026 — Lien temporaire pour le contrôleur
+### Ajouté
+- **Lien en lecture seule pour le contrôleur** (§15.6) depuis la fiche d'un organisme du mode S.O.S. : durée au choix (1 h, 4 h, 24 h, 3 jours ; choix ALTAIR, pas une règle légale), destinataire facultatif, révocation, nombre de consultations et dernière consultation.
+- **Page publique `/controle`** (sans compte, non indexée) : établissement, organisme, échéance du lien, pièces transmises, téléchargement du dossier ZIP (même contenu que le mode S.O.S.).
+### Sécurité
+- Jeton de 32 octets aléatoires, **seule son empreinte SHA-256 est conservée** ; il voyage dans le fragment de l'adresse (`#jeton=`) et le ZIP se demande en POST (jamais dans une URL ni un journal serveur). Réponse identique pour un lien faux, expiré ou révoqué ; limitation par adresse IP des jetons invalides.
+- Droits de l'auteur relus à chaque consultation : auteur retiré de l'organisation, de l'établissement ou privé des droits Conformité/Documents = lien inopérant. 10 liens actifs au plus par établissement.
+- Sommaire transmis **sans suivi interne** (manques, référentiel à valider) ; registre du personnel sans données sensibles. Création, révocation et chaque consultation auditées (`compliance.share_*`), téléchargements des documents confidentiels inscrits au journal.
+### Technique
+- Migration 0076 (`inspection_shares`). ADR-105, K-164 ; K-158 mis à jour.
+### Tests
+- `compliance-share.test.ts`, scénario e2e « lien contrôleur » (téléphone sans compte, ZIP, révocation).
+
 ## [0.94.0] — 30/11/2026 — Affichages à imprimer
 ### Ajouté
 - **Générateur d'affichages** (`/conformite/affichages`, §15.10) : 12 affiches salariés et 10 affiches clients reprises du cahier des charges, marquées « à valider par un professionnel » (ni officielles ni exhaustives, aucune déclarée obligatoire).
