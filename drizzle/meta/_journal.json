@@ -565,8 +565,15 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1796048257230,
-      "tag": "0080_controle_fournisseur",
+      "when": 1796047230725,
+      "tag": "0080_ventes_detaillees",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796048541967,
+      "tag": "0081_controle_fournisseur",
       "breakpoints": true
     }
   ]
