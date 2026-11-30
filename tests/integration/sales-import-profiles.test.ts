@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Import automatique des fichiers de caisse (v0.97)", () => {
+describe("Import automatique des fichiers de caisse (v0.98)", () => {
   let profileId: string;
   it("format inconnu : demande l'association une seule fois, avec une suggestion", async () => {
     const r = await autoImportSales(A.ctx, { establishmentId: est, fileName: "j1.csv", content: day1, today: TODAY });

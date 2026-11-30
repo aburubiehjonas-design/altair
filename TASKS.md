@@ -16,11 +16,11 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
-## Terminé (30/11/2026, v0.97 « Ventes détaillées »)
+## Terminé (30/11/2026, v0.98 « Ventes détaillées »)
 - [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
 - [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
 - [x] Import automatique des exports de caisse par profil de colonnes mémorisé
-- [ ] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (K-169, §12 Challenges)
+- [ ] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (K-173, §12 Challenges)
 - [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
 
 ## Terminé (28/11/2026)
@@ -322,6 +322,13 @@
 - [x] v0.94 : générateur d'affichages (modèles à valider)
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
+
+## Prévisions et simulateur (30/11/2026, livré en v0.97)
+- [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
+- [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
+- [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
+- [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
+- [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
