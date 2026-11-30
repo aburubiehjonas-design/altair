@@ -110,7 +110,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Tickets : même formule (couples distincts). Toutes les lignes de la période au format v2 : numéros de ticket réels, fiabilité élevée, sans avertissement (K-103 résolu pour le v2). Mélange v1/v2 : fiabilité moyenne, l'avertissement donne le nombre de lignes v1. Ticket moyen : même règle de fiabilité.
 - Modes de paiement : pour un ticket qui a des lignes de paiement, ce sont elles qui alimentent les cases (ses articles comptent comme renseignés) ; les autres tickets restent sur le mode de leur ligne. La somme est inchangée (paiements = TTC du ticket, FIN-SALES-002). L'avertissement « plusieurs moyens non représentable » n'est émis que s'il reste des lignes v1 (K-104 résolu pour le v2).
 
-### FIN-SALES-006 — tickets (v0.97, `src/lib/finance/sales-detail.ts`)
+### FIN-SALES-006 — tickets (v0.98, `src/lib/finance/sales-detail.ts`)
 - Un ticket = lignes de même (établissement, date de service, numéro). Totaux HT, TVA, TTC = sommes exactes des lignes ; couverts = somme des couverts déclarés (portés par la première ligne en v2), « Donnée manquante » si aucune ligne n'en porte ; articles = Σ quantités, manquant si une ligne n'a pas de quantité.
 - Paiements : lignes de paiement v2 du ticket. Écart = Σ paiements − TTC, signalé (jamais corrigé). Signaux : ligne négative (montant ou quantité), ticket à 0, remise, offert, écart de paiement, plusieurs serveurs. Ce sont des faits du fichier, à contrôler dans la caisse officielle.
 
@@ -310,6 +310,29 @@ Une journée (jour civil de Paris), un établissement. Chaque valeur reste la Fi
 - Jour consulté = aujourd'hui : chaque chiffre présent devient au mieux « provisoire » avec l'avertissement « Journée en cours : chiffres provisoires » (un statut plus faible, par exemple « estimé », est gardé) ; une date future est refusée.
 - Le rapport ne calcule pas de résultat opérationnel du jour : des charges mensuelles proratisées à la journée seraient trompeuses. Seuls les ventes, la masse salariale chargée estimée et le labor cost du jour sont montrés (droit « finance.view »).
 - Montants en euros (ventes, valeur des pertes, écart inexpliqué, masse salariale) seulement avec « finance.view » ; sans ce droit, l'écart inexpliqué est donné en nombre de produits.
+
+## 20. Prévisions et simulateur (v0.97, `src/lib/finance/forecast.ts`, `src/lib/services/forecast.ts`)
+Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée prévisionnelle » (ou « Donnée manquante »), fiabilité au plus moyenne, jamais un résultat réalisé ni comptable (Pennylane fait foi). Calculs en Decimal, arrondi au centime à la fin.
+
+### FIN-FORECAST-001 — CA HT prévu d'un jour
+- Jours de référence : J − 364 (même jour de semaine, 52 semaines avant) et ± 1, 2, 3 semaines, soit 7 jours au plus. Seuls les jours avec des ventes importées comptent (un jour sans vente est inconnu, pas zéro).
+- Prévision = moyenne du CA HT des jours de référence. Fourchette = moyenne ± écart type de population ; borne basse jamais négative. Moins de 5 jours de référence : fiabilité faible et avertissement.
+- Plancher des réservations : couverts réservés (en attente, confirmées, arrivées, terminées ; annulées et non-venues exclues) × CA HT moyen par couvert des jours de référence dont tous les couverts sont connus. S'il dépasse la moyenne, il devient la prévision (« suit les réservations ») ; la borne basse ne descend jamais sous ce plancher. Les non-venues futures ne sont pas déduites (K-167).
+- Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
+- Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
+
+### FIN-FORECAST-002 — seuil de rentabilité et point mort
+- Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
+- Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.
+- Point mort = premier jour k de la période où k × CA HT ÷ jours ≥ seuil (rythme moyen, K-168). Seuil non atteint : pas de date.
+
+### FIN-FORECAST-003 — simulateur « et si »
+- Base = résultat estimé de la période de référence. Leviers (vides = inchangés) : prix (%), couverts (%), food cost visé (% du CA HT), masse salariale (%), autres charges (€ HT signés).
+- CA simulé = CA × (1 + prix) × (1 + couverts) ; achats = CA simulé × food cost visé, sinon achats × (1 + couverts) (une hausse de prix ne change pas le coût matière) ; commissions bancaires au prorata du CA ; masse salariale × (1 + variation) ; autres charges + variation. Seuil recalculé avec la masse salariale dans les fixes.
+- Bornes des leviers : prix −90 à +300 %, couverts −100 à +300 %, food cost 0 à 100 %, masse salariale −100 à +300 %. Valeur invalide refusée avec message ; rien n'est enregistré.
+
+### FIN-FORECAST-004 — présentation
+- Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo, les vacances et les événements ne sont pas pris en compte (K-169).
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

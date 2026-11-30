@@ -275,7 +275,7 @@ export const salesServicePeriods = pgTable("sales_service_periods", {
 ]);
 
 /**
- * Profils d'import des fichiers de caisse (v0.97) : association colonnes du fichier → format ALTAIR v2, reconnue par la
+ * Profils d'import des fichiers de caisse (v0.98) : association colonnes du fichier → format ALTAIR v2, reconnue par la
  * signature des en-têtes. Le même export se réimporte ensuite sans aucune saisie. Niveau organisation.
  */
 export const salesImportProfiles = pgTable("sales_import_profiles", {
