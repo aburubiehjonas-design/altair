@@ -3187,3 +3187,22 @@ export const deliveryNoteScans = pgTable("delivery_note_scans", {
   check("delivery_note_scans_status_ck", sql`${t.status} IN ('lu', 'echec')`),
   check("delivery_note_scans_size_ck", sql`${t.size} > 0 AND ${t.size} <= 10485760`),
 ]);
+
+/**
+ * Historique des correspondances Ventes ↔ fiches : association telle qu'elle était jusqu'au `valid_until` inclus, avant un
+ * changement appliqué « à partir de » la date suivante. Les ventes antérieures gardent l'ancienne association.
+ */
+export const salesProductRecipeHistory = pgTable("sales_product_recipe_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  matchKey: text("match_key").notNull(),
+  matchLabel: text("match_label").notNull(),
+  /** NULL = produit « hors stock » à l'époque. */
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
+  portionsPerSale: numeric("portions_per_sale", { precision: 10, scale: 4 }),
+  validUntil: date("valid_until", { mode: "string" }).notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("sales_product_recipe_history_uq").on(t.organizationId, t.matchKey, t.validUntil),
+]);
