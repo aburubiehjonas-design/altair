@@ -12,6 +12,7 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { Money, type Figure } from "@/lib/finance";
 import { PENNYLANE_KINDS, PennylaneError, mapRecord, parseMe, pennylaneGet, pennylaneList, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { addDays } from "@/lib/reservations/rules";
+import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -44,7 +45,7 @@ export async function savePennylaneToken(ctx: AccessContext, establishmentId: st
   if (!/^[\w.~+/=-]{20,500}$/.test(token)) throw new PennylaneError("Jeton Pennylane invalide : copiez-le en entier, sans espace.");
   if (!encryptionAvailable()) throw new PennylaneError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
   const existing = await connection(ctx, establishmentId, dbx);
-  const values = { status: "pending_verification" as const, secretEnc: seal(token), lastError: null, publicConfig: { companyId: null, companyName: null, tokenHint: token.slice(-4) } satisfies PennylaneConfig };
+  const values = { status: "pending_verification" as const, secretEnc: seal(token), lastError: null, consecutiveFailures: 0, publicConfig: { companyId: null, companyName: null, tokenHint: token.slice(-4) } satisfies PennylaneConfig };
   await dbx.transaction(async (tx) => {
     if (existing) await tx.update(schema.integrationConnections).set(values).where(eq(schema.integrationConnections.id, existing.id));
     else await tx.insert(schema.integrationConnections).values({ organizationId: ctx.organizationId, establishmentId, provider: PENNYLANE_PROVIDER, ...values });
@@ -76,6 +77,8 @@ export async function testPennylane(ctx: AccessContext, establishmentId: string,
   }
 }
 
+type Connection = typeof schema.integrationConnections.$inferSelect;
+
 /**
  * Lit les trois listes et met à jour la copie locale (insertion ou mise à jour par identifiant Pennylane).
  * Un droit manquant sur une liste n'empêche pas de lire les autres : il est signalé pour cette liste seulement.
@@ -84,6 +87,17 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
   assertPermission(ctx, "bank.manage");
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  return runPennylaneSync(c, { userId: ctx.userId, trigger: "manual" }, dbx, fetcher);
+}
+
+/**
+ * Lecture d'une connexion déjà chargée (manuelle ou planificateur interne). Écrit une ligne d'historique
+ * (integration_sync_runs), met à jour la santé (échecs consécutifs) et la prochaine lecture automatique.
+ * Le planificateur l'appelle sans personne connectée : la connexion vient d'une requête filtrée par organisation.
+ */
+export async function runPennylaneSync(c: Connection, by: { userId: string | null; trigger: "manual" | "auto" }, dbx: DB = defaultDb, fetcher?: Fetcher, now: Date = new Date()) {
+  if (!c.secretEnc || !c.establishmentId || c.provider !== PENNYLANE_PROVIDER) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  const establishmentId = c.establishmentId;
   const token = open(c.secretEnc);
   const result: Partial<Record<PennylaneKind, KindSync>> = {};
   let fatal: string | null = null;
@@ -91,13 +105,13 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
     try {
       const { items, truncated } = await pennylaneList(token, k.path, fetcher);
       const rows = items.map((o) => mapRecord(k.kind, o)).filter((r) => r !== null);
-      const now = new Date();
+      const at = new Date();
       for (let i = 0; i < rows.length; i += 200) {
-        const chunk = rows.slice(i, i + 200).map((r) => ({ ...r, organizationId: ctx.organizationId, establishmentId, syncedAt: now }));
+        const chunk = rows.slice(i, i + 200).map((r) => ({ ...r, organizationId: c.organizationId, establishmentId, syncedAt: at }));
         await dbx.insert(schema.pennylaneRecords).values(chunk).onConflictDoUpdate({
           target: [schema.pennylaneRecords.establishmentId, schema.pennylaneRecords.kind, schema.pennylaneRecords.externalId],
           set: { number: sql`excluded.number`, label: sql`excluded.label`, thirdParty: sql`excluded.third_party`, date: sql`excluded.date`, dueDate: sql`excluded.due_date`,
-            amount: sql`excluded.amount`, remaining: sql`excluded.remaining`, paymentStatus: sql`excluded.payment_status`, currency: sql`excluded.currency`, raw: sql`excluded.raw`, syncedAt: now },
+            amount: sql`excluded.amount`, remaining: sql`excluded.remaining`, paymentStatus: sql`excluded.payment_status`, currency: sql`excluded.currency`, raw: sql`excluded.raw`, syncedAt: at },
         });
       }
       result[k.kind] = { count: rows.length, error: null, truncated };
@@ -108,12 +122,25 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
       if (e instanceof PennylaneError && e.status === 401) { fatal = msg; break; }
     }
   }
-  const okAny = Object.values(result).some((r) => r && !r.error);
-  await dbx.update(schema.integrationConnections).set({
-    publicConfig: { ...(c.publicConfig as PennylaneConfig), lastSync: result },
-    ...(okAny ? { lastSyncAt: new Date(), status: "connected" as const, lastError: null } : { status: "error" as const, lastError: fatal ?? "Aucune liste n'a pu être lue." }),
-  }).where(eq(schema.integrationConnections.id, c.id));
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.sync", entityType: "integration", after: { establishmentId, result } });
+  const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
+  const outcome = syncOutcome(parts);
+  const okAny = outcome !== "error";
+  const failures = okAny ? 0 : c.consecutiveFailures + 1;
+  const finished = new Date();
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.integrationConnections).set({
+      publicConfig: { ...(c.publicConfig as PennylaneConfig), lastSync: result },
+      consecutiveFailures: failures,
+      nextSyncAt: nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures),
+      ...(okAny ? { lastSyncAt: finished, status: "connected" as const, lastError: null } : { status: "error" as const, lastError: fatal ?? "Aucune liste n'a pu être lue." }),
+    }).where(and(eq(schema.integrationConnections.id, c.id), eq(schema.integrationConnections.organizationId, c.organizationId)));
+    await tx.insert(schema.integrationSyncRuns).values({
+      organizationId: c.organizationId, establishmentId, provider: PENNYLANE_PROVIDER, trigger: by.trigger, outcome, startedAt: now, finishedAt: finished, userId: by.userId,
+      counts: Object.fromEntries(PENNYLANE_KINDS.map((k, i) => [k.kind, parts[i]!.count])),
+      errors: Object.fromEntries(PENNYLANE_KINDS.flatMap((k, i) => (parts[i]!.error ? [[k.kind, parts[i]!.error]] : []))),
+    });
+    await writeAudit(tx, { organizationId: c.organizationId, userId: by.userId, action: "pennylane.sync", entityType: "integration", entityId: c.id, after: { establishmentId, trigger: by.trigger, outcome, result } });
+  });
   return result;
 }
 
@@ -125,11 +152,12 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
  * La table pennylane_records est la seule à contenir des données issues de Pennylane (aucune table de rapprochement :
  * la comparaison avec les factures d'ALTAIR est recalculée à chaque affichage).
  */
-export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<{ recordsDeleted: number }> {
+export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<{ recordsDeleted: number; historyDeleted: number }> {
   assertPermission(ctx, "connect.manage");
   const c = await connection(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
-    if (c) await tx.update(schema.integrationConnections).set({ status: "disabled", secretEnc: null, lastError: null, lastSyncAt: null, publicConfig: { companyId: null, companyName: null, tokenHint: null } satisfies PennylaneConfig })
+    if (c) await tx.update(schema.integrationConnections).set({ status: "disabled", secretEnc: null, lastError: null, lastSyncAt: null, autoSync: false, nextSyncAt: null, consecutiveFailures: 0,
+      publicConfig: { companyId: null, companyName: null, tokenHint: null } satisfies PennylaneConfig })
       .where(and(eq(schema.integrationConnections.id, c.id), eq(schema.integrationConnections.organizationId, ctx.organizationId)));
     const mine = await tx.delete(schema.pennylaneRecords)
       .where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, establishmentId)))
@@ -141,9 +169,12 @@ export async function disconnectPennylane(ctx: AccessContext, establishmentId: s
       SELECT 1 FROM ${schema.integrationConnections} ic WHERE ic.organization_id = ${ctx.organizationId} AND ic.provider = ${PENNYLANE_PROVIDER}
         AND ic.establishment_id = ${schema.pennylaneRecords.establishmentId} AND ic.secret_enc IS NOT NULL)`)).returning({ id: schema.pennylaneRecords.id });
     const recordsDeleted = mine.length + orphans.length;
+    // Historique des lectures (compteurs et messages d'erreur) de cet établissement : effacé aussi.
+    const runs = await tx.delete(schema.integrationSyncRuns).where(and(eq(schema.integrationSyncRuns.organizationId, ctx.organizationId),
+      eq(schema.integrationSyncRuns.provider, PENNYLANE_PROVIDER), eq(schema.integrationSyncRuns.establishmentId, establishmentId))).returning({ id: schema.integrationSyncRuns.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "pennylane.disconnect", entityType: "integration", entityId: c?.id ?? null,
-      after: { establishmentId, tokenErased: !!c?.secretEnc, recordsDeleted, fromThisEstablishment: mine.length, leftovers: orphans.length } });
-    return { recordsDeleted };
+      after: { establishmentId, tokenErased: !!c?.secretEnc, recordsDeleted, fromThisEstablishment: mine.length, leftovers: orphans.length, historyDeleted: runs.length } });
+    return { recordsDeleted, historyDeleted: runs.length };
   });
 }
 

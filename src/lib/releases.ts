@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.101.0",
+    date: "2026-11-30",
+    title: "Centre des connexions",
+    highlights: [
+      { text: "Chaque service a maintenant sa fiche dans ALTAIR Connect : état de santé, dernière et prochaine synchronisation, erreurs, données récupérées, données manquantes et historique des synchronisations.", href: "/connect" },
+      { text: "Pennylane peut se synchroniser tout seul (toutes les heures à une fois par semaine). En cas d'erreur, ALTAIR réessaie de lui-même avec un délai croissant, puis s'arrête après 6 échecs et vous le signale.", href: "/connect/pennylane" },
+      { text: "Déconnecter un service efface son accès, toutes les données lues et l'historique de ses synchronisations. Rien n'est supprimé chez l'éditeur." },
+      { text: "Le catalogue liste désormais 39 services (caisses Lightspeed, Zelty, L'Addition, Tiller, Square, SumUp, Innovorder, Zenchef, Outlook, Tripadvisor…). Aucun n'est annoncé comme connecté tant qu'un vrai test n'a pas réussi." },
+    ],
+  },
+  {
     version: "0.100.0",
     date: "2026-11-30",
     title: "E-mails de négociation préparés pour vous",
