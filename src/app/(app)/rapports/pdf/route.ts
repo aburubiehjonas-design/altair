@@ -3,6 +3,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { ReportError, managementReport, reportPdf } from "@/lib/services/reports";
 import { getOrganization } from "@/lib/services/structure";
 import { reportQuery, spOf } from "../query";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 
 export async function GET(req: Request) {
   const s = await currentSession();
@@ -13,7 +15,10 @@ export async function GET(req: Request) {
     const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today);
     const bytes = await reportPdf(r, (await getOrganization(s.ctx))?.name ?? "ALTAIR");
     const dl = new URL(req.url).searchParams.get("dl") === "1";
-    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${dl ? "attachment" : "inline"}; filename="altair-rapport-${q.period.from}-${q.period.to}.pdf"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    const fileName = `altair-rapport-${q.period.from}-${q.period.to}.pdf`;
+    // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier ; un échec d'inscription = erreur 500.
+    await logGeneratedDownload(s.ctx, { permission: "dashboard.view", source: "generated_report", fileName, disposition: dl ? "attachment" : "inline", bytes, ip: requestIp(req) });
+    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${dl ? "attachment" : "inline"}; filename="${fileName}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
   } catch (e) {
     if (e instanceof ReportError) return new Response(e.message, { status: 404 });
     throw e;

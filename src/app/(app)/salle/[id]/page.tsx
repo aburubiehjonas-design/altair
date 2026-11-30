@@ -7,7 +7,7 @@ import { FloorError, establishmentTables, getRoom, listRooms } from "@/lib/servi
 import { shapeLabel } from "@/lib/floor/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, PageHeader, tableClass } from "@/components/ui/primitives";
-import { archiveRoomAction, duplicateRoomAction } from "../actions";
+import { archiveRoomAction, deleteRoomAction, duplicateRoomAction } from "../actions";
 import { FloorCanvas } from "../floor-canvas";
 import { toCanvas } from "../to-canvas";
 import { FloorEditor } from "./floor-editor";
@@ -29,10 +29,11 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader eyebrow="ALTAIR Plan de salle" title={r.room.name}
         description={`${r.tables} table(s) · ${r.seats} couvert(s) · ${String(r.room.widthCm / 100).replace(".", ",")} × ${String(r.room.heightCm / 100).replace(".", ",")} m`}
-        actions={canManage && !r.room.archivedAt ? (
+        actions={canManage ? (
           <div className="flex flex-wrap gap-2">
-            <ActionForm action={duplicateRoomAction} hidden={{ id: r.room.id }} submit="Dupliquer la salle" pending="Copie…" className="space-y-1" buttonClass={small} />
-            <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "1" }} submit="Archiver" className="space-y-1" buttonClass={small} confirm="Archiver cette salle ? Ses tables seront retirées du plan." />
+            {!r.room.archivedAt && <ActionForm action={duplicateRoomAction} hidden={{ id: r.room.id }} submit="Dupliquer la salle" pending="Copie…" className="space-y-1" buttonClass={small} />}
+            {!r.room.archivedAt && <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "1" }} submit="Archiver" className="space-y-1" buttonClass={small} confirm="Archiver cette salle ? Ses tables seront retirées du plan." />}
+            <ActionForm action={deleteRoomAction} hidden={{ id: r.room.id }} submit="Supprimer le plan" pending="Suppression…" className="space-y-1" buttonClass="inline-flex h-9 items-center rounded-lg border border-danger/40 px-3 text-xs text-danger hover:border-danger" confirm={`Supprimer définitivement la salle « ${r.room.name} » et tout son plan (tables, murs, zones) ? Impossible si des réservations ont déjà utilisé ses tables.`} />
           </div>
         ) : undefined} />
       <nav aria-label="Salles" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
