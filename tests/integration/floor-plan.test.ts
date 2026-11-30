@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createRoom, duplicateRoom, establishmentTables, getRoom, listRooms, saveLayout, setRoomArchived } from "@/lib/services/floor-plan";
+import { createRoom, duplicateRoom, establishmentTables, getRoom, listRooms, saveLayout, setRoomArchived, deleteRoom } from "@/lib/services/floor-plan";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+import { createReservation } from "@/lib/services/reservations";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string;
@@ -108,4 +109,25 @@ describe("plan de salle", () => {
     const cafeOnly: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [est2] };
     await expect(getRoom(cafeOnly, room.id)).rejects.toThrow(PermissionDeniedError);
   });
+  it("supprimer un plan de salle : salle et éléments effacés, audit gardé ; refusé si une réservation a utilisé ses tables", async () => {
+    const room = await createRoom(A.ctx, { establishmentId: est2, name: "Terrasse à supprimer", widthCm: 800, heightCm: 600 });
+    await saveLayout(A.ctx, room.id, { version: room.version, name: room.name, widthCm: 800, heightCm: 600, items: [table("S1", 100, 100), { kind: "wall", x: 400, y: 5, w: 800, h: 10, rotation: 0 }] });
+    const viewer: AccessContext = { ...A.ctx, role: "viewer" };
+    await expect(deleteRoom(viewer, room.id)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteRoom(B.ctx, room.id)).rejects.toThrow(/introuvable/);
+    await expect(deleteRoom({ ...A.ctx, role: "manager", establishmentIds: [est] }, room.id)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteRoom(A.ctx, room.id)).resolves.toEqual({ items: 2 });
+    expect(await db.select().from(schema.floorRooms).where(eq(schema.floorRooms.id, room.id))).toHaveLength(0);
+    expect(await db.select().from(schema.floorItems).where(eq(schema.floorItems.roomId, room.id))).toHaveLength(0);
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, room.id), eq(schema.auditLog.action, "floor_room.delete")));
+    expect(audit).toBeTruthy();
+
+    const used = await createRoom(A.ctx, { establishmentId: est2, name: "Salle réservée", widthCm: 800, heightCm: 600 });
+    await saveLayout(A.ctx, used.id, { version: used.version, name: used.name, widthCm: 800, heightCm: 600, items: [table("R1", 100, 100)] });
+    const t = (await getRoom(A.ctx, used.id)).items.find((i) => i.label === "R1")!;
+    await createReservation(A.ctx, { establishmentId: est2, day: "2030-06-01", time: "20:00", covers: 2, name: "Martin", phone: "06 12 34 56 78", tableIds: [t.id] });
+    await expect(deleteRoom(A.ctx, used.id)).rejects.toThrow(/Archivez-la/);
+    expect(await db.select().from(schema.floorRooms).where(eq(schema.floorRooms.id, used.id))).toHaveLength(1);
+  });
 });
+

@@ -1,6 +1,6 @@
 {
-  "id": "e29a1737-bd3f-44ba-ab1d-3eb5449af4df",
-  "prevId": "216a2c60-999a-4107-96c0-75b3745263e2",
+  "id": "48793466-7d75-4ead-b72d-cf8e6be592dc",
+  "prevId": "cd49d518-a8e3-46da-b70c-83d8862dee33",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9181,7 +9181,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",

@@ -1,5 +1,5 @@
 {
-  "id": "216a2c60-999a-4107-96c0-75b3745263e2",
+  "id": "cd49d518-a8e3-46da-b70c-83d8862dee33",
   "prevId": "5294ecbd-86f8-489a-9fb2-247475e2e6cf",
   "version": "7",
   "dialect": "postgresql",
@@ -9181,7 +9181,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -19845,143 +19845,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sales_import_profiles": {
-      "name": "sales_import_profiles",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "header_signature": {
-          "name": "header_signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "headers": {
-          "name": "headers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mapping": {
-          "name": "mapping",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "use_count": {
-          "name": "use_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sales_import_profiles_sig_uq": {
-          "name": "sales_import_profiles_sig_uq",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "header_signature",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sales_import_profiles_organization_id_organizations_id_fk": {
-          "name": "sales_import_profiles_organization_id_organizations_id_fk",
-          "tableFrom": "sales_import_profiles",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sales_import_profiles_created_by_users_id_fk": {
-          "name": "sales_import_profiles_created_by_users_id_fk",
-          "tableFrom": "sales_import_profiles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sales_import_profiles_name_ck": {
-          "name": "sales_import_profiles_name_ck",
-          "value": "length(\"sales_import_profiles\".\"name\") BETWEEN 1 AND 80"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.sales_payments": {

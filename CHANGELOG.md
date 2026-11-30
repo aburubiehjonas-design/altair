@@ -1,13 +1,13 @@
 # Journal des modifications
 
-## [0.99.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
+## [0.100.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
 ### Ajouté — serveurs reliés aux salariés
 - **Serveurs et productivité** (`/ventes/serveurs`, FIN-SALES-010) : chaque nom de serveur de la caisse est relié à une fiche salarié de l'établissement, automatiquement si un seul salarié correspond (prénom + nom, « Prénom N. », ou prénom unique), sinon choisi une fois par la direction et mémorisé pour tous les imports suivants ; « pas un salarié » possible. Classement par CA HT par heure travaillée, avec CA HT, tickets, ticket moyen, heures et tickets par heure. Heures lues dans le module Équipe (validées, sinon pointées, sinon planning publié), sans saisie.
 - Lien depuis le tableau « Par serveur » de `/ventes/analyse`.
 ### Sécurité — serveurs
 - Lecture : droits `sales.view` et `team.view` ; association : `team.manage`, auditée (`sales.server_link`, `sales.server_unlink`). Les noms de caisse associés figurent dans l'export RGPD du salarié (`noms_de_caisse.csv`). Organisation et établissement contrôlés ; un salarié d'un autre établissement est refusé.
 ### Technique — serveurs
-- `src/lib/finance/server-productivity.ts`, `src/lib/services/server-productivity.ts`. Migration 0078 (`sales_server_links`). ADR-110, K-176 ; K-175 résolu.
+- `src/lib/finance/server-productivity.ts`, `src/lib/services/server-productivity.ts`. Migration 0078 (`sales_server_links`). ADR-112, K-179 ; K-178 résolu.
 ### Tests — serveurs
 - Unitaires et intégration `server-productivity`, étape e2e « serveurs reliés ».
 ### Ajouté
@@ -16,10 +16,24 @@
 - **Import automatique des fichiers de caisse** : un export d'un autre format est associé une seule fois aux colonnes ALTAIR (suggestion d'après les noms de colonnes, prix unitaire × quantité, date et heure dans une colonne, taux de TVA en pourcentage ou en fraction, taux unique au choix), l'association est mémorisée par signature des en-têtes, puis les fichiers suivants du même format s'importent sans saisie. Le fichier converti passe par tous les contrôles v2. Un fichier lisible en v1 qui porte des colonnes de détail (produit, quantité, serveur, heure…) passe aussi par cette conversion pour ne pas perdre le détail. Liste « Formats de caisse mémorisés » avec suppression tracée.
 - Tickets de caisse dans la **recherche globale** ; lien « Ventes détaillées » sur la page Résultat et la page Ventes.
 ### Technique
-- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0077 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-109, K-172 à K-175.
+- `src/lib/finance/sales-detail.ts`, `src/lib/services/sales-detail.ts`, `src/lib/imports/sales-mapping.ts` (+ `sales-mapping-targets.ts`), `src/lib/services/sales-import-profiles.ts`. Migration 0078 (`sales_import_profiles`). `FigureCard` accepte un libellé de comparaison. ADR-111, K-175 à K-178.
 ### Tests
 - `sales-detail.test.ts` et `sales-mapping.test.ts` (unitaires), `sales-detail.test.ts` et `sales-import-profiles.test.ts` (intégration : droits, isolation, recherche, annulation d'import, profils), 2 scénarios e2e.
 
+
+## [0.99.0] — 30/11/2026 — Qualité continue
+### Ajouté
+- **Suppression d'un plan de salle** (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés définitivement, audit conservé ; refusée si une réservation a utilisé ses tables (archiver le plan dans ce cas).
+- **Pastille des brouillons** (K-144) : l'entrée Automatisations du menu affiche le nombre de brouillons à valider (selon les droits et les établissements, 99+) et mène à `/automatisations/brouillons`.
+### Corrigé
+- **Transfert avant inventaire refusé** (K-123) : un transfert daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée est refusé, avec la première date possible.
+- **Prix des offres dans les bons de commande** (K-122, FIN-PURCH-006) : prix prérempli à l'offre active du fournisseur de la commande (par unité de stock), sinon dernier prix connu ; aussi pour « Commander à nouveau ».
+- **Rattrapage d'un rapport quotidien manqué** (K-142) : la dernière occurrence manquée des 7 derniers jours est envoyée une fois, à partir de 5 h, marquée « (envoi rattrapé) ».
+- **Journal des fichiers générés** (K-135, en partie) : rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients inscrits au journal des téléchargements avant leur remise (empreinte SHA-256) ; carte « Fichiers générés téléchargés » dans Administration.
+### Technique
+- Migration 0077 (`0077_qualite` : nouvelles sources de `file_downloads`). ADR-109, ADR-110 ; K-172, K-173, K-174.
+### Tests
+- Unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`, `floor-plan`.
 ## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
 ### Ajouté
 - **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.

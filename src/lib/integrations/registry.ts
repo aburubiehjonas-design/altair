@@ -56,7 +56,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     provider: "cashpad", family: "caisse", name: "Cashpad", category: "Caisse", priority: 1, phase: 2,
     officialApi: "Aucune API publique documentée trouvée. Intégrations tierces existantes (Pennylane, agrégateurs type Chift) : modalités et coûts non vérifiés.",
     verification: "unknown",
-    verificationNote: "Revérifié le 29/11/2026 (docs Chift et Zenchef) : pas de documentation d'API publique ; identifiants délivrés par le support Cashpad ou le revendeur ; d'après Chift, commandes clôturées et clôtures de journée seulement, par périodes de 3 jours. Aucune hypothèse retenue dans le code. 30/11/2026 (v0.99) : aucun changement d'état, aucun appel ; un export de caisse quelconque peut être importé avec une association de colonnes validée par l'utilisateur et mémorisée.",
+    verificationNote: "Revérifié le 29/11/2026 (docs Chift et Zenchef) : pas de documentation d'API publique ; identifiants délivrés par le support Cashpad ou le revendeur ; d'après Chift, commandes clôturées et clôtures de journée seulement, par périodes de 3 jours. Aucune hypothèse retenue dans le code. 30/11/2026 (v0.100) : aucun changement d'état, aucun appel ; un export de caisse quelconque peut être importé avec une association de colonnes validée par l'utilisateur et mémorisée.",
     source: "docs.chift.eu (connectors/pos/cashpad), help.zenchef.com « Cashpad », page d'intégration Cashpad sur pennylane.com", checkedOn: "2026-11-30",
     auth: "Inconnue",
     dataScope: "Souhaité : tickets, lignes, TVA, paiements, remises, annulations, couverts, clôtures.",

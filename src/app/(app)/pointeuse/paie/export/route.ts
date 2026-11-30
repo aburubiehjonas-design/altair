@@ -4,6 +4,8 @@ import { payrollMonth } from "@/lib/services/payroll";
 import { contractKindLabel } from "@/lib/team/hr";
 import { decimalHours } from "@/lib/team/payroll";
 import { csvCell as cell } from "@/lib/web/csv";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { requestIp } from "@/lib/web/request-ip";
 
 /** Export CSV des éléments variables de paie du mois (une ligne par salarié). */
 export async function GET(req: Request) {
@@ -23,5 +25,8 @@ export async function GET(req: Request) {
     String(r.meals), ...kinds.map((k) => String(r.absences[k.code] ?? 0).replace(".", ",")), String(r.noShows), String(r.days.validated), String(r.days.clock), String(r.days.planned), String(r.pendingClock),
   ].join(";"));
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");
-  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="altair-paie-${month}.csv"`, "Cache-Control": "no-store" } });
+  const fileName = `altair-paie-${month}.csv`;
+  // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier ; un échec d'inscription = erreur 500.
+  await logGeneratedDownload(s.ctx, { permission: "clock.manage", source: "data_export", fileName, disposition: "attachment", bytes: body, ip: requestIp(req) });
+  return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
 }

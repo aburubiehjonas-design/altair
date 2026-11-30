@@ -1,5 +1,5 @@
 /**
- * Import assisté d'un export de caisse quelconque (v0.99) : les colonnes du fichier sont associées une fois aux colonnes
+ * Import assisté d'un export de caisse quelconque (v0.100) : les colonnes du fichier sont associées une fois aux colonnes
  * du format ALTAIR v2, puis l'association est mémorisée (profil reconnu par la signature des en-têtes). Les imports
  * suivants du même logiciel de caisse se font sans aucune saisie. Le fichier converti passe ensuite par tous les
  * contrôles de l'import v2 (TVA, dates, cohérence par ticket, doublons) : rien n'est importé s'il reste une erreur.

@@ -133,6 +133,11 @@ describe("bon de commande", () => {
     expect(await listDrafts(as("director", [estB]))).toHaveLength(0);
     expect(await countPendingDrafts(A.ctx)).toBe(2);
     expect(await countPendingDrafts(as("staff"))).toBe(0);
+    // Pastille du menu (K-144) : limitée aux établissements de la personne.
+    expect(await countPendingDrafts(as("director", [estB]))).toBe(0);
+    expect(await countPendingDrafts(as("director", [estA]))).toBe(2);
+    expect(await countPendingDrafts(as("director", []))).toBe(0);
+    expect(await countPendingDrafts(B.ctx)).toBe(0);
     await expect(getDraft(B.ctx, supDraft)).rejects.toThrow(/introuvable/);
     await expect(getDraft(as("director", [estB]), supDraft)).rejects.toThrow(PermissionDeniedError);
     const d = await getDraft(as("chef"), supDraft);
@@ -279,6 +284,10 @@ describe("demande d'intervention", () => {
     expect((await getIssue(A.ctx, issue)).status).toBe("en_cours");
     expect(await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, org()))).toHaveLength(0);
     expect((await runAutomations(org(), TOMORROW, 10, db, NOW2)).drafts).toBe(0);
+    // Pastille du menu (K-144) : la comptable (achats sans maintenance) ne compte pas la demande d'intervention en attente.
+    const pendingMaintenance = (await drafts({ kind: "maintenance_request", status: "pending" })).length;
+    expect(pendingMaintenance).toBe(1);
+    expect(await countPendingDrafts(as("accountant"))).toBe((await countPendingDrafts(A.ctx)) - pendingMaintenance);
     await discardDraft(A.ctx, service.id, "Entretien déjà planifié");
   });
 });

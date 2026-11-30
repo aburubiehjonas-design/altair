@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.99.0",
+    version: "0.100.0",
     date: "2026-11-30",
     title: "Ventes détaillées, import automatique et serveurs reliés à l'équipe",
     highlights: [
@@ -28,6 +28,20 @@ export const RELEASES = [
       { text: "Chaque nom de serveur de votre caisse est relié tout seul à sa fiche salarié quand le prénom ou le nom suffit. Sinon, vous choisissez une seule fois et ALTAIR s'en souvient.", href: "/ventes/serveurs" },
       { text: "Nouveau classement des serveurs : chiffre d'affaires, tickets, ticket moyen, heures travaillées et CA par heure, calculés avec les heures validées, pointées ou planifiées, sans rien saisir." },
       { text: "Un nom de caisse partagé peut être marqué « pas un salarié ». Les chiffres restent des estimations de gestion, jamais une évaluation officielle." },
+    ],
+  },
+  {
+    version: "0.99.0",
+    date: "2026-11-30",
+    title: "Qualité continue",
+    highlights: [
+      { text: "Vous pouvez maintenant supprimer définitivement un plan de salle dont vous ne vous servez plus (sauf s'il a déjà servi à des réservations : archivez-le alors).", href: "/salle" },
+      { text: "Une pastille sur « Automatisations » dans le menu indique combien de brouillons attendent votre validation.", href: "/automatisations/brouillons" },
+      { text: "Les bons de commande reprennent le prix de l'offre de votre fournisseur, et un rapport quotidien manqué est envoyé dès que possible." },
+    ],
+    fixes: [
+      "Un transfert de stock daté avant un inventaire déjà validé est refusé, avec la première date possible.",
+      "Les rapports et exports confidentiels téléchargés sont inscrits au journal des téléchargements.",
     ],
   },
   {

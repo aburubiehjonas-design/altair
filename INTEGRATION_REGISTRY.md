@@ -50,7 +50,7 @@ Questions à poser à Cashpad : existe-t-il une API partenaire ? conditions et c
 Action immédiate possible sans API : fournir un export réel anonymisé pour créer un mappage dédié vers le format ALTAIR.
 Mise à jour le 29/11/2026 (v0.83) : aucun changement d'état pour Cashpad (aucun appel, aucun compte). ALTAIR accepte en plus le **format pivot ALTAIR v2** (heure, service, produit, serveur, canal, remises, offerts, lignes de paiement) ; il ne repose sur aucune hypothèse sur l'export natif Cashpad, dont le mappage reste à faire sur un export réel (K-008, K-113).
 
-Mise à jour le 30/11/2026 (v0.99) : aucun changement d'état (aucun compte, aucun appel). L'import accepte désormais un export de caisse quelconque : l'utilisateur valide une fois l'association de ses colonnes (suggestion d'après les noms de colonnes, sans hypothèse sur un format de logiciel), ALTAIR la mémorise par signature d'en-têtes et importe ensuite les fichiers du même format sans saisie. Le fichier converti passe par tous les contrôles du format v2.
+Mise à jour le 30/11/2026 (v0.100) : aucun changement d'état (aucun compte, aucun appel). L'import accepte désormais un export de caisse quelconque : l'utilisateur valide une fois l'association de ses colonnes (suggestion d'après les noms de colonnes, sans hypothèse sur un format de logiciel), ALTAIR la mémorise par signature d'en-têtes et importe ensuite les fichiers du même format sans saisie. Le fichier converti passe par tous les contrôles du format v2.
 
 ## Pour chaque futur connecteur, documenter
 API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,
