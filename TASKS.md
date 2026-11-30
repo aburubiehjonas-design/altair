@@ -186,6 +186,23 @@
 - [ ] Score de préparation, mode S.O.S., affichages obligatoires après validation (K-127)
 - [ ] Déclencheur d'automatisation et notifications « Conformité RH » (K-128)
 
+## Coffre documentaire et RGPD (v0.87)
+- [x] Migration 0068 (`coffre_rgpd`) : `business_documents` (`notice_on`, `sensitivity`, `file_version`, `duplicate_of_id`, index SHA-256), `business_document_versions` (ajout seul), `employee_files` (`sha256` rempli pour l'existant, `duplicate_of_id`), `file_downloads`, `privacy_requests` ; niveaux et numéros de fichier remplis pour l'existant
+- [x] Versions : un nouveau fichier ne remplace plus l'ancien (section « Fichiers remplacés », téléchargement de chaque version) ; renouvellement inchangé
+- [x] Doublon exact signalé (SHA-256, même organisation) sur les documents et les fichiers salariés, jamais bloquant
+- [x] Date de préavis saisie (avant l'échéance) et alerte « Préavis à envoyer » (déclencheur « document » des automatisations)
+- [x] Sensibilité par catégorie (normal, confidentiel, restreint) ; permission `documents.sensitive` ; santé des salariés réservée à `team.sensitive` ; listes, alertes, recherche et justificatifs filtrés
+- [x] Journal des téléchargements (`file_downloads`) sur la fiche du document ; audit des téléchargements restreints
+- [x] Export ZIP du coffre (`/documents/export`, en flux, index CSV, 200 Mo au plus) filtré par droits
+- [x] `/conformite/rgpd` : registre des demandes (accès, rectification, effacement, opposition ; statut, dates saisies, traité par), modèles de registre et de mentions « à valider », exports individuels salarié (fiche RH) et client (fiche client)
+- [x] Tests : unitaires `business-docs`, `permissions`, `zip`, `privacy-templates` ; intégration `business-docs`, `employee-space`, `privacy`, `tenant-isolation`, `compliance`
+- [x] Revue v0.87 : audit des téléchargements santé, suppression santé réservée à `team.sensitive`, contrats signés tracés, export RGPD salarié en flux plafonné, cohérence du registre, index ZIP filtré, dates de Paris
+- [ ] Faire valider les modèles RGPD et décider des durées de conservation (K-131)
+- [ ] Délai de réponse aux demandes validé par un professionnel avant toute alerte (K-132)
+- [ ] Export ZIP en tâche de fond au-delà de 200 Mo (K-133) ; stockage objet et purge des versions (K-134)
+- [ ] Journal des téléchargements des PDF générés (K-135) ; versions des fichiers salariés (K-134)
+- [ ] Sous-traitants, registre des violations, durées de conservation appliquées (cahier des charges §15.13)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

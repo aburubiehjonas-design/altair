@@ -17,7 +17,9 @@ import { createProduct } from "@/lib/services/products";
 import { getPurchaseControl, savePurchaseControl } from "@/lib/services/purchase-settings";
 import { archiveOffer, listOffers, offerComparison, saveOffer } from "@/lib/services/supplier-offers";
 import { cancelTransfer, createTransfer, getTransfer, listTransfers } from "@/lib/services/stock-transfers";
-import { addDocument } from "@/lib/services/business-docs";
+import { addDocument, getDocument, planVaultExport, readDocumentFile, updateDocumentDetailed } from "@/lib/services/business-docs";
+import { PrivacyError, createPrivacyRequest, exportCustomerData, exportEmployeeData, listPrivacyRequests, updatePrivacyRequest } from "@/lib/services/privacy";
+import { createCustomer } from "@/lib/services/customers";
 import { complianceOverview, getRegulatoryProfile, hrComplianceAlerts, hrComplianceRows, saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance";
 import { recordDpae } from "@/lib/services/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -211,5 +213,38 @@ describe("conformité (v0.86)", () => {
     expect(o!.pending.find((r) => r.obligation.code === "SEC-VERIFICATIONS")!.state).toBe("verifie");
     expect((await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractB)))[0]!.dpaeStatus).toBeNull();
     for (const t of [schema.establishmentRegulatoryProfiles, schema.complianceItems]) expect(await db.select().from(t).where(eq(t.organizationId, A.org.id))).toHaveLength(0);
+  });
+});
+
+describe("coffre documentaire et RGPD (v0.87)", () => {
+  it("A ne lit ni les fichiers remplacés, ni le journal des téléchargements, ni le registre RGPD de B ; aucun export croisé", async () => {
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const pdf = (t: string) => new TextEncoder().encode(`%PDF-1.4\n% ${t}\n`);
+    const docB = await addDocument(B.ctx, { establishmentId: estB, category: "bail", title: "Bail B (fictif)" }, { fileName: "bail-b.pdf", bytes: pdf("b1") });
+    const v = await updateDocumentDetailed(B.ctx, docB, { establishmentId: estB, category: "bail", title: "Bail B (fictif)" }, { fileName: "bail-b2.pdf", bytes: pdf("b2") });
+    await readDocumentFile(B.ctx, docB, { versionId: v.versionId });
+    const docA = await addDocument(A.ctx, { establishmentId: estA, category: "bail", title: "Bail A" }, { fileName: "a.pdf", bytes: pdf("a") });
+    await expect(readDocumentFile(A.ctx, docB, { versionId: v.versionId })).rejects.toThrow(/introuvable/);
+    await expect(readDocumentFile(A.ctx, docA, { versionId: v.versionId })).rejects.toThrow(/introuvable/);
+    await expect(getDocument(A.ctx, docB, today)).rejects.toThrow(/introuvable/);
+    expect((await getDocument(A.ctx, docA, today)).downloads).toEqual([]);
+    expect((await planVaultExport(A.ctx, { selection: "all", includeArchived: true, includeVersions: true })).entries.every((e) => e.docId === docA)).toBe(true);
+    // Même contenu que B : pas de doublon signalé chez A.
+    expect((await getDocument(A.ctx, await addDocument(A.ctx, { establishmentId: estA, category: "bail", title: "Copie" }, { fileName: "c.pdf", bytes: pdf("b2") }), today)).duplicateOf).toBeNull();
+
+    const empB = (await createEmployee(B.ctx, { establishmentId: estB, team: "Salle", firstName: "Rgpd", birthName: "Fictif" })).id;
+    const custB = (await createCustomer(B.ctx, { lastName: "Client B" })).id;
+    const reqB = await createPrivacyRequest(B.ctx, { subjectKind: "salarie", employeeId: empB, requestType: "acces", channel: "email", receivedOn: "2026-11-02" });
+    expect((await listPrivacyRequests(A.ctx)).map((r) => r.id)).not.toContain(reqB);
+    await expect(updatePrivacyRequest(A.ctx, reqB, { status: "sans_suite" })).rejects.toThrow(PrivacyError);
+    await expect(createPrivacyRequest(A.ctx, { subjectKind: "salarie", employeeId: empB, requestType: "acces", channel: "email", receivedOn: "2026-11-02" })).rejects.toThrow(PrivacyError);
+    await expect(createPrivacyRequest(A.ctx, { subjectKind: "client", customerId: custB, requestType: "acces", channel: "email", receivedOn: "2026-11-02" })).rejects.toThrow(PrivacyError);
+    await expect(exportEmployeeData(A.ctx, empB)).rejects.toThrow(PrivacyError);
+    await expect(exportCustomerData(A.ctx, custB)).rejects.toThrow(PrivacyError);
+    for (const t of [schema.businessDocumentVersions, schema.fileDownloads, schema.privacyRequests]) {
+      expect((await db.select().from(t).where(eq(t.organizationId, B.org.id))).length).toBeGreaterThan(0);
+    }
+    expect(await db.select().from(schema.privacyRequests).where(eq(schema.privacyRequests.organizationId, A.org.id))).toHaveLength(0);
+    expect(await db.select().from(schema.businessDocumentVersions).where(eq(schema.businessDocumentVersions.organizationId, A.org.id))).toHaveLength(0);
   });
 });

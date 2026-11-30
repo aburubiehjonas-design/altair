@@ -5,7 +5,7 @@ import { FileDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
-import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
+import { docCategoryLabel, dueLabel, noticeLabel, sensitivityLabel } from "@/lib/business-docs/rules";
 import { DocError, getDocument } from "@/lib/services/business-docs";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -27,7 +27,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const d = await getDocument(s.ctx, id, today).catch((e) => { if (e instanceof DocError) notFound(); throw e; });
   const manage = hasPermission(s.ctx.role, "documents.manage");
   const scope = manage ? await loadScope(s.ctx, {}, { allowAll: false }) : null;
-  const isImage = d.mime?.startsWith("image/");
+  // Pas d'aperçu intégré pour un document confidentiel ou restreint : un simple affichage de la page ne doit pas compter comme téléchargement.
+  const isImage = d.mime?.startsWith("image/") && d.sensitivity === "normal";
+  const canRestricted = hasPermission(s.ctx.role, "documents.sensitive");
+  const NOTICE_TONE = { passed: "danger", soon: "warning", ok: "success", none: "neutral" } as const;
+  const stamp = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "—");
   return (
     <>
       <PageHeader eyebrow={`ALTAIR Documents · ${docCategoryLabel(d.category)}`} title={d.title}
@@ -35,15 +39,20 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         actions={<Link href="/documents" className="text-sm text-muted hover:text-fg">Tous les documents</Link>} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Document enregistré." /></div>}
       {sp.renouvele === "1" && <div className="mb-4"><Alert tone="success" title="Document renouvelé : l'ancienne version est archivée dans l'historique." /></div>}
+      {d.duplicateOf && <div className="mb-4" data-duplicate><Alert tone="warning" title={"hidden" in d.duplicateOf ? "Ce fichier est identique à un document que vous ne pouvez pas consulter." : `Ce fichier est identique à « ${d.duplicateOf.title} ».`}>
+        {!("hidden" in d.duplicateOf) && <Link href={`/documents/${d.duplicateOf.id}`} className="text-accent hover:underline">Voir ce document</Link>} Doublon exact repéré à l&apos;enregistrement (même contenu) : rien n&apos;a été bloqué, vérifiez s&apos;il faut garder les deux.
+      </Alert></div>}
       {d.replacedById && <div className="mb-4"><Alert tone="info" title="Version archivée : un renouvellement l'a remplacée."><Link href={`/documents/${d.replacedById}`} className="text-accent hover:underline">Voir la version en cours</Link></Alert></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             {d.archivedAt ? <Badge tone="neutral">Archivé</Badge> : <Badge tone={TONE[d.due.state]}>{dueLabel(d.due.state, d.due.days)}</Badge>}
+            {d.sensitivity !== "normal" && <Badge tone={d.sensitivity === "restreint" ? "danger" : "neutral"} title="Les téléchargements de ce document sont enregistrés">{sensitivityLabel(d.sensitivity)}</Badge>}
           </div>
           <dl className="grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
             <dt className="text-muted">Date du document</dt><dd>{fr(d.issuedOn)}</dd>
             <dt className="text-muted">Échéance</dt><dd>{fr(d.expiresOn)}</dd>
+            <dt className="text-muted">Préavis</dt><dd>{d.noticeOn ? <>{fr(d.noticeOn)} <span className="text-xs text-muted">(date saisie)</span>{!d.archivedAt && d.notice.state !== "ok" && <> · <Badge tone={NOTICE_TONE[d.notice.state]}>{noticeLabel(d.notice.state, d.notice.days)}</Badge></>}</> : "—"}</dd>
             <dt className="text-muted">Rappel</dt><dd>{d.reminderDays} jours avant</dd>
             <dt className="text-muted">Coût annuel</dt><dd>{d.annualCost ? `${formatEUR(Money.of(d.annualCost))} TTC` : "—"}</dd>
             {d.notes && <><dt className="text-muted">Notes</dt><dd className="whitespace-pre-line">{d.notes}</dd></>}
@@ -57,6 +66,17 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               </div>
             </div>
           ) : <p className="text-sm text-muted">Aucun fichier joint.</p>}
+          {d.fileVersions.length > 0 && (
+            <div className="border-t border-border pt-3" data-file-versions>
+              <h2 className="mb-1 text-sm font-semibold">Fichiers remplacés</h2>
+              <p className="mb-1 text-xs text-muted">Fichier en cours : v{d.fileVersion ?? 1}. Les fichiers remplacés sont gardés, jamais effacés.</p>
+              <ul className="space-y-1 text-sm">{d.fileVersions.map((v) => (
+                <li key={v.id} className="flex flex-wrap items-center gap-x-2">
+                  <span>v{v.versionNo} · {v.fileName} · remplacé le {stamp(v.replacedAt)}{v.replacedByName ? ` par ${v.replacedByName}` : ""}</span>
+                  <a href={`/documents/${d.id}/fichier?v=${v.id}&dl=1`} className="text-accent hover:underline">Télécharger</a>
+                </li>))}</ul>
+            </div>
+          )}
           {d.previous.length > 0 && (
             <div className="border-t border-border pt-3">
               <h2 className="mb-1 text-sm font-semibold">Versions précédentes</h2>
@@ -64,6 +84,19 @@ export default async function DocumentPage({ params, searchParams }: { params: P
             </div>
           )}
         </Card>
+
+        {manage && d.sensitivity !== "normal" && (
+          <Card className="min-w-0 xl:col-span-2" data-download-log>
+            <h2 className="mb-1 font-semibold">Journal des téléchargements</h2>
+            <p className="mb-2 text-xs text-muted">Document {sensitivityLabel(d.sensitivity).toLowerCase()} : chaque ouverture ou téléchargement est enregistré (20 derniers).</p>
+            {d.downloads.length ? (
+              <ul className="space-y-1 text-sm">{d.downloads.map((x) => (
+                <li key={x.id}>{stamp(x.at)} · {x.user ?? "Compte supprimé"} · {x.source === "vault_zip" ? "export ZIP" : x.disposition === "attachment" ? "téléchargé" : "ouvert"}
+                  {x.file.kind === "version" ? ` · fichier remplacé v${x.file.versionNo}` : x.file.kind === "current" ? ` · fichier en cours${x.file.versionNo ? ` (v${x.file.versionNo})` : ""}` : " · version non identifiée"} · {x.fileName}</li>
+              ))}</ul>
+            ) : <p className="text-sm text-muted">Aucun téléchargement enregistré.</p>}
+          </Card>
+        )}
 
         {manage && !d.archivedAt && (
           <Card className="min-w-0">
@@ -75,6 +108,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 <div><Label htmlFor="r-exp" required>Nouvelle échéance</Label><Input id="r-exp" name="expiresOn" type="date" required /></div>
                 <div><Label htmlFor="r-cost">Coût annuel TTC</Label><Input id="r-cost" name="annualCost" inputMode="decimal" defaultValue={d.annualCost ? String(Number(d.annualCost)).replace(".", ",") : ""} /></div>
                 <div><Label htmlFor="r-ref">Référence</Label><Input id="r-ref" name="reference" maxLength={80} defaultValue={d.reference ?? ""} /></div>
+                <div className="sm:col-span-2"><Label htmlFor="r-notice">Nouvelle date de préavis (facultatif, d&apos;après le contrat)</Label><Input id="r-notice" name="noticeOn" type="date" /></div>
                 <div className="sm:col-span-2"><Label htmlFor="r-file">Nouveau fichier</Label>
                   <input id="r-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm file:mr-3 file:h-11 file:rounded-xl file:border file:border-border file:bg-surface-2 file:px-4 file:text-sm lg:file:h-9" /></div>
               </div>
@@ -90,7 +124,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               <summary className="cursor-pointer font-semibold">Modifier les informations</summary>
               <div className="mt-3">
                 <ActionForm action={updateDocumentAction} hidden={{ id: d.id }} submit="Enregistrer" pending="Envoi…">
-                  <DocFields d={d} establishments={scope.establishments} hasFile={!!d.fileName} />
+                  <DocFields d={d} establishments={scope.establishments} hasFile={!!d.fileName} canRestricted={canRestricted} />
                 </ActionForm>
               </div>
             </details>

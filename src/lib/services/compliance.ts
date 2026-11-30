@@ -20,7 +20,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure } from "@/lib/finance";
-import { dueState } from "@/lib/business-docs/rules";
+import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
 import { contractChains } from "@/lib/team/hr";
 import {
   ALCOHOL_LICENCES, ERP_CATEGORIES, HR_REMINDER_DAYS, dpaeState, evaluateApplicability, hrAlertText, itemState, medicalDueState, obligationDisplay,
@@ -130,7 +130,7 @@ export async function saveRegulatoryProfile(ctx: AccessContext, establishmentId:
 
 /* ───────────── État par établissement ───────────── */
 
-type DocRow = { id: string; establishmentId: string; title: string; category: string; expiresOn: string | null; reminderDays: number; archivedAt: Date | null; replacedById: string | null };
+type DocRow = { id: string; establishmentId: string; title: string; category: string; expiresOn: string | null; reminderDays: number; archivedAt: Date | null; replacedById: string | null; sensitivity: string; masked?: boolean };
 
 /** Version courante d'un justificatif : on suit replacedById (renouvellements) dans le même établissement. */
 function currentVersion(docs: Map<string, DocRow>, id: string | null, establishmentId: string): DocRow | null {
@@ -169,9 +169,10 @@ export async function complianceOverview(ctx: AccessContext, establishmentIds: s
   const items = await dbx.select().from(I).where(and(eq(I.organizationId, ctx.organizationId), inArray(I.establishmentId, ids)));
   const docs = new Map<string, DocRow>();
   if (items.some((i) => i.documentId)) {
-    const rows = await dbx.select({ id: B.id, establishmentId: B.establishmentId, title: B.title, category: B.category, expiresOn: B.expiresOn, reminderDays: B.reminderDays, archivedAt: B.archivedAt, replacedById: B.replacedById })
+    const rows = await dbx.select({ id: B.id, establishmentId: B.establishmentId, title: B.title, category: B.category, expiresOn: B.expiresOn, reminderDays: B.reminderDays, archivedAt: B.archivedAt, replacedById: B.replacedById, sensitivity: B.sensitivity })
       .from(B).where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids)));
-    for (const r of rows) docs.set(r.id, r);
+    // Justificatif à accès restreint : l'état reste juste, mais son intitulé n'est pas montré aux rôles sans documents.sensitive (ADR-096).
+    for (const r of rows) docs.set(r.id, canReadSensitivity(ctx.role, r.sensitivity) ? r : { ...r, title: "Justificatif à accès restreint", masked: true });
   }
   const counts = await activeContractCounts(ctx, ids, today, dbx);
   return ests.map((e) => {
@@ -213,9 +214,9 @@ export async function setComplianceItem(ctx: AccessContext, input: ItemInput, db
     assertPermission(ctx, "documents.view");
     if (!input.documentId || !isUuid(input.documentId)) throw new ComplianceError("Choisissez le justificatif rangé dans Documents : « vérifié » exige une pièce.");
     const B = schema.businessDocuments;
-    const [d] = await dbx.select({ id: B.id, establishmentId: B.establishmentId, archivedAt: B.archivedAt }).from(B)
+    const [d] = await dbx.select({ id: B.id, establishmentId: B.establishmentId, archivedAt: B.archivedAt, sensitivity: B.sensitivity }).from(B)
       .where(and(eq(B.id, input.documentId), eq(B.organizationId, ctx.organizationId)));
-    if (!d || d.establishmentId !== input.establishmentId) throw new ComplianceError("Justificatif introuvable pour cet établissement.");
+    if (!d || d.establishmentId !== input.establishmentId || !canReadSensitivity(ctx.role, d.sensitivity)) throw new ComplianceError("Justificatif introuvable pour cet établissement.");
     if (d.archivedAt) throw new ComplianceError("Ce justificatif est archivé : choisissez sa version en cours.");
     documentId = d.id;
   }

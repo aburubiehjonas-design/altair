@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { strFromU8, unzipSync } from "fflate";
+import { collectStream, safeZipName, safeZipPart, zipStream } from "@/lib/files/zip";
+import { csvCell, csvTable } from "@/lib/web/csv";
+
+describe("ZIP : noms sûrs", () => {
+  it("neutralise séparateurs, caractères interdits, remontées et contrôles", () => {
+    expect(safeZipName(["..", "../../etc", "passwd"])).toBe("_/_.._etc/passwd");
+    expect(safeZipName(["/racine", "a:b*c?d\"e<f>g|h\u0001.pdf"])).toBe("_racine/a_b_c_d_e_f_g_h_.pdf");
+    expect(safeZipName(["Le Bistrot", "Contrôles", "2026-11-28 Extincteurs [abcd1234] v2.pdf"])).toBe("Le Bistrot/Contrôles/2026-11-28 Extincteurs [abcd1234] v2.pdf");
+    expect(safeZipPart("")).toBe("_");
+    expect(safeZipName(["x"]).startsWith("/")).toBe(false);
+  });
+  it("tronque à 120 caractères en gardant l'extension et dédoublonne « (2) »", () => {
+    const long = safeZipPart(`${"a".repeat(200)}.pdf`, true);
+    expect(long).toHaveLength(120);
+    expect(long.endsWith(".pdf")).toBe(true);
+    const used = new Set<string>();
+    expect(safeZipName(["E", "doc.pdf"], used)).toBe("E/doc.pdf");
+    expect(safeZipName(["E", "DOC.pdf"], used)).toBe("E/DOC (2).pdf");
+    expect(safeZipName(["E", "doc.pdf"], used)).toBe("E/doc (3).pdf");
+  });
+});
+
+describe("ZIP : flux", () => {
+  it("aller-retour : contenus identiques (rangés tels quels ou compressés), noms accentués", async () => {
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 1, 2, 3, 255]);
+    async function* gen() {
+      yield { name: "index.csv", bytes: new TextEncoder().encode("a;b\r\n1;2"), compress: true };
+      yield { name: "Établissement/Contrôles/fichier.pdf", bytes: pdf };
+    }
+    const zip = await collectStream(zipStream(gen()));
+    const out = unzipSync(zip);
+    expect(Object.keys(out).sort()).toEqual(["index.csv", "Établissement/Contrôles/fichier.pdf"]);
+    expect([...out["Établissement/Contrôles/fichier.pdf"]!]).toEqual([...pdf]);
+    expect(strFromU8(out["index.csv"]!)).toBe("a;b\r\n1;2");
+  });
+  it("archive vide valide", async () => {
+    expect(Object.keys(unzipSync(await collectStream(zipStream([]))))).toEqual([]);
+  });
+});
+
+describe("CSV partagé", () => {
+  it("neutralise les formules, échappe guillemets et séparateurs, BOM en tête", () => {
+    expect(csvCell("=cmd|' /C calc'!A0")).toBe("'=cmd|' /C calc'!A0");
+    expect(csvCell("+33 6")).toBe("'+33 6");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(csvCell('a;"b"')).toBe('"a;""b"""');
+    expect(csvCell(12)).toBe("12");
+    expect(csvCell(null)).toBe("");
+    const t = csvTable(["Nom", "Montant"], [["=1+1", "1250.0000"]]);
+    expect(t.startsWith("﻿Nom;Montant\r\n")).toBe(true);
+    expect(t).toContain("'=1+1;1250.0000");
+  });
+});

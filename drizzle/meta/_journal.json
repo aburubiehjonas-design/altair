@@ -477,6 +477,13 @@
       "when": 1795996053445,
       "tag": "0067_conformite",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796000989047,
+      "tag": "0068_coffre_rgpd",
+      "breakpoints": true
     }
   ]
 }

@@ -17,8 +17,8 @@ import { routineStats } from "./haccp-routines";
 import { traceStats } from "./haccp-trace";
 import { taskStats } from "./tasks";
 import { maintenanceStats } from "./maintenance";
-import { dueDocuments } from "./business-docs";
-import { docCategoryLabel, dueLabel } from "@/lib/business-docs/rules";
+import { dueDocuments, noticeToSignal } from "./business-docs";
+import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rules";
 
 export const CREDIT_WAIT_ALERT_DAYS = 7;
 
@@ -32,7 +32,7 @@ import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -77,8 +77,12 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
   // Documents : échéances dépassées ou dans le délai de rappel (assurances, contrôles, bail…).
   if (can("documents.view")) {
     for (const d of await dueDocuments(ctx, establishmentIds, today, dbx)) {
-      out.push({ kind: "document", severity: d.due.state === "expired" ? "danger" : "warning", title: `${d.title} : ${dueLabel(d.due.state, d.due.days).toLowerCase()}`,
+      if (d.due.state === "expired" || d.due.state === "soon") out.push({ kind: "document", severity: d.due.state === "expired" ? "danger" : "warning", title: `${d.title} : ${dueLabel(d.due.state, d.due.days).toLowerCase()}`,
         detail: `${docCategoryLabel(d.category)}${d.party ? ` · ${d.party}` : ""} · ${d.establishment}`, href: `/documents/${d.id}`, date: d.expiresOn });
+      // Préavis : date SAISIE dans le document (ALTAIR ne calcule aucun délai de préavis et ne sait pas s'il a été envoyé).
+      if (noticeToSignal(d.notice.state, d.expiresOn, today)) out.push({ kind: "document_preavis", severity: "warning",
+        title: `${d.title} : ${d.notice.state === "passed" ? "date de préavis passée" : noticeLabel(d.notice.state, d.notice.days).replace(/^P/, "p")}`,
+        detail: `Date de préavis saisie dans le document ; vérifiez les clauses du contrat · ${docCategoryLabel(d.category)} · ${d.establishment}`, href: `/documents/${d.id}`, date: d.noticeOn });
     }
   }
   // Réputation : avis négatifs (1-2 étoiles) sans réponse depuis plus de 2 jours.

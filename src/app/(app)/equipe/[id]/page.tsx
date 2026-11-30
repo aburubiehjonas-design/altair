@@ -7,7 +7,7 @@ import { listEstablishments } from "@/lib/services/structure";
 import { END_REASONS, getEmployee, teamNames } from "@/lib/services/team";
 import { availableDocuments } from "@/lib/services/hr-documents";
 import { WARNING_KINDS } from "@/lib/team/templates";
-import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFiles } from "@/lib/services/employee-space";
+import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
 import { accessKindAction, deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
@@ -75,7 +75,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const chains = contractChains(contracts);
   const docs = tab === "documents" ? await availableDocuments(s.ctx, e.id) : [];
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-  const files = tab === "documents" ? await listEmployeeFiles(s.ctx, e.id) : [];
+  const fileList = tab === "documents" ? await listEmployeeFilesDetailed(s.ctx, e.id) : { files: [], hiddenCount: 0 };
+  const files = fileList.files;
+  const canSensitiveFiles = hasPermission(s.ctx.role, "team.sensitive");
+  const canPrivacyExport = hasPermission(s.ctx.role, "privacy.manage") && canSensitiveFiles;
   const signatures = tab === "documents" ? await listSignatures(s.ctx, e.id) : [];
   const mailReady = tab === "documents" && canManage && !!(await activeMailConfig(s.ctx.organizationId));
   const canSign = (kind: string) => mailReady && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
@@ -84,7 +87,18 @@ export default async function EmployeePage({ params, searchParams }: { params: P
     <>
       <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
         description={<>{e.team} · {data.establishmentName}{current ? ` · ${current.position} (${contractKindLabel(current.kind)})` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</>}
-        actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
+        actions={<div className="flex flex-wrap items-start gap-3">
+          {canPrivacyExport && (
+            <details className="text-sm" data-privacy-export>
+              <summary className="cursor-pointer text-accent">Export RGPD (ZIP)</summary>
+              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2 p-3 text-xs">
+                <p className="mb-2">Cet export contient des données sensibles (numéro de sécurité sociale, IBAN, documents) : il est tracé dans le journal. Vérifiez-le avant de le remettre à la personne.</p>
+                <a href={`/conformite/rgpd/export?salarie=${e.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
+              </div>
+            </details>
+          )}
+          <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
+        </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
       <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (
@@ -268,7 +282,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <ul className="mb-4 divide-y divide-border">
               {files.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span className="min-w-0"><span className="block truncate font-medium">{f.title}</span><span className="text-xs text-muted">{fileCategoryLabel(f.category)} · {Math.max(1, Math.round(f.size / 1024))} Ko · {f.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}{!f.visibleToEmployee && " · non visible par le salarié"}</span></span>
+                  <span className="min-w-0"><span className="block truncate font-medium">{f.title}{f.duplicateOfId && <Badge tone="warning" className="ml-2" title="Même contenu qu'un fichier déjà déposé">Doublon</Badge>}{f.sensitivity !== "normal" && <Badge className="ml-2" title="Téléchargements enregistrés">{f.sensitivity === "restreint" ? "Accès restreint" : "Confidentiel"}</Badge>}</span><span className="text-xs text-muted">{fileCategoryLabel(f.category)} · {Math.max(1, Math.round(f.size / 1024))} Ko · {f.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}{!f.visibleToEmployee && " · non visible par le salarié"}</span></span>
                   <span className="flex items-center gap-2">
                     <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="rounded-md border border-border px-2.5 py-1 text-xs hover:border-accent">Voir</a>
                     {canManage && <ActionForm action={deleteFileAction} hidden={{ fileId: f.id, employeeId: e.id }} submit="Supprimer" confirm="Supprimer ce fichier ?" className="space-y-0" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:border-danger hover:text-danger" />}
@@ -277,10 +291,11 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               ))}
             </ul>
           ) : <p className="mb-4 text-sm text-muted">Aucun fichier déposé.</p>}
+          {fileList.hiddenCount > 0 && <p className="mb-4 text-xs text-muted">{fileList.hiddenCount} document(s) de santé réservé(s) aux rôles qui voient les données sensibles.</p>}
           {canManage && (
             <ActionForm action={uploadFileAction} hidden={{ employeeId: e.id }} submit="Déposer le fichier" pending="Envoi…" reset>
               <div className="grid gap-3 sm:grid-cols-3">
-                <div><Label htmlFor="f-cat" required>Catégorie</Label><Select id="f-cat" name="category" defaultValue="bulletin">{FILE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+                <div><Label htmlFor="f-cat" required>Catégorie</Label><Select id="f-cat" name="category" defaultValue="bulletin">{FILE_CATEGORIES.filter((c) => c.code !== "sante" || canSensitiveFiles).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
                 <div><Label htmlFor="f-period">Mois (bulletin)</Label><Input id="f-period" name="period" type="month" /></div>
                 <div><Label htmlFor="f-title">Titre</Label><Input id="f-title" name="title" maxLength={120} placeholder="Automatique pour un bulletin" /></div>
               </div>

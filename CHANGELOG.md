@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.87.0] — 30/11/2026 — Coffre documentaire et RGPD
+### Ajouté
+- **Niveaux de sensibilité** des documents (normal, confidentiel, restreint), minimum fixé par catégorie ; les documents restreints sont masqués partout aux rôles sans droit.
+- **Versions** : remplacer un fichier garde l'ancien dans un historique non modifiable, toujours téléchargeable.
+- **Doublons exacts** signalés par empreinte SHA-256 (jamais bloquants).
+- **Date de préavis** saisie, avec alerte et déclencheur d'automatisation.
+- **Journal des téléchargements** des fichiers confidentiels et restreints (qui, quand, quel fichier), y compris contrats signés et fichiers de santé.
+- **Export ZIP du coffre** (`/documents/export`), limité aux fichiers visibles, 200 Mo au plus, tracé.
+- **RGPD** (`/conformite/rgpd`) : registre des demandes (accès, rectification, effacement, opposition), export individuel d'un salarié ou d'un client, modèles de registre des traitements et de mentions d'information « à valider par un professionnel ». Aucun délai légal calculé.
+### Technique
+- Migration 0068. Droits `documents.sensitive`, `privacy.view`, `privacy.manage`. Constructeur CSV protégé contre l'injection de formules. ADR-096, ADR-097, K-131 à K-138.
+### Tests
+- Tests unitaires (`zip`, `privacy-templates`, documents, permissions) et d'intégration (`privacy`, documents, espace salarié, isolation, conformité).
+
 ## [0.86.0] — 30/11/2026 — Socle de conformité
 ### Ajouté
 - **Catalogue d'obligations** (`regulatory_obligations`, `COMPLIANCE_REGISTER.md`) : 32 obligations, toutes « non validée » et inactives. 8 citent la source déjà documentée dans le dépôt, 24 sont « source à documenter ». Aucun délai, seuil ou sanction n'est inscrit. La base refuse d'activer une obligation sans validation professionnelle, source officielle et date de vérification.

@@ -21,6 +21,7 @@ const sections = (priceHint: string): { kind: AlertKind; title: string; hint: st
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },
   { kind: "maintenance", title: "Maintenance", hint: "Pannes en cours et entretiens en retard" },
   { kind: "document", title: "Documents et échéances", hint: "Assurances, contrôles, bail, licences : échéance dépassée ou proche" },
+  { kind: "document_preavis", title: "Préavis à envoyer", hint: "Date de préavis saisie dans un document (ALTAIR ne calcule aucun délai) : vérifiez les clauses du contrat" },
   { kind: "prix", title: "Hausses de prix", hint: priceHint },
   { kind: "stock", title: "Ruptures et stocks bas", hint: "Selon les seuils de chaque produit" },
   { kind: "surstock", title: "Surstock", hint: "Jours de couverture au rythme des ventes × fiches au-delà du seuil réglé (Stocks › Rotation)" },

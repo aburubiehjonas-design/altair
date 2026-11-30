@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.87.0",
+    date: "2026-11-30",
+    title: "Coffre documentaire et RGPD",
+    highlights: [
+      { text: "Vos documents gardent leur historique : remplacer un fichier conserve l'ancienne version. Les doublons exacts sont signalés et une date de préavis peut déclencher une alerte.", href: "/documents" },
+      { text: "Les documents confidentiels sont réservés aux bons rôles et chaque téléchargement est enregistré. Exportez tout le coffre en un fichier ZIP." },
+      { text: "Nouvel espace RGPD : registre des demandes, export des données d'un salarié ou d'un client, modèles de registre et de mentions à faire valider.", href: "/conformite/rgpd" },
+    ],
+  },
+  {
     version: "0.86.0",
     date: "2026-11-30",
     title: "Conformité : un point de départ honnête",

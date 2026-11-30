@@ -1056,10 +1056,14 @@ export const employeeFiles = pgTable("employee_files", {
   mime: text("mime").notNull(),
   size: integer("size").notNull(),
   data: bytea("data").notNull(),
+  /** Empreinte SHA-256 du contenu (lot 12) : repère les doublons exacts, sans les bloquer. */
+  sha256: text("sha256"),
+  /** Doublon exact repéré au dépôt (même organisation). */
+  duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => employeeFiles.id, { onDelete: "set null" }),
   visibleToEmployee: boolean("visible_to_employee").notNull().default(true),
   uploadedBy: uuid("uploaded_by").notNull().references(() => users.id),
   createdAt: createdAt(),
-}, (t) => [index("employee_files_emp_idx").on(t.employeeId), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);
+}, (t) => [index("employee_files_emp_idx").on(t.employeeId), index("employee_files_sha_idx").on(t.organizationId, t.sha256), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);
 
 /** E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. */
 export const emailOutbox = pgTable("email_outbox", {
@@ -1942,6 +1946,14 @@ export const businessDocuments = pgTable("business_documents", {
   size: integer("size"),
   data: bytea("data"),
   sha256: text("sha256"),
+  /** Numéro du fichier en cours (1, 2, 3…) ; les fichiers remplacés sont dans business_document_versions. Null sans fichier. */
+  fileVersion: integer("file_version"),
+  /** Date de préavis (date limite pour résilier ou dénoncer) SAISIE par l'utilisateur ; ALTAIR ne la calcule jamais. */
+  noticeOn: date("notice_on", { mode: "string" }),
+  /** Sensibilité (ADR-096) : normal, confidentiel, restreint ; jamais en dessous du minimum de la catégorie. */
+  sensitivity: text("sensitivity").notNull().default("normal"),
+  /** Doublon exact (même SHA-256, même organisation) repéré au dépôt ; signalé, jamais bloquant. */
+  duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
   /** Version suivante (renouvellement) : ce document est alors archivé. */
   replacedById: uuid("replaced_by_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -1949,8 +1961,91 @@ export const businessDocuments = pgTable("business_documents", {
   createdAt: createdAt(),
 }, (t) => [
   index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
+  index("business_documents_sha_idx").on(t.organizationId, t.sha256),
   check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
   check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),
+  check("business_documents_sensitivity_ck", sql`${t.sensitivity} IN ('normal', 'confidentiel', 'restreint')`),
+  check("business_documents_notice_ck", sql`${t.noticeOn} IS NULL OR ${t.expiresOn} IS NULL OR ${t.noticeOn} <= ${t.expiresOn}`),
+]);
+
+/**
+ * Fichiers remplacés d'un document (lot 12) : le fichier en cours reste sur business_documents ; chaque remplacement y range
+ * l'ancien. Table en ajout seul : l'application ne modifie ni ne supprime ces lignes (pas de suppression indirecte : RESTRICT).
+ */
+export const businessDocumentVersions = pgTable("business_document_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  documentId: uuid("document_id").notNull().references(() => businessDocuments.id, { onDelete: "restrict" }),
+  versionNo: integer("version_no").notNull(),
+  fileName: text("file_name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  sha256: text("sha256").notNull(),
+  /** Date de dépôt du fichier remplacé (création du document pour la version 1). */
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+  replacedBy: uuid("replaced_by").references(() => users.id, { onDelete: "set null" }),
+  replacedAt: timestamp("replaced_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("business_document_versions_uq").on(t.documentId, t.versionNo),
+  index("business_document_versions_sha_idx").on(t.organizationId, t.sha256),
+  check("business_document_versions_size_ck", sql`${t.size} <= 5242880`),
+]);
+
+/** Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. Ajout seul. */
+export const fileDownloads = pgTable("file_downloads", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  source: text("source").notNull(),
+  /** Document, version ou fichier salarié ; null pour un export groupé. */
+  entityId: uuid("entity_id"),
+  fileName: text("file_name").notNull(),
+  sha256: text("sha256"),
+  sensitivity: text("sensitivity"),
+  disposition: text("disposition").notNull(),
+  ip: text("ip"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
+  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request')`),
+  check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
+]);
+
+/**
+ * Registre des demandes RGPD (accès, rectification, effacement, opposition). Les dates sont saisies ; ALTAIR ne calcule aucun
+ * délai légal de réponse (target_on = « date que vous vous fixez », facultative).
+ */
+export const privacyRequests = pgTable("privacy_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "restrict" }),
+  subjectKind: text("subject_kind").notNull(),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  /** Nom de la personne tel que saisi (conservé si la fiche est supprimée ou anonymisée, voir K-137). */
+  subjectLabel: text("subject_label").notNull(),
+  requestType: text("request_type").notNull(),
+  channel: text("channel").notNull(),
+  receivedOn: date("received_on", { mode: "string" }).notNull(),
+  targetOn: date("target_on", { mode: "string" }),
+  status: text("status").notNull().default("recue"),
+  respondedOn: date("responded_on", { mode: "string" }),
+  handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
+  outcome: text("outcome"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("privacy_requests_org_idx").on(t.organizationId, t.status, t.receivedOn),
+  check("privacy_requests_kind_ck", sql`${t.subjectKind} IN ('salarie', 'client', 'autre')`),
+  check("privacy_requests_type_ck", sql`${t.requestType} IN ('acces', 'rectification', 'effacement', 'opposition')`),
+  check("privacy_requests_channel_ck", sql`${t.channel} IN ('email', 'courrier', 'oral', 'sur_place', 'autre')`),
+  check("privacy_requests_status_ck", sql`${t.status} IN ('recue', 'en_cours', 'traitee', 'refusee', 'sans_suite')`),
+  // handled_by n'est pas exigé ici : la clé étrangère passe à NULL si le compte est supprimé (effacement) ; le service l'impose à la clôture.
+  check("privacy_requests_done_ck", sql`${t.status} NOT IN ('traitee', 'refusee') OR ${t.respondedOn} IS NOT NULL`),
+  check("privacy_requests_refused_ck", sql`${t.status} <> 'refusee' OR ${t.outcome} IS NOT NULL`),
+  check("privacy_requests_dates_ck", sql`${t.respondedOn} IS NULL OR ${t.respondedOn} >= ${t.receivedOn}`),
 ]);
 
 /** Rapports envoyés automatiquement par e-mail (lot 8, étape 3) : chaque lundi (semaine écoulée) ou le 1er du mois (mois écoulé). */

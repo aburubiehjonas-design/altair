@@ -12,6 +12,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
+import { fileSensitivity } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
 import { signatureCodeMail, signatureDoneMail, signatureRefusedMail, signatureRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
@@ -141,12 +142,26 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
-/** PDF pour la direction : le document signé s'il existe, sinon le document envoyé. */
-export async function signaturePdfForManager(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** Catégorie du fichier salarié qui reçoit l'exemplaire signé (et donc son niveau de sensibilité, ADR-096). */
+export const signatureFileCategory = (kind: string) => (kind === "contrat" || kind === "avenant" ? "contrat" : "autre");
+
+/**
+ * PDF pour la direction : le document signé s'il existe, sinon le document envoyé. Mêmes octets que le fichier salarié
+ * (catégorie « contrat » pour un contrat ou un avenant, « confidentiel ») : le téléchargement est inscrit dans file_downloads
+ * comme par /fichiers/[id], avant de rendre les octets.
+ */
+export async function signaturePdfForManager(ctx: AccessContext, id: string, opts: { ip?: string | null } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const r = await loadForManager(ctx, id, dbx);
   const signed = r.status === "signe" && r.signedPdf;
-  return { bytes: new Uint8Array(signed ? r.signedPdf! : r.documentPdf), fileName: signed ? r.fileName.replace(/\.pdf$/, "-signe.pdf") : r.fileName };
+  const bytes = signed ? r.signedPdf! : r.documentPdf;
+  const fileName = signed ? r.fileName.replace(/\.pdf$/, "-signe.pdf") : r.fileName;
+  const sensitivity = fileSensitivity(signatureFileCategory(r.kind));
+  if (sensitivity !== "normal") {
+    await dbx.insert(schema.fileDownloads).values({ organizationId: ctx.organizationId, userId: ctx.userId, source: "signature_request", entityId: r.id, fileName,
+      sha256: signed ? r.signedSha256 : r.documentSha256, sensitivity, disposition: "inline", ip: opts.ip ?? null });
+  }
+  return { bytes: new Uint8Array(bytes), fileName };
 }
 
 /* ── Côté salarié ─────────────────────────────────────────────────────── */
@@ -273,9 +288,9 @@ export async function signDocument(loc: Locator, input: z.input<typeof signInput
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente"))).returning({ id: schema.signatureRequests.id });
     if (!done) throw new SignatureError("Ce document est déjà signé.");
     const [f] = await tx.insert(schema.employeeFiles).values({
-      organizationId: r.organizationId, employeeId: r.employeeId, category: r.kind === "contrat" || r.kind === "avenant" ? "contrat" : "autre",
+      organizationId: r.organizationId, employeeId: r.employeeId, category: signatureFileCategory(r.kind),
       title: `${r.title} (signé le ${signedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })})`, fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf"),
-      mime: "application/pdf", size: sealed.byteLength, data: Buffer.from(sealed), visibleToEmployee: true, uploadedBy: r.createdBy,
+      mime: "application/pdf", size: sealed.byteLength, data: Buffer.from(sealed), sha256: signedSha, visibleToEmployee: true, uploadedBy: r.createdBy,
     }).returning({ id: schema.employeeFiles.id });
     await tx.update(schema.signatureRequests).set({ fileId: f!.id }).where(eq(schema.signatureRequests.id, r.id));
     if (cfg) {

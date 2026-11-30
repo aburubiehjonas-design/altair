@@ -3,7 +3,8 @@
  * une réservation, un devis, une demande commerciale ou un document. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille.
  */
-import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { readableLevels } from "@/lib/business-docs/rules";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "./customers";
@@ -86,7 +87,7 @@ export async function globalSearch(ctx: AccessContext, rawQuery: string, today: 
   if (can("documents.view")) {
     const b = schema.businessDocuments;
     tasks.push(dbx.select({ id: b.id, title: b.title, party: b.party, expiresOn: b.expiresOn }).from(b)
-      .where(and(eq(b.organizationId, org), estIn(b.establishmentId), isNull(b.archivedAt), or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like))))
+      .where(and(eq(b.organizationId, org), estIn(b.establishmentId), isNull(b.archivedAt), inArray(b.sensitivity, readableLevels(ctx.role)), or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like))))
       .orderBy(asc(b.title)).limit(SEARCH_LIMIT)
       .then((rows) => ({ key: "documents", label: "Documents", items: rows.map((x) => ({ id: x.id, title: x.title, detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "), href: `/documents/${x.id}` })) })));
   }

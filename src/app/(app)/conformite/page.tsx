@@ -34,6 +34,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
               <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
+      {hasPermission(s.ctx.role, "privacy.view") && <p className="mb-3 text-sm"><Link href="/conformite/rgpd" className="text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
       <div className="mb-6"><Alert tone="info" title="Aucune obligation n'est activée tant qu'un professionnel ne l'a pas validée.">
         Les éléments ci-dessous sont à valider par un professionnel : ils ne constituent ni une liste exhaustive ni un avis juridique. « Non vérifiable » est l&apos;état par défaut : ALTAIR ne dit jamais qu&apos;un établissement est en règle.
       </Alert></div>
@@ -82,7 +83,7 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                 </p>
                 <p className="mt-0.5 text-xs text-muted">{APPLICABILITY_LABEL[r.applicability]}</p>
                 {d.delayText && <p className="mt-0.5 text-xs">Délai indiqué par {o.validatorName} : {d.delayText}</p>}
-                {r.document && <p className="mt-0.5 text-xs">Justificatif : <Link href={`/documents/${r.document.id}`} className="text-accent hover:underline">{r.document.title}</Link> · {dueLabel(r.document.due.state, r.document.due.days)}</p>}
+                {r.document && <p className="mt-0.5 text-xs">Justificatif : {r.document.masked ? <span>{r.document.title}</span> : <Link href={`/documents/${r.document.id}`} className="text-accent hover:underline">{r.document.title}</Link>} · {dueLabel(r.document.due.state, r.document.due.days)}</p>}
                 {r.item?.status === "non_applicable_declare" && r.item.reason && <p className="mt-0.5 text-xs text-muted">Motif déclaré : {r.item.reason}</p>}
               </div>
               <div className="flex flex-wrap gap-1.5">

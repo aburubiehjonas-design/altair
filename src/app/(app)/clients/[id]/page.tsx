@@ -28,6 +28,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const c = g.customer, st = g.stats;
   const canManage = hasPermission(s.ctx.role, "customers.manage") && !c.anonymizedAt;
   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
+  // Export RGPD complet : seulement avec un accès à toute l'organisation (K-137).
+  const canPrivacyExport = hasPermission(s.ctx.role, "privacy.manage") && hasPermission(s.ctx.role, "customers.manage") && s.ctx.establishmentIds === null;
   const [dups, known] = canManage ? await Promise.all([possibleDuplicates(s.ctx, c.id), customerTags(s.ctx)]) : [[], []];
   const tiles: [string, string][] = [
     ["Visites", String(st.visits)], ["Couverts servis", String(st.covers)], ["Non venues", String(st.noShows)], ["Annulations", String(st.cancelled)],
@@ -42,9 +44,18 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           {c.anonymizedAt && <Badge tone="neutral">Anonymisée le {fmtDateTime(c.anonymizedAt)}</Badge>}
           {[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}
         </span>}
-        actions={!c.anonymizedAt && (hasPermission(s.ctx.role, "reservations.manage") || hasPermission(s.ctx.role, "quotes.manage")) ? <div className="flex flex-wrap gap-2">
-          {hasPermission(s.ctx.role, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
-          {hasPermission(s.ctx.role, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
+        actions={(!c.anonymizedAt && (hasPermission(s.ctx.role, "reservations.manage") || hasPermission(s.ctx.role, "quotes.manage"))) || canPrivacyExport ? <div className="flex flex-wrap items-start gap-2">
+          {!c.anonymizedAt && hasPermission(s.ctx.role, "reservations.manage") && <Link href={`/reservations/nouvelle?client=${c.id}`} className={`${btn} bg-accent text-white`}>Nouvelle réservation</Link>}
+          {!c.anonymizedAt && hasPermission(s.ctx.role, "quotes.manage") && <Link href={`/devis/nouveau?client=${c.id}`} className={btn}>Nouveau devis</Link>}
+          {canPrivacyExport && (
+            <details className="text-sm" data-privacy-export>
+              <summary className={`${btn} cursor-pointer list-none`}>Export RGPD (ZIP)</summary>
+              <div className="mt-2 max-w-xs rounded-xl border border-border bg-surface-2 p-3 text-xs">
+                <p className="mb-2">Toutes les données de ce client dans l&apos;organisation (fiche, réservations, devis, demandes, campagnes). L&apos;export est tracé ; vérifiez-le avant de le remettre.</p>
+                <a href={`/conformite/rgpd/export?client=${c.id}`} className="font-medium text-accent hover:underline">Télécharger l&apos;export</a>
+              </div>
+            </details>
+          )}
         </div> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
       {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-sm font-medium text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
