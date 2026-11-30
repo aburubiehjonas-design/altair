@@ -13,14 +13,16 @@ import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure, OperatingResult, Period } from "@/lib/finance";
-import { FINANCE_KPIS, buildWeeklySummary, lowestReadiness, rankFlags, type CompareMode, type FinanceKpi, type Rank, type SummaryEstablishment } from "@/lib/group/consolidation";
-import { lastWeek, previousPeriod, sameLastYear } from "@/lib/reports/period";
+import { FINANCE_KPIS, budgetAttainmentFigure, buildWeeklySummary, lowestReadiness, sumBalances, rankFlags, type CompareMode, type FinanceKpi, type Rank, type SummaryEstablishment } from "@/lib/group/consolidation";
+import { lastWeek, monthOf, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { countFigure } from "@/lib/reports/closing";
 import { getOperatingResult } from "./reporting";
 import { reputationComparison } from "./reputation";
 import { complianceOverview } from "./compliance";
 import { listAlerts, type AlertItem } from "./alerts";
 import { listEstablishments } from "./structure";
+import { treasury } from "./bank";
+import { budgetVsActual } from "./budget";
 
 type FinanceBlock = Record<FinanceKpi, { current: Figure; previous: Figure }>;
 export interface GroupLine {
@@ -31,6 +33,10 @@ export interface GroupLine {
   finance: FinanceBlock | null;
   reviews: { average: Figure; count: Figure; responseRate: Figure } | null;
   readiness: Figure | null;
+  /** Solde bancaire (module Banque), à aujourd'hui. */
+  treasury: Figure | null;
+  /** Objectif de CA du mois en cours atteint (module Budget). */
+  budget: Figure | null;
   alerts: { danger: Figure; warning: Figure; top: AlertItem[] } | null;
 }
 export interface GroupCompany { id: string; name: string; establishments: (GroupLine & { city: string | null })[]; subtotal: GroupLine | null }
@@ -84,6 +90,32 @@ export async function groupDashboard(ctx: AccessContext, period: Period, mode: C
     if (allIds.length > 1) readiness.set("total", lowestReadiness(allIds.map((id) => readiness.get(id)!).filter(Boolean), today, isDemo));
   }
 
+  // Trésorerie à aujourd'hui (module Banque) : solde de chaque établissement ; un total additionne les soldes connus.
+  const bank = new Map<string, Figure>();
+  if (can("bank.view") && allIds.length) {
+    // Sans compte bancaire : « Donnée manquante », jamais 0.
+    const missing = (): Figure => ({ ...sumBalances([], today, isDemo), key: "bank.balance", label: "Solde bancaire" });
+    for (const id of allIds) {
+      const t = await treasury(ctx, id, today, 30, { includeSales: false }, dbx);
+      bank.set(id, t.hasData ? t.figures.balance : missing());
+    }
+    for (const c of multiCompany) bank.set(`company:${c.id}`, sumBalances(c.ids.map((id) => bank.get(id)!), today, isDemo));
+    if (allIds.length > 1) bank.set("total", sumBalances(allIds.map((id) => bank.get(id)!), today, isDemo));
+  }
+
+  // Objectif de CA du mois en cours (module Budget), par le même moteur sur chaque périmètre.
+  const budget = new Map<string, Figure>();
+  if (can("finance.view") && allIds.length) {
+    const month = monthOf(today);
+    const scopes: [string, string[]][] = [...allIds.map((id) => [id, [id]] as [string, string[]]), ...multiCompany.map((c) => [`company:${c.id}`, c.ids] as [string, string[]])];
+    if (allIds.length > 1) scopes.push(["total", allIds]);
+    for (const [key, ids] of scopes) {
+      const b = await budgetVsActual(ctx, ids, today.slice(0, 7), today, dbx);
+      const rev = b.lines.find((l) => l.key === "revenueHt")!;
+      budget.set(key, budgetAttainmentFigure(rev.attainment, rev.actual, b.budgeted, b.establishments, month, today, isDemo));
+    }
+  }
+
   // Alertes du jour, établissement par établissement (le centre d'alertes applique lui-même les droits de chaque module).
   const alertItems = new Map<string, AlertItem[]>();
   for (const id of allIds) alertItems.set(id, await listAlerts(ctx, [id], today, dbx));
@@ -101,6 +133,8 @@ export async function groupDashboard(ctx: AccessContext, period: Period, mode: C
     finance: finance.get(key) ?? null,
     reviews: reviews.get(key) ?? null,
     readiness: readiness.get(key) ?? null,
+    treasury: bank.get(key) ?? null,
+    budget: budget.get(key) ?? null,
     alerts: alertBlock(alertIds.flatMap((id) => alertItems.get(id) ?? [])),
   });
 
@@ -116,11 +150,12 @@ export async function groupDashboard(ctx: AccessContext, period: Period, mode: C
   const ranks: Record<string, Map<string, Rank>> = {};
   for (const k of FINANCE_KPIS) ranks[k.key] = rankFlags(flat.map((l) => ({ id: l.key, figure: l.finance?.[k.key].current })), k.lowerIsBetter);
   ranks.reviews = rankFlags(flat.map((l) => ({ id: l.key, figure: l.reviews?.average })), false);
+  ranks.budget = rankFlags(flat.map((l) => ({ id: l.key, figure: l.budget })), false);
   ranks.readiness = rankFlags(flat.map((l) => ({ id: l.key, figure: l.readiness })), false);
 
   return {
     period, previous, mode, companies: out, total, ranks, establishmentCount: allIds.length, isDemo,
-    access: { finance: can("finance.view"), reviews: can("reviews.view"), compliance: can("compliance.view") },
+    access: { finance: can("finance.view"), reviews: can("reviews.view"), compliance: can("compliance.view"), bank: can("bank.view") },
   };
 }
 
@@ -128,7 +163,7 @@ export type GroupDashboard = Awaited<ReturnType<typeof groupDashboard>>;
 
 const toSummary = (l: GroupLine, companyName: string): SummaryEstablishment => ({
   name: l.name, companyName,
-  finance: l.finance, reviewAverage: l.reviews?.average ?? null, reviewCount: l.reviews?.count ?? null, readiness: l.readiness,
+  finance: l.finance, reviewAverage: l.reviews?.average ?? null, reviewCount: l.reviews?.count ?? null, readiness: l.readiness, treasury: l.treasury, budget: l.budget,
   alerts: l.alerts ? { danger: Number(l.alerts.danger.value ?? 0), warning: Number(l.alerts.warning.value ?? 0), top: l.alerts.top.map((a) => a.title) } : null,
 });
 

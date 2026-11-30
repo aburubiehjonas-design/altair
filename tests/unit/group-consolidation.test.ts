@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Figure } from "@/lib/finance";
-import { buildWeeklySummary, figureText, isCompareMode, lowestReadiness, rankFlags } from "@/lib/group/consolidation";
+import { budgetAttainmentFigure, buildWeeklySummary, figureText, isCompareMode, lowestReadiness, rankFlags, sumBalances } from "@/lib/group/consolidation";
 
 const fig = (value: string | null, unit: Figure["unit"] = "percent", label = "x"): Figure => ({
   key: "k", label, value, unit, status: value === null ? "missing" : "estimated", reliability: "medium", formula: "f", sources: [], period: { from: "2026-11-01", to: "2026-11-30" },
@@ -39,6 +39,16 @@ describe("tableau de bord groupe : règles pures", () => {
     expect(figureText(fig("1234.50", "EUR"))).toMatch(/1\s?234,50\s?€/);
     expect(isCompareMode("n1")).toBe(true);
     expect(isCompareMode("autre")).toBe(false);
+  });
+
+  it("trésorerie d'un ensemble et objectif du mois : jamais 0 inventé", () => {
+    expect(sumBalances([fig("100.50", "EUR"), fig("-20.25", "EUR")], "2026-11-30", false)).toMatchObject({ value: "80.25", reliability: "medium" });
+    const partial = sumBalances([fig("100", "EUR"), fig(null, "EUR")], "2026-11-30", false);
+    expect(partial).toMatchObject({ value: "100.00", reliability: "low" });
+    expect(sumBalances([fig(null, "EUR")], "2026-11-30", false).value).toBeNull();
+    const nov = { from: "2026-11-01", to: "2026-11-30" };
+    expect(budgetAttainmentFigure("92.5", fig("1000", "EUR"), 1, 1, nov, "2026-11-15", false)).toMatchObject({ value: "92.5", status: "estimated", period: { from: "2026-11-01", to: "2026-11-15" } });
+    expect(budgetAttainmentFigure(null, fig("1000", "EUR"), 0, 2, nov, "2026-11-15", false).warnings[0]).toBe("Aucun objectif saisi pour ce mois.");
   });
 
   it("résumé hebdomadaire : objet, comparaison, données manquantes jamais remplacées par 0", () => {

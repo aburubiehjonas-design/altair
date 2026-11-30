@@ -355,7 +355,8 @@
 ## Tableau de bord groupe
 - [x] v0.107 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu
 - [ ] Envoi réel du résumé du lundi (destinataires, programmation dans Rapports) après accord du porteur (K-186)
-- [ ] Trésorerie, achats et budget dans la vue côte à côte
+- [x] Trésorerie (solde du jour) et objectif de CA du mois dans la vue côte à côte
+- [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

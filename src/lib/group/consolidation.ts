@@ -83,6 +83,8 @@ export interface SummaryEstablishment {
   reviewAverage: Figure | null;
   reviewCount: Figure | null;
   readiness: Figure | null;
+  treasury?: Figure | null;
+  budget?: Figure | null;
   alerts: { danger: number; warning: number; top: string[] } | null;
 }
 
@@ -115,6 +117,8 @@ function kpiLine(e: SummaryEstablishment): string[] {
 function block(e: SummaryEstablishment, title: string): { title: string; items: string[] } {
   const items = kpiLine(e);
   if (e.reviewAverage) items.push(`Avis : ${figureText(e.reviewAverage)}${e.reviewAverage.value !== null ? " / 5" : ""}${e.reviewCount?.value ? ` sur ${e.reviewCount.value} avis` : ""}`);
+  if (e.budget) items.push(`Objectif de CA du mois : ${e.budget.value === null ? "Donnée manquante" : `${figureText(e.budget)} atteint`}`);
+  if (e.treasury) items.push(`Trésorerie : ${figureText(e.treasury)}`);
   if (e.readiness) items.push(`Conformité : ${e.readiness.value === null ? "non vérifiable" : `${e.readiness.value} / 100`}`);
   if (e.alerts) {
     items.push(`Alertes : ${e.alerts.danger} urgente(s), ${e.alerts.warning} à surveiller`);
@@ -140,4 +144,39 @@ export function buildWeeklySummary(input: WeeklySummaryInput): WeeklySummary {
     `Le détail : ${input.appUrl.replace(/\/$/, "")}/groupe?from=${input.period.from}&to=${input.period.to}&cmp=precedente`,
   ].join("\n");
   return { subject, text, lines };
+}
+
+/**
+ * Trésorerie d'un ensemble : somme exacte des soldes bancaires connus (module Banque), comme la tuile du centre de commande.
+ * Un établissement sans compte n'est jamais compté pour 0 : il est signalé ; aucun solde connu = « Donnée manquante ».
+ */
+export function sumBalances(figures: readonly Figure[], today: string, isDemo: boolean): Figure {
+  const known = figures.filter((f) => f.value !== null);
+  const total = known.length ? Money.sum(known.map((f) => Money.of(f.value!))).toFixed() : null;
+  const lastSync = known.map((f) => f.lastSyncAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
+  return {
+    key: "group.bank.balance", label: "Solde bancaire", value: total, unit: "EUR",
+    status: total === null ? "missing" : "real_unvalidated", reliability: total === null ? "none" : known.length === figures.length ? "medium" : "low",
+    formula: "somme des soldes bancaires des établissements (module Banque : solde d'ouverture + relevés importés)",
+    sources: ["Relevés bancaires importés"], period: { from: today, to: today }, lastSyncAt: lastSync, computedAt: new Date().toISOString(),
+    validation: "not_validated", evidence: [], isDemo,
+    warnings: total === null ? ["Aucun compte bancaire renseigné pour ces établissements."]
+      : known.length < figures.length ? [`${figures.length - known.length} établissement(s) sans compte bancaire : solde partiel.`] : [],
+  };
+}
+
+/**
+ * Objectif de CA du mois atteint (module Budget) : réalisé ÷ objectif au prorata des jours écoulés × 100. Aucun objectif
+ * (ou objectif manquant sur un des établissements) = « Donnée manquante ».
+ */
+export function budgetAttainmentFigure(attainment: string | null, actual: Figure, budgeted: number, establishments: number, month: Period, today: string, isDemo: boolean): Figure {
+  const reason = budgeted === 0 ? "Aucun objectif saisi pour ce mois." : budgeted < establishments ? `Objectif saisi pour ${budgeted} établissement(s) sur ${establishments} : cumul non comparable.` : "Chiffre d'affaires du mois non disponible.";
+  return {
+    key: "group.budget.revenue_attainment", label: "Objectif de CA du mois atteint", value: attainment, unit: "percent",
+    status: attainment === null ? "missing" : "estimated", reliability: attainment === null ? "none" : actual.reliability,
+    formula: "CA HT réalisé ÷ objectif de CA HT (au prorata des jours écoulés pour le mois en cours) × 100 (module Budget)",
+    sources: ["Objectifs mensuels (Budget)", ...actual.sources], period: { from: month.from, to: today < month.to ? today : month.to }, lastSyncAt: actual.lastSyncAt,
+    computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], isDemo,
+    warnings: attainment === null ? [reason] : ["Prorata linéaire : ne tient pas compte des jours de fermeture ni du poids des jours de la semaine."],
+  };
 }

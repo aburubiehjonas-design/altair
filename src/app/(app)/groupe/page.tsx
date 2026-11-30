@@ -74,6 +74,8 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
                 href={id ? (k.key === "laborCostRatio" ? `/finance/masse-salariale${q(id)}` : k.key === "revenueHt" || k.key === "covers" || k.key === "averageTicketTtc" ? `/ventes${q(id)}` : `/finance/resultat${q(id)}`) : undefined} />
             ))
           : null}
+        {g.access.finance && <Cell figure={l.budget} rank={rk("budget", id)} href={id ? `/finance/budget?e=${id}` : "/finance/budget"} />}
+        {g.access.bank && <Cell figure={l.treasury} href={id ? `/banque?e=${id}` : "/banque"} />}
         {g.access.reviews && <Cell figure={l.reviews?.average} rank={rk("reviews", id)} href={id ? `/reputation/analyse${q(id)}` : undefined} suffix=" / 5" />}
         {g.access.compliance && <Cell figure={l.readiness} rank={rk("readiness", id)} href={id ? `/conformite?e=${id}` : undefined} />}
         <td data-alerts className="whitespace-nowrap">
@@ -116,11 +118,13 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
       </div>
 
       <Card className="overflow-x-auto p-0">
-        <table className={cn(tableClass, "min-w-[1100px]")} aria-label="Indicateurs par établissement">
+        <table className={cn(tableClass, "min-w-[1300px]")} aria-label="Indicateurs par établissement">
           <thead>
             <tr>
               <th>Établissement</th>
               {g.access.finance && FINANCE_KPIS.map((k) => <th key={k.key}>{k.short}</th>)}
+              {g.access.finance && <th title="Mois en cours, au prorata des jours écoulés">Objectif CA du mois</th>}
+              {g.access.bank && <th title="Solde bancaire à aujourd'hui">Trésorerie</th>}
               {g.access.reviews && <th>Note des avis</th>}
               {g.access.compliance && <th>Conformité /100</th>}
               <th>Alertes du jour</th>

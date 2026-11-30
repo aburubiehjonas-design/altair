@@ -4,6 +4,8 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
 import { addReview } from "@/lib/services/reputation";
+import { saveAccount } from "@/lib/services/bank";
+import { saveBudget } from "@/lib/services/budget";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { groupDashboard, weeklyGroupSummary } from "@/lib/services/group-dashboard";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -91,13 +93,35 @@ describe("tableau de bord groupe", () => {
     expect(manager.total).toBeNull();
 
     const chef = await groupDashboard({ ...A.ctx, role: "chef" }, NOV, "precedente", TODAY);
-    expect(chef.access).toEqual({ finance: false, reviews: false, compliance: false });
+    expect(chef.access).toEqual({ finance: false, reviews: false, compliance: false, bank: false });
     expect(chef.companies[1]!.establishments[0]!.finance).toBeNull();
     expect(chef.total!.reviews).toBeNull();
 
     await expect(groupDashboard({ ...A.ctx, role: "staff" }, NOV, "precedente", TODAY)).rejects.toThrow(PermissionDeniedError);
     const other = await groupDashboard(B.ctx, NOV, "precedente", TODAY);
     expect(other.companies.flatMap((c) => c.establishments.map((e) => e.name))).toEqual(["Ailleurs"]);
+  });
+
+  it("trésorerie (somme des soldes connus) et objectif de CA du mois (module Budget)", async () => {
+    await saveAccount(A.ctx, null, { establishmentId: soleil, name: "Compte courant", openingBalance: "5000,00", openingDate: "2026-11-01" });
+    await saveAccount(A.ctx, null, { establishmentId: lune, name: "Compte courant", openingBalance: "1200,50", openingDate: "2026-11-01" });
+    await saveBudget(A.ctx, { establishmentId: soleil, month: "2026-11", revenueHt: "2500" });
+    const g = await groupDashboard(A.ctx, NOV, "precedente", TODAY);
+    const line = (id: string) => g.companies.flatMap((c) => c.establishments).find((e) => e.establishmentId === id)!;
+    expect(line(soleil).treasury!.value).toBe("5000.00");
+    expect(line(etoile).treasury!.value).toBeNull();
+    const sub = g.companies.find((c) => c.id === coSoleil)!.subtotal!;
+    expect(sub.treasury!.value).toBe("6200.50");
+    expect(g.total!.treasury!.value).toBe("6200.50");
+    expect(g.total!.treasury!.warnings[0]).toMatch(/1 établissement\(s\) sans compte/);
+    // Novembre terminé le 30 : 2 000 € réalisés pour 2 500 € d'objectif.
+    expect(line(soleil).budget!.value).toBe("80.0");
+    expect(line(lune).budget!.value).toBeNull();
+    expect(sub.budget!.value).toBeNull();
+    expect(sub.budget!.warnings[0]).toMatch(/1 établissement\(s\) sur 2/);
+    const chef = await groupDashboard({ ...A.ctx, role: "chef" }, NOV, "precedente", TODAY);
+    expect(chef.access.bank).toBe(false);
+    expect(chef.total!.treasury).toBeNull();
   });
 
   it("résumé hebdomadaire : semaine écoulée comparée à la précédente, rien n'est envoyé", async () => {
