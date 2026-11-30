@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { saveOnlineSettings } from "@/lib/services/online-booking";
+import { BookingChannelError, saveBookingChannels } from "@/lib/services/booking-channels";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
@@ -15,7 +16,7 @@ import type { FormState } from "@/components/ui/action-form";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof ReservationError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof ReservationError || e instanceof BookingChannelError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[reservations]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -154,4 +155,15 @@ export async function onlineSettingsAction(_p: FormState, f: FormData): Promise<
   } catch (e) { return fail(e); }
   revalidatePath("/reservations", "layout");
   return { status: "success", message: enabled ? "Réservation en ligne ouverte." : "Réservation en ligne fermée." };
+}
+
+/** Bouton « Réserver » : canal par emplacement (Instagram, Google, site) et liens des pages TheFork, OpenTable, Zenchef. */
+export async function bookingChannelsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try {
+    await saveBookingChannels(s.ctx, { establishmentId: str(f, "establishmentId"), instagram: str(f, "instagram"), google: str(f, "google"), site: str(f, "site"),
+      theforkUrl: str(f, "theforkUrl"), opentableUrl: str(f, "opentableUrl"), zenchefUrl: str(f, "zenchefUrl") });
+  } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: "Boutons « Réserver » enregistrés. Les liens déjà collés sur Instagram et Google suivent ce choix tout de suite." };
 }

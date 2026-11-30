@@ -1,0 +1,110 @@
+/**
+ * Bouton « Réserver » au choix (Instagram, Google, site) : réglage du canal par emplacement, liens des pages du restaurant
+ * chez TheFork, OpenTable et Zenchef, redirection publique depuis le lien ALTAIR et statistiques (clics, réservations par origine).
+ * Aucune réservation n'est lue chez une plateforme : tant qu'aucun accès partenaire n'est vérifié (registre des intégrations),
+ * seules les réservations prises par la page ALTAIR arrivent d'elles-mêmes dans l'agenda.
+ */
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { BOOKING_PLACEMENTS, PARTNER_TARGETS, isBookingPlacement, isBookingTarget, normalizePartnerUrl, resolveTarget, type BookingPlacement, type BookingTarget, type ChannelChoice, type PartnerTarget } from "@/lib/reservations/channels";
+import { addDays } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { isPublicBookingOpen } from "./online-booking";
+
+export class BookingChannelError extends Error {}
+
+const BC = schema.bookingChannels;
+const CLICKS = schema.bookingButtonClicks;
+
+function choiceOf(row: typeof BC.$inferSelect | undefined, altairOpen: boolean): ChannelChoice {
+  return {
+    targets: { instagram: (row?.instagramTarget ?? "altair") as BookingTarget, google: (row?.googleTarget ?? "altair") as BookingTarget, site: (row?.siteTarget ?? "altair") as BookingTarget },
+    urls: { thefork: row?.theforkUrl ?? null, opentable: row?.opentableUrl ?? null, zenchef: row?.zenchefUrl ?? null },
+    altairOpen,
+  };
+}
+
+/** Réglages, destination actuelle de chaque bouton et statistiques des 30 derniers jours. */
+export async function getBookingChannels(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx.select().from(BC).where(and(eq(BC.establishmentId, establishmentId), eq(BC.organizationId, ctx.organizationId)));
+  const [rs] = await dbx.select({ token: schema.reservationSettings.onlineToken }).from(schema.reservationSettings)
+    .where(and(eq(schema.reservationSettings.establishmentId, establishmentId), eq(schema.reservationSettings.organizationId, ctx.organizationId)));
+  const token = rs?.token ?? null;
+  const altairOpen = token ? await isPublicBookingOpen(token, dbx) : false;
+  const choice = choiceOf(row, altairOpen);
+  const since = addDays(todayParis(now), -29);
+  const clicks = await dbx.select({ placement: CLICKS.placement, target: CLICKS.target, n: sql<number>`sum(${CLICKS.clicks})::int` }).from(CLICKS)
+    .where(and(eq(CLICKS.organizationId, ctx.organizationId), eq(CLICKS.establishmentId, establishmentId), gte(CLICKS.day, since))).groupBy(CLICKS.placement, CLICKS.target);
+  const R = schema.reservations;
+  const bySource = await dbx.select({ source: R.source, n: sql<number>`count(*)::int` }).from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, establishmentId), gte(R.day, since), isNull(R.cancelledAt),
+      inArray(R.source, ["site", "reseaux", "google", "thefork", "opentable"]))).groupBy(R.source);
+  return {
+    token, altairOpen, choice,
+    placements: BOOKING_PLACEMENTS.map((p) => ({ ...p, chosen: choice.targets[p.code], resolved: resolveTarget(choice, p.code) })),
+    clicks: clicks.map((c) => ({ placement: c.placement, target: c.target, clicks: c.n })),
+    reservationsBySource: Object.fromEntries(bySource.map((b) => [b.source, b.n])) as Record<string, number>,
+    since,
+  };
+}
+
+export const bookingChannelsSchema = z.object({
+  establishmentId: z.string().uuid(),
+  instagram: z.string(), google: z.string(), site: z.string(),
+  theforkUrl: z.string().optional().default(""), opentableUrl: z.string().optional().default(""), zenchefUrl: z.string().optional().default(""),
+});
+
+/** Enregistre les choix. Un canal de plateforme exige son lien ; un lien hors du domaine de la plateforme est refusé. */
+export async function saveBookingChannels(ctx: AccessContext, input: z.input<typeof bookingChannelsSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reservations.settings");
+  const d = bookingChannelsSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const urls: Record<PartnerTarget, string | null> = { thefork: null, opentable: null, zenchef: null };
+  for (const t of PARTNER_TARGETS) {
+    const raw = d[`${t}Url` as const].trim();
+    if (!raw) continue;
+    const ok = normalizePartnerUrl(t, raw);
+    if (!ok) throw new BookingChannelError(`Lien ${t === "thefork" ? "TheFork" : t === "opentable" ? "OpenTable" : "Zenchef"} refusé : collez l'adresse https de la page de votre restaurant sur ce site.`);
+    urls[t] = ok;
+  }
+  const targets = {} as Record<BookingPlacement, BookingTarget>;
+  for (const p of BOOKING_PLACEMENTS) {
+    const v = d[p.code];
+    if (!isBookingTarget(v)) throw new BookingChannelError("Canal inconnu.");
+    if (v !== "altair" && !urls[v]) throw new BookingChannelError(`${p.label} : renseignez d'abord le lien de votre page ${v === "thefork" ? "TheFork" : v === "opentable" ? "OpenTable" : "Zenchef"}.`);
+    targets[p.code] = v;
+  }
+  const values = { instagramTarget: targets.instagram, googleTarget: targets.google, siteTarget: targets.site, theforkUrl: urls.thefork, opentableUrl: urls.opentable, zenchefUrl: urls.zenchef, updatedBy: ctx.userId, updatedAt: new Date() };
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(BC).where(and(eq(BC.establishmentId, d.establishmentId), eq(BC.organizationId, ctx.organizationId)));
+    await tx.insert(BC).values({ establishmentId: d.establishmentId, organizationId: ctx.organizationId, ...values })
+      .onConflictDoUpdate({ target: BC.establishmentId, set: values, where: eq(BC.organizationId, ctx.organizationId) });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reservation.booking_channels", entityType: "establishment", entityId: d.establishmentId,
+      before: before ? { instagram: before.instagramTarget, google: before.googleTarget, site: before.siteTarget } : null, after: { ...targets, links: PARTNER_TARGETS.filter((t) => !!urls[t]) } });
+  });
+  return targets;
+}
+
+/**
+ * Lien public du bouton : établissement retrouvé par le jeton de sa page de réservation, destination résolue, clic compté.
+ * Renvoie l'adresse vers laquelle rediriger, ou null (lien inconnu, aucun canal disponible).
+ */
+export async function resolveBookingButton(token: string, placement: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<{ url: string; target: BookingTarget } | null> {
+  if (!isBookingPlacement(placement) || !token || token.length > 64 || !/^[\w-]+$/.test(token)) return null;
+  const RS = schema.reservationSettings;
+  const [r] = await dbx.select({ est: RS.establishmentId, org: RS.organizationId, ch: BC }).from(RS).leftJoin(BC, eq(BC.establishmentId, RS.establishmentId)).where(eq(RS.onlineToken, token)).limit(1);
+  if (!r) return null;
+  const choice = choiceOf(r.ch ?? undefined, await isPublicBookingOpen(token, dbx));
+  const res = resolveTarget(choice, placement);
+  if (!res) return null;
+  const url = res.target === "altair" ? `/reserver/${token}?via=${placement}` : choice.urls[res.target as PartnerTarget]!;
+  await dbx.insert(CLICKS).values({ establishmentId: r.est, organizationId: r.org, day: todayParis(now), placement, target: res.target, clicks: 1 })
+    .onConflictDoUpdate({ target: [CLICKS.establishmentId, CLICKS.day, CLICKS.placement, CLICKS.target], set: { clicks: sql`${CLICKS.clicks} + 1` } });
+  return { url, target: res.target };
+}
