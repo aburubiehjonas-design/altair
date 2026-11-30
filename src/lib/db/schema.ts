@@ -2932,7 +2932,7 @@ export const automationSettings = pgTable("automation_settings", {
 
 /* ───────── Réputation (avis clients) ───────── */
 
-/** Avis client saisi ou importé (Google, Tripadvisor…) ; ALTAIR ne publie rien sur les plateformes. */
+/** Avis client saisi, importé ou lu chez Google (v0.131) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). */
 export const reviews = pgTable("reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2957,9 +2957,17 @@ export const reviews = pgTable("reviews", {
   /** Alerte immédiate envoyée (cloche, et e-mail si la boîte est active) : jamais deux fois. */
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
+  /** Avis lu par API (v0.131) : identifiant Google (`reviewId`), nom de ressource (pour `updateReply`), dernière modification chez Google. */
+  externalId: text("external_id"),
+  externalName: text("external_name"),
+  externalUpdatedAt: timestamp("external_updated_at", { withTimezone: true }),
+  /** Origine de la réponse : saisie dans ALTAIR, lue chez Google, ou publiée automatiquement par ALTAIR. */
+  replyOrigin: text("reply_origin"),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("reviews_fingerprint_uq").on(t.establishmentId, t.fingerprint),
+  uniqueIndex("reviews_external_uq").on(t.establishmentId, t.source, t.externalId).where(sql`${t.externalId} IS NOT NULL`),
+  check("reviews_reply_origin_ck", sql`${t.replyOrigin} IS NULL OR ${t.replyOrigin} IN ('manuel', 'google', 'auto')`),
   index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
   index("reviews_assigned_idx").on(t.organizationId, t.assignedTo).where(sql`${t.assignedTo} IS NOT NULL`),
   check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
@@ -3036,6 +3044,51 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
   primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
   check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
   check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+]);
+
+/** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
+export type AutopublishLevel = { enabled: boolean; delayHours: number };
+export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
+
+/**
+ * Publication automatique des réponses aux avis Google (v0.131, ADR-141) : par établissement et par note, désactivée par défaut
+ * (sans ligne : rien n'est publié). Activation confirmée par un texte saisi ; `paused_reason` = mise en pause automatique.
+ */
+export const reviewAutopublish = pgTable("review_autopublish", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  levels: jsonb("levels").$type<AutopublishLevels>().notNull(),
+  enabledBy: uuid("enabled_by").references(() => users.id, { onDelete: "set null" }),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  confirmation: text("confirmation"),
+  pausedReason: text("paused_reason"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). */
+export const reviewPublications = pgTable("review_publications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  reviewId: uuid("review_id").notNull().references(() => reviews.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  /** Note (1 à 5) pour laquelle la réponse a été rédigée : si l'avis change de note, la réponse n'est jamais publiée telle quelle. */
+  rating: integer("rating").notNull(),
+  text: text("text").notNull(),
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  blockedWords: jsonb("blocked_words").$type<string[]>(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  googleReplyState: text("google_reply_state"),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("review_publications_review_uq").on(t.reviewId),
+  index("review_publications_due_idx").on(t.status, t.nextAttemptAt),
+  check("review_publications_status_ck", sql`${t.status} IN ('scheduled', 'publishing', 'published', 'failed', 'blocked', 'cancelled', 'skipped')`),
 ]);
 
 /**

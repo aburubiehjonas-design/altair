@@ -45,7 +45,8 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
   ],
   [MAIL_PROVIDER]: [{ from: "Adresse Gmail et nom d'expéditeur", to: "Expéditeur des e-mails d'ALTAIR", note: "Envoi seulement : aucune lecture de la boîte." }],
   [GOOGLE_ACCOUNT_PROVIDER]: [{ from: "E-mail du compte Google", to: "Compte relié (affiché, jamais modifié)", note: "Connexion en un clic (OAuth 2.0) : aucun mot de passe saisi dans ALTAIR." },
-    { from: "Droit « business.manage »", to: "Fiche d'établissement Google", note: "Lecture des avis et de la fiche dès que Google aura accordé l'accès aux API." }],
+    { from: "Droit « business.manage »", to: "Fiche d'établissement Google", note: "Lecture des avis et de la fiche dès que Google aura accordé l'accès aux API." },
+    { from: "Avis Google (accounts.locations.reviews)", to: "Réputation › avis (source Google)", note: "Réponse publiée sur Google seulement si la publication automatique a été activée pour la note (Réputation › Règles de réponse)." }],
   [AI_PROVIDER]: [{ from: "Clé API Anthropic", to: "Assistant ALTAIR", note: "Les chiffres viennent des moteurs d'ALTAIR, jamais de l'IA." }],
 };
 
@@ -205,7 +206,7 @@ export async function disconnectConnector(ctx: AccessContext, provider: string, 
   }
   if (provider === MAIL_PROVIDER) { await disconnectMail(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
   if (provider === AI_PROVIDER) { await removeAiKey(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
-  if (provider === GOOGLE_ACCOUNT_PROVIDER) { await disconnectGoogleAccount(ctx, dbx); return { recordsDeleted: 0, historyDeleted: 0 }; }
+  if (provider === GOOGLE_ACCOUNT_PROVIDER) { const r = await disconnectGoogleAccount(ctx, dbx); return { recordsDeleted: r?.reviewsDeleted ?? 0, historyDeleted: 0 }; }
   throw new ConnectError("Aucun accès enregistré pour ce service : rien à déconnecter.");
 }
 

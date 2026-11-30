@@ -110,9 +110,9 @@ export async function accountsToConnect(ctx: AccessContext, dbx: DB = defaultDb,
     how: "Un clic sur « Se connecter avec Google », puis « Autoriser » sur la page de Google. Aucun mot de passe saisi dans ALTAIR.",
     fills: ["Avis Google", "Note et fiche d'établissement", "Bouton « Réserver » de la fiche"],
     state: g.state ?? (gcfg.ok ? "ready" : "waiting"),
-    detail: g.state === "connected" ? `Compte ${gAccount ?? "Google"} relié. Lecture des avis dès que Google aura ouvert l'accès aux API de fiche.` : g.state === "failing" ? g.row?.lastError ?? "Dernier test en échec." : gcfg.ok ? null : gcfg.reason,
+    detail: g.state === "connected" ? `Compte ${gAccount ?? "Google"} relié. Choisissez la fiche de chaque établissement dans Réputation › Google (lecture des avis dès que Google aura ouvert l'accès aux API de fiche).` : g.state === "failing" ? g.row?.lastError ?? "Dernier test en échec." : gcfg.ok ? null : gcfg.reason,
     action: g.state === "connected" ? { label: "Voir la connexion", href: `/connect/${GOOGLE_ACCOUNT_PROVIDER}` } : gcfg.ok ? { label: "Se connecter avec Google", href: "/connect/oauth/google" } : null,
-    fallback: { label: "Avis importés en attendant", href: "/reputation" },
+    fallback: g.state === "connected" ? { label: "Choisir les fiches (Réputation › Google)", href: "/reputation/google" } : { label: "Avis importés en attendant", href: "/reputation" },
   });
 
   const mail = connState(by(MAIL_PROVIDER));

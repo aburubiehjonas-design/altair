@@ -2,7 +2,8 @@
  * Réputation : avis clients saisis à la main ou importés (CSV), réponses préparées puis copiées sur la plateforme,
  * indicateurs (note moyenne, répartition, taux de réponse, avis négatifs en attente), lien et QR code « laisser un avis ».
  * Droits : `reviews.view` (lecture), `reviews.manage` (saisie, import, réponse, réglages).
- * ALTAIR ne lit ni ne publie rien sur Google : l'API Business Profile doit d'abord être accordée par Google.
+ * Google (v0.131) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
+ * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
 import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -75,9 +76,11 @@ const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
  * Applique la règle de la note à des avis tout juste insérés (dans la transaction de saisie ou d'import) : action recopiée dans
  * `rule_action` ; pour un avis récent (moins de 7 jours), alerte immédiate (cloche aux propriétaires et à la direction, e-mail
  * si demandé, boîte active et organisation réelle) ou transmission (responsable désigné, sinon les gérants de l'établissement).
- * La personne qui saisit n'est pas prévenue elle-même (K-151). Rien n'est publié ni envoyé au client.
+ * La personne qui saisit n'est pas prévenue elle-même (K-151) ; `actorId` null (synchronisation Google) : tout le monde est prévenu.
+ * Rien n'est envoyé au client ; la publication automatique (v0.131) est décidée à part (review-autopublish).
  */
-async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: string, rows: Inserted[], today: string, mode: "single" | "import") {
+export async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: string, rows: Inserted[], today: string, mode: "single" | "import", opts: { actorId?: string | null } = {}) {
+  const actorId = opts.actorId === undefined ? ctx.userId : opts.actorId;
   const out = { actions: new Map<string, ReplyAction>(), notified: 0, emailed: 0, alerted: 0, assigned: 0, assignedTo: null as string | null };
   if (!rows.length) return out;
   const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
@@ -104,7 +107,7 @@ async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: str
     const alerted = toAlert.filter((r) => marked.some((m) => m.id === r.id));
     out.alerted = alerted.length;
     if (alerted.length) {
-      const people = (await reviewRecipients(tx, ctx.organizationId, establishmentId, ALERT_ROLES)).filter((p) => p.id !== ctx.userId);
+      const people = (await reviewRecipients(tx, ctx.organizationId, establishmentId, ALERT_ROLES)).filter((p) => p.id !== actorId);
       const one = alerted.length === 1 && mode === "single" ? alerted[0]! : null;
       const title = one ? `Avis ${one.rating} ★ reçu : ${estName}` : `${alerted.length} avis ${label(alerted)} importés : ${estName}`;
       await notify(tx, ctx.organizationId, people.map((p) => p.id), {
@@ -117,13 +120,18 @@ async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: str
       // E-mail : seulement si demandé, organisation réelle et boîte d'envoi active (sinon : cloche seulement).
       const cfg = policy.emailAlerts && org && !org.isDemo ? await activeMailConfig(ctx.organizationId, tx) : null;
       if (cfg) {
+        const [ap] = await tx.select({ levels: schema.reviewAutopublish.levels, paused: schema.reviewAutopublish.pausedReason }).from(schema.reviewAutopublish)
+          .where(and(eq(schema.reviewAutopublish.establishmentId, establishmentId), eq(schema.reviewAutopublish.organizationId, ctx.organizationId)));
+        const auto = !!ap && !ap.paused && Object.values(ap.levels ?? {}).some((l) => l?.enabled);
+        const publishNote = auto ? "La publication automatique des réponses sur Google est activée pour certaines notes : vérifiez dans ALTAIR la réponse prévue (modifiable ou annulable avant publication)."
+          : "ALTAIR ne publie rien : la réponse se prépare dans ALTAIR puis se copie sur la plateforme.";
         for (const p of people) {
           // Minimisation : ni le texte de l'avis ni son auteur dans l'e-mail.
           const what = one ? `Un avis ${one.rating} ★ (${sourceLabel(one.source)}, ${one.reviewedOn.split("-").reverse().join("/")}) vient d'être enregistré pour ${estName}.`
             : `${alerted.length} avis ${label(alerted)} récents viennent d'être importés pour ${estName}.`;
           const sent = await enqueueMail(tx, ctx.organizationId, {
             kind: "avis_alerte", to: p.email, subject: title,
-            text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\nALTAIR ne publie rien : la réponse se prépare dans ALTAIR puis se copie sur la plateforme.\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/reputation/reponses\n\n${cfg.senderName}`,
+            text: `Bonjour ${p.displayName.split(" ")[0] ?? p.displayName},\n\n${what}\nÀ consulter et à traiter : ${cfg.appUrl}${one ? `/reputation/${one.id}` : listHref}\n\n${publishNote}\n\nPour modifier les règles de réponse ou ne plus recevoir ces e-mails : ${cfg.appUrl}/reputation/reponses\n\n${cfg.senderName}`,
           }, cfg);
           if (sent) out.emailed++;
         }
@@ -145,7 +153,7 @@ async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: str
       if (!managers.length) managers = await reviewRecipients(tx, ctx.organizationId, establishmentId, ["owner", "director"]);
       people = managers.map((m) => m.id);
     }
-    people = people.filter((u) => u !== ctx.userId);
+    people = people.filter((u) => u !== actorId);
     const one = toPass.length === 1 && mode === "single" ? toPass[0]! : null;
     await notify(tx, ctx.organizationId, people, {
       kind: "avis_transmis",
@@ -190,7 +198,14 @@ export async function saveReply(ctx: AccessContext, id: string, replyText: strin
     if (bad.length) throw new ReviewError(`La réponse contient un mot interdit : « ${bad[0]} ». Modifiez-la avant de l'enregistrer.`);
   }
   await dbx.transaction(async (tx) => {
-    await tx.update(V).set({ replyText: text || null, repliedAt: text ? (before.repliedAt ?? now) : null, repliedBy: text ? ctx.userId : null }).where(eq(V.id, id));
+    // Verrou sur la publication automatique de l'avis : une publication en cours chez Google n'est jamais court-circuitée en silence.
+    const [pub] = await tx.select({ status: schema.reviewPublications.status }).from(schema.reviewPublications)
+      .where(and(eq(schema.reviewPublications.reviewId, id), eq(schema.reviewPublications.organizationId, ctx.organizationId))).for("update");
+    if (pub?.status === "publishing") throw new ReviewError("Une réponse automatique est en cours de publication sur Google : rechargez la page dans une minute.");
+    await tx.update(V).set({ replyText: text || null, repliedAt: text ? (before.repliedAt ?? now) : null, repliedBy: text ? ctx.userId : null, replyOrigin: text ? "manuel" : null }).where(eq(V.id, id));
+    // Réponse saisie à la main : une publication automatique prévue est annulée (la réponse saisie n'est pas publiée sur Google, K-224).
+    if (text) await tx.update(schema.reviewPublications).set({ status: "cancelled", lastError: "Réponse saisie à la main.", nextAttemptAt: null, updatedAt: now })
+      .where(and(eq(schema.reviewPublications.reviewId, id), eq(schema.reviewPublications.organizationId, ctx.organizationId), inArray(schema.reviewPublications.status, ["scheduled", "failed", "blocked"])));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: text ? "review.reply" : "review.reply_removed", entityType: "review", entityId: id, before: { replied: !!before.repliedAt }, after: { replied: !!text } });
   });
 }

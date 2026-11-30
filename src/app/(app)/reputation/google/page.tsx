@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { googleOAuthConfig } from "@/lib/services/google-account";
+import { getGoogleStatus, listGoogleLocations } from "@/lib/services/google-business";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/ui/primitives";
+import { setLocationAction, syncNowAction } from "../google-actions";
+
+export const metadata: Metadata = { title: "Connexion Google" };
+export const dynamic = "force-dynamic";
+const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const stamp = (d: Date | string) => new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function GooglePage() {
+  const s = await requirePage("reviews.view");
+  const st = await getGoogleStatus(s.ctx);
+  // Relier le compte Google : bouton unique « Se connecter avec Google » (Comptes à relier, ADR-142). Ici : fiche par établissement.
+  const canConnect = hasPermission(s.ctx.role, "connect.manage");
+  const canSync = hasPermission(s.ctx.role, "reviews.manage");
+  let locations: Awaited<ReturnType<typeof listGoogleLocations>> = [];
+  let locError: string | null = null;
+  if (st.connected && canConnect) {
+    try { locations = await listGoogleLocations(s.ctx); } catch (e) { locError = e instanceof Error ? e.message : "Liste des établissements Google indisponible."; }
+  }
+  const gcfg = googleOAuthConfig();
+  const redirectUri = gcfg.ok ? gcfg.redirectUri : `${process.env.APP_URL?.replace(/\/$/, "") ?? "https://<votre-domaine>"}/connect/oauth/google/retour`;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Réputation" title="Connexion Google"
+        description="Avis Google lus automatiquement (environ toutes les 30 minutes) et, si vous l'activez, réponses publiées automatiquement selon la note." />
+
+      {st.isDemo ? (
+        <Card><Alert tone="demo" title="Organisation de démonstration : aucune connexion à Google." >Rien n&apos;est lu ni publié sur Google depuis une organisation de démonstration.</Alert></Card>
+      ) : !st.configured ? (
+        <Card data-google-state="pending">
+          <div className="mb-3 flex items-center gap-2"><Badge tone="warning">En attente d&apos;accès Google</Badge></div>
+          <p className="mb-3 text-sm">ALTAIR est prêt à lire vos avis Google et à publier les réponses, mais Google doit d&apos;abord ouvrir l&apos;accès. Trois étapes, à faire par le porteur du projet :</p>
+          <ol className="list-decimal space-y-2 pl-5 text-sm">
+            <li>Créer un projet sur Google Cloud (console.cloud.google.com) et noter son <strong>numéro de projet</strong>.</li>
+            <li>Demander l&apos;accès aux API Business Profile avec le formulaire « Application for Basic API Access » (fiche Google vérifiée et active depuis plus de 60 jours, site web renseigné sur la fiche). Tant que Google n&apos;a pas répondu, le quota est de 0 ; il passe à 300 requêtes par minute une fois l&apos;accès accordé.</li>
+            <li>Activer les API (My Business Account Management, Business Information, Google My Business) dans l&apos;application Google d&apos;ALTAIR (la même que pour « Se connecter avec Google », URI de redirection <code className="break-all rounded bg-surface-2 px-1">{redirectUri}</code>) et renseigner ses identifiants sur le serveur (DEPLOYMENT.md : GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).</li>
+          </ol>
+          <p className="mt-3 text-xs text-muted">En attendant : saisissez ou importez vos avis dans <Link href="/reputation" className="text-accent underline">Réputation</Link>, les réponses se préparent selon vos <Link href="/reputation/reponses" className="text-accent underline">règles</Link> et se copient sur Google.</p>
+        </Card>
+      ) : !st.hasToken ? (
+        <Card data-google-state="ready">
+          <CardTitle>Relier votre compte Google</CardTitle>
+          <p className="mb-3 text-sm">Le compte Google se relie une seule fois pour tout ALTAIR, avec le bouton « Se connecter avec Google » des comptes à relier : acceptez la gestion de vos fiches d&apos;établissement sur l&apos;écran de Google. Revenez ensuite ici pour choisir la fiche de chaque établissement. Rien n&apos;est publié tant que vous n&apos;avez pas activé la publication automatique, note par note.</p>
+          {canConnect ? <Link href={st.connectHref} className={primary}>Aller à « Se connecter avec Google »</Link>
+            : <p className="text-sm text-muted">Un propriétaire ou un administrateur peut relier le compte Google.</p>}
+        </Card>
+      ) : (
+        <div className="space-y-6" data-google-state={st.connected ? "connected" : "error"}>
+          <Card>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              {st.connected ? <Badge tone="success">Connecté</Badge> : <Badge tone="danger">En erreur</Badge>}
+              {st.account && <span className="text-sm">{st.account}</span>}
+              {st.connectedBy && st.connectedAt && <span className="text-xs text-muted">Relié par {st.connectedBy} le {stamp(st.connectedAt)}</span>}
+            </div>
+            {st.lastError && <Alert tone="danger" title={st.lastError} />}
+            {!st.businessScope && <Alert tone="warning" title="Le compte Google relié n'a pas accordé la gestion des fiches d'établissement : reliez-le à nouveau en acceptant ce droit sur l'écran de Google." />}
+            {st.emergencyStop && <div className="mt-3"><Alert tone="warning" title="Arrêt d'urgence des automatisations actif : aucune réponse n'est publiée.">Reprise depuis <Link href="/automatisations" className="underline">Automatisations</Link>.</Alert></div>}
+            {canConnect && <p className="mt-3 text-sm">{!st.connected && <><Link href={st.connectHref} className="text-accent underline">Relier à nouveau le compte Google</Link> · </>}<Link href={st.manageHref} className="text-accent underline">Gérer ou déconnecter le compte Google</Link></p>}
+            <p className="mt-2 text-xs text-muted">Déconnecter le compte Google (réservé à une personne ayant accès à tous les établissements) annule les réponses prévues, désactive la publication automatique et retire d&apos;ALTAIR les avis lus chez Google ; les avis saisis ou importés à la main restent. Rien n&apos;est supprimé sur Google.</p>
+          </Card>
+          <Card>
+            <CardTitle hint="Chaque établissement ALTAIR suit une fiche Google. Changer de fiche retire les avis lus de l'ancienne.">Établissements</CardTitle>
+            {locError && <div className="mb-3"><Alert tone="danger" title={locError} /></div>}
+            <ul className="space-y-5">{st.establishments.map((e) => (
+              <li key={e.id} className="space-y-2" data-establishment={e.name}>
+                <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">{e.name}</span>
+                  {e.location ? <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge> : <Badge tone="neutral">Aucune fiche Google</Badge>}</div>
+                {e.location && <p className="text-xs text-muted">
+                  {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Jamais lu"}
+                  {e.lastSync ? ` · ${e.lastSync.added} ajouté(s), ${e.lastSync.updated} mis à jour, ${e.lastSync.linked} rattaché(s)${e.lastSync.truncated ? " · liste incomplète (1 000 avis au plus par lecture)" : ""}` : ""}</p>}
+                {e.lastError && <Alert tone="danger" title={e.lastError} />}
+                <div className="flex flex-wrap items-end gap-3">
+                  {canConnect && st.connected && !locError && (
+                    <ActionForm action={setLocationAction} hidden={{ establishmentId: e.id }} submit="Enregistrer" buttonClass={btn} className="flex flex-wrap items-end gap-2 space-y-0">
+                      <div><label htmlFor={`loc-${e.id}`} className="mb-1 block text-xs text-muted">Fiche Google</label>
+                        <Select id={`loc-${e.id}`} name="location" defaultValue={e.location ?? ""}>
+                          {[<option key="" value="">Aucune</option>, ...locations.map((l) => <option key={l.locationName} value={l.locationName}>{l.title}{l.address ? ` (${l.address})` : ""}</option>)]}
+                        </Select></div>
+                    </ActionForm>
+                  )}
+                  {canSync && st.connected && e.location && <ActionForm action={syncNowAction} hidden={{ establishmentId: e.id }} submit="Synchroniser maintenant" pending="Lecture…" buttonClass={btn} />}
+                </div>
+              </li>
+            ))}</ul>
+            <p className="mt-4 text-xs text-muted">Publication automatique des réponses : à régler par établissement dans <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse</Link> (désactivée par défaut).</p>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}
