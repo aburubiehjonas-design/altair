@@ -3160,3 +3160,34 @@ export const duerpVersions = pgTable("duerp_versions", {
   uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
   index("duerp_versions_org_idx").on(t.organizationId),
 ]);
+
+/**
+ * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
+ * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
+ */
+export const aiActions = pgTable("ai_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** negotiation_email */
+  kind: text("kind").notNull(),
+  /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
+  sourceKey: text("source_key").notNull(),
+  title: text("title").notNull(),
+  /** Contenu préparé (destinataire, objet, texte, chiffres utilisés en chaînes décimales). */
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  sourceHref: text("source_href"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  discardReason: text("discard_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
+  uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
+  check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
+]);
