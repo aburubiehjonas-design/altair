@@ -327,8 +327,8 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Masse salariale (30/11/2026, fil parallèle)
-- [x] v0.100 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
-- [x] v0.100 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
+- [x] v0.101 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [x] v0.101 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
 - [ ] Majorations dans la masse salariale réelle (Finance), provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
 - [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
 
@@ -341,7 +341,8 @@
 
 ## Intelligence §16 (30/11/2026, fil parallèle)
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
-- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
+- [ ] Autres actions de niveau 2 : nouveau prix d'un plat, bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Bloqué

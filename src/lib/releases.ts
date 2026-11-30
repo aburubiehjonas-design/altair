@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.100.0",
+    version: "0.101.0",
     date: "2026-11-30",
     title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
     highlights: [
@@ -30,6 +30,15 @@ export const RELEASES = [
       { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
       { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
       { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+    ],
+  },
+  {
+    version: "0.100.0",
+    date: "2026-11-30",
+    title: "E-mails de négociation préparés pour vous",
+    highlights: [
+      { text: "Sur une recommandation d'achat (hausse de prix, offre moins chère), cliquez sur « Préparer l'e-mail au fournisseur » : ALTAIR rédige la demande avec vos prix et vos volumes.", href: "/intelligence/recommandations" },
+      { text: "Relisez et corrigez l'e-mail dans « Actions à valider », puis envoyez-le par votre Gmail connecté, ou écartez-le. Rien ne part sans vous.", href: "/intelligence/actions" },
     ],
   },
   {

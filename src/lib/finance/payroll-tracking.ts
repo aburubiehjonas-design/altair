@@ -1,5 +1,5 @@
 /**
- * Suivi de la masse salariale (v0.100, FINANCIAL_RULES.md §16 bis, FIN-PAYROLL-005 à 008). Moteur pur, testé.
+ * Suivi de la masse salariale (v0.101, FINANCIAL_RULES.md §16 bis, FIN-PAYROLL-005 à 008). Moteur pur, testé.
  *
  * - **Prévu** : heures planifiées (shifts du planning, semaines publiées ou non, signalées) × taux horaire brut du
  *   contrat en vigueur ce jour-là.

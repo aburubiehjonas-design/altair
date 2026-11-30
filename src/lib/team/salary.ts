@@ -1,5 +1,5 @@
 /**
- * Salaire mensuel brut ⇄ taux horaire brut (v0.100, FIN-PAYROLL-012). Mensualisation : durée hebdomadaire × 52 ÷ 12.
+ * Salaire mensuel brut ⇄ taux horaire brut (v0.101, FIN-PAYROLL-012). Mensualisation : durée hebdomadaire × 52 ÷ 12.
  * Au-delà de 35 h, les heures supplémentaires structurelles du contrat sont payées majorées selon la convention HCR
  * (IDCC 1979) : 36e à 39e heure +10 %, 40e à 43e +20 %, 44e et suivantes +50 % (à valider par l'expert-comptable).
  * Exemples : 35 h → 151,67 h ; 39 h → (35 + 4 × 1,10) × 52 ÷ 12 = 170,73 h payées ; 42 h → (35 + 4,4 + 3 × 1,20) × 52 ÷ 12 = 186,33 h.

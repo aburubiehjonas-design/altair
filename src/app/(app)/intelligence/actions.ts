@@ -5,13 +5,14 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AssistantError, ask, deleteConversation, removeAiKey, saveAiSettings } from "@/lib/services/assistant";
+import { AiActionError, discardAiAction, markActionDone, prepareNegotiation, validateNegotiation } from "@/lib/services/ai-actions";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof AssistantError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof AssistantError || e instanceof AiActionError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[intelligence]", e);
   return { status: "error", message: "Erreur technique : réessayez dans un instant." };
 }
@@ -44,4 +45,36 @@ export async function removeAiKeyAction(_p: FormState): Promise<FormState> {
   try { await removeAiKey(s.ctx); } catch (e) { return fail(e); }
   revalidatePath("/intelligence", "layout");
   return { status: "success", message: "Clé supprimée : l'assistant est désactivé." };
+}
+
+/* ───────── Actions préparées (niveau 2) ───────── */
+
+export async function prepareNegotiationAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("ai.use");
+  let id: string;
+  try { id = (await prepareNegotiation(s.ctx, { itemId: str(f, "item"), reason: str(f, "reason") as "hausse" | "offre" }, todayParis())).id; } catch (e) { return fail(e); }
+  revalidatePath("/intelligence/actions");
+  redirect(`/intelligence/actions/${id}`);
+}
+
+export async function validateNegotiationAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("ai.use");
+  const id = str(f, "id");
+  try { await validateNegotiation(s.ctx, id, { to: str(f, "to"), subject: str(f, "subject"), text: str(f, "text") }); } catch (e) { return fail(e); }
+  revalidatePath("/intelligence/actions", "layout");
+  return { status: "success", message: "E-mail validé : il part dans la file d'envoi Gmail de l'organisation." };
+}
+
+export async function markActionDoneAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("ai.use");
+  try { await markActionDone(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  revalidatePath("/intelligence/actions", "layout");
+  return { status: "success", message: "Action marquée comme traitée hors ALTAIR." };
+}
+
+export async function discardAiActionAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("ai.use");
+  try { await discardAiAction(s.ctx, str(f, "id"), { reason: str(f, "reason") }); } catch (e) { return fail(e); }
+  revalidatePath("/intelligence/actions", "layout");
+  return { status: "success", message: "Action écartée." };
 }

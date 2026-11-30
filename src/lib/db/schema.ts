@@ -2836,7 +2836,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   laborAlertPct: numeric("labor_alert_pct", { precision: 5, scale: 2 }),
   /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
   sourceNote: text("source_note"),
-  /** Productivité minimale visée (CA HT par heure planifiée, v0.100) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
+  /** Productivité minimale visée (CA HT par heure planifiée, v0.101) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
   minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -2847,7 +2847,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
 ]);
 
-/** Ventes budgétées HT d'un jour (bandeau du planning, v0.100) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
+/** Ventes budgétées HT d'un jour (bandeau du planning, v0.101) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
 export const planningDayBudgets = pgTable("planning_day_budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -3175,4 +3175,35 @@ export const duerpVersions = pgTable("duerp_versions", {
 }, (t) => [
   uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
   index("duerp_versions_org_idx").on(t.organizationId),
+]);
+
+/**
+ * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
+ * Rien n'est envoyé ni modifié tant qu'une personne habilitée n'a pas validé ; le texte peut être corrigé avant.
+ */
+export const aiActions = pgTable("ai_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** negotiation_email */
+  kind: text("kind").notNull(),
+  /** Recommandation d'origine (ex. achats.hausse.<produit>) : une seule action en attente par recommandation. */
+  sourceKey: text("source_key").notNull(),
+  title: text("title").notNull(),
+  /** Contenu préparé (destinataire, objet, texte, chiffres utilisés en chaînes décimales). */
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+  sourceHref: text("source_href"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  /** pending, sent (mis en file d'envoi Gmail), done_manual (envoyé hors ALTAIR), discarded */
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  discardReason: text("discard_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("ai_actions_org_idx").on(t.organizationId, t.status, t.createdAt),
+  uniqueIndex("ai_actions_pending_uq").on(t.organizationId, t.sourceKey).where(sql`${t.status} = 'pending'`),
+  check("ai_actions_kind_ck", sql`${t.kind} IN ('negotiation_email')`),
+  check("ai_actions_status_ck", sql`${t.status} IN ('pending', 'sent', 'done_manual', 'discarded')`),
+  check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
+  check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);
