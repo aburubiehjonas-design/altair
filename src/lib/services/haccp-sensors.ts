@@ -1,5 +1,5 @@
 /**
- * Sondes de température connectées (v0.98).
+ * Sondes de température connectées (v0.99).
  * - Une sonde est rattachée à un équipement suivi ; elle transmet ses mesures à POST /api/haccp/sondes avec son jeton.
  * - Chaque mesure conservée devient un relevé HACCP (horodaté, jamais modifié) signé « Sonde … » au lieu d'une personne.
  * - Hors plage : relevé non conforme ET action corrective ouverte au registre (une par épisode, close par l'équipe).

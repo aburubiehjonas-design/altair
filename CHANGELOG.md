@@ -1,15 +1,26 @@
 # Journal des modifications
 
-## [0.98.0] — 30/11/2026 — HACCP automatique
+## [0.99.0] — 30/11/2026 — HACCP automatique
 ### Ajouté
 - **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).
 - **Registre des actions correctives** (`/haccp/actions-correctives`) : ouvert automatiquement par le planificateur (sonde muette depuis 2 h, relevés de température et nettoyage quotidien de la veille incomplets, lot à DLC dépassée encore ouvert sur 60 jours) et par les sondes (une action par épisode hors plage), ou signalé par l'équipe ; clos avec l'action menée (`haccp.record`, donc aussi le rôle « Cuisine »). Jamais supprimé ; repris dans les alertes HACCP (et donc les automatisations) et dans le dossier HACCP en PDF.
 - **Planning** : un jour sans personne au planning (alors que l'établissement en a un dans les 7 jours autour) n'ouvre pas d'écart ; le nettoyage dû du jour est réparti entre les personnes de cuisine ou de plonge présentes (tour de rôle, heure limite respectée), « mes postes » sur `/haccp`.
 - **Traçabilité reliée au stock** : un contrôle à réception avec produit, DLC et quantité crée le lot à date limite (Stocks › Dates limites) ; pour une commande, le lot déjà créé par la réception de la commande est repris ; ligne non conforme ou livraison refusée : aucun lot. Recherche **« Retrouver un lot »** (`/haccp/tracabilite/lot`) : livraisons, étiquettes et lots du stock par n° de lot ou produit.
 ### Technique
-- Migration 0077 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-108, K-170 à K-172.
+- Migration 0077 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-109, K-172 à K-174.
 ### Tests
 - `haccp-auto.test.ts` (intégration : sondes, point d'entrée HTTPS, registre, détection, planning, lots), `haccp-automation.test.ts` (règles).
+## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
+### Ajouté
+- **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.
+- Sources : hausses de prix au-delà du seuil réglé (impact annuel à volume constant), offres moins chères que le dernier prix payé (économie sur 12 mois), « chevaux de labour » (prix moyen HT qui rejoint la marge moyenne du groupe, gain sur 12 mois) et « poids morts » sur 90 jours de ventes, jours de ventes ≥ 20 % sous la moyenne des 4 mêmes jours de semaine précédents ou sans vente importée, CA HT par jour nécessaire pour atteindre l'objectif du mois, food / beverage / labor cost à 2 points ou plus au-dessus de l'objectif.
+- Classement par gravité puis par impact ; total des gains estimés (achats et carte) ; filtre par établissement ; sources non accessibles au rôle listées sans être lues.
+- **Assistant** : trois outils de plus (`recommandations`, `budget_du_mois`, `carte`) ; consigne d'appeler d'abord les recommandations pour « comment gagner plus » ; deux nouvelles questions d'exemple. Sans clé, la page de l'assistant renvoie vers les recommandations.
+### Technique
+- `src/lib/intelligence/rules.ts` (règles pures, sans flottant), `src/lib/services/recommendations.ts` (lecture seule, droits par source, une source en erreur n'empêche pas les autres). Aucune migration. ADR-108, K-170, K-171.
+### Tests
+- `intelligence-rules.test.ts` (unitaires : anomalies de ventes, rythme, prix conseillé, annualisation, classement, Figures) et `recommendations.test.ts` (intégration : hausse, baisse, objectif, droits, isolation, outils de l'assistant) ; `assistant.test.ts` mis à jour.
+
 ## [0.97.0] — 30/11/2026 — Prévisions et simulateur
 ### Ajouté
 - **Finance › Prévisions** (`/finance/previsions`) : CA HT prévu jour par jour sur 7, 14 ou 31 jours, par établissement ou consolidé. Moyenne du même jour de semaine un an avant (J − 364 et les 3 semaines avant et après), plancher = couverts réservés (hors annulées et non-venues) × CA HT moyen par couvert de ces jours, fermeture exceptionnelle à zéro, fourchette = moyenne ± écart type (FIN-FORECAST-001). Statut « Donnée prévisionnelle », fiabilité au plus moyenne ; sans historique, « Donnée manquante ».
