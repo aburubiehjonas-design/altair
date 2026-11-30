@@ -1784,7 +1784,8 @@ await step("fidélité et analyse : programme lancé, membres comptés sur les r
   if (await give.count()) {
     p.once("dialog", (d) => void d.accept());
     await give.click();
-    await p.getByText(/Récompense remise : « Café offert E2E »/).waitFor();
+    // La ligne se met à jour (le bouton disparaît quand il n'y a plus de récompense) : on vérifie le compteur des remises.
+    await p.waitForFunction(() => Number(document.querySelector('[data-loyalty-total="Remises en 30 jours"]')?.textContent?.replace(/\D/g, "") ?? 0) >= 1, null, { timeout: 15000 });
   }
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);

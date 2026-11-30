@@ -55,7 +55,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
                 const name = [m.firstName, m.lastName].filter(Boolean).join(" ");
                 return (
                   <li key={m.customerId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3" data-member={name}>
-                    <Link href={`/clients/${m.customerId}`} className="min-w-0 flex-1 hover:text-accent">
+                    <Link href={`/clients/${m.customerId}`} className="min-w-[12rem] flex-1 hover:text-accent">
                       <span className="block font-medium">{name}{m.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}</span>
                       <span className="block text-xs text-muted">{m.visits} visite(s){m.adjustments ? ` · ajustement ${m.adjustments > 0 ? "+" : ""}${m.adjustments}` : ""}{m.rewards ? ` · ${m.rewards} récompense(s) déjà remise(s)` : ""}</span>
                     </Link>
