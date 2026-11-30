@@ -1,5 +1,5 @@
 /**
- * Mode S.O.S. contrôle (§15.2, v0.91) : fiche d'un organisme pour un établissement, et dossier ZIP avec sommaire.
+ * Mode S.O.S. contrôle (§15.2, v0.92) : fiche d'un organisme pour un établissement, et dossier ZIP avec sommaire.
  *
  * Règles (CLAUDE.md, ADR-092 à ADR-096) :
  * - assertPermission (compliance.view, puis documents.view pour le dossier), filtrage organization_id, requireEstablishment.

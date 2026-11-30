@@ -8,6 +8,7 @@ import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { listCreditRequests } from "./credit-requests";
 import { lateOrders, receptionGaps, RECEPTION_ALERT_DAYS } from "./orders";
 import { stockLevels } from "./products";
+import { expiryAlerts, expiryKindLabel } from "./stock-expiry";
 import { hasOverstockThreshold, stockRotation } from "./theoretical-stock";
 import { priceRises } from "./price-rises";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
@@ -32,10 +33,11 @@ import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const pct = (d: D) => `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`;
 
 export async function listAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<AlertItem[]> {
@@ -131,10 +133,24 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
     for (const { e } of ests) {
       for (const r of await stockLevels(ctx, e.id, { asOf: today }, dbx)) {
         if (r.status !== "rupture" && r.status !== "sous_minimum") continue;
-        const q = r.quantity!.toDecimalPlaces(4).toString().replace(".", ",");
+        const q = r.levelQuantity!.toDecimalPlaces(4).toString().replace(".", ",");
         out.push({ kind: "stock", severity: r.status === "rupture" ? "danger" : "warning", title: `${r.item.name} : ${r.status === "rupture" ? "rupture" : "sous le minimum"}`,
-          detail: `${e.name} · ${q} ${r.item.unit} en stock${r.minStock ? `, minimum ${r.minStock.toString().replace(".", ",")}` : ""}${r.toOrder?.gt(0) ? ` · à commander : ${r.toOrder.toString().replace(".", ",")} ${r.item.unit}` : ""}`,
+          detail: `${e.name} · ${q} ${r.item.unit} en stock${r.levelSource === "theorique" ? " théorique (estimation ventes × fiches)" : ""}${r.minStock ? `, minimum ${r.minStock.toString().replace(".", ",")}` : ""}${r.toOrder?.gt(0) ? ` · à commander : ${r.toOrder.toString().replace(".", ",")} ${r.item.unit}` : ""}`,
           href: `/stocks/produits/${r.item.id}?e=${e.id}`, date: null });
+      }
+    }
+  }
+
+  // Péremption : lots à DLC ou DDM dépassée ou dans le préavis de l'établissement, dont il resterait du stock (estimation).
+  if (can("stock.view")) {
+    const ests = (await listEstablishments(ctx, dbx)).filter((r) => establishmentIds.includes(r.e.id));
+    for (const { e } of ests) {
+      for (const x of await expiryAlerts(ctx, e.id, today, dbx)) {
+        const kind = expiryKindLabel(x.lot.kind);
+        const when = x.daysLeft < 0 ? `${kind} dépassée depuis le ${frDay(x.lot.expiresOn)}` : x.daysLeft === 0 ? `${kind} aujourd'hui` : `${kind} le ${frDay(x.lot.expiresOn)}`;
+        const rest = x.remaining === null ? "stock du produit inconnu" : `reste estimé ${x.remaining.toDecimalPlaces(4).toString().replace(".", ",")} ${x.item.unit}`;
+        out.push({ kind: "peremption", severity: x.daysLeft < 0 && x.lot.kind === "dlc" ? "danger" : "warning", title: `${x.item.name} : ${when}`,
+          detail: `${e.name} · ${rest}${x.lot.lotNumber ? ` · lot ${x.lot.lotNumber}` : ""} · à vérifier sur l'étiquette`, href: `/stocks/dates-limites?e=${e.id}#lot-${x.lot.id}`, date: x.lot.expiresOn });
       }
     }
   }

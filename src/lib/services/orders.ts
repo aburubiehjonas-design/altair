@@ -9,6 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
 import { writeAudit } from "./audit";
+import { insertReceptionLotsUnchecked, receptionExpirySchema } from "./stock-expiry";
 import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { purchaseControlFor } from "./purchase-settings";
@@ -170,19 +171,27 @@ export const receptionSchema = z.object({
   receivedTime: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure au format HH:MM"),
   deliveryNoteNumber: z.string().trim().max(60).optional().nullable().transform((v) => v || null),
   comment: z.string().trim().max(1000).optional().nullable().transform((v) => v || null),
-  lines: z.array(z.object({ lineId: z.string().uuid(), receivedQuantity: num("Quantité reçue", 4), receivedUnitPriceHt: num("Prix reçu", 6), note: z.string().trim().max(200).optional().nullable().transform((v) => v || null) })),
+  lines: z.array(z.object({
+    lineId: z.string().uuid(), receivedQuantity: num("Quantité reçue", 4), receivedUnitPriceHt: num("Prix reçu", 6), note: z.string().trim().max(200).optional().nullable().transform((v) => v || null),
+    /** Date limite du lot reçu (DLC ou DDM), facultative : alimente l'alerte de péremption. */
+    expiry: receptionExpirySchema.optional(),
+  })),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 
 /** Réception : quantités et prix réellement livrés (0 = manquant). La commande est ensuite figée et entre dans le stock. */
 export async function receiveOrder(ctx: AccessContext, id: string, input: ReceptionInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
+  const order = await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
   const data = receptionSchema.parse(input);
   if (data.receivedDate > today()) throw new OrderError("La date de réception ne peut pas être dans le futur.");
   const lines = await dbx.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
   const given = new Map(data.lines.map((l) => [l.lineId, l]));
   if (lines.some((l) => !given.has(l.id)) || data.lines.length !== lines.length) throw new OrderError("Renseignez chaque ligne de la commande.");
+  for (const l of data.lines) {
+    const d = l.expiry?.expiresOn;
+    if (d && d < data.receivedDate && new D(l.receivedQuantity).gt(0)) throw new OrderError(`Date limite du ${d.split("-").reverse().join("/")} déjà passée à la réception : refusez le produit (quantité 0) ou corrigez la date.`);
+  }
   let total = Money.zero();
   await dbx.transaction(async (tx) => {
     const status = await lockOrder(tx, ctx, id, ["sent", "confirmed"]);
@@ -195,7 +204,11 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
     }
     await tx.update(schema.purchaseOrders).set({ status: "received", receivedDate: data.receivedDate, receivedTime: data.receivedTime, deliveryNoteNumber: data.deliveryNoteNumber, receptionComment: data.comment, receivedHt: total.toFixed(), receivedBy: ctx.userId, updatedAt: new Date() })
       .where(eq(schema.purchaseOrders.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber } });
+    const lots = await insertReceptionLotsUnchecked(tx, ctx, order.establishmentId, data.receivedDate, lines.map((l) => {
+      const g = given.get(l.id)!;
+      return { orderLineId: l.id, itemId: l.itemId, quantity: g.receivedQuantity, expiry: g.expiry ?? { expiresOn: null, kind: "dlc", lotNumber: null } };
+    }));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.receive", entityType: "purchase_order", entityId: id, before: { status }, after: { receivedHt: total.toFixed(), deliveryNoteNumber: data.deliveryNoteNumber, expiryLots: lots.map((x) => x.id) } });
   });
   return total;
 }
@@ -267,7 +280,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
       const packSize = r.item.packSize ? new D(r.item.packSize) : null;
-      const need = r.quantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.quantity).minus(inc), 0) : null;
+      const need = r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
       return {
         itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: r.item.packLabel, packSize,
         stock: r.quantity, incoming: inc, status: r.status, price: r.price,

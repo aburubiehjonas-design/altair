@@ -1,5 +1,5 @@
 /**
- * Mode S.O.S. contrôle (§15.2, v0.91) : catalogue des organismes de contrôle, en données.
+ * Mode S.O.S. contrôle (§15.2, v0.92) : catalogue des organismes de contrôle, en données.
  *
  * Règles (CLAUDE.md, ADR-092) :
  * - ALTAIR n'invente ni droit, ni délai, ni sanction, ni référence juridique. Ces rubriques restent « à documenter par un

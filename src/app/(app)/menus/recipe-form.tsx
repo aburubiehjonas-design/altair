@@ -42,6 +42,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
   });
   const [lines, setLines] = useState<Line[]>(() => initial.lines.map((l) => ({ key: seq++, source: l.itemId ? `item:${l.itemId}` : `recipe:${l.subRecipeId}`, quantity: l.quantity, unit: l.unit })));
   const [steps, setSteps] = useState<string[]>(initial.steps.length ? initial.steps : [""]);
+  const [effectiveFrom, setEffectiveFrom] = useState("");
   const [extra, setExtra] = useState({ contains: initial.allergens, traces: initial.allergenTraces });
 
   const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
@@ -88,7 +89,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
   const toggle = (k: "contains" | "traces", code: string) => setExtra((e) => ({ ...e, [k]: e[k].includes(code) ? e[k].filter((c) => c !== code) : [...e[k], code] }));
 
   const payload = JSON.stringify({
-    ...head, steps: steps.map((s) => s.trim()).filter(Boolean), allergens: extra.contains, allergenTraces: extra.traces,
+    ...head, steps: steps.map((s) => s.trim()).filter(Boolean), allergens: extra.contains, allergenTraces: extra.traces, effectiveFrom: effectiveFrom || null,
     yieldQuantity: head.yieldQuantity.trim() || null, yieldUnit: head.yieldQuantity.trim() ? head.yieldUnit || null : null, targetMarginPct: head.targetMarginPct.trim() || null,
     lines: lines.map((l) => { const [kind, id] = l.source.split(":"); return { itemId: kind === "item" ? id : null, subRecipeId: kind === "recipe" ? id : null, quantity: norm(l.quantity), unit: l.unit }; }),
   });
@@ -211,8 +212,17 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
             <dt className="text-muted">Prix conseillé TTC</dt><dd className="num text-right">{suggestion ? <button type="button" className="text-accent underline underline-offset-2" title={`Pour ${margin.replace(".", ",")} % de marge : ${formatEUR(suggestion.ht.round())} HT`} onClick={() => setHead({ ...head, sellingPriceTtc: suggestion.ttcRounded.toFixed().replace(".", ",") })}>{formatEUR(suggestion.ttcRounded)}</button> : "—"}</dd>
             <dt className="text-muted">Marge brute</dt><dd className="num text-right">{preview?.foodCostPct ? pct(new D(100).minus(preview.foodCostPct)) : "—"}</dd>
           </dl>
-          <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la fiche"}</Button>
+          <div className="flex flex-wrap items-end gap-3">
+            {initial.id && (
+              <div>
+                <Label htmlFor="r-effective">Nouvelle composition à partir du</Label>
+                <Input id="r-effective" type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="w-40" aria-describedby="r-effective-hint" />
+              </div>
+            )}
+            <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la fiche"}</Button>
+          </div>
         </div>
+        {initial.id && <p id="r-effective-hint" className="mt-2 text-[11px] text-muted">Si vous changez les ingrédients, les quantités, les portions ou le rendement, une nouvelle version de la fiche est créée à cette date (vide = aujourd&apos;hui). Les ventes d&apos;avant gardent l&apos;ancienne composition dans le stock théorique et le menu engineering.</p>}
         {preview?.foodCostPct && new D(100).minus(preview.foodCostPct).lt(margin) && <p className="mt-2 text-xs text-warning">Marge sous l&apos;objectif de {margin.replace(".", ",")} % : augmentez le prix (conseillé {suggestion ? formatEUR(suggestion.ttcRounded) : "—"} TTC) ou revoyez le grammage.</p>}
         <div aria-live="polite" className="mt-2 empty:hidden">{state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}</div>
       </div>

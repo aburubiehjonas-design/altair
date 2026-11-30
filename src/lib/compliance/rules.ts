@@ -163,7 +163,7 @@ export function itemState(item: { status: string } | null, doc: { expiresOn: str
   return d.state === "expired" ? "echu" : d.state === "soon" ? "echeance_proche" : "verifie";
 }
 
-/* ───────────── Score de préparation administrative (§15.1, v0.91) ───────────── */
+/* ───────────── Score de préparation administrative (§15.1, v0.92) ───────────── */
 
 /**
  * Code couleur du cahier des charges (§15.1) : vert = présent et vérifié ; orange = à vérifier ou bientôt expiré ;

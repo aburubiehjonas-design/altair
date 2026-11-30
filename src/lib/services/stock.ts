@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D, MAX_RECIPE_DEPTH, Money, addDays, PORTION_UNIT, compatibleUnits, consumption, costRecipeGraph, costShares, createsCycle, inventoryLineValue,
-  parseVatRate, recipeDepth, subRecipeUnits, toDecimal, valueStock, type GraphRecipe,
+  parseVatRate, recipeDepth, subRecipeUnits, toDecimal, valueStock, type GraphRecipe, type RecipeVersionInput,
 } from "@/lib/finance";
 import { getValuationMethod, stockLots } from "./valuation";
 import { lastTransferPricesUnchecked, transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
@@ -19,6 +19,8 @@ import { requireEstablishment } from "./scope";
 import { listEstablishments } from "./structure";
 
 export class StockError extends Error {}
+const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const frDate = (iso: string) => iso.split("-").reverse().join("/");
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
@@ -337,6 +339,8 @@ export const recipeSchema = z.object({
     .refine((v) => v === null || (/^\d{1,2}(\.\d{1,2})?$/.test(v)), "Marge minimum invalide (entre 0 et 99 %)"),
   allergens: allergenList,
   allergenTraces: allergenList,
+  /** Date d'effet d'une nouvelle composition (K-115) ; vide = aujourd'hui. Ignorée si la composition ne change pas. */
+  effectiveFrom: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'effet au format AAAA-MM-JJ"),
   lines: z.array(z.object({
     itemId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
     subRecipeId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
@@ -363,13 +367,42 @@ const loadRecipeGraph = loadRecipeGraphUnchecked;
  * Ne vérifie aucun droit : l'appelant vérifie le droit. Fiches archivées comprises (une correspondance peut y pointer).
  */
 export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
-  const graph = await loadRecipeGraphUnchecked(ctx, dbx);
+  const [graph, versions] = await Promise.all([loadRecipeGraphUnchecked(ctx, dbx), loadRecipeVersionsUnchecked(ctx, dbx)]);
   const items = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
   return {
     graph: new Map(graph.map((g) => [g.recipe.id, { ...g.recipe, lines: g.lines } as GraphRecipe])),
     recipes: new Map(graph.map((g) => [g.recipe.id, g.recipe])),
     items: new Map(items.map((i) => [i.id, { unit: i.unit }])),
+    versions,
   };
+}
+
+/** Versions des fiches de l'organisation (K-115), par fiche. Ne vérifie aucun droit : l'appelant le fait. */
+export async function loadRecipeVersionsUnchecked(ctx: AccessContext, dbx: DB = defaultDb): Promise<Map<string, RecipeVersionInput[]>> {
+  const V = schema.recipeVersions;
+  const rows = await dbx.select().from(V).where(eq(V.organizationId, ctx.organizationId)).orderBy(asc(V.recipeId), asc(V.version));
+  const out = new Map<string, RecipeVersionInput[]>();
+  for (const r of rows) {
+    const xs = out.get(r.recipeId) ?? [];
+    xs.push({ recipeId: r.recipeId, version: r.version, effectiveFrom: r.effectiveFrom, portions: r.portions, yieldQuantity: r.yieldQuantity, yieldUnit: r.yieldUnit, lines: r.lines });
+    out.set(r.recipeId, xs);
+  }
+  return out;
+}
+
+/** Composition comparable (portions, rendement, lignes dans l'ordre, quantités normalisées). */
+const compositionKey = (c: { portions: string; yieldQuantity: string | null; yieldUnit: string | null; lines: readonly { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }[] }) =>
+  JSON.stringify([new D(c.portions).toString(), c.yieldQuantity ? new D(c.yieldQuantity).toString() : null, c.yieldUnit,
+    c.lines.map((l) => [l.itemId, l.subRecipeId, new D(l.quantity).toString(), l.unit])]);
+
+/** Historique des versions d'une fiche, de la plus récente à la plus ancienne. */
+export async function recipeVersionHistory(ctx: AccessContext, recipeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.view");
+  if (!isUuid(recipeId)) return [];
+  const V = schema.recipeVersions;
+  return dbx.select({ id: V.id, version: V.version, effectiveFrom: V.effectiveFrom, portions: V.portions, lineCount: sql<number>`jsonb_array_length(${V.lines})::int`, createdAt: V.createdAt, createdBy: schema.users.displayName })
+    .from(V).leftJoin(schema.users, eq(schema.users.id, V.createdBy))
+    .where(and(eq(V.organizationId, ctx.organizationId), eq(V.recipeId, recipeId))).orderBy(desc(V.version));
 }
 
 async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, lines: RecipeLineData[], dbx: DB) {
@@ -425,14 +458,43 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
     yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit, steps: data.steps, targetMarginPct: data.targetMarginPct,
     allergens: data.allergens, allergenTraces: data.allergenTraces, updatedAt: new Date(),
   };
+  const day = parisToday();
+  if (data.effectiveFrom && data.effectiveFrom > day) throw new StockError("La date d'effet ne peut pas être dans le futur.");
+  const composition = { portions: data.portions, yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit, lines: data.lines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })) };
   try {
     return await dbx.transaction(async (tx) => {
+      const V = schema.recipeVersions;
+      const oldLines = id ? await tx.select().from(schema.recipeLines).where(eq(schema.recipeLines.recipeId, id)).orderBy(asc(schema.recipeLines.position)) : [];
       const [row] = id
         ? await tx.update(schema.recipes).set(values).where(and(eq(schema.recipes.id, id), eq(schema.recipes.organizationId, ctx.organizationId))).returning()
         : await tx.insert(schema.recipes).values({ ...values, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
       await tx.delete(schema.recipeLines).where(eq(schema.recipeLines.recipeId, row!.id));
       if (data.lines.length) await tx.insert(schema.recipeLines).values(data.lines.map((l, i) => ({ organizationId: ctx.organizationId, recipeId: row!.id, position: i + 1, ...l })));
-      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: id ? "recipe.update" : "recipe.create", entityType: "recipe", entityId: row!.id, before, after: { ...row, lines: data.lines } });
+      // Versions (K-115) : la composition précédente reste appliquée aux ventes antérieures à la date d'effet.
+      let version: { version: number; effectiveFrom: string | null } | null = null;
+      if (!id) {
+        await tx.insert(V).values({ organizationId: ctx.organizationId, recipeId: row!.id, version: 1, effectiveFrom: null, ...composition, createdBy: ctx.userId });
+        version = { version: 1, effectiveFrom: null };
+      } else {
+        let [last] = await tx.select().from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.recipeId, id))).orderBy(desc(V.version)).limit(1).for("update");
+        if (!last) {
+          // Fiche sans historique (créée hors formulaire) : sa composition d'avant devient la version d'origine.
+          [last] = await tx.insert(V).values({ organizationId: ctx.organizationId, recipeId: id, version: 1, effectiveFrom: null, portions: before!.portions, yieldQuantity: before!.yieldQuantity, yieldUnit: before!.yieldUnit,
+            lines: oldLines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })), createdBy: before!.createdBy }).returning();
+        }
+        if (compositionKey(last!) !== compositionKey(composition)) {
+          const from = data.effectiveFrom ?? day;
+          if (last!.effectiveFrom && from < last!.effectiveFrom) throw new StockError(`Date d'effet : le ${frDate(last!.effectiveFrom)} au plus tôt (version ${last!.version} en vigueur depuis cette date).`);
+          if (last!.effectiveFrom === from) {
+            await tx.update(V).set({ ...composition, createdBy: ctx.userId, createdAt: new Date() }).where(eq(V.id, last!.id));
+            version = { version: last!.version, effectiveFrom: from };
+          } else {
+            await tx.insert(V).values({ organizationId: ctx.organizationId, recipeId: id, version: last!.version + 1, effectiveFrom: from, ...composition, createdBy: ctx.userId });
+            version = { version: last!.version + 1, effectiveFrom: from };
+          }
+        }
+      }
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: id ? "recipe.update" : "recipe.create", entityType: "recipe", entityId: row!.id, before, after: { ...row, lines: data.lines, version } });
       return row!;
     });
   } catch (e) {
@@ -455,6 +517,8 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
     const { id: _id, createdAt: _c, archivedAt: _a, createdBy: _b, updatedAt: _u, name: _n, ...rest } = r;
     const [row] = await tx.insert(schema.recipes).values({ ...rest, name, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
     if (lines.length) await tx.insert(schema.recipeLines).values(lines.map((l) => ({ organizationId: ctx.organizationId, recipeId: row!.id, position: l.position, itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })));
+    await tx.insert(schema.recipeVersions).values({ organizationId: ctx.organizationId, recipeId: row!.id, version: 1, effectiveFrom: null, portions: r.portions, yieldQuantity: r.yieldQuantity, yieldUnit: r.yieldUnit,
+      lines: lines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })), createdBy: ctx.userId });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.duplicate", entityType: "recipe", entityId: row!.id, after: { from: id, name } });
     return row!;
   });
@@ -481,6 +545,16 @@ export type RecipeLineView = {
   price: PriceInfo | null;
   allergens: { contains: string[]; traces: string[] };
 };
+
+/**
+ * Prix actuels des produits (même règle que le coût des fiches) : base du coût d'une version de fiche (K-115).
+ * Ne vérifie aucun droit : l'appelant le fait.
+ */
+export async function recipeCostItemsUnchecked(ctx: AccessContext, dbx: DB = defaultDb) {
+  const items = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
+  const prices = items.length ? await lastPrices(ctx, await accessibleEstablishmentIds(ctx, dbx), null, items.map((i) => i.id), dbx, { preferNewerCatalog: true, excludeTransfers: true }) : new Map();
+  return new Map(items.map((i) => [i.id, { unit: i.unit, price: prices.get(i.id)?.price ?? null }]));
+}
 
 /** Calcule coûts et allergènes des fiches demandées, sous-recettes comprises. */
 async function costRecipes(ctx: AccessContext, wanted: RecipeRow[], dbx: DB) {

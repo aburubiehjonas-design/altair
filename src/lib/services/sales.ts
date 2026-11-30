@@ -74,7 +74,7 @@ export async function importSalesFile(
         dataStatus: "real_unvalidated" as const, rowHash: r.rowHash,
         formatVersion: v2 ? 2 : 1,
         ...(v2 ? {
-          lineRef: r.lineRef ?? null, soldTime: r.soldTime ?? null, service: r.service ?? null, product: r.product ?? null, quantity: r.quantity ?? null,
+          lineRef: r.lineRef ?? null, soldTime: r.soldTime ?? null, service: r.service ?? null, product: r.product ?? null, productCode: r.productCode ?? null, quantity: r.quantity ?? null,
           serverName: r.serverName ?? null, tableLabel: r.tableLabel ?? null, channel: r.channel ?? null, discountTtc: r.discountTtc ?? null, compTtc: r.compTtc ?? null,
         } : {}),
       })));

@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.91.0",
+    version: "0.92.0",
     date: "2026-11-30",
     title: "Score de préparation et mode S.O.S. contrôle",
     highlights: [
       { text: "Un bouton « Un contrôleur est dans mon établissement » ouvre le mode S.O.S. : choisissez l'organisme (URSSAF, inspection du travail, DDPP, commission de sécurité…) et téléchargez en un clic un dossier ZIP avec sommaire, limité aux pièces qui le concernent.", href: "/conformite/sos" },
       { text: "Score de préparation administrative sur 100 avec code couleur (vert, orange, rouge, gris, bleu). Il n'est calculé que sur les obligations validées par un professionnel : aujourd'hui il affiche donc « non vérifiable ». Ce n'est pas une certification.", href: "/conformite" },
       { text: "Une obligation peut être marquée « en cours de traitement » en décrivant la démarche engagée." },
+    ],
+  },
+  {
+    version: "0.91.0",
+    date: "2026-11-30",
+    title: "Stocks et fiches : versions, code article, dates limites",
+    highlights: [
+      { text: "Quand vous changez une recette, choisissez la date à partir de laquelle elle s'applique : les ventes d'avant gardent l'ancienne composition dans le stock théorique et le menu engineering.", href: "/menus" },
+      { text: "Ajoutez le code article de la caisse à une correspondance : un plat renommé en caisse reste relié à sa fiche.", href: "/menus/correspondances" },
+      { text: "Notez la DLC ou la DDM et le numéro de lot à la réception d'une commande : ALTAIR vous prévient avant la date limite et liste les lots à écouler.", href: "/stocks/dates-limites" },
+      { text: "Au choix, les alertes de stock bas et les quantités à commander peuvent suivre le stock théorique (ventes × fiches) au lieu du stock compté.", href: "/stocks/seuils" },
     ],
   },
   {

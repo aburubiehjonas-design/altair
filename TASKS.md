@@ -276,6 +276,8 @@
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
+- [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
+- [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
@@ -308,10 +310,10 @@
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
 
 ## Conformité §15, suite (30/11/2026, fil parallèle)
-- [x] v0.91 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
+- [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
 - [ ] Modèle de DUERP versionné (à valider par un professionnel)
 - [ ] Générateur d'affichages obligatoires (modèles à valider)
-- [ ] Lien temporaire en lecture seule pour le contrôleur (K-156)
+- [ ] Lien temporaire en lecture seule pour le contrôleur (K-158)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.

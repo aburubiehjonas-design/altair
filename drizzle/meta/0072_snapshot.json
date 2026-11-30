@@ -1,5 +1,5 @@
 {
-  "id": "52f3240f-23dd-4e1b-b9ad-711624e89f51",
+  "id": "6055ad90-3dfc-4c81-97c6-22eb79269edb",
   "prevId": "daa9a56f-33c5-429b-953d-283d5f41e0b6",
   "version": "7",
   "dialect": "postgresql",
@@ -4851,11 +4851,7 @@
       "checkConstraints": {
         "compliance_items_status_ck": {
           "name": "compliance_items_status_ck",
-          "value": "\"compliance_items\".\"status\" IN ('verifie', 'non_applicable_declare', 'en_cours')"
-        },
-        "compliance_items_in_progress_ck": {
-          "name": "compliance_items_in_progress_ck",
-          "value": "\"compliance_items\".\"status\" <> 'en_cours' OR \"compliance_items\".\"note\" IS NOT NULL"
+          "value": "\"compliance_items\".\"status\" IN ('verifie', 'non_applicable_declare')"
         },
         "compliance_items_proof_ck": {
           "name": "compliance_items_proof_ck",
@@ -8690,7 +8686,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -15829,6 +15825,212 @@
       },
       "isRLSEnabled": false
     },
+    "public.recipe_versions": {
+      "name": "recipe_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portions": {
+          "name": "portions",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "yield_quantity": {
+          "name": "yield_quantity",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "yield_unit": {
+          "name": "yield_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lines": {
+          "name": "lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recipe_versions_no_uq": {
+          "name": "recipe_versions_no_uq",
+          "columns": [
+            {
+              "expression": "recipe_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recipe_versions_from_uq": {
+          "name": "recipe_versions_from_uq",
+          "columns": [
+            {
+              "expression": "recipe_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "effective_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recipe_versions_origin_uq": {
+          "name": "recipe_versions_origin_uq",
+          "columns": [
+            {
+              "expression": "recipe_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"recipe_versions\".\"effective_from\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recipe_versions_org_idx": {
+          "name": "recipe_versions_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "effective_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recipe_versions_organization_id_organizations_id_fk": {
+          "name": "recipe_versions_organization_id_organizations_id_fk",
+          "tableFrom": "recipe_versions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recipe_versions_recipe_id_recipes_id_fk": {
+          "name": "recipe_versions_recipe_id_recipes_id_fk",
+          "tableFrom": "recipe_versions",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recipe_versions_created_by_users_id_fk": {
+          "name": "recipe_versions_created_by_users_id_fk",
+          "tableFrom": "recipe_versions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recipe_versions_ck": {
+          "name": "recipe_versions_ck",
+          "value": "\"recipe_versions\".\"version\" >= 1 AND \"recipe_versions\".\"portions\" > 0 AND ((\"recipe_versions\".\"version\" = 1) = (\"recipe_versions\".\"effective_from\" IS NULL))"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.recipes": {
       "name": "recipes",
       "schema": "",
@@ -18173,6 +18375,12 @@
           "type": "numeric(19, 4)",
           "primaryKey": false,
           "notNull": false
+        },
+        "product_code": {
+          "name": "product_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -18974,6 +19182,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "match_code": {
+          "name": "match_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -19019,6 +19233,28 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_product_recipes_code_uq": {
+          "name": "sales_product_recipes_code_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "match_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"sales_product_recipes\".\"match_code\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -19901,6 +20137,253 @@
       },
       "isRLSEnabled": false
     },
+    "public.stock_expiry_lots": {
+      "name": "stock_expiry_lots",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_on": {
+          "name": "expires_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_on": {
+          "name": "received_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_number": {
+          "name": "lot_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "order_line_id": {
+          "name": "order_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_reason": {
+          "name": "closed_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stock_expiry_lots_open_idx": {
+          "name": "stock_expiry_lots_open_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"stock_expiry_lots\".\"closed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_expiry_lots_item_idx": {
+          "name": "stock_expiry_lots_item_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_expiry_lots_organization_id_organizations_id_fk": {
+          "name": "stock_expiry_lots_organization_id_organizations_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stock_expiry_lots_establishment_id_establishments_id_fk": {
+          "name": "stock_expiry_lots_establishment_id_establishments_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stock_expiry_lots_item_id_purchase_items_id_fk": {
+          "name": "stock_expiry_lots_item_id_purchase_items_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "purchase_items",
+          "columnsFrom": [
+            "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stock_expiry_lots_order_line_id_purchase_order_lines_id_fk": {
+          "name": "stock_expiry_lots_order_line_id_purchase_order_lines_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "purchase_order_lines",
+          "columnsFrom": [
+            "order_line_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "stock_expiry_lots_closed_by_users_id_fk": {
+          "name": "stock_expiry_lots_closed_by_users_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "users",
+          "columnsFrom": [
+            "closed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "stock_expiry_lots_created_by_users_id_fk": {
+          "name": "stock_expiry_lots_created_by_users_id_fk",
+          "tableFrom": "stock_expiry_lots",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "stock_expiry_lots_kind_ck": {
+          "name": "stock_expiry_lots_kind_ck",
+          "value": "\"stock_expiry_lots\".\"kind\" IN ('dlc', 'ddm')"
+        },
+        "stock_expiry_lots_qty_ck": {
+          "name": "stock_expiry_lots_qty_ck",
+          "value": "\"stock_expiry_lots\".\"quantity\" > 0"
+        },
+        "stock_expiry_lots_close_ck": {
+          "name": "stock_expiry_lots_close_ck",
+          "value": "(\"stock_expiry_lots\".\"closed_at\" IS NULL) = (\"stock_expiry_lots\".\"closed_reason\" IS NULL) AND (\"stock_expiry_lots\".\"closed_reason\" IS NULL OR \"stock_expiry_lots\".\"closed_reason\" IN ('ecoule', 'perte', 'retour', 'erreur'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.stock_losses": {
       "name": "stock_losses",
       "schema": "",
@@ -20164,6 +20647,20 @@
           "notNull": true,
           "default": 28
         },
+        "level_basis": {
+          "name": "level_basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'compte'"
+        },
+        "expiry_alert_days": {
+          "name": "expiry_alert_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -20247,6 +20744,14 @@
         "stock_rotation_lookback_ck": {
           "name": "stock_rotation_lookback_ck",
           "value": "\"stock_rotation_settings\".\"lookback_days\" BETWEEN 7 AND 365"
+        },
+        "stock_rotation_basis_ck": {
+          "name": "stock_rotation_basis_ck",
+          "value": "\"stock_rotation_settings\".\"level_basis\" IN ('compte', 'theorique')"
+        },
+        "stock_rotation_expiry_ck": {
+          "name": "stock_rotation_expiry_ck",
+          "value": "\"stock_rotation_settings\".\"expiry_alert_days\" BETWEEN 0 AND 30"
         }
       },
       "isRLSEnabled": false
