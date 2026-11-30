@@ -1,5 +1,5 @@
 /**
- * Cahier de liaison numérique (v0.103) : remplace le cahier papier entre le service du midi et celui du soir, entre la salle et la cuisine.
+ * Cahier de liaison numérique (v0.107) : remplace le cahier papier entre le service du midi et celui du soir, entre la salle et la cuisine.
  * - Message horodaté, auteur posé par le serveur, catégorie, équipe visée facultative, photo facultative.
  * - « Lu par » : chaque ouverture de la page marque les messages comme lus pour la personne.
  * - Un message « à traiter » se clôt avec ce qui a été fait (qui, quand) ; un message n'est jamais modifié ni supprimé.

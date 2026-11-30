@@ -50,6 +50,8 @@ describe("Double authentification", () => {
   const P = "NouveauMotDePasse-2026";
   let secret = "";
   let codes: string[] = [];
+  /** Dernier code TOTP accepté : le rejouer doit échouer, même si la fenêtre de 30 s a changé entre deux tests. */
+  let usedCode = "";
 
   it("active uniquement après un code valide, secret stocké chiffré", async () => {
     await expect(beginTotpEnrollment(T.userId, "faux")).rejects.toThrow(/actuel incorrect/);
@@ -74,7 +76,8 @@ describe("Double authentification", () => {
     expect((await db.select().from(schema.sessions).where(eq(schema.sessions.userId, T.userId))).length).toBe(before);
     const bad = await completeMfaLogin(r.challengeToken, "000000", meta);
     expect(bad).toMatchObject({ ok: false, reason: "invalid", attemptsLeft: 4 });
-    const good = await completeMfaLogin(r.challengeToken, totpAt(secret), meta);
+    usedCode = totpAt(secret);
+    const good = await completeMfaLogin(r.challengeToken, usedCode, meta);
     expect(good.ok).toBe(true);
     // Le défi est consommé : impossible de le rejouer.
     expect(await completeMfaLogin(r.challengeToken, totpAt(secret), meta)).toMatchObject({ ok: false, reason: "expired" });
@@ -83,7 +86,7 @@ describe("Double authentification", () => {
   it("refuse la réutilisation du même code TOTP", async () => {
     const r = await login(email, P, meta);
     if (r.ok !== "mfa") throw new Error("mfa attendu");
-    expect(await completeMfaLogin(r.challengeToken, totpAt(secret), meta)).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await completeMfaLogin(r.challengeToken, usedCode, meta)).toMatchObject({ ok: false, reason: "invalid" });
   });
 
   it("bloque le défi après 5 essais", async () => {

@@ -26,7 +26,7 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
     if (r) {
       ({ supplierId, establishmentId } = r.order); purchaseOrderId = r.order.id;
       initial = r.suggestions; received = r.received;
-      reference = `Commande ${r.order.number ?? ""}${r.order.deliveryNoteNumber ? ` · BL ${r.order.deliveryNoteNumber}` : ""}${r.suggestions.length ? "" : " · aucun écart détecté à la réception"}`;
+      reference = `Commande ${r.order.number ?? ""}${r.order.deliveryNoteNumber ? ` · BL ${r.order.deliveryNoteNumber}` : ""}${r.suggestions.length ? "" : " · aucun écart détecté à la réception"}${r.pennylane?.added ? ` · ${r.pennylane.added} ligne${r.pennylane.added > 1 ? "s" : ""} reprise${r.pennylane.added > 1 ? "s" : ""} de la facture Pennylane ${r.pennylane.number ?? ""}`.trimEnd() : ""}`;
     }
   } else if (typeof sp.facture === "string") {
     const r = await suggestionsFromInvoice(s.ctx, sp.facture);

@@ -1,5 +1,5 @@
 /**
- * Registre des incidents (v0.103) : ce qui arrive pendant le service hors panne d'équipement (suivie en Maintenance) :
+ * Registre des incidents (v0.107) : ce qui arrive pendant le service hors panne d'équipement (suivie en Maintenance) :
  * réclamation client, accident, casse, vol, sécurité, hygiène, livraison.
  * - Signalé par toute l'équipe (maintenance.report), avec photo facultative et mesures prises sur le moment.
  * - Clos par un responsable (maintenance.manage) avec la suite donnée. Jamais supprimé.

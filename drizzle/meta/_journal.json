@@ -572,8 +572,15 @@
     {
       "idx": 81,
       "version": "7",
-      "when": 1796048320204,
-      "tag": "0081_service_du_jour",
+      "when": 1796048541967,
+      "tag": "0081_controle_fournisseur",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796049007087,
+      "tag": "0082_service_du_jour",
       "breakpoints": true
     }
   ]

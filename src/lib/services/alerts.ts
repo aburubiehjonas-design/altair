@@ -9,6 +9,7 @@ import { listCreditRequests } from "./credit-requests";
 import { lateOrders, receptionGaps, RECEPTION_ALERT_DAYS } from "./orders";
 import { stockLevels } from "./products";
 import { expiryAlerts, expiryKindLabel } from "./stock-expiry";
+import { supplierGaps } from "./supplier-control";
 import { hasOverstockThreshold, stockRotation } from "./theoretical-stock";
 import { priceRises } from "./price-rises";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
@@ -33,7 +34,7 @@ import { getOperatingResult } from "./reporting";
 import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption" | "ecart_fournisseur";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -186,6 +187,12 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       out.push({ kind: "reception", severity: "warning", title: `Écart de réception : commande ${g.order.number ?? ""} ${g.supplierName}`.replace(/\s+/g, " ").trim(),
         detail: `${g.establishmentName} · reçue le ${g.order.receivedDate!.split("-").reverse().join("/")} · ${g.lines.map((l) => l.label).join(", ")}${g.tolerancePct === null ? " · tolérance 0 %" : ` · tolérance ${fmtThreshold(g.tolerancePct)} %`}`,
         href: `/achats/commandes/${g.order.id}`, date: g.order.receivedDate });
+    }
+    // Écarts fournisseur au détail près : bon de livraison lu sur photo, facture Pennylane rapprochée (prix et quantités).
+    for (const g of await supplierGaps(ctx, establishmentIds, today, dbx)) {
+      out.push({ kind: "ecart_fournisseur", severity: g.impactHt.isNegative() || g.impactHt.isZero() ? "warning" : "danger",
+        title: `${g.source === "pennylane" ? "Facture Pennylane" : "Bon de livraison"} ${g.supplierName}${g.orderNumber ? ` (commande ${g.orderNumber})` : ""} : ${g.gapCount} écart${g.gapCount > 1 ? "s" : ""}`,
+        detail: `${g.establishmentName} · ${g.summary}`, href: `/achats/commandes/${g.orderId}`, date: g.date });
     }
     for (const c of await listCreditRequests(ctx, establishmentIds, { status: "sent" }, dbx)) {
       if (c.waitingDays === null || c.waitingDays < CREDIT_WAIT_ALERT_DAYS) continue;

@@ -308,7 +308,7 @@ async function tasksSection(ctx: AccessContext, est: string, d: string, main: bo
 }
 
 /**
- * Service du jour (v0.103) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
+ * Service du jour (v0.107) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
  * comptage de caisse (montants avec finance.view seulement), incidents et cahier de liaison du jour.
  */
 async function serviceSection(ctx: AccessContext, est: string, d: string, main: boolean, now: Date, opts: (d: string, o: Omit<FigureOpts, "period" | "isDemo">) => FigureOpts, dbx: DB): Promise<Built> {
