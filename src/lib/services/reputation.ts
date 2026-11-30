@@ -2,7 +2,7 @@
  * Réputation : avis clients saisis à la main ou importés (CSV), réponses préparées puis copiées sur la plateforme,
  * indicateurs (note moyenne, répartition, taux de réponse, avis négatifs en attente), lien et QR code « laisser un avis ».
  * Droits : `reviews.view` (lecture), `reviews.manage` (saisie, import, réponse, réglages).
- * Google (v0.131) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
+ * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
 import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -77,7 +77,7 @@ const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
  * `rule_action` ; pour un avis récent (moins de 7 jours), alerte immédiate (cloche aux propriétaires et à la direction, e-mail
  * si demandé, boîte active et organisation réelle) ou transmission (responsable désigné, sinon les gérants de l'établissement).
  * La personne qui saisit n'est pas prévenue elle-même (K-151) ; `actorId` null (synchronisation Google) : tout le monde est prévenu.
- * Rien n'est envoyé au client ; la publication automatique (v0.131) est décidée à part (review-autopublish).
+ * Rien n'est envoyé au client ; la publication automatique (v0.132) est décidée à part (review-autopublish).
  */
 export async function applyReviewRules(tx: Tx, ctx: AccessContext, establishmentId: string, rows: Inserted[], today: string, mode: "single" | "import", opts: { actorId?: string | null } = {}) {
   const actorId = opts.actorId === undefined ? ctx.userId : opts.actorId;

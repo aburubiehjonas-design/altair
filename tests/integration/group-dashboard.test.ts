@@ -135,7 +135,8 @@ describe("tableau de bord groupe", () => {
     expect(people.length).toBeGreaterThan(0);
     expect(people.every((x) => x.email.includes("@"))).toBe(true);
     expect(await summaryRecipientCandidates({ ...A.ctx, role: "chef" })).toEqual([]);
-    const sc = await addSchedule(manager, { kind: "groupe", frequency: "weekly", weekdays: [3], sendTime: "08:30", attachPdf: true, recipients: "associe@example.com" });
+    const [me] = await db.update(schema.users).set({ notificationPhone: "+33612345678" }).where(eq(schema.users.id, A.ctx.userId)).returning({ email: schema.users.email });
+    const sc = await addSchedule(manager, { kind: "groupe", frequency: "weekly", weekdays: [3], sendTime: "08:30", attachPdf: true, notifyInApp: false, recipients: `associe@example.com, ${me!.email}` });
     expect(sc).toMatchObject({ kind: "groupe", name: "Résumé du groupe", establishmentId: null, attachPdf: false, weekdays: [3], sendTime: "08:30" });
     expect((await listSchedules(manager, db, { kind: "groupe" })).map((x) => x.s.id)).toEqual([sc.id]);
     await expect(listSchedules(manager)).rejects.toThrow(PermissionDeniedError);
@@ -149,14 +150,19 @@ describe("tableau de bord groupe", () => {
     expect(await mails()).toHaveLength(0);
     expect((await runDueSchedules("2026-12-02", null, db, { hhmm: "08:30", isoWeekday: 3 })).sent).toBe(1);
     const sent = await mails();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.toEmail).toBe("associe@example.com");
+    expect(sent.map((m) => m.toEmail).sort()).toEqual(["associe@example.com", me!.email].sort());
+    // SMS par le centre de notifications : seulement le membre destinataire qui a un numéro ; prestataire simulé, rien ne part.
+    const sms = await db.select().from(schema.notificationDeliveries).where(and(eq(schema.notificationDeliveries.organizationId, A.ctx.organizationId), eq(schema.notificationDeliveries.channel, "sms")));
+    expect(sms).toHaveLength(1);
+    expect(sms[0]).toMatchObject({ userId: A.ctx.userId, category: "resume_groupe", status: "simule", provider: "simule", target: "+33 •• •• 78" });
+    expect(sent.every((m) => m.subject === "Résumé du groupe : du 23/11/2026 au 29/11/2026")).toBe(true);
     expect(sent[0]!.subject).toBe("Résumé du groupe : du 23/11/2026 au 29/11/2026");
     expect(sent[0]!.text).toContain("Ensemble du groupe (3 établissements)");
     expect(sent[0]!.text).toContain("http://localhost:3000/groupe?from=2026-11-23&to=2026-11-29&cmp=precedente");
     expect(sent[0]!.attachmentId).toBeNull();
     await runDueSchedules("2026-12-03", null, db, { hhmm: "09:00", isoWeekday: 4 });
-    expect(await mails()).toHaveLength(1);
+    expect(await mails()).toHaveLength(2);
+    await db.update(schema.users).set({ notificationPhone: null }).where(eq(schema.users.id, A.ctx.userId));
     await removeSchedule(manager, sc.id);
     await db.update(schema.memberships).set({ role: "owner" }).where(eq(schema.memberships.userId, A.ctx.userId));
   });

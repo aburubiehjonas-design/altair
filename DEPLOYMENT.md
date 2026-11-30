@@ -56,7 +56,7 @@ cd /opt/altair
 docker compose -f docker-compose.prod.yml --env-file .env --profile tools run --rm migrate node_modules/.bin/tsx scripts/create-admin.ts
 ```
 
-### Avis Google (v0.131, seulement après l'accord de Google)
+### Avis Google (v0.132, seulement après l'accord de Google)
 Aucune variable propre : la lecture des avis et la publication des réponses utilisent l'**unique application Google d'ALTAIR** (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, retour `https://<ALTAIR_DOMAIN>/connect/oauth/google/retour`, ADR-142) et le compte Google relié par chaque restaurant avec « Se connecter avec Google » ; `ALTAIR_ENCRYPTION_KEY` est requise (jetons chiffrés). Étapes côté Google (porteur), dans le **même** projet Google Cloud : formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné ; quota 0 jusqu'à l'accord, 300 requêtes par minute ensuite), activation des API My Business Account Management, Business Information et Google My Business, scope `https://www.googleapis.com/auth/business.manage` sur l'écran de consentement. Voir INTEGRATION_REGISTRY.md (K-221).
 
 ## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`) — https://altair.klencio.fr (en service depuis le 28/11/2026)
@@ -72,6 +72,11 @@ Détail complet et règles de Klencio : [`deploy/KLENCIO-COHABITATION.md`](deplo
 - **Retour arrière** : `deploy/uninstall-shared.sh`.
 - Secrets GitHub à créer : `VPS_HOST`, `VPS_SSH_KEY` (clé privée de déploiement, générée hors conversation),
   `VPS_KNOWN_HOSTS` (clé publique d'hôte lue via une connexion SSH déjà de confiance) ; variable `DEPLOY_ENABLED=true`.
+
+## Application Google d'ALTAIR (connexion « Se connecter avec Google »)
+Une seule application Google sert à tous les restaurants. Ses identifiants se déposent dans GitHub, jamais sur le serveur à la main ni dans une conversation :
+dépôt › Settings › Secrets and variables › Actions › New repository secret, deux secrets `GOOGLE_OAUTH_CLIENT_ID` (forme `123…-xxx.apps.googleusercontent.com`) et `GOOGLE_OAUTH_CLIENT_SECRET`.
+Au déploiement suivant, `deploy.sh` les reçoit par l'entrée standard (jamais en argument ni dans les journaux), contrôle leur forme et les écrit dans `/opt/altair/.env` ; l'application les lit avec `ALTAIR_DOMAIN`, qui fixe l'adresse de retour `https://<domaine>/connect/oauth/google/retour` à déclarer dans la console Google. Sans ces secrets, rien ne change (bouton « en attente »).
 
 ## Sauvegardes
 - Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `altair`), conservation 14 jours, fichiers chiffrables à copier hors serveur.

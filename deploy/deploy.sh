@@ -12,8 +12,14 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
+# Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (secrets GitHub), écrits dans .env.
+GOOGLE_ID=""; GOOGLE_SECRET=""
 if [ ! -t 0 ]; then
-  GHCR_TOKEN=$(cat)
+  STDIN_DATA=$(cat)
+  GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
+  GOOGLE_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 2p)
+  GOOGLE_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 3p)
+  unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
     trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
@@ -25,6 +31,14 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 # Images de cette version exportées pour Docker Compose (indispensable au premier déploiement, quand .env ne les contient pas encore).
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
+
+# Application Google d'ALTAIR (connexion en un clic) : écrite seulement si les deux valeurs ont la forme attendue.
+if [[ "$GOOGLE_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] && [[ "$GOOGLE_SECRET" =~ ^[A-Za-z0-9_-]{10,100}$ ]]; then
+  set_var GOOGLE_OAUTH_CLIENT_ID "$GOOGLE_ID"; set_var GOOGLE_OAUTH_CLIENT_SECRET "$GOOGLE_SECRET"; echo "Application Google : identifiants à jour dans .env"
+elif [ -n "$GOOGLE_ID$GOOGLE_SECRET" ]; then
+  echo "Application Google : identifiants ignorés (forme inattendue)" >&2
+fi
+unset GOOGLE_ID GOOGLE_SECRET
 
 # Clé de chiffrement des secrets applicatifs (double authentification…) : créée une seule fois, jamais remplacée.
 if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then

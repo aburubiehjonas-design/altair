@@ -1,5 +1,5 @@
 /**
- * Publication automatique des réponses aux avis Google (v0.131, ADR-141).
+ * Publication automatique des réponses aux avis Google (v0.132, ADR-141).
  *
  * - Par établissement et par note (1 à 5 ★), désactivée par défaut ; activer un niveau exige `reviews.manage`, Google connecté
  *   avec un établissement Google choisi, une organisation réelle et le texte « PUBLIER AUTOMATIQUEMENT ».

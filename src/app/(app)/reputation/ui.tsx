@@ -8,7 +8,7 @@ export const frDay = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZon
 export const fr1 = (v: string | null) => (v === null ? "Donnée manquante" : v.replace(".", ","));
 
 const at = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
-/** Badge de publication sur Google (v0.131) : origine de la réponse et publication automatique prévue, bloquée ou en échec. */
+/** Badge de publication sur Google (v0.132) : origine de la réponse et publication automatique prévue, bloquée ou en échec. */
 export function GoogleReplyBadge({ origin, pub }: { origin: string | null; pub?: { status: string; scheduledFor: Date | null; nextAttemptAt: Date | null; lastError: string | null; blockedWords?: string[] | null } | null }) {
   if (origin === "auto" || pub?.status === "published") return <Badge tone="success">Publiée sur Google</Badge>;
   if (origin === "google") return <Badge tone="neutral">Réponse Google</Badge>;

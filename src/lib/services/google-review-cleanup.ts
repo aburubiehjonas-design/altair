@@ -1,5 +1,5 @@
 /**
- * Fin de l'accès Google pour la Réputation (v0.131, ADR-142) : appelé dans la transaction qui efface l'accès (déconnexion du compte
+ * Fin de l'accès Google pour la Réputation (v0.132, ADR-142) : appelé dans la transaction qui efface l'accès (déconnexion du compte
  * Google, google-account.ts) ou qui change la fiche suivie (google-business.ts). Sans contrôle de droits : l'appelant a vérifié
  * `connect.manage` et le périmètre. Ne dépend que du schéma (aucun appel à Google).
  */

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.131.0] — 30/11/2026 — Réponses automatiques aux avis Google
+## [0.132.0] — 30/11/2026 — Réponses automatiques aux avis Google
 ### Ajouté
 - **Réputation › Google** (`/reputation/google`) : avec le compte Google relié par le bouton existant « Se connecter avec Google » (Comptes à relier, **une seule connexion Google dans ALTAIR**), choix de la fiche Google par établissement, synchronisation des avis environ toutes les 30 minutes (idempotente, rattachement des avis saisis à la main, réponse Google recopiée, alertes 1 ★ et transmissions 2 ★ de la v0.90 appliquées aux nouveaux avis). Sans compte Google relié, la page renvoie vers ce bouton ; tant que Google n'a pas accordé l'accès, elle affiche « En attente d'accès Google » et les étapes à suivre.
 - **Publication automatique des réponses par note** (section « Publication automatique sur Google » de `/reputation/reponses`) : désactivée par défaut, activée par établissement et par note après confirmation saisie (« PUBLIER AUTOMATIQUEMENT »), nouveaux avis seulement, délai réglable par note, publication entre 8 h et 22 h, relecture de l'avis chez Google avant envoi, cinq essais au plus, arrêt d'urgence. Une réponse contenant un mot interdit est bloquée, jamais publiée. Rien n'est publié dans une organisation de démonstration ou suspendue.
@@ -16,6 +16,12 @@
 - Migration 0098 (`avis_google_auto`) : colonnes `reviews.external_id/external_name/external_updated_at/reply_origin`, tables `review_autopublish`, `review_publications`. `src/lib/google/business.ts` (client sans OAuth), `src/lib/services/google-business.ts`, `google-connection.ts`, `google-review-cleanup.ts`, `review-autopublish.ts`, passe `runGoogleReviews` du planificateur. Registre des intégrations daté du 30/11/2026. ADR-141 à ADR-143, K-221 à K-229.
 ### Tests
 - Unitaires `google-business-client` ; intégration `google-reviews` (Google toujours simulé ; compte relié par le flux « Se connecter avec Google » : renouvellement du jeton enregistré chiffré, idempotence, alertes, publication par note, mots interdits, arrêt d'urgence, démonstration, nouveaux essais, organisation sans compte Google ignorée, deux organisations isolées, déconnexion qui annule les publications et efface les réglages, audit).
+## [0.131.0] — 30/11/2026 — Résumé du groupe par SMS
+### Ajouté
+- **Résumé du groupe par SMS et sur le téléphone** (demande du porteur) : nouveau sujet « Résumé du groupe » du centre de notifications (cloche, push, **SMS activé par défaut**). À chaque envoi programmé du résumé, les membres de l'équipe destinataires reçoivent, selon leurs choix, un SMS court : chiffre d'affaires HT de l'ensemble et son évolution, alertes urgentes, lien vers le tableau de bord (« Donnée manquante » si le CA n'est pas connu). L'e-mail reste réglé par la liste des destinataires.
+- `dispatchNotification` accepte un modèle de SMS préparé par le module (un modèle personnalisé par l'organisation l'emporte).
+### Notes
+- SMS toujours simulés (aucun prestataire choisi) : rien n'est envoyé ni facturé, l'historique l'indique « Simulé ». Les adresses saisies hors équipe ne reçoivent que l'e-mail.
 
 ## [0.130.0] — 30/11/2026 — Centre de notifications
 ### Ajouté

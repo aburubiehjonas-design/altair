@@ -1,5 +1,5 @@
 /**
- * Avis Google (v0.131, ADR-142) : avec le compte Google relié par l'unique connexion Google d'ALTAIR (google_account, bouton
+ * Avis Google (v0.132, ADR-142) : avec le compte Google relié par l'unique connexion Google d'ALTAIR (google_account, bouton
  * « Se connecter avec Google » des Comptes à relier), choix de la fiche Google pour chaque établissement, synchronisation périodique
  * des avis (idempotente par identifiant Google) dans la table `reviews` (source google). Une application Google pour tous les
  * restaurants ; chaque organisation relie son propre compte. Les alertes 1 ★ et transmissions 2 ★ (v0.90) s'appliquent aux nouveaux
@@ -231,7 +231,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
       const listings = (await establishmentConnections(c.organizationId, dbx)).filter((e) => e.establishmentId && locationOf(e));
       if (!listings.length) continue;
       out.orgs++;
-      // Compte relié avant la v0.131 (sans `connectedBy`) : la personne est retrouvée dans le journal de la connexion.
+      // Compte relié avant la v0.132 (sans `connectedBy`) : la personne est retrouvée dans le journal de la connexion.
       const by = ((c.publicConfig ?? {}) as GoogleOrgConfig).connectedBy ?? await connectedByFromAudit(c.organizationId, c.id, dbx);
       const ctx = by ? await activeContext(by, c.organizationId, dbx) : null;
       // Droits relus : gérer les avis ET accès à tous les établissements (sinon des établissements seraient ignorés en silence).

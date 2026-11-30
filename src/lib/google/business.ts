@@ -1,5 +1,5 @@
 /**
- * Client Google Business Profile (v0.131) : fonctions pures autour de `fetch`, sans base de données.
+ * Client Google Business Profile (v0.132) : fonctions pures autour de `fetch`, sans base de données.
  *
  * Documentation officielle lue le 30/11/2026 (developers.google.com/my-business) :
  * - avis : GET https://mybusiness.googleapis.com/v4/{accounts/*\/locations/*}/reviews (pageSize ≤ 50, pageToken,

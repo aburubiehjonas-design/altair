@@ -1,5 +1,5 @@
 /**
- * Google pour la Réputation (v0.131, ADR-142) : éléments internes partagés par la synchronisation des avis et la publication
+ * Google pour la Réputation (v0.132, ADR-142) : éléments internes partagés par la synchronisation des avis et la publication
  * automatique. Sans contrôle de droits : réservé aux services qui ont déjà vérifié la permission et le périmètre.
  *
  * - Accès : la connexion « compte Google » de l'organisation (google_account, google-account.ts), seule connexion Google d'ALTAIR ;

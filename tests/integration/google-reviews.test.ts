@@ -1,5 +1,5 @@
 /**
- * Avis Google automatiques (v0.131) : avec le compte Google relié par l'unique connexion Google d'ALTAIR (google_account,
+ * Avis Google automatiques (v0.132) : avec le compte Google relié par l'unique connexion Google d'ALTAIR (google_account,
  * google-account.ts), synchronisation, publication automatique par note, renouvellement du jeton, déconnexion.
  * Google n'est JAMAIS appelé : un faux Google (fetcher injecté) répond, et `fetch` lève une erreur s'il était utilisé.
  */
@@ -615,7 +615,7 @@ describe("accès retiré et déconnexion", () => {
     expect(await runGoogleReviews(at("2026-12-13T09:00:00Z"), db, fake)).toMatchObject({ orgs: 0 });
   });
 
-  it("compte Google relié avant la v0.131 (sans connectedBy) : jamais mis en erreur sans fiche ; personne retrouvée dans le journal", async () => {
+  it("compte Google relié avant la v0.132 (sans connectedBy) : jamais mis en erreur sans fiche ; personne retrouvée dans le journal", async () => {
     const C = schema.integrationConnections;
     const [row] = await db.insert(C).values({ organizationId: B.ctx.organizationId, establishmentId: null, provider: GOOGLE_ACCOUNT_PROVIDER, status: "connected",
       secretEnc: sealGoogleTokens({ accessToken: ACCESS_B, refreshToken: REFRESH_B, expiresAt: at("2027-01-01T00:00:00Z").toISOString() }),

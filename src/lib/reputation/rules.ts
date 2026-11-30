@@ -1,6 +1,6 @@
 /**
  * Réputation (module « Réputation ») : avis clients saisis ou importés, réponses préparées, indicateurs.
- * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.131, ADR-141),
+ * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
 import Papa from "papaparse";
@@ -303,7 +303,7 @@ export interface ReplyDraft { text: string; blocked: string[]; method: "modele" 
  * Brouillon de réponse, entièrement déterministe (modèles, sans IA) : salutation selon le ton et la langue, corps selon
  * l'action de la règle (ou modèle personnalisé), signature. `blocked` liste les mots interdits trouvés : le brouillon ne se copie
  * pas tant qu'ils restent. À relire et personnaliser. Publié automatiquement sur Google seulement si le porteur l'a activé pour
- * cette note (v0.131, ADR-141) et jamais s'il contient un mot interdit.
+ * cette note (v0.132, ADR-141) et jamais s'il contient un mot interdit.
  */
 export function buildReplyDraft(r: { rating: number; author: string | null; text: string | null }, o: DraftOptions): ReplyDraft {
   const lang = o.language, tone = o.tone;

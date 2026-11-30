@@ -17,13 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.131.0",
+    version: "0.132.0",
     date: "2026-11-30",
     title: "Réponses automatiques aux avis Google",
     highlights: [
       { text: "Une fois votre compte Google relié (bouton « Se connecter avec Google », le même pour tout ALTAIR), choisissez la fiche Google de chaque restaurant : vos avis Google arrivent tout seuls dans Réputation, sans import.", href: "/reputation/google" },
       { text: "Pour chaque nombre d'étoiles, choisissez si la réponse préparée part automatiquement sur Google. C'est désactivé tant que vous ne l'activez pas, et une réponse avec un mot interdit n'est jamais publiée.", href: "/reputation/reponses" },
       { text: "Google doit d'abord accorder l'accès à ALTAIR : la page indique les étapes à suivre. Tant que cet accès n'est pas accordé, rien n'est publié. Si vous déconnectez votre compte Google, les réponses prévues sont annulées et la publication automatique s'arrête." },
+    ],
+  },
+  {
+    version: "0.131.0",
+    date: "2026-11-30",
+    title: "Le résumé du groupe aussi par SMS",
+    highlights: [
+      { text: "Le résumé programmé de vos établissements peut aussi arriver par SMS ou sur votre téléphone : chiffre d'affaires, évolution et alertes urgentes en une ligne, avec le lien vers le détail. Activez-le dans Notifications, sujet « Résumé du groupe ».", href: "/groupe/resume" },
+      { text: "Les SMS restent simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé.", href: "/notifications" },
     ],
   },
   {

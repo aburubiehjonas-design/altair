@@ -258,7 +258,7 @@
 - [x] Pages `/reputation/reponses` (règles, aperçus, état de la boîte d'envoi) et `/reputation/analyse` (courbe mensuelle SVG, comparatif en Figures, cartes sur téléphone)
 - [x] Figures `percentFigure` et `averageDaysFigure` ; « Donnée manquante » sans avis, jamais 0
 - [x] Tests : unitaires `reputation-rules`, `automation-rules` ; intégration `reputation-rules` (nouveau)
-- [x] ~~Lecture automatique des avis Google~~ : connecteur livré en v0.131 (accès API à demander par le porteur, voir « Avis Google automatiques (v0.131) »)
+- [x] ~~Lecture automatique des avis Google~~ : connecteur livré en v0.132 (accès API à demander par le porteur, voir « Avis Google automatiques (v0.132) »)
 - [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-152)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
@@ -282,7 +282,7 @@
 - [x] K-135 : migration `0077_qualite` (sources `generated_report`, `generated_hr_document`, `data_export`), journal inscrit avant la remise du fichier (empreinte SHA-256) pour les rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients ; carte « Fichiers générés téléchargés » dans Administration (ADR-110) ; reste K-174
 - [x] Tests : unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`
 
-## Avis Google automatiques (v0.131)
+## Avis Google automatiques (v0.132)
 - [x] Migration 0098 (`avis_google_auto`) : colonnes `reviews.external_id/external_name/external_updated_at/reply_origin`, index `reviews_external_uq`, contrainte `reviews_reply_origin_ck` ; tables `review_autopublish`, `review_publications` (avec `rating` : note pour laquelle la réponse a été rédigée)
 - [x] Client Google pur (`src/lib/google/business.ts`, sans OAuth) : comptes, établissements, avis, relecture, `updateReply` (4096 octets), lecture tolérante des avis, erreurs en français ; aucun appel réseau sous Vitest
 - [x] Une seule connexion Google (ADR-142) : jetons du compte Google relié (`google_account`), renouvelés et ré-enregistrés chiffrés (`googleAccountAccessToken`) ; flux OAuth propre (`oauth_states`, `/api/google/oauth/callback`, `GOOGLE_OAUTH_REDIRECT_URI`) supprimé
@@ -300,7 +300,7 @@
 - [x] Revue : note modifiée chez Google → réponse prévue retirée et refaite pour la nouvelle note (jamais publiée telle quelle, relecture de la note chez Google avant `updateReply`)
 - [x] Revue : déconnexion du compte Google réservée à une personne ayant accès à tous les établissements, synchronisation seulement avec ses droits relus (ADR-143) ; déconnexion : publications ouvertes annulées pour toute l'organisation ; avis saisis à la main rattachés à Google détachés, jamais supprimés
 - [x] Revue : relier un autre compte Google sans déconnecter : réservé à l'accès à tous les établissements, réglages, fiches et avis de l'ancien compte effacés dans la même transaction (même compte : réglages gardés)
-- [x] Revue : compte Google relié avant la v0.131 (sans `connectedBy`) : jamais mis en erreur sans fiche choisie, personne relue dans le journal de connexion
+- [x] Revue : compte Google relié avant la v0.132 (sans `connectedBy`) : jamais mis en erreur sans fiche choisie, personne relue dans le journal de connexion
 - [x] Revue : réponse saisie dans ALTAIR pendant une publication jamais écrasée ; saisie refusée pendant l'appel à Google
 - [x] Revue : avis des règles de réponse selon la connexion de l'organisation ; badge « Bloquée » avec le vrai motif ; intervalle affiché « environ toutes les 30 minutes » ; test démonstration avec publication due
 
@@ -441,6 +441,9 @@
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.131, 30/11/2026, résumé du groupe par SMS)
+- [x] Sujet « Résumé du groupe » du centre de notifications (cloche, push, SMS par défaut) ; SMS court (CA HT, évolution, alertes urgentes, lien) aux membres destinataires de l'envoi programmé ; modèle de SMS fourni par le module.
 
 ## Terminé (v0.130, 30/11/2026, centre de notifications)
 - [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)

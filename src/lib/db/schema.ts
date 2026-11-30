@@ -2932,7 +2932,7 @@ export const automationSettings = pgTable("automation_settings", {
 
 /* ───────── Réputation (avis clients) ───────── */
 
-/** Avis client saisi, importé ou lu chez Google (v0.131) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). */
+/** Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). */
 export const reviews = pgTable("reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2957,7 +2957,7 @@ export const reviews = pgTable("reviews", {
   /** Alerte immédiate envoyée (cloche, et e-mail si la boîte est active) : jamais deux fois. */
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
-  /** Avis lu par API (v0.131) : identifiant Google (`reviewId`), nom de ressource (pour `updateReply`), dernière modification chez Google. */
+  /** Avis lu par API (v0.132) : identifiant Google (`reviewId`), nom de ressource (pour `updateReply`), dernière modification chez Google. */
   externalId: text("external_id"),
   externalName: text("external_name"),
   externalUpdatedAt: timestamp("external_updated_at", { withTimezone: true }),
@@ -3051,7 +3051,7 @@ export type AutopublishLevel = { enabled: boolean; delayHours: number };
 export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
 
 /**
- * Publication automatique des réponses aux avis Google (v0.131, ADR-141) : par établissement et par note, désactivée par défaut
+ * Publication automatique des réponses aux avis Google (v0.132, ADR-141) : par établissement et par note, désactivée par défaut
  * (sans ligne : rien n'est publié). Activation confirmée par un texte saisi ; `paused_reason` = mise en pause automatique.
  */
 export const reviewAutopublish = pgTable("review_autopublish", {
