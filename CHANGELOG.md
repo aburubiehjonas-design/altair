@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.129.0] — 30/11/2026 — Documents RH sans papier
+### Ajouté
+- **Signature de l'employeur** (`/equipe/employeur`) : tracée une fois au doigt ou à la souris (PNG vérifié côté serveur, 100 Ko au plus), apposée automatiquement dans la colonne « Pour la Société » / « L'Employeur » de tous les documents RH générés ; remplaçable et supprimable.
+- **Signature tracée du salarié** sur la page `/signer` (recommandée, facultative) : reproduite en bas de la dernière page de l'exemplaire scellé et sur le certificat de signature, en plus du code à usage unique et du nom saisi.
+- **Reçu pour solde de tout compte** : proposé dès qu'une date de fin de contrat existe ; montants bruts repris du dernier bulletin (salaire, congés payés, fin de contrat, rupture, autres), total exact en décimal et en toutes lettres ; sans montant, projet à compléter ; signable, rangé en « Documents de fin de contrat ». Mention de l'article L1234-20 ; modèle à valider par un professionnel.
+- **Relevé d'heures mensuel** par salarié : jour par jour, planifié, pointé, absence et heures retenues (shift validé, sinon pointage, sinon planning, même règle que la préparation de paie), totaux par semaine et du mois ; signable mois par mois, rangé en « Relevé d'heures signé ».
+- **Relances automatiques** des signatures en attente : 3 puis 7 jours après l'envoi ou le dernier renvoi, entre 9 h et 20 h, nouveau lien sans prolonger l'échéance, jamais pour une organisation de démonstration.
+- **Dossier salarié numérique** (onglet Documents) : contrat signé, DPAE, pièce d'identité, titre de travail (alerte 60 jours avant l'échéance), NIR, coordonnées bancaires, e-mail, contact d'urgence, visite d'information et de prévention (réservée à team.sensitive), solde de tout compte après le départ ; taux de complétude. Liste indicative, à valider par un professionnel.
+- Catégories de fichiers « DPAE », « Documents de fin de contrat », « Relevé d'heures signé » (confidentielles).
+### Technique
+- Migration 0096 (`employer_signatures`, colonnes `drawn_signature`, `reminders_sent`, `last_reminder_at` sur `signature_requests`). `src/lib/documents/drawn-signature.ts`, `src/lib/team/dossier.ts`, `src/lib/team/timesheet.ts`, `src/components/ui/signature-pad.tsx`, `runSignatureReminders` dans le planificateur. Bloc PDF `signatures` avec image. ADR-139, K-215 à K-217.
+### Tests
+- `hr-zero-papier.test.ts` (unitaires : reçu, signature tracée, relances, dossier, relevé) et intégration (signature employeur, relevé et remplacement par mois, solde signé avec tracé, relances, dossier, droits et isolation).
+
 ## [0.128.0] — 30/11/2026 — Réservations des plateformes dans l'agenda
 ### Ajouté
 - **Réservations › Plateformes** (`/reservations/plateformes`) : TheFork, OpenTable et Réserver avec Google, une connexion par plateforme et par établissement, lue toutes les 15 minutes par le planificateur interne.

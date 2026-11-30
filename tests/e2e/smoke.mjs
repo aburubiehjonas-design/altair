@@ -672,6 +672,13 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
   await p.fill("#em-city", "Paris");
   await p.click("button:has-text('Enregistrer')");
   await p.getByText("Mentions employeur enregistrées.").waitFor();
+  // Signature de l'employeur tracée à la souris (v0.102), apposée ensuite sur les documents générés.
+  const pad = p.getByRole("img", { name: /Signature de Direction Démo/ });
+  const box = await pad.boundingBox();
+  await p.mouse.move(box.x + 30, box.y + 80); await p.mouse.down();
+  await p.mouse.move(box.x + 120, box.y + 40, { steps: 8 }); await p.mouse.move(box.x + 220, box.y + 90, { steps: 8 }); await p.mouse.up();
+  await p.getByRole("button", { name: "Enregistrer la signature" }).click();
+  await p.getByText(/Signature enregistrée : elle sera apposée/).waitFor();
   await p.goto(BASE + "/equipe?q=" + first);
   await p.getByRole("link", { name: `${first} Testeur` }).click();
   await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
@@ -685,9 +692,11 @@ await step("documents RH : mentions employeur, contrat et avenant en PDF", async
     assert.equal(r.headers()["content-type"], "application/pdf");
     assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
   }
-  assert.equal(await p.getByRole("button", { name: "Générer le PDF" }).count(), 2, "avertissement, acompte");
+  assert.equal(await p.getByRole("button", { name: "Générer le PDF" }).count(), 3, "relevé d'heures, avertissement, acompte");
+  await p.getByText("Dossier salarié numérique").waitFor();
+  await p.getByText("Accusé de réception de la DPAE").waitFor();
   const base = links[0].split("?")[0], c = new URL(BASE + links[0]).searchParams.get("c");
-  for (const q of [`type=avertissement&c=${c}&warningKind=retard&rank=1&date=2026-11-20&detail=40+minutes`, `type=acompte&c=${c}&amount=150&month=2026-12`]) {
+  for (const q of [`type=avertissement&c=${c}&warningKind=retard&rank=1&date=2026-11-20&detail=40+minutes`, `type=acompte&c=${c}&amount=150&month=2026-12`, "type=releve_heures&month=2026-11"]) {
     const r = await p.request.get(`${BASE}${base}?${q}`);
     assert.equal(r.status(), 200, q);
     assert.equal((await r.body()).subarray(0, 5).toString(), "%PDF-");
@@ -798,7 +807,7 @@ await step("e-mails Gmail et signature électronique d'un contrat", async () => 
     await p.goto(BASE + "/equipe?q=" + first);
     await p.getByRole("link", { name: `${first} Testeur` }).click();
     await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Documents" }).click();
-    await p.locator("li", { hasText: "Contrat de travail" }).first().getByRole("button", { name: "Envoyer pour signature" }).click();
+    await p.locator("li", { hasText: "Contrat de travail" }).filter({ has: p.getByRole("button", { name: "Envoyer pour signature" }) }).first().getByRole("button", { name: "Envoyer pour signature" }).click();
     await p.getByText("Document envoyé pour signature : le salarié a reçu le lien par e-mail.").waitFor();
     const to = `${first.toLowerCase()}@exemple.test`;
     const link = /#jeton=([\w-]+)/.exec((await mail("signature_demande", to)).text)[1];

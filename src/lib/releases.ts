@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.129.0",
+    date: "2026-11-30",
+    title: "Documents RH sans papier",
+    highlights: [
+      { text: "Tracez une fois la signature de l'employeur dans Équipe › Mentions employeur : elle est apposée toute seule sur les contrats, avenants, attestations, certificats et courriers générés.", href: "/equipe/employeur" },
+      { text: "Vos salariés signent maintenant au doigt sur leur téléphone ou la tablette : leur signature tracée apparaît sur l'exemplaire signé, en plus du code reçu par e-mail." },
+      { text: "Nouveau : le reçu pour solde de tout compte (montants du dernier bulletin, total en lettres) et le relevé d'heures du mois (planning, pointages et absences), tous deux à faire signer en ligne." },
+      { text: "Un salarié n'a pas signé ? ALTAIR le relance tout seul par e-mail 3 puis 7 jours après l'envoi." },
+      { text: "Onglet Documents de chaque salarié : le dossier numérique montre les pièces présentes et manquantes (contrat signé, DPAE, pièce d'identité, titre de travail, visite médicale…), avec l'échéance du titre de séjour." },
+    ],
+  },
+  {
     version: "0.128.0",
     date: "2026-11-30",
     title: "Réservations TheFork, OpenTable et Google dans l'agenda",

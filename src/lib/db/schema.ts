@@ -1364,6 +1364,18 @@ export const emailAttachments = pgTable("email_attachments", {
   check("email_attachments_size_ck", sql`${t.size} >= 0 AND ${t.size} <= 5242880`),
 ]);
 
+/** Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), apposée sur les documents RH générés (v0.101). Une par société. */
+export const employerSignatures = pgTable("employer_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  png: bytea("png").notNull(),
+  /** Nom du signataire au moment du tracé (représentant de l'employeur). */
+  signerName: text("signer_name").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("employer_signatures_company_uq").on(t.companyId), check("employer_signatures_size_ck", sql`octet_length(${t.png}) <= 102400`)]);
+
 /**
  * Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base),
  * code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), journal de preuve.
@@ -1398,6 +1410,11 @@ export const signatureRequests = pgTable("signature_requests", {
   /** Journal de preuve : [{ at, event, ip, ua }] */
   events: jsonb("events").$type<{ at: string; event: string; ip?: string | null; ua?: string | null }[]>().notNull().default([]),
   fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  /** Signature tracée à l'écran par le salarié (PNG, 100 Ko au plus), reproduite sur l'exemplaire scellé (v0.101). */
+  drawnSignature: bytea("drawn_signature"),
+  /** Relances automatiques envoyées (au plus 2) et date de la dernière (v0.101). */
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
