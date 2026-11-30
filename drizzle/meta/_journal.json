@@ -547,6 +547,13 @@
       "when": 1796042253419,
       "tag": "0077_ventes_detaillees",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796043318754,
+      "tag": "0078_serveurs_salaries",
+      "breakpoints": true
     }
   ]
 }

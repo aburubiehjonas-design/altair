@@ -295,6 +295,27 @@ export const salesImportProfiles = pgTable("sales_import_profiles", {
   check("sales_import_profiles_name_ck", sql`length(${t.name}) BETWEEN 1 AND 80`),
 ]);
 
+/**
+ * Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie par la direction pour un nom de serveur
+ * (clé normalisée) dans un établissement. employee_id NULL = « pas un salarié » (compte de caisse partagé, etc.).
+ * Les associations automatiques (un seul salarié correspond) ne sont pas stockées : elles sont recalculées à la lecture.
+ */
+export const salesServerLinks = pgTable("sales_server_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  serverKey: text("server_key").notNull(),
+  serverLabel: text("server_label").notNull(),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("sales_server_links_uq").on(t.establishmentId, t.serverKey),
+  index("sales_server_links_org_idx").on(t.organizationId),
+  check("sales_server_links_key_ck", sql`length(${t.serverKey}) BETWEEN 1 AND 120`),
+]);
+
 export const expenseEntries = pgTable("expense_entries", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

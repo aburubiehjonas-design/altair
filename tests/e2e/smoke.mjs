@@ -2053,6 +2053,14 @@ await step("ventes détaillées : produits, grille jours × heures, services, ti
   await g.page.locator("[data-section=services]").getByText("Midi", { exact: true }).first().waitFor();
   await g.page.locator("[data-section=servers]").getByText("Lou", { exact: true }).first().waitFor();
   await shot(g.page, "73-ventes-detaillees");
+  await g.page.click("[data-testid=link-servers]");
+  await g.page.waitForURL(/\/ventes\/serveurs\?/);
+  const lou = g.page.locator("[data-section=server-ranking] tr[data-server=lou]");
+  await lou.getByText("Lou Essai", { exact: true }).first().waitFor();
+  await lou.getByText("Automatique", { exact: true }).first().waitFor();
+  await shot(g.page, "76-serveurs-productivite");
+  await g.page.goBack();
+  await g.page.locator("[data-section=servers]").waitFor();
   await g.page.selectOption("#d-service", { label: "Soir" });
   await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
   await g.page.waitForURL(/service=Soir/);

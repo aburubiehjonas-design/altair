@@ -1,6 +1,15 @@
 # Journal des modifications
 
-## [0.99.0] — 30/11/2026 — Ventes détaillées, tickets et import automatique des fichiers de caisse
+## [0.99.0] — 30/11/2026 — Ventes détaillées, tickets, import automatique et serveurs reliés aux salariés
+### Ajouté — serveurs reliés aux salariés
+- **Serveurs et productivité** (`/ventes/serveurs`, FIN-SALES-010) : chaque nom de serveur de la caisse est relié à une fiche salarié de l'établissement, automatiquement si un seul salarié correspond (prénom + nom, « Prénom N. », ou prénom unique), sinon choisi une fois par la direction et mémorisé pour tous les imports suivants ; « pas un salarié » possible. Classement par CA HT par heure travaillée, avec CA HT, tickets, ticket moyen, heures et tickets par heure. Heures lues dans le module Équipe (validées, sinon pointées, sinon planning publié), sans saisie.
+- Lien depuis le tableau « Par serveur » de `/ventes/analyse`.
+### Sécurité — serveurs
+- Lecture : droits `sales.view` et `team.view` ; association : `team.manage`, auditée (`sales.server_link`, `sales.server_unlink`). Les noms de caisse associés figurent dans l'export RGPD du salarié (`noms_de_caisse.csv`). Organisation et établissement contrôlés ; un salarié d'un autre établissement est refusé.
+### Technique — serveurs
+- `src/lib/finance/server-productivity.ts`, `src/lib/services/server-productivity.ts`. Migration 0078 (`sales_server_links`). ADR-110, K-176 ; K-175 résolu.
+### Tests — serveurs
+- Unitaires et intégration `server-productivity`, étape e2e « serveurs reliés ».
 ### Ajouté
 - **Ventes détaillées** (`/ventes/analyse`, FIN-SALES-006 à 009) : indicateurs (CA, tickets, ticket moyen, couverts, dépense par couvert, articles par ticket, remises, offerts) comparés à la période précédente ou à N-1 ; classement des produits (quantité, CA, part, prix moyen encaissé, tickets, taux de présence, offerts, rang et évolution, produits disparus) avec tri ; grille jours × heures (CA HT moyen par jour de vente) ; tableaux par service, serveur (remises, taux de remise, offerts, lignes négatives ; droit « Équipe »), table (services occupés, rotation) et canal. Filtres service, jour, canal, serveur, table appliqués ligne à ligne. Toutes les valeurs sont des Figures ; un champ absent reste « Donnée manquante » avec le motif v2.
 - **Tickets** (`/ventes/tickets`, `/ventes/tickets/detail`) : liste paginée, recherche par numéro, produit ou code article, tri (récents, montant, remises et offerts), signaux « à vérifier » (ligne négative, ticket à 0, remise, offert, paiements ≠ total, plusieurs serveurs) ; fiche ticket avec articles, TVA, remises, offerts, paiements et fichier d'import d'origine.

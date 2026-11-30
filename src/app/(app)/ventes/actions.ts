@@ -8,6 +8,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
+import { ServerLinkError, setServerLink } from "@/lib/services/server-productivity";
 
 export type ImportState =
   | { status: "idle" }
@@ -94,6 +95,21 @@ export async function deleteImportProfileAction(_prev: FormState, form: FormData
     return { status: "success", message: "Profil supprimé : le prochain fichier de ce format demandera à nouveau l'association des colonnes." };
   } catch (e) {
     if (e instanceof ImportProfileError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    throw e;
+  }
+}
+
+/** Association d'un nom de serveur de caisse à un salarié (FIN-SALES-010). Valeurs : id salarié, « aucun » ou « auto ». */
+export async function setServerLinkAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const raw = String(form.get("employeeId") ?? "auto");
+  const employeeId = raw === "auto" ? "auto" : raw === "aucun" ? null : raw;
+  try {
+    await setServerLink(s.ctx, { establishmentId: String(form.get("establishmentId") ?? ""), serverLabel: String(form.get("serverLabel") ?? ""), employeeId });
+    revalidatePath("/ventes/serveurs");
+    return { status: "success", message: employeeId === "auto" ? "Association automatique rétablie." : employeeId === null ? "Noté : ce nom de caisse n'est pas un salarié." : "Association enregistrée." };
+  } catch (e) {
+    if (e instanceof ServerLinkError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     throw e;
   }
 }
