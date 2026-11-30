@@ -4,6 +4,7 @@ Ce fichier sert de **point de reprise** pour toute nouvelle conversation de dév
 
 - **Date de l'état des lieux** : 30/11/2026.
 - **Version en production** : **0.100.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.103** : suivi des recommandations : ignorer avec raison et durée (7 / 30 / 90 jours), rétablir, recommandations traitées par une action masquées 30 jours ; migration 0081, ADR-114, K-180.
 - **Livré en v0.102** : nouveau prix d'un plat proposé depuis une recommandation de carte, relu puis appliqué à la fiche technique (la caisse reste à changer dans Cashpad) ; migration 0080, ADR-113, K-179.
 - **Livré en v0.100** : actions à valider (`/intelligence/actions`, niveau 2) : e-mail de négociation fournisseur préparé depuis une recommandation d'achat, relu, corrigé, envoyé par la file Gmail ou écarté ; migration 0078, ADR-111, K-175.
 - **Livré en v0.99** : qualité continue (transfert refusé avant un inventaire validé, prix des offres fournisseur dans les bons de commande, rattrapage d'un rapport quotidien manqué, pastille des brouillons à valider dans le menu, journal des fichiers générés, suppression d'un plan de salle ; migration 0077, ADR-109, ADR-110).

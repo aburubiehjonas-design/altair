@@ -337,6 +337,7 @@
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
 - [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
 - [x] v0.102 : nouveau prix d'un plat proposé puis appliqué à la fiche
+- [x] v0.103 : suivi des recommandations (ignorées avec raison, traitées masquées 30 jours)
 - [ ] Autres actions de niveau 2 : bon de commande depuis une recommandation
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 

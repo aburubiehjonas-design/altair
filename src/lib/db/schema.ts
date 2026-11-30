@@ -3227,3 +3227,23 @@ export const aiActions = pgTable("ai_actions", {
   check("ai_actions_decided_ck", sql`${t.status} = 'pending' OR ${t.decidedAt} IS NOT NULL`),
   check("ai_actions_discarded_ck", sql`${t.status} <> 'discarded' OR ${t.discardReason} IS NOT NULL`),
 ]);
+
+/**
+ * Recommandations ignorées (v0.102) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste
+ * jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours. Rien n'est supprimé des données.
+ */
+export const aiRecoDismissals = pgTable("ai_reco_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Identifiant stable de la recommandation (ex. achats.hausse.<produit>, carte.prix.<clé>). */
+  recoId: text("reco_id").notNull(),
+  /** Titre au moment où elle a été ignorée (lisible même si la recommandation a disparu depuis). */
+  title: text("title").notNull(),
+  reason: text("reason").notNull(),
+  until: date("until", { mode: "string" }).notNull(),
+  dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("ai_reco_dismissals_uq").on(t.organizationId, t.recoId),
+  check("ai_reco_dismissals_reason_ck", sql`length(trim(${t.reason})) >= 3`),
+]);

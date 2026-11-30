@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.103.0",
+    date: "2026-11-30",
+    title: "Recommandations : ignorer ou marquer comme traitées",
+    highlights: [
+      { text: "Une recommandation qui ne vous concerne pas ? Ignorez-la avec une raison, pour 7, 30 ou 90 jours. Elle revient ensuite seulement si les chiffres la justifient encore.", href: "/intelligence/recommandations" },
+      { text: "Une fois l'e-mail envoyé ou le nouveau prix appliqué, la recommandation passe dans « Traitées récemment » : votre liste ne montre que ce qui reste à faire.", href: "/intelligence/recommandations" },
+    ],
+  },
+  {
     version: "0.102.0",
     date: "2026-11-30",
     title: "Nouveau prix d'un plat proposé par ALTAIR",

@@ -312,7 +312,10 @@ export async function runTool(ctx: AccessContext, name: string, input: Record<st
         const r = await listRecommendations(ctx, ids, today, dbx);
         return ok({ nombre: r.items.length, gains_estimes_12_mois_achats_et_carte_eur: r.total ? r.total.toFixed() : MISSING, analyse: r.analysed, non_disponible: r.unavailable,
           recommandations: r.items.slice(0, 25).map((x) => ({ domaine: x.domain, gravite: x.severity, titre: x.title, constat: x.finding, action: x.action,
-            impact_estime_eur: x.impact?.value ?? "Non chiffré", calcul: x.impact?.formula ?? null, hypotheses: x.hypotheses, confiance: x.confidence, etablissement: x.establishment, ecran: x.href })),
+            impact_estime_eur: x.impact?.value ?? "Non chiffré", calcul: x.impact?.formula ?? null, hypotheses: x.hypotheses, confiance: x.confidence, etablissement: x.establishment, ecran: x.href,
+            action_en_attente: x.follow ? `/intelligence/actions/${x.follow.actionId}` : null })),
+          traitees_recemment: r.treated.slice(0, 10).map((x) => ({ titre: x.title, statut: x.follow.status, le: x.follow.decidedAt?.slice(0, 10) ?? null })),
+          ignorees: r.ignored.slice(0, 10).map((x) => ({ titre: x.title, raison: x.reason, jusqu_au: x.until })),
           avertissement: "Recommandations calculées par ALTAIR à partir des données saisies et importées : estimations de gestion, pas des résultats comptables. Rien n'est appliqué sans validation." });
       }
       case "budget_du_mois": {

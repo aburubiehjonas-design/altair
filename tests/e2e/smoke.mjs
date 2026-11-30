@@ -1844,6 +1844,22 @@ await step("assistant IA : désactivé sans clé, jamais relié en démonstratio
     // Après la décision, la page se recharge en lecture seule : le motif s'affiche.
     await p.getByText("Écartée : Test e2e").waitFor();
   }
+  // Suivi : ignorer une recommandation (raison, durée), la retrouver dans « Ignorées », puis la rétablir.
+  {
+    await p.goto(BASE + "/intelligence/recommandations");
+    const first = p.locator("[data-reco]").first();
+    const id = await first.getAttribute("data-reco");
+    await first.locator("[data-reco-ignore] summary").click();
+    await first.locator('[data-reco-ignore] input[name="reason"]').fill("Test e2e suivi");
+    await first.locator("[data-reco-ignore]").getByRole("button", { name: "Ignorer", exact: true }).click();
+    // La liste se recalcule après l'enregistrement : la recommandation passe dans « Ignorées ».
+    const ignored = p.locator(`[data-reco-ignored-item="${id}"]`);
+    await ignored.getByText(/Raison : Test e2e suivi/).waitFor();
+    assert.equal(await p.locator(`[data-reco="${id}"]`).count(), 0, "la recommandation ignorée quitte la liste");
+    await shot(p, "41d-recommandations-ignorees");
+    await ignored.getByRole("button", { name: "Rétablir" }).click();
+    await p.locator(`[data-reco="${id}"]`).waitFor();
+  }
 });
 
 await step("thème clair", async () => {

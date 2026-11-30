@@ -13,6 +13,7 @@ import { D, Money, toDecimal } from "@/lib/finance";
 import { addDays } from "@/lib/finance/recurrence";
 import { discardActionSchema, negotiationEmail, priceChangeSchema, proposedPriceTtc, validateActionSchema, type AiActionKind, type AiActionStatus, type NegotiationReason } from "@/lib/intelligence/actions";
 import { priceToGroupMargin } from "@/lib/intelligence/rules";
+import { RECO_DECIDE, dismissRecoSchema, recoDomain } from "@/lib/intelligence/follow-up";
 import { menuEngineering } from "./menu-engineering";
 import { MENU_WINDOW_DAYS } from "./recommendations";
 import { organizationPriceRises } from "./price-rises";
@@ -228,5 +229,42 @@ export async function applyPriceChange(ctx: AccessContext, id: string, input: z.
     if (!done.length) throw new AiActionError("Cette action a déjà été traitée.");
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.price_update", entityType: "recipe", entityId: p.recipeId, before: { sellingPriceTtc: before.price }, after: { sellingPriceTtc: price, aiActionId: id } });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "ai.action_apply", entityType: "ai_action", entityId: id, after: { priceTtc: price, proposed: p.proposedPriceTtc } });
+  });
+}
+
+/* ───────── Recommandations ignorées (v0.102) ───────── */
+
+function assertRecoDecide(ctx: AccessContext, recoId: string) {
+  assertPermission(ctx, "ai.use");
+  const dom = recoDomain(recoId);
+  if (!dom) throw new AiActionError("Recommandation inconnue.");
+  for (const p of RECO_DECIDE[dom]) assertPermission(ctx, p);
+}
+
+/**
+ * Ignore une recommandation pendant 7, 30 ou 90 jours, avec une raison. Ignorer de nouveau remplace la raison et la durée.
+ * Rien d'autre n'est modifié ; la recommandation revient à l'échéance si les chiffres la justifient toujours.
+ */
+export async function dismissRecommendation(ctx: AccessContext, input: z.input<typeof dismissRecoSchema>, today: string, dbx: DB = defaultDb) {
+  const v = dismissRecoSchema.parse(input);
+  assertRecoDecide(ctx, v.recoId);
+  const until = addDays(today, v.days);
+  const R = schema.aiRecoDismissals;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(R).values({ organizationId: ctx.organizationId, recoId: v.recoId, title: v.title, reason: v.reason, until, dismissedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [R.organizationId, R.recoId], set: { title: v.title, reason: v.reason, until, dismissedBy: ctx.userId, createdAt: new Date() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "ai.reco_dismiss", entityType: "ai_recommendation", entityId: null, after: { recoId: v.recoId, reason: v.reason, until } });
+  });
+  return { until };
+}
+
+/** Rétablit une recommandation ignorée (elle réapparaît au prochain calcul si elle est toujours justifiée). */
+export async function restoreRecommendation(ctx: AccessContext, recoId: string, dbx: DB = defaultDb) {
+  assertRecoDecide(ctx, recoId);
+  const R = schema.aiRecoDismissals;
+  await dbx.transaction(async (tx) => {
+    const gone = await tx.delete(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.recoId, recoId))).returning({ reason: R.reason, until: R.until });
+    if (!gone.length) throw new AiActionError("Cette recommandation n'est pas ignorée.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "ai.reco_restore", entityType: "ai_recommendation", entityId: null, before: gone[0], after: { recoId } });
   });
 }
