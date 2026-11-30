@@ -1,23 +1,23 @@
 # Journal des modifications
 
-## [0.100.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
+## [0.101.0] — 30/11/2026 — Correspondances Ventes ↔ fiches datées
 ### Ajouté
 - **Historique des correspondances** (`sales_product_recipe_history`) : changer la fiche, les portions par vente, déclarer « hors stock » ou supprimer une correspondance existante s'applique par défaut à partir d'aujourd'hui (ou d'une date passée) ; l'association d'avant reste valable jusqu'à la veille. « Toutes les ventes (correction) » réécrit le passé et efface l'historique du produit. Une nouvelle correspondance vaut pour toutes les ventes non couvertes par l'historique.
 - Consommation théorique, écart théorique / réel et menu engineering découpent la période aux dates de changement (comme les versions de fiches, K-115).
 ### Sécurité
 - Mêmes droits qu'avant (`recipes.manage`, membres sans restriction d'établissement) ; date d'effet jamais dans le futur ni avant un changement déjà daté ; changements audités (`previousValidUntil`).
 ### Technique
-- Migration 0079. ADR-110 ; K-115 mis à jour.
+- Migration 0079. ADR-117 ; K-115 mis à jour.
 ### Tests
 - `mapping-history.test.ts`.
 
-## [0.99.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
+## [0.100.0] — 30/11/2026 — Demande d'avoir préremplie depuis Pennylane
 ### Ajouté
 - `suggestionsFromOrder` reprend les écarts de la facture Pennylane rapprochée : erreur de prix (prix facturé au centime au-dessus du prix commandé, sur la quantité facturée) et erreur de quantité (facturé au-delà du reçu), avec la référence de la facture ; jamais en double d'une proposition déjà issue de la réception ou d'une facture ALTAIR.
 ### Tests
 - `supplier-control.test.ts` (demande d'avoir).
 
-## [0.98.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
+## [0.99.0] — 30/11/2026 — Contrôle fournisseur au détail près, dates limites automatiques
 ### Ajouté
 - **Bon de livraison photographié** depuis une commande envoyée, confirmée ou reçue (photo réduite dans le navigateur à 2 000 px, ou PDF ≤ 4,5 Mo) : lecture automatique par le modèle Claude avec la clé Anthropic de l'organisation (outil imposé, contenu recopié tel qu'écrit, nombres en chaînes décimales), même plafond mensuel que l'assistant. Lecture échouée conservée avec son motif.
 - **Comparaison ligne à ligne** (`matchDocument`) : appariement par référence (code-barres, référence fournisseur) puis par libellé (nom du produit, libellés déjà vus sur ses factures, offres fournisseur) ; quantité exacte en unité de stock (g→kg, cl→L, colis × conditionnement), prix unitaire HT au centime ; états manquant, quantité différente, prix différent, produit non commandé, à vérifier ; incidence HT.
@@ -27,7 +27,7 @@
 ### Sécurité
 - `purchases.manage` pour photographier et marquer traité, `purchases.view` pour lire ; organisation de démonstration non reliée au service d'IA ; fichiers servis en `no-store`, `nosniff` ; lecture et marquage audités.
 ### Technique
-- Migration 0078 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-109, K-170, K-171.
+- Migration 0078 (`delivery_note_scans`, `pennylane_records.lines`, `purchase_orders.supplier_gaps_ack_*`). `ai-budget.ts` (clé et dépense partagées). ADR-116, K-175, K-176.
 ### Tests
 - `document-match.test.ts`, `supplier-control.test.ts` ; `pennylane.test.ts` mis à jour.
 
@@ -38,9 +38,20 @@
 #### Sécurité
 - Clôtures et réouvertures dans la transaction de la perte ou de l'inventaire, auditées (`stock.expiry_lot.auto_close`, `stock.expiry_lot.reopen`), filtrées par organisation et établissement.
 #### Technique
-- Migration 0077 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-108, K-155 mis à jour.
+- Migration 0077 (`loss_id`), module `stock-expiry-auto.ts` sans dépendance de service. ADR-115, K-155 mis à jour.
 #### Tests
 - `stock-expiry-auto.test.ts`.
+
+## [0.98.0] — 30/11/2026 — Recommandations ALTAIR et assistant élargi
+### Ajouté
+- **Recommandations** (`/intelligence/recommandations`, §16 niveau 1 « analyse et recommandations ») : actions concrètes calculées par ALTAIR **sans service d'IA ni clé**, à partir des données déjà reliées (factures, mercuriales, offres fournisseurs, ventes importées, fiches techniques, budget du mois). Chaque recommandation porte le constat chiffré, l'action proposée, l'impact estimé (Figure « estimée », jamais un résultat comptable), les hypothèses, la confiance, les sources et l'écran où agir.
+- Sources : hausses de prix au-delà du seuil réglé (impact annuel à volume constant), offres moins chères que le dernier prix payé (économie sur 12 mois), « chevaux de labour » (prix moyen HT qui rejoint la marge moyenne du groupe, gain sur 12 mois) et « poids morts » sur 90 jours de ventes, jours de ventes ≥ 20 % sous la moyenne des 4 mêmes jours de semaine précédents ou sans vente importée, CA HT par jour nécessaire pour atteindre l'objectif du mois, food / beverage / labor cost à 2 points ou plus au-dessus de l'objectif.
+- Classement par gravité puis par impact ; total des gains estimés (achats et carte) ; filtre par établissement ; sources non accessibles au rôle listées sans être lues.
+- **Assistant** : trois outils de plus (`recommandations`, `budget_du_mois`, `carte`) ; consigne d'appeler d'abord les recommandations pour « comment gagner plus » ; deux nouvelles questions d'exemple. Sans clé, la page de l'assistant renvoie vers les recommandations.
+### Technique
+- `src/lib/intelligence/rules.ts` (règles pures, sans flottant), `src/lib/services/recommendations.ts` (lecture seule, droits par source, une source en erreur n'empêche pas les autres). Aucune migration. ADR-108, K-170, K-171.
+### Tests
+- `intelligence-rules.test.ts` (unitaires : anomalies de ventes, rythme, prix conseillé, annualisation, classement, Figures) et `recommendations.test.ts` (intégration : hausse, baisse, objectif, droits, isolation, outils de l'assistant) ; `assistant.test.ts` mis à jour.
 
 ## [0.97.0] — 30/11/2026 — Prévisions et simulateur
 ### Ajouté

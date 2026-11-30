@@ -277,11 +277,11 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [x] Clôture automatique des lots à date limite (v0.98) : perte « péremption » et inventaire validé
-- [x] Contrôle fournisseur au détail près (v0.98) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.99)
-- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-171)
-- [x] Versionner les correspondances Ventes ↔ fiches (v0.100)
+- [x] Clôture automatique des lots à date limite (v0.99) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.99) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.100)
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-176)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.101)
 - [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
@@ -327,6 +327,11 @@
 - [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
 - [x] Page `/finance/previsions`, module « Prévisions » au registre, tests unitaires, d'intégration et e2e
 - [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
+
+## Intelligence §16 (30/11/2026, fil parallèle)
+- [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
+- [ ] File d'actions proposées à valider (niveau 2) : brouillons d'e-mail de négociation, de bon de commande, de nouveau prix
+- [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Bloqué
 - Cashpad API : existence non confirmée.
