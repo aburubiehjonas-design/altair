@@ -351,6 +351,10 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText(/enregistrée comme envoyée/).waitFor();
   await p.reload();
   await p.getByText("Réceptionner la livraison").waitFor();
+  // Bon de livraison photographié : sans clé d'IA (démonstration), refus clair et réception manuelle possible.
+  await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
+  await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) });
+  await p.getByText(/Lecture automatique non activée/).waitFor();
   await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
   await p.fill("#r-bl", "BL-E2E");
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
@@ -2081,6 +2085,69 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   const zip = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
   assert.equal(zip.subarray(0, 2).toString(), "PK");
   assert.ok(zip.includes(Buffer.from("00-sommaire.pdf")), "sommaire présent");
+  await g.ctx.close();
+});
+
+await step("ventes détaillées : produits, grille jours × heures, services, tickets et fiche ticket", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/ventes/analyse");
+  await g.page.selectOption("#d-e", { label: "Café Démo" });
+  const from = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10);
+  await g.page.fill("#d-from", from);
+  await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
+  await g.page.locator("[data-section=products] [data-product='Formule midi']").waitFor();
+  await g.page.locator("[data-section=heatmap] td[data-cell]").first().waitFor();
+  await g.page.locator("[data-section=services]").getByText("Midi", { exact: true }).first().waitFor();
+  await g.page.locator("[data-section=servers]").getByText("Lou", { exact: true }).first().waitFor();
+  await shot(g.page, "73-ventes-detaillees");
+  await g.page.click("[data-testid=link-servers]");
+  await g.page.waitForURL(/\/ventes\/serveurs\?/);
+  const lou = g.page.locator("[data-section=server-ranking] tr[data-server=lou]");
+  await lou.getByText("Lou Essai", { exact: true }).first().waitFor();
+  await lou.getByText("Automatique", { exact: true }).first().waitFor();
+  await shot(g.page, "76-serveurs-productivite");
+  await g.page.goBack();
+  await g.page.locator("[data-section=servers]").waitFor();
+  await g.page.selectOption("#d-service", { label: "Soir" });
+  await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
+  await g.page.waitForURL(/service=Soir/);
+  assert.equal(await g.page.locator("[data-section=products] [data-product='Formule midi']").count(), 0, "filtre service appliqué");
+  await g.page.locator("a", { hasText: "Tickets" }).first().click();
+  await g.page.waitForURL(/\/ventes\/tickets\?/);
+  await g.page.fill("#t-q", "DEMO-CAF");
+  await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
+  await g.page.locator("tr[data-ticket] a").first().click();
+  await g.page.waitForURL(/\/ventes\/tickets\/detail\?/);
+  await g.page.locator("[data-section=ticket-lines]").getByText("Plat du soir").waitFor();
+  await shot(g.page, "74-fiche-ticket");
+  await g.ctx.close();
+});
+
+await step("import automatique : export de caisse inconnu associé une fois, puis importé sans saisie", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/ventes");
+  const fr = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10).split("-").reverse().join("/");
+  const stamp = Date.now();
+  const dir = mkdtempSync(path.join(tmpdir(), "altair-e2e-"));
+  const f1 = path.join(dir, "caisse-j1.csv"), f2 = path.join(dir, "caisse-j2.csv");
+  writeFileSync(f1, `Horodatage,N° addition,Libellé,Qté,Prix unitaire TTC,Taux TVA,Employé\n${fr(3)} 12:10,X${stamp}-1,Plat e2e,2,"14,50",10%,Lou\n`);
+  writeFileSync(f2, `Horodatage,N° addition,Libellé,Qté,Prix unitaire TTC,Taux TVA,Employé\n${fr(2)} 20:15,X${stamp}-2,Plat e2e,1,"14,50",10%,Lou\n`);
+  await g.page.setInputFiles("#file", f1);
+  await g.page.click("text=Vérifier et importer");
+  await g.page.locator("[data-testid=mapping-step]").waitFor();
+  assert.equal(await g.page.inputValue("#map_reference"), "N° addition");
+  assert.equal(await g.page.inputValue("#montant_mode"), "unit_price");
+  await g.page.fill("#profile_name", "Caisse e2e");
+  await shot(g.page, "75-import-association");
+  await g.page.click("text=Convertir et importer");
+  await g.page.getByText("1 ligne(s) importée(s) depuis caisse-j1.csv avec le profil « Caisse e2e »").waitFor();
+  await g.page.setInputFiles("#file", f2);
+  await g.page.click("text=Vérifier et importer");
+  await g.page.getByText("1 ligne(s) importée(s) depuis caisse-j2.csv avec le profil « Caisse e2e »").waitFor();
+  await g.page.reload();
+  await g.page.locator("[data-profile='Caisse e2e']").waitFor();
   await g.ctx.close();
 });
 

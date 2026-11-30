@@ -84,3 +84,10 @@ export function mergeTheoretical(parts: readonly TheoreticalResult[]): Theoretic
     failed: [...failed.values()].sort((a, b) => a.label.localeCompare(b.label, "fr")),
   };
 }
+
+/** Association en vigueur le jour `day` : la première entrée d'historique encore valide ce jour-là, sinon l'actuelle. */
+export function mappingAt<T, H extends { validUntil: string }>(current: T | undefined, history: readonly H[], day: string, toMapping: (h: H) => T): T | undefined {
+  let best: H | null = null;
+  for (const h of history) if (h.validUntil >= day && (!best || h.validUntil < best.validUntil)) best = h;
+  return best ? toMapping(best) : current;
+}

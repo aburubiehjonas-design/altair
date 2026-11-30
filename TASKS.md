@@ -16,6 +16,14 @@
 - [x] 62 tests unitaires/intégration, 11 scénarios e2e
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
+## Terminé (30/11/2026, v0.102 « Ventes détaillées »)
+- [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
+- [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
+- [x] Import automatique des exports de caisse par profil de colonnes mémorisé
+- [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
+- [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
+- [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
+
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
@@ -153,7 +161,7 @@
 - [x] Alerte `surstock` (Alertes, tableau de bord) : seulement avec un seuil réglé (produit ou établissement) et une couverture des ventes ≥ 80 % ; stock dormant signalé
 - [x] Pages : sous-navigation Menus, `/menus/correspondances` (couverture, produits vendus sans fiche, associer / hors stock, non calculables, correspondances), `/menus/engineering` (grille 2 × 2 et tableau par type de plat, méthode, droit « ventes » expliqué) ; `/stocks` colonne « Théorique » et carte « Couverture des ventes » ; `/stocks/ecarts` (Théorique / réel) ; `/stocks/rotation` (jours de couverture, réglages) ; `/stocks/seuils` colonne facultative « Surstock (jours) »
 - [x] Tests : `tests/unit/theoretical-stock.test.ts`, `tests/unit/menu-engineering.test.ts`, `tests/integration/theoretical-stock.test.ts` (import v2, correspondances, hors stock, annulation, écart CUMP au centime, non compté, surstock, isolation, droits, audit), compléments `alerts.test.ts` et `products.test.ts`
-- [ ] Colonne « Attendu théorique » sur la page d'un inventaire (`/stocks/inventaires/[id]`)
+- [x] « Attendu selon les ventes » sur la page d'un inventaire en cours (v0.106)
 - [ ] Étape e2e : correspondance, stock théorique et matrice (non lancé dans ce lot)
 - [ ] Versionner les fiches techniques (K-115), formules et modificateurs de caisse (K-116), code article dans le v2 (K-117)
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
@@ -287,7 +295,12 @@
 - [ ] T-006 Row Level Security PostgreSQL
 - [x] T-008 Annulation d'un lot d'import (avec trace) (v0.51.0)
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
-- [ ] Versionner les correspondances Ventes ↔ fiches ; relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
+- [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
+- [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
+- [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
+- [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
+- [ ] relier les DLC des contrôles à réception HACCP aux lots du stock (K-155)
 - [ ] T-009 Mappage export Cashpad (bloqué : export réel nécessaire)
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
@@ -351,11 +364,11 @@
 - [ ] Vérifier la documentation officielle des nouvelles caisses et de Zenchef (K-178)
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
 
-## Terminé (v0.102, 30/11/2026, centre de notifications)
+## Terminé (v0.107, 30/11/2026, centre de notifications)
 - [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)
 - [x] Préférences par sujet et par canal, appareils push, numéro SMS, notification d'essai (`/notifications/preferences`)
 - [x] Modèles de l'organisation (e-mail, push, SMS) et historique des envois (`/notifications/modeles`, `/notifications/historique`)
 - [x] Modules branchés : idées, entraide, réservations en ligne, avis, automatisations, rapports, planning publié, absences
-- [ ] Choisir un prestataire SMS si le porteur le décide (K-179)
-- [ ] Vérifier le push sur un vrai téléphone après la mise en ligne (K-180)
-- [ ] Ranger le rappel des messages non lus dans le centre (K-181)
+- [ ] Choisir un prestataire SMS si le porteur le décide (K-186)
+- [ ] Vérifier le push sur un vrai téléphone après la mise en ligne (K-187)
+- [ ] Ranger le rappel des messages non lus dans le centre (K-188)

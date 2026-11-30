@@ -48,8 +48,14 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
         <label className="sr-only" htmlFor={`p-${uid}`}>Portions par vente pour {label}</label>
         <input id={`p-${uid}`} name="portionsPerSale" defaultValue={current?.portionsPerSale ? formatQuantity(current.portionsPerSale) : "1"} inputMode="decimal" aria-label={`Portions par vente pour ${label}`} title="Portions de la fiche consommées par unité vendue (ex. 0,5 pour une demi-portion)" className={input + " w-16 text-right"} />
         <input name="code" defaultValue={code ?? ""} maxLength={60} aria-label={`Code article de ${label}`} placeholder="Code article" title="Code article de la caisse (facultatif) : la vente reste associée même si le libellé change en caisse" className={input + " w-28"} />
+        {current && (
+          <select name="scope" defaultValue="aujourdhui" aria-label={`Portée du changement pour ${label}`} title="Les ventes d'avant gardent l'ancienne association, sauf correction" className={input + " max-w-44"}>
+            <option value="aujourdhui">À partir d&apos;aujourd&apos;hui</option>
+            <option value="toujours">Toutes les ventes (correction)</option>
+          </select>
+        )}
       </ActionForm>
-      {(!current || current.recipeId) && <ActionForm action={ignoreProductAction} hidden={{ label, code: code ?? "" }} submit="Hors stock" pending="…" className="space-y-0" buttonClass={small} />}
+      {(!current || current.recipeId) && <ActionForm action={ignoreProductAction} hidden={{ label, code: code ?? "", scope: current ? "aujourdhui" : "toujours" }} submit="Hors stock" pending="…" className="space-y-0" buttonClass={small} />}
     </div>
   );
   return (
@@ -127,7 +133,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
                     <td>{m.ignored ? <Badge>Hors stock</Badge> : <><Link href={`/menus/${m.recipeId}`} className="hover:underline">{m.recipeName ?? "Fiche introuvable"}</Link>{m.course && <span className="ml-2 text-[11px] text-muted">{courseLabel(m.course)}</span>}{m.archived && <Badge tone="warning" className="ml-2">fiche archivée</Badge>}</>}</td>
                     <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>
                     {canMap && <td>{mappingForm(m.matchLabel, `m${i}`, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }, m.matchCode)}</td>}
-                    {canMap && <td><ActionForm action={deleteMappingAction} hidden={{ id: m.id }} submit="Supprimer" pending="…" confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche ».`} className="space-y-0" buttonClass={small} /></td>}
+                    {canMap && <td><ActionForm action={deleteMappingAction} hidden={{ id: m.id, scope: "aujourdhui" }} submit="Supprimer" pending="…" confirm={`Supprimer la correspondance « ${m.matchLabel} » ? Le produit redeviendra « sans fiche » à partir d'aujourd'hui ; les ventes d'avant gardent leur association.`} className="space-y-0" buttonClass={small} /></td>}
                   </tr>
                 ))}
               </tbody>
