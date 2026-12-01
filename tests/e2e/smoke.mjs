@@ -69,7 +69,7 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
   const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
   // La démo s'arrête la veille : le 1er du mois (heure de Paris), le mois en cours n'a encore aucune vente.
-  assert.match(v, FIRST_OF_MONTH ? /Donnée manquante/ : /€/);
+  assert.match(v, FIRST_OF_MONTH ? /^—$/ : /€/);
   // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
