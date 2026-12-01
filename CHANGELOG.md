@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.136.0] — 01/12/2026 — Bouton « Démonstration » : ALTAIR tout relié
+## [0.137.0] — 01/12/2026 — Bouton « Démonstration » : ALTAIR tout relié
 ### Ajouté
 - **Bouton « Démonstration » / « Quitter la démonstration »** dans le bandeau (demande du porteur), réservé au super-administrateur (`users.platform_admin`) : ouvre une organisation de démonstration personnelle (`is_demo = true`, adresse `altair-demo-u-<utilisateur>-<jour>-…`), créée et remplie au premier clic du jour (environ 20 s), réutilisée ensuite ; « Quitter » revient à la société de test (sinon la première organisation réelle). Bandeau « Environnement de démonstration » mis à jour.
 - **Tout affiché relié** en démonstration : « Comptes à relier » (8 comptes « Relié ») et centre des intégrations (chaque service relié et synchronisé, sans action de synchronisation ni de déconnexion). Affichage seulement : aucune connexion n'est enregistrée, aucun jeton.
@@ -12,6 +12,62 @@
 - Démonstration du jour précédent effacée par le parcours de suppression des sociétés (`purgeScope`), accès retirés et organisation suspendue ; journal d'audit conservé. Démonstration incomplète (erreur pendant le remplissage) : suspendue, jamais ouverte.
 ### Tests
 - Intégration `demo-mode` (refus hors super-administrateur, isolement, historique N-2 → jour, données de chaque module, aucun accès enregistré, tout affiché relié, e-mails coupés, réutilisation le même jour, effacement de la veille, entrée et sortie de session).
+
+## [0.136.0] — 30/11/2026 — HACCP automatique
+### Ajouté
+- **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).
+- **Registre des actions correctives** (`/haccp/actions-correctives`) : ouvert automatiquement par le planificateur (sonde muette depuis 2 h, relevés de température et nettoyage quotidien de la veille incomplets, lot à DLC dépassée encore ouvert sur 60 jours) et par les sondes (une action par épisode hors plage), ou signalé par l'équipe ; clos avec l'action menée (`haccp.record`, donc aussi le rôle « Cuisine »). Jamais supprimé ; repris dans les alertes HACCP (et donc les automatisations) et dans le dossier HACCP en PDF.
+- **Planning** : un jour sans personne au planning (alors que l'établissement en a un dans les 7 jours autour) n'ouvre pas d'écart ; le nettoyage dû du jour est réparti entre les personnes de cuisine ou de plonge présentes (tour de rôle, heure limite respectée), « mes postes » sur `/haccp`.
+- **Traçabilité reliée au stock** : un contrôle à réception avec produit, DLC et quantité crée le lot à date limite (Stocks › Dates limites) ; pour une commande, le lot déjà créé par la réception de la commande est repris ; ligne non conforme ou livraison refusée : aucun lot. Recherche **« Retrouver un lot »** (`/haccp/tracabilite/lot`) : livraisons, étiquettes et lots du stock par n° de lot ou produit.
+- **DLC des produits entamés et des préparations maison** : tirée des étiquettes de traçabilité « Ouverture / entame » ou « Utilisé en production » (champ « DLC après ouverture ») ; carte « Entamés et préparations à DLC » sur `/haccp` (DLC hier, aujourd'hui ou demain) et alerte HACCP (dépassée : danger, du jour : à surveiller), donc reprise par les automatisations. La durée de conservation après ouverture reste celle notée par l'équipe (K-060).
+### Technique
+- Migration 0101 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-147, K-240 à K-242.
+### Tests
+- `haccp-auto.test.ts` (intégration : sondes, point d'entrée HTTPS, registre, détection, planning, lots, entamés et préparations), `haccp-automation.test.ts` (règles).
+## [0.135.0] — 01/12/2026 — Masse salariale : primes et repas comptés
+### Ajouté
+- **Primes** dans Finance › Masse salariale (FIN-PAYROLL-014) : salarié, date, libellé, montant brut ; suppression avec motif. Chaque prime s'ajoute au prévu et au réel de son jour, chargée avec le coefficient en vigueur ; une prime à venir entre dans la projection.
+- **Repas pris sur place** (avantage en nature) valorisés sans saisie : repas validés au planning × valeur d'un repas, nouveau paramètre versionné « à valider par l'expert-comptable » (aucune valeur par défaut ; sans elle, avertissement avec le nombre de repas non valorisés).
+- Figure « Primes et avantages en nature » ; les primes apparaissent dans l'export RGPD du salarié (`primes.csv`).
+### Sécurité
+- Primes sous « team.sensitive » (direction, comptable) en lecture comme en écriture, audit `payroll.bonus.create` / `payroll.bonus.delete`, organisation et établissement filtrés.
+### Technique
+- Migration 0100 (`payroll_bonuses`, `payroll_parameters.meal_value`), service `src/lib/services/payroll-bonuses.ts`, `ExtraItem` dans `computePayrollTracking`. K-239.
+### Tests
+- Unitaires (`payroll-tracking.test.ts`), intégration `payroll-bonuses.test.ts` (repas, primes, projection, audit, droits, isolation), étape e2e.
+
+## [0.134.0] — 01/12/2026 — Masse salariale : prévu et réel, bandeau du planning, salaire calculé, heures majorées
+### Ajouté
+- **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).
+- **Ventes budgétées sans saisie** : jour saisi, sinon CA prévu de la semaine réparti selon les ventes N-1 du même jour de semaine (à parts égales à défaut), sinon prévision ALTAIR du jour (module Prévisions), sinon budget du mois ÷ jours, sinon ventes N-1 ; saisie par jour facultative dans le bandeau.
+- **Productivité minimale** (€ HT / heure) dans les paramètres versionnés de Finance › Masse salariale.
+- **Salaire mensuel ⇄ taux horaire** dans la fiche contrat (FIN-PAYROLL-012) : remplir l'un calcule l'autre ; heures payées = durée × 52 ÷ 12 avec heures au-delà de 35 h majorées HCR (35 h = 151,67 h, 39 h = 170,73 h, 42 h = 186,33 h). La conversion d'un salaire mensuel en taux horaire (masse salariale estimée) applique la même règle.
+### Sécurité
+- Bandeau sous « team.view », ventes N-1 seulement avec « sales.view », saisie des ventes du jour sous « team.manage » avec audit `planning.day_budgets` ; organisation et établissement filtrés.
+### Technique
+- Migration 0100 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-146, K-237, K-238.
+### Tests
+- `shift-cost.test.ts` (majorations, temps partiel, 39 h, heures max, productivité, % des ventes, conversions), `planning-strip.test.ts` (intégration : ventes budgétées, audit, droits, isolation) et un scénario e2e.
+
+### Ajouté (suivi prévu / réel)
+- **Suivi de la masse salariale** (`/finance/masse-salariale`, §8 « masse salariale prévisionnelle et réelle », FIN-PAYROLL-005 à 008) : masse salariale chargée **prévue** (planning, semaines publiées ou non) et **réelle estimée** (heures validées, sinon pointées, jamais le planning, arrêtée à aujourd'hui), **écart** réel − prévu sur les seuls jours réalisés, **projection** fin de période (réel + planning restant, statut prévisionnel), CA HT importé, **ratio masse salariale / CA** réel et planning, seuil d'alerte, jours au-dessus du seuil. Toutes ces valeurs sont des Figures ; un jour passé sans validation ni pointage n'a pas de réel (« Non confirmé », jamais 0).
+- Détail **jour par jour**, **par équipe** (équipe du shift) et **par semaine** ; périodes rapides (cette semaine, semaine prochaine, ce mois, mois précédent) et période libre de 93 jours au plus.
+- **Coût chargé sur `/planning`** (K-038) : à côté du coût brut, avec le coefficient en vigueur « à valider par l'expert-comptable », sinon « Donnée manquante ».
+### Sécurité
+- Droit « finance.view » ; le détail par jour, semaine et équipe exige en plus « team.view » (un montant journalier pourrait révéler un salaire, K-109). Organisation et établissement filtrés (`requireEstablishment`). Lecture seule, aucune écriture.
+### Technique
+- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-145, K-235, K-236.
+### Tests
+- `payroll-tracking.test.ts` (unitaires : prévu, réel, écart, projection, coefficient versionné, taux manquant, brouillon, ratio, seuil, équipes, semaines ; intégration : lecture en base, droits, isolation, coût chargé du planning) et un scénario e2e.
+
+### Modifié (majorations)
+- **Majorations dans le suivi prévu / réel** (`/finance/masse-salariale`, FIN-PAYROLL-013) : le coût prévu et le coût réel appliquent désormais les majorations des heures au-delà du contrat, comme le bandeau du planning (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles 39 h et 42 h), selon la position de chaque heure dans la semaine du salarié. Avertissement avec le nombre d'heures majorées, taux à valider par l'expert-comptable. K-107 réduit.
+### Technique (majorations)
+- `premiumSegments` partagé entre `shift-cost.ts` et `payroll-tracking.ts` ; le service lit les semaines entamées en entier. Aucune migration.
+### Tests (majorations)
+- `payroll-tracking.test.ts` : 35 h avec 45 h travaillées, période commencée en milieu de semaine, temps partiel et extra.
+
+- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
 
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté

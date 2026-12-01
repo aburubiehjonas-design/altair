@@ -17,13 +17,52 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.136.0",
+    version: "0.137.0",
     date: "2026-12-01",
     title: "Bouton « Démonstration » : ALTAIR tout relié",
     highlights: [
       { text: "Super-administrateur : un bouton « Démonstration » en haut de l'écran ouvre ALTAIR comme si tous vos comptes étaient reliés (caisse, Pennylane, banque, Google, Instagram et Facebook, plateformes de réservation), avec des chiffres sur chaque écran : ventes au ticket, achats, marges, fiches techniques, équipe et plannings, masse salariale, banque, avis, publications." },
       { text: "Les données sont fictives, rangées dans une organisation de démonstration à part : elles ne se mélangent jamais avec vos vraies données, et rien n'est envoyé à l'extérieur (ni e-mail, ni SMS, ni publication). L'historique couvre les deux années précédentes et le mois en cours, pour voir les comparaisons N-1." },
       { text: "Un clic sur « Quitter la démonstration » vous ramène à votre société. La démonstration se prépare en une vingtaine de secondes au premier clic de la journée, puis s'ouvre tout de suite." },
+    ],
+  },
+  {
+    version: "0.136.0",
+    date: "2026-11-30",
+    title: "HACCP automatique",
+    highlights: [
+      { text: "Sondes de température : une sonde connectée envoie elle-même la température d'un frigo ; chaque mesure devient un relevé HACCP, sans saisie. Le branchement est prêt, il reste à choisir un modèle de sonde compatible.", href: "/haccp/sondes" },
+      { text: "Nouveau registre des actions correctives : ALTAIR y ouvre tout seul chaque écart (sonde hors plage ou muette, relevés ou nettoyage de la veille oubliés, produit à DLC dépassée encore en stock). L'équipe note l'action menée pour le clore.", href: "/haccp/actions-correctives" },
+      { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
+      { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
+      { text: "Produits entamés et préparations maison : la date notée sur l'étiquette d'ouverture suffit, ALTAIR les rappelle la veille et le jour de leur DLC sur la page HACCP et dans les alertes.", href: "/haccp" },
+      { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
+    version: "0.135.0",
+    date: "2026-12-01",
+    title: "Masse salariale : primes et repas comptés",
+    highlights: [
+      { text: "Ajoutez une prime (fin d'année, objectif, exceptionnelle) dans Finance › Masse salariale : elle s'ajoute au coût du jour, charges comprises.", href: "/finance/masse-salariale" },
+      { text: "Les repas pris sur place, validés au planning, sont comptés tout seuls dès que vous renseignez la valeur d'un repas (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
+    version: "0.134.0",
+    date: "2026-12-01",
+    title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
+    highlights: [
+      { text: "Au-dessus du planning, un bandeau donne pour chaque jour et pour la semaine : ventes budgétées, heures planifiées face aux heures max, heures supplémentaires, productivité (€ par heure), coût des shifts selon le contrat de chaque salarié (majorations et charges comprises) et coût en % des ventes. Il se recalcule à chaque modification.", href: "/planning" },
+      { text: "Les ventes budgétées se remplissent toutes seules : CA prévu de la semaine réparti selon l'an dernier, sinon la prévision ALTAIR, sinon budget du mois, sinon ventes N-1. Vous pouvez corriger un jour si besoin." },
+      { text: "Renseignez une fois votre productivité minimale (€ HT par heure) dans Finance › Masse salariale : ALTAIR en déduit les heures max de chaque jour.", href: "/finance/masse-salariale" },
+      { text: "Dans un contrat, saisissez le taux horaire brut ou le salaire mensuel brut : l'autre se calcule aussitôt (35 h = 151,67 h ; 39 h et 42 h avec les heures majorées de la convention HCR).", href: "/equipe" },
+      { text: "La page Masse salariale compare le coût prévu par le planning au coût réel (heures validées ou pointées), charges patronales comprises, avec l'écart et une projection jusqu'à la fin de la période.", href: "/finance/masse-salariale" },
+      { text: "Le ratio masse salariale / chiffre d'affaires est calculé jour par jour : les jours au-dessus de votre seuil sont signalés.", href: "/finance/masse-salariale?p=mois" },
+      { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
+      { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
+      { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+      { text: "Le coût prévu et le coût réel de la masse salariale comptent maintenant les heures majorées (heures complémentaires, heures supplémentaires HCR, heures des contrats 39 h et 42 h), comme le bandeau du planning. Taux à valider par votre expert-comptable.", href: "/finance/masse-salariale" },
     ],
   },
   {
