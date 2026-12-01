@@ -160,6 +160,8 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, addDays(monday, -1)))),
     dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday))),
   ]);
+  const noteRows = await dbx.select().from(schema.planningDayNotes).where(and(eq(schema.planningDayNotes.organizationId, ctx.organizationId),
+    eq(schema.planningDayNotes.establishmentId, establishmentId), gte(schema.planningDayNotes.date, monday), lte(schema.planningDayNotes.date, sunday)));
   // Un salarié muté depuis garde ici ses shifts de cet établissement : on le recharge par ses shifts.
   const localIds = new Set(localEmps.map((e) => e.id));
   const movedIds = [...new Set(shiftRows.flatMap((s) => (s.employeeId && !localIds.has(s.employeeId) ? [s.employeeId] : [])))];
@@ -208,6 +210,10 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
     monday, days, rows, hidden, unassigned, teams, alerts, plannedMinutes, cost: costKnown ? cost : null, costPartial: !costKnown ? cost : null,
     status: week?.publishedAt ? (week.changedAt ? "modifie" : "publie") : "brouillon" as "brouillon" | "publie" | "modifie",
     publishedAt: week?.publishedAt ?? null, shiftCount: shiftRows.length,
+    /** null = toutes les équipes (ou rien de publié) ; sinon les équipes publiées. */
+    publishedTeams: week?.publishedAt ? week.publishedTeams ?? null : null,
+    hasPublishedPdf: !!week?.publishedAt && !!week.publishedPdf,
+    notes: Object.fromEntries(noteRows.map((n) => [n.date, n.text])) as Record<string, string>,
     budget: { salesForecastHt: week?.salesForecastHt ? new D(week.salesForecastHt) : null, hoursBudget: week?.hoursBudget ? new D(week.hoursBudget) : null },
   };
 }
@@ -245,26 +251,86 @@ export async function duplicateWeek(ctx: AccessContext, establishmentId: string,
   return { copied: toInsert.length, skipped };
 }
 
-/** Publie (ou retire) la semaine. À la publication, chaque salarié ayant un e-mail reçoit ses horaires (« modifié » si la semaine l'était déjà). */
-export async function setWeekPublished(ctx: AccessContext, establishmentId: string, anyDate: string, published: boolean, dbx: DB = defaultDb) {
+/**
+ * Publie (ou retire) la semaine, pour tout l'établissement ou pour une seule équipe (ex. la cuisine avant la salle).
+ * À la publication, chaque salarié concerné ayant un e-mail reçoit ses horaires (« modifié » si c'était déjà publié) ;
+ * au retrait, ceux qui l'avaient reçu sont prévenus. Le PDF de la version publiée est archivé.
+ */
+export async function setWeekPublished(ctx: AccessContext, establishmentId: string, anyDate: string, published: boolean, opts: { team?: string | null } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
+  const team = opts.team?.trim() || null;
   let emailed = 0;
+  let nowPublished = false;
   await dbx.transaction(async (tx) => {
-    const [prior] = await tx.select({ publishedAt: schema.planningWeeks.publishedAt }).from(schema.planningWeeks)
+    const [prior] = await tx.select({ publishedAt: schema.planningWeeks.publishedAt, publishedTeams: schema.planningWeeks.publishedTeams }).from(schema.planningWeeks)
       .where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
-    await tx.insert(schema.planningWeeks).values({ organizationId: ctx.organizationId, establishmentId, weekStart: monday, publishedAt: published ? new Date() : null, publishedBy: published ? ctx.userId : null, changedAt: null })
-      .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set: { publishedAt: published ? new Date() : null, publishedBy: published ? ctx.userId : null, changedAt: null } });
-    if (published) emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, !!prior?.publishedAt);
-    else if (prior?.publishedAt) emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday);
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: published ? "planning.publish" : "planning.unpublish", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday, emailed } });
+    const wasAll = !!prior?.publishedAt && !prior.publishedTeams;
+    const wasTeams = prior?.publishedAt ? prior.publishedTeams ?? [] : [];
+    let teams: string[] | null;
+    if (!team) teams = null;
+    else if (published) teams = wasAll ? null : [...new Set([...wasTeams, team])].sort();
+    else {
+      const all = wasAll ? await weekTeams(tx, ctx.organizationId, establishmentId, monday) : wasTeams;
+      teams = all.filter((t) => t !== team);
+    }
+    nowPublished = team ? (published || (teams !== null && teams.length > 0)) : published;
+    const set = { publishedAt: nowPublished ? new Date() : null, publishedBy: nowPublished ? ctx.userId : null, publishedTeams: nowPublished ? teams : null, changedAt: null, ...(nowPublished ? {} : { publishedPdf: null }) };
+    await tx.insert(schema.planningWeeks).values({ organizationId: ctx.organizationId, establishmentId, weekStart: monday, ...set })
+      .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
+    const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
+    if (published) emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team);
+    else if (wasPublishedForTeam) emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: published ? "planning.publish" : "planning.unpublish", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday, team, emailed } });
   });
+  // Archive : PDF de ce qui est publié (toutes équipes ou équipes publiées), régénéré à chaque publication.
+  if (nowPublished) {
+    const { bytes } = await weekPlanningPdf(ctx, establishmentId, monday, { publishedOnly: true }, dbx);
+    await dbx.update(schema.planningWeeks).set({ publishedPdf: Buffer.from(bytes) })
+      .where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
+  }
   return { emailed };
 }
 
+/** Équipes présentes la semaine : salariés actifs et shifts posés. */
+async function weekTeams(tx: Tx, organizationId: string, establishmentId: string, monday: string) {
+  const sunday = addDays(monday, 6);
+  const [emps, ss] = await Promise.all([
+    tx.select({ t: schema.employees.team }).from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt))),
+    tx.select({ t: schema.shifts.team }).from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
+  ]);
+  return [...new Set([...emps.map((x) => x.t), ...ss.map((x) => x.t)])].sort();
+}
+
+/** PDF archivé à la dernière publication de la semaine (null s'il n'y en a pas). */
+export async function publishedPlanningPdf(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate));
+  const [w] = await dbx.select({ pdf: schema.planningWeeks.publishedPdf, at: schema.planningWeeks.publishedAt }).from(schema.planningWeeks)
+    .where(and(eq(schema.planningWeeks.organizationId, ctx.organizationId), eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)));
+  return w?.at && w.pdf ? { bytes: new Uint8Array(w.pdf), fileName: `planning-${monday}-publie.pdf` } : null;
+}
+
+/** Note du jour (texte vide = effacée). Visible au planning, dans le PDF et, une fois publiée, dans l'espace salarié. */
+export async function saveDayNote(ctx: AccessContext, establishmentId: string, date: string, text: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = isoDate.parse(date);
+  const t = text.trim().replace(/\s+/g, " ");
+  if (t.length > 500) throw new PlanningError("Note trop longue (500 caractères au plus).");
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(schema.planningDayNotes).where(and(eq(schema.planningDayNotes.establishmentId, establishmentId), eq(schema.planningDayNotes.date, d)));
+    if (!t) { if (before) await tx.delete(schema.planningDayNotes).where(eq(schema.planningDayNotes.id, before.id)); }
+    else await tx.insert(schema.planningDayNotes).values({ organizationId: ctx.organizationId, establishmentId, date: d, text: t, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [schema.planningDayNotes.establishmentId, schema.planningDayNotes.date], set: { text: t, updatedBy: ctx.userId, updatedAt: new Date() } });
+    if (before || t) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: t ? "planning.note" : "planning.note_delete", entityType: "establishment", entityId: establishmentId, before: before ? { date: d, text: before.text } : null, after: t ? { date: d, text: t } : null });
+  });
+}
+
 /** Planning dépublié : chaque salarié qui l'avait reçu est prévenu qu'il n'est plus valable (une nouvelle version suivra). */
-async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: string, monday: string) {
+async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: string, monday: string, team: string | null = null) {
   const cfg = await activeMailConfig(organizationId, tx);
   if (!cfg) return 0;
   const sunday = addDays(monday, 6);
@@ -276,14 +342,14 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
   const concerned = new Set([...ss.map((x) => x.e), ...abs.map((x) => x.e)]);
   let n = 0;
   for (const e of emps) {
-    if (!e.email || e.archivedAt || !concerned.has(e.id)) continue;
+    if (!e.email || e.archivedAt || !concerned.has(e.id) || (team && e.team !== team)) continue;
     const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName });
     if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
   }
   return n;
 }
 
-async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean) {
+async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean, team: string | null = null) {
   const cfg = await activeMailConfig(organizationId, tx);
   const sunday = addDays(monday, 6);
   const [ss, abs, emps] = await Promise.all([
@@ -293,7 +359,7 @@ async function notifyWeek(tx: Tx, organizationId: string, establishmentId: strin
   ]);
   let n = 0;
   for (const e of emps) {
-    if (e.archivedAt || (!e.email && !e.userId)) continue;
+    if (e.archivedAt || (!e.email && !e.userId) || (team && e.team !== team)) continue;
     const mine = ss.filter((x) => x.employeeId === e.id), off = abs.filter((a) => a.employeeId === e.id);
     if (!mine.length && !off.length) continue;
     const lines: PlanningLine[] = weekDates(monday).flatMap((d) => {
@@ -647,16 +713,17 @@ export async function clockedTimesForWeek(ctx: AccessContext, establishmentId: s
 /* ───────────── Impression : planning de la semaine en PDF ───────────── */
 
 /** PDF de la semaine (toutes équipes ou une seule), équipes séparées et shifts colorés. Ne montre ni coûts ni heures pointées. */
-export async function weekPlanningPdf(ctx: AccessContext, establishmentId: string, anyDate: string, opts: { team?: string | null; now?: Date } = {}, dbx: DB = defaultDb) {
+export async function weekPlanningPdf(ctx: AccessContext, establishmentId: string, anyDate: string, opts: { team?: string | null; now?: Date; publishedOnly?: boolean } = {}, dbx: DB = defaultDb) {
   const w = await getWeek(ctx, establishmentId, anyDate, dbx);
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, establishmentId));
-  const teams = w.teams.filter((t) => !opts.team || t === opts.team);
+  const teams = w.teams.filter((t) => (!opts.team || t === opts.team) && (!opts.publishedOnly || !w.publishedTeams || w.publishedTeams.includes(t)));
   const shiftText = (x: { startTime: string; endTime: string; breakMinutes: number; tag: string | null }) => `${x.startTime}-${x.endTime}${x.breakMinutes ? ` (p.${x.breakMinutes})` : ""}${x.tag ? ` ${x.tag}` : ""}`;
   const fr = (d: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(`${d}T12:00:00Z`));
   const input = {
     establishment: est?.name ?? "",
     title: `Planning de la semaine du ${shortDate(w.monday)} au ${shortDate(addDays(w.monday, 6))}/${addDays(w.monday, 6).slice(0, 4)}${opts.team ? ` · ${opts.team}` : ""}`,
     dayLabels: w.days.map(fr),
+    dayNotes: w.days.map((d) => w.notes[d] ?? ""),
     status: w.status === "publie" ? "Publié" : w.status === "modifie" ? "Modifié depuis la publication" : "Brouillon (non publié)",
     generatedAt: `édité le ${(opts.now ?? new Date()).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}`,
     teams: teams.map((team) => {

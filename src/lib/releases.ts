@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.149.0",
+    date: "2026-12-01",
+    title: "Planning : notes du jour, publication par équipe",
+    highlights: [
+      { text: "Une ligne « Notes et événements » en haut du planning : livraison, privatisation, événement… Les salariés la voient avec leur planning, et elle apparaît sur le PDF.", href: "/planning" },
+      { text: "Publiez la cuisine sans attendre la salle (ou l'inverse) depuis le bandeau de chaque équipe. Seuls les salariés de l'équipe publiée sont prévenus." },
+      { text: "À chaque publication, le PDF de ce qui a été envoyé aux salariés est gardé : bouton « PDF publié »." },
+      { text: "Les échanges de shift entre salariés sont retirés : seul le responsable modifie le planning." },
+    ],
+  },
+  {
     version: "0.148.0",
     date: "2026-12-01",
     title: "Le coût de vos plats suit vos factures Pennylane",

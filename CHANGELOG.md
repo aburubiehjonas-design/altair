@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.149.0] — 01/12/2026 — Planning : notes du jour, publication par équipe, échanges de shift retirés
+### Ajouté
+- **Notes et événements** (table `planning_day_notes`) : une note par jour (livraison, privatisation, événement…) sur une ligne en haut du planning, saisie directement dans la case ; reprise dans le PDF et, une fois la semaine publiée, dans l'espace salarié.
+- **Publication par équipe** (`planning_weeks.published_teams`) : « Publier Cuisine » ou « Dépublier Salle » depuis le bandeau de chaque équipe ; les salariés d'une équipe non publiée ne voient pas encore la semaine ; seuls les salariés de l'équipe concernée reçoivent l'e-mail. « Publier la semaine » publie toujours tout.
+- **PDF de la version publiée** (`planning_weeks.published_pdf`) : archivé à chaque publication (seulement les équipes publiées), téléchargeable par « PDF publié » ; effacé si la semaine est entièrement dépubliée.
+### Retiré
+- **Échanges de shift** (v0.121), à la demande du porteur : page `/moi/echanges` et entrée du menu, lien « Échanger » sous chaque shift, alerte « proposition d'échange » de l'espace salarié, section « Échanges de shift » de `/equipe/demandes` (la page devient « Demandes d'absence »), compteur du menu Équipe, e-mails d'échange et expiration automatique du planificateur. Seul le responsable modifie le planning. La table `shift_swaps` est gardée telle quelle (aucune donnée supprimée, ADR-161).
+### Sécurité
+- `team.manage` pour écrire, `team.view` pour le PDF archivé ; établissement vérifié ; audit `planning.note`, `planning.note_delete`, `planning.publish` / `planning.unpublish` avec l'équipe.
+### Technique
+- Migration 0109. ADR-160, ADR-161, K-255 ; K-203 clos.
+### Tests
+- `planning-equipes.test.ts` ; tests des échanges de shift retirés (`staff-app.test.ts`, `geofence.test.ts`) ; scénario e2e « notes du jour, publication par équipe, PDF publié archivé ».
 ## [0.148.0] — 01/12/2026 — Coût des fiches techniques tiré des factures Pennylane
 ### Ajouté
 - **Prix des articles depuis les factures Pennylane, sans saisie** : chaque ligne des factures fournisseurs lues dans Pennylane est reliée à un article (correspondance déjà confirmée, référence, ou libellé très ressemblant sans concurrent proche), son prix est ramené à l'unité de stock (kg, g, L, pièce, colis via le conditionnement) et devient le dernier prix connu de l'article (source « facture Pennylane »). Le coût de chaque fiche technique suit ainsi chaque nouvelle facture, au jour le jour ; recalcul à chaque synchronisation.

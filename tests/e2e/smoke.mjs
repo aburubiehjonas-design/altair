@@ -610,6 +610,8 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
   await p.locator("[data-week-number]", { hasText: "S. 48" }).waitFor();
+  // La petite question « vous a fait gagner du temps ? » peut apparaître en bas à droite, au-dessus des cases à viser.
+  await p.addStyleTag({ content: '[role=dialog][aria-label="Une petite question"]{display:none!important}' });
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
   // Glisser le shift prédéfini sur le jeudi 26/11.
   const cell = row.locator("td[data-drop$='|2026-11-26']");
@@ -618,6 +620,9 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await p.locator("[data-template-palette]").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
   await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
+  // Laisser la page se rafraîchir et le message du dépôt s'effacer : un nouveau rendu pendant le glisser l'annulerait.
+  await p.waitForLoadState("networkidle");
+  await cell.getByRole("status").waitFor({ state: "detached" }).catch(() => {});
   // Puis déplacer ce shift au vendredi 27/11.
   await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
   await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
@@ -640,7 +645,7 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   // Dépublier : le planning n'est plus visible des salariés.
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  await p.getByRole("button", { name: "Dépublier" }).click();
+  await p.getByRole("button", { name: "Dépublier", exact: true }).click();
   await p.getByText(/Planning dépublié/).waitFor();
   await p.getByRole("button", { name: "Publier la semaine" }).click();
   await p.getByText("Planning publié.").first().waitFor();
@@ -675,6 +680,33 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.waitForURL(/\/equipe\?supprime=1/);
   await p.getByText("Fiche salarié supprimée.").waitFor();
   assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
+});
+
+await step("planning : notes du jour, publication par équipe, PDF publié archivé", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  const note = p.locator("[data-day-note-form='2026-11-24']");
+  await note.locator("input[name=text]").fill("Livraison e2e 9h");
+  await note.getByRole("button", { name: "Enregistrer la note" }).click();
+  await p.waitForLoadState("networkidle");
+  await p.reload();
+  assert.equal(await p.locator("[data-day-note-form='2026-11-24'] input[name=text]").inputValue(), "Livraison e2e 9h");
+  // La semaine est publiée : on retire la cuisine seule, puis on la republie.
+  const cuisine = p.locator("[data-team-publish='Cuisine']");
+  await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();
+  await p.getByText(/Planning Cuisine dépublié/).waitFor();
+  await p.reload();
+  await p.locator("[data-team-status='Cuisine']", { hasText: "Non publié" }).waitFor();
+  await p.getByText(/Publié pour/).first().waitFor();
+  await p.locator("[data-team-publish='Cuisine']").getByRole("button", { name: "Publier Cuisine" }).click();
+  await p.getByText(/Planning Cuisine publié/).waitFor();
+  await p.reload();
+  const href = await p.locator("[data-published-pdf]").getAttribute("href");
+  const pdf = await p.request.get(BASE + href);
+  assert.equal(pdf.status(), 200);
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  await shot(p, "25c-planning-notes-equipes");
 });
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
@@ -2902,8 +2934,6 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await spot.getByRole("button", { name: kind }).click();
   await spot.locator('[data-phone-result="ok"]').getByText(new RegExp(`« ${kind} » enregistrée`)).waitFor();
   await shot(m, "29c-salarie-pointage-telephone");
-  await m.goto(BASE + "/moi/echanges");
-  await m.getByRole("heading", { name: "Échanges de shift" }).waitFor();
   await ctx.close();
   // Le responsable voit le pointage « Téléphone » et la distance, jamais la position.
   await p.goto(BASE + "/pointeuse");

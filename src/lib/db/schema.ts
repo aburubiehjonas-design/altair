@@ -1156,6 +1156,8 @@ export const planningAbsences = pgTable("planning_absences", {
   check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
 ]);
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
 /** Publication d'une semaine de planning par établissement (semaine = lundi). */
 export const planningWeeks = pgTable("planning_weeks", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1169,12 +1171,29 @@ export const planningWeeks = pgTable("planning_weeks", {
   /** Budget de la semaine (étape 3) : chiffre d'affaires HT prévu et heures prévues. */
   salesForecastHt: money("sales_forecast_ht"),
   hoursBudget: numeric("hours_budget", { precision: 8, scale: 2 }),
+  /** Équipes publiées : null = toutes (publication de l'établissement), sinon seulement celles-ci (ex. Cuisine). */
+  publishedTeams: text("published_teams").array(),
+  /** PDF du planning tel qu'il a été publié la dernière fois (archive, ADR planning). */
+  publishedPdf: bytea("published_pdf"),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("planning_weeks_uq").on(t.establishmentId, t.weekStart)]);
 
+/** Note du jour au planning (livraison, événement, privatisation…), visible de l'équipe une fois la semaine publiée. */
+export const planningDayNotes = pgTable("planning_day_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  text: text("text").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("planning_day_notes_uq").on(t.establishmentId, t.date),
+  check("planning_day_notes_len_ck", sql`char_length(${t.text}) BETWEEN 1 AND 500`),
+]);
+
 /* ── Lot 4, étape 5 : espace salarié et messagerie ───────────────────────── */
 
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /** Invitation à créer son mot de passe (accès salarié). Seul le SHA-256 du jeton est stocké. */
 export const accountInvites = pgTable("account_invites", {
@@ -1248,6 +1267,7 @@ export const leaveAdjustments = pgTable("leave_adjustments", {
 ]);
 
 /**
+ * RETIRÉ en v0.149 (ADR-161) : plus aucun code ne lit ni n'écrit cette table, gardée pour ne supprimer aucune donnée.
  * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
  * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
  * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
