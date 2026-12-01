@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.161.0",
+    date: "2026-12-01",
+    title: "Rentabilité et marketing : achats malins, commissions, photos et idées de posts",
+    highlights: [
+      { text: "Demandes de prix : ALTAIR coche les produits à commander et les fournisseurs qui les vendent ; chacun répond en ligne avec son lien, le comparatif (livraison comprise) désigne le moins cher et crée les bons de commande en un clic.", href: "/achats/demandes-de-prix" },
+      { text: "Commandes groupées : une seule commande chez un fournisseur pour plusieurs établissements, un bon prérempli par établissement, frais de livraison répartis au prorata, un seul e-mail au fournisseur.", href: "/achats/commandes-groupees" },
+      { text: "Note de chaque fournisseur sur 5, calculée seule : ponctualité, livraisons complètes, stabilité des prix, demandes d'avoir.", href: "/fournisseurs" },
+      { text: "Commissions Uber Eats, Deliveroo… et redevances de franchise ajoutées seules aux charges à partir de vos ventes ; la facture réelle remplace l'estimation.", href: "/finance/commissions" },
+      { text: "Fiches techniques : perte de préparation par ligne (épluchage, parage) et photo du plat, réutilisée par le Studio. Nouvelle médiathèque.", href: "/studio/mediatheque" },
+      { text: "Réseaux sociaux : meilleur horaire de publication par jour, idées de posts tirées de vos ventes, avis et photos, alerte quand un même plat revient trop vite.", href: "/reseaux-sociaux/idees" },
+      { text: "Accueil : nouvelle tuile Activité (présents, livraisons attendues, tâches du jour).", href: "/" },
+    ],
+  },
+  {
     version: "0.159.0",
     date: "2026-12-01",
     title: "HACCP : suivi par jour, étiquettes en rafale, historique",
