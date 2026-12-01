@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.137.0] — 01/12/2026 — Bouton « Démonstration » : ALTAIR tout relié
+## [0.138.0] — 01/12/2026 — Bouton « Démonstration » : ALTAIR tout relié
 ### Ajouté
 - **Bouton « Démonstration » / « Quitter la démonstration »** dans le bandeau (demande du porteur), réservé au super-administrateur (`users.platform_admin`) : ouvre une organisation de démonstration personnelle (`is_demo = true`, adresse `altair-demo-u-<utilisateur>-<jour>-…`), créée et remplie au premier clic du jour (environ 20 s), réutilisée ensuite ; « Quitter » revient à la société de test (sinon la première organisation réelle). Bandeau « Environnement de démonstration » mis à jour.
 - **Tout affiché relié** en démonstration : « Comptes à relier » (8 comptes « Relié ») et centre des intégrations (chaque service relié et synchronisé, sans action de synchronisation ni de déconnexion). Affichage seulement : aucune connexion n'est enregistrée, aucun jeton.
@@ -12,6 +12,19 @@
 - Démonstration du jour précédent effacée par le parcours de suppression des sociétés (`purgeScope`), accès retirés et organisation suspendue ; journal d'audit conservé. Démonstration incomplète (erreur pendant le remplissage) : suspendue, jamais ouverte.
 ### Tests
 - Intégration `demo-mode` (refus hors super-administrateur, isolement, historique N-2 → jour, données de chaque module, aucun accès enregistré, tout affiché relié, e-mails coupés, réutilisation le même jour, effacement de la veille, entrée et sortie de session).
+
+## [0.137.0] — 01/12/2026 — DPAE en un clic depuis la fiche salarié
+### Ajouté
+- **Bouton « Déclarer la DPAE »** (fiche salarié › Contrats, contrat initial, demande du porteur) : la DPAE est préparée depuis la fiche salarié, le contrat et les mentions employeur, **sans ressaisie**, en PDF (rubriques employeur, salarié, embauche, marche à suivre), puis **rangée automatiquement dans le dossier du salarié** (nouvelle catégorie de fichier « DPAE préparée par ALTAIR », confidentielle, non visible du salarié). Le document dit qu'il n'est pas un accusé de réception.
+- **Rubriques manquantes listées** avant toute préparation (SIRET, code APE, adresse, service de prévention et de santé au travail, sexe, date, commune et département de naissance, heure d'embauche, date de fin d'un CDD) ; une rubrique vide s'affiche « Donnée manquante », jamais inventée. Le NIR absent ne bloque pas (la date et le lieu de naissance suffisent, à confirmer au dépôt). Stage et dirigeant : « pas de DPAE ».
+- **« Ranger l'accusé de réception »** : l'accusé (PDF ou photo) est classé dans le dossier du salarié (catégorie DPAE, visible du salarié) et la DPAE passe à « enregistrée » sur le contrat (date de l'accusé, n° facultatif) ; le dossier numérique passe de « manquant » à « à surveiller » (DPAE préparée) puis « présent ».
+- Fiche salarié : **département de naissance** (2 chiffres, 2A/2B, outre-mer, 99 né à l'étranger) ; contrat : **heure d'embauche** (aussi saisissable au moment du clic).
+### Sécurité
+- **Aucun envoi à l'URSSAF** : branchement « API DPAE » préparé (`src/lib/integrations/dpae.ts`), toujours en mode préparation, même avec des identifiants ; l'envoi réel demandera l'habilitation URSSAF, la lecture du guide d'implémentation et l'accord explicite du porteur. Audit `dpae.prepare` (avec `sentToUrssaf: false`) et `contract.hire_time`, permissions `team.manage`, isolation par organisation et établissement.
+### Technique
+- Migration 0102 (`dpae_un_clic`) : `employees.birth_department`, `employee_contracts.hire_time` (contraintes de format). `src/lib/team/dpae.ts` (fonctions pures), `src/lib/services/dpae.ts`, `src/app/(app)/equipe/dpae-actions.ts`. Registre des intégrations : « URSSAF : API DPAE » documentée, non vérifiée (fiche data.gouv.fr lue le 01/12/2026). ADR-148, K-243 à K-245.
+### Tests
+- Unitaires `dpae` (rubriques, manquants, né à l'étranger, nature du contrat, durée d'essai, départements, document, aucun envoi, dossier) ; intégration `dpae` (refus incomplet, droits et isolation, préparation rangée dans le dossier, audit sans envoi, accusé rangé et DPAE enregistrée, avenant et stage).
 
 ## [0.136.0] — 30/11/2026 — HACCP automatique
 ### Ajouté

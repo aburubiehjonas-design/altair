@@ -1262,11 +1262,23 @@ await step("plan de salle sur téléphone : salle créée, tables ronde et carr�
   // Glisser la table 7 vers la gauche.
   const t7 = p.locator('g[data-label="7"]');
   await t7.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const b = await t7.boundingBox();
-  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
-  await p.mouse.move(b.x + b.width / 2 - 60, b.y + b.height / 2 + 20, { steps: 6 }); await p.mouse.up();
-  const b2 = await t7.boundingBox();
-  assert.ok(b2.x < b.x - 30, "la table a été déplacée");
+  // Position stabilisée (défilement et rendu terminés) avant de glisser : sur un runner lent, la mesure prise
+  // pendant le défilement visait à côté de la table et le geste ne la saisissait pas.
+  let b = await t7.boundingBox();
+  for (let i = 0; i < 10; i++) {
+    await p.waitForTimeout(100);
+    const again = await t7.boundingBox();
+    if (Math.abs(again.x - b.x) < 0.5 && Math.abs(again.y - b.y) < 0.5) break;
+    b = again;
+  }
+  const drag = async (from) => {
+    await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await p.mouse.down();
+    await p.mouse.move(from.x + from.width / 2 - 60, from.y + from.height / 2 + 20, { steps: 6 }); await p.mouse.up();
+  };
+  await drag(b);
+  const moved = async () => (await t7.boundingBox()).x < b.x - 30;
+  for (let i = 0; i < 20 && !(await moved()); i++) await p.waitForTimeout(100);
+  assert.ok(await moved(), "la table a été déplacée");
   // Doublon signalé avant l'enregistrement.
   await t7.click();
   await p.fill("#it-label", "T20");

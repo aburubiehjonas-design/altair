@@ -1,6 +1,6 @@
 # Tâches
 
-## Terminé (01/12/2026, v0.137 « Bouton Démonstration »)
+## Terminé (01/12/2026, v0.138 « Bouton Démonstration »)
 - [x] Bouton « Démonstration » / « Quitter » du super-administrateur, organisation de démonstration du jour, tout affiché relié, contenu complet (ventes au ticket, achats, Pennylane, fiches, équipe, avis, réseaux sociaux), historique N-2 → jour, e-mails et push coupés
 - [ ] Éventuel : préparer la démonstration du jour en tâche de nuit (clic instantané même le premier de la journée)
 
@@ -519,3 +519,9 @@
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
+
+## Terminé (v0.137, 01/12/2026, DPAE en un clic)
+- [x] Département de naissance (fiche) et heure d'embauche (contrat)
+- [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
+- [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
+- [ ] Habilitation à l'API DPAE de l'URSSAF et envoi direct (accord du porteur, K-243)

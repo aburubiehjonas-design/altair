@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.137.0",
+    version: "0.138.0",
     date: "2026-12-01",
     title: "Bouton « Démonstration » : ALTAIR tout relié",
     highlights: [
       { text: "Super-administrateur : un bouton « Démonstration » en haut de l'écran ouvre ALTAIR comme si tous vos comptes étaient reliés (caisse, Pennylane, banque, Google, Instagram et Facebook, plateformes de réservation), avec des chiffres sur chaque écran : ventes au ticket, achats, marges, fiches techniques, équipe et plannings, masse salariale, banque, avis, publications." },
       { text: "Les données sont fictives, rangées dans une organisation de démonstration à part : elles ne se mélangent jamais avec vos vraies données, et rien n'est envoyé à l'extérieur (ni e-mail, ni SMS, ni publication). L'historique couvre les deux années précédentes et le mois en cours, pour voir les comparaisons N-1." },
       { text: "Un clic sur « Quitter la démonstration » vous ramène à votre société. La démonstration se prépare en une vingtaine de secondes au premier clic de la journée, puis s'ouvre tout de suite." },
+    ],
+  },
+  {
+    version: "0.137.0",
+    date: "2026-12-01",
+    title: "DPAE en un clic depuis la fiche salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, onglet Contrats : le bouton « Déclarer la DPAE » prépare la déclaration préalable à l'embauche avec tout ce que vous avez déjà saisi (employeur, salarié, contrat). Rien à ressaisir, et elle est rangée tout de suite dans le dossier du salarié.", href: "/equipe" },
+      { text: "S'il manque une information (code APE, service de santé au travail, sexe, département de naissance…), ALTAIR vous dit exactement laquelle avant de préparer quoi que ce soit. La fiche salarié a maintenant le département de naissance, et le contrat l'heure d'embauche." },
+      { text: "Vous déposez la DPAE sur net-entreprises.fr ou urssaf.fr, puis « Ranger l'accusé de réception » : l'accusé est classé dans le dossier du salarié et la DPAE passe à « enregistrée ». L'envoi direct à l'URSSAF viendra quand l'URSSAF aura habilité ALTAIR à son API DPAE : rien ne lui est envoyé d'ici là." },
     ],
   },
   {
