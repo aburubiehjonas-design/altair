@@ -1,0 +1,1 @@
+ALTER TABLE "clock_qr_settings" ADD COLUMN "pin_by_employee" boolean DEFAULT false NOT NULL;

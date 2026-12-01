@@ -3638,6 +3638,8 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
   autoApply: boolean("auto_apply").notNull().default(false),
   autoApplyBy: uuid("auto_apply_by").references(() => users.id, { onDelete: "set null" }),
   autoAppliedDay: date("auto_applied_day"),
+  /** Le salarié peut choisir lui-même son code à 4 chiffres depuis son profil (v0.160) ; sinon seul le responsable le fixe. */
+  pinByEmployee: boolean("pin_by_employee").notNull().default(false),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

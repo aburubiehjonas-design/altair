@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { currentSession } from "@/lib/auth/session";
+import { currentSession, currentTablet } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/signup";
 import { LoginForm } from "./login-form";
 
@@ -10,8 +10,9 @@ export const metadata: Metadata = { title: "Connexion" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ expire?: string; nouveau?: string; confirme?: string }> }) {
   const existing = await currentSession();
-  // Une tablette appairée n'empêche pas un responsable de se connecter sur ce navigateur.
   if (existing && !existing.tablet) redirect("/");
+  // Tablette appairée : verrouillée sur son usage (pointage ou HACCP), aucun compte ne s'y ouvre (v0.160).
+  if (await currentTablet()) redirect("/tablette");
   const { expire, nouveau, confirme } = await searchParams;
   // Lien « Créer un compte » montré seulement quand l'inscription est vraiment possible (jamais un lien vers « indisponible »).
   const signupOpen = (await signupAvailability()).open;

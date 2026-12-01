@@ -61,11 +61,15 @@ export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   return loadTabletSession(c.get(TABLET_COOKIE)?.value ?? null, c.get(TABLET_OPERATOR_COOKIE)?.value ?? null);
 });
 
-/** Session courante (mémoïsée par requête). Sans compte connecté, une tablette appairée tient lieu de session, avec ses droits réduits. */
+/**
+ * Session courante (mémoïsée par requête). Une tablette appairée tient lieu de session, avec ses droits réduits,
+ * et l'emporte sur un compte ouvert sur le même navigateur : elle reste verrouillée sur son usage (v0.160).
+ */
 export const currentSession = cache(async () => {
+  if (await currentTablet()) return tabletAsSession();
   const token = await readSessionToken();
   const s = token ? await getSession(token) : null;
-  if (!s) return tabletAsSession();
+  if (!s) return null;
   const orgs = await listUserOrganizations(s.user.id);
   const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
