@@ -39,9 +39,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
   const [unread, notes, seen, drafts] = await Promise.all([unreadTotal(s.ctx), unreadNotificationCount(s.ctx), seenRelease(s.ctx.userId), limited ? 0 : countPendingDrafts(s.ctx)]);
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[208px_minmax(0,1fr)]">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
-      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
+      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[248px] -translate-x-full lg:w-[208px] border-r border-border bg-surface transition-transform peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
         <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-black/50 peer-checked:block lg:hidden" aria-hidden />
@@ -69,10 +69,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {s.user.platformAdmin && <DemoToggle inDemo={s.org.isDemo} action={s.org.isDemo ? leaveDemoAction : enterDemoAction} />}
           {s.org.isTest && <Badge tone="info" className="hidden sm:inline-flex" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</Badge>}
           {!limited && (
-            <form method="get" action="/recherche" role="search" className="ml-auto hidden md:block" data-global-search>
+            <form method="get" action="/recherche" role="search" className="ml-auto hidden min-w-0 shrink md:block" data-global-search>
               <label htmlFor="global-q" className="sr-only">Rechercher dans ALTAIR</label>
               <input id="global-q" name="q" type="search" minLength={2} maxLength={60} placeholder="Rechercher : client, salarié, produit…" autoComplete="off"
-                className="h-9 w-56 rounded-lg border border-border bg-surface px-3 text-[13px] text-fg placeholder:text-muted lg:w-72" />
+                className="h-9 w-56 max-w-full rounded-lg border border-border bg-surface px-3 text-[13px] text-fg placeholder:text-muted lg:w-44 xl:w-72" />
             </form>
           )}
           <div className={`${limited ? "ml-auto " : "md:ml-0 ml-auto "}flex items-center gap-1`}>

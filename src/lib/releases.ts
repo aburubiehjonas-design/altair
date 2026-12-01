@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.168.0",
+    date: "2026-12-01",
+    title: "Menu de gauche plus étroit",
+    highlights: [
+      { text: "Sur ordinateur, le menu de gauche prend moins de place : le contenu est plus large, et la page tient à l'écran sur un portable sans avoir à la faire défiler vers la droite.", href: "/" },
+    ],
+  },
+  {
     version: "0.167.0",
     date: "2026-12-01",
     title: "Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements",

@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.168.0] — 01/12/2026 — Menu de gauche plus étroit
+### Modifié
+- Menu latéral sur ordinateur : 208 px au lieu de 248 px (`src/app/(app)/layout.tsx`, grille `208px / minmax(0,1fr)`), pour laisser plus de place au contenu sur un portable.
+- En-tête : la recherche se rétrécit (176 px jusqu'à 1280 px de large, puis 288 px) au lieu de faire déborder la page ; plus de défilement horizontal à 1024 px (vérifié sur l'accueil, le planning et l'équipe).
+
 ## [0.167.0] — 01/12/2026 — Challenges serveurs, rapports personnalisables, éditeur d'automatisations avancé, abonnements
 ### Ajouté
 - **Challenges commerciaux des serveurs** (`/ventes/challenges`, SALES-CHALLENGE-001 à 003, `src/lib/team/challenges.ts`, `src/lib/services/challenges.ts`) : modèles (doubles, desserts, apéritifs, digestifs, vins, meilleur CA, meilleur CA par heure, personnalisé), mots-clés produits (mots entiers, pluriel accepté) et familles, quantité, CA HT ou CA HT par heure travaillée (heures de `/ventes/serveurs`), classement en direct avec ex æquo, objectif collectif et progression, récompenses saisies (traitement social à valider par l'expert-comptable). Clôture automatique le lendemain de la fin : classement figé, notification au créateur et aux salariés classés ayant un compte (sujet « Challenges des serveurs »), tableau des records. Droits `sales.view` + `team.view`, `team.manage` pour créer ou supprimer ; audité. Lien depuis `/ventes/serveurs`.
