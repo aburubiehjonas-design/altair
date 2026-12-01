@@ -14,6 +14,8 @@ export type Block =
   | { kind: "space"; size?: number }
   /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
   | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null }
+  /** Cachet de vérification (v0.170) : QR code PNG à gauche, lignes de texte à droite, dans un cadre. */
+  | { kind: "seal"; qr: Uint8Array; lines: string[] }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
   | { kind: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: string[][]; size?: number };
 
@@ -92,6 +94,17 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           paint(r);
         }
         y -= 8; break;
+      }
+      case "seal": {
+        const side = 78, pad = 8, textX = M.left + side + pad * 2, textW = width - side - pad * 3;
+        const lines = b.lines.flatMap((t, i) => wrap(t, i === 0 ? bold : reg, 8.5, textW).map((l) => ({ l, f: i === 0 ? bold : reg })));
+        const h = Math.max(side, lines.length * 12) + pad * 2;
+        ensure(h + 6);
+        page.drawRectangle({ x: M.left, y: y - h, width, height: h, borderColor: rgb(0.6, 0.62, 0.68), borderWidth: 0.8 });
+        const img = await doc.embedPng(b.qr);
+        page.drawImage(img, { x: M.left + pad, y: y - pad - side, width: side, height: side });
+        lines.forEach(({ l, f }, i) => page.drawText(l, { x: textX, y: y - pad - 9 - i * 12, size: 8.5, font: f, color: rgb(0.08, 0.08, 0.1) }));
+        y -= h + 8; break;
       }
       case "signatures": {
         ensure(b.leftImage || b.rightImage ? 150 : 110); y -= 16;

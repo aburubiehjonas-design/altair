@@ -1,13 +1,14 @@
 import { currentSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { dossierPeriodError, haccpDossier } from "@/lib/services/haccp-dossier";
+import { dossierPeriodError } from "@/lib/services/haccp-dossier";
+import { sealedHaccpDossier } from "@/lib/services/haccp-seal";
 import { todayParis } from "@/lib/web/scope";
 
 const isDate = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 
-/** Dossier HACCP en PDF pour un établissement et une période (un an au plus). */
+/** Dossier HACCP scellé en PDF pour un établissement et une période (un an au plus) : QR de vérification, empreinte conservée. */
 export async function GET(req: Request) {
   const s = await currentSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
@@ -20,7 +21,8 @@ export async function GET(req: Request) {
   const err = dossierPeriodError(period);
   if (err) return new Response(err, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   try {
-    const d = await haccpDossier(s.ctx, e, period);
+    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${req.headers.get("x-forwarded-proto") ?? "https"}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host")}`;
+    const d = await sealedHaccpDossier(s.ctx, e, period, origin);
     return new Response(new Uint8Array(d.bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="dossier-haccp-${slug(d.establishmentName)}-${from}-${to}-${todayParis()}.pdf"`, "Cache-Control": "no-store" } });
   } catch (error) {
     // Refus métier (période trop chargée, établissement introuvable…) : le motif est transmis tel quel, il dit quoi faire.
