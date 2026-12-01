@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
@@ -97,6 +97,8 @@ describe("devis", () => {
     expect((await getQuote(A.ctx, q.id, TODAY)).acceptedVia).toBe("manuel");
     const copy = await duplicateQuote(A.ctx, q.id, TODAY);
     expect(copy).toMatchObject({ status: "brouillon", eventDate: null, totalTtc: "1450.0000" });
+    // Acceptations datées du jour de référence (et non de l'horloge réelle) : le compte du mois ne dépend pas de la date du test.
+    await db.update(schema.quotes).set({ acceptedAt: new Date(`${TODAY}T12:00:00Z`) }).where(isNotNull(schema.quotes.acceptedAt));
     const list = await listQuotes(A.ctx, { selection: est, filter: "tous" }, TODAY);
     expect(list.rows.length).toBe(5);
     expect(list.stats).toMatchObject({ acceptedCount: 2, depositsDue: 1 });
@@ -184,6 +186,7 @@ describe("devis", () => {
     expect((await listQuotes(A.ctx, { selection: est, filter: "tous", q: "%" }, TODAY)).rows).toHaveLength(0);
     expect((await listQuotes(A.ctx, { selection: est, filter: "tous", q: "DEV_2026" }, TODAY)).rows).toHaveLength(0);
     expect((await listQuotes(A.ctx, { selection: est, filter: "tous", q: "DEV-2026-0001" }, TODAY)).rows).toHaveLength(1);
+    await db.update(schema.quotes).set({ acceptedAt: new Date(`${TODAY}T12:00:00Z`) }).where(isNotNull(schema.quotes.acceptedAt));
     const q = await createQuote(A.ctx, { ...base(), title: "Réveillon" }, TODAY);
     await sendQuote(A.ctx, q.id, "http://h", { email: false });
     await setQuoteStatus(A.ctx, q.id, "accepte", { name: "Accord" });
