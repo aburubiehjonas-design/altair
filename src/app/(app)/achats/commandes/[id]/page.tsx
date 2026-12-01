@@ -192,5 +192,5 @@ function priceHint(p: OrderLinePrice | null, unit: string): string | null {
   }
   if (p.source === "catalogue") return `Prix catalogue de la fiche produit${p.date ? ` (${frDate(p.date)})` : ""}`;
   if (p.source === "transfert") return `Dernier prix connu : transfert entre établissements${p.date ? ` du ${frDate(p.date)}` : ""}`;
-  return `Dernier prix payé${p.date ? ` le ${frDate(p.date)}` : ""}${p.supplier ? `, fournisseur ${p.supplier}` : ""} (${p.source === "reception" ? "réception" : "facture"})`;
+  return `Dernier prix payé${p.date ? ` le ${frDate(p.date)}` : ""}${p.supplier ? `, fournisseur ${p.supplier}` : ""} (${p.source === "reception" ? "réception" : p.source === "pennylane" ? "facture Pennylane" : "facture"})`;
 }

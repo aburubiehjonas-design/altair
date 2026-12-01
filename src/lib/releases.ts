@@ -17,6 +17,42 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.148.0",
+    date: "2026-12-01",
+    title: "Le coût de vos plats suit vos factures Pennylane",
+    highlights: [
+      { text: "Les lignes des factures fournisseurs lues dans Pennylane donnent maintenant le prix de chaque article, ramené au kilo, au litre ou à la pièce. Vous créez la fiche technique d'un plat, ALTAIR y met les prix tout seul et les met à jour à chaque nouvelle facture.", href: "/achats/prix/pennylane" },
+      { text: "Une ligne incertaine est à confirmer une seule fois (ou à transformer en article en un clic) : ALTAIR la reconnaît ensuite sur toutes les factures du fournisseur.", href: "/achats/prix/pennylane" },
+    ],
+  },
+  {
+    version: "0.147.0",
+    date: "2026-11-30",
+    title: "Les bons de livraison apprennent les références",
+    highlights: [
+      { text: "Quand ALTAIR lit un bon de livraison, il retient le code-barres ou la référence fournisseur de chaque produit reconnu et les ajoute à sa fiche s'ils manquent. Le bon suivant est reconnu même si le fournisseur change le libellé, et le scan à l'inventaire retrouve le produit, sans rien saisir." },
+    ],
+  },
+  {
+    version: "0.146.0",
+    date: "2026-11-30",
+    title: "Historique des prix des offres fournisseurs",
+    highlights: [
+      { text: "Chaque offre fournisseur garde maintenant l'historique de ses prix (saisie, mercuriale), avec la variation en % : ouvrez « Historique » sur la page de prix d'un article.", href: "/achats/prix" },
+      { text: "Quand vous modifiez à la main l'offre de votre fournisseur habituel, son prix devient le prix catalogue : une hausse au-delà de votre seuil apparaît dans les alertes, comme pour une mercuriale importée." },
+    ],
+  },
+  {
+    version: "0.145.0",
+    date: "2026-11-30",
+    title: "Bons de livraison lus gratuitement, sans clé d'IA",
+    highlights: [
+      { text: "La photo (ou le PDF) du bon de livraison est maintenant lue directement sur le serveur ALTAIR, gratuitement et sans aucun service payant : les manquants, quantités et prix différents sont signalés comme avant.", href: "/achats/commandes" },
+      { text: "La clé d'IA devient une simple option : si vous en ajoutez une un jour, elle lira les bons difficiles (écriture à la main, photo très abîmée)." },
+      { text: "Pour une bonne lecture : bon à plat, en entier, bien éclairé, photo nette." },
+    ],
+  },
+  {
     version: "0.144.0",
     date: "2026-12-01",
     title: "Votre trésorerie se calcule toute seule depuis Pennylane",

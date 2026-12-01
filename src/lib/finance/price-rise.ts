@@ -70,7 +70,7 @@ export function priceRiseStatus(oldPrice: string | null, newPrice: string, varia
 /** Libellé d'un pourcentage de seuil à la française : « 20 », « 5,5 » (pas de décimale inutile). */
 export const fmtThreshold = (pct: DecimalInput) => toDecimal(pct, "seuil").toString().replace(".", ",");
 
-export type RisePriceSource = "facture" | "reception" | "catalogue" | "transfert";
+export type RisePriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
 export interface RisePoint { price: string; date: string; source: RisePriceSource; supplier?: string | null }
 export interface RiseMeasure {
   reference: RisePoint | null;

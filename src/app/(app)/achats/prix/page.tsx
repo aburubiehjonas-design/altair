@@ -22,7 +22,7 @@ export default async function PricesPage() {
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Historique des prix"
         description={<>Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux dernières factures ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil {fmtThreshold(threshold)} %, <Link href="/achats/reglages" className="underline">réglable</Link>). L&apos;impact annuel est une estimation de gestion, pas un résultat comptable.</>}
-        actions={<Link href="/achats" className="text-sm text-muted hover:text-fg">← Achats</Link>} />
+        actions={<div className="flex items-center gap-3"><Link href="/achats/prix/pennylane" className="text-sm text-accent hover:underline">Prix depuis Pennylane</Link><Link href="/achats" className="text-sm text-muted hover:text-fg">← Achats</Link></div>} />
       {rising.length > 0 && (
         <Card className="mb-6 border-danger/40">
           <CardTitle hint={hint}>{rising.length} article(s) en hausse</CardTitle>

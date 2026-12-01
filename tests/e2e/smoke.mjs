@@ -265,6 +265,10 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
+  // Prix depuis Pennylane : page ouverte sans Pennylane relié (état vide, aucun appel).
+  await p.getByRole("link", { name: "Prix depuis Pennylane" }).click();
+  await p.getByRole("heading", { name: "Prix depuis Pennylane" }).waitFor();
+  await p.getByText("Aucune facture fournisseur lue").waitFor();
 });
 
 await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {
@@ -358,10 +362,11 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText(/enregistrée comme envoyée/).waitFor();
   await p.reload();
   await p.getByText("Réceptionner la livraison").waitFor();
-  // Bon de livraison photographié : sans clé d'IA (démonstration), refus clair et réception manuelle possible.
+  // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.
   await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
-  await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) });
-  await p.getByText(/Lecture automatique non activée/).waitFor();
+  await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("ALTAIR-OCR:BON DE LIVRAISON N° BL-E2E\nTomates E2E 2 kg 12,345 24,69\nTotal HT 24,69", "utf8")]) });
+  await p.getByText(/Bon de livraison lu/).first().waitFor();
+  await p.locator("[data-supplier-control]").getByText(/lu sur le serveur ALTAIR/).waitFor();
   await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
   await p.fill("#r-bl", "BL-E2E");
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);

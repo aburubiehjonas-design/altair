@@ -14,6 +14,7 @@ import { PENNYLANE_KINDS, PennylaneError, mapLines, mapRecord, parseMe, pennylan
 import { addDays } from "@/lib/reservations/rules";
 import { parseCategoryLinks } from "@/lib/pennylane/categories";
 import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
+import { refreshPennylanePricesUnchecked } from "./pennylane-prices";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -189,6 +190,9 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
   if (result.supplier_invoice && !result.supplier_invoice.error) {
     lineSync = await syncInvoiceLines(c.organizationId, establishmentId, token, dbx, fetcher);
     categorySync = await syncInvoiceCategories(c.organizationId, establishmentId, token, dbx, fetcher);
+    // Prix des articles (et donc coût des fiches techniques) recalculés depuis les lignes lues.
+    try { await refreshPennylanePricesUnchecked(c.organizationId, establishmentId, dbx, { userId: by.userId }); }
+    catch (e) { console.error("[pennylane] prix des articles", e); }
   }
   const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
   const outcome = syncOutcome(parts);

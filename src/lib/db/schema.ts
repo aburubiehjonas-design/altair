@@ -3781,7 +3781,7 @@ export const deliveryNoteScans = pgTable("delivery_note_scans", {
   size: integer("size").notNull(),
   /** lu (lignes extraites), echec (lecture impossible : voir error). */
   status: text("status").notNull(),
-  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[] }>(),
+  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[]; engine?: "ocr" | "ia"; learned?: { itemId: string; name: string; kind: "barcode" | "supplier_ref"; code: string }[] }>(),
   error: text("error"),
   costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -4324,3 +4324,68 @@ export const contextSources = pgTable("context_sources", {
   lastError: text("last_error"),
   rows: integer("rows"),
 });
+
+/**
+ * Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou contenu connu (création, modification à la
+ * main, mercuriale importée ; reprise de l'existant à la migration). L'offre garde son prix courant.
+ */
+export const supplierOfferPrices = pgTable("supplier_offer_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  offerId: uuid("offer_id").notNull().references(() => supplierOffers.id, { onDelete: "cascade" }),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
+  contentUnit: text("content_unit").notNull(),
+  effectiveDate: date("effective_date", { mode: "string" }).notNull(),
+  source: text("source").notNull(),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
+  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+]);
+
+/**
+ * Prix d'achat lus sur les lignes des factures fournisseurs Pennylane (recalculés à chaque synchronisation) : une ligne
+ * reliée à un article, quantité et prix HT ramenés à l'unité de stock. Alimente le dernier prix connu, donc le coût des
+ * fiches techniques. Copie dérivée : Pennylane reste la comptabilité officielle.
+ */
+export const pennylaneItemPrices = pgTable("pennylane_item_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  recordId: uuid("record_id").notNull().references(() => pennylaneRecords.id, { onDelete: "cascade" }),
+  lineIndex: integer("line_index").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
+  supplierName: text("supplier_name"),
+  label: text("label").notNull(),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }).notNull(),
+  /** confirme (correspondance validée), reference, libelle (ressemblance forte). */
+  method: text("method").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("pennylane_item_prices_line_uq").on(t.recordId, t.lineIndex),
+  index("pennylane_item_prices_item_idx").on(t.organizationId, t.itemId, t.invoiceDate),
+  check("pennylane_item_prices_method_ck", sql`${t.method} IN ('confirme', 'reference', 'libelle')`),
+  check("pennylane_item_prices_values_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0`),
+]);
+
+/**
+ * Correspondances confirmées d'un libellé de facture fournisseur (fournisseur + libellé normalisés) vers un article ;
+ * article null = « pas un produit stocké » (frais, service…). Apprises une fois, appliquées à toutes les factures suivantes.
+ */
+export const invoiceLabelLinks = pgTable("invoice_label_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  linkKey: text("link_key").notNull(),
+  supplierName: text("supplier_name"),
+  label: text("label").notNull(),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("invoice_label_links_key_uq").on(t.organizationId, t.linkKey),
+]);

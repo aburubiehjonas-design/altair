@@ -9,6 +9,7 @@ process.env.ALTAIR_MAIL_TRANSPORT = "log";
 // Aucune requête vers Pennylane pendant les tests.
 process.env.ALTAIR_PENNYLANE_TRANSPORT = "mock";
 process.env.ALTAIR_AI_TRANSPORT = "mock";
+process.env.ALTAIR_OCR_TRANSPORT = "mock";
 // Aucune requête vers Meta (Instagram, Facebook) pendant les tests.
 process.env.ALTAIR_META_TRANSPORT = "mock";
 process.env.ALTAIR_BOOKING_PARTNERS_TRANSPORT = "mock";
