@@ -10,6 +10,9 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const TODAY = "2026-11-28";
+/** Les acceptations prennent l'heure réelle : on les ramène dans le mois de TODAY pour que les compteurs ne dépendent pas du jour où les tests tournent. */
+const pinAcceptedToToday = (organizationId: string) =>
+  db.update(schema.quotes).set({ acceptedAt: new Date(`${TODAY}T12:00:00Z`) }).where(and(eq(schema.quotes.organizationId, organizationId), eq(schema.quotes.status, "accepte")));
 const meta = { ip: "203.0.113.5", userAgent: "test" };
 const base = (): QuoteInput => ({
   establishmentId: est, title: "Dîner d'entreprise", eventKind: "seminaire", eventDate: "2026-12-12", eventTime: "20:00", guests: 25,
@@ -97,6 +100,7 @@ describe("devis", () => {
     expect((await getQuote(A.ctx, q.id, TODAY)).acceptedVia).toBe("manuel");
     const copy = await duplicateQuote(A.ctx, q.id, TODAY);
     expect(copy).toMatchObject({ status: "brouillon", eventDate: null, totalTtc: "1450.0000" });
+    await pinAcceptedToToday(A.ctx.organizationId);
     const list = await listQuotes(A.ctx, { selection: est, filter: "tous" }, TODAY);
     expect(list.rows.length).toBe(5);
     expect(list.stats).toMatchObject({ acceptedCount: 2, depositsDue: 1 });
@@ -187,6 +191,7 @@ describe("devis", () => {
     const q = await createQuote(A.ctx, { ...base(), title: "Réveillon" }, TODAY);
     await sendQuote(A.ctx, q.id, "http://h", { email: false });
     await setQuoteStatus(A.ctx, q.id, "accepte", { name: "Accord" });
+    await pinAcceptedToToday(A.ctx.organizationId);
     // 1er décembre 00 h 30 à Paris = 30 novembre 23 h 30 UTC.
     await db.update(schema.quotes).set({ acceptedAt: new Date("2026-11-30T23:30:00Z") }).where(eq(schema.quotes.id, q.id));
     const dec = await listQuotes(A.ctx, { selection: est, filter: "tous" }, "2026-12-01");
