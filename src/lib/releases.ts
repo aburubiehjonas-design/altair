@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.152.0",
+    date: "2026-12-01",
+    title: "Menu allégé : « Intelligence », « Tâches » et « Marketing » retirées",
+    highlights: [
+      { text: "Les catégories « Intelligence », « Tâches » et « Marketing » ne s'affichent plus dans le menu. Studio, Réseaux sociaux, Réputation et Référencement restent à leur place. Les calculs qui servent aux autres modules continuent de fonctionner, et rien n'a été supprimé." },
+      { text: "Vos équipes gardent leurs « Tâches du jour » dans leur espace, dans l'HACCP et dans « Mon service » ; les tâches en retard restent signalées dans les Alertes.", href: "/alertes" },
+    ],
+  },
+  {
     version: "0.151.0",
     date: "2026-12-01",
     title: "Supprimer un relevé bancaire",

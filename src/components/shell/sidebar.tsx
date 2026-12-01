@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bell, Building2, CalendarDays, Circle, Lightbulb, MessageSquare, Search, UserRound, type LucideIcon, BookOpen, Boxes, Briefcase, CalendarCheck, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Palette, Plug, Receipt, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Target, Timer, TrendingUp, Truck, Users, Workflow, Wrench } from "lucide-react";
-import { MODULES, isModuleStarted, type ModuleDef } from "@/lib/modules/registry";
+import { isModuleStarted, visibleModules, type ModuleDef } from "@/lib/modules/registry";
 import { AltairWordmark } from "@/components/brand/logo";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { WhatsNewLink } from "./whats-new";
@@ -82,7 +82,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
           <div key={g} className="mt-4">
             <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted/70">{g}</p>
             <ul>
-              {MODULES.filter((m) => m.group === g).map((m) => {
+              {visibleModules().filter((m) => m.group === g).map((m) => {
                 const active = m.href === "/" ? activePath === "/" : activePath.startsWith(m.href);
                 const started = isModuleStarted(m);
                 const draftBadge = m.slug === "automatisations" && drafts > 0;
