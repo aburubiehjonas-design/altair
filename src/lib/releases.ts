@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.137.0",
+    date: "2026-12-01",
+    title: "Le coût de vos plats suit vos factures Pennylane",
+    highlights: [
+      { text: "Les lignes des factures fournisseurs lues dans Pennylane donnent maintenant le prix de chaque article, ramené au kilo, au litre ou à la pièce. Vous créez la fiche technique d'un plat, ALTAIR y met les prix tout seul et les met à jour à chaque nouvelle facture.", href: "/achats/prix/pennylane" },
+      { text: "Une ligne incertaine est à confirmer une seule fois (ou à transformer en article en un clic) : ALTAIR la reconnaît ensuite sur toutes les factures du fournisseur.", href: "/achats/prix/pennylane" },
+    ],
+  },
+  {
     version: "0.136.0",
     date: "2026-11-30",
     title: "Les bons de livraison apprennent les références",

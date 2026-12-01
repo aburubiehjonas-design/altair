@@ -318,7 +318,7 @@ export async function purchasesSummary(ctx: AccessContext, establishmentIds: str
 
 /* ───────────── Historique des prix ───────────── */
 
-export interface PricePoint { date: string; unitPriceHt: string; supplier: string; invoiceId: string; invoiceNumber: string; establishment: string }
+export interface PricePoint { date: string; unitPriceHt: string; supplier: string; invoiceId: string; invoiceNumber: string; establishment: string; source?: "facture" | "pennylane" }
 
 export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
@@ -340,7 +340,17 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       scope ? inArray(schema.purchaseInvoices.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
     ))
     .orderBy(asc(schema.purchaseInvoices.invoiceDate), asc(schema.purchaseInvoiceLines.createdAt));
-  const points = rows.map((r, i) => ({ ...r, changePct: i > 0 ? priceChangePct(rows[i - 1]!.unitPriceHt, r.unitPriceHt)?.toFixed(1) ?? null : null }));
+  // Factures fournisseurs lues dans Pennylane (prix ramené à l'unité de stock), intercalées par date.
+  const P = schema.pennylaneItemPrices, R = schema.pennylaneRecords;
+  const pl = await dbx.select({ date: P.invoiceDate, unitPriceHt: P.unitPriceHt, supplier: P.supplierName, invoiceId: P.recordId, invoiceNumber: R.number, establishment: schema.establishments.name })
+    .from(P).innerJoin(R, eq(R.id, P.recordId)).innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.itemId, itemId),
+      scope ? inArray(P.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined))
+    .orderBy(asc(P.invoiceDate), asc(P.lineIndex));
+  const all = [...rows.map((r) => ({ ...r, source: "facture" as const })),
+    ...pl.map((r) => ({ ...r, supplier: r.supplier ?? "Facture Pennylane", invoiceNumber: r.invoiceNumber ?? "—", source: "pennylane" as const }))]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const points = all.map((r, i, rows) => ({ ...r, changePct: i > 0 ? priceChangePct(rows[i - 1]!.unitPriceHt, r.unitPriceHt)?.toFixed(1) ?? null : null }));
   return { item, points };
 }
 

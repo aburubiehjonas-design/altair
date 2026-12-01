@@ -350,6 +350,7 @@
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
 - [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.134)
+- [x] Coût des fiches techniques tiré des factures Pennylane, mis à jour à chaque facture, libellés confirmés une seule fois (v0.137)
 - [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.136)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)

@@ -28,7 +28,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-
 const qtyStr = z.string().trim().transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
-export type PriceSource = "facture" | "reception" | "catalogue" | "transfert";
+export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
 /**
  * Dernier prix unitaire HT par article à une date donnée : dernière facture des établissements indiqués,
  * à défaut le prix catalogue saisi sur la fiche produit (daté au plus tard à cette date).
@@ -72,6 +72,20 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
     seen.add(r.itemId);
     const cur = out.get(r.itemId);
     if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "reception", supplierId: r.supplierId });
+  }
+  // Factures fournisseurs lues dans Pennylane : ligne reliée à l'article, prix ramené à l'unité de stock (v0.137).
+  const P = schema.pennylaneItemPrices;
+  const pl = await dbx.select({ itemId: P.itemId, price: P.unitPriceHt, date: P.invoiceDate, supplier: P.supplierName })
+    .from(P).where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds),
+      asOf ? lte(P.invoiceDate, asOf) : undefined, itemIds ? inArray(P.itemId, itemIds) : undefined))
+    .orderBy(desc(P.invoiceDate), desc(P.lineIndex));
+  const seenPl = new Set<string>();
+  for (const r of pl) {
+    if (seenPl.has(r.itemId)) continue;
+    seenPl.add(r.itemId);
+    const cur = out.get(r.itemId);
+    // À date égale, la facture ou la réception saisie dans ALTAIR l'emporte (souvent la même pièce).
+    if (!cur || cur.date < r.date) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier ?? "Facture Pennylane", source: "pennylane", supplierId: null });
   }
   if (!opts.excludeTransfers) {
     for (const [id, tr] of await lastTransferPricesUnchecked(ctx, establishmentIds, asOf, itemIds, dbx)) {

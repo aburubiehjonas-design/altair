@@ -45,7 +45,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   const SOURCE: Record<string, string> = { manual: "saisie", import: "mercuriale", migration: "reprise" };
   const threshold = rises.control.riseThresholdPct;
   const rise = rises.byItem.get(itemId) ?? null;
-  const src = (x: string) => (x === "catalogue" ? "mercuriale ou prix catalogue" : x === "reception" ? "réception" : x);
+  const src = (x: string) => (x === "catalogue" ? "mercuriale ou prix catalogue" : x === "reception" ? "réception" : x === "pennylane" ? "facture Pennylane" : x);
   return (
     <>
       <PageHeader eyebrow="Historique des prix" title={`${h.item.name} (${h.item.unit})`} description="Chaque point est une ligne de facture d'achat non annulée (avoirs exclus)."
@@ -137,7 +137,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   <tr key={`${p.invoiceId}-${i}`}>
                     <td className="num">{day(p.date)}</td>
                     <td>{p.supplier}<p className="text-xs text-muted">{p.establishment}</p></td>
-                    <td><Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link></td>
+                    <td>{p.source === "pennylane" ? <span>n° {p.invoiceNumber} <span className="text-xs text-muted">(Pennylane)</span></span> : <Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link>}</td>
                     <td className="num text-right">{formatUnitPrice(p.unitPriceHt)}</td>
                     <td className="text-right"><ChangeBadge pct={p.changePct} thresholdPct={threshold} /></td>
                   </tr>

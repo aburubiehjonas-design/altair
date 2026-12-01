@@ -1,0 +1,182 @@
+/**
+ * Prix des articles tirés des factures fournisseurs Pennylane (sans saisie) : chaque ligne lue dans Pennylane est reliée
+ * à un article (correspondance confirmée, référence, ou libellé très ressemblant), son prix ramené à l'unité de stock,
+ * et ce prix devient le dernier prix connu de l'article (`lastPrices`, source « pennylane ») : le coût des fiches
+ * techniques suit chaque nouvelle facture. Recalculé à chaque synchronisation Pennylane ; une ligne douteuse reste
+ * « à confirmer » (une seule fois : la correspondance est retenue pour les factures suivantes).
+ * Pennylane reste la comptabilité officielle (lecture seule). Fonctions publiques : permission, filtrage organization_id,
+ * contrôle d'établissement, audit pour toute écriture.
+ */
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { linkKey, looksLikeProduct, matchInvoiceLine, priceInStockUnit, type ItemForMatch } from "@/lib/stock/invoice-line-pricing";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { createProduct } from "./products";
+import { PURCHASE_UNITS } from "./purchases";
+
+export class PennylanePriceError extends Error {}
+
+type RecordLine = NonNullable<(typeof schema.pennylaneRecords.$inferSelect)["lines"]>[number];
+
+/** Articles actifs avec leurs autres libellés (factures, offres) et références (code-barres, références fournisseur). */
+async function itemsForMatch(organizationId: string, dbx: DB): Promise<ItemForMatch[]> {
+  const I = schema.purchaseItems;
+  const items = await dbx.select({ id: I.id, name: I.name, unit: I.unit, packSize: I.packSize, barcode: I.barcode, supplierRef: I.supplierRef })
+    .from(I).where(and(eq(I.organizationId, organizationId), isNull(I.archivedAt)));
+  if (!items.length) return [];
+  const labels = await dbx.selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label }).from(schema.purchaseInvoiceLines)
+    .where(and(eq(schema.purchaseInvoiceLines.organizationId, organizationId), sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`)).limit(5000);
+  const offers = await dbx.select({ itemId: schema.supplierOffers.itemId, label: schema.supplierOffers.label, ref: schema.supplierOffers.supplierRef }).from(schema.supplierOffers)
+    .where(and(eq(schema.supplierOffers.organizationId, organizationId), isNull(schema.supplierOffers.archivedAt)));
+  const aliases = new Map<string, string[]>(), refs = new Map<string, string[]>();
+  const push = (m: Map<string, string[]>, k: string | null, v: string | null) => { if (k && v) m.set(k, [...(m.get(k) ?? []), v]); };
+  for (const l of labels) push(aliases, l.itemId, l.label);
+  for (const o of offers) { push(aliases, o.itemId, o.label); push(refs, o.itemId, o.ref); }
+  return items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, packSize: i.packSize, aliases: aliases.get(i.id) ?? [],
+    references: [i.barcode, i.supplierRef, ...(refs.get(i.id) ?? [])].filter((x): x is string => !!x) }));
+}
+
+async function labelLinks(organizationId: string, dbx: DB) {
+  const rows = await dbx.select({ key: schema.invoiceLabelLinks.linkKey, itemId: schema.invoiceLabelLinks.itemId }).from(schema.invoiceLabelLinks)
+    .where(eq(schema.invoiceLabelLinks.organizationId, organizationId));
+  return new Map(rows.map((r) => [r.key, r.itemId] as const));
+}
+
+/** Factures fournisseurs (montant positif : les avoirs ne donnent pas de prix) dont les lignes ont été lues. */
+async function invoicesWithLines(organizationId: string, establishmentId: string, dbx: DB) {
+  const R = schema.pennylaneRecords;
+  return dbx.select({ id: R.id, date: R.date, supplier: R.thirdParty, number: R.number, lines: R.lines }).from(R)
+    .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId), eq(R.kind, "supplier_invoice"),
+      sql`${R.lines} IS NOT NULL`, sql`${R.date} IS NOT NULL`, sql`coalesce(${R.amount}, 0) >= 0`))
+    .orderBy(desc(R.date));
+}
+
+/**
+ * Recalcule les prix tirés des factures Pennylane d'un établissement (après chaque synchronisation, ou après une
+ * correspondance confirmée). Sans contrôle de droits : appelé par la synchronisation ou par une fonction qui a vérifié.
+ */
+export async function refreshPennylanePricesUnchecked(organizationId: string, establishmentId: string, dbx: DB = defaultDb, by: { userId: string | null } = { userId: null }) {
+  const [items, links, invoices] = await Promise.all([itemsForMatch(organizationId, dbx), labelLinks(organizationId, dbx), invoicesWithLines(organizationId, establishmentId, dbx)]);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const rows: (typeof schema.pennylaneItemPrices.$inferInsert)[] = [];
+  let toConfirm = 0, unpriced = 0;
+  for (const inv of invoices) {
+    (inv.lines ?? []).forEach((line: RecordLine, idx) => {
+      const m = matchInvoiceLine(line, inv.supplier, items, links);
+      if (m.kind === "a_confirmer") { toConfirm++; return; }
+      if (m.kind !== "lie") return;
+      const p = priceInStockUnit(line, byId.get(m.itemId)!);
+      if (p.quantity === null) { unpriced++; return; }
+      rows.push({ organizationId, establishmentId, recordId: inv.id, lineIndex: idx, itemId: m.itemId, invoiceDate: inv.date!, supplierName: inv.supplier,
+        label: line.label.slice(0, 300), quantity: p.quantity, unitPriceHt: p.unitPriceHt, method: m.method });
+    });
+  }
+  const P = schema.pennylaneItemPrices;
+  const before = await dbx.select({ n: sql<number>`count(*)::int` }).from(P).where(and(eq(P.organizationId, organizationId), eq(P.establishmentId, establishmentId)));
+  await dbx.transaction(async (tx) => {
+    await tx.delete(P).where(and(eq(P.organizationId, organizationId), eq(P.establishmentId, establishmentId)));
+    for (let i = 0; i < rows.length; i += 500) await tx.insert(P).values(rows.slice(i, i + 500));
+    await writeAudit(tx, { organizationId, userId: by.userId, action: "pennylane.item_prices_refreshed", entityType: "establishment", entityId: establishmentId,
+      before: { lines: before[0]?.n ?? 0 }, after: { lines: rows.length, toConfirm, unpriced } });
+  });
+  return { linked: rows.length, toConfirm, unpriced };
+}
+
+export interface ReviewRow {
+  key: string; supplier: string | null; label: string; occurrences: number; lastDate: string;
+  quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null;
+  suggestions: { itemId: string; name: string; unit: string; score: number }[];
+}
+
+/** Synthèse pour la page « Prix depuis Pennylane » : lignes reliées, lignes à confirmer (groupées par fournisseur et libellé). */
+export async function pennylanePriceReview(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [items, links, invoices] = await Promise.all([itemsForMatch(ctx.organizationId, dbx), labelLinks(ctx.organizationId, dbx), invoicesWithLines(ctx.organizationId, establishmentId, dbx)]);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const groups = new Map<string, ReviewRow>();
+  for (const inv of invoices) for (const line of inv.lines ?? []) {
+    const m = matchInvoiceLine(line, inv.supplier, items, links);
+    if (m.kind !== "a_confirmer") continue;
+    const key = linkKey(inv.supplier, line.label);
+    const g = groups.get(key);
+    if (g) { g.occurrences++; continue; } // factures triées de la plus récente à la plus ancienne : la première vue est la dernière
+    groups.set(key, { key, supplier: inv.supplier, label: line.label, occurrences: 1, lastDate: inv.date!, quantity: line.quantity, unit: line.unit, unitPriceHt: line.unitPriceHt, lineHt: line.lineHt,
+      suggestions: m.suggestions.map((s) => ({ itemId: s.itemId, name: byId.get(s.itemId)!.name, unit: byId.get(s.itemId)!.unit, score: s.score })) });
+  }
+  const P = schema.pennylaneItemPrices, I = schema.purchaseItems;
+  const linked = await dbx.select({ itemId: P.itemId, name: I.name, unit: I.unit, label: P.label, supplier: P.supplierName, date: P.invoiceDate, price: P.unitPriceHt, method: P.method })
+    .from(P).innerJoin(I, eq(I.id, P.itemId))
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
+    .orderBy(desc(P.invoiceDate)).limit(2000);
+  // Dernier prix par article (les lignes sont triées de la plus récente à la plus ancienne).
+  const latest = new Map<string, (typeof linked)[number] & { lines: number }>();
+  for (const l of linked) { const cur = latest.get(l.itemId); if (cur) cur.lines++; else latest.set(l.itemId, { ...l, lines: 1 }); }
+  return {
+    invoices: invoices.length,
+    linkedLines: linked.length,
+    latest: [...latest.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    toConfirm: [...groups.values()].sort((a, b) => b.lastDate.localeCompare(a.lastDate) || b.occurrences - a.occurrences),
+    items: items.map((i) => ({ id: i.id, name: i.name, unit: i.unit })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+  };
+}
+
+const confirmSchema = z.object({
+  establishmentId: z.string().uuid(),
+  supplier: z.string().max(300).nullable(),
+  label: z.string().trim().min(1).max(300),
+  /** null = « pas un produit stocké » (frais, service…). */
+  itemId: z.string().uuid().nullable(),
+});
+
+/** Confirme une fois pour toutes le libellé d'un fournisseur (vers un article, ou « pas un produit stocké »), puis recalcule. */
+export async function confirmInvoiceLabel(ctx: AccessContext, input: z.input<typeof confirmSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const d = confirmSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  if (d.itemId) {
+    const [it] = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, d.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    if (!it) throw new PennylanePriceError("Article introuvable.");
+  }
+  const key = linkKey(d.supplier, d.label);
+  const L = schema.invoiceLabelLinks;
+  await dbx.transaction(async (tx) => {
+    const [prev] = await tx.select().from(L).where(and(eq(L.organizationId, ctx.organizationId), eq(L.linkKey, key)));
+    await tx.insert(L).values({ organizationId: ctx.organizationId, linkKey: key, supplierName: d.supplier, label: d.label, itemId: d.itemId, createdBy: ctx.userId })
+      .onConflictDoUpdate({ target: [L.organizationId, L.linkKey], set: { itemId: d.itemId, label: d.label, supplierName: d.supplier, createdBy: ctx.userId } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "invoice_label.link", entityType: "invoice_label_link", entityId: null,
+      before: prev ? { itemId: prev.itemId } : null, after: { supplier: d.supplier, label: d.label, itemId: d.itemId } });
+  });
+  return refreshPennylanePricesUnchecked(ctx.organizationId, d.establishmentId, dbx, { userId: ctx.userId });
+}
+
+const createSchema = z.object({
+  establishmentId: z.string().uuid(),
+  supplier: z.string().max(300).nullable(),
+  label: z.string().trim().min(1).max(300),
+  name: z.string().trim().min(2).max(120),
+  unit: z.enum(PURCHASE_UNITS),
+  category: z.enum(["food", "beverage"]),
+});
+
+/** Crée l'article d'une ligne de facture encore inconnue (nom, unité de stock, catégorie) et relie ce libellé à lui. */
+export async function createItemFromInvoiceLabel(ctx: AccessContext, input: z.input<typeof createSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const d = createSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  if (!looksLikeProduct(d.label)) throw new PennylanePriceError("Cette ligne ne ressemble pas à un produit (frais, remise…).");
+  const item = await createProduct(ctx, { name: d.name, unit: d.unit, category: d.category }, dbx);
+  const res = await confirmInvoiceLabel(ctx, { establishmentId: d.establishmentId, supplier: d.supplier, label: d.label, itemId: item.id }, dbx);
+  return { itemId: item.id, ...res };
+}
+
+/** Établissements de l'organisation reliés à Pennylane (pour recalculer après un changement d'article ou de fiche). */
+export async function pennylaneEstablishmentsUnchecked(organizationId: string, dbx: DB = defaultDb) {
+  const R = schema.pennylaneRecords;
+  const rows = await dbx.selectDistinct({ id: R.establishmentId }).from(R).where(and(eq(R.organizationId, organizationId), eq(R.kind, "supplier_invoice"), sql`${R.lines} IS NOT NULL`));
+  return rows.map((r) => r.id);
+}
+

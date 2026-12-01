@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.137.0] — 01/12/2026 — Coût des fiches techniques tiré des factures Pennylane
+### Ajouté
+- **Prix des articles depuis les factures Pennylane, sans saisie** : chaque ligne des factures fournisseurs lues dans Pennylane est reliée à un article (correspondance déjà confirmée, référence, ou libellé très ressemblant sans concurrent proche), son prix est ramené à l'unité de stock (kg, g, L, pièce, colis via le conditionnement) et devient le dernier prix connu de l'article (source « facture Pennylane »). Le coût de chaque fiche technique suit ainsi chaque nouvelle facture, au jour le jour ; recalcul à chaque synchronisation.
+- Page **Achats › Historique des prix › Prix depuis Pennylane** : libellés à confirmer une seule fois (article suggéré, « pas un produit stocké », ou création de l'article en un clic), puis appliqués à toutes les factures suivantes du fournisseur ; dernier prix tiré des factures pour chaque article.
+- Historique des prix d'un article et alertes de hausse : les factures Pennylane y figurent.
+### Technique
+- Migration 0101 (`pennylane_item_prices`, `invoice_label_links`). Règles pures `src/lib/stock/invoice-line-pricing.ts` ; service `pennylane-prices.ts` (appelé par `runPennylaneSync`) ; `lastPrices` et `firstPricesInWindow` lisent la nouvelle source ; à date égale, la facture ou la réception saisie dans ALTAIR l'emporte. Avoirs, frais de port, consignes et remises écartés. ADR-148, K-235.
+### Tests
+- `invoice-line-pricing.test.ts`, `pennylane-prices.test.ts`.
+
 ## [0.136.0] — 30/11/2026 — Références apprises des bons de livraison
 ### Ajouté
 - **Références apprises sans saisie** : à la lecture d'un bon de livraison, une ligne rapprochée par son libellé (ressemblance ≥ 0,85) d'un produit commandé enregistre sa référence sur la fiche si elle y manque : code-barres (EAN/UPC/GTIN, clé de contrôle vérifiée) ou référence fournisseur (fiche sans fournisseur habituel ou chez ce fournisseur). Le bon suivant est reconnu par sa référence, même si le libellé change ; le scan à l'inventaire retrouve aussi le produit.

@@ -80,7 +80,7 @@ function unitOf(u: string | null | undefined): string | null {
 }
 
 /** Quantité du document en unité de stock, ou la raison pour laquelle elle ne peut pas l'être. */
-function toStock(e: ExpectedLine, q: D, rawUnit: string | null | undefined): { q: D | null; why: string | null } {
+export function toStock(e: Pick<ExpectedLine, "unit" | "packSize">, q: D, rawUnit: string | null | undefined): { q: D | null; why: string | null } {
   let unit = unitOf(rawUnit);
   if (unit === "ml") { q = q.div(1000); unit = "L"; }
   if (!unit || unit === e.unit) return { q, why: null };
