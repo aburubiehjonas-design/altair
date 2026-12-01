@@ -7,6 +7,14 @@
 - [ ] Porteur : demander la validation Google du scope gmail.readonly avant d'ouvrir ALTAIR Mail à d'autres restaurants
 - [ ] Outlook (Microsoft Graph), modèles et réponses, envois programmés, transmission à Pennylane
 
+## Terminé (01/12/2026, v0.161 « Équipe, flux entre sociétés, accueil par fonction »)
+- [x] Recrutement (postes, candidats par étape, embauche en un clic, conservation CNIL)
+- [x] Intégration (modèle d'étapes, contrôles automatiques), formations (attestations, échéances), entretiens (échéances légales, compte rendu PDF), compétences (grille, postes fragiles)
+- [x] Flux entre sociétés liées (repérage factures et banque, éliminations indicatives, encours)
+- [x] Centre de commande par fonction et personnalisable, tuile Équipe
+- [ ] Éventuel : notifications d'échéance (formation expirée, entretien en retard) dans le centre de notifications
+- [ ] Éventuel : dépôt du CV en fichier, entretien au retour d'absence longue
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil

@@ -3095,6 +3095,44 @@ await step("pièces de l'établissement : liste prête, dépôt d'un PDF, éché
   await g.ctx.close();
 });
 
+await step("équipe : recrutement jusqu'à l'embauche, intégration, formations, entretiens, compétences ; flux entre sociétés ; accueil par fonction", async () => {
+  const { ctx, page: p } = await loginAs("demo.direction@altair.local");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/equipe/recrutement");
+  await p.getByRole("heading", { name: "Recrutement" }).waitFor();
+  await p.getByLabel("Prénom").fill("Candide");
+  await p.getByLabel("Nom", { exact: true }).fill("Essai");
+  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const row = p.locator("tr[data-candidate]", { hasText: "Candide Essai" });
+  await row.waitFor();
+  await row.getByText("Suivre").click();
+  await row.getByLabel("Équipe").fill("Salle");
+  await row.getByRole("button", { name: "Embaucher" }).click();
+  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?embauche=\d+/);
+  await p.locator("[data-hired]").getByText(/Fiche salarié créée et parcours d'intégration démarré/).waitFor();
+  await shot(p, "90-embauche");
+  await p.goto(BASE + "/equipe/integration");
+  await p.locator("[data-onboarding]", { hasText: "Candide Essai" }).first().waitFor();
+  await shot(p, "91-integration");
+  for (const [url, title] of [["/equipe/formations", "Formations"], ["/equipe/entretiens", "Entretiens"], ["/equipe/competences", "Compétences"], ["/groupe/flux", "Flux entre sociétés"]]) {
+    await p.goto(BASE + url);
+    await p.getByRole("heading", { name: title, exact: true }).waitFor();
+    assert.ok(!(await p.content()).includes("Application error"), url);
+  }
+  await p.goto(BASE + "/tableau-de-bord");
+  await p.locator("[data-preset=finance]").getByRole("button", { name: "Utiliser" }).click();
+  await p.locator("[data-preset=finance]").getByRole("button", { name: "Appliqué" }).waitFor();
+  await p.goto(BASE + "/");
+  await p.locator("[data-dashboard-layout=finance]").waitFor();
+  assert.ok(!(await p.locator('[data-tile="reservations"]').count()), "la fonction Finance masque les réservations");
+  await shot(p, "92-accueil-finance");
+  await p.goto(BASE + "/tableau-de-bord");
+  await p.getByRole("button", { name: "Revenir à l'affichage par défaut" }).click();
+  await p.goto(BASE + "/");
+  await p.locator("[data-dashboard-layout=complet]").waitFor();
+  await ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

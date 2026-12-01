@@ -26,6 +26,7 @@ import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
 import { DPAE_API } from "@/lib/integrations/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
+import { DevelopmentCard } from "@/components/team/development-card";
 
 const ACCESS_KINDS = [{ code: "staff", label: "Espace salarié complet" }, { code: "cuisine", label: "HACCP seulement (cuisine)" }, { code: "rh", label: "RH et planning" }] as const;
 
@@ -113,6 +114,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
+      {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
       <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
@@ -171,6 +173,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{e.emergencyPhone}</a></>}</> : null}</Row>
             </dl>
           </Card>
+          <DevelopmentCard employeeId={e.id} />
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
           {access && (
             <Card className="xl:col-span-2">

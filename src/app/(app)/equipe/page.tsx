@@ -8,6 +8,7 @@ import { pendingRequestCount } from "@/lib/services/employee-space";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { Alert, Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { DevelopmentNav } from "@/components/team/development-nav";
 
 export const metadata: Metadata = { title: "Équipe" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -40,6 +41,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           {canManage && <Link href="/equipe/emails" className={buttonClass("secondary", "sm") + " h-9"}>E-mails et signature</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau salarié</Link>}
         </div>} />
+      <DevelopmentNav canManage={canManage} />
       {p("supprime") === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié supprimée." /></div>}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer l'équipe">

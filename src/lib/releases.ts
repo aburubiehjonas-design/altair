@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.161.0",
+    date: "2026-12-01",
+    title: "Recrutement, intégration, formations, entretiens, compétences ; flux entre sociétés ; accueil par fonction",
+    highlights: [
+      { text: "Recrutement : ouvrez un poste, ajoutez chaque CV reçu et suivez-le par étape (présélection, entretien, essai, proposition). « Embaucher » crée la fiche salarié et démarre son intégration en un clic. Les candidatures non retenues de plus de 2 ans sont signalées pour être effacées (règle CNIL).", href: "/equipe/recrutement" },
+      { text: "Intégration des nouveaux : un parcours daté pour chaque arrivée (DPAE, contrat, tenue, consignes, visite médicale…). Les étapes se cochent toutes seules dès que la donnée existe dans ALTAIR : DPAE enregistrée, contrat signé, code de pointage, espace salarié, formation hygiène.", href: "/equipe/integration" },
+      { text: "Formations : qui a suivi quoi, avec l'attestation rangée dans le dossier du salarié, et la date de renouvellement proposée (SST tous les 2 ans, permis d'exploitation tous les 10 ans). Les formations expirées ou à renouveler sont signalées.", href: "/equipe/formations" },
+      { text: "Entretiens : la date de l'entretien de parcours professionnel est calculée pour chaque salarié (le premier dans l'année de l'embauche, puis tous les 4 ans, selon la loi du 24 octobre 2025). Planifiez, écrivez le compte rendu, remettez-le au salarié en PDF dans son espace.", href: "/equipe/entretiens" },
+      { text: "Compétences : une grille salariés × postes (accueil, service, bar, chaud, pâtisserie…). Un poste tenu par moins de deux personnes autonomes est signalé.", href: "/equipe/competences" },
+      { text: "Groupe : les flux entre vos sociétés (loyers, prestations de la holding, comptes courants, prêts, dividendes) sont repérés tout seuls dans les factures et les relevés bancaires ; vous les acceptez d'un clic. ALTAIR montre ce qui s'annule entre sociétés et les encours, à valider par l'expert-comptable.", href: "/groupe/flux" },
+      { text: "Centre de commande par fonction : Direction, Finance, Exploitation, Cuisine, RH ou Marketing, puis affichez, masquez et ordonnez les blocs comme vous voulez. Nouvelle tuile Équipe.", href: "/tableau-de-bord" },
+    ],
+  },
+  {
     version: "0.160.0",
     date: "2026-12-01",
     title: "Boîte mail : vos e-mails et factures reçues dans ALTAIR",
