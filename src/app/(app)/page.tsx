@@ -226,7 +226,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <header className="ink relative mb-8 overflow-hidden rounded-[24px] bg-side px-6 py-7 shadow-float sm:px-9 sm:py-9" data-hero>
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_90%_at_88%_0%,rgb(74_99_245/0.55),transparent_70%),radial-gradient(40%_70%_at_0%_100%,rgb(242_179_76/0.16),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_90%_at_88%_0%,var(--ink-glow),transparent_70%),radial-gradient(40%_70%_at_0%_100%,rgb(242_179_76/0.16),transparent_70%)]" />
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-40" />
         <div className="relative flex flex-col gap-7 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div className="min-w-0">

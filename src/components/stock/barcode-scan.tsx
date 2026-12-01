@@ -68,7 +68,7 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
         <p className="text-[15px] font-semibold text-fg">{label}</p>
         <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-[10px] text-muted hover:bg-surface-3 hover:text-fg"><X className="h-4 w-4" /></button>
       </div>
-      <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-xl bg-[#070a18] object-cover" : "hidden"} />
+      <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-xl bg-[#1d1a1b] object-cover" : "hidden"} />
       {camera === "on" && <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>}
       {camera === "unsupported" && <p className="text-xs text-muted">Ce navigateur ne lit pas les codes avec la caméra : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
       {camera === "denied" && <p className="text-xs text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>}

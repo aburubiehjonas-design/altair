@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.177.0",
+    date: "2026-12-01",
+    title: "Nouvelles couleurs : ivoire et bordeaux",
+    highlights: [
+      { text: "ALTAIR change de couleurs : un fond ivoire doux, des touches bordeaux, un menu de gauche clair et un nouvel emblème, y compris sur l'icône de l'application installée. Rien ne change dans vos données ni dans le fonctionnement.", href: "/" },
+    ],
+  },
+  {
     version: "0.176.0",
     date: "2026-12-01",
     title: "Pointeuse sur tablette et émargement",
