@@ -2422,11 +2422,15 @@ export const businessDocuments = pgTable("business_documents", {
   duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
   /** Version suivante (renouvellement) : ce document est alors archivé. */
   replacedById: uuid("replaced_by_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
+  /** Ligne de la liste « Pièces de l'établissement » (src/lib/business-docs/checklist.ts) ; null pour un document libre. */
+  checklistCode: text("checklist_code"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
+  /** Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées). */
+  uniqueIndex("business_documents_checklist_uq").on(t.organizationId, t.establishmentId, t.checklistCode).where(sql`${t.checklistCode} IS NOT NULL AND ${t.archivedAt} IS NULL`),
   index("business_documents_sha_idx").on(t.organizationId, t.sha256),
   check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
   check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),

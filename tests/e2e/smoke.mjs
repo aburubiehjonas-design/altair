@@ -2991,6 +2991,33 @@ await step("centre de notifications : préférence, essai, historique, modèles"
   await g.ctx.close();
 });
 
+await step("pièces de l'établissement : liste prête, dépôt d'un PDF, échéance lue, visible dans Conformité", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/documents");
+  await g.page.waitForLoadState("networkidle");
+  if (await g.page.locator("[data-testid=pieces-choose]").isVisible()) {
+    await g.page.locator("[data-testid=pieces-choose] button", { hasText: "Afficher" }).click();
+    await g.page.waitForLoadState("networkidle");
+  }
+  const slot = g.page.locator("[data-testid=pieces] li[data-slot=extincteurs]");
+  await slot.waitFor();
+  const { StandardFonts } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage().drawText("Prochaine vérification avant le 15/06/2031", { x: 40, y: 700, font, size: 12 });
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-pieces-")), "extincteurs.pdf");
+  writeFileSync(file, await doc.save());
+  await slot.locator("input[type=file]").setInputFiles(file);
+  await slot.getByText(/échéance le 15\/06\/2031 \(lue dans le document, à vérifier\)/).waitFor();
+  await shot(g.page, "73-pieces-etablissement");
+  await g.page.reload();
+  await g.page.locator("[data-testid=pieces] li[data-slot=extincteurs][data-state=fourni]").getByText("Échéance le 15/06/2031").waitFor();
+  await g.page.goto(BASE + "/conformite");
+  await g.page.locator("[data-testid=pieces-summary]").first().getByText(/Pièces de l'établissement : [1-9]\d* \/ \d+ fournies/).waitFor();
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
