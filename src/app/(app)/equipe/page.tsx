@@ -8,6 +8,7 @@ import { pendingRequestCount } from "@/lib/services/employee-space";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { Alert, Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { BulkAccessForm } from "./bulk-access";
 
 export const metadata: Metadata = { title: "Équipe" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -25,6 +26,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     pendingRequestCount(s.ctx),
   ]);
   const canManage = hasPermission(s.ctx, "team.manage");
+  // Accès en groupe : salariés présents, avec un e-mail et sans accès.
+  const canGrant = (e: (typeof rows)[number]["employee"]) => canManage && !e.archivedAt && !!e.email && !e.userId;
+  const eligible = rows.filter((r) => canGrant(r.employee)).length;
   const byTeam = new Map<string, typeof rows>();
   for (const r of rows) byTeam.set(r.employee.team, [...(byTeam.get(r.employee.team) ?? []), r]);
   const registerHref = `/equipe/registre${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
@@ -50,6 +54,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           <div><label htmlFor="t-s" className="mb-1 block text-[11px] text-muted">Statut</label><Select id="t-s" name="statut" defaultValue={status} className="h-9 text-[13px]"><option value="actifs">Dans les effectifs</option><option value="sortis">Sortis</option><option value="tous">Tous</option></Select></div>
           <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
         </form>
+        {eligible > 0 && <BulkAccessForm eligible={eligible} />}
         {!rows.length ? (
           <EmptyState title={status === "actifs" && !p("q") ? "Aucun salarié" : "Aucun résultat"} action={canManage ? <Link href="/equipe/nouveau" className={buttonClass("secondary", "sm")}>Créer une fiche salarié</Link> : undefined}>
             {status === "actifs" && !p("q") ? "Créez la fiche de chaque salarié : elle alimentera le planning, les contrats et le registre du personnel." : undefined}
@@ -61,10 +66,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <h2 className="mb-2 text-sm font-semibold">{team} <span className="font-normal text-muted">· {list.length}</span></h2>
                 <div className="overflow-x-auto">
                   <table className={tableClass}>
-                    <thead><tr><th>Salarié</th><th>Poste</th><th>Contrat</th><th className="text-right">Heures / sem.</th><th>Contact</th></tr></thead>
+                    <thead><tr>{eligible > 0 && <th className="w-8"><span className="sr-only">Choisir</span></th>}<th>Salarié</th><th>Poste</th><th>Contrat</th><th className="text-right">Heures / sem.</th><th>Contact</th><th>Accès</th></tr></thead>
                     <tbody>
                       {list.map(({ employee: e, contract: c, hiredOn, establishmentName }) => (
                         <tr key={e.id}>
+                          {eligible > 0 && <td>{canGrant(e) && <input type="checkbox" name="employeeIds" value={e.id} form="acces-groupe" aria-label={`Choisir ${e.firstName} ${e.lastName}`} className="h-4 w-4" />}</td>}
                           <td>
                             <Link href={`/equipe/${e.id}`} className="font-medium hover:text-accent">{e.firstName} {e.lastName}</Link>
                             {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
@@ -75,6 +81,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           <td>{c ? <>{contractKindLabel(c.kind)}<p className="text-[11px] text-muted">depuis le {day(hiredOn)}{c.endDate ? ` · fin ${day(c.endDate)}` : ""}</p></> : <span className="text-muted">Aucun contrat</span>}</td>
                           <td className="num text-right">{hours(c?.weeklyHours ?? null)}</td>
                           <td className="text-xs">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-fg">{e.phone}</a>}{e.email && <p className="text-muted"><a href={`mailto:${e.email}`} className="hover:text-fg">{e.email}</a></p>}</td>
+                          <td className="text-xs">{e.userId ? <Badge tone="success">Ouvert</Badge> : <span className="text-muted">{e.email ? "Aucun" : "Sans e-mail"}</span>}</td>
                         </tr>
                       ))}
                     </tbody>

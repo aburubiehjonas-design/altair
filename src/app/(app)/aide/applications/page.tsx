@@ -31,7 +31,7 @@ export default async function InstallGuidePage() {
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Smartphone className="h-5 w-5 text-accent" aria-hidden />1. L&apos;application salarié sur le téléphone de chacun</h2>
           <p className="mb-4 text-sm text-muted">Chaque salarié voit son planning, ses documents (bulletins, contrats à signer), pointe, reçoit les messages de l&apos;équipe et du staff.</p>
           <ol className="space-y-3">
-            <Step n={1}>{team ? <>Le responsable ouvre l&apos;accès : <Link href="/equipe" className="text-accent hover:underline">Équipe</Link>, fiche du salarié, « Accès salarié » (choisir « Espace salarié complet »). </> : <>Votre responsable ouvre votre accès depuis votre fiche salarié. </>}Le salarié reçoit un e-mail pour choisir son mot de passe.</Step>
+            <Step n={1}>{team ? <>Le responsable ouvre l&apos;accès : <Link href="/equipe" className="text-accent hover:underline">Équipe</Link>, fiche du salarié, « Accès salarié » (cocher « Espace salarié », et « HACCP » ou « RH et planning » si besoin). Pour plusieurs salariés d&apos;un coup : cochez-les dans la liste de l&apos;équipe. </> : <>Votre responsable ouvre votre accès depuis votre fiche salarié. </>}Le salarié reçoit un e-mail pour choisir son mot de passe.</Step>
             <Step n={2}>Sur son téléphone, il ouvre le lien de l&apos;e-mail puis se connecte.</Step>
             <Step n={3}><span className="font-medium">Ajouter l&apos;icône sur l&apos;écran d&apos;accueil :</span><div className="mt-2"><InstallSteps /></div><div className="mt-3"><InstallButton /></div></Step>
             <Step n={4}>Dans <Link href="/notifications" className="text-accent hover:underline">Notifications</Link>, activer les notifications sur ce téléphone (planning publié, message reçu, document à signer). Sur iPhone, il faut d&apos;abord ajouter l&apos;icône (étape 3).</Step>
@@ -55,7 +55,7 @@ export default async function InstallGuidePage() {
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><ClipboardCheck className="h-5 w-5 text-accent" aria-hidden />3. La tablette HACCP (en cuisine)</h2>
           <p className="mb-4 text-sm text-muted">La tablette n&apos;ouvre que l&apos;HACCP : relevés de température, réceptions, nettoyage, check-lists, huiles, traçabilité. Chaque relevé porte le nom du salarié qui l&apos;a fait.</p>
           <ol className="space-y-3">
-            <Step n={1}>Chaque salarié qui fait des relevés a un accès ALTAIR (étape 1, « Espace salarié complet » ou « HACCP seulement (cuisine) ») et un code PIN.</Step>
+            <Step n={1}>Chaque salarié qui fait des relevés a un accès ALTAIR (étape 1, case « HACCP » cochée) et un code à 4 chiffres : fixé par le responsable dans Pointeuse › Codes PIN, ou choisi par le salarié dans Mon profil si vous l&apos;avez permis.</Step>
             <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Tablette HACCP ». </> : <>Le responsable ajoute la tablette HACCP dans le menu Tablettes. </>}Puis, sur la tablette, comme la borne : <span className="font-mono">altair.klencio.fr/tablette</span>, le code, l&apos;icône, l&apos;accès guidé.</Step>
             <Step n={3}>Pour un relevé : toucher son nom, taper son code PIN, faire le relevé, puis « Terminer ». Sans toucher l&apos;écran pendant 3 minutes, la tablette se referme seule.</Step>
           </ol>

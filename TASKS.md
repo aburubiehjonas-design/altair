@@ -1,5 +1,12 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.162 « Tablettes verrouillées, accès multiples »)
+- [x] Tablette appairée verrouillée sur son usage (connexion refusée, priorité sur un compte ouvert)
+- [x] Tablette HACCP : accueil en tuiles, compteurs Aujourd'hui / Semaine / Mois, onglets Accueil / Historique / Tâches / Paramètres
+- [x] Code à 4 chiffres fixé par le responsable ou choisi par le salarié (option par établissement)
+- [x] Accès salarié cumulables (Espace salarié, HACCP, RH et planning) et ouverture d'accès en groupe depuis Équipe
+- [ ] Relevés HACCP hors ligne sur la tablette (K-243)
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil

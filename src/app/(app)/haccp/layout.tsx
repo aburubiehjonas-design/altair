@@ -7,6 +7,8 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
   const s = await currentSession();
   // Lien vers la gestion des tablettes : responsables HACCP connectés avec leur compte (jamais sur la tablette).
   const tablets = !!s?.ctx && !s.tablet && hasPermission(s.ctx, "haccp.manage");
+  // Sur la tablette HACCP, la navigation passe par les onglets du bas (Accueil, Historique, Tâches, Paramètres).
+  if (s?.tablet) return <>{children}</>;
   return (
     <>
       <SubNav label="Sections HACCP" items={[

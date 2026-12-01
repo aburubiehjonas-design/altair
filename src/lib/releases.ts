@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.162.0",
+    date: "2026-12-01",
+    title: "Tablettes verrouillées, accueil HACCP en tuiles, accès multiples",
+    highlights: [
+      { text: "Une tablette appairée reste verrouillée sur son usage : la borne ne fait que le pointage, la tablette HACCP que l'HACCP. Aucun compte ne peut plus s'y ouvrir ; pour la libérer, retirez-la depuis le menu Tablettes.", href: "/tablettes" },
+      { text: "Tablette HACCP : nouvel accueil en grandes tuiles (Traçabilité, Températures, Plan de nettoyage, Checklist, Huiles), compteurs de tâches Aujourd'hui / Semaine / Mois et onglets en bas : Accueil, Historique, Tâches, Paramètres." },
+      { text: "Code à 4 chiffres : vous le fixez vous-même, ou vous laissez chaque salarié le choisir depuis son profil. Le même code sert à pointer et à ouvrir la tablette HACCP.", href: "/pointeuse/codes" },
+      { text: "Accès salarié : cochez un, deux ou les trois accès à la fois (Espace salarié, HACCP, RH et planning), sur la fiche du salarié.", href: "/equipe" },
+      { text: "Équipe : ouvrez l'accès de plusieurs salariés d'un coup en les cochant dans la liste.", href: "/equipe" },
+    ],
+  },
+  {
     version: "0.159.0",
     date: "2026-12-01",
     title: "HACCP : suivi par jour, étiquettes en rafale, historique",

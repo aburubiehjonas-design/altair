@@ -13,11 +13,14 @@ import { openedProductsWatch } from "@/lib/services/haccp-opened";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { BigLink, EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
+import { TabletHome } from "./tablet-home";
 
 export const metadata: Metadata = { title: "HACCP" };
 
 export default async function HaccpPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
+  // Tablette HACCP de l'établissement : accueil en grandes tuiles, rien d'autre.
+  if (s.tablet) return <TabletHome ctx={s.ctx} establishmentId={s.tablet.device.establishmentId} establishmentName={s.tablet.device.establishmentName} />;
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const canRecord = hasPermission(s.ctx, "haccp.record");
   const canManage = hasPermission(s.ctx, "haccp.manage");
