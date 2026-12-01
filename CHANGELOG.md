@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.170.0] — 01/12/2026 — Étiquettes cuisine et repas du personnel
+### Ajouté
+- **Étiquettes cuisine** (`/haccp/etiquettes`, HACCP-LABEL-001 à 004, `src/lib/haccp/kitchen-labels.ts`, `src/lib/haccp/label-pdf.ts`, `src/lib/services/kitchen-labels.ts`) : préparation maison (DLC = fabrication + J+n de la fiche, composition INCO dans l'ordre décroissant des quantités, sous-recettes détaillées, allergènes en gras, consigne de conservation), produit entamé (DLC secondaire plafonnée à la DLC d'origine, lot fournisseur), plat témoin (5 jours, service midi / soir). N° de lot interne automatique `L-AAMMJJ-NN` par établissement et par jour (verrou transactionnel). PDF au format exact du rouleau (62 × 29, 62 × 100, 102 × 152 mm), une page par exemplaire, QR code vers la recherche du lot, ouvert dans le navigateur pour AirPrint. Réimpression, réimpression des étiquettes du jour, annulation avec motif (`haccp.manage`). Production et entame créent l'étiquette de traçabilité (`trace_labels`) : rappel des DLC des entamés et recherche de lot sans ressaisie. Tuile « Étiquettes » sur la tablette HACCP, bouton « Étiquette » sur la fiche technique.
+- **Durées de conservation** (`/haccp/etiquettes/conservation`) : J+n et consigne par fiche, J+n après ouverture par produit, ou mémorisées depuis l'impression (`haccp.manage`). Rien n'est inventé : sans durée, elle est demandée à l'impression.
+- **Repas du personnel** (`/menus/repas-personnel`, TEAM-MEAL-001 à 003, `src/lib/services/staff-meals.ts`) : saisie depuis la fiche du plat pour un ou plusieurs salariés (ceux au planning en un clic) ou un bénéficiaire hors équipe ; offert, au coût de revient (coût matière par portion au dernier prix d'achat) ou à prix libre ; valeur du repas des paramètres de masse salariale figée à la saisie. Récapitulatif mensuel par bénéficiaire : repas, coût matière, payé, avantage en nature estimé (valeur du repas − participation, jamais négatif), comparaison avec les repas cochés sur les shifts validés (base de l'export de paie, inchangée), plats les plus servis. Droits `stock.manage` (saisie, annulation) et `team.view` (récapitulatif) ; audité.
+### Technique
+- Migration 0124 (`etiquettes_repas_personnel`) : `recipes.shelf_life_days / storage_note`, `purchase_items.opened_shelf_life_days`, tables `kitchen_labels` et `staff_meals` (annulation seule, suppression interdite, RLS). Suppression d'établissement : tables ajoutées au résumé. ADR-197.
+### Tests
+- Intégration `etiquettes-repas` (DLC, INCO, lot, plafonnement, traçabilité, PDF au format, annulation, isolation ; repas offert / au coût / prix libre, avantage en nature, annulation, isolation).
+
 ## [0.168.0] — 01/12/2026 — Menu de gauche plus étroit
 ### Modifié
 - Menu latéral sur ordinateur : 208 px au lieu de 248 px (`src/app/(app)/layout.tsx`, grille `208px / minmax(0,1fr)`), pour laisser plus de place au contenu sur un portable.

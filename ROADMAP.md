@@ -15,6 +15,8 @@
 | 10 | Consolidation groupe, investissements, commercialisation | **Commencée** — flux entre sociétés liées et éliminations indicatives (v0.161) ; simulations d'investissement (v0.37.0), tableau de bord groupe avec résumé hebdomadaire en aperçu (v0.119.0), bouton « Démonstration » tout relié pour présenter ALTAIR (v0.157) |
 | 11 | Applications mobiles, partenaires, international | À faire |
 
+> 01/12/2026, v0.170 : étiquettes cuisine (préparation INCO, DLC secondaire, plat témoin, lot automatique, PDF Brother 62 / 102 mm) et repas du personnel depuis la fiche avec avantage en nature estimé.
+
 > 01/12/2026, v0.164 : P1 rentabilité (pertes de préparation, note des fournisseurs, demandes de prix multi-fournisseurs, commandes groupées, commissions et redevances) et P4 marketing (médiathèque, photo du plat, meilleurs horaires, idées de contenu, anti-répétition) livrés.
 
 ## Vue par priorités P0 à P5 (29/11/2026)
