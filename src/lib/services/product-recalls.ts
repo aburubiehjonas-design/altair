@@ -1,0 +1,184 @@
+/**
+ * Veille RappelConso (v0.170) : copie quotidienne des rappels « alimentation » publiés par l'État, puis croisement avec les
+ * produits de chaque établissement (codes-barres du catalogue, lots en stock, étiquettes photographiées à la réception).
+ * Un produit concerné ouvre une action corrective HACCP (source « rappel_produit », une seule par rappel et par établissement)
+ * et prévient les responsables HACCP. Rien n'est jamais retiré du stock automatiquement : la décision reste à l'équipe.
+ *
+ * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
+ */
+import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { RAPPELCONSO_API, STRENGTH_LABEL, keywords, matchRecall, parseRecall, type ParsedRecall, type RawRecall, type RecallMatch, type RecallProduct } from "@/lib/haccp/recalls";
+import { HaccpError } from "@/lib/haccp/errors";
+import { openCorrectiveActionTx } from "./haccp-corrective";
+import { dispatchNotification, membersWith } from "./notification-center";
+import { requireEstablishment } from "./scope";
+
+type Fetch = typeof fetch;
+const RC = schema.productRecalls, CA = schema.haccpCorrectiveActions;
+const SOURCE = "rappelconso";
+const UA = { "User-Agent": "ALTAIR-restaurant-os (veille RappelConso)", Accept: "application/json" };
+/** Fenêtre de croisement : rappels publiés depuis 90 jours (un produit reçu il y a plus longtemps a été consommé). */
+export const MATCH_WINDOW_DAYS = 90;
+/** Produits pris en compte : reçus, photographiés ou en stock depuis 120 jours. */
+const PRODUCT_WINDOW_DAYS = 120;
+const MIN_INTERVAL_MS = 20 * 3600_000;
+
+async function markSource(dbx: DB, ok: boolean, rows: number | null, error: string | null, now: Date) {
+  const t = schema.contextSources;
+  await dbx.insert(t).values({ source: SOURCE, lastAttemptAt: now, lastSuccessAt: ok ? now : null, lastError: error, rows })
+    .onConflictDoUpdate({ target: t.source, set: { lastAttemptAt: now, lastError: error, ...(ok ? { lastSuccessAt: now, rows } : {}) } });
+}
+
+/** Lit les fiches publiées depuis `since` (AAAA-MM-JJ) et les enregistre (une fiche mise à jour remplace l'ancienne version). */
+export async function syncRecalls(fetchImpl: Fetch, dbx: DB, now: Date, since: string): Promise<number> {
+  let saved = 0;
+  for (let offset = 0; offset < 5000; offset += 100) {
+    const q = new URLSearchParams({
+      where: `categorie_produit="alimentation" and date_publication>=date'${since}'`,
+      order_by: "date_publication desc", limit: "100", offset: String(offset),
+    });
+    const res = await fetchImpl(`${RAPPELCONSO_API}?${q}`, { headers: UA, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`RappelConso : HTTP ${res.status}`);
+    const body = (await res.json()) as { total_count?: number; results?: RawRecall[] };
+    const rows = (body.results ?? []).map(parseRecall).filter((r): r is ParsedRecall => !!r);
+    for (const r of rows) {
+      await dbx.insert(RC).values({ ...r, fetchedAt: now }).onConflictDoUpdate({ target: RC.sourceId, set: { ...r, fetchedAt: now } });
+      saved++;
+    }
+    if (!body.results?.length || offset + 100 >= (body.total_count ?? 0)) break;
+  }
+  return saved;
+}
+
+/** Produits d'un établissement à croiser : étiquettes photographiées, lots en stock, catalogue avec code-barres. */
+export async function establishmentProducts(dbx: DB, organizationId: string, establishmentId: string, now: Date): Promise<RecallProduct[]> {
+  const since = new Date(now.getTime() - PRODUCT_WINDOW_DAYS * 86_400_000);
+  const sinceDay = since.toISOString().slice(0, 10);
+  const I = schema.purchaseItems, T = schema.traceLabels, L = schema.stockExpiryLots;
+  const labels = await dbx.select({ id: T.id, name: T.productLabel, brand: T.brand, lot: T.lotNumber, when: T.takenAt, barcode: I.barcode })
+    .from(T).leftJoin(I, eq(I.id, T.itemId))
+    .where(and(eq(T.organizationId, organizationId), eq(T.establishmentId, establishmentId), isNull(T.cancelledAt), gte(T.takenAt, since)));
+  const lots = await dbx.select({ id: L.id, name: I.name, lot: L.lotNumber, when: L.receivedOn, barcode: I.barcode })
+    .from(L).innerJoin(I, eq(I.id, L.itemId))
+    .where(and(eq(L.organizationId, organizationId), eq(L.establishmentId, establishmentId), or(isNull(L.closedAt), gte(L.receivedOn, sinceDay))));
+  const items = await dbx.select({ id: I.id, name: I.name, barcode: I.barcode }).from(I)
+    .where(and(eq(I.organizationId, organizationId), isNull(I.archivedAt), sql`${I.barcode} IS NOT NULL`));
+  return [
+    ...labels.map((l) => ({ kind: "etiquette" as const, id: l.id, name: l.name, brand: l.brand, lot: l.lot, barcode: l.barcode, when: new Date(l.when).toISOString().slice(0, 10) })),
+    ...lots.map((l) => ({ kind: "lot_stock" as const, id: l.id, name: l.name, lot: l.lot, barcode: l.barcode, when: l.when })),
+    ...items.map((i) => ({ kind: "produit" as const, id: i.id, name: i.name, barcode: i.barcode })),
+  ];
+}
+
+const fmtDay = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+
+function detailOf(r: typeof RC.$inferSelect, m: RecallMatch) {
+  return [
+    `${STRENGTH_LABEL[m.strength]} : ${m.reasons.join(" ; ")}.`,
+    r.reason ? `Motif : ${r.reason}.` : null,
+    r.risks ? `Risque : ${r.risks}.` : null,
+    "À faire : vérifier le stock (réserve, chambre froide, préparations), isoler et ne pas servir le produit concerné, noter le lot, contacter le fournisseur.",
+    r.ficheUrl ? `Fiche officielle : ${r.ficheUrl}` : null,
+  ].filter(Boolean).join(" ");
+}
+
+/**
+ * Croise les rappels récents avec chaque établissement (toutes organisations, planificateur) : ouvre une action corrective
+ * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication).
+ */
+export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, only?: { organizationId: string }) {
+  const recent = await dbx.select().from(RC).where(gte(RC.publishedAt, new Date(now.getTime() - MATCH_WINDOW_DAYS * 86_400_000)));
+  const ests = await dbx.select({ id: schema.establishments.id, org: schema.establishments.organizationId, name: schema.establishments.name })
+    .from(schema.establishments).innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+    .where(only ? eq(schema.establishments.organizationId, only.organizationId) : sql`true`);
+  let opened = 0;
+  if (!recent.length) return { opened, checked: 0 };
+  for (const e of ests) {
+    const products = await establishmentProducts(dbx, e.org, e.id, now);
+    if (!products.length) continue;
+    for (const r of recent) {
+      const m = matchRecall(r, products);
+      if (!m) continue;
+      const dedupKey = `rappel:${r.id}:${e.id}`;
+      const [already] = await dbx.select({ id: CA.id }).from(CA).where(and(eq(CA.organizationId, e.org), eq(CA.dedupKey, dedupKey)));
+      if (already) continue;
+      await dbx.transaction(async (tx) => {
+        await openCorrectiveActionTx(tx, { organizationId: e.org, establishmentId: e.id, source: "rappel_produit", sourceId: r.id, dedupKey,
+          title: `Rappel produit (${STRENGTH_LABEL[m.strength].toLowerCase()}) : ${r.label}${r.brand ? ` · ${r.brand}` : ""}`, detail: detailOf(r, m), detectedAt: now });
+        const who = await membersWith(tx, e.org, "haccp.manage", e.id);
+        await dispatchNotification(tx, e.org, who, { category: "hygiene", kind: "rappel_produit",
+          title: `${e.name} : produit rappelé ${m.strength === "a_verifier" ? "à vérifier" : "dans vos achats"}`, body: `${r.label}${r.brand ? ` (${r.brand})` : ""} · publié le ${fmtDay(r.publishedAt)}`,
+          href: `/haccp/rappels?e=${e.id}` });
+      });
+      opened++;
+    }
+  }
+  return { opened, checked: recent.length };
+}
+
+/** Passe du planificateur : lecture au plus une fois toutes les 20 h (après 6 h), puis croisement. Ne lève jamais. */
+export async function runRecallWatch(now = new Date(), opts: { fetchImpl?: Fetch; hour?: number; force?: boolean } = {}, dbx: DB = defaultDb) {
+  if (process.env.ALTAIR_RAPPELCONSO === "off" || (process.env.NODE_ENV === "test" && !opts.fetchImpl)) return { fetched: null, opened: 0 };
+  if (!opts.force && (opts.hour ?? 12) < 6) return { fetched: null, opened: 0 };
+  const [state] = await dbx.select().from(schema.contextSources).where(eq(schema.contextSources.source, SOURCE));
+  let fetched: number | null = null;
+  const due = opts.force || !state || (!(state.lastError && state.lastAttemptAt && now.getTime() - state.lastAttemptAt.getTime() < 3 * 3600_000)
+    && (!state.lastSuccessAt || now.getTime() - state.lastSuccessAt.getTime() >= MIN_INTERVAL_MS));
+  if (due) {
+    // Première lecture : 90 jours ; ensuite depuis la dernière réussite moins 3 jours (fiches mises à jour).
+    const from = state?.lastSuccessAt ? new Date(state.lastSuccessAt.getTime() - 3 * 86_400_000) : new Date(now.getTime() - MATCH_WINDOW_DAYS * 86_400_000);
+    try {
+      fetched = await syncRecalls(opts.fetchImpl ?? fetch, dbx, now, from.toISOString().slice(0, 10));
+      await markSource(dbx, true, fetched, null, now);
+    } catch (e) {
+      await markSource(dbx, false, null, String((e as Error).message ?? e).slice(0, 300), now);
+      console.error("[rappelconso]", e);
+    }
+  }
+  // Le croisement tourne à chaque passe : une étiquette photographiée aujourd'hui est comparée aux rappels déjà connus.
+  let opened = 0;
+  try { opened = (await matchRecallsForAll(now, dbx)).opened; } catch (e) { console.error("[rappelconso] croisement", e); }
+  return { fetched, opened };
+}
+
+export type RecallRow = typeof RC.$inferSelect & { action: { id: string; closedAt: Date | null; actionTaken: string | null; title: string; detail: string | null } | null };
+
+/** Page « Rappels produits » : rappels qui concernent l'établissement, rappels récents, état de la veille. */
+export async function recallOverview(ctx: AccessContext, establishmentId: string, opts: { search?: string | null; days?: number } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const actions = await dbx.select().from(CA).where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId), eq(CA.source, "rappel_produit")))
+    .orderBy(desc(CA.detectedAt)).limit(200);
+  const ids = [...new Set(actions.map((a) => a.sourceId).filter((x): x is string => !!x))];
+  const concerned = ids.length ? await dbx.select().from(RC).where(inArray(RC.id, ids)) : [];
+  const byId = new Map(concerned.map((r) => [r.id, r]));
+  const mine = actions.filter((a) => a.sourceId && byId.has(a.sourceId)).map((a) => ({ ...byId.get(a.sourceId!)!, action: { id: a.id, closedAt: a.closedAt, actionTaken: a.actionTaken, title: a.title, detail: a.detail } }));
+  const days = Math.min(Math.max(opts.days ?? 30, 1), 365);
+  const s = (opts.search ?? "").trim().slice(0, 80);
+  const where = [gte(RC.publishedAt, new Date(Date.now() - days * 86_400_000))];
+  if (s) {
+    const like = `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    const digits = s.replace(/\D/g, "");
+    where.push(or(ilike(RC.label, like), ilike(RC.brand, like), ilike(RC.references, like), ilike(RC.subcategory, like),
+      ...(digits.length >= 8 ? [sql`${digits.padStart(14, "0")} = ANY(${RC.gtins})`] : []))!);
+  }
+  const recent = await dbx.select().from(RC).where(and(...where)).orderBy(desc(RC.publishedAt)).limit(s ? 100 : 60);
+  const [state] = await dbx.select().from(schema.contextSources).where(eq(schema.contextSources.source, SOURCE));
+  const [cnt] = await dbx.select({ n: sql<number>`count(*)::int` }).from(RC).where(gte(RC.publishedAt, new Date(Date.now() - 30 * 86_400_000)));
+  const n = cnt?.n ?? 0;
+  return { mine, recent: recent.map((r) => ({ ...r, action: null })) as RecallRow[], state: state ?? null, last30: n, search: s };
+}
+
+/** Vérification à la demande (bouton « Vérifier maintenant ») : croise les rappels connus avec cet établissement. */
+export async function checkRecallsNow(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const known = await dbx.select({ n: sql<number>`count(*)::int` }).from(RC);
+  if (!known[0]?.n) throw new HaccpError("Aucun rappel lu pour l'instant : la veille RappelConso lit les fiches chaque matin (Donnée manquante).");
+  return matchRecallsForAll(now, dbx, { organizationId: ctx.organizationId });
+}
+
+/** Mots d'un produit, exposés pour l'aide à la recherche (tests). */
+export const productKeywords = (name: string) => [...keywords(name)];

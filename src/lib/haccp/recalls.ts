@@ -1,0 +1,135 @@
+/**
+ * RappelConso (v0.170) : lecture des fiches publiques et croisement avec les produits d'un restaurant.
+ * Fonctions pures (aucun accès base ni réseau) : testées dans tests/unit/recalls.test.ts.
+ *
+ * Source : API Explore v2.1 de data.economie.gouv.fr, jeu « rappelconso-v2-gtin-espaces » (vérifiée le 01/12/2026,
+ * INTEGRATION_REGISTRY.md). Champ identification_produits : « GTIN$lot$type de date$date$ » par produit.
+ */
+
+export const RAPPELCONSO_DATASET = "rappelconso-v2-gtin-espaces";
+export const RAPPELCONSO_API = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/${RAPPELCONSO_DATASET}/records`;
+
+/** Fiche telle que renvoyée par l'API (champs utilisés seulement ; tout est facultatif côté source). */
+export type RawRecall = {
+  id?: number | null; numero_fiche?: string | null; numero_version?: number | null; date_publication?: string | null;
+  categorie_produit?: string | null; sous_categorie_produit?: string | null; marque_produit?: string | null;
+  modeles_ou_references?: string | null; identification_produits?: string[] | string | null; libelle?: string | null;
+  motif_rappel?: string | null; risques_encourus?: string | null; conduites_a_tenir_par_le_consommateur?: string | null;
+  zone_geographique_de_vente?: string | null; distributeurs?: string | null; lien_vers_la_fiche_rappel?: string | null;
+  liens_vers_les_images?: string | null; date_de_fin_de_la_procedure_de_rappel?: string | null;
+};
+
+export type ParsedRecall = {
+  sourceId: number; ficheNumber: string | null; version: number | null; publishedAt: Date; label: string; brand: string | null;
+  subcategory: string | null; references: string | null; gtins: string[]; lots: string[]; reason: string | null; risks: string | null;
+  consumerActions: string | null; saleArea: string | null; distributors: string | null; ficheUrl: string | null; imageUrl: string | null; endsOn: string | null;
+};
+
+const clean = (v: unknown, max = 2000): string | null => {
+  if (typeof v !== "string") return null;
+  const t = v.replace(/\s+/g, " ").trim();
+  return t ? t.slice(0, max) : null;
+};
+const httpsOnly = (v: string | null) => (v && /^https:\/\/[^\s]+$/i.test(v) ? v : null);
+
+/** Ne garde que les chiffres ; un GTIN valide a 8, 12, 13 ou 14 chiffres. */
+export function normalizeGtin(v: string | null | undefined): string | null {
+  const d = (v ?? "").replace(/\D/g, "");
+  if (![8, 12, 13, 14].includes(d.length)) return null;
+  // Forme commune sur 14 chiffres : un EAN-13 et le même GTIN-14 préfixé de 0 se comparent.
+  return d.padStart(14, "0");
+}
+
+/** Numéro de lot comparable : majuscules, sans espaces ni ponctuation. Trop court (moins de 3 caractères) : ignoré. */
+export function normalizeLot(v: string | null | undefined): string | null {
+  const t = (v ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  return t.length >= 3 ? t : null;
+}
+
+/** Transforme une fiche brute ; renvoie null si elle est inutilisable (sans identifiant, date ou libellé) ou hors alimentation. */
+export function parseRecall(r: RawRecall): ParsedRecall | null {
+  if (typeof r.id !== "number" || !Number.isInteger(r.id)) return null;
+  if ((r.categorie_produit ?? "").toLowerCase().trim() !== "alimentation") return null;
+  const publishedAt = r.date_publication ? new Date(r.date_publication) : null;
+  if (!publishedAt || Number.isNaN(publishedAt.getTime())) return null;
+  const label = clean(r.libelle, 300) ?? clean(r.modeles_ou_references, 300);
+  if (!label) return null;
+  const ids = Array.isArray(r.identification_produits) ? r.identification_produits : typeof r.identification_produits === "string" ? [r.identification_produits] : [];
+  const gtins = new Set<string>(), lots = new Set<string>();
+  for (const line of ids) {
+    if (typeof line !== "string") continue;
+    const [gtin, lot] = line.split("$");
+    const g = normalizeGtin(gtin);
+    if (g) gtins.add(g);
+    // Un même champ peut porter plusieurs lots séparés par des espaces, virgules ou points-virgules.
+    for (const part of (lot ?? "").split(/[;,]| et /i)) { const l = normalizeLot(part); if (l) lots.add(l); }
+  }
+  const endsOn = clean(r.date_de_fin_de_la_procedure_de_rappel, 30);
+  return {
+    sourceId: r.id, ficheNumber: clean(r.numero_fiche, 40), version: typeof r.numero_version === "number" ? r.numero_version : null, publishedAt, label,
+    brand: clean(r.marque_produit, 200), subcategory: clean(r.sous_categorie_produit, 200), references: clean(r.modeles_ou_references, 1000),
+    gtins: [...gtins].slice(0, 200), lots: [...lots].slice(0, 500), reason: clean(r.motif_rappel), risks: clean(r.risques_encourus),
+    consumerActions: clean(r.conduites_a_tenir_par_le_consommateur, 600)?.replace(/\|/g, " · ") ?? null,
+    saleArea: clean(r.zone_geographique_de_vente, 600), distributors: clean(r.distributeurs, 1000),
+    ficheUrl: httpsOnly(clean(r.lien_vers_la_fiche_rappel, 500)), imageUrl: httpsOnly(clean(r.liens_vers_les_images?.split("|")[0], 500)),
+    endsOn: endsOn && /^\d{4}-\d{2}-\d{2}/.test(endsOn) ? endsOn.slice(0, 10) : null,
+  };
+}
+
+const STOP = new Set(["avec", "sans", "pour", "dans", "aux", "des", "les", "une", "sur", "par", "the", "and", "produit", "produits", "lot", "lots",
+  "frais", "fraiche", "fraiches", "nature", "sachet", "barquette", "boite", "pack", "gamme", "marque", "plusieurs", "references", "reference", "divers"]);
+
+/** Mots significatifs (4 lettres et plus, sans accents ni mots outils). */
+export function keywords(v: string | null | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const w of (v ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/)) {
+    if (w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w)) out.add(w.endsWith("s") && w.length > 4 ? w.slice(0, -1) : w);
+  }
+  return out;
+}
+
+export type RecallProduct = {
+  kind: "produit" | "etiquette" | "lot_stock";
+  id: string; name: string; brand?: string | null; barcode?: string | null; lot?: string | null; when?: string | null;
+};
+export type RecallMatch = { strength: "certain" | "probable" | "a_verifier"; reasons: string[]; products: RecallProduct[] };
+
+/**
+ * Croise une fiche avec les produits d'un établissement :
+ * - même code-barres : « certain » si le lot correspond aussi ou si la fiche n'en cite pas, sinon « probable » ;
+ * - même numéro de lot seul (étiquette photographiée, lot en stock) : « probable » ;
+ * - même marque et au moins un mot du libellé sur une étiquette reçue : « à vérifier ».
+ * Rien du tout : null (aucune alerte).
+ */
+export function matchRecall(recall: Pick<ParsedRecall, "gtins" | "lots" | "brand" | "label" | "references">, products: RecallProduct[]): RecallMatch | null {
+  const gtins = new Set(recall.gtins), lots = new Set(recall.lots);
+  const brandKw = keywords(recall.brand);
+  const labelKw = new Set([...keywords(recall.label), ...keywords(recall.references)]);
+  for (const b of brandKw) labelKw.delete(b);
+  const hits: { p: RecallProduct; s: RecallMatch["strength"]; why: string }[] = [];
+  for (const p of products) {
+    const g = normalizeGtin(p.barcode);
+    const l = normalizeLot(p.lot);
+    const lotHit = !!l && lots.has(l);
+    if (g && gtins.has(g)) {
+      hits.push({ p, s: lotHit || !lots.size ? "certain" : "probable", why: lotHit ? `code-barres et lot ${p.lot} identiques` : `code-barres ${p.barcode} identique${lots.size ? " (lot à contrôler)" : ""}` });
+      continue;
+    }
+    if (lotHit) { hits.push({ p, s: "probable", why: `lot ${p.lot} identique` }); continue; }
+    if (p.kind === "etiquette" && brandKw.size && labelKw.size) {
+      const pb = keywords(p.brand);
+      const sameBrand = [...brandKw].some((w) => pb.has(w));
+      const nameKw = keywords(p.name);
+      const common = [...labelKw].filter((w) => nameKw.has(w));
+      if (sameBrand && common.length) hits.push({ p, s: "a_verifier", why: `même marque et « ${common.slice(0, 3).join(", ")} » dans le nom` });
+    }
+  }
+  if (!hits.length) return null;
+  const order = { certain: 0, probable: 1, a_verifier: 2 } as const;
+  hits.sort((a, b) => order[a.s] - order[b.s]);
+  const seen = new Set<string>();
+  const products2 = hits.filter((h) => !seen.has(`${h.p.kind}:${h.p.id}`) && seen.add(`${h.p.kind}:${h.p.id}`));
+  return { strength: hits[0]!.s, reasons: [...new Set(products2.map((h) => `${h.p.name} : ${h.why}`))].slice(0, 8), products: products2.map((h) => h.p).slice(0, 20) };
+}
+
+export const STRENGTH_LABEL: Record<RecallMatch["strength"], string> = { certain: "Concerné", probable: "Probablement concerné", a_verifier: "À vérifier" };
