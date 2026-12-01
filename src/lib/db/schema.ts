@@ -986,6 +986,8 @@ export const employees = pgTable("employees", {
   birthPlace: text("birth_place"),
   nationality: text("nationality"),
   birthCountry: text("birth_country"),
+  /** Département de naissance pour la DPAE (v0.137) : 2 chiffres, 2A/2B, 3 chiffres outre-mer, 99 = étranger. */
+  birthDepartment: text("birth_department"),
   /** Célibataire, marié(e), pacsé(e)… (texte libre court). */
   familySituation: text("family_situation"),
   /** Titre de séjour / autorisation de travail (salariés étrangers hors UE) : type, numéro, échéance. */
@@ -1021,6 +1023,7 @@ export const employees = pgTable("employees", {
   index("employees_org_idx").on(t.organizationId, t.establishmentId),
   uniqueIndex("employees_registry_uq").on(t.organizationId, t.registryNumber),
   check("employees_gender_ck", sql`${t.gender} IS NULL OR ${t.gender} IN ('F', 'M', 'X')`),
+  check("employees_birth_department_ck", sql`${t.birthDepartment} IS NULL OR ${t.birthDepartment} ~ '^([0-9]{2}|2[AB]|9[78][0-9])$'`),
 ]);
 
 /** Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée au contrat d'origine). */
@@ -1048,6 +1051,8 @@ export const employeeContracts = pgTable("employee_contracts", {
   replacedPerson: text("replaced_person"),
   mealBenefit: text("meal_benefit"),
   endReason: text("end_reason"),
+  /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */
+  hireTime: text("hire_time"),
   /**
    * DPAE enregistrée par le restaurateur (ADR-094), sur le contrat initial seulement : null = non renseignée,
    * « enregistree » (date + n° d'accusé facultatif) ou « non_concernee_declaree » (motif obligatoire, déclaration du restaurateur).
@@ -1067,6 +1072,7 @@ export const employeeContracts = pgTable("employee_contracts", {
   check("employee_contracts_category_ck", sql`${t.category} IN ('employe', 'agent_maitrise', 'cadre')`),
   check("employee_contracts_hours_ck", sql`${t.weeklyHours} IS NULL OR (${t.weeklyHours} > 0 AND ${t.weeklyHours} <= 48)`),
   check("employee_contracts_rate_ck", sql`(${t.hourlyRateGross} IS NULL OR ${t.hourlyRateGross} >= 0) AND (${t.monthlyGross} IS NULL OR ${t.monthlyGross} >= 0)`),
+  check("employee_contracts_hire_time_ck", sql`${t.hireTime} IS NULL OR ${t.hireTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("employee_contracts_meal_ck", sql`${t.mealBenefit} IS NULL OR ${t.mealBenefit} IN ('nature', 'indemnite', 'aucun')`),
 ]);
 
