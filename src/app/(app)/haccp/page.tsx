@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, ClipboardCheck, Droplets, FileDown, Flame, ListChecks, ShieldAlert, Sparkles, Thermometer, Truck, Wrench } from "lucide-react";
+import { CalendarCheck, Camera, ClipboardCheck, Droplets, FileDown, Flame, History, ListChecks, ShieldAlert, Sparkles, Thermometer, Truck, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpDashboard } from "@/lib/services/haccp";
@@ -51,6 +51,8 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               <BigLink href={`/haccp/tracabilite${q}`} title="Traçabilité" hint="Photo de l'étiquette, lot, DLC, allergènes" icon={<Camera className="h-6 w-6" aria-hidden />} />
               {tasksToday && <BigLink href={`/taches${q}`} title="Tâches du jour" hint={tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue"} icon={<ClipboardCheck className="h-6 w-6" aria-hidden />} />}
               {canReport && <BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} />}
+              <BigLink href={`/haccp/suivi${q}`} title="Suivi par jour" hint="Fait / prévu, module par module, sur 7 jours" icon={<CalendarCheck className="h-6 w-6" aria-hidden />} />
+              <BigLink href={`/haccp/historique${q}`} title="Historique" hint="Recherche et export Excel par module" icon={<History className="h-6 w-6" aria-hidden />} />
               <BigLink href={`/haccp/actions-correctives${q}`} title="Actions correctives" hint={ca!.open ? `${ca!.open} écart(s) à traiter` : "Aucun écart à traiter"} icon={<ShieldAlert className="h-6 w-6" aria-hidden />} />
             </div>
           )}

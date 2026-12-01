@@ -11,7 +11,7 @@ import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createChecklistPresets, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
 } from "@/lib/services/haccp-routines";
-import { cancelProductTemperature, cancelTrace, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, cancelProductTemperature, cancelTrace, completeTrace, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -178,6 +178,26 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
       productionName: str(f, "productionName"), comment: str(f, "comment"),
     }, photo);
     return photo ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
+  });
+}
+/** Rafale (v0.137) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
+export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    const file = f.get("photo");
+    if (!(file instanceof File) || !file.size) throw new HaccpError("Photo manquante.");
+    await recordTrace(ctx, { establishmentId: str(f, "establishmentId"), productLabel: UNIDENTIFIED_TRACE_LABEL, usage: str(f, "usage") as "reception" }, new Uint8Array(await file.arrayBuffer()));
+    return "Étiquette enregistrée.";
+  });
+}
+/** Compléter une étiquette prise en rafale : nouvel enregistrement détaillé avec la même photo, la rafale est annulée « Complétée ». */
+export async function completeTraceAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    await completeTrace(ctx, str(f, "completeId"), {
+      productLabel: str(f, "productLabel"), brand: str(f, "brand"), supplierName: str(f, "supplierName"), weight: str(f, "weight"),
+      dlc: str(f, "dlc"), usage: str(f, "usage") as "reception", lotNumber: str(f, "lotNumber"), allergens: f.getAll("allergen").map(String) as never[],
+      productionName: str(f, "productionName"), comment: str(f, "comment"),
+    });
+    return "Étiquette complétée.";
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {

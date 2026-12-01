@@ -99,7 +99,7 @@ export async function openCorrectiveCount(ctx: AccessContext, establishmentId: s
  * Jours « ouverts » d'après le planning : si l'établissement a au moins un créneau dans les 14 jours autour du jour,
  * le jour est ouvert seulement s'il porte un créneau. Sans aucun planning, tous les jours sont réputés ouverts.
  */
-async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
+export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
   const sh = schema.shifts;
   const [r] = await dbx.select({
     around: sql<number>`count(*) filter (where ${sh.date} between (${day}::date - 7) and (${day}::date + 7))::int`,

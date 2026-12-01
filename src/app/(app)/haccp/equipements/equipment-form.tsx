@@ -30,7 +30,7 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
           {kinds.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
         </Select>
       </div>
-      <div><Label htmlFor="eq-loc">Emplacement</Label><Input id="eq-loc" name="location" maxLength={80} defaultValue={initial.location} placeholder="Ex. Cuisine, Sous-sol, Bar" /></div>
+      <div><Label htmlFor="eq-loc">Zone (emplacement)</Label><Input id="eq-loc" name="location" maxLength={80} defaultValue={initial.location} placeholder="Ex. Cuisine, Sous-sol, Bar" /></div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="eq-min">Minimum (°C)</Label><Input id="eq-min" name="tempMin" inputMode="text" value={min} onChange={(e) => setMin(e.target.value)} placeholder="aucun" /></div>
         <div><Label htmlFor="eq-max">Maximum (°C)</Label><Input id="eq-max" name="tempMax" inputMode="text" value={max} onChange={(e) => setMax(e.target.value)} placeholder="aucun" /></div>

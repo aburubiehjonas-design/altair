@@ -115,6 +115,42 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
   });
 }
 
+/** Étiquette photographiée en rafale, sans choisir le produit (v0.137) : à compléter plus tard si besoin. */
+export const UNIDENTIFIED_TRACE_LABEL = "Étiquette à identifier";
+
+/**
+ * Compléter une étiquette prise en rafale : un nouvel enregistrement détaillé reprend la photo d'origine, et l'étiquette
+ * en rafale est annulée avec le motif « Complétée » (jamais modifiée : les enregistrements HACCP ne s'éditent pas).
+ * Ouvert à toute personne qui enregistre (haccp.record), seulement pour une étiquette « à identifier » non annulée.
+ */
+export async function completeTrace(ctx: AccessContext, id: string, input: Omit<TraceInput, "establishmentId">, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.");
+  const T = schema.traceLabels;
+  const [old] = await dbx.select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, photo: T.photo, cancelledAt: T.cancelledAt })
+    .from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!old) throw new HaccpError("Étiquette introuvable.");
+  await requireEstablishment(ctx, old.establishmentId, dbx);
+  if (old.cancelledAt) throw new HaccpError("Cette étiquette est annulée ou déjà complétée.");
+  if (old.productLabel !== UNIDENTIFIED_TRACE_LABEL) throw new HaccpError("Seule une étiquette prise en rafale (à identifier) peut être complétée.");
+  const data = traceSchema.parse({ ...input, establishmentId: old.establishmentId });
+  if (data.productLabel === UNIDENTIFIED_TRACE_LABEL) throw new HaccpError("Indiquez le produit.");
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx.select({ cancelledAt: T.cancelledAt }).from(T).where(eq(T.id, id)).for("update");
+    if (cur!.cancelledAt) throw new HaccpError("Cette étiquette vient d'être complétée par quelqu'un d'autre.");
+    const photo = old.photo ? new Uint8Array(old.photo) : null;
+    const mime = photo ? sniffMime(photo) : null;
+    const [row] = await tx.insert(T).values({
+      organizationId: ctx.organizationId, establishmentId: old.establishmentId, photo: photo && mime ? Buffer.from(photo) : null, photoMime: photo && mime ? mime : null, photoSize: photo && mime ? photo.length : null,
+      itemId: data.itemId, productLabel: data.productLabel, brand: data.brand, supplierName: data.supplierName, weight: data.weight, dlc: data.dlc, usage: data.usage,
+      lotNumber: data.lotNumber, allergens: data.allergens, productionName: data.productionName, comment: data.comment, recordedBy: ctx.userId,
+    }).returning({ id: T.id });
+    await tx.update(T).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: "Complétée : remplacée par l'étiquette détaillée" }).where(eq(T.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "trace.complete", entityType: "trace_label", entityId: row!.id, before: { id }, after: { ...data, photo: !!mime } });
+    return row!;
+  });
+}
+
 /* ──────────────── Températures produit ──────────────── */
 
 export const productTempStartSchema = z.object({

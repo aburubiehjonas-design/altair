@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.137.0",
+    date: "2026-12-01",
+    title: "HACCP : suivi par jour, étiquettes en rafale, historique",
+    highlights: [
+      { text: "Suivi par jour : pour chaque jour de la semaine, ce qui est fait sur ce qui était prévu (relevés, nettoyage, check-lists), calculé tout seul. Les jours fermés sont marqués.", href: "/haccp/suivi" },
+      { text: "Traçabilité en rafale : photographiez les étiquettes à la suite, chacune est enregistrée aussitôt. Le produit peut être précisé plus tard avec « Compléter ».", href: "/haccp/tracabilite?mode=rafale" },
+      { text: "Historique : chaque module HACCP avec une recherche et un export Excel sur la période choisie.", href: "/haccp/historique" },
+      { text: "Relevés de température : filtre par zone (Cuisine, Sous-sol…), d'après l'emplacement de chaque équipement.", href: "/haccp/releves" },
+    ],
+  },
+  {
     version: "0.136.0",
     date: "2026-11-30",
     title: "HACCP automatique",

@@ -422,6 +422,8 @@
 - [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
 - [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
 - [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
+- [x] v0.137 : suivi par jour (fait / prévu), traçabilité en rafale complétée plus tard, historique avec recherche et export Excel, filtre par zone (d'après l'appli tablette utilisée au Soleil d'Or)
+- [ ] Objectif de contrôles d'huile par friteuse et de traçabilité par jour (aujourd'hui : nombre seulement)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)

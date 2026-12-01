@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.137.0] — 01/12/2026 — HACCP : suivi par jour, rafale, historique
+### Ajouté
+- **Suivi par jour** (`/haccp/suivi`) : sur 7 jours (navigation semaine par semaine), fait / prévu par module, calculé sans saisie : relevés de température (comptés jusqu'au nombre prévu par équipement), nettoyage quotidien (« chaque jour » et « après chaque service »), check-lists ; contrôles d'huile et étiquettes en nombre (aucun objectif paramétré). Jour sans personne au planning (alors que l'établissement en a un) marqué fermé.
+- **Traçabilité en rafale** : mode « Rafale » sur `/haccp/tracabilite`, chaque photo d'étiquette est enregistrée aussitôt sans choisir le produit (« Étiquette à identifier ») ; bouton « Compléter » : un enregistrement détaillé reprend la photo d'origine et l'étiquette en rafale est annulée avec le motif « Complétée » (aucune modification d'un enregistrement HACCP). Ouvert au rôle Cuisine (`haccp.record`).
+- **Historique** (`/haccp/historique`) : un module à la fois (relevés, traçabilité, nettoyage, check-lists, huiles, températures produit), période, recherche sans accents, export Excel (CSV « ; », UTF-8).
+- **Filtre par zone** sur la tournée des relevés (zone = emplacement de l'équipement, ex. Cuisine, Sous-sol) ; une saisie hors plage reste affichée tant que l'action corrective n'est pas notée.
+### Non repris
+- Modifier l'historique ou les dates de saisie : un enregistrement HACCP ALTAIR ne se modifie jamais, il s'annule avec un motif (preuve en cas de contrôle).
+### Tests
+- `haccp-tablet.test.ts` (historique, suivi par jour, rafale complétée) ; scénario e2e « HACCP comme sur tablette ».
 ## [0.136.0] — 30/11/2026 — HACCP automatique
 ### Ajouté
 - **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).

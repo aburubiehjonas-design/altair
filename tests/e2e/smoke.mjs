@@ -1165,6 +1165,42 @@ await step("HACCP automatique : sonde de démonstration hors plage, action corre
   await ctx.close();
 });
 
+await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi jour par jour, historique et export Excel", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  await p.goto(BASE + "/haccp/tracabilite"); await pick();
+  await p.click("a:has-text('Rafale')");
+  await p.waitForURL(/mode=rafale/);
+  await p.waitForLoadState("networkidle");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
+  await p.setInputFiles("#tr-burst", [{ name: "a.png", mimeType: "image/png", buffer: png }, { name: "b.png", mimeType: "image/png", buffer: png }]);
+  await p.getByText("2 étiquette(s) enregistrée(s) dans cette série.").waitFor();
+  await p.reload();
+  await p.locator("a:has-text('Compléter')").first().click();
+  await p.waitForURL(/completer=/);
+  await p.getByText("Compléter l'étiquette").waitFor();
+  await p.waitForLoadState("networkidle");
+  await p.fill("#tr-p", "Beurre doux (e2e rafale)");
+  await p.fill("#tr-l", "E2E-RAFALE");
+  await p.click("button:has-text(\"Enregistrer l'étiquette complétée\")");
+  await p.getByText("Étiquette complétée.").waitFor();
+  await p.goto(BASE + "/haccp/suivi"); await pick();
+  await p.getByRole("rowheader", { name: "Relevés de température" }).waitFor();
+  await p.goto(BASE + "/haccp/historique?m=tracabilite"); await pick();
+  await p.fill("#h-q", "e2e-rafale");
+  await p.click("button:has-text('Rechercher')");
+  await p.getByText("Beurre doux (e2e rafale)").first().waitFor();
+  const href = await p.locator("a:has-text('Export Excel')").getAttribute("href");
+  const res = await p.request.get(BASE + href);
+  assert.equal(res.status(), 200);
+  assert.match(await res.text(), /Beurre doux \(e2e rafale\)/);
+  await ctx.close();
+});
+
 await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, panne avec photo, réparée par la direction", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
