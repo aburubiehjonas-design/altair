@@ -161,6 +161,14 @@ export function reservationCancelledMail(o: { name: string; restaurant: string; 
   };
 }
 
+/** Liste d'attente (v0.161) : une place s'est libérée, le client est invité à rappeler ou répondre pour la confirmer. */
+export function waitlistOfferMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; phone: string | null; sender: string }) {
+  return {
+    subject: `Une table s'est libérée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer au ${o.restaurant} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
+  };
+}
+
 export function quoteMail(o: { clientName: string; title: string; number: string; total: string; validUntil: string; organization: string; link: string; sender: string }) {
   return {
     subject: `Votre devis ${o.number} : ${o.title}`,

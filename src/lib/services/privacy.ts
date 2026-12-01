@@ -163,6 +163,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   clock_events: { included: true, file: "pointages.csv" },
   sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
   payroll_bonuses: { included: true, file: "primes.csv" },
+  register_entries: { included: true, file: "registres.csv (EPI remis et autres lignes de registre au nom du salarié)" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
   signature_requests: { included: true, file: "signatures/ et signatures.csv (sans les empreintes de jetons et de codes)" },
@@ -264,6 +265,11 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const PB = schema.payrollBonuses;
   const bonuses = await dbx.select().from(PB).where(mine(PB)).orderBy(asc(PB.date));
   entries.push(csvEntry("primes.csv", ["Date", "Libellé", "Montant brut", "Saisie le"], bonuses.map((x) => [x.date, x.label, x.amountGross, iso(x.createdAt)])));
+
+  const RE = schema.registerEntries;
+  const regs = await dbx.select().from(RE).where(mine(RE)).orderBy(asc(RE.performedOn));
+  entries.push(csvEntry("registres.csv", ["Registre", "Intitulé", "Date", "Échéance", "Quantité", "Taille", "Observations", "Annulée le", "Motif d'annulation"],
+    regs.map((x) => [x.kind, x.title, x.performedOn, x.nextDueOn, x.quantity, x.size, x.observations, iso(x.cancelledAt), x.cancelReason])));
 
   const NL = schema.salesServerLinks;
   const links = await dbx.select().from(NL).where(mine(NL)).orderBy(asc(NL.serverLabel));

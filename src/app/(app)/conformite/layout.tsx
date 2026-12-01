@@ -10,6 +10,8 @@ export default async function ConformiteLayout({ children }: { children: ReactNo
       <SubNav label="Sections conformité" items={[
         { href: "/conformite", label: "Obligations", exact: true },
         { href: "/conformite/sos", label: "S.O.S. contrôle" },
+        { href: "/conformite/registres", label: "Registres" },
+        { href: "/conformite/calendrier", label: "Calendrier fiscal et social" },
         { href: "/conformite/duerp", label: "DUERP" },
         { href: "/conformite/affichages", label: "Affichages" },
         { href: "/conformite/profil", label: "Profil réglementaire" },

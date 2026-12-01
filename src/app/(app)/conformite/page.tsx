@@ -8,6 +8,7 @@ import { complianceOverview, type OverviewRow } from "@/lib/services/compliance"
 import { listDocuments } from "@/lib/services/business-docs";
 import { suggestProof, type ProofCandidate } from "@/lib/compliance/proof-suggest";
 import { checklistSummary } from "@/lib/services/document-checklist";
+import { registersSummary } from "@/lib/services/registers";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
@@ -25,6 +26,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   const manage = hasPermission(s.ctx, "compliance.manage") && hasPermission(s.ctx, "documents.view");
   const overview = await complianceOverview(s.ctx, scope.establishmentIds, today);
   const pieces = await checklistSummary(s.ctx, scope.establishmentIds, today);
+  const registers = await registersSummary(s.ctx, scope.establishmentIds, today);
   const docsByEst = new Map<string, ProofCandidate[]>();
   if (manage) for (const id of scope.establishmentIds) docsByEst.set(id, (await listDocuments(s.ctx, { selection: id }, today)).rows.map((d) => ({ id: d.id, title: d.title, category: d.category, dueState: d.due.state })));
   return (
@@ -71,6 +73,20 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
                   {(p.echu > 0 || p.bientot > 0) && <span className="ml-2 text-xs text-warning">{[p.echu ? `${p.echu} échue(s)` : null, p.bientot ? `${p.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</span>}
                   <span className="block text-xs text-muted">Les fichiers déposés sur leur ligne servent de justificatifs ci-dessous et dans le mode S.O.S. contrôle.</span></span>
                 <span className="text-xs text-accent">Déposer les pièces →</span>
+              </Link>
+            );
+          })()}
+          {registers.get(o.establishment.id) && (() => {
+            const r = registers.get(o.establishment.id)!;
+            const issues = [r.fireDrill.state === "never" ? "aucun exercice d'évacuation consigné" : r.fireDrill.state === "expired" ? "exercice d'évacuation à refaire" : null,
+              r.controlsLate.length ? `${r.controlsLate.length} contrôle(s) échu(s)` : null, r.controlsSoon.length ? `${r.controlsSoon.length} contrôle(s) à prévoir` : null,
+              r.vigilanceMissing.length ? `${r.vigilanceMissing.length} attestation(s) de vigilance à obtenir` : null].filter(Boolean);
+            return (
+              <Link href={`/conformite/registres?e=${o.establishment.id}`} data-testid="registers-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm hover:border-accent">
+                <span><span className="font-semibold">Registres : EPI, incendie, contrôles, vigilance, immobilisations</span>
+                  {issues.length ? <span className="ml-2 text-xs text-warning">{issues.join(" · ")}</span> : <span className="ml-2 text-xs text-success">rien d&apos;échu</span>}
+                  <span className="block text-xs text-muted">Contrôles remplis depuis les rapports rangés dans Documents ; fournisseurs à attestation repérés dans les achats.</span></span>
+                <span className="text-xs text-accent">Ouvrir les registres →</span>
               </Link>
             );
           })()}

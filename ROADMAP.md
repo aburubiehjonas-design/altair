@@ -31,6 +31,8 @@ Règle : un lot d'une priorité inférieure ne passe devant P0 que sur décision
 
 HACCP automatique (v0.136, 30/11/2026) : sondes de température prêtes à brancher, registre des actions correctives alimenté sans saisie, nettoyage réparti d'après le planning, traçabilité reliée aux lots à DLC du stock. DLC des entamés et préparations rappelées d'après les étiquettes. Suite : sonde réelle (accord du porteur). v0.159 : suivi par jour, rafale, historique et export Excel, filtre par zone.
 
+Registres et administration (v0.161, 01/12/2026) : registres EPI, incendie, contrôles (depuis Documents) et vigilance (depuis les achats), immobilisations proposées depuis les factures, calendrier fiscal et social avec export agenda, contrôle qualité des plats, liste d'attente des réservations. Restent en P2 : recrutement, entretiens, compétences, flux entre sociétés du groupe et tableaux de bord par fonction (autre fil), validation professionnelle des règles.
+
 ## Prochaines étapes recommandées (ordre)
 0. ✓ v0.154 (01/12/2026) : tablettes de l'établissement (borne de pointage et tablette HACCP sans compte ouvert, guide d'installation). Ensuite : relevés HACCP hors ligne sur la tablette.
 1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.

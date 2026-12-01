@@ -3093,6 +3093,47 @@ await step("pièces de l'établissement : liste prête, dépôt d'un PDF, éché
   await g.ctx.close();
 });
 
+await step("registres, calendrier fiscal, qualité des plats et liste d'attente (v0.161)", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/registres?r=exercice_incendie");
+  await g.page.fill("#r-p", "12");
+  await g.page.fill("#r-d", "5");
+  await g.page.getByRole("button", { name: "Enregistrer" }).click();
+  await g.page.getByText(/Prochaine échéance : \d{2}\/\d{2}\/\d{4}/).waitFor();
+  await g.page.locator("[data-testid=register-table] tbody tr").first().getByText("12 participant(s)").waitFor();
+  await g.page.goto(BASE + "/conformite/registres?r=immobilisations");
+  await g.page.locator("[data-testid=asset-totals]").waitFor();
+  await g.page.goto(BASE + "/conformite/calendrier");
+  await g.page.locator("[data-testid=retention]").waitFor();
+  const ics = await g.page.request.get(BASE + "/conformite/calendrier/ics");
+  assert.equal(ics.status(), 200);
+  assert.ok((await ics.text()).startsWith("BEGIN:VCALENDAR"));
+  await shot(g.page, "74-calendrier-fiscal");
+  // Une fiche technique au moins (la démonstration de base peut ne pas en avoir à ce stade du parcours).
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  try {
+    await sql.query(`INSERT INTO recipes (organization_id, name, course, created_by)
+      SELECT m.organization_id, 'Plat contrôle e2e', 'plat', u.id FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.organization_id
+      WHERE u.email = 'demo.direction@altair.local' AND o.is_demo ON CONFLICT DO NOTHING`);
+  } finally { await sql.end(); }
+  await g.page.goto(BASE + "/haccp/qualite");
+  const dish = await g.page.locator("#q-r option").nth(1).getAttribute("value");
+  await g.page.selectOption("#q-r", dish);
+  await g.page.fill("#q-w", "300");
+  await g.page.getByRole("button", { name: "Enregistrer le contrôle" }).click();
+  await g.page.getByText(/ : (conforme|NON CONFORME) · /).waitFor();
+  await g.page.locator("[data-testid=dish-stats]").waitFor();
+  await g.page.goto(BASE + "/reservations/attente");
+  await g.page.fill("#w-name", "Client Attente E2E");
+  await g.page.fill("#w-phone", "0600000000");
+  await g.page.getByRole("button", { name: "Inscrire", exact: true }).click();
+  await g.page.locator("li[data-waitlist='Client Attente E2E']").waitFor();
+  await shot(g.page, "75-liste-attente");
+  await g.ctx.close();
+});
+
 await step("mobile : navigation repliable", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();

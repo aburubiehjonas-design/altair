@@ -21,6 +21,8 @@ const sections = (priceHint: string): { kind: AlertKind; title: string; hint: st
   { kind: "haccp", title: "HACCP", hint: "Non-conformités des 7 derniers jours, relevés, check-lists et nettoyage du jour" },
   { kind: "tache", title: "Tâches", hint: "Tâches du jour dont l'heure limite est passée" },
   { kind: "maintenance", title: "Maintenance", hint: "Pannes en cours et entretiens en retard" },
+  { kind: "registre", title: "Registres de conformité", hint: "Exercice d'évacuation à refaire, contrôle réglementaire échu, attestation de vigilance manquante pour un fournisseur au-dessus de 5 000 € HT sur 12 mois (périodicités à valider)" },
+  { kind: "echeance", title: "Échéances fiscales et sociales", hint: "TVA, DSN et URSSAF, impôt sur les sociétés, CFE dans les 7 prochains jours (calendrier calculé depuis vos réglages, règles à valider par l'expert-comptable)" },
   { kind: "document", title: "Documents et échéances", hint: "Assurances, contrôles, bail, licences : échéance dépassée ou proche" },
   { kind: "document_preavis", title: "Préavis à envoyer", hint: "Date de préavis saisie dans un document (ALTAIR ne calcule aucun délai) : vérifiez les clauses du contrat" },
   { kind: "prix", title: "Hausses de prix", hint: priceHint },

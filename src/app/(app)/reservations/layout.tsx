@@ -11,6 +11,7 @@ export default async function ReservationsLayout({ children }: { children: React
         { href: "/reservations", label: "Agenda", exact: true },
         { href: "/reservations/service", label: "Service en direct" },
         ...(hasPermission(s.ctx, "reservations.manage") ? [{ href: "/reservations/nouvelle", label: "Nouvelle réservation" }] : []),
+        { href: "/reservations/attente", label: "Liste d'attente" },
         { href: "/reservations/horaires", label: "Horaires et capacité" },
         { href: "/reservations/plateformes", label: "Plateformes" },
       ]} />
