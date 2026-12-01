@@ -1,7 +1,7 @@
 /**
  * Émargement (v0.175).
- * - Borne « shifts du jour » : chaque shift prévu aujourd'hui, son statut (à venir, en retard, en cours, terminé), et les salariés
- *   avec un code PIN sans shift prévu (ils peuvent toujours pointer).
+ * - Borne « shifts du jour » : chaque shift prévu aujourd'hui, son statut (à venir, en retard, en cours, terminé), et les autres
+ *   salariés actifs, sans shift prévu (ils peuvent toujours pointer : photo et signature, sans code depuis la v0.176).
  * - Rapport d'émargement du responsable : planifié, émargé (pointages), contrôle (photo et signature de l'arrivée et du départ),
  *   heures réelles proposées puis validées. La validation écrit les heures réelles du shift (validateShift) :
  *   la préparation de la paie et la masse salariale prennent ces heures validées en priorité.
@@ -47,7 +47,6 @@ export async function kioskBoard(ctx: AccessContext, establishmentId: string, no
   const cards: KioskCard[] = [];
   for (const p of staff) {
     const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
-    if (!mine.length && !p.pin) continue;
     const ev = events.filter((e) => e.employeeId === p.id);
     const last = ev[ev.length - 1] ?? null;
     const { sessions } = buildSessions(ev.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));

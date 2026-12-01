@@ -60,8 +60,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
   return (
     <main className="mx-auto min-h-dvh max-w-[1600px] px-3 py-3" data-tablet="pointeuse">
       <TabletHeader title={TABLET_MODE_LABEL.pointeuse} name={t.device.name} establishment={t.device.establishmentName} />
-      <ShiftKiosk establishmentId={t.device.establishmentId} establishmentName={board.establishment.name} initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt }}
-        photo={t.device.photoOnPunch} signature={t.device.signatureOnPunch} />
+      <ShiftKiosk establishmentId={t.device.establishmentId} establishmentName={board.establishment.name} initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt }} />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
     </main>
   );

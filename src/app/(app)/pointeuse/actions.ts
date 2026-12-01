@@ -46,7 +46,7 @@ export async function ownPinAction(_p: FormState, f: FormData): Promise<FormStat
   return { status: "success", message: "Votre code est enregistré. Gardez-le pour vous : il sert à pointer et à ouvrir la tablette HACCP." };
 }
 export async function removePinAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("clock.manage", "pin", async (ctx) => { await removePin(ctx, str(f, "employeeId")); return "Code supprimé : ce salarié ne peut plus pointer."; });
+  return run("clock.manage", "pin", async (ctx) => { await removePin(ctx, str(f, "employeeId")); return "Code supprimé : ce salarié ne peut plus ouvrir la tablette HACCP."; });
 }
 export async function manualEventAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("clock.manage", "manual", async (ctx) => {
@@ -71,13 +71,13 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
 /* Borne : réponses structurées pour l'écran tactile. */
 export type KioskResult = { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
 
-export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; pin: string; photo?: string | null; signature?: string | null; mealTaken?: boolean | null }): Promise<KioskResult> {
+export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; photo?: string | null; signature?: string | null; mealTaken?: boolean | null }): Promise<KioskResult> {
   const s = await requirePage("clock.kiosk");
   try {
-    // Photo et signature seulement depuis une borne appairée qui les demande (jamais depuis un compte connecté).
-    const raw = s.tablet?.device.photoOnPunch && typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
-    const sign = s.tablet?.device.signatureOnPunch && typeof input.signature === "string" && input.signature.length <= 82_000 ? Buffer.from(input.signature, "base64") : null;
-    const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind, pin: input.pin }, new Date(), undefined, raw,
+    // Pas de code sur la borne (choix du porteur, 2026-12-01) : photo et signature obligatoires à chaque pointage.
+    const raw = typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
+    const sign = typeof input.signature === "string" && input.signature.length <= 82_000 ? Buffer.from(input.signature, "base64") : null;
+    const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind }, new Date(), undefined, raw,
       { signature: sign, mealTaken: typeof input.mealTaken === "boolean" ? input.mealTaken : null });
     revalidatePath("/pointeuse");
     return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };

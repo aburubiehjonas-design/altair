@@ -8,7 +8,7 @@ import { TABLET_MANAGE_PERMISSION, TABLET_MODES, TABLET_MODE_LABEL, listTablets 
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PairingForm } from "./pairing-form";
-import { createTabletAction, renewTabletAction, revokeTabletAction, tabletPhotoAction, tabletSignatureAction } from "./actions";
+import { createTabletAction, renewTabletAction, revokeTabletAction } from "./actions";
 
 export const metadata: Metadata = { title: "Tablettes de l'établissement" };
 
@@ -38,10 +38,7 @@ export default async function TabletsPage() {
               <label className="block text-[13px] font-medium text-fg/90">Nom de la tablette
                 <input name="name" required maxLength={60} placeholder="Entrée du personnel, Cuisine…" className={input} />
               </label>
-              {modes.includes("pointeuse") && <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="photo" value="1" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
-                <span>Borne : prendre une photo au pointage <span className="block text-xs text-muted">Facultatif. Pour lever un doute (qui a pointé pour qui). Photos visibles du responsable seulement, effacées après 31 jours. Prévenez l&apos;équipe avant de l&apos;activer.</span></span></label>}
-              {modes.includes("pointeuse") && <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="signature" value="1" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
-                <span>Borne : faire signer au doigt à chaque pointage <span className="block text-xs text-muted">Facultatif. La signature apparaît dans l&apos;émargement, visible du responsable seulement, effacée après 31 jours.</span></span></label>}
+              {modes.includes("pointeuse") && <p className="text-xs text-muted">Borne : à chaque pointage, photo automatique et signature au doigt, sans code. Visibles du responsable seulement dans l&apos;émargement, effacées après 31 jours. Prévenez l&apos;équipe.</p>}
             </PairingForm>
           )}
         </Card>
@@ -55,17 +52,11 @@ export default async function TabletsPage() {
                   <span className="font-medium">{t.name}</span>
                   <Badge tone={t.mode === "haccp" ? "info" : "neutral"}>{TABLET_MODE_LABEL[t.mode]}</Badge>
                   {t.paired ? <Badge tone="success">Appairée</Badge> : t.waitingCode ? <Badge tone="warning">Code en attente</Badge> : <Badge tone="danger">Code expiré</Badge>}
-                  {t.photoOnPunch && <Badge tone="neutral">Photo</Badge>}
-                  {t.signatureOnPunch && <Badge tone="neutral">Signature</Badge>}
                 </div>
                 <p className="text-xs text-muted">{t.establishmentName} · créée par {t.createdByName}{t.paired ? ` · vue le ${when(t.lastSeenAt)}` : ""}</p>
                 <div className="flex flex-wrap items-start gap-2">
                   <PairingForm action={renewTabletAction} hidden={{ id: t.id }} submit={t.paired ? "Réappairer (nouvelle tablette)" : "Nouveau code"} className="space-y-0"
                     buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
-                  {t.mode === "pointeuse" && <ActionForm action={tabletPhotoAction} hidden={{ id: t.id, on: t.photoOnPunch ? "0" : "1" }} submit={t.photoOnPunch ? "Sans photo" : "Avec photo"} className="space-y-0"
-                    buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
-                  {t.mode === "pointeuse" && <ActionForm action={tabletSignatureAction} hidden={{ id: t.id, on: t.signatureOnPunch ? "0" : "1" }} submit={t.signatureOnPunch ? "Sans signature" : "Avec signature"} className="space-y-0"
-                    buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
                   <ActionForm action={revokeTabletAction} hidden={{ id: t.id }} submit="Retirer" confirm={`Retirer « ${t.name} » ? Elle n'aura plus accès à ALTAIR.`} className="space-y-0"
                     buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-danger hover:text-danger" />
                 </div>

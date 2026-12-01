@@ -167,7 +167,7 @@ export async function kioskRoster(ctx: AccessContext, establishmentId: string, n
   };
 }
 
-const punchSchema = z.object({ establishmentId: z.string().uuid("Établissement invalide"), employeeId: z.string().uuid("Salarié invalide"), kind: kindSchema, pin: z.string() });
+const punchSchema = z.object({ establishmentId: z.string().uuid("Établissement invalide"), employeeId: z.string().uuid("Salarié invalide"), kind: kindSchema, pin: z.string().optional() });
 type PunchSource = "borne" | "qr" | "telephone";
 const PUNCH_AUDIT: Record<PunchSource, string> = { borne: "clock.punch", qr: "clock.punch_qr", telephone: "clock.punch_phone" };
 async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelect, establishmentId: string, kind: ClockKind, now: Date, dbx: DB, resetPin = false, source: PunchSource = "borne",
@@ -228,7 +228,9 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
+  // Sans code (borne « shifts du jour », v0.176) : la photo et la signature font preuve, les deux sont obligatoires.
+  if (v.pin === undefined) { if (!shot || !sign) throw new ClockError("Photo et signature obligatoires pour pointer."); }
+  else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
   const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx, false, "borne", null, v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null);
   const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
   if (shot) {

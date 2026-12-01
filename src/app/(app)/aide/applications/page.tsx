@@ -40,14 +40,14 @@ export default async function InstallGuidePage() {
 
         <Card data-guide="borne">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Timer className="h-5 w-5 text-accent" aria-hidden />2. La borne de pointage (tablette à l&apos;entrée du personnel)</h2>
-          <p className="mb-4 text-sm text-muted">Chaque salarié touche la carte de son shift du jour, « Commencer mon shift » ou « Terminer mon shift », et tape son code PIN (photo et signature si vous les activez). Sans réseau, les pointages sont gardés et envoyés au retour (à valider). Le salarié peut aussi scanner le QR code de la borne avec son téléphone.</p>
+          <p className="mb-4 text-sm text-muted">Chaque salarié touche la carte de son shift du jour, « Commencer mon shift » ou « Terminer mon shift », puis la borne le prend en photo (3, 2, 1) et il signe au doigt : pas de code à retenir. Sans réseau, les pointages sont gardés et envoyés au retour (à valider). Le salarié peut aussi scanner le QR code de la borne avec son téléphone.</p>
           <ol className="space-y-3">
             <Step n={1}>{manager ? <>Créer les codes PIN : <Link href="/pointeuse/codes" className="text-accent hover:underline">Pointeuse, Codes PIN</Link> (4 à 6 chiffres, à donner de vive voix). </> : <>Le responsable crée un code PIN pour chaque salarié. </>}C&apos;est le même code pour la tablette HACCP.</Step>
             <Step n={2}>{manager ? <><Link href="/tablettes" className="text-accent hover:underline">Tablettes</Link>, « Ajouter une tablette », usage « Borne de pointage ». </> : <>Le responsable ajoute la tablette dans le menu Tablettes. </>}Un code de 8 caractères et un QR code s&apos;affichent (valables 15 minutes).</Step>
             <Step n={3}>Sur la tablette, ouvrir <span className="font-mono">altair.klencio.fr/tablette</span> (ou scanner le QR code avec l&apos;appareil photo) et taper le code. Aucun compte n&apos;est ouvert sur la tablette.</Step>
             <Step n={4}>Ajouter l&apos;icône sur l&apos;écran d&apos;accueil de la tablette (iPad : Safari, Partager, « Sur l&apos;écran d&apos;accueil » ; Android : Chrome, menu ⋮, « Installer l&apos;application ») : elle s&apos;ouvre en plein écran.</Step>
             <Step n={5}><span className="font-medium">Verrouiller la tablette sur ALTAIR :</span> iPad : Réglages, Accessibilité, « Accès guidé », puis triple clic sur le bouton latéral dans ALTAIR. Android : Réglages, Sécurité, « Épinglage d&apos;application », puis épingler ALTAIR. Désactiver la mise en veille automatique et laisser la tablette sur secteur.</Step>
-            <Step n={6}>Facultatif : « Avec photo » dans Tablettes. La borne prend une photo à chaque pointage (aucune reconnaissance faciale), visible du responsable seulement et effacée après 31 jours. Informez l&apos;équipe avant (note de service).</Step>
+            <Step n={6}>La borne prend une photo et fait signer à chaque pointage, c&apos;est obligatoire. La photo (aucune reconnaissance faciale) et la signature sont visibles du responsable seulement et effacées après 31 jours. Informez l&apos;équipe avant (note de service).</Step>
           </ol>
         </Card>
 

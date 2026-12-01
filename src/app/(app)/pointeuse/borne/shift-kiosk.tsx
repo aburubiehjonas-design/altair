@@ -9,7 +9,7 @@ import { kioskBoardAction, kioskOfflineAction, kioskPunchAction } from "../actio
 
 type Board = { cards: KioskCard[]; late: number; syncedAt: string };
 type Queued = { establishmentId: string; employeeId: string; kind: ClockKind; at: string };
-type Step = "detail" | "photo" | "signature" | "pin";
+type Step = "detail" | "photo" | "signature";
 type Flow = { card: KioskCard; step: Step; kind: ClockKind | null; photo: string | null; signature: string | null; mealTaken: boolean };
 type Result = { tone: "ok" | "error" | "offline"; text: string } | null;
 
@@ -35,15 +35,14 @@ function writeQueue(q: Queued[]) {
 /**
  * Borne « shifts du jour » (v0.175) : à gauche l'heure, qui n'est pas encore arrivé et l'état de la connexion ;
  * à droite un shift par carte (tous / en retard), avec index alphabétique. Toucher sa carte ouvre le détail du shift,
- * puis : photo automatique (3, 2, 1) si la borne la demande, signature au doigt si la borne la demande, code PIN, et c'est pointé.
+ * puis : photo automatique (3, 2, 1) et signature au doigt, toutes deux obligatoires, et c'est pointé (pas de code, v0.176).
  */
-export function ShiftKiosk({ establishmentId, establishmentName, initial, photo = false, signature = false }: {
-  establishmentId: string; establishmentName: string; initial: Board; photo?: boolean; signature?: boolean;
+export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
+  establishmentId: string; establishmentName: string; initial: Board;
 }) {
   const [board, setBoard] = useState<Board>(initial);
   const [tab, setTab] = useState<"all" | "late">("all");
   const [flow, setFlow] = useState<Flow | null>(null);
-  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -91,12 +90,12 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
   useEffect(() => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
     if (!flow) return;
-    idleTimer.current = setTimeout(() => { setFlow(null); setPin(""); }, IDLE_MS);
+    idleTimer.current = setTimeout(() => setFlow(null), IDLE_MS);
     return () => { if (idleTimer.current) clearTimeout(idleTimer.current); };
-  }, [flow, pin]);
+  }, [flow]);
 
   const done = (r: Result) => {
-    setResult(r); setFlow(null); setPin(""); setBusy(false);
+    setResult(r); setFlow(null); setBusy(false);
     if (resultTimer.current) clearTimeout(resultTimer.current);
     resultTimer.current = setTimeout(() => setResult(null), r?.tone === "error" ? 6000 : 4000);
   };
@@ -114,46 +113,29 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
     done({ tone: "offline", text: `${card.name} : ${CLOCK_KIND_LABEL[kind].toLowerCase()} gardée sur la tablette. Elle partira au retour du réseau et sera validée par le responsable.` });
   };
 
-  /** Étape suivante après le choix de l'action : photo, signature puis code PIN. */
-  const nextStep = (from: Step): Step => {
-    if (from === "detail" && photo) return "photo";
-    if ((from === "detail" || from === "photo") && signature) return "signature";
-    return "pin";
-  };
-
   const choose = (kind: ClockKind) => {
     if (!flow) return;
     if (!online) { keepOffline(flow.card, kind); return; }
-    setFlow({ ...flow, kind, step: nextStep("detail") });
-    setPin("");
+    setFlow({ ...flow, kind, step: "photo" });
   };
 
-  const submit = async () => {
-    if (!flow?.kind || pin.length < 4) return;
+  /** Pas de code : la photo puis la signature valident le pointage. */
+  const submit = async (signature: string) => {
+    if (!flow?.kind || !flow.photo) return;
     setBusy(true);
     const { card, kind } = flow;
     try {
-      const r = await kioskPunchAction({ establishmentId, employeeId: card.employeeId, kind, pin, photo: flow.photo, signature: flow.signature, mealTaken: kind === "out" ? flow.mealTaken : null });
+      const r = await kioskPunchAction({ establishmentId, employeeId: card.employeeId, kind, photo: flow.photo, signature, mealTaken: kind === "out" ? flow.mealTaken : null });
       if (r.ok) {
         const hello = kind === "in" ? "Bon service" : kind === "out" ? "Merci et à bientôt" : kind === "break_start" ? "Bonne pause" : "Bon retour";
         done({ tone: "ok", text: `${hello} ${r.firstName} : ${CLOCK_KIND_LABEL[r.kind].toLowerCase()} enregistrée à ${r.time.replace(":", " h ")}.` });
         void refresh();
       } else {
-        // Code faux : on reste sur le pavé, la photo et la signature sont gardées.
-        setBusy(false); setPin("");
-        setResult({ tone: "error", text: r.message });
-        if (resultTimer.current) clearTimeout(resultTimer.current);
-        resultTimer.current = setTimeout(() => setResult(null), 6000);
+        done({ tone: "error", text: r.message });
       }
     } catch {
       keepOffline(card, kind);
     }
-  };
-
-  const press = (k: string) => {
-    if (k === "⌫") setPin((v) => v.slice(0, -1));
-    else if (k === "OK") void submit();
-    else setPin((v) => (v.length < 6 ? v + k : v));
   };
 
   const planned = board.cards.filter((c) => c.planned.length);
@@ -172,7 +154,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
 
   const renderCard = (c: KioskCard, firstOfLetter: boolean) => (
     <li key={c.employeeId} data-kiosk-card={c.status} data-letter={firstOfLetter ? fold(c.name).charAt(0) : undefined} className="scroll-mt-2">
-      <button type="button" onClick={() => { setFlow({ card: c, step: "detail", kind: null, photo: null, signature: null, mealTaken: false }); setPin(""); }}
+      <button type="button" onClick={() => setFlow({ card: c, step: "detail", kind: null, photo: null, signature: null, mealTaken: false })}
         className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-xs transition hover:border-border-strong active:scale-[0.99] touch-manipulation">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-bold text-accent" aria-hidden>{c.initials}</span>
         <span className="min-w-0 flex-1">
@@ -199,11 +181,9 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
           <p className="num font-display text-6xl font-bold sm:text-7xl leading-none tracking-[-0.04em] text-fg tabular-nums" aria-live="off">{time}</p>
           <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
         </div>
-        {photo && (
-          <p className="flex items-start gap-2 rounded-2xl border border-info/40 bg-info/8 p-3 text-sm text-fg">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Vous serez pris en photo pour vérification.
-          </p>
-        )}
+        <p className="flex items-start gap-2 rounded-2xl border border-info/40 bg-info/8 p-3 text-sm text-fg">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Vous serez pris en photo pour vérification.
+        </p>
         <section aria-label="Pas encore arrivés" className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-surface p-3">
           {notArrived.length ? (
             <ul className="divide-y divide-border">{notArrived.map((c) => (
@@ -274,29 +254,13 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial, photo 
           <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="kiosk-dialog-title" className="font-display text-2xl font-bold tracking-[-0.02em]">
-                {flow.step === "detail" ? "Détails du shift" : flow.step === "photo" ? "Contrôle de photo" : flow.step === "signature" ? "Signature" : "Votre code"}
+                {flow.step === "detail" ? "Détails du shift" : flow.step === "photo" ? "Contrôle de photo" : "Signature"}
               </h2>
-              <button type="button" onClick={() => { setFlow(null); setPin(""); }} aria-label="Fermer" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-2"><X className="h-6 w-6" aria-hidden /></button>
+              <button type="button" onClick={() => setFlow(null)} aria-label="Fermer" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-2"><X className="h-6 w-6" aria-hidden /></button>
             </div>
             {flow.step === "detail" && <Detail flow={flow} now={now} onMeal={(v) => setFlow({ ...flow, mealTaken: v })} onChoose={choose} />}
-            {flow.step === "photo" && <PhotoStep onDone={(img) => setFlow({ ...flow, photo: img, step: nextStep("photo") })} />}
-            {flow.step === "signature" && <SignatureStep onDone={(img) => setFlow({ ...flow, signature: img, step: "pin" })} />}
-            {flow.step === "pin" && (
-              <div className="mx-auto max-w-sm">
-                <p className="text-center text-lg font-semibold">{flow.card.name}</p>
-                <p className="mb-3 text-center text-sm text-muted">{flow.kind ? CLOCK_KIND_LABEL[flow.kind] : ""} : tapez votre code personnel</p>
-                <p className="mb-4 text-center font-mono text-3xl tracking-[0.5em]" aria-label={`${pin.length} chiffre(s) saisi(s)`}>{pin.replace(/./g, "•") || " "}</p>
-                <div className="grid grid-cols-3 gap-3">
-                  {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => (
-                    <button key={k} type="button" disabled={busy || (k === "OK" && pin.length < 4)} onClick={() => press(k)}
-                      aria-label={k === "⌫" ? "Effacer" : k === "OK" ? "Valider le code" : k}
-                      className={`h-16 rounded-xl text-2xl font-semibold touch-manipulation disabled:opacity-40 ${k === "OK" ? "bg-accent text-white shadow-accent hover:bg-accent-strong" : "border border-border bg-surface-2 text-fg hover:border-border-strong"}`}>
-                      {k === "OK" && busy ? "…" : k}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {flow.step === "photo" && <PhotoStep onDone={(img) => setFlow({ ...flow, photo: img, step: "signature" })} />}
+            {flow.step === "signature" && <SignatureStep name={flow.card.name} busy={busy} onDone={(img) => void submit(img)} />}
           </div>
         </div>
       )}
@@ -335,9 +299,7 @@ function Detail({ flow, now, onMeal, onChoose }: { flow: Flow; now: Date | null;
           <div><p className="text-xs text-muted">Pauses</p><p className="font-medium">Planifié : {plannedBreak(c)} min</p>
             {c.clocked.breakMinutes !== null && <p className="text-sm text-muted">Émargé : {c.clocked.breakMinutes} min</p>}</div></div>
       </div>
-      {!c.hasPin ? (
-        <p className="mt-4 rounded-2xl bg-warning/12 p-4 text-center text-sm font-medium text-warning">Pas encore de code personnel : demandez-le à votre responsable.</p>
-      ) : (
+      {(
         <div className="mt-4 grid gap-3">
           {c.next.includes("in") && <button type="button" onClick={() => onChoose("in")} className="h-16 rounded-2xl bg-success text-lg font-semibold text-white touch-manipulation">Commencer mon shift</button>}
           {c.next.includes("break_start") && <button type="button" onClick={() => onChoose("break_start")} className="h-14 rounded-2xl border border-border bg-surface-2 text-base font-semibold text-fg touch-manipulation">Commencer ma pause</button>}
@@ -349,8 +311,8 @@ function Detail({ flow, now, onMeal, onChoose }: { flow: Flow; now: Date | null;
   );
 }
 
-/** Photo automatique : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). Sans caméra, on continue sans photo. */
-function PhotoStep({ onDone }: { onDone: (jpegBase64: string | null) => void }) {
+/** Photo automatique : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). Obligatoire : sans caméra, pas de pointage. */
+function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -358,7 +320,8 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string | null) => void }) 
   const done = useRef(onDone);
   done.current = onDone;
   // Fonction stable : l'horloge de la borne redessine chaque seconde sans relancer le compte à rebours.
-  const finish = useCallback((v: string | null) => { if (!finished.current) { finished.current = true; done.current(v); } }, []);
+  const finish = useCallback((v: string) => { if (!finished.current) { finished.current = true; done.current(v); } }, []);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let stream: MediaStream | null = null, alive = true;
@@ -372,11 +335,10 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string | null) => void }) 
       .catch(() => setFailed(true));
     if (!navigator.mediaDevices) setFailed(true);
     return () => { alive = false; stream?.getTracks().forEach((t) => t.stop()); };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
-    if (failed) { const t = setTimeout(() => finish(null), 1800); return () => clearTimeout(t); }
-    if (count === null) return;
+    if (failed || count === null) return;
     if (count > 0) { const t = setTimeout(() => setCount(count - 1), 1000); return () => clearTimeout(t); }
     const v = video.current;
     let out: string | null = null;
@@ -388,14 +350,20 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string | null) => void }) 
       const url = c.toDataURL("image/jpeg", 0.7);
       out = url.startsWith("data:image/jpeg;base64,") ? url.slice("data:image/jpeg;base64,".length) : null;
     }
-    finish(out);
+    if (out) finish(out); else setFailed(true);
   }, [count, failed, finish]);
 
   return (
     <div className="grid items-center gap-4 sm:grid-cols-[1fr_auto]">
       <div className="relative overflow-hidden rounded-2xl bg-[#070a18]">
         <video ref={video} muted playsInline className={`aspect-[4/3] w-full -scale-x-100 object-cover ${failed ? "hidden" : ""}`} aria-label="Aperçu de la caméra" />
-        {failed && <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80"><Camera className="mb-2 h-8 w-8" aria-hidden />Caméra indisponible : le pointage continue sans photo.</div>}
+        {failed && (
+          <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80">
+            <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />La photo est obligatoire pour pointer et la caméra ne répond pas.
+              <button type="button" onClick={() => { setFailed(false); setCount(null); setAttempt((n) => n + 1); }} className="mt-3 block w-full rounded-xl bg-white/15 px-4 py-3 font-semibold text-white touch-manipulation">Réessayer</button>
+              <span className="mt-2 block text-xs text-white/60">Toujours rien ? Prévenez votre responsable.</span></div>
+          </div>
+        )}
       </div>
       <div className="flex justify-center gap-3 sm:flex-col" aria-live="polite">
         {[3, 2, 1].map((n) => <span key={n} className={`num font-display text-5xl font-bold ${count === n ? "text-fg" : "text-muted/40"}`}>{n}</span>)}
@@ -405,13 +373,15 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string | null) => void }) 
   );
 }
 
-function SignatureStep({ onDone }: { onDone: (pngBase64: string | null) => void }) {
+function SignatureStep({ name, busy, onDone }: { name: string; busy: boolean; onDone: (pngBase64: string) => void }) {
   const [value, setValue] = useState("");
+  const png = value.startsWith("data:image/png;base64,") ? value.slice("data:image/png;base64,".length) : "";
   return (
     <div>
+      <p className="mb-2 text-center text-lg font-semibold">{name}</p>
       <SignaturePad name="signature" label="Signez dans le cadre" onChange={setValue} canvasClassName="h-56" />
-      <button type="button" disabled={!value} onClick={() => onDone(value.startsWith("data:image/png;base64,") ? value.slice("data:image/png;base64,".length) : null)}
-        className="mt-4 h-14 w-full rounded-2xl bg-accent text-lg font-semibold text-white shadow-accent disabled:opacity-40 touch-manipulation">Signer</button>
+      <button type="button" disabled={!png || busy} onClick={() => onDone(png)}
+        className="mt-4 h-14 w-full rounded-2xl bg-accent text-lg font-semibold text-white shadow-accent disabled:opacity-40 touch-manipulation">{busy ? "…" : "Signer"}</button>
     </div>
   );
 }

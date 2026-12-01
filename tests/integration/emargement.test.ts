@@ -58,6 +58,18 @@ describe("Émargement", () => {
     await expect(kioskBoard(B.ctx, est, t("12:30"))).rejects.toThrow();
   });
 
+  it("borne sans code : photo et signature obligatoires, même sans code personnel", async () => {
+    const eve = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eve", birthName: "Sanscode", contract })).id;
+    const at = new Date("2026-11-25T11:00:00+01:00");
+    const kitchen = as("cuisine");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Photo et signature obligatoires pour pointer.");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/obligatoires/);
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG })).rejects.toThrow(/obligatoires/);
+    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG });
+    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: true, signature: true });
+    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "out" }, at, undefined, JPEG, { signature: PNG })).rejects.toThrow();
+  });
+
   it("signature : PNG seulement, 60 Ko au plus, visible du responsable seulement", async () => {
     expect(() => punchSignature(JPEG)).toThrow(ClockError);
     expect(() => punchSignature(new Uint8Array(61 * 1024).fill(1))).toThrow(/60 Ko/);
