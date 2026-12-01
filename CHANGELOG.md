@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.134.0] — 01/12/2026 — Suppression de la dernière société et du dernier établissement
+### Modifié
+- **Administration** (demande du porteur, qui ne pouvait pas supprimer sa seule société et son seul établissement) : la dernière société d'une organisation, la société qui porte tous ses établissements et le dernier établissement peuvent être supprimés. La règle « jamais le dernier » (v0.122) devient un **avertissement** sur l'écran de confirmation (`data-deletion-last`) ; la confirmation forte (nom exact retapé, puis boîte de confirmation), la liste de ce qui sera effacé, l'effacement en une transaction et l'audit sont inchangés. Droits inchangés : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
+- **Compte sans établissement** : l'organisation, les comptes et les accès restent. `loadScope` conduit la direction (`structure.manage`) vers `/administration?vide=1` (bandeau « Votre compte n'a plus aucun établissement ») et les autres vers leur profil ; l'accueil garde son état vide « Créer une société et un établissement ».
+### Tests
+- Intégration `establishment-deletion` et `company-deletion` : le dernier établissement et la dernière société sont signalés (`isLast`) puis effacés avec toutes leurs données, l'organisation, les membres et l'organisation voisine restent, une nouvelle société peut être créée.
+
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

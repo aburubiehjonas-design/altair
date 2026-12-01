@@ -183,13 +183,11 @@ describe("Suppression d'une société", () => {
     await expect(db.delete(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, nice))).rejects.toThrow();
   });
 
-  it("refuse la dernière société, et celle qui porte tous les établissements ; accepte une société vide", async () => {
+  it("signale la dernière société (et celle qui porte tous les établissements) sans la bloquer ; accepte une société vide", async () => {
     const p = await previewCompanyDeletion(A.ctx, Y);
-    expect(p.isLast).toBe(true);
-    await expect(deleteCompany(A.ctx, { companyId: Y, confirmName: "Holding Y" })).rejects.toThrow(/dernière société/);
+    expect(p).toMatchObject({ isLast: true, blockers: [] });
     const Z = (await createCompany(A.ctx, { legalName: "Société Vide" })).id;
     expect((await previewCompanyDeletion(A.ctx, Y)).isLast).toBe(true);
-    await expect(deleteCompany(A.ctx, { companyId: Y, confirmName: "Holding Y" })).rejects.toThrow(/dernière société/);
     const pz = await previewCompanyDeletion(A.ctx, Z);
     expect(pz).toMatchObject({ isLast: false, establishments: [], blockers: [] });
     await deleteCompany(A.ctx, { companyId: Z, confirmName: "Société Vide" });
@@ -244,8 +242,6 @@ describe("Super-administrateur de la plateforme et participations", () => {
     expect(await companyCount(W)).toBe(0);
     const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "company.delete"), eq(schema.auditLog.entityId, W)));
     expect(a).toMatchObject({ organizationId: A.ctx.organizationId, userId: admin.userId });
-    // La dernière société reste protégée, même pour lui.
-    await expect(deleteCompany(admin, { companyId: Y, confirmName: "Holding Y" })).rejects.toThrow(/dernière société/);
     // Le même compte sans le drapeau plateforme n'a plus ce droit.
     await db.update(schema.users).set({ platformAdmin: false }).where(eq(schema.users.id, admin.userId));
     const V = (await createCompany(A.ctx, { legalName: "Société V" })).id;
@@ -285,5 +281,25 @@ describe("Super-administrateur de la plateforme et participations", () => {
     const a2 = audits.find((x) => x.entityId === h2.id)!;
     expect(a2).toMatchObject({ organizationId: A.ctx.organizationId, userId: admin.userId });
     expect(a2.before).toMatchObject({ parentName: "Holding Y", childName: "Filiale 2", ownershipPct: "51.5000" });
+  });
+
+  it("supprime aussi la dernière société et son dernier établissement (v0.134) : le compte reste, vide", async () => {
+    const companies = await db.select({ id: schema.companies.id, name: schema.companies.legalName }).from(schema.companies).where(eq(schema.companies.organizationId, A.ctx.organizationId));
+    for (const c of companies.filter((c) => c.id !== Y)) await deleteCompany(A.ctx, { companyId: c.id, confirmName: c.name });
+    const p = await previewCompanyDeletion(admin, Y);
+    expect(p).toMatchObject({ isLast: true, blockers: [] });
+    expect(p.establishments.map((e) => e.id)).toContain(nice);
+    await expect(deleteCompany(admin, { companyId: Y, confirmName: "holding y" })).rejects.toThrow(/retapez exactement/);
+    await deleteCompany(admin, { companyId: Y, confirmName: "Holding Y" });
+    expect(await companyCount(Y)).toBe(0);
+    expect(await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.ctx.organizationId))).toHaveLength(0);
+    expect(Object.values(await countFor(nice)).every((n) => n === 0)).toBe(true);
+    // Le compte et l'organisation voisine restent.
+    expect(await db.select().from(schema.organizations).where(eq(schema.organizations.id, A.ctx.organizationId))).toHaveLength(1);
+    expect(await db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, A.ctx.organizationId))).not.toHaveLength(0);
+    expect(await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.ctx.organizationId))).not.toHaveLength(0);
+    // Il peut recréer une société et un établissement.
+    const N = (await createCompany(A.ctx, { legalName: "Nouvelle société" })).id;
+    expect(await companyCount(N)).toBe(1);
   });
 });

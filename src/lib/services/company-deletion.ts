@@ -25,9 +25,10 @@ export class CompanyDeletionError extends Error {
 /** Pour la société, le nombre d'établissements effacés fait partie du résumé (groupe « Sociétés et participations »). */
 const COMPANY_INTERNAL = new Set([...INTERNAL].filter((t) => t !== "establishments"));
 
+/** Avertissement (plus un refus depuis la v0.134) : après la suppression, le compte n'a plus aucun établissement. */
 export const LAST_COMPANY_MESSAGE =
-  "C'est la dernière société de votre compte, ou elle porte tous vos établissements : ALTAIR a besoin d'au moins une société et un établissement. " +
-  "Créez d'abord une autre société avec un établissement (un établissement ne peut pas changer de société). La suppression complète du compte n'est pas encore disponible.";
+  "C'est la dernière société de votre compte, ou elle porte tous vos établissements : après la suppression, votre compte n'aura plus aucun établissement. " +
+  "Vos accès et vos membres restent ; vous pourrez recréer une société et un établissement depuis l'administration.";
 
 export interface CompanyDeletionPreview {
   company: { id: string; legalName: string; siren: string | null };
@@ -106,17 +107,16 @@ export async function previewCompanyDeletion(ctx: AccessContext, companyId: stri
 export async function deleteCompany(ctx: AccessContext, input: { companyId: string; confirmName: string }, dbx: DB = defaultDb) {
   return dbx.transaction(async (tx) => {
     const first = await guard(ctx, input.companyId, tx);
-    if (first.isLast) throw new CompanyDeletionError(LAST_COMPANY_MESSAGE);
     const legalName = first.company.legalName;
     if (input.confirmName.trim() !== legalName.trim()) throw new CompanyDeletionError(`Pour confirmer, retapez exactement le nom de la société : « ${legalName} ».`);
-    // Verrou : deux suppressions en même temps ne peuvent pas laisser l'organisation sans société ni établissement.
+    // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     // La ligne de la société est aussi verrouillée (FOR UPDATE) : la création d'un établissement prend un verrou
     // FOR KEY SHARE sur la société (contrôle de clé étrangère), elle attend donc la fin de la suppression puis échoue.
     // Un établissement validé avant ce verrou est vu par la relecture ci-dessous (READ COMMITTED : nouvel instantané).
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
     await tx.execute(sql`SELECT id FROM companies WHERE id = ${first.company.id} AND organization_id = ${ctx.organizationId} FOR UPDATE`);
-    const { company, establishments, isLast } = await guard(ctx, input.companyId, tx);
-    if (isLast) throw new CompanyDeletionError(LAST_COMPANY_MESSAGE);
+    // Relecture après verrou : la dernière société peut être supprimée (v0.134), le compte reste alors sans établissement.
+    const { company, establishments } = await guard(ctx, input.companyId, tx);
     const ids = establishments.map((e) => e.id);
     const holdings = await holdingsOf(ctx, company.id, tx);
     const { counts, blockers } = await purgeScope(tx, root(ctx, company.id), ids);

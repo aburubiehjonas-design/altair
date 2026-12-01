@@ -1,5 +1,9 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.134 « Suppression de la dernière société et du dernier établissement »)
+- [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-145)
+- [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
+
 ## Terminé (session du 27/11/2026)
 - [x] Inspection de l'environnement et vérification des versions
 - [x] Projet Next.js 16 / TypeScript strict / Tailwind 4 / Drizzle / PostgreSQL 16

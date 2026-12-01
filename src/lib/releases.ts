@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.134.0",
+    date: "2026-12-01",
+    title: "Supprimer aussi sa dernière société et son dernier établissement",
+    highlights: [
+      { text: "Dans Administration, le lien « Supprimer » apparaît désormais aussi pour la dernière société et le dernier établissement du compte. L'écran de confirmation prévient que le compte n'aura plus d'établissement, liste tout ce qui sera effacé, et demande de retaper le nom exact.", href: "/administration" },
+      { text: "Après la suppression, votre compte et vos accès restent : ALTAIR vous ramène à l'administration pour créer une nouvelle société et un nouvel établissement." },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",
