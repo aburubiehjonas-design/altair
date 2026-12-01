@@ -31,7 +31,7 @@
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Cartographie du projet | ✅ Terminée |
-| 1 | Environnement isolé, typage, suite de tests | 🔄 En cours |
+| 1 | Environnement isolé, typage, suite de tests | ✅ Terminée |
 | 2 | Fiabilité financière (prioritaire) | 🔄 En cours |
 | 3 | Cybersécurité, isolation, traçabilité | 🔄 En cours |
 | 4 | Intégrations, IA et automatisations | 🔄 En cours |
@@ -72,6 +72,8 @@ HACCP, sorties de salariés, avis Google, réseaux sociaux…).
 
 - `pnpm install --frozen-lockfile` : OK. Migrations appliquées sur bases locales neuves : OK. (TESTÉ)
 - `pnpm typecheck` : 0 erreur. (TESTÉ)
-- Suite Vitest complète : *en cours, résultat ajouté ici.*
+- Suite Vitest complète (`pnpm test`, base locale `altair_test`) : **309 fichiers, 2 111 tests réussis, 1 ignoré, 0 échec**, en 7 min 23 s. (TESTÉ)
+- Signal à suivre : 23 avertissements `pg` « client.query() appelé alors que le client exécute déjà une requête » pendant la suite (dépréciation pg@9 ; à rapprocher du changement de rôle par connexion de l'isolation RLS, voir phase technique).
+- Rappel : des tests verts prouvent que le code fait ce que ses tests vérifient, pas que les règles métier sont justes ni que les intégrations externes fonctionnent (la plupart des tests utilisent des transports simulés : Pennylane, IA, OCR, Meta, Gmail, réservations partenaires).
 
 <!-- Les sections suivantes sont complétées au fil des phases. -->
