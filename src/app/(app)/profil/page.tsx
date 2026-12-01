@@ -102,7 +102,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
         <Card>
           <CardTitle hint={`${st.sessions.length} session(s) active(s)`}>Sessions ouvertes</CardTitle>
-          <div className="max-h-[26rem] overflow-auto">
+          <div className="max-h-[26rem] overflow-auto rounded-lg focus-visible:outline-2 focus-visible:outline-accent" tabIndex={0} role="region" aria-label="Sessions ouvertes">
             <table className={tableClass}>
               <thead><tr><th>Appareil</th><th>Adresse IP</th><th>Ouverte le</th></tr></thead>
               <tbody>

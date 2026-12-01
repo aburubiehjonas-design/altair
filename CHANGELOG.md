@@ -1,7 +1,15 @@
 # Journal des modifications
 
-## [À numéroter] — 01/12/2026 — Refonte graphique, étape 1 : design system, menu, en-tête, centre de commande
+## [À numéroter] — 01/12/2026 — Refonte graphique complète : design system v2, site public, tous les écrans
+### Ajouté
+- **Page de présentation publique** (`/decouvrir`, servie sur `/` pour un visiteur non connecté par `src/proxy.ts`) : en-tête, accroche, aperçu du produit, fonctionnalités, bénéfices, appels à l'action, pied de page. Témoignages : emplacement prévu, vide tant que le porteur n'en fournit pas de vrais. Page encore en `noindex`.
+- Connexion et inscription en deux volets (`AuthShell`), page 404 redessinée.
 ### Modifié
+- **Tous les écrans** (198 pages) alignés sur le design system, par familles (achats, stocks, équipe, HACCP, finance, ventes, réservations, clients, réglages, pages publiques) : boutons, champs, cartes d'indicateurs, filtres, tableaux, panneaux. Classes uniquement : aucune route, action, API, formulaire ni donnée modifiés. Les bornes tablette gardent leur organisation.
+- **Cases à cocher et boutons radio** dessinés par le design system (même rendu en clair et en sombre).
+- **Téléphone** : tableaux larges lisibles (colonnes non écrasées, défilement dans la carte), bande d'onglets fondue à droite et centrée sur l'onglet actif, plus de débordement horizontal (198 pages contrôlées à 390 px), plus d'ombre du menu fermé.
+- **Planning** : la palette des shifts prédéfinis reste visible sous l'en-tête pendant le défilement (on peut glisser un shift vers une ligne lointaine).
+- Cartes d'indicateurs de même hauteur ; « Donnée manquante » en taille de texte et non en taille de chiffre clé.
 - **Design system v2 « Ciel d'encre, papier clair »** (`DESIGN_SYSTEM.md`) : nouveaux jetons (papier clair chaud, encre marine, bleu Altaïr, or de l'étoile), ombres, rayons, typographies Plus Jakarta Sans / Inter / Instrument Serif, mouvements discrets coupés par « réduire les animations ».
 - **Composants de base** redessinés (boutons, cartes, pastilles, champs, alertes avec pictogramme, états vides, en-têtes de page, tableaux à en-têtes teintés) ; les champs écrits à la main héritent du même dessin (fond, focus, flèche des listes).
 - **Menu latéral** en encre marine dans les deux thèmes, 216 px, **repliable en rail d'icônes** (choix mémorisé), page active repérée d'un trait or ; tiroir et barre d'onglets revus sur téléphone.

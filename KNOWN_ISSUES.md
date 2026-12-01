@@ -2,6 +2,7 @@
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-296 | Faible | Refonte graphique : sur téléphone, les tableaux de plus de 8 colonnes (groupe, compteurs de congés, préférences de notification) défilent horizontalement dans leur carte au lieu de s'empiler ; le sélecteur de fichier natif garde le libellé du navigateur ; `cn()` ne fusionne pas les classes en conflit (quelques `!` dans les pages). | Cartes empilées et zone de dépôt si le porteur le demande ; `tailwind-merge` à évaluer |
 | K-292 | Info | Challenges : seules les ventes importées avec la colonne serveur (format v2) comptent ; un serveur au prénom ambigu apparaît sous son nom de caisse et sans heures (CA par heure : Donnée manquante) | Relier le nom dans Ventes › Serveurs ; Cashpad en direct quand l'accès existera |
 | K-293 | Info | Rapports personnalisés : la condition d'envoi ne porte que sur les indicateurs chiffrés du rapport de gestion (pas de condition sur la trésorerie, les devis, ni sur les rapports de fermeture et de groupe) | Étendre aux autres rapports si le porteur le demande |
 | K-294 | Faible | Automatisations : délai mesuré au passage du planificateur (15 minutes près) ; une situation validée n'est pas envoyée par e-mail (cloche et centre de notifications seulement) | Suffisant pour l'usage ; e-mail récapitulatif si demandé |

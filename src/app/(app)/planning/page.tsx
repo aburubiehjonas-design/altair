@@ -111,7 +111,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <input type="hidden" name="semaine" value={monday} />
           {scope.establishments.length > 1 && <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>}
         </form>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
           <span className="num whitespace-nowrap text-[13px] font-medium sm:text-sm"><span className="mr-2 rounded bg-fg px-1.5 py-0.5 text-[11px] font-semibold text-bg" data-week-number>S. {isoWeekNumber(monday)}</span>Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}/{addDays(monday, 6).slice(0, 4)}</span>
           <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
