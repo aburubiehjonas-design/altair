@@ -167,6 +167,11 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
   signature_requests: { included: true, file: "signatures/ et signatures.csv (sans les empreintes de jetons et de codes)" },
   privacy_requests: { included: true, file: "demandes_rgpd.csv" },
+  candidates: { included: true, file: "candidature.csv (candidature qui a mené à l'embauche)" },
+  onboarding_items: { included: true, file: "integration.csv" },
+  employee_trainings: { included: true, file: "formations.csv (attestations dans fichiers/)" },
+  employee_reviews: { included: true, file: "entretiens.csv (comptes rendus remis dans fichiers/)" },
+  employee_skills: { included: true, file: "competences.csv" },
 };
 export const CUSTOMER_EXPORT_TABLES: Record<string, { included: true; file: string } | { included: false; reason: string }> = {
   customers: { included: true, file: "fiche.json" },
@@ -268,6 +273,25 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const NL = schema.salesServerLinks;
   const links = await dbx.select().from(NL).where(mine(NL)).orderBy(asc(NL.serverLabel));
   entries.push(csvEntry("noms_de_caisse.csv", ["Nom de serveur dans la caisse", "Associé le", "Modifié le"], links.map((l) => [l.serverLabel, iso(l.createdAt), iso(l.updatedAt)])));
+
+  // Développement de l'équipe (v0.161).
+  const CA = schema.candidates;
+  const cand = await dbx.select().from(CA).where(mine(CA)).orderBy(asc(CA.createdAt));
+  entries.push(csvEntry("candidature.csv", ["Reçue le", "Source", "Étape", "Entretien", "Appréciation", "Notes"], cand.map((c) => [iso(c.createdAt), c.source, c.stage, iso(c.interviewAt), c.rating, c.notes])));
+  const OI = schema.onboardingItems;
+  const onb = await dbx.select().from(OI).where(mine(OI)).orderBy(asc(OI.dueOn));
+  entries.push(csvEntry("integration.csv", ["Étape", "Prévue le", "Faite le", "Comment"], onb.map((o) => [o.label, o.dueOn, iso(o.doneAt), o.doneHow])));
+  const TR = schema.employeeTrainings;
+  const trs = await dbx.select().from(TR).where(mine(TR)).orderBy(asc(TR.createdAt));
+  entries.push(csvEntry("formations.csv", ["Formation", "Catégorie", "Organisme", "Statut", "Prévue le", "Faite le", "À renouveler avant", "Durée (h)", "Financement"],
+    trs.map((t) => [t.title, t.category, t.provider, t.status, t.plannedOn, t.doneOn, t.validUntil, t.hours, t.fundedBy])));
+  const RV = schema.employeeReviews;
+  const rvs = await dbx.select().from(RV).where(mine(RV)).orderBy(asc(RV.createdAt));
+  entries.push(csvEntry("entretiens.csv", ["Type", "Statut", "Prévu le", "Fait le", "Compte rendu", "Objectifs", "Souhaits de formation", "Commentaire du salarié"],
+    rvs.map((r) => [r.kind, r.status, r.scheduledOn, r.doneOn, r.summary, r.objectives, r.trainingWishes, r.employeeComment])));
+  const ES = schema.employeeSkills;
+  const sks = await dbx.select({ name: schema.skills.name, level: ES.level, on: ES.assessedOn }).from(ES).innerJoin(schema.skills, eq(schema.skills.id, ES.skillId)).where(mine(ES));
+  entries.push(csvEntry("competences.csv", ["Compétence", "Niveau (0 à 4)", "Évalué le"], sks.map((k) => [k.name, k.level, k.on])));
 
   const [pin] = await dbx.select({ updatedAt: schema.clockPins.updatedAt }).from(schema.clockPins).where(mine(schema.clockPins));
   entries.push(json("code_pin.json", { codePinDefini: !!pin, modifieLe: pin?.updatedAt ?? null, note: "Le code lui-même n'est jamais exporté (seule son empreinte est conservée)." }));
