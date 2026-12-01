@@ -422,7 +422,7 @@
 - [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
 - [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
 - [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
-- [x] v0.137 : suivi par jour (fait / prévu), traçabilité en rafale complétée plus tard, historique avec recherche et export Excel, filtre par zone (d'après l'appli tablette utilisée au Soleil d'Or)
+- [x] v0.138 : suivi par jour (fait / prévu), traçabilité en rafale complétée plus tard, historique avec recherche et export Excel, filtre par zone (d'après l'appli tablette utilisée au Soleil d'Or)
 - [ ] Objectif de contrôles d'huile par friteuse et de traçabilité par jour (aujourd'hui : nombre seulement)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
@@ -517,3 +517,9 @@
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
+
+## Terminé (v0.137, 01/12/2026, DPAE en un clic)
+- [x] Département de naissance (fiche) et heure d'embauche (contrat)
+- [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
+- [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
+- [ ] Habilitation à l'API DPAE de l'URSSAF et envoi direct (accord du porteur, K-243)

@@ -1,5 +1,5 @@
 /**
- * Historique HACCP par module (v0.137) : une seule vue pour chercher et exporter (Excel, CSV « ; ») les enregistrements
+ * Historique HACCP par module (v0.138) : une seule vue pour chercher et exporter (Excel, CSV « ; ») les enregistrements
  * d'une période, quel que soit le module. Lecture seule, droits haccp.view ; s'appuie sur les listes existantes
  * (filtrage organisation et établissements déjà fait par chacune).
  */

@@ -180,7 +180,7 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
     return photo ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
   });
 }
-/** Rafale (v0.137) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
+/** Rafale (v0.138) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
 export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
   return run("haccp.record", async (ctx) => {
     const file = f.get("photo");

@@ -115,7 +115,7 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
   });
 }
 
-/** Étiquette photographiée en rafale, sans choisir le produit (v0.137) : à compléter plus tard si besoin. */
+/** Étiquette photographiée en rafale, sans choisir le produit (v0.138) : à compléter plus tard si besoin. */
 export const UNIDENTIFIED_TRACE_LABEL = "Étiquette à identifier";
 
 /**

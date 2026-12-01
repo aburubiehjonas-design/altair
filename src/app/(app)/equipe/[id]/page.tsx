@@ -22,6 +22,9 @@ import { EmployeeForm } from "../employee-form";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
 import { AddContractForm, ArchiveEmployeeForm, DeleteEmployeeForm, EndContractForm, PlanningHiddenForm } from "../contract-forms";
 import { recordDpaeAction } from "../actions";
+import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
+import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
+import { DPAE_API } from "@/lib/integrations/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 
 const ACCESS_KINDS = [{ code: "staff", label: "Espace salarié complet" }, { code: "cuisine", label: "HACCP seulement (cuisine)" }, { code: "rh", label: "RH et planning" }] as const;
@@ -92,6 +95,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const mailReady = tab === "documents" && canManage && !!(await activeMailConfig(s.ctx.organizationId));
   const canSign = (kind: string) => mailReady && !!e.email && !e.archivedAt && SIGNABLE_KINDS.includes(kind as never);
   const access = tab === "informations" ? await employeeAccess(s.ctx, e.id) : null;
+  const dpae = new Map<string, DpaeOverview>(tab === "contrats" ? await Promise.all(chains.map(async ({ root }) => [root.id, await dpaeOverview(s.ctx, root.id)] as const)) : []);
   return (
     <>
       <PageHeader eyebrow={`ALTAIR Équipe · Matricule ${e.registryNumber}`} title={`${e.firstName} ${e.lastName}`}
@@ -131,7 +135,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Nom de naissance">{e.birthName}</Row>
               {e.lastName !== e.birthName && <Row label="Nom d'usage">{e.lastName}</Row>}
               <Row label="Genre">{e.gender ? GENDER[e.gender] : null}</Row>
-              <Row label="Naissance">{e.birthDate ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}` : null}</Row>
+              <Row label="Naissance">{e.birthDate ? `${day(e.birthDate)}${e.birthPlace ? ` à ${e.birthPlace}` : ""}${e.birthDepartment ? ` [${e.birthDepartment}]` : ""}${e.birthCountry ? ` (${e.birthCountry})` : ""}` : null}</Row>
               <Row label="Nationalité">{e.nationality}</Row>
               <Row label="Situation familiale">{e.familySituation}</Row>
               {data.canSeeSensitive && (e.workPermitType || e.workPermitExpiry) && <Row label="Titre de séjour">{[e.workPermitType, e.workPermitNumber, e.workPermitExpiry ? `valable jusqu'au ${day(e.workPermitExpiry)}` : null].filter(Boolean).join(" · ")}</Row>}
@@ -368,7 +372,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                 {chains.map(({ root, versions }) => (
                   <div key={root.id} className="overflow-x-auto">
                     <h3 className="mb-1 text-sm font-semibold">{contractKindLabel(root.kind)} du {day(root.startDate)}</h3>
-                    <DpaeBlock contract={root} canManage={canManage} today={today} />
+                    <DpaeBlock contract={root} canManage={canManage && !e.archivedAt} today={today} overview={dpae.get(root.id) ?? null} />
                     <table className={tableClass}>
                       <thead><tr><th>Version</th><th>Période</th><th>Poste</th><th>Classification</th><th className="text-right">Durée</th><th className="text-right">Rémunération brute</th></tr></thead>
                       <tbody>
@@ -418,8 +422,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
 }
 
 /** DPAE du contrat initial (ADR-094) : constat sur ce qui est enregistré dans ALTAIR, sans délai légal. */
-function DpaeBlock({ contract, canManage, today }: { contract: { id: string; startDate: string; dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null }; canManage: boolean; today: string }) {
+function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id: string; startDate: string; hireTime: string | null; dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null }; canManage: boolean; today: string; overview: DpaeOverview | null }) {
   const st = dpaeState(contract, today);
+  const btn = "inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-medium text-white hover:bg-accent-strong disabled:opacity-50";
   return (
     <div className="mb-2 rounded-lg border border-border px-3 py-2 text-xs" data-dpae={st}>
       <p className="flex flex-wrap items-center gap-2">
@@ -428,10 +433,34 @@ function DpaeBlock({ contract, canManage, today }: { contract: { id: string; sta
         {contract.dpaeDeclaredOn && <span className="text-muted">le {day(contract.dpaeDeclaredOn)}</span>}
         {contract.dpaeReference && <span className="text-muted">· n° {contract.dpaeReference}</span>}
         {contract.dpaeNote && <span className="text-muted">· {contract.dpaeNote}</span>}
+        {o?.receipt && <a href={`/fichiers/${o.receipt.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">Accusé de réception</a>}
+        {o?.prepared && <a href={`/fichiers/${o.prepared.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">DPAE préparée le {o.prepared.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</a>}
       </p>
+      {o && o.notApplicable && <p className="mt-1 text-muted">{o.notApplicable}</p>}
+      {o && !o.notApplicable && canManage && st !== "enregistree" && st !== "non_concernee_declaree" && (
+        <div className="mt-2 space-y-2" data-dpae-un-clic>
+          {o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).length > 0 ? (
+            <div className="rounded-md bg-surface-2 p-2">
+              <p className="mb-1 font-medium">Pour déclarer en un clic, complétez :</p>
+              <ul className="list-disc pl-4">{o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).map((m) => <li key={m}>{m}</li>)}</ul>
+            </div>
+          ) : (
+            <ActionForm action={declareDpaeAction} hidden={{ contractId: contract.id }} submit={o.prepared ? "Préparer à nouveau la DPAE" : "Déclarer la DPAE"} pending="Préparation…" buttonClass={btn} className="flex flex-wrap items-end gap-2 space-y-0">
+              <div><Label htmlFor={`dpae-h-${contract.id}`} required>Heure d&apos;embauche</Label><Input id={`dpae-h-${contract.id}`} name="hireTime" type="time" required defaultValue={contract.hireTime ?? ""} className="h-8 w-28" /></div>
+            </ActionForm>
+          )}
+          {o.missing.some((x) => x.startsWith("Numéro de sécurité sociale")) && <p className="text-muted">Numéro de sécurité sociale non renseigné : la DPAE se fait alors avec la date et le lieu de naissance.</p>}
+          <p className="text-muted">{o.transport.reason} Tout est repris de la fiche et du contrat : rien à ressaisir. Dépôt sur <a href={DPAE_API.depositUrl} target="_blank" rel="noopener" className="text-accent hover:underline">net-entreprises.fr</a> ou urssaf.fr.</p>
+          <ActionForm action={attachDpaeReceiptAction} hidden={{ contractId: contract.id }} submit="Ranger l'accusé de réception" pending="Envoi…" reset buttonClass="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent" className="flex flex-wrap items-end gap-2 space-y-0">
+            <div><Label htmlFor={`dpae-ar-${contract.id}`} required>Accusé de réception (PDF ou photo)</Label><Input id={`dpae-ar-${contract.id}`} name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="h-8 pt-1 text-xs" /></div>
+            <div><Label htmlFor={`dpae-ard-${contract.id}`}>Date</Label><Input id={`dpae-ard-${contract.id}`} name="declaredOn" type="date" max={today} defaultValue={today} className="h-8" /></div>
+            <div><Label htmlFor={`dpae-arr-${contract.id}`}>N° (facultatif)</Label><Input id={`dpae-arr-${contract.id}`} name="reference" maxLength={40} className="h-8 w-36" /></div>
+          </ActionForm>
+        </div>
+      )}
       {canManage && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-accent">Enregistrer ou corriger</summary>
+          <summary className="cursor-pointer text-accent">Saisir à la main ou corriger</summary>
           <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-xs font-medium text-white">
             <div className="grid gap-2 sm:grid-cols-2">
               <div><Label htmlFor={`dpae-s-${contract.id}`}>État</Label>
@@ -442,7 +471,7 @@ function DpaeBlock({ contract, canManage, today }: { contract: { id: string; sta
               <div><Label htmlFor={`dpae-r-${contract.id}`}>N° d&apos;accusé (facultatif)</Label><Input id={`dpae-r-${contract.id}`} name="reference" maxLength={40} defaultValue={contract.dpaeReference ?? ""} /></div>
               <div><Label htmlFor={`dpae-n-${contract.id}`}>Motif ou note</Label><Input id={`dpae-n-${contract.id}`} name="note" maxLength={300} defaultValue={contract.dpaeNote ?? ""} placeholder="Obligatoire pour « non concerné »" /></div>
             </div>
-            <p className="text-[11px] text-muted">ALTAIR ne transmet aucune déclaration et n&apos;indique aucun délai : il garde la trace de ce que vous avez fait. Chaque correction est inscrite au journal.</p>
+            <p className="text-[11px] text-muted">ALTAIR ne transmet rien à l&apos;URSSAF et n&apos;indique aucun délai : il garde la trace de ce que vous avez fait. Chaque correction est inscrite au journal.</p>
           </ActionForm>
         </details>
       )}

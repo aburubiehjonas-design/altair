@@ -1,5 +1,5 @@
 /**
- * Suivi HACCP jour par jour (v0.137) : pour chaque jour, ce qui est fait sur ce qui est attendu, module par module,
+ * Suivi HACCP jour par jour (v0.138) : pour chaque jour, ce qui est fait sur ce qui est attendu, module par module,
  * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, check-lists). Rien à saisir.
  * Un jour sans personne au planning (alors que l'établissement en a un) est marqué fermé.
  */

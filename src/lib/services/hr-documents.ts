@@ -28,7 +28,7 @@ export async function getEmployer(ctx: AccessContext, establishmentId: string, d
   return loadEmployer(ctx, establishmentId, dbx);
 }
 
-async function loadEmployer(ctx: AccessContext, establishmentId: string, dbx: DB) {
+export async function loadEmployer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   await requireEstablishment(ctx, establishmentId, dbx);
   const [r] = await dbx.select({ e: schema.establishments, c: schema.companies }).from(schema.establishments)
     .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))

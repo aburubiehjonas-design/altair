@@ -715,6 +715,13 @@
       "when": 1796116850997,
       "tag": "0101_haccp_automatique",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796117870543,
+      "tag": "0102_dpae_un_clic",
+      "breakpoints": true
     }
   ]
 }
