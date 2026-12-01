@@ -682,7 +682,11 @@ await step("planning : notes du jour, publication par équipe, PDF publié archi
   await p.waitForLoadState("networkidle");
   const note = p.locator("[data-day-note-form='2026-11-24']");
   await note.locator("input[name=text]").fill("Livraison e2e 9h");
-  await note.getByRole("button", { name: "Enregistrer la note" }).click();
+  // Attendre la réponse de l'action serveur avant de recharger (CI plus lente : le rechargement partait trop tôt).
+  await Promise.all([
+    p.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/planning")),
+    note.getByRole("button", { name: "Enregistrer la note" }).click(),
+  ]);
   await p.waitForLoadState("networkidle");
   await p.reload();
   assert.equal(await p.locator("[data-day-note-form='2026-11-24'] input[name=text]").inputValue(), "Livraison e2e 9h");
@@ -1236,9 +1240,18 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
-  // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables).
-  await p.locator("input[name=parts][value=espace]").uncheck();
-  await p.locator("input[name=parts][value=haccp]").check();
+  await p.waitForURL(/\/equipe\/[0-9a-f-]+/);
+  await p.waitForLoadState("networkidle");
+  // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
+  // pendant l'hydratation pouvait revenir cochée sur la CI.
+  const espace = p.locator("input[name=parts][value=espace]"), haccpBox = p.locator("input[name=parts][value=haccp]");
+  for (let i = 0; i < 5 && ((await espace.isChecked()) || !(await haccpBox.isChecked())); i++) {
+    await espace.uncheck();
+    await haccpBox.check();
+    await p.waitForTimeout(200);
+  }
+  assert.equal(await espace.isChecked(), false);
+  assert.equal(await haccpBox.isChecked(), true);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
