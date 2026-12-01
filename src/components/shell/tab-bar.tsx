@@ -33,19 +33,19 @@ const KITCHEN_TABS = [
 export function TabBar({ limited = false, haccpOnly = false, unread = 0 }: { limited?: boolean; haccpOnly?: boolean; unread?: number }) {
   const path = usePathname();
   const tabs = haccpOnly ? KITCHEN_TABS : limited ? STAFF_TABS : TABS;
-  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium touch-manipulation";
+  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";
   return (
-    <nav aria-label="Raccourcis" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <nav aria-label="Raccourcis" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden">
       {tabs.map((t) => {
         const active = t.match(path);
         return (
           <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={`${item} relative ${active ? "text-accent" : "text-muted"}`}>
-            <t.icon className="h-5 w-5" aria-hidden />{t.label}
+            <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}><t.icon className="h-5 w-5" aria-hidden /></span>{t.label}
             {t.href === "/messages" && unread > 0 && <span className="absolute right-[calc(50%-1.25rem)] top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-semibold text-white" aria-label={`${unread} non lu(s)`}>{unread}</span>}
           </Link>
         );
       })}
-      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}><Menu className="h-5 w-5" aria-hidden />Menu</label>
+      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}><span className="grid h-7 w-12 place-items-center"><Menu className="h-5 w-5" aria-hidden /></span>Menu</label>
     </nav>
   );
 }

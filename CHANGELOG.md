@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [À numéroter] — 01/12/2026 — Refonte graphique, étape 1 : design system, menu, en-tête, centre de commande
+### Modifié
+- **Design system v2 « Ciel d'encre, papier clair »** (`DESIGN_SYSTEM.md`) : nouveaux jetons (papier clair chaud, encre marine, bleu Altaïr, or de l'étoile), ombres, rayons, typographies Plus Jakarta Sans / Inter / Instrument Serif, mouvements discrets coupés par « réduire les animations ».
+- **Composants de base** redessinés (boutons, cartes, pastilles, champs, alertes avec pictogramme, états vides, en-têtes de page, tableaux à en-têtes teintés) ; les champs écrits à la main héritent du même dessin (fond, focus, flèche des listes).
+- **Menu latéral** en encre marine dans les deux thèmes, 216 px, **repliable en rail d'icônes** (choix mémorisé), page active repérée d'un trait or ; tiroir et barre d'onglets revus sur téléphone.
+- **En-tête** : sélecteur d'organisation et recherche en pilule, pastille d'initiales, notifications.
+- **Centre de commande** : bandeau d'accueil (salutation, date, filtre), sections titrées, cartes d'indicateurs (évolutions N-1 / N-2 en pastilles fléchées), graphique des ventes en dégradé, tuiles avec pictogramme et survol.
+### Technique
+- `text-accent` et les aplats d'état (`bg-danger`…) passent par des jetons distincts pour tenir le contraste AA dans les deux thèmes ; transition de page par `src/app/(app)/template.tsx`. Aucune route, action, API ni donnée modifiée.
 ## [0.164.0] — 01/12/2026 — Rentabilité (P1) et marketing (P4) : la suite
 ### Ajouté
 - **Tuile « Activité »** de l'accueil : présents / prévus (pointeuse), livraisons attendues et en retard (commandes), tâches faites / prévues ; chaque bloc selon les droits.

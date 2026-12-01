@@ -14,7 +14,7 @@ function readSeen(): string | null {
  * Lien « Nouveautés » de la barre latérale, avec une pastille tant que la dernière version n'a pas été consultée.
  * `seen` vient du compte (suit la personne d'un appareil à l'autre) ; le navigateur sert seulement à masquer la pastille aussitôt.
  */
-export function WhatsNewLink({ version, seen, active }: { version: string; seen?: string | null; active: boolean }) {
+export function WhatsNewLink({ version, seen, active, className }: { version: string; seen?: string | null; active: boolean; className?: string }) {
   const [unseen, setUnseen] = useState(false);
   useEffect(() => {
     const sync = () => setUnseen(seen !== version && readSeen() !== version);
@@ -23,14 +23,10 @@ export function WhatsNewLink({ version, seen, active }: { version: string; seen?
     return () => window.removeEventListener(EVENT, sync);
   }, [version, seen]);
   return (
-    <Link
-      href="/nouveautes"
-      aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${active ? "bg-accent-soft text-fg" : "text-fg/85 hover:bg-surface-2"}`}
-    >
-      <Sparkles className={`h-4 w-4 shrink-0 ${active ? "text-accent" : ""}`} aria-hidden />
-      <span className="flex-1 truncate">Nouveautés</span>
-      {unseen ? <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-white" aria-label="Nouvelle mise à jour">v{version}</span> : <span className="text-[9px] text-muted/60">v{version}</span>}
+    <Link href="/nouveautes" aria-current={active ? "page" : undefined} title="Nouveautés" className={className}>
+      <Sparkles className={`h-4 w-4 shrink-0 ${active || unseen ? "text-aube" : ""}`} aria-hidden />
+      <span className="nav-label flex-1 truncate">Nouveautés</span>
+      {unseen ? <span className="nav-extra rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold text-white" aria-label="Nouvelle mise à jour">v{version}</span> : <span className="nav-extra text-[10px] text-muted">v{version}</span>}
     </Link>
   );
 }
