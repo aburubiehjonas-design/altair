@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.175.0",
+    date: "2026-12-01",
+    title: "Mode clair partout",
+    highlights: [
+      { text: "ALTAIR s'affiche désormais toujours en clair, sur tous les écrans et tous les appareils. Le mode sombre et son bouton lune / soleil sont retirés.", href: "/" },
+    ],
+  },
+  {
     version: "0.174.0",
     date: "2026-12-01",
     title: "Nouveau design sur les derniers écrans",

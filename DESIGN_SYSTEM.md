@@ -2,8 +2,8 @@
 
 Refonte du 01/12/2026. Références étudiées (Skello, Combo, Onrush) : on en garde les codes du SaaS moderne (interfaces aérées, grands titres, boutons nets, cartes douces, hiérarchie forte) sans en reprendre l'apparence. L'identité ALTAIR tient en quatre choix :
 
-1. **L'encre marine** (`#0B1024`) : menu latéral et bandeaux d'accueil restent sombres dans les deux thèmes (classe `.ink`).
-2. **Le papier clair** (`#F6F4EF`) : fond chaud en thème clair, cartes blanches ; en thème sombre, encre profonde `#070A18`.
+1. **L'encre marine** (`#0B1024`) : menu latéral et bandeaux d'accueil restent marine par dessin (classe `.ink`).
+2. **Le papier clair** (`#F6F4EF`) : fond chaud, cartes blanches. Thème unique : le mode sombre a été retiré le 01/12/2026 à la demande du porteur.
 3. **Le bleu Altaïr** (`#3550F0`) pour l'action, et **l'or de l'étoile** (`--aube`, `#E39A1C`) réservé aux repères (page active, maximum d'un graphique, pastille d'en-tête).
 4. **Trois voix typographiques** : Plus Jakarta Sans (titres), Inter (interface et chiffres tabulaires), Instrument Serif italique (accroches : salutation, slogan). Polices libres (OFL), servies par l'application.
 
@@ -51,4 +51,4 @@ Les champs écrits à la main (`<input>`, `<select>`, `<textarea>`) reçoivent l
 - Chaque KPI affiche son statut de donnée ; « DÉMO » sur toute donnée fictive ; bandeau violet sur toute organisation de démonstration.
 - États obligatoires : chargement (`loading.tsx`), vide (`EmptyState`), erreur (`error.tsx`, `Alert`).
 - Accessibilité : labels associés, `aria-live` sur résultats de formulaire, focus visible, navigation clavier, contrastes AA, pas de défilement horizontal de 390 à 1440 px.
-- Thème clair ou sombre selon l'appareil, choix mémorisé localement. Aucune couleur écrite en dur dans un écran : tout passe par les jetons.
+- Un seul thème, clair, quel que soit le réglage de l'appareil. Aucune couleur écrite en dur dans un écran : tout passe par les jetons.

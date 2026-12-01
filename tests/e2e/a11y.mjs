@@ -1,6 +1,6 @@
 /**
  * Contrôle d'accessibilité automatique (P0 §23, ADR-186) : axe-core (règles WCAG 2.1 niveaux A et AA) sur les pages
- * principales, en mode clair et en mode sombre, sur l'application lancée avec la base de démonstration.
+ * principales, en mode clair (thème unique), sur l'application lancée avec la base de démonstration.
  * Usage : BASE_URL=http://localhost:3000 DEMO_PASSWORD=... pnpm test:a11y
  * Échoue sur toute violation « critique » ou « sérieuse » ; les autres sont listées (à corriger au fil de l'eau).
  */
@@ -42,7 +42,7 @@ async function audit(page, url, scheme) {
   if (!res.length) report.push(`✓ [${scheme}] ${url}`);
 }
 
-for (const scheme of ["light", "dark"]) {
+for (const scheme of ["light"]) { // thème clair unique depuis le 01/12/2026
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", colorScheme: scheme });
   const page = await ctx.newPage();
   for (const url of PUBLIC) await audit(page, url, scheme);
