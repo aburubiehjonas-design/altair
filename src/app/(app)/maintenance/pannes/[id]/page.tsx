@@ -74,10 +74,10 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
               {q.status === "a_valider" && !canApprove && <p className="mt-1 text-xs text-muted">En attente de la direction.</p>}
             </li>
           ))}</ul>}
-          {canManage && issue.status !== "resolu" && !validated && <details className="rounded-lg border border-border p-3" open={!quotes.length}>
-            <summary className="cursor-pointer text-sm font-medium text-accent">Ajouter un devis</summary>
-            <div className="mt-3"><QuoteForm issueId={issue.id} today={today} defaultRepairer={quotes[0]?.repairer ?? null} /></div>
-          </details>}
+          {canManage && issue.status !== "resolu" && !validated && <div className="rounded-lg border border-border p-3">
+            <p className="mb-3 text-sm font-medium">{quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}</p>
+            <QuoteForm issueId={issue.id} today={today} defaultRepairer={quotes[0]?.repairer ?? null} />
+          </div>}
         </Card>
 
         <Card className="min-w-0" data-invoice>
