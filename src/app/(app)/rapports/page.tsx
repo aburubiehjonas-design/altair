@@ -60,14 +60,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <input type="hidden" name="p" value="perso" />
         {Object.entries(q.customQs).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {many && <div>
-          <label htmlFor="r-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
+          <label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
           <Select id="r-e" name="e" defaultValue={q.scope.selection} className="h-11 min-w-48 text-[13px] lg:h-9">
             <option value="all">Tous les établissements (groupe)</option>
             {q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
         </div>}
-        <div><label htmlFor="r-du" className="mb-1 block text-[11px] text-muted">Du</label><Input id="r-du" type="date" name="du" defaultValue={q.period.from} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
-        <div><label htmlFor="r-au" className="mb-1 block text-[11px] text-muted">Au</label><Input id="r-au" type="date" name="au" defaultValue={q.period.to} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
+        <div><label htmlFor="r-du" className="mb-1.5 block text-[13px] font-medium text-fg/90">Du</label><Input id="r-du" type="date" name="du" defaultValue={q.period.from} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
+        <div><label htmlFor="r-au" className="mb-1.5 block text-[13px] font-medium text-fg/90">Au</label><Input id="r-au" type="date" name="au" defaultValue={q.period.to} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
         <button type="submit" className={small}>Afficher</button>
       </form>
 
@@ -83,18 +83,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               const hasPrev = sec.lines.some((l) => l.previous !== undefined);
               return (
                 <Card key={sec.title} className="min-w-0 overflow-x-auto p-0" data-report-section={sec.title}>
-                  <h3 className="px-4 pt-4 text-[15px] font-semibold text-fg">{sec.title}</h3>
+                  <h3 className="mb-3 text-[15px] font-semibold text-fg">{sec.title}</h3>
                   {sec.lines.length > 0 && (
                     <table className={tableClass}>
-                      <thead><tr><th>Indicateur</th><th className="text-right">{hasPrev ? "Période" : "Valeur"}</th>{hasPrev && <><th className="text-right">Avant</th><th className="text-right">N-1</th></>}<th>Statut</th></tr></thead>
+                      <thead><tr><th>Indicateur</th><th className="!text-right">{hasPrev ? "Période" : "Valeur"}</th>{hasPrev && <><th className="!text-right">Avant</th><th className="!text-right">N-1</th></>}<th>Statut</th></tr></thead>
                       <tbody>{sec.lines.map((l) => (
-                        <tr key={l.label}><td>{l.label}</td><td className="num text-right font-medium">{l.value}</td>{hasPrev && <><td className="num text-right text-muted">{l.previous ?? "—"}</td><td className="num text-right text-muted" data-last-year>{l.lastYear ?? "—"}</td></>}<td className="text-xs text-muted">{l.note ?? ""}</td></tr>
+                        <tr key={l.label}><td className="min-w-[12rem]">{l.label}</td><td className="num text-right font-medium">{l.value}</td>{hasPrev && <><td className="num text-right text-muted">{l.previous ?? "—"}</td><td className="num text-right text-muted" data-last-year>{l.lastYear ?? "—"}</td></>}<td className="text-xs text-muted">{l.note ?? ""}</td></tr>
                       ))}</tbody>
                     </table>
                   )}
                   {sec.table && (
                     <table className={tableClass}>
-                      <thead><tr>{sec.table.columns.map((c, i) => <th key={c} className={i ? "text-right" : undefined}>{c}</th>)}</tr></thead>
+                      <thead><tr>{sec.table.columns.map((c, i) => <th key={c} className={i ? "!text-right" : undefined}>{c}</th>)}</tr></thead>
                       <tbody>{sec.table.rows.map((row, i) => <tr key={i}>{row.map((c, j) => <td key={j} className={j ? "num text-right" : undefined}>{c}</td>)}</tr>)}</tbody>
                     </table>
                   )}
@@ -123,10 +123,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     return (
                       <li key={i.key} className="flex items-center gap-2" data-indicator={i.key}>
                         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm lg:min-h-9">
-                          <input type="checkbox" name="ind" value={i.key} defaultChecked={at >= 0} className="h-4 w-4" />
+                          <input type="checkbox" name="ind" value={i.key} defaultChecked={at >= 0} className="h-4 w-4 shrink-0" />
                           <span className="min-w-0">{i.label}{i.sensitive && <span className="ml-1 text-[11px] text-muted">(confidentiel)</span>}</span>
                         </label>
-                        <Input type="number" name={`rang_${i.key}`} min={1} max={REPORT_INDICATORS.length} defaultValue={at >= 0 ? at + 1 : ""} aria-label={`Rang : ${i.label}`} className="h-11 w-16 text-[13px] lg:h-9" />
+                        <Input type="number" name={`rang_${i.key}`} min={1} max={REPORT_INDICATORS.length} defaultValue={at >= 0 ? at + 1 : ""} aria-label={`Rang : ${i.label}`} className="h-11 w-16 shrink-0 px-2 text-center text-[13px] lg:h-9" />
                       </li>
                     );
                   })}</ul>
@@ -184,13 +184,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <legend className="mb-1.5 text-xs font-medium text-muted">Jours d&apos;envoi (seulement pour « chaque jour choisi » : le rapport porte sur la veille)</legend>
                     <div className="flex flex-wrap gap-1">{WEEKDAYS.map((w) => (
                       <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
-                        <input type="checkbox" name="weekdays" value={w.n} defaultChecked={w.n <= 5} className="h-4 w-4" />{w.short}
+                        <input type="checkbox" name="weekdays" value={w.n} defaultChecked={w.n <= 5} className="h-4 w-4 shrink-0" />{w.short}
                       </label>
                     ))}</div>
                   </fieldset>
                   <div className="flex flex-wrap gap-x-4">
-                    <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="attachPdf" defaultChecked className="h-4 w-4" />Joindre le PDF</label>
-                    <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="notifyInApp" defaultChecked className="h-4 w-4" />Notification dans ALTAIR</label>
+                    <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="attachPdf" defaultChecked className="h-4 w-4 shrink-0" />Joindre le PDF</label>
+                    <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><input type="checkbox" name="notifyInApp" defaultChecked className="h-4 w-4 shrink-0" />Notification dans ALTAIR</label>
                   </div>
                   {many && <div><Label htmlFor="sc-e">Établissement</Label>
                     <Select id="sc-e" name="establishmentId" defaultValue={preEst} className="h-11 w-full lg:h-9"><option value="">Tous les établissements</option>{q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}

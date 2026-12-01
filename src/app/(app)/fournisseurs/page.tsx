@@ -23,7 +23,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Fournisseurs" description="Base fournisseurs de l'organisation : coordonnées, délais de paiement, historique des factures." />
-      <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardTitle hint={`${suppliers.length} fournisseur(s)`} action={<Link href={showArchived ? "/fournisseurs" : "/fournisseurs?archives=1"} className="text-xs text-muted hover:text-fg">{showArchived ? "Masquer les archivés" : "Afficher les archivés"}</Link>}>Liste</CardTitle>
           {!suppliers.length ? <EmptyState title="Aucun fournisseur">Créez vos fournisseurs habituels pour saisir leurs factures.</EmptyState> : (

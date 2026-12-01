@@ -29,7 +29,7 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
         description="Les postes à nettoyer aujourd'hui selon leur fréquence. Cochez ce qui est fait : l'heure et votre nom sont enregistrés."
         actions={<>
           <EstablishmentPicker action="/haccp/nettoyage" establishments={scope.establishments} selected={est?.id ?? ""} />
-          {canManage && est && <Link href={`/haccp/nettoyage/plan?e=${est.id}`} className={buttonClass("secondary")}>Modifier le plan</Link>}
+          {canManage && est && <Link href={`/haccp/nettoyage/plan?e=${est.id}`} className={`${buttonClass("secondary")} self-end`}>Modifier le plan</Link>}
         </>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : !plan.length ? (
         <EmptyState title="Aucun plan de nettoyage">

@@ -27,8 +27,8 @@ function RuleFields({ establishments, d }: { establishments: { id: string; name:
       <div><Label htmlFor={`fr-pay-${id}`}>Moyen de paiement contenant</Label><Input id={`fr-pay-${id}`} name="matchPayment" defaultValue={d.matchPayment ?? ""} maxLength={40} placeholder="uber" /></div>
       <div><Label htmlFor={`fr-ch-${id}`}>Canal de vente</Label><Select id={`fr-ch-${id}`} name="matchChannel" defaultValue={d.matchChannel ?? ""}><option value="">Tous</option>{Object.entries(SALES_CHANNELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
       <div><Label htmlFor={`fr-fixed-${id}`}>Forfait mensuel HT</Label><Input id={`fr-fixed-${id}`} name="fixedMonthlyHt" inputMode="decimal" defaultValue={d.fixedMonthlyHt ? fr(d.fixedMonthlyHt) : ""} placeholder="0,00" /></div>
-      <div className="grid grid-cols-2 gap-2"><div><Label htmlFor={`fr-from-${id}`} required>Depuis</Label><Input id={`fr-from-${id}`} name="validFrom" type="date" defaultValue={d.validFrom} /></div>
-        <div><Label htmlFor={`fr-to-${id}`}>Jusqu&apos;au</Label><Input id={`fr-to-${id}`} name="validTo" type="date" defaultValue={d.validTo ?? ""} /></div></div>
+      <div className="grid grid-cols-2 gap-2"><div><Label htmlFor={`fr-from-${id}`} required>Depuis</Label><Input id={`fr-from-${id}`} name="validFrom" type="date" defaultValue={d.validFrom} className="!px-2 !text-[13px]" /></div>
+        <div><Label htmlFor={`fr-to-${id}`}>Jusqu&apos;au</Label><Input id={`fr-to-${id}`} name="validTo" type="date" defaultValue={d.validTo ?? ""} className="!px-2 !text-[13px]" /></div></div>
     </div>
   );
 }

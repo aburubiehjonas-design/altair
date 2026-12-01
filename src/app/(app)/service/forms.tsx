@@ -10,8 +10,8 @@ const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-
 
 function PhotoField({ label = "Photo (facultative)" }: { label?: string }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-sm text-muted">
-      <Camera className="h-4 w-4 shrink-0" aria-hidden /><span className="flex-1">{label}</span>
+    <label className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 py-2 text-sm text-muted">
+      <Camera className="h-4 w-4 shrink-0" aria-hidden /><span className="min-w-[9rem] flex-1">{label}</span>
       <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label={label} className="max-w-40 text-xs" />
     </label>
   );
@@ -55,9 +55,9 @@ export function CashCountForm({ establishmentId, denominations }: { establishmen
       {(["billet", "piece"] as const).map((k) => (
         <fieldset key={k} className="min-w-0">
           <legend className="mb-1.5 text-[13px] font-medium text-fg/90">{k === "billet" ? "Billets" : "Pièces"}</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             {denominations.filter((d) => d.kind === k).map((d) => (
-              <label key={d.code} className="flex items-center gap-2 rounded-xl border border-border bg-surface-2/60 px-2 py-1.5 text-sm">
+              <label key={d.code} className="flex items-center gap-2 text-sm">
                 <span className="num w-12 shrink-0 font-semibold text-fg">{d.label}</span>
                 <input name={`n:${d.code}`} inputMode="numeric" pattern="[0-9]*" maxLength={6} aria-label={`Nombre de ${d.label}`} placeholder="0"
                   value={counts[d.code] ?? ""} onChange={(e) => setCounts((c) => ({ ...c, [d.code]: e.target.value.replace(/\D/g, "") }))}
@@ -112,7 +112,7 @@ export function IncidentForm({ establishmentId, kinds, severities, notice }: { e
       <div><Label htmlFor="in-title" required>En quelques mots</Label><Input id="in-title" name="title" required minLength={3} maxLength={160} placeholder="Ex. Client mécontent de l'attente, verre cassé en salle" /></div>
       <div><Label htmlFor="in-desc">Ce qui s&apos;est passé</Label><textarea id="in-desc" name="description" maxLength={2000} rows={3} className={area} /></div>
       <div><Label htmlFor="in-act">Ce qui a été fait sur le moment</Label><textarea id="in-act" name="actionsTaken" maxLength={1000} rows={2} className={area} placeholder="Ex. Dessert offert, zone sécurisée, responsable prévenu" /></div>
-      <div className="max-w-40"><Label htmlFor="in-time">Heure (vide = maintenant)</Label><Input id="in-time" name="occurredTime" type="time" /></div>
+      <div className="max-w-56"><Label htmlFor="in-time">Heure (vide = maintenant)</Label><Input id="in-time" name="occurredTime" type="time" /></div>
       <PhotoField />
     </ActionForm>
   );

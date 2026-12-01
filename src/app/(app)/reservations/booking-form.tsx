@@ -95,7 +95,7 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
   const card = "rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs";
   const step = "grid h-12 w-12 place-items-center rounded-[10px] border border-border bg-surface shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 lg:h-10 lg:w-10";
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-2xl space-y-4">
       <section className={card} aria-labelledby="b-cov">
         <h2 id="b-cov" className="mb-3 text-[15px] font-semibold text-fg">Couverts</h2>
         <div className="flex items-center gap-2">

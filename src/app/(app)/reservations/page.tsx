@@ -20,9 +20,9 @@ type Row = Awaited<ReturnType<typeof dayAgenda>>["all"][number];
 function ResRow({ r, canManage }: { r: Row; canManage: boolean }) {
   const off = r.status === "annulee" || r.status === "no_show";
   return (
-    <li className={`flex items-start gap-3 py-3 ${off ? "opacity-60" : ""}`}>
+    <li className={`flex items-start gap-x-3 gap-y-2 py-3 max-sm:flex-wrap ${off ? "opacity-60" : ""}`}>
       <span className="w-12 shrink-0 pt-0.5 text-sm font-semibold num">{r.time}</span>
-      <Link href={`/reservations/${r.id}`} className="min-w-0 flex-1">
+      <Link href={`/reservations/${r.id}`} className="min-w-0 flex-1 max-sm:basis-[calc(100%-3.75rem)]">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={`font-medium ${off ? "line-through" : ""}`}>{r.name}</span>
           <Badge tone="neutral">{r.covers} couv.</Badge>

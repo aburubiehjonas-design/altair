@@ -28,14 +28,14 @@ export function detailQuery(base: { e: string; from: string; to: string }, f: Sa
   return q.toString();
 }
 
-const sel = "h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg";
+const sel = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
 
 export function DetailFilterForm({ action, establishments, selection, period, filters, options, extra, children }: {
   action: string; establishments: { id: string; name: string }[]; selection: string; period: { from: string; to: string }; filters: SalesDetailFilters;
   options: { services: string[]; servers: string[]; channels: string[]; tables: string[] }; extra?: Record<string, string>; children?: React.ReactNode;
 }) {
   return (
-    <form method="get" action={action} className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtres des ventes détaillées">
+    <form method="get" action={action} className="mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap [&>div]:min-w-0" aria-label="Filtres des ventes détaillées">
       <div><label htmlFor="d-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
         <select id="d-e" name="e" defaultValue={selection} className={sel}>
           {establishments.length > 1 && <option value="all">Tous</option>}
@@ -69,7 +69,7 @@ export function DetailFilterForm({ action, establishments, selection, period, fi
       )}
       {children}
       {extra && Object.entries(extra).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
+      <button type="submit" className={buttonClass("secondary", "sm") + " h-10 max-sm:col-span-2"}>Appliquer</button>
     </form>
   );
 }

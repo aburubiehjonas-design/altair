@@ -40,13 +40,13 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <DetailFilterForm action="/ventes/tickets" establishments={scope.establishments} selection={scope.selection} period={scope.period} filters={res.withServerDetail ? filters : { ...filters, server: null }} options={detail.options}>
         <div><label htmlFor="t-q" className="mb-1.5 block text-[13px] font-medium text-fg/90">Rechercher</label>
-          <input id="t-q" name="q" defaultValue={search} placeholder="N° de ticket, produit…" maxLength={80} className="h-9 w-48 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
+          <input id="t-q" name="q" defaultValue={search} placeholder="N° de ticket, produit…" maxLength={80} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-48" /></div>
         <div><label htmlFor="t-signal" className="mb-1.5 block text-[13px] font-medium text-fg/90">À vérifier</label>
-          <select id="t-signal" name="signal" defaultValue={flag ?? ""} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg">
+          <select id="t-signal" name="signal" defaultValue={flag ?? ""} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto sm:max-w-56">
             <option value="">Tous les tickets</option>{FLAGS.map((f) => <option key={f} value={f}>{TICKET_FLAG_LABEL[f]}</option>)}
           </select></div>
         <div><label htmlFor="t-tri" className="mb-1.5 block text-[13px] font-medium text-fg/90">Tri</label>
-          <select id="t-tri" name="tri" defaultValue={sort} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg">
+          <select id="t-tri" name="tri" defaultValue={sort} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto">
             {(Object.keys(SORTS) as TicketSort[]).map((k) => <option key={k} value={k}>{SORTS[k]}</option>)}
           </select></div>
       </DetailFilterForm>
@@ -55,14 +55,14 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           <>
             <p className="mb-2 text-xs text-muted" data-ticket-total={res.total}>{res.total.toLocaleString("fr-FR")} ticket(s){res.isDemo && <Badge tone="demo" className="ml-2">DÉMO</Badge>}</p>
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead><tr><th>Date</th><th>Heure</th><th>Ticket</th>{scope.establishmentIds.length > 1 && <th>Établissement</th>}<th>Service</th>{res.withServerDetail && <th>Serveur</th>}<th>Table</th><th>Canal</th><th className="text-right">Couverts</th><th className="text-right">Articles</th><th className="text-right">Total TTC</th><th>Paiement</th><th>À vérifier</th></tr></thead>
                 <tbody>
                   {res.rows.map((t) => (
                     <tr key={t.key} data-ticket={t.ticketRef}>
                       <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
                       <td className="num">{t.time ?? "—"}</td>
-                      <td><Link className="text-accent hover:underline" href={`/ventes/tickets/detail?${new URLSearchParams({ e: t.establishmentId, d: t.businessDate, ref: t.ticketRef })}`}>{t.ticketRef}</Link></td>
+                      <td><Link className="whitespace-nowrap font-medium text-accent hover:underline" href={`/ventes/tickets/detail?${new URLSearchParams({ e: t.establishmentId, d: t.businessDate, ref: t.ticketRef })}`}>{t.ticketRef}</Link></td>
                       {scope.establishmentIds.length > 1 && <td className="text-xs">{estName.get(t.establishmentId)}</td>}
                       <td className="text-xs">{t.service ?? "—"}</td>
                       {res.withServerDetail && <td className="text-xs">{t.servers.join(", ") || "—"}</td>}

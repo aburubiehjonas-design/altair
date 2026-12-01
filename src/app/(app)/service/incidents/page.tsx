@@ -28,7 +28,7 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
         description="Réclamation, accident, casse, vol, sécurité, hygiène : noté sur le moment avec photo, suivi jusqu'à la clôture. Les pannes d'équipement restent dans Maintenance."
         actions={<EstablishmentPicker action="/service/incidents" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
-        <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
           <div className="min-w-0 space-y-6">
             <Card>
               <CardTitle hint="ouverts d'abord, puis 90 derniers jours">Incidents</CardTitle>

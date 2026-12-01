@@ -17,15 +17,15 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
   const editId = typeof sp.edit === "string" ? sp.edit : null;
   const t = est && editId ? (await listChecklistTemplates(s.ctx, est.id, { includeArchived: true })).find((x) => x.template.id === editId)?.template : undefined;
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="max-w-2xl">
       <PageHeader eyebrow="ALTAIR HACCP" title={t ? `Modifier « ${t.name} »` : "Nouvelle check-list"}
         description="Un point de contrôle par ligne. Les check-lists déjà remplies gardent leurs points d'origine."
-        actions={est && <Link href={`/haccp/checklists?e=${est.id}`} className="text-sm text-muted hover:text-fg">Retour</Link>} />
+        actions={est && <Link href={`/haccp/checklists?e=${est.id}`} className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour</Link>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card>
           <ActionForm action={saveChecklistTemplateAction} hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }} submit={t ? "Enregistrer" : "Créer la check-list"}>
             <div><Label htmlFor="cl-name" required>Nom</Label><Input id="cl-name" name="name" required maxLength={80} defaultValue={t?.name ?? ""} placeholder="Ex. Fin de service, Contrôle hebdomadaire" /></div>
-            <div className="max-w-48">
+            <div className="[&>input]:max-w-48">
               <Label htmlFor="cl-due">À faire avant (facultatif)</Label>
               <Input id="cl-due" name="dueBy" type="time" defaultValue={t?.dueBy ?? ""} />
               <p className="mt-1 text-xs text-muted">Passé cette heure sans check-list remplie, l&apos;alerte devient importante.</p>
@@ -33,7 +33,7 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
             <div>
               <Label htmlFor="cl-items" required>Points de contrôle (un par ligne)</Label>
               <textarea id="cl-items" name="items" required rows={12} defaultValue={t?.items.map((x, i) => (t.photoItems?.includes(i) ? `${x} [photo]` : x)).join("\n") ?? ""} placeholder={"Mains lavées, tenue propre\nTempératures relevées\nAlarme activée [photo]"}
-                className="w-full rounded-[10px] border border-border p-3 text-sm text-fg" />
+                className="w-full rounded-[10px] border border-border bg-field p-3 text-sm text-fg shadow-xs placeholder:text-muted" />
               <p className="mt-1 text-xs text-muted">Ajoutez « [photo] » à la fin d&apos;un point pour exiger une photo de preuve (prise avec le téléphone au moment du contrôle).</p>
             </div>
           </ActionForm>

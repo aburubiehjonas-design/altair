@@ -11,7 +11,7 @@ export function ImportForm({ establishments, defaultEstablishment }: { establish
   const actionSubmit = useKeptSubmit(state, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1.5fr_1fr]">
         <div>
           <Label htmlFor="establishmentId" required>Établissement</Label>
           <Select id="establishmentId" name="establishmentId" defaultValue={defaultEstablishment} required>
@@ -20,7 +20,7 @@ export function ImportForm({ establishments, defaultEstablishment }: { establish
         </div>
         <div>
           <Label htmlFor="file" required>Fichier CSV (5 Mo max.)</Label>
-          <Input id="file" name="file" type="file" accept=".csv,text/csv,.txt" required className="py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:text-fg" />
+          <Input id="file" name="file" type="file" accept=".csv,text/csv,.txt" required className="cursor-pointer border-dashed border-border-strong py-1.5 text-[13px] text-muted hover:border-accent file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg" />
         </div>
         <div>
           <Label htmlFor="format">Format du fichier</Label>

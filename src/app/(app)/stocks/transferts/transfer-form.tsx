@@ -23,17 +23,17 @@ export function TransferForm({ establishments, items, today }: { establishments:
         {rows.map((r, i) => {
           const it = byId.get(r.itemId);
           return (
-            <div key={r.key} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+            <div key={r.key} className="grid items-center gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
               <Select aria-label={`Produit ${i + 1}`} name="itemId" value={r.itemId} onChange={(e) => setRows((xs) => xs.map((x) => (x.key === r.key ? { ...x, itemId: e.target.value } : x)))}>
                 <option value="">Choisir un produit…</option>{items.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}
               </Select>
               <Input aria-label={`Quantité ${i + 1}`} name="quantity" inputMode="decimal" placeholder="Quantité" />
               <Select aria-label={`Unité ${i + 1}`} name="unit" key={r.itemId} defaultValue={it?.unit}>{(it?.units ?? [""]).map((u) => <option key={u} value={u}>{u || "—"}</option>)}</Select>
-              <button type="button" className="text-xs text-muted underline" onClick={() => setRows((xs) => (xs.length > 1 ? xs.filter((x) => x.key !== r.key) : xs))}>Retirer</button>
+              <button type="button" className="inline-flex h-10 items-center justify-center justify-self-start rounded-[10px] px-3 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-fg" onClick={() => setRows((xs) => (xs.length > 1 ? xs.filter((x) => x.key !== r.key) : xs))}>Retirer</button>
             </div>
           );
         })}
-        <button type="button" className="text-sm text-accent underline" onClick={() => setRows((xs) => [...xs, { key: Math.max(...xs.map((x) => x.key)) + 1, itemId: "" }])}>Ajouter un produit</button>
+        <button type="button" className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-accent hover:bg-accent-soft" onClick={() => setRows((xs) => [...xs, { key: Math.max(...xs.map((x) => x.key)) + 1, itemId: "" }])}>Ajouter un produit</button>
       </div>
       <div><Label htmlFor="tr-comment">Commentaire</Label><Input id="tr-comment" name="comment" maxLength={500} /></div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="allowBeyondStock" className="h-4 w-4 accent-[var(--accent)]" /> Dépasser le stock connu (stock inconnu ou insuffisant dans l&apos;établissement de départ)</label>

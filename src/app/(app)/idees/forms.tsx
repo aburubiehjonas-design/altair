@@ -63,7 +63,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       )}
       <div>
         <Label htmlFor="fb-body">Détails</Label>
-        <textarea id="fb-body" name="body" maxLength={4000} rows={4} className="w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs"
+        <textarea id="fb-body" name="body" maxLength={4000} rows={4} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs"
           placeholder={kind === "probleme" ? "Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé." : "Comment vous l'utiliseriez au quotidien, ce que cela vous ferait gagner."} />
       </div>
       <div>
@@ -82,7 +82,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       </div>
       {pagePath && <p className="text-xs text-muted">Envoyé depuis la page <code>{pagePath}</code> : la page, votre rôle et la version d&apos;ALTAIR sont joints automatiquement.</p>}
       <Msg s={s} />
-      <button type="submit" disabled={pending} className="h-12 w-full rounded-[10px] bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:w-auto sm:px-8">{pending ? "Envoi…" : "Envoyer"}</button>
+      <button type="submit" disabled={pending} className="h-11 w-full rounded-[10px] bg-accent text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:h-10 sm:w-auto sm:px-6">{pending ? "Envoi…" : "Envoyer"}</button>
     </form>
   );
 }

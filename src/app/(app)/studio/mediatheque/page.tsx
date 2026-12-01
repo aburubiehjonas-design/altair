@@ -31,13 +31,13 @@ export default async function MediathequePage({ searchParams }: { searchParams: 
       <PageHeader eyebrow="ALTAIR Croissance" title="Médiathèque"
         description="Toutes vos photos au même endroit. Elle se remplit seule : la photo du plat posée sur une fiche technique et chaque photo utilisée dans le Studio y sont rangées, une seule fois par image. Choisissez-les ensuite dans le Studio." />
       {manage && <Card className="mb-6"><CardTitle hint="JPEG, PNG ou WebP ; une photo de téléphone est réduite avant l'envoi">Ajouter une photo</CardTitle><MediaUploadForm establishments={scope.establishments.map((e) => ({ id: e.id, name: e.name }))} /></Card>}
-      <nav aria-label="Filtres" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <Link href={link({ source: null })} className={source ? "text-muted hover:text-fg" : "font-medium text-accent"}>Toutes</Link>
-        {(Object.keys(MEDIA_SOURCES) as MediaSource[]).map((k) => <Link key={k} href={link({ source: k })} className={source === k ? "font-medium text-accent" : "text-muted hover:text-fg"}>{MEDIA_SOURCES[k]}</Link>)}
-        <span className="text-border">|</span>
+      <nav aria-label="Filtres" className="mb-5 flex flex-wrap items-center gap-1.5 text-sm">
+        <Link href={link({ source: null })} className={source ? "rounded-full px-3 py-1 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg" : "rounded-full bg-accent-soft px-3 py-1 text-[13px] font-semibold text-accent"}>Toutes</Link>
+        {(Object.keys(MEDIA_SOURCES) as MediaSource[]).map((k) => <Link key={k} href={link({ source: k })} className={source === k ? "rounded-full bg-accent-soft px-3 py-1 text-[13px] font-semibold text-accent" : "rounded-full px-3 py-1 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{MEDIA_SOURCES[k]}</Link>)}
+        <span className="hidden text-border sm:inline">|</span>
         {tags.slice(0, 20).map((t) => <Link key={t} href={link({ tag: tag === t ? null : t })}><Badge tone={tag === t ? "info" : "neutral"}>#{t}</Badge></Link>)}
-        <span className="text-border">|</span>
-        <Link href={link({ archives: archived ? null : "1" })} className="text-muted hover:text-fg">{archived ? "Voir les photos actives" : "Voir les archives"}</Link>
+        <span className="hidden text-border sm:inline">|</span>
+        <Link href={link({ archives: archived ? null : "1" })} className="rounded-full border border-border bg-surface px-3 py-1 text-[13px] font-medium text-muted shadow-xs hover:border-border-strong hover:text-fg sm:ml-auto">{archived ? "Voir les photos actives" : "Voir les archives"}</Link>
       </nav>
       {!items.length ? (
         <EmptyState title={archived ? "Aucune photo archivée" : "Aucune photo pour l'instant"}>

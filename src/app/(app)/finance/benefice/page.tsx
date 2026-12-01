@@ -57,8 +57,8 @@ function LineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
   );
 }
 
-const money = (v: string | null) => (v === null ? <span className="text-xs text-muted">Donnée manquante</span> : formatEUR(Money.of(v)));
-const moneySigned = (v: string | null) => (v === null ? <span className="text-xs text-muted">Donnée manquante</span> : <span className={Money.of(v).isNegative() ? "text-danger" : ""}>{formatEUR(Money.of(v))}</span>);
+const money = (v: string | null) => (v === null ? <span className="whitespace-nowrap text-xs text-muted">Donnée manquante</span> : formatEUR(Money.of(v)));
+const moneySigned = (v: string | null) => (v === null ? <span className="whitespace-nowrap text-xs text-muted">Donnée manquante</span> : <span className={Money.of(v).isNegative() ? "text-danger" : ""}>{formatEUR(Money.of(v))}</span>);
 const qty = (v: string) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
 const HEAD = (first: string, compare: boolean) => (
@@ -111,7 +111,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maille">
           {PROFIT_GRANULARITIES.map((g) => (
             <Link key={g.code} href={q({ maille: g.code })} role="tab" aria-selected={g.code === granularity}
-              className={`rounded-[10px] border px-3 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{g.label}</Link>
+              className={`rounded-full border px-3.5 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{g.label}</Link>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1" aria-label="Comparer avec">
@@ -230,7 +230,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                             <td className="num text-right font-semibold">{moneySigned(r.unitProfitAfterTax)}</td>
                           </tr>
                         ))}
-                        <tr className="font-semibold"><td>Total des plats</td><td /><td /><td className="num text-right">{money(dishes.totals.revenueHt)}</td><td className="num text-right">{money(dishes.totals.materialCost)}</td><td className="num text-right">{moneySigned(dishes.totals.margin)}</td><td /><td className="num text-right">{moneySigned(dishes.totals.profitBeforeTax)}</td><td className="num text-right">{moneySigned(dishes.totals.profitAfterTax)}</td><td /></tr>
+                        <tr className="font-semibold"><td className="whitespace-nowrap">Total des plats</td><td /><td /><td className="num text-right">{money(dishes.totals.revenueHt)}</td><td className="num text-right">{money(dishes.totals.materialCost)}</td><td className="num text-right">{moneySigned(dishes.totals.margin)}</td><td /><td className="num text-right">{moneySigned(dishes.totals.profitBeforeTax)}</td><td className="num text-right">{moneySigned(dishes.totals.profitAfterTax)}</td><td /></tr>
                       </tbody>
                     </table>
                   </div>

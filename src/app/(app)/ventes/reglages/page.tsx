@@ -11,7 +11,7 @@ import { archiveFamilyAction, deleteRuleAction, deleteServiceAction, saveFamilyA
 
 export const metadata: Metadata = { title: "Réglages des ventes" };
 
-const input = "h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg";
+const input = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted";
 const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function SalesSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -35,7 +35,7 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
       {!canEdit && <Alert tone="info" title="Votre rôle permet la consultation des réglages, pas leur modification." />}
       {canEdit && !orgWide && <Alert tone="info" title="Les familles valent pour toute l'organisation : seuls les membres sans restriction d'établissement peuvent les modifier." />}
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint="Regroupent catégories et produits dans le reporting (Résultat › Ventes par famille).">Familles</CardTitle>
           {families.length === 0 ? (
@@ -72,7 +72,7 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
           <CardTitle hint="Règle produit prioritaire sur la règle catégorie ; sinon « Non classé ».">Correspondances</CardTitle>
           {rules.length === 0 ? <p className="text-sm text-muted">Aucune correspondance.</p> : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead><tr><th>Type</th><th>Libellé</th><th>Famille</th>{canFamilies && <th />}</tr></thead>
                 <tbody>
                   {rules.map((r) => (
@@ -135,7 +135,7 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
                 </ul>
               )}
               {canEdit && (
-                <ActionForm action={saveServiceAction} hidden={{ establishmentId: e.id }} submit="Ajouter le service" reset className="mt-2 flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}>
+                <ActionForm action={saveServiceAction} hidden={{ establishmentId: e.id }} submit="Ajouter le service" reset className="mt-3 flex flex-wrap items-end gap-2 space-y-0 [&>button]:h-10 max-sm:[&>div]:flex-1" buttonClass={small}>
                   <div><label htmlFor={`sv-n-${e.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Service</label><input id={`sv-n-${e.id}`} name="name" maxLength={40} required placeholder="Midi" className={`${input} w-32`} /></div>
                   <div><label htmlFor={`sv-s-${e.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Début</label><input id={`sv-s-${e.id}`} name="start" type="time" required className={`${input} w-28`} /></div>
                   <div><label htmlFor={`sv-e-${e.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Fin</label><input id={`sv-e-${e.id}`} name="end" type="time" required className={`${input} w-28`} /></div>

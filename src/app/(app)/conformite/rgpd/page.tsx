@@ -43,11 +43,11 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
 
       <Card className="mb-6">
         <CardTitle hint="Les dates sont saisies par vous ; aucun délai n'est calculé">Registre des demandes</CardTitle>
-        <nav aria-label="Filtres" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+        <nav aria-label="Filtres" className="mb-3 flex flex-wrap gap-2">
           <Link href={link({ statut: null })} className={pill(!status)}>Tous les statuts</Link>
           {REQUEST_STATUSES.map((x) => <Link key={x.code} href={link({ statut: x.code })} className={pill(status === x.code)}>{x.label}</Link>)}
         </nav>
-        <nav aria-label="Types" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+        <nav aria-label="Types" className="mb-3 flex flex-wrap gap-2">
           <Link href={link({ type: null })} className={pill(!type)}>Tous les types</Link>
           {REQUEST_TYPES.map((x) => <Link key={x.code} href={link({ type: x.code })} className={pill(type === x.code)}>{x.label}</Link>)}
         </nav>
@@ -89,10 +89,10 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
       </Card>
 
       {manage && (
-        <Card className="mb-6 max-w-3xl">
+        <Card className="mb-6">
           <CardTitle hint="Salarié ou client : choisissez sa fiche ; sinon, indiquez son nom">Enregistrer une demande</CardTitle>
           <ActionForm action={createPrivacyRequestAction} submit="Enregistrer la demande" pending="Envoi…" reset>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <div><Label htmlFor="pr-kind" required>Personne concernée</Label><Select id="pr-kind" name="subjectKind" required defaultValue="salarie">{SUBJECT_KINDS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
               <div><Label htmlFor="pr-type" required>Type de demande</Label><Select id="pr-type" name="requestType" required defaultValue="acces">{REQUEST_TYPES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
               <div><Label htmlFor="pr-emp">Salarié (si salarié)</Label><Select id="pr-emp" name="employeeId" defaultValue=""><option value="">—</option>{subjects.employees.map((e) => <option key={e.id} value={e.id}>{e.lastName} {e.firstName}{e.archivedAt ? " (sorti)" : ""}</option>)}</Select></div>
@@ -111,13 +111,13 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
       <Card>
         <CardTitle hint="Pré-remplis avec ce qu'ALTAIR sait de votre organisation ; le reste est à compléter">Modèles à valider</CardTitle>
         <div className="mb-3"><Alert tone="warning" title="Modèle à valider par un professionnel">{TEMPLATE_BANNER}</Alert></div>
-        <ul className="space-y-3">{templates.map((t) => (
+        <ul className="divide-y divide-border [&>li]:py-4 [&>li:first-child]:pt-1 [&>li:last-child]:pb-0">{templates.map((t) => (
           <li key={t.slug}>
             <details>
-              <summary className="cursor-pointer font-medium">{t.label} <Badge tone="warning">Modèle à valider</Badge></summary>
+              <summary className="cursor-pointer text-sm font-medium text-fg">{t.label} <Badge tone="warning">Modèle à valider</Badge></summary>
               <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2/60 p-4 text-xs">{t.text}</pre>
             </details>
-            <a href={`/conformite/rgpd/modeles/${t.slug}`} className="text-sm text-accent hover:underline">Télécharger (.txt)</a>
+            <a href={`/conformite/rgpd/modeles/${t.slug}`} className="mt-2 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Télécharger (.txt)</a>
           </li>
         ))}</ul>
       </Card>

@@ -71,7 +71,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                   À n&apos;utiliser que tant qu&apos;une plateforme ne peut pas être reliée. Format pivot ALTAIR (les exports natifs de TheFork, OpenTable et Google n&apos;ont pas été vérifiés) :
                   colonnes plateforme, reference, statut, date, heure, couverts, nom, prenom, telephone, email, demande. Relire le même fichier ne crée aucun doublon.
                 </p>
-                <pre className="mb-3 overflow-x-auto rounded-xl border border-border bg-surface-2/60 p-3 text-[11px]">{PARTNER_CSV_EXAMPLE}</pre>
+                <pre className="mb-3 overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-[11px] leading-relaxed">{PARTNER_CSV_EXAMPLE}</pre>
                 <PartnerFileForm establishmentId={est.id} />
               </Card>
             </>

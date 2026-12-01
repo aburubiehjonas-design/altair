@@ -59,13 +59,13 @@ function Compare({ label, figure, previous, lowerIsBetter }: { label: string; fi
 export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1" }: { figure: Figure; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string }) {
   const negative = figure.value?.startsWith("-");
   return (
-    <article className={cn("relative flex flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
+    <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
       {emphasis && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--accent),var(--aube),transparent)]" />}
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[13px] font-medium leading-snug text-muted">{figure.label}</h3>
         {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
       </div>
-      <p className={cn("num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]", figure.value === null ? "text-muted" : negative ? "text-danger" : "text-fg")} data-value>
+      <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
         {formatFigure(figure)}
       </p>
       {(previous || previous2) && (

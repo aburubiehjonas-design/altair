@@ -32,7 +32,7 @@ export default async function CreditRequestsPage({ searchParams }: { searchParam
       <PageHeader eyebrow="ALTAIR Achats" title="Demandes d'avoir"
         description="Réclamez au fournisseur les produits manquants, abîmés ou mal facturés, suivez sa réponse et rattachez l'avoir reçu. Une demande ne change ni le stock ni les achats : seul l'avoir saisi compte."
         actions={canManage && <Link href="/achats/avoirs/nouvelle" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouvelle demande</Link>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <Card><p className="text-[13px] font-medium text-muted">En attente du fournisseur</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{formatEUR(pending)}</p><p className="mt-2 text-xs text-muted">HT, demandes à envoyer ou envoyées</p></Card>
         <Card><p className="text-[13px] font-medium text-muted">Demandes en cours</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{all.length}</p><p className="mt-2 text-xs text-muted">{toSend ? `dont ${toSend} à envoyer` : "toutes envoyées"}</p></Card>
       </div>

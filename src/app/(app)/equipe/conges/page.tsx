@@ -46,15 +46,15 @@ export default async function LeaveCountersPage({ searchParams }: { searchParams
         </div>} />
       <form method="get" action="/equipe/conges" className="mb-4 flex flex-wrap items-end gap-2" role="search">
         <div><label htmlFor="l-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
-          <select id="l-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-sm text-fg">
+          <select id="l-e" name="e" defaultValue={scope.selection} className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">
             {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
             {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></div>
         <div><label htmlFor="l-c" className="mb-1.5 block text-[13px] font-medium text-fg/90">Contrats</label>
-          <select id="l-c" name="c" defaultValue={filter} className="h-9 rounded-[10px] border border-border px-3 text-sm text-fg">{FILTERS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</select></div>
+          <select id="l-c" name="c" defaultValue={filter} className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">{FILTERS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</select></div>
         <div className="min-w-48 flex-1"><label htmlFor="l-q" className="mb-1.5 block text-[13px] font-medium text-fg/90">Rechercher</label>
-          <Input id="l-q" name="q" defaultValue={q} placeholder="Nom, équipe…" className="h-9 w-full" /></div>
-        <button type="submit" className="h-9 rounded-[10px] border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+          <Input id="l-q" name="q" defaultValue={q} placeholder="Nom, équipe…" className="w-full" /></div>
+        <button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
       </form>
       {negatives > 0 && <div className="mb-4"><Alert tone="warning" title={`${negatives} salarié(s) avec un solde négatif`}>Plus de jours pris que de jours acquis : à régulariser avec le cabinet de paie (en rouge ci-dessous).</Alert></div>}
       {!rows.length ? <EmptyState title="Aucun salarié">Aucun salarié ne correspond à ces filtres. Les compteurs apparaissent dès qu&apos;un contrat est enregistré sur la fiche.</EmptyState> : (

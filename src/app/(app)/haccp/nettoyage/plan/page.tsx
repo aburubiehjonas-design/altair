@@ -15,7 +15,7 @@ function Archive({ kind, id, archived }: { kind: "zone" | "task"; id: string; ar
   return (
     <form action={archiveCleaningAction} className="inline">
       <input type="hidden" name="kind" value={kind} /><input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={archived ? "0" : "1"} />
-      <button type="submit" className="text-xs text-muted hover:text-fg">{archived ? "Réactiver" : "Archiver"}</button>
+      <button type="submit" className="inline-flex h-8 shrink-0 items-center rounded-[10px] px-2.5 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">{archived ? "Réactiver" : "Archiver"}</button>
     </form>
   );
 }
@@ -31,7 +31,7 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
       <PageHeader eyebrow="ALTAIR HACCP" title="Modifier le plan de nettoyage"
         description="Zones, postes à nettoyer, fréquence et méthode (produit, dosage). Archiver garde l'historique."
         actions={<><EstablishmentPicker action="/haccp/nettoyage/plan" establishments={scope.establishments} selected={est?.id ?? ""} />
-          {est && <Link href={`/haccp/nettoyage?e=${est.id}`} className="text-sm text-muted hover:text-fg">Retour au nettoyage</Link>}</>} />
+          {est && <Link href={`/haccp/nettoyage?e=${est.id}`} className="inline-flex h-10 items-center self-end rounded-[10px] px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg">Retour au nettoyage</Link>}</>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
@@ -41,11 +41,11 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
                 <CardTitle action={<Archive kind="zone" id={zone.id} archived={!!zone.archivedAt} />}>{zone.name}{zone.archivedAt && <Badge className="ml-2">archivée</Badge>}</CardTitle>
                 <ul className="divide-y divide-border/60">
                   {tasks.map((t) => (
-                    <li key={t.id} className={`flex items-start justify-between gap-3 py-2 ${t.archivedAt ? "opacity-50" : ""}`}>
+                    <li key={t.id} className={`flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0 ${t.archivedAt ? "opacity-50" : ""}`}>
                       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{t.name}</p><p className="text-[11px] text-muted">{cleaningFrequencyLabel(t.frequency)}{t.method ? ` · ${t.method}` : ""}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}</p>
                         {!t.archivedAt && (
-                          <ActionForm action={saveCleaningTaskAction} hidden={{ id: t.id, zoneId: t.zoneId, name: t.name, frequency: t.frequency, method: t.method ?? "" }} submit="OK" className="mt-1 flex items-center gap-2 space-y-0"
-                            buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-2 text-xs">
+                          <ActionForm action={saveCleaningTaskAction} hidden={{ id: t.id, zoneId: t.zoneId, name: t.name, frequency: t.frequency, method: t.method ?? "" }} submit="OK" className="mt-2 flex flex-wrap items-center gap-2 space-y-0 [&>*]:!my-0"
+                            buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">
                             <label htmlFor={`due-${t.id}`} className="text-[11px] text-muted">À faire avant</label>
                             <input id={`due-${t.id}`} name="dueBy" type="time" defaultValue={t.dueBy ?? ""} className="h-9 rounded-[10px] border border-border px-2 text-sm text-fg" data-due-for={t.name} />
                           </ActionForm>

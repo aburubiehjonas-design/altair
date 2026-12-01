@@ -49,8 +49,8 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
         </Select>
         <p className="mt-1 text-xs text-muted">Une équipe : la tâche revient chaque jour à qui y travaille au planning (à l&apos;heure limite si elle est fixée).</p>
       </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="photoRequired" defaultChecked={initial.photoRequired} className="h-5 w-5" />Photo de preuve exigée pour cocher la tâche</label>
-      <div><Label htmlFor="t-ins">Consignes (procédure)</Label><textarea id="t-ins" name="instructions" maxLength={2000} rows={3} defaultValue={initial.instructions} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs" /></div>
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="photoRequired" defaultChecked={initial.photoRequired} className="h-4 w-4 shrink-0 accent-[var(--accent)]" />Photo de preuve exigée pour cocher la tâche</label>
+      <div><Label htmlFor="t-ins">Consignes (procédure)</Label><textarea id="t-ins" name="instructions" maxLength={2000} rows={3} defaultValue={initial.instructions} className="w-full rounded-[10px] border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs placeholder:text-muted" /></div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : initial.id ? "Enregistrer" : "Ajouter la tâche"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>

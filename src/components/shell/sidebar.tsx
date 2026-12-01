@@ -114,7 +114,7 @@ export function Sidebar({ activePath, limited = false, haccpOnly = false, unread
         ))}
       </div>
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-2.5">
-        <p className="nav-label truncate pl-1 font-serif text-[13px] italic leading-none text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
+        <p className="nav-label min-w-0 pl-1 font-serif text-[12.5px] italic leading-tight text-muted">Tout voir. Tout comprendre. Tout anticiper.</p>
         <NavCollapse />
       </div>
     </nav>

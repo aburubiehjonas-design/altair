@@ -121,10 +121,10 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
                 return (
                   <tr key={d.date} data-forecast-day={d.date}>
                     <td className="whitespace-nowrap"><span className="capitalize">{d.weekday}</span> {fmtDay(d.date)}</td>
-                    <td className="text-right"><FigureInline figure={d.revenue} /></td>
+                    <td className="whitespace-nowrap text-right"><FigureInline figure={d.revenue} /></td>
                     <td className="num text-right text-muted" data-forecast-base>{d.adjusted ? eur(d.base.value) : "="}</td>
                     <td className="num whitespace-nowrap text-right text-muted">{d.low === null ? "—" : `${eur(d.low)} – ${eur(d.high)}`}</td>
-                    <td className="num text-right">{d.reservedCovers ? `${d.reservedCovers} couv.` : "—"}</td>
+                    <td className="num whitespace-nowrap text-right">{d.reservedCovers ? `${d.reservedCovers} couv.` : "—"}</td>
                     <td className="max-w-64 text-xs" data-forecast-labels title={d.revenue.warnings.slice(0, -1).join(" · ")}>{d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}</td>
                     <td className="text-xs text-muted">{d.closed ? "Fermeture exceptionnelle" : d.revenue.value === null ? "Aucune vente de référence" : `${Number.isFinite(sample) ? sample : 0} jour(s) N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}</td>
                     <td><StatusBadge status={d.revenue.status} /></td>
@@ -180,7 +180,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
         )}
       </Card>
 
-      <Card className="mt-6" data-break-even>
+      <Card className="mt-6 max-sm:[&>header]:flex-col" data-break-even>
         <CardTitle hint="Calculé sur le résultat opérationnel estimé du mois choisi (ventes importées, achats, charges saisies et masse salariale estimée)."
           action={
             <form method="get" action="/finance/previsions" className="flex items-end gap-2" aria-label="Choisir le mois de référence">
@@ -207,16 +207,16 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
       <Card className="mt-6" data-simulator>
         <CardTitle hint={`Part du mois de ${monthLabel(month)} et applique vos hypothèses. Rien n'est enregistré.`}>Simulateur « et si »</CardTitle>
         {leverError && <div className="mb-3"><Alert tone="warning" title={leverError}>Simulation affichée sans levier.</Alert></div>}
-        <form method="get" action="/finance/previsions" className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Hypothèses de simulation">
+        <form method="get" action="/finance/previsions" className="mb-4 grid grid-cols-2 gap-x-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Hypothèses de simulation">
           {Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           {LEVERS.map((l) => (
-            <div key={l.key}>
+            <div key={l.key} className="row-span-3 mb-3 grid grid-rows-subgrid gap-0 [&>label]:self-end">
               <Label htmlFor={`sim-${l.param}`}>{l.label}</Label>
               <Input id={`sim-${l.param}`} name={l.param} inputMode="decimal" defaultValue={str(sp[l.param])} placeholder={l.placeholder} />
               <p className="mt-1 text-[11px] text-muted">{l.hint}</p>
             </div>
           ))}
-          <div className="flex items-end gap-2">
+          <div className="row-span-2 flex items-end gap-2">
             <button type="submit" className={buttonClass()}>Simuler</button>
             <Link href={`/finance/previsions?${new URLSearchParams(keep).toString()}`} className="inline-flex h-10 items-center text-sm text-accent hover:underline">Effacer</Link>
           </div>

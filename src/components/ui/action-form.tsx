@@ -20,7 +20,7 @@ export function ActionForm({ action, children, submit, pending = "Enregistrement
     <form ref={ref} action={a} onSubmit={(e) => { if (confirm && !window.confirm(confirm)) { e.preventDefault(); return; } aSubmit(e); }} className={cn("space-y-3", className)}>
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
-      <button type="submit" disabled={p} className={buttonClass ?? "inline-flex h-9 items-center justify-center rounded-lg bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50"}>{p ? pending : submit}</button>
+      <button type="submit" disabled={p} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-[10px] bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"}>{p ? pending : submit}</button>
       <div aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         {s.link && <CopyLink url={s.link} label={s.linkLabel ?? undefined} />}

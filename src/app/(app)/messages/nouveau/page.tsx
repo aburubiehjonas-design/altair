@@ -16,7 +16,7 @@ export default async function NewConversation({ searchParams }: { searchParams: 
   const teams = [...new Set(people.map((p) => p.team ?? "Direction et autres"))];
   return (
     <>
-      <PageHeader eyebrow="Messages" title="Nouveau message" actions={<Link href="/messages" className="text-sm text-muted hover:text-fg">Annuler</Link>} />
+      <PageHeader eyebrow="Messages" title="Nouveau message" actions={<Link href="/messages" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Annuler</Link>} />
       {!people.length ? <EmptyState title="Personne à qui écrire">Vos collègues apparaîtront ici dès que leur accès salarié sera ouvert (Équipe › fiche › Accès salarié).</EmptyState> : (
         <Card className="max-w-2xl">
           <ActionForm action={startConversationAction} submit="Envoyer" pending="Envoi…">

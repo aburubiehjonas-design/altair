@@ -61,11 +61,11 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
           <a href={`/stocks/export?${exportQs}`} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Exporter</a>
           {canManage && <Link href="/stocks/produits/nouveau" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau produit</Link>}
         </div>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-xs text-muted">Valeur du stock HT</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-xs text-muted">{all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion</p></Card>
-        <Card><p className="text-xs text-muted">Produits en alerte</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{known.length ? alerts : "—"}</p><p className="mt-1 text-xs text-muted">Rupture ou sous le minimum</p></Card>
-        <Card><p className="text-xs text-muted">Produits suivis</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{all.length}</p><p className="mt-1 text-xs text-muted">Actifs</p></Card>
-        {coverage ? <FigureCard figure={{ ...coverage, label: "Couverture des ventes" }} /> : <Card><p className="text-xs text-muted">Couverture des ventes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">Donnée manquante</p></Card>}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>section]:p-5">
+        <Card><p className="min-h-[22px] text-[13px] font-medium leading-snug text-muted">Valeur du stock HT</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">{known.length ? formatEUR(totalValue) : "Donnée manquante"}</p><p className="mt-1 text-xs text-muted">{all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion</p></Card>
+        <Card><p className="min-h-[22px] text-[13px] font-medium leading-snug text-muted">Produits en alerte</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">{known.length ? alerts : "—"}</p><p className="mt-1 text-xs text-muted">Rupture ou sous le minimum</p></Card>
+        <Card><p className="min-h-[22px] text-[13px] font-medium leading-snug text-muted">Produits suivis</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">{all.length}</p><p className="mt-1 text-xs text-muted">Actifs</p></Card>
+        {coverage ? <FigureCard figure={{ ...coverage, label: "Couverture des ventes" }} /> : <Card><p className="min-h-[22px] text-[13px] font-medium leading-snug text-muted">Couverture des ventes</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">Donnée manquante</p></Card>}
       </div>
       <Card>
         <form method="get" className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]" aria-label="Filtrer le stock">

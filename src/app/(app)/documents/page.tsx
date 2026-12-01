@@ -83,13 +83,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <Card className="mb-6" data-testid="pieces-choose">
           <form method="get" className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1"><h2 className="text-[15px] font-semibold text-fg">Pièces de l&apos;établissement</h2><p className="text-xs text-muted">Choisissez un établissement pour voir sa liste de pièces à déposer.</p></div>
-            <Select name="e" aria-label="Établissement" className="h-10 min-w-48">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+            <Select name="e" aria-label="Établissement" className="h-10 w-auto min-w-48">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
             <button className={buttonClass("secondary", "md")}>Afficher</button>
           </form>
         </Card>
       ))}
       <h2 className="mb-3 text-[17px] font-bold text-fg">Tous les documents</h2>
-      <nav aria-label="Catégories" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+      <nav aria-label="Catégories" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
         <Link href={link({ c: null })} className={pill(!cat)}>Toutes</Link>
         {DOC_CATEGORIES.map((c) => <Link key={c.code} href={link({ c: c.code })} className={pill(cat === c.code)}>{c.label}</Link>)}
         <Link href={link({ archives: archived ? null : "1" })} className={`${pill(archived)} ml-auto`}>{archived ? "✓ " : ""}Archives</Link>
@@ -127,7 +127,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <Card className="mt-6">
           <form method="get" action="/documents/export" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="e" value={scope.selection} />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
               <h2 className="text-[15px] font-semibold text-fg">Exporter le coffre (ZIP)</h2>
               <p className="text-xs text-muted">Les documents que vous pouvez consulter{scope.selection === "all" ? ", tous établissements" : ""}, rangés par établissement et catégorie, avec un index. L&apos;export est enregistré dans le journal.</p>
               <div className="mt-2 flex flex-wrap gap-4 text-sm">
@@ -135,7 +135,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 <label className="flex items-center gap-2"><input type="checkbox" name="versions" value="1" /> Inclure les fichiers remplacés</label>
               </div>
             </div>
-            <button className={buttonClass("secondary", "md")}>Exporter (ZIP)</button>
+            <button className={buttonClass("secondary", "md") + " w-full sm:w-auto"}>Exporter (ZIP)</button>
           </form>
         </Card>
       )}

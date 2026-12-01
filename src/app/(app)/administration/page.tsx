@@ -43,14 +43,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {deleted === "1" && <div className="mb-6"><Alert tone="success" title="Établissement supprimé, avec toutes ses données." /></div>}
       {deleted === "societe" && <div className="mb-6"><Alert tone="success" title="Société supprimée, avec ses établissements et toutes leurs données." /></div>}
       {ests.length === 0 && canManage && <div className="mb-6" data-no-establishment><Alert tone="info" title="Votre compte n'a plus aucun établissement.">Créez une société (si besoin) puis un établissement ci-dessous : les modules d&apos;ALTAIR se rouvriront dès qu&apos;il existera.</Alert></div>}
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={`${companies.length} société(s)`}>Sociétés et participations</CardTitle>
           {canManage && !mayDelete && <p className="mb-2 text-xs text-muted">Seul le propriétaire du compte (avec accès à tous les établissements) peut supprimer une société ou un établissement.{mayDeleteHolding ? " Vous pouvez retirer une participation." : ""}</p>}
           {companies.length === 0 ? <EmptyState title="Aucune société" /> : (
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {companies.map((c) => (
-                <li key={c.id} className="rounded-xl border border-border bg-surface-2/60 px-4 py-3">
+                <li key={c.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <div className="flex items-center gap-2"><span className="font-semibold text-fg">{c.legalName}</span>{c.legalForm && <span className="text-xs text-muted">{c.legalForm}</span>}{c.isHolding && <Badge tone="accent">Holding</Badge>}</div>
                   <p className="text-xs text-muted">SIREN {c.siren ?? "non renseigné"}</p>
                   {holdings.filter((h) => h.parentCompanyId === c.id).map((h) => {
@@ -60,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         {mayDeleteHolding && <DeleteHoldingButton id={h.id} label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`} />}</div>
                     );
                   })}
-                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
+                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
                 </li>
               ))}
             </ul>
@@ -70,14 +70,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <CardTitle hint={`${ests.length} établissement(s) accessible(s)`}>Établissements</CardTitle>
           {canManage && <p className="mb-2 text-xs text-muted">Vous pouvez gérer plusieurs restaurants dans le même compte : ajoutez-en un avec « Nouvel établissement » ci-dessous.</p>}
           {ests.length === 0 ? <EmptyState title="Aucun établissement" /> : (
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {ests.map(({ e, companyName }) => (
-                <li key={e.id} className="rounded-xl border border-border bg-surface-2/60 px-4 py-3">
+                <li key={e.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <p className="font-semibold text-fg">{e.name} <span className="text-xs font-normal capitalize text-muted">· {e.kind}</span></p>
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
                   <p className="text-xs text-muted">SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} · {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}</p>
-                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-3 mt-1 inline-block text-xs text-accent underline-offset-2 hover:underline" data-edit-establishment={e.name}>Modifier la fiche</Link>}
-                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-1 inline-block text-xs text-danger underline-offset-2 hover:underline" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
+                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
+                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
               ))}
             </ul>
@@ -101,7 +101,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <CardTitle hint={`Concerne : ${mfa.roles.map((r) => ROLE_LABEL[r]).join(", ")}.`}>Double authentification obligatoire</CardTitle>
             <p className="mb-3 text-sm text-muted">Une fois imposée, un compte de direction sans double authentification ne voit plus que « Mon profil » tant qu&apos;il ne l&apos;a pas activée. Pour l&apos;imposer, activez-la d&apos;abord sur votre propre compte.{mfa.isDemo ? " Sans effet dans l'organisation de démonstration." : ""}</p>
             <ActionForm action={requireMfaAction} submit="Enregistrer" className="flex flex-wrap items-center gap-3 space-y-0">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireMfa" value="1" defaultChecked={mfa.requireMfa} className="h-5 w-5" />Imposer la double authentification à la direction</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireMfa" value="1" defaultChecked={mfa.requireMfa} className="h-4 w-4 shrink-0" />Imposer la double authentification à la direction</label>
             </ActionForm>
             <p className="mt-2 text-xs text-muted">{members.filter((m) => mfa.roles.includes(m.role) && !m.mfa && !m.hidden).length} compte(s) de direction sans double authentification.</p>
           </Card>

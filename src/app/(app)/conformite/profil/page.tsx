@@ -36,10 +36,10 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
           <div className="space-y-4">
             <Card>
               <CardTitle hint="Fiche de l'établissement">Rappel</CardTitle>
-              <dl className="space-y-1 text-sm">
-                <div className="flex justify-between gap-2"><dt className="text-muted">Type</dt><dd>{KIND[data.establishment.kind] ?? data.establishment.kind}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted">Code APE</dt><dd>{data.establishment.apeCode ?? "Donnée manquante"}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-muted">Convention collective (IDCC)</dt><dd>{data.establishment.idcc ?? "Donnée manquante"}</dd></div>
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between gap-3"><dt className="text-muted">Type</dt><dd className="text-right">{KIND[data.establishment.kind] ?? data.establishment.kind}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Code APE</dt><dd className="text-right">{data.establishment.apeCode ?? "Donnée manquante"}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Convention collective (IDCC)</dt><dd className="text-right">{data.establishment.idcc ?? "Donnée manquante"}</dd></div>
               </dl>
               <p className="mt-2 text-[11px] text-muted">IDCC à confirmer avec l&apos;expert-comptable. <Link href="/administration" className="text-accent hover:underline">Modifier dans Administration</Link></p>
             </Card>

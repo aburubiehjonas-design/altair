@@ -124,8 +124,8 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
         </Alert>
       </div>
 
-      <Card className="overflow-x-auto p-0">
-        <table className={cn(tableClass, "min-w-[1300px]")} aria-label="Indicateurs par établissement">
+      <Card className="overflow-hidden">
+        <table className={cn(tableClass, "block overflow-x-auto")} aria-label="Indicateurs par établissement">
           <thead>
             <tr>
               <th>Établissement</th>

@@ -32,9 +32,9 @@ export function IssueForm({ equipment, severities, selected }: { equipment: { id
         ))}</div>
       </fieldset>
       <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Gravité</legend>
-        <div className="grid grid-cols-3 gap-2">{severities.map((x) => (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{severities.map((x) => (
           <button key={x.code} type="button" aria-pressed={sev === x.code} onClick={() => setSev(x.code)}
-            className={`min-h-12 rounded-xl border px-2 text-xs font-semibold ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}>{x.label}</button>
+            className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}>{x.label}</button>
         ))}</div>
       </fieldset>
       <div><Label htmlFor="is-t" required>Ce qui ne va pas</Label><Input id="is-t" name="title" required minLength={3} maxLength={160} className={big} placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal" /></div>

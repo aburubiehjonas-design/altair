@@ -75,11 +75,11 @@ export default async function CashForecastPage({ searchParams }: { searchParams:
         <Card className="min-w-0">
           <h2 className="mb-2 text-[15px] font-semibold text-fg">Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span></h2>
           {p.due.length ? <ul className="divide-y divide-border text-sm">{p.due.slice(0, 60).map((d, k) => (
-            <li key={`${d.kind}-${d.ref ?? k}-${d.date}`} className="flex flex-wrap items-center gap-2 py-2">
-              <span className={`w-24 shrink-0 text-xs ${d.overdue ? "font-semibold text-warning" : "text-muted"}`}>{d.overdue ? `En retard (${fr(d.date)})` : day(d.date)}</span>
+            <li key={`${d.kind}-${d.ref ?? k}-${d.date}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5">
+              <span className={`shrink-0 text-xs sm:w-24 ${d.overdue ? "font-semibold text-warning" : "text-muted"}`}>{d.overdue ? `En retard (${fr(d.date)})` : day(d.date)}</span>
               <Badge tone={KIND[d.kind].tone}>{KIND[d.kind].label}</Badge>
-              <span className="min-w-0 flex-1 truncate" title={`${d.label} · source : ${d.source}${d.estimated ? " · date ou montant estimé" : ""}`}>{d.label}{d.estimated && <span className="text-xs text-muted"> · estimé</span>}</span>
-              <span className={`num font-medium ${Money.of(d.amount).isNegative() ? "" : "text-success"}`}>{eur(d.amount)}</span>
+              <span className="min-w-0 max-sm:order-first max-sm:basis-full max-sm:font-medium sm:flex-1 sm:truncate" title={`${d.label} · source : ${d.source}${d.estimated ? " · date ou montant estimé" : ""}`}>{d.label}{d.estimated && <span className="text-xs text-muted"> · estimé</span>}</span>
+              <span className={`num font-medium max-sm:ml-auto ${Money.of(d.amount).isNegative() ? "" : "text-success"}`}>{eur(d.amount)}</span>
             </li>
           ))}</ul> : <p className="text-sm text-muted">Aucune échéance sur la période.</p>}
         </Card>

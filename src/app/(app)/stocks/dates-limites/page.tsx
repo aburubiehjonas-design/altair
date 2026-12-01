@@ -91,7 +91,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardTitle hint="Pour une livraison sans bon de commande, ou une préparation maison étiquetée.">Ajouter un lot</CardTitle>
             {!items.length ? <EmptyState title="Aucun produit">Créez d&apos;abord vos produits dans l&apos;onglet Stock.</EmptyState> : (
-              <ActionForm action={addExpiryLotAction} hidden={{ establishmentId: est }} submit="Ajouter le lot" reset className="grid gap-3 space-y-0 sm:grid-cols-3">
+              <ActionForm action={addExpiryLotAction} hidden={{ establishmentId: est }} submit="Ajouter le lot" reset className="grid items-end gap-3 space-y-0 sm:grid-cols-3 [&>button]:h-10 sm:[&>[aria-live]]:col-span-3">
                 <div className="sm:col-span-3"><Label htmlFor="x-item" required>Produit</Label><Select id="x-item" name="itemId" required>{items.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}</Select></div>
                 <div><Label htmlFor="x-kind" required>Type de date</Label><Select id="x-kind" name="kind" defaultValue="dlc">{EXPIRY_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label} : {k.long}</option>)}</Select></div>
                 <div><Label htmlFor="x-exp" required>Date limite</Label><Input id="x-exp" type="date" name="expiresOn" required /></div>
@@ -104,7 +104,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardTitle hint="Préférence de l'établissement, pas une règle sanitaire.">Préavis de l&apos;alerte</CardTitle>
             <ActionForm action={saveStockPreferencesAction} hidden={{ establishmentId: est }} submit="Enregistrer" className="flex flex-wrap items-end gap-3 space-y-0">
-              <div><label htmlFor="x-days" className="mb-1.5 block text-[13px] font-medium text-fg/90">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-24 rounded-[10px] border border-border px-3 text-sm text-fg" /></div>
+              <div><label htmlFor="x-days" className="mb-1.5 block text-[13px] font-medium text-fg/90">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg" /></div>
             </ActionForm>
             <p className="mt-2 text-xs text-muted">L&apos;alerte apparaît dans le centre d&apos;alertes et peut déclencher une automatisation (« Produit périmé ou proche de sa date limite »).</p>
           </Card>

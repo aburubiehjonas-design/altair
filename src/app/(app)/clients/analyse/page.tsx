@@ -24,9 +24,9 @@ export default async function CustomerAnalysisPage({ searchParams }: { searchPar
     <>
       <PageHeader eyebrow="ALTAIR Clientèle" title="Analyse de la clientèle"
         description={`Sur les ${a.days} derniers jours (${fmt(a.period.from)} → ${fmt(a.period.to)}), calculée automatiquement sur les réservations rattachées aux fiches clients${f.identified ? " et croisée avec les ventes importées" : ""}. Aucune saisie.`} />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">{order.map((k) => <FigureCard key={k} figure={f[k]!} />)}</div>
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{order.map((k) => <FigureCard key={k} figure={f[k]!} />)}</div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle hint="Clients identifiés par mois">Nouveaux et revenus</CardTitle>
           <div className="overflow-x-auto">
@@ -59,8 +59,8 @@ export default async function CustomerAnalysisPage({ searchParams }: { searchPar
         <Card className="min-w-0 xl:col-span-2" data-top-clients>
           <CardTitle hint="Visites honorées sur 12 mois">Meilleurs clients</CardTitle>
           {a.top.length === 0 ? <EmptyState title="Pas encore de client identifié">Les clients apparaissent dès qu&apos;une réservation rattachée à leur fiche est honorée.</EmptyState> : (
-            <ul className="grid grid-cols-1 gap-x-6 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">{a.top.map((c, i) => (
-              <li key={c.customerId}><Link href={`/clients/${c.customerId}`} className="flex items-center gap-2 py-2 text-sm hover:text-accent">
+            <ul className="divide-y divide-border">{a.top.map((c, i) => (
+              <li key={c.customerId}><Link href={`/clients/${c.customerId}`} className="flex items-center gap-2 py-2.5 text-sm hover:text-accent">
                 <span className="num w-6 text-muted">{i + 1}.</span>
                 <span className="min-w-0 flex-1 truncate font-medium">{c.name}{c.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}</span>
                 <span className="text-xs text-muted">{c.visitsInWindow} visite(s) · {c.coversInWindow} couv.</span>

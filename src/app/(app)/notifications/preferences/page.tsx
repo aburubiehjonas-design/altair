@@ -19,7 +19,7 @@ export default async function PreferencesPage() {
       <PageHeader eyebrow="Mon espace" title="Mes préférences de notification" description="Choisissez, sujet par sujet, où ALTAIR vous prévient. Vos choix ne valent que pour vous." />
       {!p.mailActive && <Alert tone="info" title="E-mail : aucune boîte Gmail connectée pour l'organisation">Les e-mails attendront qu&apos;un responsable connecte la boîte d&apos;envoi (Équipe › E-mails). La cloche et le push fonctionnent déjà.</Alert>}
       <Card className="mt-4 overflow-x-auto p-0">
-        <table className={tableClass}>
+        <table className={`${tableClass} [&_th]:whitespace-nowrap max-sm:[&_td:first-child]:min-w-[13rem] max-sm:[&_td:not(:first-child)]:min-w-[7.5rem]`}>
           <thead><tr><th>Sujet</th>{CHANNELS.map((c) => <th key={c.code} title={c.hint}>{c.label}</th>)}</tr></thead>
           <tbody>{p.categories.map((c) => (
             <tr key={c.code}>

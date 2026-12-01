@@ -50,10 +50,10 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
           Les accords e-mail se notent sur la fiche de chaque client (Clients › fiche › Consentements). Sans accord, aucun e-mail promotionnel ne part.
         </EmptyState>
       ) : (
-        <Card className="p-0">
+        <Card className="overflow-hidden !p-0">
           <ul className="divide-y divide-border">{rows.map((c) => (
             <li key={c.id}>
-              <Link href={`/marketing/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2" data-campaign={c.title}>
+              <Link href={`/marketing/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-4 hover:bg-surface-2 sm:px-6" data-campaign={c.title}>
                 <Megaphone className="h-5 w-5 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block font-medium">{c.title}</span>

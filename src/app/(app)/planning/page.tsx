@@ -113,7 +113,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         </form>
         <div className="flex items-center gap-2">
           <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
-          <span className="num text-sm font-medium"><span className="mr-2 rounded bg-fg px-1.5 py-0.5 text-[11px] font-semibold text-bg" data-week-number>S. {isoWeekNumber(monday)}</span>Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}/{addDays(monday, 6).slice(0, 4)}</span>
+          <span className="num whitespace-nowrap text-[13px] font-medium sm:text-sm"><span className="mr-2 rounded bg-fg px-1.5 py-0.5 text-[11px] font-semibold text-bg" data-week-number>S. {isoWeekNumber(monday)}</span>Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}/{addDays(monday, 6).slice(0, 4)}</span>
           <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
           <Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("secondary", "sm") + " h-9"}>Aujourd&apos;hui</Link>
         </div>
@@ -176,7 +176,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         </EmptyState>
       ) : vue === "semaine" ? (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[980px] border-collapse text-sm">
+          <table className="w-full min-w-[980px] table-fixed border-collapse text-sm">
             <thead>
               <tr className="border-b border-border bg-surface-2/70 text-xs text-muted">
                 <th className="sticky left-0 z-10 w-52 bg-surface-2 px-3 py-2.5 text-left font-semibold">Salarié</th>
@@ -399,7 +399,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <Card className="overflow-x-auto">
           <CardTitle hint="Coût brut estimé = heures × taux horaire du contrat, hors charges, majorations et primes. Estimation de gestion, pas la paie.">Jour par jour</CardTitle>
           <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
-            <thead><tr><th>Jour</th><th className="text-right">Planifié</th><th className="text-right">Réel</th><th>Validation</th><th className="text-right">CA HT</th><th className="text-right">Coût brut</th><th className="text-right">€ / h</th><th className="text-right">% du CA</th></tr></thead>
+            <thead><tr><th>Jour</th><th className="!text-right">Planifié</th><th className="!text-right">Réel</th><th>Validation</th><th className="!text-right">CA HT</th><th className="!text-right">Coût brut</th><th className="!text-right">€ / h</th><th className="!text-right">% du CA</th></tr></thead>
             <tbody>
               {perf.days.map((d, i) => {
                 const pending = d.shiftCount - d.validatedCount;
@@ -424,7 +424,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <Card className="overflow-x-auto">
           <CardTitle>Par salarié</CardTitle>
           <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm [&_th]:border-b [&_th]:border-border [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg [&_td]:border-b [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-3 [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr]:transition-colors [&_tbody_tr:hover_td]:bg-surface-2/50">
-            <thead><tr><th>Salarié</th><th className="text-right">Contrat</th><th className="text-right">Planifié</th><th className="text-right">Réel validé</th><th className="text-right">Shifts validés</th><th className="text-right">Repas</th><th className="text-right">Coût brut estimé</th></tr></thead>
+            <thead><tr><th>Salarié</th><th className="!text-right">Contrat</th><th className="!text-right">Planifié</th><th className="!text-right">Réel validé</th><th className="!text-right">Shifts validés</th><th className="!text-right">Repas</th><th className="!text-right">Coût brut estimé</th></tr></thead>
             <tbody>
               {w.rows.map((r) => (
                 <tr key={r.employee.id}>

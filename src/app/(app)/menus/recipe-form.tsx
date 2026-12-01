@@ -101,11 +101,11 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="payload" value={payload} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2"><Label htmlFor="r-name" required>Nom</Label><Input id="r-name" value={head.name} onChange={(e) => setHead({ ...head, name: e.target.value })} placeholder="Ex. Entrecôte, frites maison" /></div>
         <div><Label htmlFor="r-course" required>Type</Label><Select id="r-course" value={head.course} onChange={(e) => setHead({ ...head, course: e.target.value })}>{COURSES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</Select></div>
         <div><Label htmlFor="r-portions" required>Portions</Label><Input id="r-portions" inputMode="decimal" value={head.portions} onChange={(e) => setHead({ ...head, portions: e.target.value })} /></div>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="grid grid-cols-[1fr_auto] gap-2 lg:col-span-2 [&_label]:whitespace-nowrap">
           <div><Label htmlFor="r-price">Prix de vente TTC</Label><Input id="r-price" inputMode="decimal" value={head.sellingPriceTtc} onChange={(e) => setHead({ ...head, sellingPriceTtc: e.target.value })} placeholder="18,50" /></div>
           <div><Label htmlFor="r-vat">TVA</Label><Select id="r-vat" value={head.vatRate} onChange={(e) => setHead({ ...head, vatRate: e.target.value })} className="w-24">{FR_VAT_RATES.map((r) => <option key={r.code} value={r.rate}>{formatVatRate(r.rate)}</option>)}</Select></div>
         </div>
@@ -206,9 +206,9 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
 
       <div><Label htmlFor="r-method">Notes, dressage, conservation</Label><textarea id="r-method" rows={3} value={head.method} onChange={(e) => setHead({ ...head, method: e.target.value })} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" /></div>
 
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+      <div className="z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto]" aria-live="polite">
+          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm max-sm:w-full sm:grid-cols-[auto_auto_auto_auto] sm:gap-y-0.5" aria-live="polite">
             <dt className="text-muted">Coût matière total</dt><dd className="num text-right">{preview?.totalCost ? formatEUR(preview.totalCost) : "Donnée manquante"}</dd>
             <dt className="font-medium">Coût par portion</dt><dd className="num text-right font-medium">{preview?.costPerPortion ? formatEUR(preview.costPerPortion) : "Donnée manquante"}</dd>
             <dt className="text-muted">Prix de vente HT</dt><dd className="num text-right">{preview?.sellingPriceHt ? formatEUR(preview.sellingPriceHt) : "—"}</dd>

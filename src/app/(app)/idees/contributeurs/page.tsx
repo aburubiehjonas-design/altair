@@ -33,7 +33,7 @@ export default async function ContributorsPage() {
               <td className="num text-right font-semibold">{r.points}</td>
               <td className="num text-right">{r.ideas}</td><td className="num text-right">{r.delivered}</td><td className="num text-right">{r.votesReceived}</td>
               <td className="num text-right">{r.replies}</td><td className="num text-right">{r.solutions}</td>
-              {manage && <td><ActionForm action={ambassadorAction} hidden={{ userId: r.userId, value: r.ambassador ? "0" : "1" }} submit={r.ambassador ? "Retirer" : "Nommer"} buttonClass={small} className="space-y-1" /></td>}
+              {manage && <td><ActionForm action={ambassadorAction} hidden={{ userId: r.userId, value: r.ambassador ? "0" : "1" }} submit={r.ambassador ? "Retirer" : "Nommer"} buttonClass={small} className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>*]:!my-0" /></td>}
             </tr>
           ))}</tbody>
         </table>

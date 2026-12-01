@@ -49,7 +49,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
       {f("position", "Poste", { placeholder: "Ex. Commis de cuisine, Serveur" }, true)}
       {f("startDate", "Date de début", { type: "date" }, true)}
       {f("hireTime", "Heure d'embauche (DPAE)", { type: "time" })}
-      {fixed ? f("endDate", "Date de fin", { type: "date" }, true) : <div />}
+      {fixed ? f("endDate", "Date de fin", { type: "date" }, true) : <div className="hidden" />}
       {f("trialEndDate", "Fin de la période d'essai", { type: "date" })}
       {payField("weeklyHours", "Durée hebdomadaire (h)", "Ex. 39")}
       <div>

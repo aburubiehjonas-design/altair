@@ -29,7 +29,7 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
       <PageHeader eyebrow="ALTAIR Équipe" title="Shifts prédéfinis"
         description={`Vos horaires habituels pour ${est.name}. Sur le planning, glissez-les sur une case ou choisissez-les en un clic à l'ajout d'un shift.`}
         actions={<Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">← Retour au planning</Link>} />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={`${templates.length} shift(s) prédéfini(s)`}>Vos shifts prédéfinis</CardTitle>
           {!templates.length ? <p className="text-sm text-muted">Aucun pour l&apos;instant.</p> : (
@@ -40,7 +40,7 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
                     <span className={cn("rounded-lg border px-2 py-1 text-xs font-semibold", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
                     <span className="num text-sm">{t.startTime}–{t.endTime}</span>
                     <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(workedMinutes(t))} · {t.team ?? "toutes équipes"}</span>
-                    {canManage && <span className="ml-auto flex items-center gap-2"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="text-xs text-accent hover:underline">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
+                    {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
                   </div>
                   {canManage && editId === t.id && <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-4"><TemplateForm c={c} teams={teams} template={t} /></div>}
                 </li>

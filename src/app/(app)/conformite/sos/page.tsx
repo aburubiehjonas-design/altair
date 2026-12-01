@@ -32,7 +32,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="sos-inspectors">
               {INSPECTORS.map((i) => (
                 <li key={i.code}>
-                  <Link href={`/conformite/sos/${i.code}?e=${est.id}`} className="block rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm hover:border-border-strong hover:bg-surface-2">
+                  <Link href={`/conformite/sos/${i.code}?e=${est.id}`} className="block h-full rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm hover:border-border-strong hover:bg-surface-2">
                     <span className="font-semibold">{i.label}</span>
                     <span className="mt-0.5 block text-xs text-muted">{i.role}</span>
                   </Link>

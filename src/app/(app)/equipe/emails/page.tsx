@@ -33,7 +33,7 @@ export default async function MailSettingsPage() {
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="E-mails et signature"
         description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
-        actions={<Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={m.verifiedAt ? `Dernier test réussi : ${when(m.verifiedAt)}` : undefined}>Boîte d&apos;envoi Gmail <Badge tone={st.tone} className="ml-2">{st.label}</Badge></CardTitle>
@@ -79,8 +79,8 @@ export default async function MailSettingsPage() {
       </div>
 
       {canEdit && (
-        <Card className="mt-6 p-0">
-          <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-4">
+        <Card className="mt-6">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <CardTitle hint="Après une erreur, ALTAIR réessaie tout seul : 5 essais en tout, espacés de 5 min, 15 min, 1 h puis 4 h.">Derniers e-mails</CardTitle>
             {resendable > 1 && (
               <ActionForm action={retryMailAction} submit={`Renvoyer les ${resendable} e-mails en échec`} pending="Envoi…" className="space-y-1" buttonClass="h-8 rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
@@ -89,7 +89,7 @@ export default async function MailSettingsPage() {
           {mails.length ? (
             <ul className="divide-y divide-border">
               {mails.map((x) => (
-                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+                <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span className="min-w-0"><span className="text-xs text-muted">{when(x.createdAt)} · {KIND[x.kind] ?? x.kind}</span><span className="block truncate">{x.to} · {x.subject}</span>
                     {x.lastError && x.status !== "envoye" && <span className="block text-xs text-danger">{x.lastError}</span>}
                     {x.status === "en_attente" && x.nextAttemptAt && <span className="block text-xs text-muted" data-next-attempt>Essai {x.attempts + 1} sur 5 vers {when(x.nextAttemptAt)}</span>}</span>
@@ -102,7 +102,7 @@ export default async function MailSettingsPage() {
                 </li>
               ))}
             </ul>
-          ) : <p className="px-4 pb-4 text-sm text-muted">Aucun e-mail pour l&apos;instant.</p>}
+          ) : <p className="text-sm text-muted">Aucun e-mail pour l&apos;instant.</p>}
         </Card>
       )}
     </>

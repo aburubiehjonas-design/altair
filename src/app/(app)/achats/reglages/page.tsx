@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Seuils d'achat" };
 
 function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
   return (
-    <ul className="mb-4 grid gap-1 text-sm sm:grid-cols-3" data-purchase-control={testId}>
+    <ul className="mb-5 flex flex-col gap-x-8 gap-y-1 text-sm sm:flex-row sm:flex-wrap" data-purchase-control={testId}>
       <li>Seuil de hausse : <span className="num font-medium">{fmtThreshold(c.riseThresholdPct)} %</span> <span className="text-xs text-muted" data-origin="riseThresholdPct">({CONTROL_ORIGIN_LABEL[c.origin.riseThresholdPct]})</span></li>
       <li>Fenêtre : <span className="num font-medium">{c.riseWindowDays} jours</span> <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.riseWindowDays]})</span></li>
       <li>Tolérance de réception : <span className="num font-medium">{c.receptionTolerancePct === null ? "0 %" : `${fmtThreshold(c.receptionTolerancePct)} %`}</span> <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.receptionTolerancePct]})</span></li>

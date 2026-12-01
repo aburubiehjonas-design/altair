@@ -103,7 +103,7 @@ export function LiveFloor({ establishmentId, room, items, tables, unassigned, cu
           </div>
         )}
         <div className="overflow-auto rounded-[var(--radius-card)] border border-border bg-surface-2 p-2 shadow-xs">
-          <FloorCanvas width={room.widthCm} height={room.heightCm} items={items} live={marks} onTableClick={tap} picked={picked} className="block h-auto w-full" title={`Service en direct : ${room.name}`} />
+          <FloorCanvas width={room.widthCm} height={room.heightCm} items={items} live={marks} onTableClick={tap} picked={picked} className="block h-auto w-full max-sm:min-w-[40rem]" title={`Service en direct : ${room.name}`} />
         </div>
         {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-[14px] border px-4 py-3 text-sm ${msg.ok ? "border-success/25 bg-success/8" : "border-danger/25 bg-danger/8 text-danger"}`}>{msg.text}</p>}
       </div>

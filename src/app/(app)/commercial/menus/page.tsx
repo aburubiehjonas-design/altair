@@ -28,7 +28,7 @@ export default async function SetMenusPage({ searchParams }: { searchParams: Pro
         description="Vos formules, menus de groupe et menus d'événement (Noël, Saint-Valentin…). Ils sont proposés automatiquement aux demandes de groupe selon la date, le nombre de personnes et le budget, montrés sur votre formulaire de demande en ligne, et repris ligne à ligne dans le devis."
         actions={manage && <Link href={newHref} className={buttonClass()}>Nouveau menu</Link>} />
       {!menus.length ? (
-        <Card><EmptyState title="Aucun menu prédéfini" action={manage ? <Link href={newHref} className={buttonClass("secondary", "sm")}>Créer un menu</Link> : undefined}>
+        <Card className="border-0! bg-transparent! p-0! shadow-none!"><EmptyState title="Aucun menu prédéfini" action={manage ? <Link href={newHref} className={buttonClass("secondary", "sm")}>Créer un menu</Link> : undefined}>
           Créez par exemple un menu séminaire à 45 € ou un menu de Noël daté du 24 au 25 décembre : il sera proposé tout seul aux demandes qui correspondent.
         </EmptyState></Card>
       ) : (

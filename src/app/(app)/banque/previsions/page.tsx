@@ -27,14 +27,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     <>
       <PageHeader eyebrow="ALTAIR Banque" title="Flux prévus" actions={<EstablishmentPicker action="/banque/previsions" establishments={scope.establishments} selected={est.id} />}
         description="Les sorties et entrées que vous connaissez à l'avance (loyer, salaires, URSSAF, TVA, emprunt, subvention…) : elles entrent dans la prévision de trésorerie." />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0 p-0">
           {items.length ? <ul className="divide-y divide-border">{items.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-              <span className="min-w-0 flex-1"><span className="font-medium">{p.label}</span>
+              <span className="min-w-0 grow basis-full sm:basis-0"><span className="font-medium">{p.label}</span>
                 <span className="block text-xs text-muted">{bankCategoryLabel(p.category)} · {RECURRENCES.find((r) => r.code === p.recurrence)?.label} à partir du {day(p.startDate)}{p.endDate ? ` jusqu'au ${day(p.endDate)}` : ""}</span></span>
-              <span className={`num font-semibold ${Money.of(p.amount).isNegative() ? "" : "text-success"}`}>{formatEUR(Money.of(p.amount))}</span>
-              {manage && <ActionForm action={archivePlanAction} hidden={{ id: p.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs" />}
+              <span className={`num font-semibold max-sm:grow ${Money.of(p.amount).isNegative() ? "" : "text-success"}`}>{formatEUR(Money.of(p.amount))}</span>
+              {manage && <ActionForm action={archivePlanAction} hidden={{ id: p.id }} submit="Retirer" className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs" />}
             </li>
           ))}</ul> : <p className="p-4 text-sm text-muted">Aucun flux prévu.</p>}
         </Card>

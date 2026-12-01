@@ -110,14 +110,14 @@ export function ReceptionForm({ establishmentId, suppliers, items, categories, t
                   </div>
                 )}
                 <div><Label htmlFor={`rc-dlc-${l.key}`}>DLC / DDM</Label><Input id={`rc-dlc-${l.key}`} type="date" className={big} value={l.dlc} onChange={(e) => set(l.key, { dlc: e.target.value })} /></div>
-                <div><Label htmlFor={`rc-lot-${l.key}`}>N° de lot</Label><Input id={`rc-lot-${l.key}`} className={big} value={l.lot} maxLength={60} onChange={(e) => set(l.key, { lot: e.target.value })} /></div>
+                <div className="odd:last:col-span-2"><Label htmlFor={`rc-lot-${l.key}`}>N° de lot</Label><Input id={`rc-lot-${l.key}`} className={big} value={l.lot} maxLength={60} onChange={(e) => set(l.key, { lot: e.target.value })} /></div>
                 {l.itemId && l.dlc && (
                   <div><Label htmlFor={`rc-q-${l.key}`}>Quantité reçue (unité de stock)</Label><Input id={`rc-q-${l.key}`} className={big} inputMode="decimal" value={l.qty} maxLength={20} onChange={(e) => set(l.key, { qty: e.target.value.replace(/[^\d,.]/g, "") })} placeholder="Ajoute le lot à Stocks › Dates limites" /></div>
                 )}
               </div>
               <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={l.packagingOk} onChange={(e) => set(l.key, { packagingOk: e.target.checked })} />Emballage intact</label>
-                <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={l.labelOk} onChange={(e) => set(l.key, { labelOk: e.target.checked })} />Étiquetage lisible</label>
+                <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" checked={l.packagingOk} onChange={(e) => set(l.key, { packagingOk: e.target.checked })} />Emballage intact</label>
+                <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" checked={l.labelOk} onChange={(e) => set(l.key, { labelOk: e.target.checked })} />Étiquetage lisible</label>
               </div>
               {pb.length > 0 && <p className={`text-xs ${bad ? "text-danger" : "text-muted"}`}>{bad ? "Non conforme : " : ""}{pb.join(", ")}</p>}
             </div>

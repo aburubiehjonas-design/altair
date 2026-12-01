@@ -91,18 +91,18 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
           <CardTitle hint="Triés par quantité vendue. « Hors stock » : supplément, service, carte cadeau… (compté comme couvert, sans consommation).">Produits vendus sans fiche ({unmapped.length})</CardTitle>
           {!unmapped.length ? <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p> : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead><tr><th>Produit vendu</th><th>Code article</th><th className="text-right">Quantité</th><th className="text-right">Lignes</th><th>Dernière vente</th>{sold.showAmounts && <th className="text-right">CA HT</th>}{canMap && <th>Associer</th>}</tr></thead>
+              <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+                <thead><tr><th>Produit vendu</th><th>Code article</th><th className="!text-right">Quantité</th><th className="!text-right">Lignes</th><th>Dernière vente</th>{sold.showAmounts && <th className="!text-right">CA HT</th>}{canMap && <th>Associer</th>}</tr></thead>
                 <tbody>
                   {unmapped.map((r, i) => (
                     <tr key={r.key} data-unmapped={r.label}>
-                      <td className="font-medium">{r.label}</td>
+                      <td className="min-w-40 font-medium">{r.label}</td>
                       <td className="text-muted">{r.code ?? "—"}</td>
                       <td className="num text-right">{formatQuantity(r.quantity)}</td>
                       <td className="num text-right text-muted">{r.lines}</td>
                       <td className="text-muted">{day(r.lastSale)}</td>
                       {sold.showAmounts && <td className="num text-right">{r.amountHt ? formatEUR(r.amountHt) : "Donnée manquante"}</td>}
-                      {canMap && <td>{recipes.length ? mappingForm(r.label, `u${i}`, undefined, r.code) : <Link href="/menus/nouvelle" className="text-xs text-accent hover:underline">Créer une fiche</Link>}</td>}
+                      {canMap && <td>{recipes.length ? mappingForm(r.label, `u${i}`, undefined, r.code) : <Link href="/menus/nouvelle" className="inline-flex items-center text-xs font-medium text-accent hover:underline">Créer une fiche</Link>}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -123,12 +123,12 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
         <CardTitle hint="Une fiche par produit vendu ; la clé ignore accents, majuscules et espaces (comme les familles de reporting). Avec un code article, une vente portant ce code suit la correspondance même si son libellé change en caisse.">Correspondances ({mappings.length})</CardTitle>
         {!mappings.length ? <p className="text-sm text-muted">Aucune correspondance pour l&apos;instant.</p> : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead><tr><th>Produit vendu</th><th>Code article</th><th>Fiche</th><th className="text-right">Portions / vente</th>{canMap && <th>Modifier</th>}{canMap && <th />}</tr></thead>
+            <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+              <thead><tr><th>Produit vendu</th><th>Code article</th><th>Fiche</th><th className="!text-right">Portions / vente</th>{canMap && <th>Modifier</th>}{canMap && <th />}</tr></thead>
               <tbody>
                 {mappings.map((m, i) => (
                   <tr key={m.id} data-mapping={m.matchLabel}>
-                    <td className="font-medium">{m.matchLabel}</td>
+                    <td className="min-w-40 font-medium">{m.matchLabel}</td>
                     <td className="text-muted">{m.matchCode ?? "—"}</td>
                     <td>{m.ignored ? <Badge>Hors stock</Badge> : <><Link href={`/menus/${m.recipeId}`} className="hover:underline">{m.recipeName ?? "Fiche introuvable"}</Link>{m.course && <span className="ml-2 text-xs text-muted">{courseLabel(m.course)}</span>}{m.archived && <Badge tone="warning" className="ml-2">fiche archivée</Badge>}</>}</td>
                     <td className="num text-right">{m.portionsPerSale ? formatQuantity(m.portionsPerSale) : "—"}</td>

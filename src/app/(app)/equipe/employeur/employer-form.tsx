@@ -17,10 +17,10 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
     </div>
   );
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-4">
+    <form action={a} onSubmit={aSubmit} className="space-y-8">
       <input type="hidden" name="establishmentId" value={establishmentId} />
-      <fieldset className="grid gap-4 rounded-xl border border-border p-5 sm:grid-cols-2">
-        <legend className="px-1.5 text-[15px] font-semibold text-fg">Signataire des documents</legend>
+      <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Signataire des documents</legend>
         <div>
           <Label htmlFor="em-representativeCivility">Civilité</Label>
           <select id="em-representativeCivility" name="representativeCivility" defaultValue={values.representativeCivility ?? ""} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg">
@@ -30,8 +30,8 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
         {f("representativeName", "Nom et prénom", { placeholder: "Ex. NOM Prénom" }, true)}
         {f("representativeTitle", "Qualité", { placeholder: "Ex. Gérant, Président" })}
       </fieldset>
-      <fieldset className="grid gap-4 rounded-xl border border-border p-5 sm:grid-cols-2">
-        <legend className="px-1.5 text-[15px] font-semibold text-fg">Établissement</legend>
+      <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Établissement</legend>
         {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
         {f("apeCode", "Code APE", { placeholder: "Ex. 56.10A" })}
         {f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
@@ -39,8 +39,8 @@ export function EmployerForm({ establishmentId, values }: { establishmentId: str
         {f("postalCode", "Code postal", { inputMode: "numeric" })}
         {f("city", "Ville")}
       </fieldset>
-      <fieldset className="grid gap-4 rounded-xl border border-border p-5 sm:grid-cols-2">
-        <legend className="px-1.5 text-[15px] font-semibold text-fg">Organismes (facultatif, repris dans les contrats)</legend>
+      <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (facultatif, repris dans les contrats)</legend>
         {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" })}
         {f("urssafNumber", "Numéro de cotisant URSSAF")}
         {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}

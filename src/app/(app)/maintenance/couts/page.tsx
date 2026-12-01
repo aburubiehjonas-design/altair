@@ -65,17 +65,17 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
 
           <Card className="min-w-0" data-months>
             <CardTitle hint={`HT · ${year - 1} pour comparer`}>Par mois</CardTitle>
-            <div className="mb-4 flex h-40 items-end gap-1" aria-hidden>
+            <div className="mb-4 flex h-40 items-end gap-1 bg-[linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[length:100%_33.4%]" aria-hidden>
               {r.report.months.map((b, i) => (
                 <div key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end">
                   <div className="rounded-t bg-accent/80" style={{ height: max.gt(0) ? `${new D(b.totalHt).div(max).times(100).toDecimalPlaces(0).toString()}%` : "0%" }} title={`${MONTHS[i]} : ${cell(b)}`} />
-                  <span className="mt-1 truncate text-center text-[10px] text-muted">{MONTHS[i]}</span>
+                  <span className="mt-1 truncate text-center text-[10px] text-muted max-sm:shrink-0 max-sm:rotate-180 max-sm:self-center max-sm:[writing-mode:vertical-rl]">{MONTHS[i]}</span>
                 </div>
               ))}
             </div>
             <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead><tr><th>Mois</th><th className="text-right">{year}</th><th className="text-right">Nb</th><th className="text-right">{year - 1}</th></tr></thead>
+              <table className={tableClass + " max-sm:!table"}>
+                <thead><tr><th>Mois</th><th className="!text-right">{year}</th><th className="!text-right">Nb</th><th className="!text-right">{year - 1}</th></tr></thead>
                 <tbody>{r.report.months.map((b, i) => (
                   <tr key={i}><td>{MONTHS[i]}</td><td className="num text-right">{cell(b)}</td><td className="num text-right">{b.count || "—"}</td><td className="num text-right text-muted">{cell(r.prevFull.months[i]!)}</td></tr>
                 ))}
@@ -90,13 +90,13 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
             <Card className="min-w-0" data-repairers>
               <CardTitle hint="HT, année choisie">Par réparateur</CardTitle>
               {!r.report.byRepairer.length ? <p className="text-sm text-muted">Aucune dépense sur l&apos;année.</p> : (
-                <table className={tableClass}><thead><tr><th>Réparateur</th><th className="text-right">Interventions</th><th className="text-right">Total HT</th></tr></thead>
+                <table className={tableClass + " max-sm:!table"}><thead><tr><th>Réparateur</th><th className="!text-right">Interventions</th><th className="!text-right">Total HT</th></tr></thead>
                   <tbody>{r.report.byRepairer.map((x) => <tr key={x.name}><td>{x.name}</td><td className="num text-right">{x.bucket.count}</td><td className="num text-right">{cell(x.bucket)}</td></tr>)}</tbody></table>
               )}
             </Card>
             <Card className="min-w-0" data-kinds>
               <CardTitle hint="HT, année choisie">Par type</CardTitle>
-              <table className={tableClass}><thead><tr><th>Type</th><th className="text-right">Nb</th><th className="text-right">Total HT</th></tr></thead>
+              <table className={tableClass + " max-sm:!table"}><thead><tr><th>Type</th><th className="!text-right">Nb</th><th className="!text-right">Total HT</th></tr></thead>
                 <tbody>{r.report.byKind.map((k) => <tr key={k.kind}><td>{k.label}</td><td className="num text-right">{k.bucket.count || "—"}</td><td className="num text-right">{cell(k.bucket)}</td></tr>)}</tbody></table>
             </Card>
           </div>
@@ -106,7 +106,7 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
             {!r.report.byEquipment.length ? <p className="text-sm text-muted">Aucune dépense sur l&apos;année.</p> : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
-                  <thead><tr><th>Équipement</th>{MONTHS.map((m) => <th key={m} className="text-right">{m}</th>)}<th className="text-right">Total</th></tr></thead>
+                  <thead><tr><th>Équipement</th>{MONTHS.map((m) => <th key={m} className="!text-right">{m}</th>)}<th className="!text-right">Total</th></tr></thead>
                   <tbody>{r.report.byEquipment.map((e) => (
                     <tr key={e.id}><td className="whitespace-nowrap"><Link href={`/maintenance/equipements/${e.id}`} className="hover:text-accent">{e.name}</Link></td>
                       {e.months.map((v, i) => <td key={i} className="num text-right text-xs">{new D(v).isZero() ? "—" : eur(v)}</td>)}

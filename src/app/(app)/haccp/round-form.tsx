@@ -40,7 +40,7 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
           {[{ k: null, l: "Toutes les zones" }, ...zones.map((z) => ({ k: z, l: z })), ...(rows.some((r) => !r.location?.trim()) ? [{ k: "", l: "Sans zone" }] : [])].map((z) => {
             const n = z.k === null ? rows.length : rows.filter((r) => (z.k === "" ? !r.location?.trim() : r.location?.trim() === z.k)).length;
             return <button key={z.k ?? "*"} type="button" aria-pressed={zone === z.k} onClick={() => setZone(z.k)}
-              className={`min-h-11 rounded-full border px-4 text-sm font-medium ${zone === z.k ? "border-accent bg-accent-soft text-fg" : "border-border text-muted"}`}>{z.l} ({n})</button>;
+              className={`min-h-11 rounded-full border px-4 text-sm font-medium ${zone === z.k ? "border-accent bg-accent-soft text-fg" : "border-border-strong bg-surface text-fg shadow-xs hover:bg-surface-2"}`}>{z.l} ({n})</button>;
           })}
         </div>
       )}

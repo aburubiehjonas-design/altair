@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app-grid min-h-dvh lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
-      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-[var(--side-border)] bg-side shadow-float transition-transform duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
+      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-[var(--side-border)] bg-side transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
       <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#070a18]/55 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
@@ -65,7 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <label htmlFor="nav-toggle" className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg lg:hidden" aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></label>
           <form action={switchOrganizationAction} className="flex min-w-0 items-center gap-2">
             <label htmlFor="org" className="sr-only">Organisation</label>
-            <select id="org" name="organizationId" defaultValue={s.org.id} className="h-9 min-w-0 max-w-36 rounded-full border border-border bg-surface pl-3.5 text-[13px] font-semibold text-fg shadow-xs sm:max-w-52">
+            <select id="org" name="organizationId" defaultValue={s.org.id} className="h-9 min-w-0 max-w-44 rounded-full border border-border bg-surface pl-3.5 text-[13px] font-semibold text-fg shadow-xs sm:max-w-52">
               {s.orgs.map((o) => <option key={o.id} value={o.id}>{o.name}{o.isDemo ? " (démo)" : o.isTest ? " (test)" : ""}</option>)}
             </select>
             {s.orgs.length > 1 && <button className="h-9 shrink-0 rounded-full border border-border bg-surface px-3 text-xs font-medium text-muted shadow-xs hover:border-border-strong hover:text-fg" type="submit">Changer</button>}

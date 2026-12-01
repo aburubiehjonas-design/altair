@@ -35,9 +35,9 @@ export default async function ForumPage({ searchParams }: { searchParams: Promis
             className={`rounded-full border px-3 py-1.5 text-xs font-medium ${filters.filter === v.code ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{v.label}</Link>
         ))}
       </nav>
-      <form action="/idees/entraide" className="mb-6 flex flex-wrap items-end gap-2">
+      <form action="/idees/entraide" className="mb-6 flex flex-wrap items-end gap-2 sm:[&>select]:w-auto">
         {filters.filter && <input type="hidden" name="voir" value={filters.filter} />}
-        <div className="min-w-48 flex-1"><label htmlFor="fq" className="sr-only">Rechercher</label><Input id="fq" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher un sujet ou un n°" /></div>
+        <div className="min-w-48 flex-1 max-sm:basis-full"><label htmlFor="fq" className="sr-only">Rechercher</label><Input id="fq" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher un sujet ou un n°" /></div>
         <Select name="categorie" defaultValue={filters.category ?? ""} aria-label="Catégorie"><option value="">Toutes les catégories</option>{FORUM_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
         <button type="submit" className={buttonClass("secondary")}>Filtrer</button>
       </form>

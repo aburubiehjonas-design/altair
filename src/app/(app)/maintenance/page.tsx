@@ -67,11 +67,11 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <CardTitle hint={cost && cost.totalHt !== null ? `Coût des interventions sur 12 mois : ${formatEUR(Money.of(cost.totalHt))} HT (${cost.priced} chiffrée(s) sur ${cost.count})` : "Coût sur 12 mois : donnée manquante"}>Registre des équipements</CardTitle>
             {!reg.length ? <EmptyState title="Aucun équipement" action={canManage ? <Link href={`/haccp/equipements${q}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>Les équipements se créent dans HACCP › Équipements (frigos, four, lave-vaisselle, hotte…).</EmptyState> : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead><tr><th>Équipement</th><th>Type</th><th>Pannes</th><th>Dernier entretien</th><th>Prochain entretien</th><th>Garantie</th><th className="text-right">Coût 12 mois HT</th></tr></thead>
+                <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+                  <thead><tr><th>Équipement</th><th>Type</th><th>Pannes</th><th>Dernier entretien</th><th>Prochain entretien</th><th>Garantie</th><th className="!text-right">Coût 12 mois HT</th></tr></thead>
                   <tbody>{reg.map((r) => (
                     <tr key={r.equipment.id}>
-                      <td><Link href={`/maintenance/equipements/${r.equipment.id}`} className="font-medium hover:text-accent">{r.equipment.name}</Link>{r.equipment.location && <p className="text-[11px] text-muted">{r.equipment.location}</p>}</td>
+                      <td className="min-w-40"><Link href={`/maintenance/equipements/${r.equipment.id}`} className="font-medium hover:text-accent">{r.equipment.name}</Link>{r.equipment.location && <p className="text-[11px] text-muted">{r.equipment.location}</p>}</td>
                       <td className="text-xs">{equipmentKindLabel(r.equipment.kind)}</td>
                       <td>{r.openIssues ? <Badge tone={r.blockingIssues ? "danger" : "warning"}>{r.openIssues} en cours</Badge> : <span className="text-xs text-muted">—</span>}</td>
                       <td className="num">{fr(r.lastServiceOn)}</td>

@@ -47,15 +47,15 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
           <ul className="divide-y divide-border">{list.rows.map((t) => {
             const neg = Money.of(t.amount).isNegative();
             return (
-              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-sm">
-                <span className="w-20 shrink-0 text-xs text-muted num">{day(t.bookingDate)}</span>
+              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
+                <span className="shrink-0 text-xs text-muted num sm:w-20">{day(t.bookingDate)}</span>
                 <Link href={`/banque/operations/${t.id}?e=${est.id}`} className="min-w-0 flex-1 hover:text-accent">
                   <span className="block truncate">{t.label}</span>
                   <span className="block text-xs text-muted">{t.account}{t.invoice ? <> · <Link2 className="inline h-3 w-3" aria-hidden /> {t.invoice.supplier} {t.invoice.number}</> : ""}{t.note ? ` · ${t.note}` : ""}</span>
                 </Link>
                 {manage ? <CategorySelect id={t.id} value={t.category} negative={neg} locked={!!t.purchaseInvoiceId} />
-                  : <span className={`text-xs ${t.category ? "text-muted" : "text-warning"}`}>{bankCategoryLabel(t.category)}</span>}
-                <span className={`w-28 text-right font-semibold num ${neg ? "" : "text-success"}`}>{formatEUR(Money.of(t.amount))}</span>
+                  : <span className={`max-sm:order-last max-sm:basis-full text-xs ${t.category ? "text-muted" : "text-warning"}`}>{bankCategoryLabel(t.category)}</span>}
+                <span className={`shrink-0 text-right font-semibold num sm:w-28 ${neg ? "" : "text-success"}`}>{formatEUR(Money.of(t.amount))}</span>
               </li>
             );
           })}</ul>

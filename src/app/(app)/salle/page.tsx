@@ -34,7 +34,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
           {rooms.length === 0 && <EmptyState title="Aucune salle pour l'instant">{canManage ? "Créez votre première salle ci-dessous (salle principale, terrasse, étage…), puis dessinez-la." : "La direction n'a pas encore dessiné le plan de salle."}</EmptyState>}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {rooms.map((r) => (
-              <Link key={r.room.id} href={`/salle/${r.room.id}`} className="lift group block min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
+              <Link key={r.room.id} href={`/salle/${r.room.id}`} className="lift group block min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6">
                 <div className="mb-3 flex items-baseline justify-between gap-2">
                   <h2 className="truncate text-[15px] font-semibold text-fg">{r.room.name}</h2>
                   <span className="shrink-0 text-xs text-muted">{r.tables} table(s) · {r.seats} couv.</span>
@@ -45,7 +45,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
           {canManage && (
-            <Card className="max-w-xl">
+            <Card className="max-w-xl md:max-w-[calc(50%-0.5rem)]">
               <h2 className="mb-3 text-[15px] font-semibold text-fg">Nouvelle salle</h2>
               <ActionForm action={createRoomAction} hidden={{ establishmentId: est.id }} submit="Créer et dessiner">
                 <div><Label htmlFor="n-name" required>Nom</Label><Input id="n-name" name="name" required maxLength={60} placeholder="Ex. Salle, Terrasse, Étage" /></div>
@@ -58,7 +58,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
             </Card>
           )}
           {canManage && archived.length > 0 && (
-            <Card className="max-w-xl">
+            <Card className="max-w-xl md:max-w-[calc(50%-0.5rem)]">
               <h2 className="mb-3 text-[15px] font-semibold text-fg">Salles archivées</h2>
               <ul className="divide-y divide-border">{archived.map((r) => (
                 <li key={r.room.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">

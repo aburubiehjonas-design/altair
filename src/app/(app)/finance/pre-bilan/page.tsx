@@ -133,7 +133,7 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
             <CardTitle hint="Contrôles automatiques pour arriver chez l'expert-comptable avec des chiffres complets.">Avant la clôture</CardTitle>
             <ul className="space-y-1.5 text-sm">
               {data.checks.map((c) => (
-                <li key={c.text} className="flex gap-2"><span aria-hidden className={c.ok === true ? "text-success" : c.ok === false ? "text-warning" : "text-muted"}>{c.ok === true ? "✓" : c.ok === false ? "!" : "○"}</span><span>{c.text}</span></li>
+                <li key={c.text} className="flex gap-2"><span aria-hidden className={`inline-block w-4 shrink-0 text-center font-semibold ${c.ok === true ? "text-success" : c.ok === false ? "text-warning" : "text-muted"}`}>{c.ok === true ? "✓" : c.ok === false ? "!" : "○"}</span><span>{c.text}</span></li>
               ))}
             </ul>
           </Card>

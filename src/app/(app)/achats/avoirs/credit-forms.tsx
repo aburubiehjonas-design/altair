@@ -81,7 +81,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
               <Stepper label={`Quantité ${i + 1}`} value={l.quantity} onChange={(v) => update(l.key, { quantity: v })} size="sm" />
               <Input aria-label={`Unité ${i + 1}`} value={l.unit} disabled={!!l.itemId} onChange={(e) => update(l.key, { unit: e.target.value })} className={`${cell} w-20! justify-self-end lg:justify-self-auto`} />
               <Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="Prix HT" className={`${cell} w-28! text-right lg:w-full!`} />
-              <p className="num self-center text-right font-medium lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
+              <p className="num self-center text-right font-medium lg:h-9 lg:self-start lg:leading-9 lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
               <button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-[10px] text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"><Trash2 className="h-4 w-4" aria-hidden /><span className="lg:hidden">Retirer la ligne</span></button>
             </li>
           ))}

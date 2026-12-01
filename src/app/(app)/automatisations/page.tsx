@@ -22,8 +22,8 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
 }) {
   const c = v.conditions ?? {};
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="sm:col-span-2"><Label htmlFor={`${prefix}-name`} required>Nom</Label><Input id={`${prefix}-name`} name="name" required defaultValue={v.name} placeholder="Ex. Prévenir le chef d'une rupture" /></div>
+    <div className="grid gap-4 @xl:grid-cols-2">
+      <div className="@xl:col-span-2"><Label htmlFor={`${prefix}-name`} required>Nom</Label><Input id={`${prefix}-name`} name="name" required defaultValue={v.name} placeholder="Ex. Prévenir le chef d'une rupture" /></div>
       <div><Label htmlFor={`${prefix}-trigger`}>SI cette situation apparaît</Label>
         <Select id={`${prefix}-trigger`} name="trigger" defaultValue={v.trigger}>
           <optgroup label="Situations à surveiller (signalées chaque jour tant qu'elles durent)">{TRIGGERS.filter((t) => t.group === "alerte" || t.group === "commercial").map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</optgroup>
@@ -33,12 +33,12 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
         </Select></div>
       <div><Label htmlFor={`${prefix}-sev`}>Gravité</Label>
         <Select id={`${prefix}-sev`} name="minSeverity" defaultValue={v.minSeverity}>{SEVERITIES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
-      <div className="sm:col-span-2"><Label htmlFor={`${prefix}-action`}>ALORS</Label>
+      <div className="@xl:col-span-2"><Label htmlFor={`${prefix}-action`}>ALORS</Label>
         <Select id={`${prefix}-action`} name="action" defaultValue={v.action}>{ACTIONS.map((a) => <option key={a.code} value={a.code}>{a.label}{a.triggers ? ` (si : ${a.triggers.map((t) => triggerLabel(t).toLowerCase()).join(", ")})` : ""}</option>)}</Select>
         <p className="mt-1 text-xs text-muted">Un brouillon n&apos;est jamais commandé, envoyé ni payé : il attend qu&apos;une personne qui en a le droit le valide.</p></div>
-      <details className="sm:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" open={!!(v.params.thresholdPct || v.params.minAmountEur || v.params.minutes)}>
+      <details className="@xl:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" open={!!(v.params.thresholdPct || v.params.minAmountEur || v.params.minutes)}>
         <summary className="cursor-pointer text-[13px] font-medium">Seuils (réglages ALTAIR, modifiables : ce ne sont pas des seuils légaux)</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid gap-3 @xl:grid-cols-3">
           <div className="min-w-0"><Label htmlFor={`${prefix}-pct`}>Seuil en %</Label><Input id={`${prefix}-pct`} name="thresholdPct" inputMode="decimal" defaultValue={v.params.thresholdPct?.replace(".", ",") ?? ""} placeholder="Ex. 32,5" />
             <p className="mt-1 text-xs text-muted">Masse salariale (sinon le seuil de la paie ou du budget) ; food cost (sinon l&apos;objectif du budget).</p></div>
           <div className="min-w-0"><Label htmlFor={`${prefix}-eur`}>Montant minimal (€)</Label><Input id={`${prefix}-eur`} name="minAmountEur" inputMode="decimal" defaultValue={v.params.minAmountEur?.replace(".", ",") ?? ""} placeholder="Ex. 150" />
@@ -47,22 +47,22 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
             <p className="mt-1 text-xs text-muted">Retard (défaut {DEFAULT_MINUTES.retard}), départ non pointé après la fin prévue (défaut {DEFAULT_MINUTES.sortie_manquante}), heures au-delà du planning (défaut {DEFAULT_MINUTES.heures_sup}).</p></div>
         </div>
       </details>
-      <div className="sm:col-span-2"><Label htmlFor={`${prefix}-est`}>Établissement</Label>
+      <div className="@xl:col-span-2"><Label htmlFor={`${prefix}-est`}>Établissement</Label>
         <Select id={`${prefix}-est`} name="establishmentId" defaultValue={v.establishmentId ?? ""}><option value="">Tous</option>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-      <fieldset className="sm:col-span-2">
+      <fieldset className="min-w-0 @xl:col-span-2">
         <legend className="mb-1.5 text-xs font-medium text-muted">{isDraftAction(v.action) ? "Prévenir qu'un brouillon attend (seules les personnes qui ont le droit de le valider le voient)" : "ALORS prévenir (chacun ne reçoit que ce qu'il a le droit de voir)"}</legend>
-        <div className="grid gap-1 sm:grid-cols-2">{people.map((p) => (
+        <div className="grid gap-1 @xl:grid-cols-2">{people.map((p) => (
           <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
             <input type="checkbox" name="recipientIds" value={p.id} defaultChecked={v.recipientIds.includes(p.id)} className="h-4 w-4" />
-            <span className="truncate">{p.name}</span><span className="text-xs text-muted">{ROLE_LABEL[p.role as Role] ?? p.role}</span>
+            <span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 whitespace-nowrap text-xs text-muted">{ROLE_LABEL[p.role as Role] ?? p.role}</span>
           </label>
         ))}</div>
       </fieldset>
-      <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
-        <input type="checkbox" name="byEmail" defaultChecked={v.byEmail} className="h-4 w-4" />
+      <label className="flex min-h-11 items-center gap-2 text-sm @xl:col-span-2">
+        <input type="checkbox" name="byEmail" defaultChecked={v.byEmail} className="h-4 w-4 shrink-0" />
         Aussi par e-mail{mail ? "" : " (la boîte d'envoi n'est pas configurée : seule la cloche sera utilisée)"}
       </label>
-      <details className="sm:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" data-advanced open={!!(c.weekdays?.length || c.hourFrom || c.keyword || v.delayMinutes || v.approverId)}>
+      <details className="@xl:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" data-advanced open={!!(c.weekdays?.length || c.hourFrom || c.keyword || v.delayMinutes || v.approverId)}>
         <summary className="cursor-pointer text-[13px] font-medium">Conditions, délai et validation (facultatif)</summary>
         <div className="mt-3 space-y-3">
           <fieldset className="min-w-0">
@@ -73,13 +73,13 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
               </label>
             ))}</div>
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 @xl:grid-cols-3">
             <div className="min-w-0"><Label htmlFor={`${prefix}-hf`}>De (heure de Paris)</Label><Input id={`${prefix}-hf`} name="condHourFrom" type="time" step={900} defaultValue={c.hourFrom ?? ""} /></div>
             <div className="min-w-0"><Label htmlFor={`${prefix}-ht`}>À</Label><Input id={`${prefix}-ht`} name="condHourTo" type="time" step={900} defaultValue={c.hourTo ?? ""} /></div>
             <div className="min-w-0"><Label htmlFor={`${prefix}-kw`}>Contient le mot</Label><Input id={`${prefix}-kw`} name="condKeyword" maxLength={60} defaultValue={c.keyword ?? ""} placeholder="Ex. chambre froide" /></div>
           </div>
           <p className="text-xs text-muted">Une plage « 22:00 → 02:00 » passe minuit. Le mot est cherché dans le titre et le détail de la situation, sans tenir compte des accents ni des majuscules.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @xl:grid-cols-2">
             <div className="min-w-0"><Label htmlFor={`${prefix}-delay`}>Délai avant de prévenir</Label>
               <Select id={`${prefix}-delay`} name="delayMinutes" defaultValue={String(v.delayMinutes ?? 0)}>{DELAY_CHOICES.map((d) => <option key={d.minutes} value={d.minutes}>{d.label}</option>)}</Select>
               <p className="mt-1 text-xs text-muted">La situation doit durer au moins ce temps (vérifié toutes les 15 minutes) ; réglée entre-temps, personne n&apos;est dérangé.</p></div>
@@ -115,8 +115,8 @@ export default async function AutomationsPage() {
         ) : (
           <Card>
             <CardTitle hint="Coupe immédiatement toutes les règles (signalements, brouillons) et les rapports programmés, sans les supprimer. Utile si une règle prévient trop ou à tort.">Arrêt d&apos;urgence</CardTitle>
-            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50 lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0">
-              <div className="min-w-0 flex-1"><Label htmlFor="stop-reason" required>Motif</Label><Input id="stop-reason" name="reason" required minLength={3} placeholder="Ex. trop de messages pendant l'inventaire" /></div>
+            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50 max-sm:w-full max-sm:justify-center lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0! [&>div:last-child]:basis-full [&>div:last-child:empty]:-mt-2">
+              <div className="min-w-0 flex-1 basis-full sm:basis-0"><Label htmlFor="stop-reason" required>Motif</Label><Input id="stop-reason" name="reason" required minLength={3} placeholder="Ex. trop de messages pendant l'inventaire" /></div>
             </ActionForm>
           </Card>
         )}
@@ -135,7 +135,7 @@ export default async function AutomationsPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
           {o.rules.length === 0 ? (
             <EmptyState title="Aucune règle">Exemples : prévenir le chef quand un produit passe sous le minimum, la direction d&apos;une non-conformité HACCP, le gérant d&apos;une relance commerciale du jour.</EmptyState>
@@ -151,12 +151,12 @@ export default async function AutomationsPage() {
                 <Badge tone={r.enabled && !o.state.paused ? "success" : "neutral"}>{!r.enabled ? "En pause" : o.state.paused ? "Arrêt d'urgence" : "Active"}</Badge>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <ActionForm action={previewAction} hidden={{ id: r.id }} submit="Voir ce qu'elle signalerait" pending="Calcul…" buttonClass={btn} className="w-full space-y-2" />
-                <ActionForm action={toggleRuleAction} hidden={{ id: r.id, on: r.enabled ? "0" : "1" }} submit={r.enabled ? "Mettre en pause" : "Réactiver"} buttonClass={btn} className="space-y-0" />
-                <ActionForm action={deleteRuleAction} hidden={{ id: r.id }} submit="Supprimer" confirm="Supprimer cette règle ?" buttonClass={`${btn} text-danger`} className="space-y-0" />
+                <ActionForm action={previewAction} hidden={{ id: r.id }} submit="Voir ce qu'elle signalerait" pending="Calcul…" buttonClass={btn} className="contents space-y-0! [&>div:last-child]:order-last [&>div:last-child]:basis-full [&>div:last-child:empty]:-mt-2" />
+                <ActionForm action={toggleRuleAction} hidden={{ id: r.id, on: r.enabled ? "0" : "1" }} submit={r.enabled ? "Mettre en pause" : "Réactiver"} buttonClass={btn} className="space-y-0!" />
+                <ActionForm action={deleteRuleAction} hidden={{ id: r.id }} submit="Supprimer" confirm="Supprimer cette règle ?" buttonClass={`${btn} text-danger hover:border-danger/40`} className="space-y-0!" />
               </div>
-              <details className="mt-3">
-                <summary className="cursor-pointer text-sm text-accent">Modifier</summary>
+              <details className="@container mt-2">
+                <summary className="-ml-3 inline-flex h-11 cursor-pointer list-none items-center rounded-[10px] px-3 text-sm font-semibold text-accent hover:bg-accent-soft lg:h-9 [&::-webkit-details-marker]:hidden">Modifier</summary>
                 <ActionForm action={saveRuleAction} hidden={{ id: r.id }} submit="Enregistrer" buttonClass={btn} className="mt-3">
                   <RuleFields prefix={`r-${r.id.slice(0, 8)}`} v={r} establishments={ests} people={people} mail={mail} />
                 </ActionForm>
@@ -165,7 +165,7 @@ export default async function AutomationsPage() {
           ))}
         </div>
         <div className="min-w-0 space-y-6">
-          <Card>
+          <Card className="@container">
             <CardTitle>Nouvelle règle</CardTitle>
             <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
               <RuleFields prefix="new" v={{ name: "", trigger: "stock", minSeverity: "warning", establishmentId: null, recipientIds: [s.ctx.userId], byEmail: false, action: "notify", params: {} }} establishments={ests} people={people} mail={mail} />

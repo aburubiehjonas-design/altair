@@ -15,7 +15,7 @@ import { addFlowAction, cancelFlowAction, resolveSuggestionAction } from "./acti
 
 export const metadata: Metadata = { title: "Flux entre sociétés" };
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const label = "mb-1 block text-[11px] text-muted";
+const label = "mb-1.5 block text-[13px] font-medium text-fg/90";
 
 export default async function IntercompanyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
@@ -80,7 +80,7 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
           </section>
           <Alert tone="info" title="À valider par l'expert-comptable">{o.note} Les conventions entre sociétés (trésorerie, prestations, bail) doivent exister par écrit ; notez leur référence sur chaque flux.</Alert>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_22rem]">
+          <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
             <Card>
               <CardTitle>Flux enregistrés</CardTitle>
               {!o.flows.length ? <p className="text-sm text-muted">Aucun flux sur la période.</p> : (

@@ -68,7 +68,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
           <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Exceptions du calendrier</h2>
           {canEdit && services.length > 0 && <Card>
             <ActionForm action={addExceptionAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div><Label htmlFor="x-day" required>Date</Label><Input id="x-day" name="day" type="date" required min={today} /></div>
                 <div><Label htmlFor="x-svc">Service</Label><Select id="x-svc" name="serviceId" defaultValue=""><option value="">Toute la journée</option>{services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
                 <div><Label htmlFor="x-kind">Type</Label><Select id="x-kind" name="kind" defaultValue="ferme"><option value="ferme">Fermé</option><option value="capacite">Capacité différente</option></Select></div>
@@ -91,7 +91,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
             {!reminder.mailReady && <div className="mb-3"><Alert tone="warning" title="Aucune boîte d'envoi configurée">Le rappel ne partira qu&apos;une fois la boîte Gmail réglée dans Équipe › E-mails et signature.</Alert></div>}
             {canEdit ? (
               <ActionForm action={reminderSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer le rappel">
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderEmail" value="1" defaultChecked={reminder.reminderEmail} className="h-5 w-5" />Envoyer le rappel par e-mail la veille</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="reminderEmail" value="1" defaultChecked={reminder.reminderEmail} className="h-5 w-5 shrink-0" />Envoyer le rappel par e-mail la veille</label>
                 <div className="max-w-48"><Label htmlFor="rm-hour">À partir de</Label>
                   <Select id="rm-hour" name="reminderHour" defaultValue={String(reminder.reminderHour)}>{Array.from({ length: 15 }, (_, i) => i + 7).map((h) => <option key={h} value={h}>{h} h</option>)}</Select></div>
               </ActionForm>
@@ -111,9 +111,9 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
             )}
             {canEdit ? (
               <ActionForm action={onlineSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={online.enabled} className="h-5 w-5" />Ouvrir la réservation en ligne</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoConfirm" value="1" defaultChecked={online.autoConfirm} className="h-5 w-5" />Confirmer automatiquement (sinon : à confirmer par l&apos;équipe)</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="groups" value="1" defaultChecked={online.groups} className="h-5 w-5" />Accepter aussi les demandes de groupe et de privatisation (elles arrivent dans Commercial)</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={online.enabled} className="h-5 w-5 shrink-0" />Ouvrir la réservation en ligne</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoConfirm" value="1" defaultChecked={online.autoConfirm} className="h-5 w-5 shrink-0" />Confirmer automatiquement (sinon : à confirmer par l&apos;équipe)</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="groups" value="1" defaultChecked={online.groups} className="h-5 w-5 shrink-0" />Accepter aussi les demandes de groupe et de privatisation (elles arrivent dans Commercial)</label>
                 <div className="grid grid-cols-3 gap-3">
                   <div><Label htmlFor="on-max">Personnes max.</Label><Input id="on-max" name="maxCovers" type="number" min={1} max={50} defaultValue={online.maxCovers} /></div>
                   <div><Label htmlFor="on-lead">Délai (heures)</Label><Input id="on-lead" name="leadHours" type="number" min={0} max={48} defaultValue={Math.round(online.leadMinutes / 60)} /></div>

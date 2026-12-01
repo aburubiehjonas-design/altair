@@ -149,7 +149,7 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <input name="text" defaultValue={text} maxLength={500} placeholder="Note…" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
-        className="h-7 w-full min-w-0 rounded-md border border-transparent bg-transparent px-1 text-[11px] text-fg placeholder:text-muted hover:border-border focus:border-accent focus:outline-none" />
+        className="h-8 w-full min-w-0 rounded-[10px] border border-border bg-surface px-2 text-xs text-fg placeholder:text-muted hover:border-border-strong focus:border-accent focus:outline-none" />
       <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
       {s.status === "error" && <span role="status" className="text-[11px] text-danger">{s.message}</span>}
     </form>
@@ -221,10 +221,10 @@ export function ColorPicker({ name, value }: { name: string; value: string | nul
   return (
     <fieldset className="sm:col-span-3">
       <legend className="mb-1.5 text-[13px] font-medium text-fg">Couleur</legend>
-      <div className="flex flex-wrap gap-2 text-xs">
-        <label className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
+      <div className="flex flex-wrap gap-2 text-[13px] font-medium text-fg">
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
         {SHIFT_COLORS.map((c) => (
-          <label key={c.key} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
+          <label key={c.key} className={`flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
         ))}
       </div>
     </fieldset>

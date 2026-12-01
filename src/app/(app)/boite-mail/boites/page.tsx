@@ -26,7 +26,7 @@ export default async function MailAccountsPage({ searchParams }: { searchParams:
       <PageHeader eyebrow="ALTAIR Mail" title="Boîtes mail reliées" description="Reliez une ou plusieurs boîtes Gmail en un clic. ALTAIR lit les e-mails reçus (lecture seule) toutes les 30 minutes ; il ne modifie, ne supprime et n'envoie rien depuis ces boîtes." />
       {ok && <div className="mb-4"><Alert tone="success" title={ok} /></div>}
       {err && <div className="mb-4"><Alert tone="danger" title={err} /></div>}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2">
           <CardTitle hint={`${accounts.length} boîte(s)`}>Vos boîtes</CardTitle>
           {!accounts.length ? <p className="text-sm text-muted">Aucune boîte reliée pour l&apos;instant.</p> : (

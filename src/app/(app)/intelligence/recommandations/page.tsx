@@ -73,9 +73,9 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
                 <ul className="divide-y divide-border">
                   {list.map((x) => (
                     <li key={x.id} className="py-3" data-reco={x.id}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Lightbulb className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-                        <p className="min-w-0 flex-1 text-sm font-medium">{x.title}</p>
+                      <div className="flex flex-wrap items-start gap-2 sm:items-center">
+                        <Lightbulb className="h-4 w-4 shrink-0 text-accent max-sm:mt-0.5" aria-hidden />
+                        <p className="min-w-0 flex-1 text-sm font-medium max-sm:basis-[calc(100%-1.5rem)]">{x.title}</p>
                         <Badge tone={x.severity === "urgent" ? "danger" : x.severity === "important" ? "warning" : "neutral"}>{RECO_SEVERITY_LABEL[x.severity]}</Badge>
                         {x.impact && <Badge tone="success"><FigureInline figure={x.impact} prefix="≈ " /></Badge>}
                         {x.follow && <Link href={`/intelligence/actions/${x.follow.actionId}`} data-reco-follow><Badge tone="info">Action préparée, à valider</Badge></Link>}

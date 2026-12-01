@@ -39,8 +39,8 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
       {fin && <div className="mb-6"><Alert tone={fin.conform ? "success" : "warning"}
         title={`${fin.productLabel} : terminé en ${dur(mins(fin.startAt, fin.endAt!))} à ${formatTemperature(fin.endTemp!)}, ${fin.conform ? "conforme." : "non conforme, action corrective enregistrée."}`} /></div>}
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="min-w-0 space-y-6">
+        <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <div className="min-w-0 max-w-2xl space-y-6 2xl:max-w-none">
             {running.length > 0 && <Card className="min-w-0 border-warning/50">
               <CardTitle hint="à terminer">En cours ({running.length})</CardTitle>
               <ul className="space-y-4">{running.map(({ row: p, by }) => (
@@ -55,7 +55,7 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
             {canRecord && <Card className="min-w-0"><CardTitle>Nouveau contrôle</CardTitle>
               <StartForm establishmentId={est.id} kinds={PRODUCT_TEMP_KINDS} products={recipes} /></Card>}
           </div>
-          <Card className="min-w-0">
+          <Card className="min-w-0 2xl:self-start">
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!history.length ? <EmptyState title="Aucun contrôle terminé">Donnée manquante.</EmptyState> : (
               <div className="overflow-x-auto">
@@ -64,7 +64,7 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
                   <tbody>{history.map(({ row: p, by }) => (
                     <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
-                      <td>{p.productLabel}<p className="text-[11px] text-muted">{productTempKindLabel(p.kind)}</p></td>
+                      <td className="min-w-44">{p.productLabel}<p className="text-[11px] text-muted">{productTempKindLabel(p.kind)}</p></td>
                       <td className="num text-right">{formatTemperature(p.startTemp)}</td>
                       <td className="num text-right">{p.endTemp ? formatTemperature(p.endTemp) : "—"}</td>
                       <td className="num text-right">{p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}</td>

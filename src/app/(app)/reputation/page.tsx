@@ -115,7 +115,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                 <ActionForm action={importReviewsAction} reset submit="Importer" pending="Import…" buttonClass={small}>
                   <input type="hidden" name="establishmentId" value={est.id} />
                   <div><Label htmlFor="imp-src">Plateforme par défaut</Label><Select id="imp-src" name="source" defaultValue="google">{REVIEW_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
-                  <div><Label htmlFor="imp-file" required>Fichier</Label><input id="imp-file" name="file" type="file" accept=".csv,text/csv" required className="block w-full text-sm" /></div>
+                  <div><Label htmlFor="imp-file" required>Fichier</Label><input id="imp-file" name="file" type="file" accept=".csv,text/csv" required className="block w-full cursor-pointer overflow-hidden rounded-[10px] border border-border bg-field text-sm text-muted shadow-xs file:mr-3 file:h-10 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-border file:bg-surface-2 file:px-3 file:text-[13px] file:font-semibold file:text-fg hover:border-border-strong" /></div>
                   <p className="text-xs text-muted">Les avis déjà présents ne sont pas ajoutés deux fois.{scope.establishments.length > 1 ? ` Import dans : ${est.name}.` : ""}</p>
                 </ActionForm>
               </Card>

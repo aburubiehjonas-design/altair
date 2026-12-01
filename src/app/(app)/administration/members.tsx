@@ -7,7 +7,7 @@ import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAc
 
 type Est = { id: string; name: string };
 type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean };
-const small = "inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /** `restricted` : l'administrateur n'a lui-même accès qu'à certains établissements, il ne peut donc pas donner « tous ». */
@@ -18,15 +18,15 @@ function RoleScope({ prefix, ests, role = "manager", all = true, selected = [], 
     <>
       <div><Label htmlFor={`${prefix}-role`} required>Rôle</Label>
         <Select id={`${prefix}-role`} name="role" defaultValue={role}>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></div>
-      <fieldset className="space-y-1 text-sm">
-        <legend className="mb-1 text-xs font-medium">Établissements</legend>
+      <fieldset className="space-y-2 text-sm">
+        <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Établissements</legend>
         {restricted ? (
           <><input type="hidden" name="scope" value="restreint" /><p className="text-xs text-muted">Vous ne pouvez donner accès qu&apos;aux établissements de votre périmètre :</p></>
         ) : (<>
-          <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={allChecked} className="accent-[var(--accent)]" /> Tous (y compris les futurs)</label>
-          <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!allChecked} className="accent-[var(--accent)]" /> Seulement :</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={allChecked} className="h-4 w-4 shrink-0" /> Tous (y compris les futurs)</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!allChecked} className="h-4 w-4 shrink-0" /> Seulement :</label>
         </>)}
-        <div className="flex flex-wrap gap-3 pl-6">{ests.map((e) => <label key={e.id} className="flex items-center gap-1.5"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="accent-[var(--accent)]" />{e.name}</label>)}</div>
+        <div className="flex flex-wrap gap-2 pl-6">{ests.map((e) => <label key={e.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-medium shadow-xs hover:border-border-strong"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="h-4 w-4 shrink-0" />{e.name}</label>)}</div>
       </fieldset>
     </>
   );
@@ -36,21 +36,21 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
   return (
     <div className="space-y-4">
       <ul className="divide-y divide-border">{members.map((m) => (
-        <li key={m.id} className="py-3" data-member={m.email}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-fg">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
+        <li key={m.id} className="py-4 first:pt-0" data-member={m.email}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <span className="text-[15px] font-semibold text-fg max-sm:w-full">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
             {m.self && <span className="text-xs text-muted">(vous)</span>}
             {(m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
             {m.hidden ? <Badge tone="neutral">compte d&apos;une autre organisation</Badge>
               : m.mfa ? <Badge tone="success">double authentification</Badge> : m.lastLoginAt ? <Badge tone="neutral">sans double authentification</Badge> : null}
             {!m.hidden && !m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
           </div>
-          <p className="text-xs text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
-          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="mt-1 inline-block text-xs text-accent hover:underline" data-custom-access>Ajouter ou retirer des accès</Link>}
+          <p className="mt-1 text-[13px] leading-snug text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
+          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
           {m.editable && (
             <details className="mt-2">
-              <summary className="cursor-pointer text-xs font-medium text-accent hover:underline">Modifier l&apos;accès</summary>
-              <div className="mt-2 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4">
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
+              <div className="mt-3 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5">
                 <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
                   <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />
                 </ActionForm>
@@ -65,7 +65,7 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
           )}
         </li>
       ))}</ul>
-      <div className="rounded-xl border border-border bg-surface-2/60 p-4" data-invite>
+      <div className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
         <p className="mb-3 text-[15px] font-semibold text-fg">Inviter un membre</p>
         <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
           <div className="grid gap-3 sm:grid-cols-2">

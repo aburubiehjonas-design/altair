@@ -35,7 +35,7 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
             ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h ouvre une action corrective.
           </Alert>
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
-            <Card>
+            <Card className="xl:self-start">
               <CardTitle hint={est.name}>{sensors.filter((x) => !x.sensor.archivedAt).length} sonde(s) active(s)</CardTitle>
               {!sensors.length ? <EmptyState title="Aucune sonde">Sans sonde, l&apos;équipe fait les relevés sur téléphone (HACCP › Aujourd&apos;hui).</EmptyState> : (
                 <div className="overflow-x-auto">

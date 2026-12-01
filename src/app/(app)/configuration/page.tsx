@@ -24,29 +24,29 @@ function StepRow({ step, next }: { step: GuideStep; next: boolean }) {
   const st = STATUS[step.status];
   const finished = step.status === "done" || step.status === "skipped";
   return (
-    <li data-step={step.key} data-status={step.status} className={`flex flex-wrap items-start gap-3 rounded-xl border px-4 py-3 ${next ? "border-accent bg-accent-soft/40" : "border-border"}`}>
+    <li data-step={step.key} data-status={step.status} className={`flex flex-wrap items-start gap-x-3 gap-y-2.5 rounded-xl border px-4 py-3 ${next ? "border-accent bg-accent-soft/40" : "border-border"}`}>
       <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${step.status === "done" ? "border-success bg-success/12 text-success" : "border-border text-muted"}`}>{st.mark}</span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 grow basis-[calc(100%-2.25rem)] sm:basis-0">
         <p className={`text-sm ${finished ? "text-muted" : "text-fg"}`}>
           {step.spec !== null && <span className="mr-1 text-[11px] text-muted">{step.spec}.</span>}
           {step.label}
           {step.optional && step.status === "todo" && <Badge className="ml-2">facultatif</Badge>}
         </p>
-        <p className="text-[11px] text-muted">{step.hint}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{step.hint}</p>
         {step.missing.length > 0 && step.status === "todo" && (
           <ul className="mt-1 list-disc pl-4 text-[11px] text-warning">{step.missing.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:pl-8">
         <Badge tone={st.tone}>{st.label}</Badge>
         {step.href && step.status !== "awaiting_api" && !finished && <Link href={step.href} className={buttonClass(next ? "primary" : "secondary", "sm")}>{next ? "Commencer" : "Ouvrir"}</Link>}
         {step.skippable && step.status === "todo" && (
           <form action={skipStepAction}><input type="hidden" name="key" value={step.key} /><input type="hidden" name="skip" value="1" />
-            <button type="submit" className="text-[11px] text-muted underline-offset-2 hover:text-fg hover:underline">Pas concerné</button></form>
+            <button type="submit" className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg">Pas concerné</button></form>
         )}
         {step.status === "skipped" && (
           <form action={skipStepAction}><input type="hidden" name="key" value={step.key} /><input type="hidden" name="skip" value="0" />
-            <button type="submit" className="text-[11px] text-muted underline-offset-2 hover:text-fg hover:underline">Annuler</button></form>
+            <button type="submit" className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg">Annuler</button></form>
         )}
       </div>
     </li>
@@ -102,7 +102,7 @@ export default async function ConfigurationPage() {
       {g.establishments.length === 0 ? (
         <div className="mb-6"><EmptyState title="Aucun établissement" action={<Link className={buttonClass()} href="/administration">Créer une société et un établissement</Link>}>Commencez par votre société et votre établissement : les autres étapes en dépendent.</EmptyState></div>
       ) : (
-        <section id="reglage-express" className="mb-6 grid gap-4 lg:grid-cols-2">
+        <section id="reglage-express" className="mb-6 grid items-start gap-4 lg:grid-cols-2">
           {g.establishments.map((e) => (
             <Card key={e.id} data-quick-setup={e.id}>
               <CardTitle hint={e.hasHours ? "Horaires déjà réglés : modifiez-les dans Réservations > Horaires." : "Type d'établissement et horaires d'ouverture en une fois."}>Réglage express · {e.name}</CardTitle>
@@ -114,7 +114,7 @@ export default async function ConfigurationPage() {
                   </Select>
                 </div>
                 {!e.hasHours && canHours && (
-                  <fieldset className="space-y-3">
+                  <fieldset className="min-w-0 space-y-3">
                     <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Jours d&apos;ouverture</legend>
                     <div className="flex flex-wrap gap-2">
                       {DAYS.map(([n, l]) => (
@@ -124,8 +124,8 @@ export default async function ConfigurationPage() {
                       ))}
                     </div>
                     {([["lunch", "Service du midi", "12:00", "14:00"], ["dinner", "Service du soir", "19:00", "22:00"]] as const).map(([k, l, a, b]) => (
-                      <div key={k} className="grid grid-cols-[auto_1fr_1fr] items-end gap-2">
-                        <label className="flex h-10 items-center gap-2 text-sm"><input type="checkbox" name={k} defaultChecked />{l}</label>
+                      <div key={k} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[9.5rem_minmax(0,1fr)_minmax(0,1fr)] [&>div]:min-w-0">
+                        <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-1 sm:h-10"><input type="checkbox" name={k} defaultChecked />{l}</label>
                         <div><Label htmlFor={`${k}From-${e.id}`}>Première arrivée</Label><Input id={`${k}From-${e.id}`} name={`${k}From`} type="time" defaultValue={a} /></div>
                         <div><Label htmlFor={`${k}To-${e.id}`}>Dernière arrivée</Label><Input id={`${k}To-${e.id}`} name={`${k}To`} type="time" defaultValue={b} /></div>
                       </div>

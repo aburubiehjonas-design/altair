@@ -12,8 +12,8 @@ export function TopicForm({ categories, modules, defaultCategory }: { categories
         <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Catégorie</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {categories.map((c) => (
-            <label key={c.code} className="flex cursor-pointer items-start gap-2 rounded-xl border border-border bg-surface p-3 text-sm hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
-              <input type="radio" name="category" value={c.code} defaultChecked={c.code === defaultCategory} className="mt-0.5" />
+            <label key={c.code} className="relative flex min-h-14 cursor-pointer items-start rounded-xl border border-border bg-surface px-3 py-2 text-sm hover:border-border-strong hover:bg-surface-2 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/50">
+              <input type="radio" name="category" value={c.code} defaultChecked={c.code === defaultCategory} className="sr-only" />
               <span><span className="font-semibold text-fg">{c.label}</span><span className="block text-xs text-muted">{c.hint}</span></span>
             </label>
           ))}

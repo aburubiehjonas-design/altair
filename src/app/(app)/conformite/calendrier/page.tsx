@@ -33,7 +33,7 @@ export default async function CalendrierPage() {
       {cal.missing.length > 0 && (
         <Card className="mb-6" data-testid="calendar-missing">
           <CardTitle hint="sans ces réglages, l'échéance n'est pas calculée (jamais inventée)">Donnée manquante</CardTitle>
-          <ul className="list-disc space-y-1 pl-5 text-sm">{cal.missing.map((m) => <li key={m.what}><Link href={m.href} className="text-accent hover:underline">{m.what}</Link></li>)}</ul>
+          <ul className="divide-y divide-border text-sm">{cal.missing.map((m) => <li key={m.what} className="py-2.5 first:pt-0 last:pb-0"><Link href={m.href} className="font-medium text-accent hover:underline">{m.what}</Link></li>)}</ul>
         </Card>
       )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
@@ -43,17 +43,17 @@ export default async function CalendrierPage() {
             <div className="space-y-5" data-testid="deadlines">
               {[...byMonth].map(([m, list]) => (
                 <section key={m}>
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</h3>
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</h3>
                   <ul className="divide-y divide-border">{list.map((d, i) => {
                     const n = daysUntil(today, d.date);
                     return (
-                      <li key={`${d.date}-${d.kind}-${i}`} className="py-2 text-sm" data-kind={d.kind}>
+                      <li key={`${d.date}-${d.kind}-${i}`} className="py-3.5 text-sm" data-kind={d.kind}>
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <p className="min-w-0"><span className="num mr-2 font-medium">{fr(d.date)}</span>{d.title}</p>
                           <span className="flex gap-1.5"><Badge tone={KIND_TONE[d.kind]}>{DEADLINE_KIND_LABEL[d.kind]}</Badge>{n <= 7 && <Badge tone="warning">{n === 0 ? "Aujourd'hui" : `Dans ${n} j`}</Badge>}</span>
                         </div>
-                        <p className="text-xs text-muted">{d.companyName}{d.establishmentName ? ` · ${d.establishmentName}` : ""} · {d.detail}</p>
-                        <p className="text-[11px] text-muted">Règle : {d.source}</p>
+                        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{d.companyName}{d.establishmentName ? ` · ${d.establishmentName}` : ""} · {d.detail}</p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">Règle : {d.source}</p>
                       </li>
                     );
                   })}</ul>

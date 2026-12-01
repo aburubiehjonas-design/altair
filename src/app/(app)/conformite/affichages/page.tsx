@@ -27,8 +27,8 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="af-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="af-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+              <Select id="af-e" name="e" defaultValue={scope.selection} className="min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-5"><Alert tone="warning" title="Modèles à valider par un professionnel">
         {POSTING_DISCLAIMER} Cette liste vient du cahier des charges d&apos;ALTAIR : elle n&apos;est ni officielle ni exhaustive, et aucune affiche n&apos;est déclarée obligatoire par ALTAIR. Un champ vide s&apos;imprime « À compléter ».
@@ -52,8 +52,8 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
                   const k = `${aud}-${p.model.code}`;
                   return (
                     <li key={p.model.code} className="py-3 text-sm" data-posting={p.model.code}>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+                        <div className="min-w-0 sm:flex-1">
                           <p className="font-medium">{p.model.title}</p>
                           <p className="mt-0.5 text-xs text-muted">{renderPostingBody(p.model, p.values).join(" · ")}</p>
                           <p className="mt-0.5 text-xs text-muted">Référence légale : à documenter · Emplacement : {p.record?.location ?? "à préciser"}{p.record?.installedOn ? ` · posée le ${p.record.installedOn.split("-").reverse().join("/")}` : ""}</p>

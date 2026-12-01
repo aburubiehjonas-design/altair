@@ -56,11 +56,11 @@ export function BrandForm({ establishmentId, brand, establishmentName, logoUrl, 
               </button>
             ))}</div>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {([["background", "Fond"], ["primary", "Couleur principale"], ["text", "Texte"]] as const).map(([k, label]) => (
               <div key={k}><Label htmlFor={`br-${k}`}>{label}</Label>
-                <div className="flex items-center gap-2"><input id={`br-${k}`} type="color" value={v[k]} onChange={(e) => set({ [k]: e.target.value })} className="h-11 w-14 cursor-pointer rounded-[10px] border border-border bg-surface shadow-xs lg:h-9" />
-                  <span className="font-mono text-xs text-muted">{v[k]}</span></div></div>
+                <div className="flex items-center gap-2"><input id={`br-${k}`} type="color" value={v[k]} onChange={(e) => set({ [k]: e.target.value })} className="h-11 w-14 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-[10px] border border-border bg-surface p-1 shadow-xs hover:border-border-strong lg:h-10 [&::-moz-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0" />
+                  <span className="min-w-0 truncate font-mono text-xs text-muted">{v[k]}</span></div></div>
             ))}
           </div>
           {ratio < 4.5 && <Alert tone="warning" title="Texte peu lisible">Le texte et le fond sont trop proches (contraste {ratio.toFixed(1).replace(".", ",")} : 1, 4,5 : 1 conseillé). Éclaircissez ou foncez l&apos;une des deux couleurs.</Alert>}

@@ -36,14 +36,14 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+              <Select id="c-e" name="e" defaultValue={scope.selection} className="min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
           </form>) : undefined} />
       <Link href={scope.selection !== "all" ? `/conformite/sos?e=${scope.selection}` : "/conformite/sos"} data-testid="sos-button"
         className="mb-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
         <span>UN CONTRÔLEUR EST DANS MON ÉTABLISSEMENT</span><span className="text-xs font-normal">Mode S.O.S. contrôle →</span>
       </Link>
-      {hasPermission(s.ctx, "privacy.view") && <p className="mb-3 text-sm"><Link href="/conformite/rgpd" className="text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
+      {hasPermission(s.ctx, "privacy.view") && <p className="mb-5 rounded-[14px] border border-border bg-surface px-4 py-3 text-[13px] leading-relaxed shadow-xs"><Link href="/conformite/rgpd" className="font-semibold text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
       <div className="mb-6"><Alert tone="info" title="Aucune obligation n'est activée tant qu'un professionnel ne l'a pas validée.">
         Les éléments ci-dessous sont à valider par un professionnel : ils ne constituent ni une liste exhaustive ni un avis juridique. « Non vérifiable » est l&apos;état par défaut : ALTAIR ne dit jamais qu&apos;un établissement est en règle.
       </Alert></div>
@@ -51,7 +51,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
       {overview.map((o) => (
         <section key={o.establishment.id} className="mb-10" data-establishment={o.establishment.name}>
           <h2 className="mb-3 text-[17px] font-semibold text-fg">{o.establishment.name}
-            {!o.profile && <span className="ml-2 text-xs font-normal text-muted">Profil réglementaire non renseigné · <Link href={`/conformite/profil?e=${o.establishment.id}`} className="text-accent hover:underline">le compléter</Link></span>}</h2>
+            {!o.profile && <span className="mt-1 block text-xs font-normal text-muted sm:ml-2 sm:mt-0 sm:inline">Profil réglementaire non renseigné · <Link href={`/conformite/profil?e=${o.establishment.id}`} className="text-accent hover:underline">le compléter</Link></span>}</h2>
           <Card className="mb-4" data-testid="readiness">
             <CardTitle hint="Indicateur interne d'ALTAIR : ce n'est pas une certification officielle">Score de préparation administrative</CardTitle>
             <div className="flex flex-wrap items-end gap-6">
@@ -68,7 +68,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
           {pieces.get(o.establishment.id) && (() => {
             const p = pieces.get(o.establishment.id)!;
             return (
-              <Link href={`/documents?e=${o.establishment.id}`} data-testid="pieces-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-2xl border border-border bg-surface px-4 py-3 text-sm shadow-xs">
+              <Link href={`/documents?e=${o.establishment.id}`} data-testid="pieces-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 text-sm shadow-xs sm:px-6">
                 <span><span className="font-semibold">Pièces de l&apos;établissement : {p.fourni} / {p.total} fournies</span>
                   {(p.echu > 0 || p.bientot > 0) && <span className="ml-2 text-xs text-warning">{[p.echu ? `${p.echu} échue(s)` : null, p.bientot ? `${p.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</span>}
                   <span className="block text-xs text-muted">Les fichiers déposés sur leur ligne servent de justificatifs ci-dessous et dans le mode S.O.S. contrôle.</span></span>
@@ -82,7 +82,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
               r.controlsLate.length ? `${r.controlsLate.length} contrôle(s) échu(s)` : null, r.controlsSoon.length ? `${r.controlsSoon.length} contrôle(s) à prévoir` : null,
               r.vigilanceMissing.length ? `${r.vigilanceMissing.length} attestation(s) de vigilance à obtenir` : null].filter(Boolean);
             return (
-              <Link href={`/conformite/registres?e=${o.establishment.id}`} data-testid="registers-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-2xl border border-border bg-surface px-4 py-3 text-sm shadow-xs">
+              <Link href={`/conformite/registres?e=${o.establishment.id}`} data-testid="registers-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 text-sm shadow-xs sm:px-6">
                 <span><span className="font-semibold">Registres : EPI, incendie, contrôles, vigilance, immobilisations</span>
                   {issues.length ? <span className="ml-2 text-xs text-warning">{issues.join(" · ")}</span> : <span className="ml-2 text-xs text-success">rien d&apos;échu</span>}
                   <span className="block text-xs text-muted">Contrôles remplis depuis les rapports rangés dans Documents ; fournisseurs à attestation repérés dans les achats.</span></span>
@@ -122,8 +122,8 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
         const proposed = manage && !r.item?.documentId && r.item?.status !== "non_applicable_declare" ? suggestProof(o, docs) : null;
         return (
           <li key={o.code} className="py-3 text-sm" data-obligation={o.code}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+              <div className="min-w-0 sm:flex-1">
                 <p className="font-medium"><span className="num mr-2 text-xs text-muted">{o.code}</span>{o.title}</p>
                 <p className="mt-0.5 text-xs text-muted">
                   Source : {o.sourceReference ? o.sourceReference : <Badge tone="neutral">Source à documenter</Badge>}

@@ -33,8 +33,8 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
     <>
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-        <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+        <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
       </form>
       {r.warnings.map((w) => <Alert key={w} tone="info" title={w} />)}
       {!r.alertable && !r.stale && r.coverage.value !== null && <Alert tone="warning" title="Couverture des ventes par les fiches inférieure à 80 % : les jours de couverture sont surestimés, aucune alerte de surstock n'est émise." />}
@@ -48,8 +48,8 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
         <CardTitle hint="Seuil vide = aucune alerte de surstock (aucun seuil n'est inventé). Un seuil propre à un produit se règle dans Seuils de stock.">Réglages de l&apos;établissement</CardTitle>
         {canManage ? (
           <ActionForm action={saveRotationAction} hidden={{ establishmentId: est }} submit="Enregistrer les réglages" className="flex flex-wrap items-end gap-3 space-y-0">
-            <div><label htmlFor="r-over" className="mb-1.5 block text-[13px] font-medium text-fg/90">Seuil de surstock (jours de couverture)</label><input id="r-over" name="overstockDays" defaultValue={r.settings.overstockDays ?? ""} inputMode="numeric" placeholder="Aucun" className="h-9 w-28 rounded-[10px] border border-border px-3 text-sm text-fg" /></div>
-            <div><label htmlFor="r-look" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fenêtre de consommation (jours)</label><input id="r-look" name="lookbackDays" defaultValue={r.settings.lookbackDays} inputMode="numeric" className="h-9 w-28 rounded-[10px] border border-border px-3 text-sm text-fg" /></div>
+            <div><label htmlFor="r-over" className="mb-1.5 block text-[13px] font-medium text-fg/90">Seuil de surstock (jours de couverture)</label><input id="r-over" name="overstockDays" defaultValue={r.settings.overstockDays ?? ""} inputMode="numeric" placeholder="Aucun" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
+            <div><label htmlFor="r-look" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fenêtre de consommation (jours)</label><input id="r-look" name="lookbackDays" defaultValue={r.settings.lookbackDays} inputMode="numeric" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
           </ActionForm>
         ) : (
           <p className="text-sm text-muted">Seuil de surstock : {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} · fenêtre : {r.settings.lookbackDays} jours.</p>
@@ -60,13 +60,13 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
         <CardTitle hint={`Consommation du ${day(r.period.from)} au ${day(r.period.to)} (${r.days} jours) · ${r.mention}`}>{r.rows.length} produit{r.rows.length > 1 ? "s" : ""}</CardTitle>
         {!r.rows.length ? <EmptyState title="Aucun produit" /> : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} [&_th.text-right]:text-right`}>
               <thead><tr><th>Produit</th><th className="text-right">Stock</th><th className="text-right">Conso. théorique / jour</th><th className="text-right">Jours de couverture</th><th className="text-right">Seuil</th><th className="text-right">Valeur HT</th><th>État</th></tr></thead>
               <tbody>
                 {r.rows.map((x) => (
                   <tr key={x.row.item.id} data-rotation={x.row.item.name}>
-                    <td><Link href={`/stocks/produits/${x.row.item.id}?e=${est}`} className="font-medium hover:text-accent">{x.row.item.name}</Link></td>
-                    <td className="num text-right">{x.stock === null ? missing : <span title={x.stockSource === "theorique" ? "Stock théorique (stock en continu − ventes × fiches)" : "Stock en continu (dernier inventaire + entrées − pertes)"}>{formatQuantity(x.stock)} {x.row.item.unit}{x.stockSource === "theorique" && <span className="ml-1 text-xs text-muted">théo.</span>}</span>}</td>
+                    <td className="min-w-40"><Link href={`/stocks/produits/${x.row.item.id}?e=${est}`} className="font-medium hover:text-accent">{x.row.item.name}</Link></td>
+                    <td className="num whitespace-nowrap text-right">{x.stock === null ? missing : <span title={x.stockSource === "theorique" ? "Stock théorique (stock en continu − ventes × fiches)" : "Stock en continu (dernier inventaire + entrées − pertes)"}>{formatQuantity(x.stock)} {x.row.item.unit}{x.stockSource === "theorique" && <span className="ml-1 text-xs text-muted">théo.</span>}</span>}</td>
                     <td className="num text-right">{x.state === "non_couvert" ? <span className="text-xs text-muted">non couvert</span> : x.daily === null ? missing : `${formatQuantity(x.daily)} ${x.row.item.unit}`}</td>
                     <td className="num text-right font-medium">{x.state === "dormant" ? <span className="text-xs font-normal text-muted">aucune consommation théorique</span> : x.state === "non_couvert" ? <span className="text-xs font-normal text-muted">non couvert</span> : x.days === null ? missing : `${x.days.toString().replace(".", ",")} j`}</td>
                     <td className="num text-right text-muted">{x.threshold === null ? "—" : `${x.threshold} j`}</td>

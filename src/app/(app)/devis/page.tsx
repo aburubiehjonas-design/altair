@@ -52,9 +52,9 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
           <ul className="divide-y divide-border">{list.rows.map((r) => (
             <li key={r.id}>
               <Link href={`/devis/${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 transition-colors hover:bg-surface-2/50" data-quote={r.number}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{r.clientCompany ? `${r.clientCompany} · ` : ""}{r.clientName}</span>
-                  <span className="block truncate text-xs text-muted">{r.number} · {r.title} · {eventKindLabel(r.eventKind)}{r.eventDate ? ` le ${frDay(r.eventDate)}` : ""}{r.guests ? ` · ${r.guests} pers.` : ""}{scope.selection === "all" ? ` · ${r.establishment}` : ""}</span>
+                <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                  <span className="block font-medium sm:truncate">{r.clientCompany ? `${r.clientCompany} · ` : ""}{r.clientName}</span>
+                  <span className="block text-xs text-muted sm:truncate">{r.number} · {r.title} · {eventKindLabel(r.eventKind)}{r.eventDate ? ` le ${frDay(r.eventDate)}` : ""}{r.guests ? ` · ${r.guests} pers.` : ""}{scope.selection === "all" ? ` · ${r.establishment}` : ""}</span>
                 </span>
                 <span className="num font-semibold">{eur(r.totalTtc)}</span>
                 <Badge tone={STATUS_TONE[r.expired ? "expire" : r.status] ?? "neutral"}>{quoteStatusLabel(r.status, r.expired)}</Badge>

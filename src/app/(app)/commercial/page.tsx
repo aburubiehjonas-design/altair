@@ -87,8 +87,8 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
             const quote = l.quotes[0];
             return (
               <li key={l.id}>
-                <Link href={`/commercial/${l.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3.5 transition-colors hover:bg-surface-2/50" data-lead={l.title}>
-                  <span className="min-w-0 flex-1">
+                <Link href={`/commercial/${l.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3.5 transition-colors hover:bg-surface-2/50 sm:px-6" data-lead={l.title}>
+                  <span className="min-w-0 grow basis-full sm:basis-0">
                     <span className="block truncate font-medium">{l.title}</span>
                     <span className="block truncate text-xs text-muted">{l.company ? `${l.company} · ` : ""}{l.contactName}{l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}{l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}{l.guests ? ` · ${l.guests} pers.` : ""}{scope.selection === "all" ? ` · ${l.establishmentName}` : ""}</span>
                     {l.nextActionOn && l.stage !== "gagne" && l.stage !== "perdu" && (

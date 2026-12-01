@@ -67,8 +67,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <div key={team}>
                 <h2 className="mb-2 text-[15px] font-semibold text-fg">{team} <span className="font-normal text-muted">· {list.length}</span></h2>
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead><tr>{eligible > 0 && <th className="w-8"><span className="sr-only">Choisir</span></th>}<th>Salarié</th><th>Poste</th><th>Contrat</th><th className="text-right">Heures / sem.</th><th>Contact</th><th>Accès</th></tr></thead>
+                  <table className={tableClass + " lg:table-fixed"}>
+                    <thead><tr>{eligible > 0 && <th className="w-8"><span className="sr-only">Choisir</span></th>}<th>Salarié</th><th className="lg:w-[17%]">Poste</th><th className="lg:w-[18%]">Contrat</th><th className="text-right lg:w-[11%]">Heures / sem.</th><th className="lg:w-[22%]">Contact</th><th className="lg:w-[9%]">Accès</th></tr></thead>
                     <tbody>
                       {list.map(({ employee: e, contract: c, hiredOn, establishmentName }) => (
                         <tr key={e.id}>
@@ -82,7 +82,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                           <td>{c?.position ?? <span className="text-muted">Donnée manquante</span>}</td>
                           <td>{c ? <>{contractKindLabel(c.kind)}<p className="text-[11px] text-muted">depuis le {day(hiredOn)}{c.endDate ? ` · fin ${day(c.endDate)}` : ""}</p></> : <span className="text-muted">Aucun contrat</span>}</td>
                           <td className="num text-right">{hours(c?.weeklyHours ?? null)}</td>
-                          <td className="text-xs">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-fg">{e.phone}</a>}{e.email && <p className="text-muted"><a href={`mailto:${e.email}`} className="hover:text-fg">{e.email}</a></p>}</td>
+                          <td className="text-xs [overflow-wrap:anywhere]">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-fg">{e.phone}</a>}{e.email && <p className="text-muted"><a href={`mailto:${e.email}`} className="hover:text-fg">{e.email}</a></p>}</td>
                           <td className="text-xs">{e.userId ? <Badge tone="success">Ouvert</Badge> : <span className="text-muted">{e.email ? "Aucun" : "Sans e-mail"}</span>}</td>
                         </tr>
                       ))}

@@ -24,10 +24,10 @@ export default async function DashboardSettingsPage() {
           {DASHBOARD_PRESETS.map((p) => {
             const visible = p.blocks.filter((k) => layout.allowed(k));
             return (
-              <div key={p.code} className={`rounded-lg border p-3 ${layout.preset === p.code ? "border-accent" : "border-border"}`} data-preset={p.code}>
+              <div key={p.code} className={`flex flex-col rounded-[14px] border p-4 ${layout.preset === p.code ? "border-accent bg-accent-soft/40" : "border-border bg-surface"}`} data-preset={p.code}>
                 <p className="font-medium">{p.label} {p.code === layout.suggested && <Badge tone="accent">suggéré</Badge>}</p>
-                <p className="mt-1 text-[11px] text-muted">{p.hint}{visible.length < p.blocks.length ? ` · ${p.blocks.length - visible.length} bloc(s) hors de vos droits` : ""}</p>
-                <ActionForm action={applyPresetAction} hidden={{ preset: p.code }} submit={layout.preset === p.code ? "Appliqué" : "Utiliser"} buttonClass={buttonClass(layout.preset === p.code ? "secondary" : "primary", "sm")} className="mt-2" />
+                <p className="mt-1 mb-3 text-xs leading-snug text-muted">{p.hint}{visible.length < p.blocks.length ? ` · ${p.blocks.length - visible.length} bloc(s) hors de vos droits` : ""}</p>
+                <ActionForm action={applyPresetAction} hidden={{ preset: p.code }} submit={layout.preset === p.code ? "Appliqué" : "Utiliser"} buttonClass={buttonClass(layout.preset === p.code ? "secondary" : "primary", "sm")} className="mt-auto" />
               </div>
             );
           })}

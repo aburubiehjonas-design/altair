@@ -155,13 +155,13 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
             <Card className="mt-6" data-section="payroll-form">
               <CardTitle hint="Taux fourni par votre expert-comptable ou votre cabinet de paie. ALTAIR ne propose aucun taux par défaut. La même date d'effet remplace la version existante.">Nouvelle version</CardTitle>
               <ActionForm action={savePayrollParametersAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid items-end gap-3 sm:grid-cols-2">
                   <div><Label htmlFor="ms-from" required>À partir du</Label><Input id="ms-from" name="effectiveFrom" type="date" required defaultValue={monthStart} /></div>
                   <div><Label htmlFor="ms-coef">Charges patronales (% du brut)</Label><Input id="ms-coef" name="employerChargePct" inputMode="decimal" placeholder="vide : version précédente" /></div>
                   <div><Label htmlFor="ms-seuil">Seuil d&apos;alerte (% du CA HT)</Label><Input id="ms-seuil" name="laborAlertPct" inputMode="decimal" placeholder="vide : version précédente, sinon budget" /></div>
                   <div><Label htmlFor="ms-prod">Productivité minimale (€ HT / heure)</Label><Input id="ms-prod" name="minProductivityHt" inputMode="decimal" placeholder="ex. 60 ; vide : version précédente" /></div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid items-end gap-3 sm:grid-cols-2">
                   <div><Label htmlFor="ms-meal">Valeur d&apos;un repas (avantage en nature, €)</Label><Input id="ms-meal" name="mealValue" inputMode="decimal" placeholder="à valider par l'expert-comptable" /></div>
                 </div>
                 <div><Label htmlFor="ms-note">Origine du taux</Label><Input id="ms-note" name="sourceNote" maxLength={300} placeholder="ex. taux transmis par le cabinet le 12/11/2026" /></div>

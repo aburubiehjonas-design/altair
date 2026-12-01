@@ -107,7 +107,7 @@ export function ScenarioForm({ id, initial, establishments, baselines = {} }: { 
               <div className="flex justify-between gap-2"><dt className="text-muted">Besoin total</dt><dd className="num">{eur(sim.needs)}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Emprunt</dt><dd className="num" data-sim-loan={sim.loan}>{eur(sim.loan)}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Mensualité</dt><dd className="num font-semibold" data-sim-monthly={sim.monthly}>{eur(sim.monthly)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-muted">Disponible pour rembourser</dt><dd className="num">{eur(sim.available)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted">Disponible pour rembourser</dt><dd className="num shrink-0 whitespace-nowrap text-right">{eur(sim.available)}</dd></div>
               <div className="flex items-center justify-between gap-2 border-t border-border pt-2"><dt className="text-muted">Couverture de la dette</dt><dd className="num text-lg font-semibold" data-sim-dscr={sim.dscr ?? ""}>{sim.dscr ? fr(sim.dscr) : "—"}</dd></div>
               <div className="flex justify-end"><Badge tone={VERDICT_TONE[sim.verdict]}>{VERDICT_LABEL[sim.verdict]}</Badge></div>
             </dl>

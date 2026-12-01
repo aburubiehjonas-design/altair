@@ -43,16 +43,16 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         </Card>
       )}
       {!rows.length ? <EmptyState title="Aucun envoi">Les notifications envoyées apparaîtront ici.</EmptyState> : (
-        <Card className="overflow-x-auto p-0">
-          <table className={tableClass}>
+        <Card className="overflow-x-auto !p-0">
+          <table className={tableClass + " [&_th]:whitespace-nowrap"}>
             <thead><tr><th>Quand</th>{all && <th>Pour</th>}<th>Sujet</th><th>Canal</th><th>Titre</th><th>État</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
                 <td className="whitespace-nowrap text-xs text-muted">{frDateTime(r.createdAt)}</td>
-                {all && <td className="text-sm">{r.who}</td>}
-                <td className="text-xs">{r.category}</td>
+                {all && <td className="whitespace-nowrap text-sm">{r.who}</td>}
+                <td className="whitespace-nowrap text-xs">{r.category}</td>
                 <td className="whitespace-nowrap text-xs">{channelLabel(r.channel)}{r.target ? ` · ${r.target}` : ""}</td>
-                <td className="text-sm">{r.title}</td>
+                <td className="min-w-64 text-sm">{r.title}</td>
                 <td><Badge tone={tone(r.status)} title={r.error ?? undefined}>{deliveryStatusLabel(r.status)}</Badge>{r.error && <span className="mt-0.5 block max-w-xs text-[11px] text-muted">{r.error}</span>}</td>
               </tr>
             ))}</tbody>

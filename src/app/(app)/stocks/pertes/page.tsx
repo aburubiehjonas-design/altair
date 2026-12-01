@@ -42,7 +42,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
             <CardTitle>Détail</CardTitle>
             {!losses.rows.length ? <EmptyState title="Aucune perte sur la période" /> : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table className={`${tableClass} [&_th.text-right]:text-right`}>
                   <thead><tr><th>Date</th><th>Produit</th><th>Motif</th><th className="text-right">Quantité</th><th className="text-right">Valeur HT</th><th></th></tr></thead>
                   <tbody>
                     {losses.rows.map(({ loss, name, unit, establishmentName }) => (

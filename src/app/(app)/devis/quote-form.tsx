@@ -15,7 +15,7 @@ export interface QuoteFormValue {
   validUntil: string; depositPercent: string; notes: string; terms: string; lines: Line[];
 }
 
-const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area = "field-sizing-content min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const eur = (v: string) => formatEUR(Money.of(v));
 const PRESETS: Line[] = [
   { label: "Menu", description: "Entrée, plat, dessert", quantity: "1", unitPriceTtc: "", vatRate: "10" },
@@ -95,8 +95,8 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
                 <div><Label htmlFor={`l-${i}-vat`}>TVA</Label>
                   <Select id={`l-${i}-vat`} value={l.vatRate} onChange={(e) => setLine(i, { vatRate: e.target.value })}>{QUOTE_VAT_RATES.map((r) => <option key={r.value} value={r.value}>{r.value.replace(".", ",")} %</option>)}</Select></div>
                 <div className="flex items-end justify-between gap-2 sm:justify-end">
-                  <span className="num pb-2 text-sm font-semibold">{lineTotal ? eur(lineTotal) : "—"}</span>
-                  <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                  <span className="num flex h-11 items-center text-sm font-semibold lg:h-10">{lineTotal ? eur(lineTotal) : "—"}</span>
+                  <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:cursor-not-allowed disabled:text-muted disabled:opacity-40 lg:h-10 lg:w-10" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
                 </div>
                 <div className="col-span-2 sm:col-span-5"><Input aria-label="Description de la ligne" maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Détail (facultatif) : composition du menu, horaires…" /></div>
               </div>
@@ -107,7 +107,7 @@ export function QuoteForm({ id, initial, establishments, leadId }: { id: string 
         <p className="mt-2 text-xs text-muted">TVA : 10 % pour les repas et boissons sans alcool consommés sur place, 20 % pour l&apos;alcool, la location de salle et l&apos;animation. À confirmer avec votre comptable.</p>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <h2 className="mb-4 text-[15px] font-semibold text-fg">Acompte et conditions</h2>
           <div className="grid gap-3">

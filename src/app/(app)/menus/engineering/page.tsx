@@ -94,7 +94,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
             )}
             <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
               <table className={tableClass}>
-                <thead><tr><th>Produit</th><th className="text-right">Quantité</th><th className="text-right">Part</th><th className="text-right">Seuil popularité</th><th className="text-right">Prix moyen HT</th><th className="text-right">Coût matière</th><th className="text-right">Marge unitaire</th><th className="text-right">Marge totale</th><th>Quadrant</th></tr></thead>
+                <thead><tr><th>Produit</th><th className="!text-right">Quantité</th><th className="!text-right">Part</th><th className="!text-right">Seuil popularité</th><th className="!text-right">Prix moyen HT</th><th className="!text-right">Coût matière</th><th className="!text-right">Marge unitaire</th><th className="!text-right">Marge totale</th><th>Quadrant</th></tr></thead>
                 <tbody>
                   {g.items.map((i) => (
                     <tr key={i.key} data-menu-item={i.label}>
@@ -118,13 +118,13 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
       })}
 
       {(m.notAnalysed.length > 0 || m.excluded.length > 0) && (
-        <Card>
+        <Card className="mt-6">
           <CardTitle>Non classés</CardTitle>
           <ul className="space-y-1 text-sm">
             {m.excluded.map((e) => <li key={`x-${e.key}`}><span className="font-medium">{e.label}</span> <span className="text-muted">: {e.reason}</span></li>)}
             {m.notAnalysed.map((e) => <li key={`n-${e.label}`}><span className="font-medium">{e.label}</span> <span className="text-muted">: {e.reason}</span></li>)}
           </ul>
-          {m.notAnalysed.some((e) => e.reason === "sans fiche associée") && <p className="mt-2 text-xs"><Link href="/menus/correspondances" className="text-accent hover:underline">Associer les produits vendus à leurs fiches</Link></p>}
+          {m.notAnalysed.some((e) => e.reason === "sans fiche associée") && <p className="mt-2 text-xs"><Link href="/menus/correspondances" className="inline-flex items-center font-medium text-accent hover:underline">Associer les produits vendus à leurs fiches</Link></p>}
         </Card>
       )}
       <p className="mt-4 text-xs text-muted">{m.mentions.join(" ")}</p>

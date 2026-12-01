@@ -13,7 +13,7 @@ export interface SetMenuFormValue {
   establishmentId: string; name: string; category: string; occasion: string; description: string; lines: Line[];
   minGuests: string; maxGuests: string; availableFrom: string; availableTo: string; recipeIds: string[]; active: boolean;
 }
-const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area = "min-h-32 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const VAT = ["10", "20", "5.5", "0"];
 const PRESETS: Line[] = [
   { label: "Menu entrée, plat, dessert", description: "", unitPriceTtc: "", vatRate: "10" },
@@ -42,7 +42,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
     <form action={action} onSubmit={actionSubmit} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
       {id && <input type="hidden" name="id" value={id} />}
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <h2 className="mb-4 text-[15px] font-semibold text-fg">Menu</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -88,15 +88,15 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
         </div>
         <ul className="space-y-3">{v.lines.map((l, i) => (
           <li key={i} className="rounded-xl border border-border bg-surface-2/60 p-3 sm:p-4" data-menu-line={i}>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_140px_120px_auto]">
-              <div className="col-span-2 sm:col-span-1"><Label htmlFor={`ml-${i}-label`}>Désignation</Label><Input id={`ml-${i}-label`} maxLength={160} value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} /></div>
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 sm:grid-cols-[1fr_140px_120px_auto]">
+              <div className="col-span-3 sm:col-span-1"><Label htmlFor={`ml-${i}-label`}>Désignation</Label><Input id={`ml-${i}-label`} maxLength={160} value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} /></div>
               <div><Label htmlFor={`ml-${i}-price`}>Prix TTC / pers.</Label><Input id={`ml-${i}-price`} inputMode="decimal" value={l.unitPriceTtc} onChange={(e) => setLine(i, { unitPriceTtc: e.target.value })} placeholder="45,00" /></div>
               <div><Label htmlFor={`ml-${i}-vat`}>TVA</Label>
                 <Select id={`ml-${i}-vat`} value={l.vatRate} onChange={(e) => setLine(i, { vatRate: e.target.value })}>{VAT.map((r) => <option key={r} value={r}>{r.replace(".", ",")} %</option>)}</Select></div>
               <div className="flex items-end justify-end">
                 <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
               </div>
-              <div className="col-span-2 sm:col-span-4"><Input aria-label="Détail de la ligne" maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Détail (facultatif), repris dans le devis" /></div>
+              <div className="col-span-3 sm:col-span-4"><Input aria-label="Détail de la ligne" maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Détail (facultatif), repris dans le devis" /></div>
             </div>
           </li>
         ))}</ul>

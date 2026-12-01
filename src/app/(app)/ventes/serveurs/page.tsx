@@ -38,7 +38,7 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader eyebrow="ALTAIR Ventes" title="Serveurs et productivité"
         description="Chaque nom de serveur de la caisse est relié à sa fiche salarié, automatiquement quand le prénom ou le nom suffit. Le CA par heure travaillée utilise les heures validées, pointées, sinon le planning publié : aucune saisie en plus. Estimation de gestion, jamais une évaluation individuelle officielle."
-        actions={<span className="flex flex-wrap gap-2">
+        actions={<span className="flex flex-wrap items-end gap-2 [&>a]:h-10">
           <Link href={`/ventes/analyse?e=${scope.selection}&from=${scope.period.from}&to=${scope.period.to}`} className={buttonClass("secondary", "sm")}>Ventes détaillées</Link>
           {hasPermission(s.ctx, "team.view") && <Link href="/ventes/challenges" className={buttonClass("secondary", "sm")} data-challenges-link>Challenges</Link>}
           <ScopeFilter action="/ventes/serveurs" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
@@ -53,7 +53,7 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
           <Card data-section="server-ranking">
             <CardTitle hint="Classement par CA HT par heure travaillée ; sans heures connues, le serveur apparaît sans rang.">Classement</CardTitle>
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead><tr>
                   <th>Rang</th><th>Serveur (caisse)</th><th>Salarié</th><th className="text-right">CA HT</th><th className="text-right">Tickets</th><th className="text-right">Ticket moyen TTC</th>
                   <th className="text-right">Heures</th><th className="text-right">CA HT / heure</th><th className="text-right">Tickets / heure</th>
@@ -70,9 +70,9 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
                           <span className="mr-1">{r.employeeName ?? (r.source === "manual" ? "Pas un salarié" : "—")}</span>
                           <Badge tone={tone}>{label}</Badge>
                           {canManage && (
-                            <ActionForm action={setServerLinkAction} hidden={{ establishmentId: r.establishmentId, serverLabel: r.serverLabel }} submit="Enregistrer" pending="…" className="mt-1 flex items-center gap-1 space-y-0"
+                            <ActionForm action={setServerLinkAction} hidden={{ establishmentId: r.establishmentId, serverLabel: r.serverLabel }} submit="Enregistrer" pending="…" className="mt-1.5 flex flex-wrap items-center gap-1.5 space-y-0"
                               buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
-                              <Select name="employeeId" aria-label={`Salarié pour ${r.serverLabel}`} defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"} className="h-8 min-w-48 text-xs">
+                              <Select name="employeeId" aria-label={`Salarié pour ${r.serverLabel}`} defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"} className="h-8 w-auto min-w-36 max-w-52 text-xs">
                                 <option value="auto">Automatique{r.source === "auto" && r.employeeName ? ` (${r.employeeName})` : ""}</option>
                                 {d.employees.filter((e) => e.establishmentId === r.establishmentId).map((e) => (
                                   <option key={e.id} value={e.id}>{e.firstName} {e.lastName}{r.candidates.includes(e.id) ? " ★" : ""}</option>

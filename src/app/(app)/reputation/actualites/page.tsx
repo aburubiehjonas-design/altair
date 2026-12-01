@@ -24,18 +24,18 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
     <div className="rounded-xl border border-border bg-surface p-3 shadow-xs" data-gpost={p.id} data-gpost-status={p.status}>
       <Link href={`/reputation/actualites/${p.id}`} className="block hover:text-accent">
         <span className="block text-xs font-semibold">{frLongDay(p.day, today)} · {p.time}{showEst ? ` · ${p.establishmentName}` : ""}</span>
-        <span className="line-clamp-3 block text-sm">{p.summary}</span>
+        <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
         <span className="block text-[11px] text-muted">{TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}</span>
       </Link>
-      <div className="mt-1 flex flex-wrap items-center gap-1">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1">
         <Badge tone={st.tone}>{st.label}</Badge>
         {p.generator === "ia" && <Badge tone="accent" title={p.rationale ?? undefined}>Proposée par l&apos;IA</Badge>}
         {p.generator === "modele" && <Badge tone="neutral" title={p.rationale ?? undefined}>Modèle ALTAIR</Badge>}
         {p.status === "planifie" && p.lastError && <Badge tone="neutral" title={p.lastError}>en attente d&apos;accès</Badge>}
       </div>
-      {p.rationale && p.status === "brouillon" && <p className="mt-1 text-[11px] text-muted">Pourquoi : {p.rationale}</p>}
+      {p.rationale && p.status === "brouillon" && <p className="mt-1 line-clamp-3 text-[11px] text-muted">Pourquoi : {p.rationale}</p>}
       {manage && p.status === "brouillon" && (
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <ActionForm action={approveGooglePostAction} hidden={{ id: p.id }} submit="Valider" pending="…" buttonClass={small} className="space-y-0" />
           <ActionForm action={cancelGooglePostAction} hidden={{ id: p.id }} submit="Écarter" pending="…" confirm="Écarter cette actualité ?" buttonClass={`${small} text-danger`} className="space-y-0" />
         </div>
@@ -100,11 +100,11 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
           Choisissez les jours (ou le nombre par semaine) : ALTAIR prépare chaque actualité quelques heures avant, avec l&apos;IA si elle est activée, sinon avec ses modèles.
         </EmptyState>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-7" data-gpost-calendar>
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-gpost-calendar>
           {days.map((d) => {
             const list = posts.filter((p) => p.day === d);
             return (
-              <section key={d} className={`min-w-0 rounded-2xl border bg-surface-2/60 p-2 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
+              <section key={d} className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
                 <h3 className="mb-2 text-xs font-semibold capitalize text-muted">{frLongDay(d, today)}</h3>
                 {list.length ? <div className="space-y-2">{list.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />)}</div> : <p className="text-xs text-muted">—</p>}
               </section>

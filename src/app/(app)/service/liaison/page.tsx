@@ -52,7 +52,7 @@ export default async function LogbookPage({ searchParams }: { searchParams: Prom
         description="Le cahier papier entre les services, en mieux : chaque message est daté, signé, lu par qui, avec photo si besoin. Rien ne se supprime."
         actions={<EstablishmentPicker action="/service/liaison" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
-        <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
           <div className="min-w-0 space-y-6">
             {olderOpen.length > 0 && <Card><CardTitle hint="plus anciens, pas encore traités">À traiter</CardTitle><ul className="space-y-3">{olderOpen.map(row)}</ul></Card>}
             <Card>

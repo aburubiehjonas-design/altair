@@ -45,9 +45,9 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
             <h2 className="mb-1 text-[15px] font-semibold text-fg">Relevés importés</h2>
             <p className="mb-2 text-xs text-muted">Supprimer un relevé retire ses opérations partout (trésorerie, tableau de bord, rapports). Une facture que ce relevé avait marquée payée redevient à payer. Vous pouvez le réimporter ensuite.</p>
             {imports.length ? <ul className="divide-y divide-border text-sm">{imports.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-2 py-2" data-bank-import={i.fileName}>
-                <span className="min-w-0 flex-1 truncate"><span className="font-medium">{i.fileName}</span><span className="block text-xs text-muted">{i.account} · du {fr(i.periodFrom)} au {fr(i.periodTo)} · {i.operations} opération(s) · importé le {i.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span></span>
-                {manage && <ActionForm action={deleteImportAction} hidden={{ id: i.id, establishmentId: est.id }} submit="Supprimer ce relevé" confirm={`Supprimer le relevé « ${i.fileName} » et ses ${i.operations} opération(s) ?`} className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs text-danger" />}
+              <li key={i.id} className="flex flex-wrap items-center gap-2 py-3" data-bank-import={i.fileName}>
+                <span className="min-w-0 flex-1 truncate max-sm:basis-full max-sm:whitespace-normal max-sm:break-words"><span className="font-medium">{i.fileName}</span><span className="block text-xs text-muted">{i.account} · du {fr(i.periodFrom)} au {fr(i.periodTo)} · {i.operations} opération(s) · importé le {i.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span></span>
+                {manage && <ActionForm action={deleteImportAction} hidden={{ id: i.id, establishmentId: est.id }} submit="Supprimer ce relevé" confirm={`Supprimer le relevé « ${i.fileName} » et ses ${i.operations} opération(s) ?`} className="space-y-0!" buttonClass="inline-flex h-9 items-center rounded-[10px] border border-danger/25 px-3 text-xs font-semibold text-danger hover:bg-danger/8 disabled:opacity-50" />}
               </li>
             ))}</ul> : <p className="text-sm text-muted">Aucun relevé importé.</p>}
           </Card>

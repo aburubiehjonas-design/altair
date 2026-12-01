@@ -72,9 +72,9 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
 
-      <Card data-budget-vs-actual>
+      <Card className="max-sm:[&>header]:flex-col" data-budget-vs-actual>
         <CardTitle hint={b.current ? `Mois en cours : ${b.elapsed} jour(s) sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.` : "Mois complet."}
-          action={<span className="flex gap-2 text-sm"><Link href={q(shift(month, -1))} className="text-accent hover:underline">← Mois précédent</Link><Link href={q(shift(month, 1))} className="text-accent hover:underline">Mois suivant →</Link></span>}>
+          action={<span className="flex shrink-0 flex-wrap gap-2 text-sm"><Link href={q(shift(month, -1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Mois précédent</Link><Link href={q(shift(month, 1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Mois suivant →</Link></span>}>
           Budget et réalisé — {monthLabel(month)}
         </CardTitle>
         {!b.complete && (

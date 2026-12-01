@@ -43,13 +43,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </nav>
-      <form action="/idees" className="mb-6 flex flex-wrap items-end gap-2">
+      <form action="/idees" className="mb-6 flex flex-wrap items-end gap-2 sm:[&>select]:w-auto">
         <input type="hidden" name="statut" value={status} />
-        <div className="min-w-48 flex-1"><label htmlFor="q" className="sr-only">Rechercher</label><Input id="q" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher une idée ou un n°" /></div>
+        <div className="min-w-48 flex-1 max-sm:basis-full"><label htmlFor="q" className="sr-only">Rechercher</label><Input id="q" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher une idée ou un n°" /></div>
         <Select name="type" defaultValue={filters.kind ?? ""} aria-label="Type"><option value="">Tous les types</option>{FEEDBACK_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select>
         <Select name="module" defaultValue={filters.module ?? ""} aria-label="Module"><option value="">Toutes les parties</option>{moduleOptions().map((m) => <option key={m.slug} value={m.slug}>{m.label}</option>)}</Select>
         <Select name="tri" defaultValue={filters.sort ?? "votes"} aria-label="Tri"><option value="votes">Les plus soutenues</option><option value="recentes">Les plus récentes</option></Select>
-        <label className="flex h-10 items-center gap-1.5 text-sm text-muted"><input type="checkbox" name="miennes" value="1" defaultChecked={filters.mine} /> Celles que je suis</label>
+        <label className="flex h-10 items-center gap-2 px-1 text-sm font-medium text-fg"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" name="miennes" value="1" defaultChecked={filters.mine} /> Celles que je suis</label>
         <button type="submit" className={buttonClass("secondary")}>Filtrer</button>
       </form>
       {!items.length ? (

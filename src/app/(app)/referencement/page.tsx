@@ -76,7 +76,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
         ))}</nav>
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
+      <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <FigureCard figure={g.score} emphasis />
         <Card data-seo-checks>
           <CardTitle hint={`${g.checks.length - todo.length} critère(s) rempli(s) sur ${g.checks.length}`}>À faire pour être mieux trouvé</CardTitle>

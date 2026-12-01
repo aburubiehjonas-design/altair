@@ -46,7 +46,7 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
                   <td className="text-xs">{r.dpae.map((d) => (
                     <p key={d.contractId} className="mb-1">{contractKindLabel(d.kind)} du {day(d.startDate)} : <Badge tone={d.state === "enregistree" ? "success" : d.state === "non_enregistree_contrat_commence" ? "warning" : "neutral"}>{DPAE_STATE_LABEL[d.state]}</Badge>
                       {d.declaredOn && <> le {day(d.declaredOn)}</>}{d.reference && <> · n° {d.reference}</>}
-                      {d.state === "non_enregistree_contrat_commence" && <> · <Link href={`/equipe/${r.employee.id}?onglet=contrats`} className="text-accent hover:underline">enregistrer</Link></>}</p>
+                      {d.state === "non_enregistree_contrat_commence" && <> · <Link href={`/equipe/${r.employee.id}?onglet=contrats`} className="font-semibold text-accent underline-offset-2 hover:underline">enregistrer</Link></>}</p>
                   ))}</td>
                 </tr>
               ))}

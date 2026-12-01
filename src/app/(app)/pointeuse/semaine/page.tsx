@@ -37,7 +37,7 @@ export default async function ClockWeekPage({ searchParams }: { searchParams: Pr
           {!w.rows.length ? <EmptyState title="Aucun shift ni pointage cette semaine" /> : (
             <Card className="min-w-0 overflow-x-auto p-0">
               <table className={tableClass}>
-                <thead><tr><th>Salarié</th>{w.days.map((d) => <th key={d} className="text-right">{dayLabel(d)}</th>)}<th className="text-right">Pointé</th><th className="text-right">Prévu</th><th className="text-right">Écart</th></tr></thead>
+                <thead><tr><th>Salarié</th>{w.days.map((d) => <th key={d} className="!text-right">{dayLabel(d)}</th>)}<th className="!text-right">Pointé</th><th className="!text-right">Prévu</th><th className="!text-right">Écart</th></tr></thead>
                 <tbody>{w.rows.map((r) => (
                   <tr key={r.employee.id}>
                     <td><p className="font-medium">{r.employee.name}</p><p className="text-xs text-muted">{r.employee.team}</p></td>
