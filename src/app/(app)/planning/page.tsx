@@ -4,6 +4,8 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Plus, Printer, Trash2 } from 
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
+import { planningCostStrip } from "@/lib/services/planning-strip";
+import { CostStrip } from "@/components/planning/cost-strip";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, isoWeekNumber, mondayOf, shiftColor, shortDate, span, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -30,7 +32,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   const vue = sp.vue === "jour" ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
-  const [perf, templates, clocked, balances] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday)]);
+  const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
   const w = perf.week;
   const canManage = hasPermission(s.ctx, "team.manage");
   // Filtre d'équipe (salle, cuisine…) : même vue, une équipe ou toutes.
@@ -120,6 +122,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
+      <CostStrip strip={strip} establishmentId={est.id} canManage={canManage} />
       <Card className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
@@ -359,7 +362,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             { label: "Chiffre d'affaires HT", prev: f.salesHt ? eur(f.salesHt) : "Non saisi", real: t.salesHt ? eur(t.salesHt) : missingSales, hint: perf.salesDaysCount ? `${perf.salesDaysCount} jour(s) importé(s)` : "" },
             { label: "Heures", prev: f.hoursMinutes !== null ? fmtHours(f.hoursMinutes) : "Non saisi", real: `${fmtHours(t.allValidated ? t.realMinutes : t.plannedMinutes)}`, hint: t.allValidated ? "réelles (tout est validé)" : `planifiées · ${t.validatedShifts}/${t.shifts} shift(s) validé(s)` },
             { label: "Productivité (CA HT / heure)", prev: f.productivity ? eph(f.productivity) : "Donnée manquante", real: eph(t.productivity), hint: "" },
-            { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)}` },
+            { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans Finance › Masse salariale"}` },
           ].map((k) => (
             <Card key={k.label}>
               <p className="text-[11px] uppercase tracking-wider text-muted">{k.label}</p>

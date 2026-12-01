@@ -17,6 +17,32 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.135.0",
+    date: "2026-12-01",
+    title: "Masse salariale : primes et repas comptés",
+    highlights: [
+      { text: "Ajoutez une prime (fin d'année, objectif, exceptionnelle) dans Finance › Masse salariale : elle s'ajoute au coût du jour, charges comprises.", href: "/finance/masse-salariale" },
+      { text: "Les repas pris sur place, validés au planning, sont comptés tout seuls dès que vous renseignez la valeur d'un repas (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
+    version: "0.134.0",
+    date: "2026-12-01",
+    title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
+    highlights: [
+      { text: "Au-dessus du planning, un bandeau donne pour chaque jour et pour la semaine : ventes budgétées, heures planifiées face aux heures max, heures supplémentaires, productivité (€ par heure), coût des shifts selon le contrat de chaque salarié (majorations et charges comprises) et coût en % des ventes. Il se recalcule à chaque modification.", href: "/planning" },
+      { text: "Les ventes budgétées se remplissent toutes seules : CA prévu de la semaine réparti selon l'an dernier, sinon la prévision ALTAIR, sinon budget du mois, sinon ventes N-1. Vous pouvez corriger un jour si besoin." },
+      { text: "Renseignez une fois votre productivité minimale (€ HT par heure) dans Finance › Masse salariale : ALTAIR en déduit les heures max de chaque jour.", href: "/finance/masse-salariale" },
+      { text: "Dans un contrat, saisissez le taux horaire brut ou le salaire mensuel brut : l'autre se calcule aussitôt (35 h = 151,67 h ; 39 h et 42 h avec les heures majorées de la convention HCR).", href: "/equipe" },
+      { text: "La page Masse salariale compare le coût prévu par le planning au coût réel (heures validées ou pointées), charges patronales comprises, avec l'écart et une projection jusqu'à la fin de la période.", href: "/finance/masse-salariale" },
+      { text: "Le ratio masse salariale / chiffre d'affaires est calculé jour par jour : les jours au-dessus de votre seuil sont signalés.", href: "/finance/masse-salariale?p=mois" },
+      { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
+      { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
+      { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+      { text: "Le coût prévu et le coût réel de la masse salariale comptent maintenant les heures majorées (heures complémentaires, heures supplémentaires HCR, heures des contrats 39 h et 42 h), comme le bandeau du planning. Taux à valider par votre expert-comptable.", href: "/finance/masse-salariale" },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",
