@@ -6,7 +6,7 @@
  * - Prévision de trésorerie : solde actuel + factures fournisseurs à payer + flux prévus + encaissements estimés.
  *   Le solde vient des relevés (donnée réelle non validée) ; la prévision est toujours une donnée prévisionnelle.
  */
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -25,6 +25,10 @@ const amountStr = (signed: boolean) => z.string().trim().transform((v) => v.repl
   .refine((v) => (signed ? /^-?\d{1,13}(\.\d{1,2})?$/ : /^\d{1,13}(\.\d{1,2})?$/).test(v), signed ? "Montant invalide (ex. -1250,00)" : "Montant invalide (ex. 1250,00)");
 
 /* ───────── Comptes ───────── */
+
+/** Filtre SQL : opération d'un compte non archivé (un compte archivé ne compte plus nulle part). */
+export const activeAccount = (accountCol: typeof schema.bankTransactions.accountId) =>
+  sql`exists (select 1 from ${schema.bankAccounts} ba where ba.id = ${accountCol} and ba.archived_at is null)`;
 
 export const accountSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -205,6 +209,62 @@ export async function importStatement(ctx: AccessContext, input: { accountId: st
   });
 }
 
+/**
+ * Suppression d'un relevé importé (ou de toutes les opérations d'un compte) : les opérations disparaissent de la trésorerie,
+ * du tableau de bord, des rapports et des exports. Une facture que ce relevé avait marquée payée (rapprochement) est remise
+ * à payer ; une facture marquée payée à la main n'est pas touchée. Le fichier peut être réimporté ensuite. Tout est tracé à l'audit.
+ */
+async function dropTransactions(tx: DB, ctx: AccessContext, where: SQL) {
+  const t = schema.bankTransactions;
+  const rows = await tx.delete(t).where(and(eq(t.organizationId, ctx.organizationId), where)).returning({ id: t.id, invoiceId: t.purchaseInvoiceId, date: t.bookingDate, amount: t.amount });
+  let unpaid = 0;
+  for (const r of rows.filter((x) => x.invoiceId)) {
+    const done = await tx.update(schema.purchaseInvoices).set({ paidAt: null })
+      .where(and(eq(schema.purchaseInvoices.id, r.invoiceId!), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.paidAt, r.date))).returning({ id: schema.purchaseInvoices.id });
+    unpaid += done.length;
+  }
+  return { removed: rows.length, total: Money.sum(rows.map((r) => Money.of(r.amount))).toFixed(), invoicesReopened: unpaid };
+}
+
+/** Relevés importés d'un établissement (les plus récents d'abord), avec le nombre d'opérations encore présentes. */
+export async function listImports(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const i = schema.bankImports, a = schema.bankAccounts, t = schema.bankTransactions;
+  return dbx.select({ id: i.id, fileName: i.fileName, format: i.format, periodFrom: i.periodFrom, periodTo: i.periodTo, createdAt: i.createdAt, account: a.name,
+    operations: sql<number>`(select count(*)::int from ${t} where ${t.importId} = ${i.id})` })
+    .from(i).innerJoin(a, eq(a.id, i.accountId))
+    .where(and(eq(i.organizationId, ctx.organizationId), eq(a.establishmentId, establishmentId))).orderBy(desc(i.createdAt)).limit(100);
+}
+
+export async function deleteImport(ctx: AccessContext, importId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.manage");
+  if (!isUuid(importId)) throw new BankError("Relevé introuvable.");
+  const [imp] = await dbx.select().from(schema.bankImports).where(and(eq(schema.bankImports.id, importId), eq(schema.bankImports.organizationId, ctx.organizationId)));
+  if (!imp) throw new BankError("Relevé introuvable.");
+  await loadAccount(ctx, imp.accountId, dbx);
+  return dbx.transaction(async (tx) => {
+    const r = await dropTransactions(tx as unknown as DB, ctx, eq(schema.bankTransactions.importId, importId));
+    await tx.delete(schema.bankImports).where(eq(schema.bankImports.id, importId));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "bank.import_delete", entityType: "bank_import", entityId: importId,
+      before: { file: imp.fileName, sha256: imp.fileSha256, period: [imp.periodFrom, imp.periodTo], rows: imp.rowsInserted }, after: r });
+    return r;
+  });
+}
+
+/** Supprime un compte bancaire, ses relevés et toutes ses opérations (confirmation demandée dans l'écran). */
+export async function deleteAccount(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.manage");
+  const a = await loadAccount(ctx, id, dbx);
+  return dbx.transaction(async (tx) => {
+    const r = await dropTransactions(tx as unknown as DB, ctx, eq(schema.bankTransactions.accountId, id));
+    const imports = await tx.delete(schema.bankImports).where(and(eq(schema.bankImports.accountId, id), eq(schema.bankImports.organizationId, ctx.organizationId))).returning({ id: schema.bankImports.id });
+    await tx.delete(schema.bankAccounts).where(eq(schema.bankAccounts.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "bank_account.delete", entityType: "bank_account", entityId: id, before: a, after: { ...r, imports: imports.length } });
+    return { ...r, imports: imports.length };
+  });
+}
+
 /* ───────── Opérations ───────── */
 
 export async function listTransactions(ctx: AccessContext, opts: { establishmentId: string; accountId?: string | null; from?: string | null; to?: string | null; category?: string | null; q?: string | null; page?: number }, dbx: DB = defaultDb) {
@@ -213,7 +273,7 @@ export async function listTransactions(ctx: AccessContext, opts: { establishment
   const t = schema.bankTransactions;
   const term = (opts.q ?? "").trim().slice(0, 60);
   const where = and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, opts.establishmentId),
-    opts.accountId && isUuid(opts.accountId) ? eq(t.accountId, opts.accountId) : undefined,
+    opts.accountId && isUuid(opts.accountId) ? eq(t.accountId, opts.accountId) : activeAccount(t.accountId),
     opts.from ? gte(t.bookingDate, opts.from) : undefined, opts.to ? lte(t.bookingDate, opts.to) : undefined,
     opts.category === "a_classer" ? isNull(t.category) : opts.category ? eq(t.category, opts.category) : undefined,
     term.length >= 2 ? ilike(t.label, `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`) : undefined);
@@ -401,7 +461,7 @@ export async function treasury(ctx: AccessContext, establishmentId: string, toda
   const t = schema.bankTransactions;
   const histFrom = addDays(today, -56);
   const hist = await dbx.select({ d: t.bookingDate, total: sql<string>`sum(${t.amount})::text` }).from(t)
-    .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), gte(t.bookingDate, histFrom), sql`${t.bookingDate} < ${today}`, inArray(t.category, ["ventes_cb", "ventes_especes", "ventes_autres"]), sql`${t.amount} > 0`))
+    .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), gte(t.bookingDate, histFrom), sql`${t.bookingDate} < ${today}`, inArray(t.category, ["ventes_cb", "ventes_especes", "ventes_autres"]), sql`${t.amount} > 0`, activeAccount(t.accountId)))
     .groupBy(t.bookingDate);
   const histDays = hist.length ? (Date.parse(today) - Date.parse(hist.map((h) => h.d).sort()[0]!)) / 86_400_000 : 0;
   const salesFlows: Flow[] = [];
@@ -449,7 +509,7 @@ export async function categoryBreakdown(ctx: AccessContext, establishmentId: str
   await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.bankTransactions;
   const rows = await dbx.select({ category: t.category, total: sql<string>`sum(${t.amount})::text`, n: sql<number>`count(*)::int` }).from(t)
-    .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), gte(t.bookingDate, from), lte(t.bookingDate, to))).groupBy(t.category);
+    .where(and(eq(t.organizationId, ctx.organizationId), eq(t.establishmentId, establishmentId), gte(t.bookingDate, from), lte(t.bookingDate, to), activeAccount(t.accountId))).groupBy(t.category);
   const order = new Map<string, number>(BANK_CATEGORIES.map((c, k) => [c.code, k]));
   return rows.sort((a, b) => (order.get(a.category ?? "") ?? 99) - (order.get(b.category ?? "") ?? 99));
 }

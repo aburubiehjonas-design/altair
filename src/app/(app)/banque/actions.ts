@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  BankError, addRule, archivePlanItem, createDefaultRules, importStatement, matchInvoice, removeRule, saveAccount, savePlanItem, setAccountArchived, setCategory, setInvoicePaid, unmatchInvoice,
+  BankError, addRule, deleteAccount, deleteImport, archivePlanItem, createDefaultRules, importStatement, matchInvoice, removeRule, saveAccount, savePlanItem, setAccountArchived, setCategory, setInvoicePaid, unmatchInvoice,
 } from "@/lib/services/bank";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import { CashError, saveCashSettings } from "@/lib/services/cash-position";
@@ -17,7 +18,8 @@ function fail(e: unknown): FormState {
   console.error("[banque]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
-const done = (message: string): FormState => { revalidatePath("/banque", "layout"); revalidatePath("/achats", "layout"); return { status: "success", message }; };
+const refresh = () => { revalidatePath("/banque", "layout"); revalidatePath("/achats", "layout"); };
+const done = (message: string): FormState => { refresh(); return { status: "success", message }; };
 
 export async function saveAccountAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("bank.manage");
@@ -119,6 +121,23 @@ export async function archivePlanAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("bank.manage");
   try { await archivePlanItem(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   return done("Flux retiré de la prévision.");
+}
+
+export async function deleteImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("bank.manage");
+  let r: Awaited<ReturnType<typeof deleteImport>>;
+  try { r = await deleteImport(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  refresh();
+  // La ligne du relevé disparaît avec son formulaire : le résultat est affiché par la page.
+  redirect(`/banque/import?e=${encodeURIComponent(str(f, "establishmentId"))}&supprime=${r.removed}&factures=${r.invoicesReopened}`);
+}
+
+export async function deleteAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("bank.manage");
+  let r: Awaited<ReturnType<typeof deleteAccount>>;
+  try { r = await deleteAccount(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  refresh();
+  redirect(`/banque/comptes?e=${encodeURIComponent(str(f, "establishmentId"))}&supprime=${r.removed}&factures=${r.invoicesReopened}`);
 }
 
 export async function cashSettingsAction(_p: FormState, f: FormData): Promise<FormState> {

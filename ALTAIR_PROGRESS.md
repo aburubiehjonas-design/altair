@@ -370,7 +370,7 @@ Manques principaux :
 | 15.5 Fiscal | Kbis, statuts, SIREN, SIRET, TVA intracommunautaire | Opérationnelle en production | `companies.siren` (`platform.test.ts`), `vatNumber`, SIRET, catégorie « juridique » | — | Pièces obligatoires, Kbis de moins de 3 mois | S |
 | 15.5 Fiscal | Bilans, liasses, déclarations, FEC, grand livre, balance | En attente d'accès API | Pennylane : 3 listes seulement, non confirmées (K-074) | Jeton Pennylane | Vérifier les endpoints comptables | L |
 | 15.5 Fiscal | Factures, avoirs, bons de commande, bons de livraison, notes de frais | En développement | Achats et devis testés ; pas de notes de frais | Pennylane | Notes de frais | M |
-| 15.5 Fiscal | Relevés bancaires, remises d'espèces et de cartes | En développement | Banque en v0.27 ; pas de registre des remises | Clôtures Cashpad | Registre des remises | M |
+| 15.5 Fiscal | Relevés bancaires, remises d'espèces et de cartes | En développement | Banque en v0.27 ; suppression d'un relevé ou d'un compte en v0.151 ; pas de registre des remises | Clôtures Cashpad | Registre des remises | M |
 | 15.5 Fiscal | Inventaires | Opérationnelle en production | CUMP et FIFO, tests `stock` et `valuation` | — | Inventaire de clôture dans le dossier | S |
 | 15.5 Fiscal | Immobilisations, financements, crédit-bail | Non développée | Simulations seulement | Pennylane | Registre | M |
 | 15.5 Fiscal | Dividendes, comptes courants, flux entre sociétés liées | Non développée | `company_holdings` sans flux | Expert-comptable | Conventions entre sociétés | M |

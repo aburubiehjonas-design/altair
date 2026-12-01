@@ -1631,6 +1631,13 @@ await step("banque sur téléphone : trésorerie, import d'un relevé sans doubl
   await p.getByText("2 opération(s) ajoutée(s).").waitFor();
   await upload();
   await p.getByText("0 opération(s) ajoutée(s), 2 déjà présente(s) ignorée(s).").waitFor();
+  // v0.151 : liste des relevés importés ; suppression du relevé vide (doublon), le premier reste.
+  await p.reload();
+  const empty = p.locator("[data-bank-import='releve-e2e.csv']").filter({ hasText: "0 opération(s)" });
+  await empty.waitFor();
+  p.once("dialog", (d) => d.accept());
+  await empty.getByRole("button", { name: "Supprimer ce relevé" }).click();
+  await p.getByText("Relevé supprimé : 0 opération(s) retirée(s).").waitFor();
   await p.goto(BASE + "/banque/operations?q=E2E");
   await p.getByText("PRLV ASSURANCE E2E").waitFor();
   const row = p.locator("li", { hasText: "PRLV ASSURANCE E2E" });

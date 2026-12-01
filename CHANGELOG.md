@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.151.0] — 01/12/2026 — Supprimer un relevé bancaire
+### Ajouté
+- **Supprimer un relevé importé** (Banque › Importer un relevé › « Relevés importés ») : ses opérations disparaissent de la trésorerie, du tableau de bord, des rapports et des exports ; une facture que ce relevé avait marquée payée par rapprochement redevient à payer (une facture marquée payée à la main n'est pas touchée) ; le fichier peut être réimporté.
+- **Supprimer un compte bancaire** avec ses relevés et ses opérations (Comptes et règles, confirmation demandée).
+### Corrigé
+- Signalé par le porteur : des chiffres d'un relevé « supprimé » restaient visibles. Les opérations d'un compte archivé ne comptent plus dans la liste des opérations, la répartition par catégorie, l'estimation des encaissements, le rapport de gestion ni l'export bancaire.
+### Sécurité
+- Suppressions réservées au droit « bank.manage », limitées à l'organisation et aux établissements de la personne, tracées à l'audit (`bank.import_delete`, `bank_account.delete`) avec le fichier, son empreinte et les montants retirés.
+### Tests
+- `bank-delete.test.ts` (intégration : solde, tableau de bord, facture remise à payer, réimport, compte archivé, suppression du compte, droits).
+- e2e : le message « Relevé supprimé » est affiché par la page (la ligne supprimée emportait son message).
+
 ## [0.150.0] — 01/12/2026 — Clôture de caisse par serveur ; plus de check-lists d'ouverture et de fermeture
 ### Ajouté (demande du porteur : « comptage de caisse juste chaque soir »)
 - **Clôture des caisses serveurs** (Service › Caisse) : un serveur par ligne avec sa caisse par catégorie **Groupe, CB, Espèces** (et « Autres » s'il y en a) et son **total**, puis la ligne **« Total clôture caisse »** qui additionne automatiquement tout le monde. Montants en décimal exact ; un serveur sans caisse connue affiche « Donnée manquante », jamais 0. Pas de fond de caisse.

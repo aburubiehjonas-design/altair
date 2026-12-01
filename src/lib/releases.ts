@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.151.0",
+    date: "2026-12-01",
+    title: "Supprimer un relevé bancaire",
+    highlights: [
+      { text: "Banque › Importer un relevé : la liste « Relevés importés » permet de supprimer un relevé. Ses opérations disparaissent partout, tableau de bord compris.", href: "/banque/import" },
+      { text: "Un compte bancaire peut aussi être supprimé avec toutes ses opérations, depuis « Comptes et règles ».", href: "/banque/comptes" },
+    ],
+    fixes: ["Les opérations d'un compte archivé ne comptent plus nulle part (opérations, catégories, rapports, exports)."],
+  },
+  {
     version: "0.150.0",
     date: "2026-12-01",
     title: "Clôture de caisse par serveur",

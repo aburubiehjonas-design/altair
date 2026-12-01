@@ -528,6 +528,11 @@
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
 
+## Terminé (v0.151, 01/12/2026, suppression d'un relevé bancaire)
+- [x] Message de confirmation affiché par la page après la suppression
+- [x] Supprimer un relevé importé ou un compte (opérations retirées partout, facture rapprochée remise à payer, audit)
+- [x] Opérations des comptes archivés exclues des listes, catégories, rapports et exports
+
 ## Terminé (v0.137, 01/12/2026, DPAE en un clic)
 - [x] Département de naissance (fiche) et heure d'embauche (contrat)
 - [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
