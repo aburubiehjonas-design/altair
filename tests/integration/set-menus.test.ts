@@ -54,7 +54,7 @@ describe("menus prédéfinis", () => {
     expect(list.map((m) => m.name)).toEqual(["Menu du midi", "Menu de Noël", "Menu séminaire"]);
     const sem = list.find((m) => m.name === "Menu séminaire")!;
     expect(sem).toMatchObject({ perPerson: "45.00", state: "permanent" });
-    expect(sem.cost?.cost?.toFixed()).toBe("3.00");
+    expect(sem.cost?.cost).toBe("3.00");
     expect(sem.cost?.foodCostPct).toBe("10.0"); // 3,00 € / (33,00 € TTC ÷ 1,10)
     expect(list.find((m) => m.name === "Menu de Noël")!.state).toBe("a_venir");
     expect(await listSetMenus(B.ctx, "all", TODAY)).toEqual([]);
@@ -94,5 +94,26 @@ describe("menus prédéfinis", () => {
     const [lead] = await db.select().from(schema.leads).where(eq(schema.leads.id, r.leadId));
     expect(lead).toMatchObject({ setMenuId: noel.id, nextAction: "Envoyer le devis du menu choisi" });
     expect(lead!.notes).toContain("Menu choisi en ligne : Menu de Noël (65,00 €");
+  });
+});
+
+describe("formule à choix (v0.171)", () => {
+  it("étapes et plats au choix : fiches liées déduites, fourchette de coût, supplément, isolement des fiches", async () => {
+    const saumon = (await db.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, A.ctx.organizationId), eq(schema.purchaseItems.name, "Saumon"))))[0]!.id;
+    const pave = (await saveRecipe(A.ctx, null, { name: "Pavé de saumon", course: "plat", portions: "1", sellingPriceTtc: "22,00", vatRate: "0.10", targetMarginPct: "70", lines: [{ itemId: saumon, quantity: "300", unit: "g" }] })).id;
+    const courses = [{ label: "Entrée", choices: [{ recipeId: recipe, supplementTtc: "" }] }, { label: "Plat", choices: [{ recipeId: recipe, supplementTtc: "" }, { recipeId: pave, supplementTtc: "4,40" }] }, { label: "Vide", choices: [] }];
+    const m = await saveSetMenu(A.ctx, null, base({ name: "Formule midi", category: "carte", minGuests: "", maxGuests: "", lines: [{ label: "Entrée, plat", unitPriceTtc: "22,00", vatRate: "10" }], courses }));
+    expect(m.courses).toEqual([{ label: "Entrée", choices: [{ recipeId: recipe, supplementTtc: "0" }] }, { label: "Plat", choices: [{ recipeId: recipe, supplementTtc: "0" }, { recipeId: pave, supplementTtc: "4.40" }] }]);
+    expect([...m.recipeIds].sort()).toEqual([recipe, pave].sort());
+    const row = (await listSetMenus(A.ctx, est, TODAY)).find((x) => x.name === "Formule midi")!;
+    // Gravlax 3,00 € ; pavé 6,00 € → 6,00 à 9,00 € ; prix HT 20,00 €, supplément 4,00 € HT.
+    expect(row.cost).toMatchObject({ costMin: "6.00", costMax: "9.00", choices: true, missing: 0 });
+    expect(row.cost?.foodCostPct).toBe("30.0"); // pire cas : 6,00 / 20,00 (gravlax + gravlax, aucun supplément)
+    const { setMenuCosting } = await import("@/lib/services/set-menus");
+    const c = await setMenuCosting(A.ctx, m.id, TODAY);
+    expect(c!.costing.marginMin!.toFixed()).toBe("14.00");
+    expect(c!.costing.marginMax!.toFixed()).toBe("15.00"); // 20 + 4 − 9
+    expect(c!.names[pave]).toBe("Pavé de saumon");
+    await expect(saveSetMenu(B.ctx, null, { ...base(), establishmentId: est, courses })).rejects.toThrow();
   });
 });

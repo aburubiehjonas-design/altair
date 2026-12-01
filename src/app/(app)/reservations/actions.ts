@@ -9,7 +9,7 @@ import { MAX_PARTNER_CSV_BYTES } from "@/lib/imports/partner-bookings-csv";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  ReservationError, addException, assignTables, availability, seatWalkIn, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveReminderSettings, saveService, sendConfirmation,
+  ReservationError, addException, assignTables, availability, seatWalkIn, createDefaultServices, createReservation, findCustomers, freeTables, removeException, saveReminderSettings, saveSelfCancelSettings, saveService, sendConfirmation,
   setReservationStatus, updateReservation, type ReservationInput,
 } from "@/lib/services/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -211,4 +211,11 @@ export async function partnerFileAction(_p: PartnerFileState, f: FormData): Prom
     const st = fail(e);
     return { status: "error", message: st.message, issues: [] };
   }
+}
+
+export async function selfCancelSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try { await saveSelfCancelSettings(s.ctx, { establishmentId: str(f, "establishmentId"), selfCancelEnabled: str(f, "selfCancelEnabled") === "1", selfCancelMinutes: str(f, "selfCancelMinutes") }); } catch (e) { return fail(e); }
+  revalidatePath("/reservations", "layout");
+  return { status: "success", message: str(f, "selfCancelEnabled") === "1" ? "Annulation en ligne activée." : "Annulation en ligne désactivée." };
 }

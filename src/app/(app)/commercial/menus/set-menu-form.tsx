@@ -1,7 +1,8 @@
 "use client";
 import { useActionState, useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Money, formatEUR } from "@/lib/finance";
+import { D, Money, formatEUR } from "@/lib/finance";
+import { COURSE_PRESETS, MAX_CHOICES, MAX_COURSES, formulaCost } from "@/lib/set-menus/costing";
 import { MENU_CATEGORIES, OCCASIONS, suggestedDates } from "@/lib/set-menus/rules";
 import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -9,9 +10,15 @@ import { Alert, Card, Input, Label, Select } from "@/components/ui/primitives";
 import { saveSetMenuAction } from "./actions";
 
 type Line = { label: string; description: string; unitPriceTtc: string; vatRate: string };
+type Choice = { recipeId: string; supplementTtc: string };
+type Course = { label: string; choices: Choice[] };
+type RecipeOption = { id: string; name: string; course: string | null; cost: string | null };
+/** Étape de la formule → catégorie de fiche proposée en premier. */
+const COURSE_CODE: Record<string, string> = { "entrée": "entree", entree: "entree", plat: "plat", dessert: "dessert", boisson: "boisson" };
+const money = (v: string) => { try { const x = v.replace(/[\s€]/g, "").replace(",", "."); return x && /^\d+(\.\d{1,2})?$/.test(x) ? Money.of(x) : null; } catch { return null; } };
 export interface SetMenuFormValue {
   establishmentId: string; name: string; category: string; occasion: string; description: string; lines: Line[];
-  minGuests: string; maxGuests: string; availableFrom: string; availableTo: string; recipeIds: string[]; active: boolean;
+  minGuests: string; maxGuests: string; availableFrom: string; availableTo: string; recipeIds: string[]; active: boolean; courses: Course[];
 }
 const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
 const VAT = ["10", "20", "5.5", "0"];
@@ -22,7 +29,7 @@ const PRESETS: Line[] = [
 ];
 
 export function SetMenuForm({ id, initial, establishments, recipes, today }: {
-  id: string | null; initial: SetMenuFormValue; establishments: { id: string; name: string }[]; recipes: { id: string; name: string }[]; today: string;
+  id: string | null; initial: SetMenuFormValue; establishments: { id: string; name: string }[]; recipes: RecipeOption[]; today: string;
 }) {
   const [v, setV] = useState(initial);
   const [state, action, pending] = useActionState(saveSetMenuAction, IDLE);
@@ -36,7 +43,19 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
     } catch { return null; }
   }, [v.lines]);
   const dated = suggestedDates(v.occasion, today);
-  const payload = JSON.stringify({ ...v, occasion: v.occasion || null, lines: v.lines.filter((l) => l.label.trim() || l.unitPriceTtc.trim()) });
+  const setCourse = (i: number, patch: Partial<Course>) => setV((o) => ({ ...o, courses: o.courses.map((c, j) => (j === i ? { ...c, ...patch } : c)) }));
+  const setChoice = (i: number, k: number, patch: Partial<Choice>) => setCourse(i, { choices: v.courses[i]!.choices.map((x, j) => (j === k ? { ...x, ...patch } : x)) });
+  /** Aperçu du coût de la formule (mêmes règles que le serveur) : fourchette, marge et food cost des combinaisons extrêmes. */
+  const preview = useMemo(() => {
+    const costs = new Map(recipes.map((r) => [r.id, r.cost ? Money.of(r.cost) : null]));
+    const courses = v.courses.map((c) => ({ label: c.label, choices: c.choices.filter((x) => x.recipeId).map((x) => ({ recipeId: x.recipeId, supplementTtc: money(x.supplementTtc)?.toFixed() ?? "0" })) }));
+    if (!courses.some((c) => c.choices.length)) return null;
+    const food = v.lines.filter((l) => l.vatRate === "10" || l.vatRate === "5.5");
+    const priceHt = food.reduce((s: Money, l) => { const m = money(l.unitPriceTtc); return m ? s.add(m.div(new D(1).plus(new D(l.vatRate).div(100)))) : s; }, Money.of("0")).round();
+    return formulaCost(courses, costs, priceHt, food[0]?.vatRate ?? "10");
+  }, [v.courses, v.lines, recipes]);
+  const payload = JSON.stringify({ ...v, occasion: v.occasion || null, lines: v.lines.filter((l) => l.label.trim() || l.unitPriceTtc.trim()),
+    courses: v.courses.map((c) => ({ label: c.label.trim(), choices: c.choices.filter((x) => x.recipeId) })).filter((c) => c.label && c.choices.length), recipeIds: [] });
 
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-6">
@@ -105,13 +124,64 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       </Card>
 
       {recipes.length > 0 && (
-        <Card className="min-w-0">
-          <h2 className="mb-1 font-semibold">Fiches techniques du menu</h2>
-          <p className="mb-3 text-xs text-muted">Une portion de chaque fiche par personne : ALTAIR estime le coût matière et le food cost du menu.</p>
-          <div className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">{recipes.map((r) => (
-            <label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.recipeIds.includes(r.id)}
-              onChange={(e) => set("recipeIds", e.target.checked ? [...v.recipeIds, r.id].slice(0, 20) : v.recipeIds.filter((x) => x !== r.id))} />{r.name}</label>
-          ))}</div>
+        <Card className="min-w-0" data-formula-courses>
+          <h2 className="mb-1 font-semibold">Composition et coût de la formule</h2>
+          <p className="mb-3 text-xs text-muted">Une étape par moment du repas (entrée, plat, dessert…). Mettez plusieurs plats dans une étape quand le client choisit, avec un supplément si un plat coûte plus cher : ALTAIR calcule le coût du choix le moins cher au plus cher, et la marge de chaque cas.</p>
+          <ol className="space-y-3">{v.courses.map((c, i) => {
+            const code = COURSE_CODE[c.label.trim().toLowerCase()] ?? null;
+            const first = code ? recipes.filter((r) => r.course === code) : [];
+            const others = recipes.filter((r) => !first.includes(r));
+            const cc = preview?.courses.find((x) => x.label === c.label);
+            return (
+              <li key={i} className="rounded-xl border border-border p-3" data-course={i}>
+                <div className="mb-2 flex flex-wrap items-end gap-2">
+                  <div className="min-w-40 flex-1"><Label htmlFor={`mc-${i}`}>Étape</Label>
+                    <Input id={`mc-${i}`} list="course-presets" maxLength={60} value={c.label} onChange={(e) => setCourse(i, { label: e.target.value })} placeholder="Entrée" /></div>
+                  {cc?.min && cc.max && <span className="num pb-2 text-xs text-muted">{cc.min.equals(cc.max) ? formatEUR(cc.min) : <>{formatEUR(cc.min)} à {formatEUR(cc.max)}</>}</span>}
+                  <button type="button" aria-label={`Retirer l'étape ${c.label || i + 1}`} className="grid h-11 w-11 place-items-center rounded-lg border border-border text-danger lg:h-9 lg:w-9"
+                    onClick={() => setV((o) => ({ ...o, courses: o.courses.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                </div>
+                <ul className="space-y-2">{c.choices.map((x, k) => {
+                  const r = recipes.find((y) => y.id === x.recipeId);
+                  return (
+                    <li key={k} className="grid grid-cols-[1fr_110px_auto] items-end gap-2" data-course-choice>
+                      <div className="min-w-0"><Label htmlFor={`mc-${i}-${k}`}>{k === 0 ? "Plat" : "ou"}</Label>
+                        <Select id={`mc-${i}-${k}`} value={x.recipeId} onChange={(e) => setChoice(i, k, { recipeId: e.target.value })}>
+                          <option value="">Choisir une fiche technique</option>
+                          {first.length > 0 && <optgroup label={c.label}>{first.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</optgroup>}
+                          <optgroup label={first.length ? "Autres fiches" : "Fiches techniques"}>{others.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</optgroup>
+                        </Select>
+                        <span className="mt-0.5 block text-[11px] text-muted">{x.recipeId ? (r?.cost ? `coût ${formatEUR(Money.of(r.cost))}` : "coût : Donnée manquante") : ""}</span></div>
+                      <div><Label htmlFor={`mc-${i}-${k}-sup`}>Supplément TTC</Label>
+                        <Input id={`mc-${i}-${k}-sup`} inputMode="decimal" value={x.supplementTtc} onChange={(e) => setChoice(i, k, { supplementTtc: e.target.value })} placeholder="0,00" /><span className="mt-0.5 block text-[11px]">&nbsp;</span></div>
+                      <button type="button" aria-label="Retirer ce plat" className="mb-5 grid h-11 w-11 place-items-center rounded-lg border border-border text-danger lg:h-9 lg:w-9"
+                        onClick={() => setCourse(i, { choices: c.choices.filter((_, j) => j !== k) })}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                    </li>
+                  );
+                })}</ul>
+                {c.choices.length < MAX_CHOICES && <button type="button" className="mt-2 h-11 rounded-xl border border-dashed border-border px-3 text-xs hover:border-accent lg:h-8"
+                  onClick={() => setCourse(i, { choices: [...c.choices, { recipeId: "", supplementTtc: "" }] })}>+ {c.choices.length ? "Ajouter un plat au choix" : "Ajouter un plat"}</button>}
+              </li>
+            );
+          })}</ol>
+          <datalist id="course-presets">{COURSE_PRESETS.map((p) => <option key={p} value={p} />)}</datalist>
+          {v.courses.length < MAX_COURSES && (
+            <div className="mt-3 flex flex-wrap gap-2">{COURSE_PRESETS.filter((p) => !v.courses.some((c) => c.label === p)).slice(0, 4).map((p) => (
+              <button key={p} type="button" className="h-11 rounded-xl border border-dashed border-border px-3 text-xs hover:border-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: p, choices: [] }] }))}>+ {p}</button>
+            ))}<button type="button" className="h-11 rounded-xl border border-dashed border-border px-3 text-xs hover:border-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: "", choices: [] }] }))}>+ Autre étape</button></div>
+          )}
+          {preview && (
+            <dl className="mt-4 grid gap-x-6 gap-y-1 rounded-xl bg-surface-2 p-3 text-sm sm:grid-cols-2" data-formula-preview>
+              <dt className="text-muted">Coût matière par personne</dt>
+              <dd className="num text-right font-medium">{preview.costMin && preview.costMax ? (preview.costMin.equals(preview.costMax) ? formatEUR(preview.costMin) : <>{formatEUR(preview.costMin)} à {formatEUR(preview.costMax)}</>) : "Donnée manquante"}</dd>
+              <dt className="text-muted">Coût moyen (choix à parts égales)</dt><dd className="num text-right">{preview.costAvg ? formatEUR(preview.costAvg) : "Donnée manquante"}</dd>
+              <dt className="text-muted">Marge brute par personne (HT)</dt>
+              <dd className="num text-right">{preview.marginMin && preview.marginMax && !preview.priceHt.isZero() ? (preview.marginMin.equals(preview.marginMax) ? formatEUR(preview.marginMin) : <>{formatEUR(preview.marginMin)} à {formatEUR(preview.marginMax)}</>) : "—"}</dd>
+              <dt className="text-muted">Food cost</dt>
+              <dd className="num text-right">{preview.foodCostWorstPct && !preview.priceHt.isZero() ? `${preview.foodCostBestPct && preview.foodCostBestPct !== preview.foodCostWorstPct ? `${preview.foodCostBestPct.replace(".", ",")} à ` : ""}${preview.foodCostWorstPct.replace(".", ",")} %` : "—"}</dd>
+              {preview.missing.length > 0 && <dd className="text-xs text-warning sm:col-span-2">{preview.missing.length} fiche(s) sans coût calculable (prix d&apos;achat manquant) : la fourchette reste « Donnée manquante ».</dd>}
+            </dl>
+          )}
         </Card>
       )}
 

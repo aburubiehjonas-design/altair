@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.171.0",
+    date: "2026-12-01",
+    title: "Coût des formules, commandes du jour, annulation par le client",
+    highlights: [
+      { text: "Formules entrée, plat, dessert avec plats au choix et suppléments : ALTAIR calcule le coût matière du choix le moins cher au plus cher, le coût moyen selon ce que vos clients choisissent vraiment, et votre marge dans chaque cas (y compris avec le supplément).", href: "/commercial/menus" },
+      { text: "Commandes du jour : chaque matin, ALTAIR vous dit quels fournisseurs commander aujourd'hui (heure limite, jours de livraison) et combien, d'après vos ventes prévues et vos fiches techniques, arrondi au colis. Un clic prépare le bon de commande, que vous relisez avant de l'envoyer.", href: "/achats/commandes/du-jour" },
+      { text: "Vos clients peuvent annuler eux-mêmes leur réservation depuis le lien de leur e-mail, jusqu'au délai que vous choisissez : la table se libère, vous êtes prévenu et la place est proposée à la liste d'attente.", href: "/reservations/horaires" },
+    ],
+  },
+  {
     version: "0.170.0",
     date: "2026-12-01",
     title: "Étiquettes cuisine et repas du personnel",

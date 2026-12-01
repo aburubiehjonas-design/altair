@@ -338,6 +338,21 @@ Estimations de gestion : aucune de ces valeurs n'est un résultat comptable (Pen
 - Propositions d'avoir : erreur de quantité = F − R (si positive et hors tolérance) au prix facturé ; manquant = max(0, C − max(R, F)) au prix commandé.
 - Alerte `reception` (gravité « attention », droit « purchases.view ») : commandes reçues depuis 30 jours ayant au moins une ligne hors tolérance et **aucune demande d'avoir ouverte, envoyée ou acceptée** liée à la commande.
 
+### FIN-PURCH-010 — commandes du jour : qui commander et combien (v0.171)
+- Livraison obtenue par une commande passée le jour J avant l'heure limite : premier jour ≥ J + délai (1 jour si non renseigné) dont le jour de la semaine est un jour de livraison du fournisseur (tous les jours si aucun n'est coché).
+- **À commander aujourd'hui** si la livraison obtenue en commandant aujourd'hui est antérieure à celle obtenue en commandant demain. Heure limite passée : la livraison est manquée (« heure limite passée »), le prochain jour de commande est indiqué.
+- Jours couverts : d'aujourd'hui à la livraison suivante (exclue), 21 jours au plus.
+- Consommation prévue d'un produit = consommation théorique des 28 derniers jours (FIN-STOCK-004) ÷ CA HT de la fenêtre × Σ CA attendu des jours couverts ; CA attendu d'un jour = moyenne des jours de même nom de la fenêtre ayant eu des ventes (0 si aucun) ; jour fermé (exception « fermé toute la journée ») = 0. Pas de CA dans la fenêtre : pas de prévision.
+- Quantité = consommation prévue + stock minimum − stock (K-118) − quantités des commandes envoyées ou confirmées ; sans prévision : stock cible − stock − en commande ; la plus grande des deux l'emporte ; arrondie au colis supérieur (`packsFor`). Stock inconnu : compté 0 et signalé « à vérifier ». ≤ 0 : rien à commander.
+- Montant estimé = colis × contenance × dernier prix connu (sinon prix catalogue) ; « Donnée manquante » si un prix manque ; alerte si sous le minimum de commande du fournisseur. Estimation de gestion : le bon préparé reste un brouillon à relire, jamais envoyé.
+
+### FIN-MENU-001 — coût d'une formule à choix (v0.171)
+- Une personne prend un plat par étape. Coût d'un plat = coût d'une portion de sa fiche (dernier prix d'achat, FIN-STOCK). Fourchette = Σ du plat le moins cher / le plus cher de chaque étape, arrondie au centime.
+- Moyenne = Σ par étape du coût × part des portions vendues de chaque plat sur 90 jours (correspondances des ventes) ; sans vente reliée dans l'étape, moyenne simple.
+- Prix HT = lignes repas du menu (TVA 5,5 ou 10 %) ; supplément HT = supplément TTC ÷ (1 + taux de la première ligne repas, 10 % par défaut), arrondi au centime.
+- Marge d'une combinaison = prix HT + Σ suppléments HT − Σ coûts. Pire combinaison : à chaque étape, le plat qui minimise (supplément HT − coût) ; meilleure : celui qui le maximise. Food cost = coût ÷ (prix HT + suppléments HT) × 100, 1 décimale.
+- Un coût de fiche manquant : fourchette, moyenne et marges « Donnée manquante » (jamais 0).
+
 ### FIN-STOCK-008 — transfert de stock entre établissements
 - Deux établissements différents de la même organisation, **tous deux** dans le périmètre de la personne (création et annulation), droit « stock.manage » ; date au plus tard aujourd'hui ; produits non archivés, une ligne par produit ; quantité convertie dans l'unité de stock (4 décimales).
 - Stock de départ lu à la date du transfert (FIN-STOCK-002) : refus si le stock est inconnu ou inférieur à la quantité, sauf confirmation explicite « dépasser le stock connu ».

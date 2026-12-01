@@ -520,6 +520,8 @@ export const suppliers = pgTable("suppliers", {
   minOrderHt: money("min_order_ht"),
   orderCutoff: text("order_cutoff"),
   leadTimeDays: integer("lead_time_days"),
+  /** Jours de livraison (ISO : 1 = lundi … 7 = dimanche) ; vide = tous les jours. Sert au rappel « qui commander aujourd'hui » (v0.171). */
+  deliveryDays: integer("delivery_days").array().notNull().default(sql`'{}'::integer[]`),
   deliveryFeeMode: text("delivery_fee_mode").notNull().default("none"),
   deliveryFeeFixed: money("delivery_fee_fixed"),
   deliveryFeePercent: numeric("delivery_fee_percent", { precision: 7, scale: 4 }),
@@ -530,6 +532,7 @@ export const suppliers = pgTable("suppliers", {
 }, (t) => [
   index("suppliers_org_idx").on(t.organizationId),
   check("suppliers_fee_mode_ck", sql`${t.deliveryFeeMode} IN ('none', 'fixed', 'tiers', 'percent')`),
+  check("suppliers_delivery_days_ck", sql`${t.deliveryDays} <@ ARRAY[1,2,3,4,5,6,7]`),
   check("suppliers_cutoff_ck", sql`${t.orderCutoff} IS NULL OR ${t.orderCutoff} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   uniqueIndex("suppliers_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("suppliers_siret_ck", sql`${t.siret} IS NULL OR ${t.siret} ~ '^[0-9]{14}$'`),
@@ -2410,12 +2413,15 @@ export const reservations = pgTable("reservations", {
   reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
   /** Référence de la réservation chez la plateforme d'origine (TheFork, OpenTable, Google) : jamais deux réservations pour une même référence. */
   externalRef: text("external_ref"),
+  /** Lien personnel du client (v0.171) : /ma-reservation/<jeton> pour voir ou annuler sa réservation, sans compte. */
+  manageToken: text("manage_token").notNull().default(sql`replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("reservations_day_idx").on(t.organizationId, t.establishmentId, t.day),
   index("reservations_customer_idx").on(t.customerId),
+  uniqueIndex("reservations_manage_token_uq").on(t.manageToken),
   uniqueIndex("reservations_external_ref_uq").on(t.establishmentId, t.source, t.externalRef).where(sql`${t.externalRef} IS NOT NULL`),
   check("reservations_status_ck", sql`${t.status} IN ('en_attente', 'confirmee', 'arrivee', 'terminee', 'no_show', 'annulee')`),
   check("reservations_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
@@ -3654,10 +3660,14 @@ export const reservationSettings = pgTable("reservation_settings", {
   onlineMessage: text("online_message"),
   /** Formulaire public de demande de groupe ou de privatisation (vers le module Commercial). */
   onlineGroups: boolean("online_groups").notNull().default(false),
+  /** Annulation par le client depuis le lien de ses e-mails (v0.171), jusqu'à `selfCancelMinutes` avant l'heure. */
+  selfCancelEnabled: boolean("self_cancel_enabled").notNull().default(true),
+  selfCancelMinutes: integer("self_cancel_minutes").notNull().default(120),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("reservation_settings_hour_ck", sql`${t.reminderHour} BETWEEN 7 AND 21`),
   uniqueIndex("reservation_settings_online_token_uq").on(t.onlineToken),
-  check("reservation_settings_online_ck", sql`${t.onlineMaxCovers} BETWEEN 1 AND 50 AND ${t.onlineLeadMinutes} BETWEEN 0 AND 2880 AND ${t.onlineDays} BETWEEN 1 AND 365`)]);
+  check("reservation_settings_online_ck", sql`${t.onlineMaxCovers} BETWEEN 1 AND 50 AND ${t.onlineLeadMinutes} BETWEEN 0 AND 2880 AND ${t.onlineDays} BETWEEN 1 AND 365`),
+  check("reservation_settings_self_cancel_ck", sql`${t.selfCancelMinutes} BETWEEN 0 AND 10080`)]);
 
 /**
  * Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé).
@@ -4523,6 +4533,8 @@ export const setMenus = pgTable("set_menus", {
   availableTo: date("available_to", { mode: "string" }),
   /** Fiches techniques du menu (une portion par personne) : coût matière estimé. */
   recipeIds: uuid("recipe_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  /** Formule à choix (v0.171) : étapes (entrée, plat, dessert…), plats au choix et supplément TTC par plat. Vide = fiches de `recipeIds`. */
+  courses: jsonb("courses").$type<{ label: string; choices: { recipeId: string; supplementTtc: string }[] }[]>().notNull().default(sql`'[]'::jsonb`),
   active: boolean("active").notNull().default(true),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
@@ -5509,3 +5521,16 @@ export const staffMeals = pgTable("staff_meals", {
   check("staff_meals_amounts_ck", sql`${t.portions} > 0 AND ${t.portions} <= 20 AND ${t.amountPaid} >= 0 AND (${t.pricing} <> 'offert' OR ${t.amountPaid} = 0)`),
   check("staff_meals_service_ck", sql`${t.service} IS NULL OR ${t.service} IN ('midi', 'soir')`),
 ]);
+
+/**
+ * Rappel du matin « fournisseurs à commander aujourd'hui » (v0.171) : une ligne par établissement et par jour, pour ne
+ * prévenir qu'une fois.
+ */
+export const supplierOrderReminders = pgTable("supplier_order_reminders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  suppliers: integer("suppliers").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("supplier_order_reminders_uq").on(t.establishmentId, t.day)]);
