@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, type ContractKind } from "@/lib/team/hr";
 
-export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit", string | null>>;
+export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime", string | null>>;
 const dec = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
 
 /** Champs d'un contrat (ou d'un avenant). `prefix` distingue le contrat initial dans le formulaire de création. */
@@ -27,6 +27,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
       </div>
       {f("position", "Poste", { placeholder: "Ex. Commis de cuisine, Serveur" }, true)}
       {f("startDate", "Date de début", { type: "date" }, true)}
+      {f("hireTime", "Heure d'embauche (DPAE)", { type: "time" })}
       {fixed ? f("endDate", "Date de fin", { type: "date" }, true) : <div />}
       {f("trialEndDate", "Fin de la période d'essai", { type: "date" })}
       {f("weeklyHours", "Durée hebdomadaire (h)", { inputMode: "decimal", placeholder: "Ex. 39" })}

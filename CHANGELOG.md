@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.134.0] — 01/12/2026 — DPAE en un clic depuis la fiche salarié
+### Ajouté
+- **Bouton « Déclarer la DPAE »** (fiche salarié › Contrats, contrat initial, demande du porteur) : la DPAE est préparée depuis la fiche salarié, le contrat et les mentions employeur, **sans ressaisie**, en PDF (rubriques employeur, salarié, embauche, marche à suivre), puis **rangée automatiquement dans le dossier du salarié** (nouvelle catégorie de fichier « DPAE préparée par ALTAIR », confidentielle, non visible du salarié). Le document dit qu'il n'est pas un accusé de réception.
+- **Rubriques manquantes listées** avant toute préparation (SIRET, code APE, adresse, service de prévention et de santé au travail, sexe, date, commune et département de naissance, heure d'embauche, date de fin d'un CDD) ; une rubrique vide s'affiche « Donnée manquante », jamais inventée. Le NIR absent ne bloque pas (la date et le lieu de naissance suffisent, à confirmer au dépôt). Stage et dirigeant : « pas de DPAE ».
+- **« Ranger l'accusé de réception »** : l'accusé (PDF ou photo) est classé dans le dossier du salarié (catégorie DPAE, visible du salarié) et la DPAE passe à « enregistrée » sur le contrat (date de l'accusé, n° facultatif) ; le dossier numérique passe de « manquant » à « à surveiller » (DPAE préparée) puis « présent ».
+- Fiche salarié : **département de naissance** (2 chiffres, 2A/2B, outre-mer, 99 né à l'étranger) ; contrat : **heure d'embauche** (aussi saisissable au moment du clic).
+### Sécurité
+- **Aucun envoi à l'URSSAF** : branchement « API DPAE » préparé (`src/lib/integrations/dpae.ts`), toujours en mode préparation, même avec des identifiants ; l'envoi réel demandera l'habilitation URSSAF, la lecture du guide d'implémentation et l'accord explicite du porteur. Audit `dpae.prepare` (avec `sentToUrssaf: false`) et `contract.hire_time`, permissions `team.manage`, isolation par organisation et établissement.
+### Technique
+- Migration 0100 (`dpae_un_clic`) : `employees.birth_department`, `employee_contracts.hire_time` (contraintes de format). `src/lib/team/dpae.ts` (fonctions pures), `src/lib/services/dpae.ts`, `src/app/(app)/equipe/dpae-actions.ts`. Registre des intégrations : « URSSAF : API DPAE » documentée, non vérifiée (fiche data.gouv.fr lue le 01/12/2026). ADR-145, K-240 à K-242.
+### Tests
+- Unitaires `dpae` (rubriques, manquants, né à l'étranger, nature du contrat, durée d'essai, départements, document, aucun envoi, dossier) ; intégration `dpae` (refus incomplet, droits et isolation, préparation rangée dans le dossier, audit sans envoi, accusé rangé et DPAE enregistrée, avenant et stage).
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

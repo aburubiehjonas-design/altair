@@ -502,3 +502,9 @@
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
+
+## Terminé (v0.134, 01/12/2026, DPAE en un clic)
+- [x] Département de naissance (fiche) et heure d'embauche (contrat)
+- [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
+- [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
+- [ ] Habilitation à l'API DPAE de l'URSSAF et envoi direct (accord du porteur, K-240)

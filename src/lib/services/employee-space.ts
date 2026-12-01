@@ -153,6 +153,7 @@ export const FILE_CATEGORIES = [
   { code: "identite", label: "Pièce d'identité, titre de séjour" },
   { code: "sante", label: "Santé, visite médicale" },
   { code: "dpae", label: "Déclaration préalable à l'embauche (DPAE)" },
+  { code: "dpae_preparee", label: "DPAE préparée par ALTAIR (à déposer)" },
   { code: "fin_contrat", label: "Documents de fin de contrat" },
   { code: "releve_heures", label: "Relevé d'heures signé" },
   { code: "autre", label: "Autre document" },
