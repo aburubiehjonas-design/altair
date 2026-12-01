@@ -62,12 +62,14 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
+const FIRST_OF_MONTH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).endsWith("-01");
 const owner = await loginAs("demo.direction@altair.local");
 await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
   await owner.page.waitForURL(BASE + "/");
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
   const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
-  assert.match(v, /€/);
+  // La démo s'arrête la veille : le 1er du mois (heure de Paris), le mois en cours n'a encore aucune vente.
+  assert.match(v, FIRST_OF_MONTH ? /Donnée manquante/ : /€/);
   // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
@@ -171,7 +173,7 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await owner.page.goto(BASE + "/finance/budget");
   const vs = owner.page.locator("[data-budget-vs-actual]");
   await vs.getByText(/Budget et réalisé/).waitFor();
-  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), FIRST_OF_MONTH ? /^—$/ : /% de l'objectif/);
   await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
   await owner.page.getByRole("button", { name: "Afficher" }).click();
   const month = new Date().toISOString().slice(0, 7);
@@ -1179,7 +1181,9 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.goto(BASE + "/pointeuse/codes");
   await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
   // Préparation de la paie du mois et export pour le cabinet.
-  await p.goto(BASE + `/pointeuse/paie?m=${new Date().toISOString().slice(0, 7)}`);
+  // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
+  const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);
+  await p.goto(BASE + `/pointeuse/paie?m=${monday.toISOString().slice(0, 7)}`);
   await p.locator("[data-payroll]").waitFor();
   const href = await p.locator("[data-payroll-export]").getAttribute("href");
   const csv = await p.request.get(BASE + href);
