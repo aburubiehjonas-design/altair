@@ -4,6 +4,7 @@ Ce fichier sert de **point de reprise** pour toute nouvelle conversation de dév
 
 - **Date de l'état des lieux** : 30/11/2026.
 - **Version en production** : **0.133.0** sur https://altair.klencio.fr (`origin/main`), déployée automatiquement par `.github/workflows/ci.yml`. L'inscription publique est ouverte depuis la v0.78 : la société d'origine du porteur s'appelle « TEST » et sert à l'administration du site (`/plateforme`).
+- **Livré en v0.155** : pièces de l'établissement dans Documents (31 lignes à valider, dépôt par glisser-déposer, échéance lue dans le PDF, justificatif de conformité automatique ; migration 0114, ADR-166).
 - **Livré en v0.150** : clôture de caisse par serveur et « Total clôture caisse » automatiques ; check-lists d'ouverture et de fermeture retirées (demande du porteur), modèles archivés.
 - **Livré en v0.149** : planning avec notes du jour, publication par équipe (salle ou cuisine séparément, e-mails à l'équipe concernée) et PDF de la version publiée archivé (migration 0109, ADR-160) ; échanges de shift retirés partout à la demande du porteur (ADR-161).
 - **Livré en v0.137** : DPAE en un clic : bouton « Déclarer la DPAE » sur le contrat initial, DPAE préparée sans ressaisie depuis la fiche, le contrat et les mentions employeur, rangée dans le dossier du salarié ; accusé de réception rangé automatiquement et DPAE enregistrée ; département de naissance et heure d'embauche ajoutés ; API DPAE de l'URSSAF préparée, aucun envoi (habilitation à demander, K-243).

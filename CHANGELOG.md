@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.156.0] — 01/12/2026 — Suppression de la dernière société et du dernier établissement
+### Modifié
+- **Administration** (demande du porteur, qui ne pouvait pas supprimer sa seule société et son seul établissement) : la dernière société d'une organisation, la société qui porte tous ses établissements et le dernier établissement peuvent être supprimés. La règle « jamais le dernier » (v0.122) devient un **avertissement** sur l'écran de confirmation (`data-deletion-last`) ; la confirmation forte (nom exact retapé, puis boîte de confirmation), la liste de ce qui sera effacé, l'effacement en une transaction et l'audit sont inchangés. Droits inchangés : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
+- **Compte sans établissement** : l'organisation, les comptes et les accès restent. `loadScope` conduit la direction (`structure.manage`) vers `/administration?vide=1` (bandeau « Votre compte n'a plus aucun établissement ») et les autres vers leur profil ; l'accueil garde son état vide « Créer une société et un établissement ».
+### Tests
+- Intégration `establishment-deletion` et `company-deletion` : le dernier établissement et la dernière société sont signalés (`isLast`) puis effacés avec toutes leurs données, l'organisation, les membres et l'organisation voisine restent, une nouvelle société peut être créée.
+
+
 ## [0.155.0] — 01/12/2026 — Documents : la liste des pièces est prête
 ### Ajouté
 - **Pièces de l'établissement** en tête de `/documents` : 31 lignes en 6 rubriques (société, licences, sécurité et contrôles, hygiène, personnel, caisse et impôts), reprises du cahier des charges et des rubriques de contrôle, **à valider par un professionnel** (ni officielles ni exhaustives, aucune déclarée obligatoire, aucune périodicité inventée). Barre « N / M pièces fournies », état par ligne (à fournir, fourni, échéance proche, échu, fichier manquant).

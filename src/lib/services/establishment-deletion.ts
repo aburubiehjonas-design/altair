@@ -1,7 +1,8 @@
 /**
  * Suppression définitive d'un établissement (Administration : propriétaire avec accès complet, ou super-administrateur de la plateforme dans son organisation ; voir structure-deletion-rights.ts).
  *
- * - Refusée s'il s'agit du dernier établissement de l'organisation.
+ * - Le dernier établissement de l'organisation peut être supprimé (v0.156, demande du porteur) : le compte reste, sans
+ *   établissement, et l'accueil propose d'en créer un. L'écran de confirmation le signale (isLast).
  * - Confirmation forte : le nom exact de l'établissement doit être retapé.
  * - Tout ce qui dépend de l'établissement est effacé dans UNE transaction. Les dépendances sont lues dans le catalogue
  *   PostgreSQL (clés étrangères) : une table ajoutée plus tard est donc prise en compte sans modifier ce fichier.
@@ -179,13 +180,10 @@ export async function previewEstablishmentDeletion(ctx: AccessContext, establish
 /** Efface l'établissement et tout ce qui en dépend, dans une seule transaction. */
 export async function deleteEstablishment(ctx: AccessContext, input: { establishmentId: string; confirmName: string }, dbx: DB = defaultDb) {
   return dbx.transaction(async (tx) => {
-    const { e, isLast } = await guard(ctx, input.establishmentId, tx);
-    if (isLast) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
+    const { e } = await guard(ctx, input.establishmentId, tx);
     if (input.confirmName.trim() !== e.name.trim()) throw new EstablishmentDeletionError(`Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`);
-    // Verrou : deux suppressions en même temps ne peuvent pas laisser l'organisation sans établissement.
+    // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
-    const [left] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
-    if ((left?.n ?? 0) <= 1) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
     const { counts, blockers } = await purgeScope(tx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);
     if (blockers.length) throw new EstablishmentDeletionError(`Suppression impossible : des données d'un autre établissement en dépendent (${blockers.join(", ")}). Rien n'a été effacé.`);
     const [still] = await tx.select({ id: schema.establishments.id }).from(schema.establishments)

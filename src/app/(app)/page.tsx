@@ -30,7 +30,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "self.view")) redirect("/moi");
   if (!hasPermission(s0.ctx, "dashboard.view") && hasPermission(s0.ctx, "haccp.view")) redirect("/haccp");
   const s = await requirePage("dashboard.view");
-  const scope = await loadScope(s.ctx, await searchParams);
+  const scope = await loadScope(s.ctx, await searchParams, { allowEmpty: true });
   const canFinance = hasPermission(s.ctx, "finance.view");
   const start = hasPermission(s.ctx, "structure.manage") ? await gettingStarted(s.ctx) : null;
   const startCard = start?.show ? <GettingStarted steps={start.steps} done={start.done} total={start.total} /> : null;
