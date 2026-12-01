@@ -161,10 +161,26 @@ export function reservationCancelledMail(o: { name: string; restaurant: string; 
   };
 }
 
+/** Liste d'attente (v0.162) : une place s'est libérée, le client est invité à rappeler ou répondre pour la confirmer. */
+export function waitlistOfferMail(o: { name: string; restaurant: string; day: string; time: string; covers: number; phone: string | null; sender: string }) {
+  return {
+    subject: `Une table s'est libérée : ${frDate(o.day)} à ${o.time.replace(":", " h ")}`,
+    text: `Bonjour ${o.name},\n\nVous étiez sur notre liste d'attente : une table pour ${o.covers} personne${o.covers > 1 ? "s" : ""} vient de se libérer au ${o.restaurant} le ${frDate(o.day)} à ${o.time.replace(":", " h ")}.\n\nPour la réserver, répondez à cet e-mail${o.phone ? ` ou appelez-nous au ${o.phone}` : ""} dès que possible : la place est proposée dans l'ordre de la liste d'attente.${sign(o.sender)}`,
+  };
+}
+
 export function quoteMail(o: { clientName: string; title: string; number: string; total: string; validUntil: string; organization: string; link: string; sender: string }) {
   return {
     subject: `Votre devis ${o.number} : ${o.title}`,
     text: `Bonjour ${o.clientName},\n\nMerci pour votre demande. Voici notre devis ${o.number} pour « ${o.title} », d'un montant de ${o.total} TTC, valable jusqu'au ${frDate(o.validUntil)}.\n\nConsultez-le, téléchargez-le en PDF et donnez votre accord en ligne avec ce lien :\n${o.link}\n\nNous restons à votre disposition pour l'ajuster.${sign(o.sender)}`,
+  };
+}
+
+/** Demande de prix à un fournisseur (v0.165) : lien personnel pour répondre en ligne, ligne par ligne. */
+export function priceRequestMail(o: { supplier: string; number: string; lines: number; replyBy: string; neededBy: string | null; organization: string; link: string; note: string | null; sender: string }) {
+  return {
+    subject: `Demande de prix ${o.number} : ${o.organization}`,
+    text: `Bonjour ${o.supplier},\n\nNous préparons une commande de ${o.lines} produit${o.lines > 1 ? "s" : ""}${o.neededBy ? ` pour une livraison le ${frDate(o.neededBy)}` : ""}. Pourriez-vous nous indiquer vos meilleurs prix HT avant le ${frDate(o.replyBy)} ?${o.note ? `\n\n${o.note}` : ""}\n\nLa liste et le formulaire de réponse (deux minutes, sans compte à créer) :\n${o.link}\n\nMerci d'avance.${sign(o.sender)}`,
   };
 }
 

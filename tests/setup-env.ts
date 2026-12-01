@@ -12,6 +12,7 @@ process.env.ALTAIR_AI_TRANSPORT = "mock";
 process.env.ALTAIR_OCR_TRANSPORT = "mock";
 // Aucune requête vers Meta (Instagram, Facebook) pendant les tests.
 process.env.ALTAIR_META_TRANSPORT = "mock";
+process.env.ALTAIR_GMAIL_TRANSPORT = "mock";
 process.env.ALTAIR_BOOKING_PARTNERS_TRANSPORT = "mock";
 // Aucune notification push réelle pendant les tests.
 process.env.ALTAIR_PUSH_TRANSPORT = "log";

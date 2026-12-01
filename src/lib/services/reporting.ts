@@ -14,6 +14,8 @@ import { requireEstablishment } from "./scope";
 import { getValuationMethod } from "./valuation";
 import { transferValuesByCategoryUnchecked } from "./stock-transfer-moves";
 import { payrollCostInputs } from "./payroll-cost";
+import { estimateFees, type FeeRule, type RealCharge } from "@/lib/finance/fee-estimates";
+import { feeRulesUnchecked } from "./fee-rules";
 
 async function purchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
@@ -101,7 +103,7 @@ export async function loadOperatingInputs(ctx: AccessContext, establishmentIds: 
   // Le coût des marchandises filtre lui-même les dates qui le concernent.
   const dedupWin = dedupPurchaseWindow(expenses, period);
   const fetch: Period = { from: dedupWin.from < wide.from ? dedupWin.from : wide.from, to: dedupWin.to > wide.to ? dedupWin.to : wide.to };
-  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane] = await Promise.all([
+  const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules] = await Promise.all([
     getOrganization(ctx, dbx),
     listSalesTotals(ctx, establishmentIds, period, dbx),
     purchaseLines(ctx, establishmentIds, fetch, dbx),
@@ -111,8 +113,9 @@ export async function loadOperatingInputs(ctx: AccessContext, establishmentIds: 
     lastSalesImport(ctx, establishmentIds, dbx),
     payrollCostInputs(ctx, establishmentIds, period, dbx),
     pennylaneChargeInputs(ctx, establishmentIds, fetch, dbx),
+    feeRulesUnchecked(ctx, establishmentIds, dbx),
   ]);
-  return { isDemo: org?.isDemo ?? false, inventories, expenses, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane };
+  return { isDemo: org?.isDemo ?? false, inventories, expenses, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules: feeRules as FeeRule[] };
 }
 
 /** Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements. */
@@ -148,10 +151,20 @@ export function operatingResultFromInputs(inp: OperatingInputs, period: Period, 
     payrollCharges: expenses.filter(isPayrollCharge), withDetail, confidential: false, employeeNames: withDetail ? pi.employeeNames : undefined, isDemo: inp.isDemo,
   });
   const sales = inp.sales.filter((s) => ests.has(s.establishmentId));
+  // Commissions des plateformes et redevances (FIN-FEES-001) : estimées sur les ventes, sauf les jours couverts par une
+  // charge réelle du même poste (charge saisie, Pennylane, ou facture d'achat : son mois entier).
+  const monthOf = (d: string) => ({ periodStart: `${d.slice(0, 7)}-01`, periodEnd: addDays(`${addDays(`${d.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1) });
+  const real: RealCharge[] = [
+    ...dedup.kept.map((e) => ({ establishmentId: e.establishmentId, category: e.category, periodStart: e.periodStart, periodEnd: e.periodEnd })),
+    ...purchases.map((p) => ({ establishmentId: p.establishmentId, category: p.category, ...monthOf(p.date) })),
+  ];
+  const fees = estimateFees({ rules: (inp.feeRules ?? []).filter((r) => ests.has(r.establishmentId)), sales, real, period });
+  const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
+  if (feeReplaced) extraWarnings.push(`${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`);
   return computeOperatingResult({
     period,
     sales: sales.map((s) => ({ id: s.id, businessDate: s.businessDate, amountHt: s.amountHt, amountTtc: s.amountTtc, covers: s.covers, status: s.dataStatus as DataStatus, batchId: s.batchId })),
-    expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses),
+    expenses: dedup.kept.concat(cogs.expenses, payroll.charges, payroll.expenses, fees.expenses),
     lastSyncAt: inp.lastSyncAt,
     isDemo: inp.isDemo,
     cogs: cogs.detail,

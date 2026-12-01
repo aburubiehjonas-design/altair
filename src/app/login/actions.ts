@@ -4,7 +4,9 @@ import { z } from "zod";
 import { login, logout } from "@/lib/services/auth";
 import { completeMfaLogin } from "@/lib/services/account";
 import { SUSPENDED_MESSAGE } from "@/lib/services/platform";
-import { clearMfaCookie, clearSessionCookie, readMfaToken, readSessionToken, requestMeta, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
+import { clearMfaCookie, clearSessionCookie, currentTablet, readMfaToken, readSessionToken, requestMeta, setMfaCookie, setSessionCookie } from "@/lib/auth/session";
+
+const TABLET_LOCKED = "Cette tablette est verrouillée sur le pointage ou l'HACCP. Pour l'utiliser autrement, retirez-la depuis le menu Tablettes de votre compte, sur un autre appareil.";
 
 export type LoginState = { error: string | null; email: string; unverified?: boolean };
 
@@ -14,6 +16,8 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   const parsed = schema.safeParse({ email: form.get("email"), password: form.get("password") });
   const email = String(form.get("email") ?? "");
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Saisie invalide", email };
+  // Tablette appairée (borne ou HACCP) : verrouillée sur son usage, aucun compte ne s'y ouvre (v0.160).
+  if (await currentTablet()) return { error: TABLET_LOCKED, email };
   let result;
   try {
     result = await login(parsed.data.email, parsed.data.password, await requestMeta());

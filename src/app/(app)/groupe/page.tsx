@@ -10,6 +10,10 @@ import { cn } from "@/components/ui/cn";
 import { listEstablishments } from "@/lib/services/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { periodLabel } from "@/lib/reports/period";
+import { GroupNav } from "@/components/shell/group-nav";
+import { hasPermission } from "@/lib/auth/permissions";
+import { intercompanyOverview } from "@/lib/services/intercompany";
+import { Money, formatEUR } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Tableau de bord groupe" };
 
@@ -91,6 +95,8 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
     );
   };
 
+  // Opérations internes au groupe sur la période (v0.161) : seulement pour qui voit tout le groupe et les chiffres.
+  const internal = hasPermission(s.ctx, "finance.view") && s.ctx.establishmentIds === null ? await intercompanyOverview(s.ctx, g.period).catch(() => null) : null;
   const withAlerts = g.companies.flatMap((c) => c.establishments).filter((e) => e.alerts && e.alerts.top.length);
 
   return (
@@ -109,6 +115,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
           </form>
         }
       />
+      <GroupNav />
       {parsed.error && <div className="mb-4"><Alert tone="warning" title={parsed.error} /></div>}
       {g.isDemo && <div className="mb-4"><Alert tone="demo" title="Données de démonstration fictives." /></div>}
       <div className="mb-4">
@@ -166,6 +173,13 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
           <p className="mt-2 text-sm text-muted">Choisissez la fréquence, le jour, l&apos;heure et les destinataires : ALTAIR l&apos;envoie tout seul.</p>
           <Link href="/groupe/resume" className={buttonClass("secondary", "sm") + " mt-3"}>Programmer et voir le résumé</Link>
         </Card>
+        {internal && internal.companies.length > 1 && (
+          <Card data-internal-flows>
+            <CardTitle hint="À valider par l'expert-comptable">Opérations internes au groupe</CardTitle>
+            <p className="text-sm">{internal.eliminations.count ? <>Sur la période : <span className="num">{formatEUR(Money.of(internal.eliminations.internalRevenueAndCharges))}</span> de refacturations, loyers et prestations entre vos sociétés (ils s&apos;annulent dans le résultat d&apos;ensemble){internal.eliminations.internalDividends !== "0.00" ? <> et <span className="num">{formatEUR(Money.of(internal.eliminations.internalDividends))}</span> de dividendes internes</> : null}.</> : "Aucun flux entre sociétés enregistré sur la période."}</p>
+            <Link href={`/groupe/flux?from=${g.period.from}&to=${g.period.to}`} className={buttonClass("secondary", "sm") + " mt-3"}>Voir les flux entre sociétés</Link>
+          </Card>
+        )}
       </div>
     </>
   );

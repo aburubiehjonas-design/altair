@@ -17,6 +17,70 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.164.0",
+    date: "2026-12-01",
+    title: "Rentabilité et marketing : achats malins, commissions, photos et idées de posts",
+    highlights: [
+      { text: "Demandes de prix : ALTAIR coche les produits à commander et les fournisseurs qui les vendent ; chacun répond en ligne avec son lien, le comparatif (livraison comprise) désigne le moins cher et crée les bons de commande en un clic.", href: "/achats/demandes-de-prix" },
+      { text: "Commandes groupées : une seule commande chez un fournisseur pour plusieurs établissements, un bon prérempli par établissement, frais de livraison répartis au prorata, un seul e-mail au fournisseur.", href: "/achats/commandes-groupees" },
+      { text: "Note de chaque fournisseur sur 5, calculée seule : ponctualité, livraisons complètes, stabilité des prix, demandes d'avoir.", href: "/fournisseurs" },
+      { text: "Commissions Uber Eats, Deliveroo… et redevances de franchise ajoutées seules aux charges à partir de vos ventes ; la facture réelle remplace l'estimation.", href: "/finance/commissions" },
+      { text: "Fiches techniques : perte de préparation par ligne (épluchage, parage) et photo du plat, réutilisée par le Studio. Nouvelle médiathèque.", href: "/studio/mediatheque" },
+      { text: "Réseaux sociaux : meilleur horaire de publication par jour, idées de posts tirées de vos ventes, avis et photos, alerte quand un même plat revient trop vite.", href: "/reseaux-sociaux/idees" },
+      { text: "Accueil : nouvelle tuile Activité (présents, livraisons attendues, tâches du jour).", href: "/" },
+    ],
+  },
+  {
+    version: "0.163.0",
+    date: "2026-12-01",
+    title: "Tablettes verrouillées, accueil HACCP en tuiles, accès multiples",
+    highlights: [
+      { text: "Une tablette appairée reste verrouillée sur son usage : la borne ne fait que le pointage, la tablette HACCP que l'HACCP. Aucun compte ne peut plus s'y ouvrir ; pour la libérer, retirez-la depuis le menu Tablettes.", href: "/tablettes" },
+      { text: "Tablette HACCP : nouvel accueil en grandes tuiles (Traçabilité, Températures, Plan de nettoyage, Checklist, Huiles), compteurs de tâches Aujourd'hui / Semaine / Mois et onglets en bas : Accueil, Historique, Tâches, Paramètres." },
+      { text: "Code à 4 chiffres : vous le fixez vous-même, ou vous laissez chaque salarié le choisir depuis son profil. Le même code sert à pointer et à ouvrir la tablette HACCP.", href: "/pointeuse/codes" },
+      { text: "Accès salarié : cochez un, deux ou les trois accès à la fois (Espace salarié, HACCP, RH et planning), sur la fiche du salarié.", href: "/equipe" },
+      { text: "Équipe : ouvrez l'accès de plusieurs salariés d'un coup en les cochant dans la liste.", href: "/equipe" },
+    ],
+  },
+  {
+    version: "0.162.0",
+    date: "2026-12-01",
+    title: "Registres sans papier, calendrier fiscal, qualité des plats, liste d'attente",
+    highlights: [
+      { text: "Registres : EPI remis à chaque salarié, exercices incendie, contrôles réglementaires, attestations de vigilance. Les contrôles se remplissent tout seuls avec les rapports rangés dans Documents, et ALTAIR repère dans vos achats les fournisseurs qui dépassent 5 000 € HT sur 12 mois. Prochaine échéance proposée, alerte quand c'est échu.", href: "/conformite/registres" },
+      { text: "Immobilisations et crédit-bail : les factures d'équipement de 500 € HT et plus (Achats ou Pennylane) vous sont proposées, un clic suffit pour les inscrire. Valeur nette et amortissement estimés, loyers restants des contrats ; le tableau officiel reste celui de votre expert-comptable.", href: "/conformite/registres?r=immobilisations" },
+      { text: "Calendrier fiscal et social : TVA, DSN et URSSAF, impôt sur les sociétés, CFE et comptes annuels pour 12 mois, calculés depuis vos réglages et l'effectif de l'équipe ; à ajouter à votre agenda en un clic. Obligations selon l'effectif (CSE, règlement intérieur…) et durées de conservation des documents. Règles à faire valider par l'expert-comptable.", href: "/conformite/calendrier" },
+      { text: "Qualité des plats : au passe, pesez l'assiette et jugez le dressage avec une photo ; ALTAIR compare au poids de la fiche technique et suit la régularité de chaque plat.", href: "/haccp/qualite" },
+      { text: "Liste d'attente des réservations : dès qu'une réservation est annulée, la place est proposée par e-mail à la première personne qui convient ; un clic transforme l'inscription en réservation.", href: "/reservations/attente" },
+    ],
+  },
+  {
+    version: "0.161.0",
+    date: "2026-12-01",
+    title: "Recrutement, intégration, formations, entretiens, compétences ; flux entre sociétés ; accueil par fonction",
+    highlights: [
+      { text: "Recrutement : ouvrez un poste, ajoutez chaque CV reçu et suivez-le par étape (présélection, entretien, essai, proposition). « Embaucher » crée la fiche salarié et démarre son intégration en un clic. Les candidatures non retenues de plus de 2 ans sont signalées pour être effacées (règle CNIL).", href: "/equipe/recrutement" },
+      { text: "Intégration des nouveaux : un parcours daté pour chaque arrivée (DPAE, contrat, tenue, consignes, visite médicale…). Les étapes se cochent toutes seules dès que la donnée existe dans ALTAIR : DPAE enregistrée, contrat signé, code de pointage, espace salarié, formation hygiène.", href: "/equipe/integration" },
+      { text: "Formations : qui a suivi quoi, avec l'attestation rangée dans le dossier du salarié, et la date de renouvellement proposée (SST tous les 2 ans, permis d'exploitation tous les 10 ans). Les formations expirées ou à renouveler sont signalées.", href: "/equipe/formations" },
+      { text: "Entretiens : la date de l'entretien de parcours professionnel est calculée pour chaque salarié (le premier dans l'année de l'embauche, puis tous les 4 ans, selon la loi du 24 octobre 2025). Planifiez, écrivez le compte rendu, remettez-le au salarié en PDF dans son espace.", href: "/equipe/entretiens" },
+      { text: "Compétences : une grille salariés × postes (accueil, service, bar, chaud, pâtisserie…). Un poste tenu par moins de deux personnes autonomes est signalé.", href: "/equipe/competences" },
+      { text: "Groupe : les flux entre vos sociétés (loyers, prestations de la holding, comptes courants, prêts, dividendes) sont repérés tout seuls dans les factures et les relevés bancaires ; vous les acceptez d'un clic. ALTAIR montre ce qui s'annule entre sociétés et les encours, à valider par l'expert-comptable.", href: "/groupe/flux" },
+      { text: "Centre de commande par fonction : Direction, Finance, Exploitation, Cuisine, RH ou Marketing, puis affichez, masquez et ordonnez les blocs comme vous voulez. Nouvelle tuile Équipe.", href: "/tableau-de-bord" },
+    ],
+  },
+  {
+    version: "0.160.0",
+    date: "2026-12-01",
+    title: "Boîte mail : vos e-mails et factures reçues dans ALTAIR",
+    highlights: [
+      { text: "Reliez une ou plusieurs boîtes Gmail en un clic (« Se connecter avec Google ») : ALTAIR lit les e-mails reçus toutes les 30 minutes, sans jamais rien modifier, supprimer ni envoyer dans Gmail.", href: "/boite-mail/boites" },
+      { text: "Boîte de réception commune à toutes vos boîtes, triée toute seule : factures, devis, attestations, réservations et groupes, commandes.", href: "/boite-mail" },
+      { text: "Factures, devis et attestations reçus en PDF : montants, numéro et date lus automatiquement (sans IA), facture retrouvée dans Pennylane, chez vos fournisseurs et dans les pannes qui attendent leur facture. Vous vérifiez, puis vous classez dans Documents ou rattachez à la panne en un clic.", href: "/boite-mail/factures" },
+      { text: "La direction est prévenue de chaque facture ou attestation reçue (cloche, e-mail, téléphone) : nouveau sujet « Boîte mail » dans vos préférences de notification.", href: "/notifications/preferences" },
+      { text: "En attendant la validation de Google, la lecture Gmail ne marche que pour les adresses ajoutées comme testeurs, et la boîte est à relier à nouveau tous les 7 jours." },
+    ],
+  },
+  {
     version: "0.159.0",
     date: "2026-12-01",
     title: "HACCP : suivi par jour, étiquettes en rafale, historique",

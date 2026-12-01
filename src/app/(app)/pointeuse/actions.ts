@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, kioskRoster, punch, punchOffline, punchQr, removePin, setPhoneSettings, setPin, setQrEnabled } from "@/lib/services/clock";
+import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, kioskRoster, punch, punchOffline, punchQr, removePin, setOwnPin, setPhoneSettings, setPin, setPinPolicy, setQrEnabled } from "@/lib/services/clock";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
@@ -32,6 +32,17 @@ async function run(perm: Perm, tag: string, fn: (ctx: Awaited<ReturnType<typeof 
 
 export async function setPinAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("clock.manage", "pin", async (ctx) => { await setPin(ctx, str(f, "employeeId"), str(f, "pin")); return "Code enregistré. Communiquez-le au salarié de vive voix : il n'est plus visible."; });
+}
+export async function pinPolicyAction(_p: FormState, f: FormData): Promise<FormState> {
+  const byEmployee = str(f, "byEmployee") === "1";
+  return run("clock.manage", "pin", async (ctx) => { await setPinPolicy(ctx, str(f, "establishmentId"), byEmployee); return byEmployee ? "Les salariés peuvent choisir leur code depuis leur profil. Vous pouvez toujours le fixer ou le remplacer ici." : "Seul le responsable fixe les codes."; });
+}
+/** Le salarié choisit son propre code (profil), si le responsable l'a permis. */
+export async function ownPinAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  try { await setOwnPin(s.ctx, str(f, "employeeId"), str(f, "pin")); } catch (e) { return { status: "error", message: errorMessage(e, "own-pin") }; }
+  revalidatePath("/profil");
+  return { status: "success", message: "Votre code est enregistré. Gardez-le pour vous : il sert à pointer et à ouvrir la tablette HACCP." };
 }
 export async function removePinAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("clock.manage", "pin", async (ctx) => { await removePin(ctx, str(f, "employeeId")); return "Code supprimé : ce salarié ne peut plus pointer."; });

@@ -10,6 +10,9 @@ import { listOffers } from "@/lib/services/supplier-offers";
 import { Money, comparisonBase, formatEUR, formatQuantity, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { SupplierForm } from "../supplier-form";
+import { supplierRatings } from "@/lib/services/supplier-rating";
+import { SupplierScoreDetail } from "@/components/purchases/supplier-score";
+import { todayParis } from "@/lib/web/scope";
 import { archiveSupplierAction } from "../../achats/actions";
 
 export const metadata: Metadata = { title: "Fournisseur" };
@@ -26,6 +29,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const canPrices = hasPermission(s.ctx, "stock.manage");
   const offers = await listOffers(s.ctx, { supplierId: id });
+  const rating = (await supplierRatings(s.ctx, ests, todayParis(), { supplierIds: [id] })).get(id);
   const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
   return (
     <>
@@ -58,6 +62,10 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               </table>
             </div>
           )}
+        </Card>
+        <Card className="xl:col-span-2" data-supplier-rating>
+          <CardTitle hint="Commandes, réceptions, factures et avoirs des 6 derniers mois">Note du fournisseur</CardTitle>
+          <SupplierScoreDetail rating={rating} />
         </Card>
         <Card>
           <CardTitle>Fiche</CardTitle>

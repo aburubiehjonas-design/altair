@@ -1,0 +1,78 @@
+/**
+ * Calendrier fiscal et social (v0.162) : échéances TVA, DSN et URSSAF, impôt sur les sociétés, CFE et comptes annuels,
+ * seuils d'effectif (CSE, règlement intérieur…) et durées de conservation.
+ * - Effectif calculé tout seul depuis Équipe (salariés sous contrat aujourd'hui, hors dirigeants et stagiaires).
+ * - TVA : régime et jour saisis une fois dans Banque › Trésorerie ; exercice et impôt sur les sociétés : réglage par société.
+ * - Règles à faire valider (src/lib/admin/calendar.ts) : une donnée absente est signalée, jamais inventée.
+ */
+import { and, eq, gte, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { buildDeadlines, thresholdStatus, type CalendarCompany } from "@/lib/admin/calendar";
+import type { VatRegime } from "@/lib/bank/cash-rules";
+import { listEstablishments } from "./structure";
+import { writeAudit } from "./audit";
+
+export class CalendarError extends Error {}
+
+/** Contrats qui ne comptent pas dans l'effectif salarié (simplification à valider : l'effectif légal est une moyenne). */
+const NOT_COUNTED = ["dirigeant", "stage"];
+
+/** Salariés sous contrat à la date, par société. */
+export async function headcountByCompany(ctx: AccessContext, today: string, dbx: DB = defaultDb): Promise<Map<string, number>> {
+  const e = schema.employees, c = schema.employeeContracts, est = schema.establishments;
+  const rows = await dbx.select({ companyId: est.companyId, n: sql<number>`count(DISTINCT ${e.id})::int` })
+    .from(e).innerJoin(est, eq(est.id, e.establishmentId)).innerJoin(c, eq(c.employeeId, e.id))
+    .where(and(eq(e.organizationId, ctx.organizationId), isNull(e.archivedAt), lte(c.startDate, today), or(isNull(c.endDate), gte(c.endDate, today)),
+      notInArray(c.kind, NOT_COUNTED),
+      ctx.establishmentIds ? inArray(e.establishmentId, ctx.establishmentIds.length ? [...ctx.establishmentIds] : ["00000000-0000-0000-0000-000000000000"]) : undefined))
+    .groupBy(est.companyId);
+  return new Map(rows.map((r) => [r.companyId, r.n]));
+}
+
+/** Sociétés visibles avec leurs établissements, leurs réglages de TVA et leur effectif. */
+export async function calendarCompanies(ctx: AccessContext, today: string, dbx: DB = defaultDb): Promise<CalendarCompany[]> {
+  assertPermission(ctx, "compliance.view");
+  const ests = await listEstablishments(ctx, dbx);
+  if (!ests.length) return [];
+  const ts = schema.treasurySettings;
+  const vat = new Map((await dbx.select({ id: ts.establishmentId, regime: ts.vatRegime, day: ts.vatDueDay }).from(ts).where(eq(ts.organizationId, ctx.organizationId))).map((r) => [r.id, r]));
+  const companyIds = [...new Set(ests.map((r) => r.e.companyId))];
+  const comps = await dbx.select({ id: schema.companies.id, name: schema.companies.legalName, settings: schema.companies.calendarSettings }).from(schema.companies)
+    .where(and(eq(schema.companies.organizationId, ctx.organizationId), inArray(schema.companies.id, companyIds)));
+  const heads = await headcountByCompany(ctx, today, dbx);
+  return comps.sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({
+    id: c.id, name: c.name, settings: c.settings ?? null, headcount: heads.get(c.id) ?? 0,
+    establishments: ests.filter((r) => r.e.companyId === c.id).map((r) => ({ id: r.e.id, name: r.e.name, vatRegime: (vat.get(r.e.id)?.regime ?? null) as VatRegime | null, vatDueDay: vat.get(r.e.id)?.day ?? null })),
+  }));
+}
+
+/** Échéances des `months` prochains mois à partir d'aujourd'hui, seuils d'effectif par société. */
+export async function adminCalendar(ctx: AccessContext, today: string, months = 12, dbx: DB = defaultDb) {
+  const companies = await calendarCompanies(ctx, today, dbx);
+  const { deadlines, missing } = buildDeadlines(companies, today, addMonthsClamped(today, months));
+  return { companies: companies.map((c) => ({ ...c, thresholds: thresholdStatus(c.headcount) })), deadlines, missing };
+}
+
+export const calendarSettingsSchema = z.object({
+  companyId: z.string().uuid("Société invalide"),
+  fiscalYearEndMonth: z.union([z.literal(""), z.coerce.number().int().min(1, "Mois de clôture entre 1 et 12").max(12, "Mois de clôture entre 1 et 12")]).transform((v) => (v === "" ? null : v)),
+  corporateTax: z.enum(["oui", "non", ""]).transform((v) => (v === "" ? null : v === "oui")),
+  dsnDay: z.enum(["5", "15", ""]).transform((v) => (v === "" ? null : (Number(v) as 5 | 15))),
+});
+
+/** Réglages du calendrier d'une société (direction ou responsable conformité). */
+export async function saveCalendarSettings(ctx: AccessContext, input: z.input<typeof calendarSettingsSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const d = calendarSettingsSchema.parse(input);
+  const visible = new Set((await listEstablishments(ctx, dbx)).map((r) => r.e.companyId));
+  if (!visible.has(d.companyId)) throw new CalendarError("Société introuvable.");
+  const [before] = await dbx.select({ s: schema.companies.calendarSettings }).from(schema.companies).where(and(eq(schema.companies.id, d.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
+  const settings = { fiscalYearEndMonth: d.fiscalYearEndMonth, corporateTax: d.corporateTax, dsnDay: d.dsnDay };
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.companies).set({ calendarSettings: settings }).where(and(eq(schema.companies.id, d.companyId), eq(schema.companies.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "calendar.settings", entityType: "company", entityId: d.companyId, before: before?.s ?? null, after: settings });
+  });
+}

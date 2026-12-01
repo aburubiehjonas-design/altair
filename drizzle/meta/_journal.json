@@ -813,6 +813,41 @@
       "when": 1796121903134,
       "tag": "0115_maintenance_devis_factures",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796127800457,
+      "tag": "0116_courrier_gmail",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796129862162,
+      "tag": "0117_developpement_equipe_flux_groupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796129976048,
+      "tag": "0118_registres_administration",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796130804294,
+      "tag": "0119_pin_by_employee",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796132256678,
+      "tag": "0120_rentabilite_marketing",
+      "breakpoints": true
     }
   ]
 }

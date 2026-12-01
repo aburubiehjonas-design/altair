@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessKind, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, grantEmployeeAccessBulk, revokeEmployeeAccess, setEmployeeAccessParts, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
 
 function fail(e: unknown): FormState {
@@ -15,6 +16,8 @@ function fail(e: unknown): FormState {
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const accessKind = (v: string): EmployeeAccessKind => (EMPLOYEE_ACCESS_KINDS as readonly string[]).includes(v) ? v as EmployeeAccessKind : "staff";
+/** Cases cochées (« parts ») ; ancien champ unique « kind » accepté. */
+const accessInput = (f: FormData): EmployeeAccessKind | string[] => f.has("kind") && !f.has("parts") ? accessKind(str(f, "kind")) : f.getAll("parts").map(String);
 
 /** Adresse publique du site pour le lien d'invitation (variable d'environnement, sinon l'hôte de la requête). */
 async function origin() {
@@ -27,7 +30,7 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
-    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessKind(str(f, "kind")));
+    const r = await grantEmployeeAccess(s.ctx, id, undefined, accessInput(f));
     revalidatePath(`/equipe/${id}`);
     if (!r.token) return { status: "success", message: r.reason === "shared_pending"
       ? "Accès ouvert. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
@@ -40,10 +43,36 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
 export async function accessKindAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
-  const kind = accessKind(str(f, "kind"));
-  try { await setEmployeeAccessKind(s.ctx, id, kind); } catch (e) { return fail(e); }
+  let parts;
+  try { parts = await setEmployeeAccessParts(s.ctx, id, accessInput(f)); } catch (e) { return fail(e); }
   revalidatePath(`/equipe/${id}`);
-  return { status: "success", message: kind === "cuisine" ? "Accès limité à l'HACCP (relevés, tâches, pannes)." : kind === "rh" ? "Accès RH et planning : fiches salariés, planning, pointeuse et documents RH." : "Accès à l'espace salarié complet." };
+  return { status: "success", message: `Accès enregistrés : ${describeParts(parts)}.` };
+}
+
+export type BulkAccessState = { status: "idle" | "success" | "error"; message: string | null; rows: { name: string; ok: boolean; link: string | null; note: string }[] };
+
+/** Plusieurs salariés cochés dans la liste de l'équipe : mêmes accès pour tous. */
+export async function bulkGrantAccessAction(_p: BulkAccessState, f: FormData): Promise<BulkAccessState> {
+  const s = await requirePage("team.manage");
+  try {
+    const r = await grantEmployeeAccessBulk(s.ctx, f.getAll("employeeIds").map(String), f.getAll("parts").map(String));
+    revalidatePath("/equipe");
+    const ok = r.results.filter((x) => x.ok);
+    if (ok.some((x) => x.emailed)) deliverAfterResponse(s.ctx.organizationId);
+    const base = await origin();
+    return {
+      status: ok.length ? "success" : "error",
+      message: ok.length ? `${ok.length} accès ouvert${ok.length > 1 ? "s" : ""} : ${r.label}.` : "Aucun accès ouvert.",
+      rows: r.results.map((x) => ({
+        name: x.name, ok: x.ok,
+        link: x.ok && x.token ? `${base}/bienvenue#jeton=${x.token}` : null,
+        note: !x.ok ? x.error ?? "Refusé." : x.token ? (x.emailed ? "Invitation envoyée par e-mail (lien aussi ci-contre)." : "Lien à transmettre (SMS, messagerie), valable 7 jours.") : "Compte existant : il se connecte avec son mot de passe habituel.",
+      })),
+    };
+  } catch (e) {
+    const st = fail(e);
+    return { status: "error", message: st.message, rows: [] };
+  }
 }
 
 export async function revokeAccessAction(_p: FormState, f: FormData): Promise<FormState> {

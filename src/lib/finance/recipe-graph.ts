@@ -14,7 +14,20 @@ export const PORTION_UNIT = "portion";
 /** Profondeur maximale d'imbrication des sous-recettes. */
 export const MAX_RECIPE_DEPTH = 5;
 
-export interface GraphLine { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }
+/** `wastePct` : perte de préparation de la ligne (épluchage, parage, cuisson), en % de la quantité brute ; `quantity` est alors la quantité nette. */
+export interface GraphLine { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string | null }
+
+/**
+ * Quantité brute à acheter et à sortir du stock pour obtenir la quantité nette d'une ligne : nette ÷ (1 − perte %).
+ * Sans perte (ou perte nulle), la quantité saisie est déjà la quantité brute. Calcul exact (decimal.js), sans arrondi.
+ */
+export function grossQuantity(quantity: string, wastePct: string | null | undefined): string {
+  if (!wastePct) return quantity;
+  const w = toDecimal(wastePct, "perte");
+  if (w.isZero()) return quantity;
+  if (w.lt(0) || w.gte(100)) throw new Error("Perte de préparation hors de [0 ; 100[");
+  return toDecimal(quantity, "quantité").div(new D(1).minus(w.div(100))).toString();
+}
 export interface GraphRecipe { id: string; portions: string; yieldQuantity: string | null; yieldUnit: string | null; sellingPriceTtc: string | null; vatRate: string; lines: GraphLine[] }
 export interface GraphItem { unit: string; price: string | null }
 
@@ -54,15 +67,15 @@ export function costRecipeGraph(recipes: readonly GraphRecipe[], items: Readonly
     const lines: RecipeLineCost[] = r.lines.map((l) => {
       if (l.itemId) {
         const it = items.get(l.itemId);
-        return { quantity: l.quantity, unit: l.unit, itemUnit: it?.unit ?? l.unit, unitPriceHt: it?.price ?? null };
+        return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: it?.unit ?? l.unit, unitPriceHt: it?.price ?? null };
       }
       const sub = l.subRecipeId ? byId.get(l.subRecipeId) : undefined;
-      if (!sub || visiting.has(sub.id)) { cycle = cycle || !!sub; return { quantity: l.quantity, unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
+      if (!sub || visiting.has(sub.id)) { cycle = cycle || !!sub; return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
       const c = tooDeep ? null : visit(sub.id, depth + 1);
       if (c?.cycle) cycle = true;
       if (c?.tooDeep) tooDeep = true;
-      try { return { quantity: l.quantity, unit: l.unit, ...subUnitCost(sub, c?.totalCost ?? null, l.unit) }; }
-      catch { return { quantity: l.quantity, unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
+      try { return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, ...subUnitCost(sub, c?.totalCost ?? null, l.unit) }; }
+      catch { return { quantity: grossQuantity(l.quantity, l.wastePct), unit: l.unit, itemUnit: l.unit, unitPriceHt: null }; }
     });
     visiting.delete(id);
     const base = computeRecipeCost(lines, r.portions, r.sellingPriceTtc, r.vatRate);

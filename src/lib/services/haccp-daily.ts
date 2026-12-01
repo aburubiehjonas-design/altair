@@ -26,6 +26,33 @@ export function dailyStatus(c: DailyCell, open: boolean): "complet" | "partiel" 
   return c.done > 0 ? "partiel" : "rien";
 }
 
+export type TaskCounter = { done: number; expected: number };
+
+/**
+ * Compteurs « Aujourd'hui / Semaine / Mois » de l'accueil de la tablette HACCP (v0.160) : somme du fait sur l'attendu,
+ * jours ouverts seulement, modules avec un objectif paramétré (la traçabilité, sans objectif, n'y entre pas).
+ * La semaine commence le lundi ; la grille doit couvrir le mois en cours (31 jours jusqu'à aujourd'hui).
+ */
+export function taskCounters(grid: DailyGrid, today: string): { today: TaskCounter; week: TaskCounter; month: TaskCounter } {
+  const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const monday = addDays(today, -dow), month = today.slice(0, 8);
+  const z = () => ({ done: 0, expected: 0 });
+  const out = { today: z(), week: z(), month: z() };
+  grid.days.forEach((d, i) => {
+    if (!d.open || d.day > today) return;
+    for (const r of grid.rows) {
+      const c = r.cells[i];
+      if (!c || c.expected === null || c.expected === 0) continue;
+      const done = Math.min(c.done, c.expected);
+      const add = (t: TaskCounter) => { t.done += done; t.expected += c.expected!; };
+      if (d.day === today) add(out.today);
+      if (d.day >= monday) add(out.week);
+      if (d.day.startsWith(month)) add(out.month);
+    }
+  });
+  return out;
+}
+
 export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string, opts: { days?: number; endDay?: string; now?: Date } = {}, dbx: DB = defaultDb): Promise<DailyGrid> {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);

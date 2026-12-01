@@ -1,0 +1,141 @@
+/**
+ * Réseaux sociaux (v0.164) : meilleurs horaires, idées de contenu et anti-répétition, calculés seuls à partir des
+ * données d'ALTAIR (statistiques Meta des publications, ventes horodatées, fiches techniques et leurs photos, avis,
+ * médiathèque, moments de l'année). Aucune clé d'IA, aucune saisie.
+ * Droits : marketing.view ; filtrage organization_id ; établissement vérifié.
+ */
+import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { seasonalMoments } from "@/lib/google-posts/rules";
+import { addDaysIso, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
+import { bestPostingTimes, repeatKey, repetitionWarnings, type BestTime, type PlannedPost } from "@/lib/social/insights";
+import { recipePhotos } from "./media";
+import { requireEstablishment } from "./scope";
+
+const P = schema.socialPosts, V = schema.studioVisuals, S = schema.socialSettings;
+const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** Horaires conseillés d'un établissement. Ne vérifie aucun droit : appelé par le planificateur ou après vérification. */
+export async function bestTimesUnchecked(organizationId: string, establishmentId: string, now: Date, dbx: DB = defaultDb): Promise<BestTime[]> {
+  const today = parisDay(now);
+  const posts = await dbx.select({ publishedAt: P.publishedAt, stats: P.stats }).from(P)
+    .where(and(eq(P.organizationId, organizationId), eq(P.establishmentId, establishmentId), inArray(P.status, ["publie", "partiel"]), gte(P.publishedAt, new Date(now.getTime() - 180 * 86_400_000))));
+  const postStats = posts.filter((p) => p.publishedAt).map((p) => {
+    let reach: number | null = null, interactions: number | null = null;
+    for (const net of Object.values(p.stats ?? {})) {
+      if (net.reach) reach = (reach ?? 0) + Number.parseInt(net.reach, 10);
+      for (const k of ["likes", "comments", "shares", "saved"]) if (net[k]) interactions = (interactions ?? 0) + Number.parseInt(net[k]!, 10);
+    }
+    const d = parisDay(p.publishedAt!);
+    return { weekday: weekdayOf(d), hour: Number(parisTime(p.publishedAt!).slice(0, 2)), reach, interactions };
+  });
+  const E = schema.salesEntries;
+  const rows = await dbx.select({
+    dow: sql<number>`extract(dow from ${E.businessDate})::int`, hour: sql<number>`extract(hour from ${E.soldTime})::int`,
+    tickets: sql<number>`count(distinct (${E.businessDate}::text || coalesce(${E.ticketRef}, ${E.id}::text)))::int`,
+  }).from(E).where(and(eq(E.organizationId, organizationId), eq(E.establishmentId, establishmentId), sql`${E.soldTime} IS NOT NULL`,
+    gte(E.businessDate, addDaysIso(today, -90)), lte(E.businessDate, today)))
+    .groupBy(sql`1`, sql`2`);
+  return bestPostingTimes({ posts: postStats, tickets: rows.map((r) => ({ weekday: r.dow, hour: r.hour, tickets: r.tickets })) });
+}
+
+/** Heure de publication automatique d'un jour : meilleur horaire calculé (réglage « horaires automatiques ») ou heure fixe. */
+export function slotTime(best: readonly BestTime[] | null, day: string, fixed: string): string {
+  return best?.[weekdayOf(day)]?.time ?? fixed;
+}
+
+export interface ContentIdea { key: string; kind: "plat" | "nouveau" | "moment" | "avis" | "photos" | "rythme"; title: string; detail: string; href: string | null }
+
+/** Clé d'anti-répétition d'une publication : titre du visuel (le plat, l'événement) ou origine automatique. */
+const keyOf = (p: { visualTitle: string | null; source: string; sourceKey: string | null }) => (p.visualTitle ? repeatKey(p.visualTitle.replace(/\s*\(copie( \d+)?\)$/, "")) : p.sourceKey ? `${p.source}:${p.sourceKey}` : null);
+
+/** Publications d'une fenêtre, avec leur clé de répétition (pour les avertissements et les idées). Sans contrôle de droit. */
+async function plannedUnchecked(organizationId: string, establishmentIds: string[], from: string, to: string, dbx: DB) {
+  if (!establishmentIds.length) return [];
+  const rows = await dbx.select({ id: P.id, establishmentId: P.establishmentId, scheduledAt: P.scheduledAt, status: P.status, source: P.source, sourceKey: P.sourceKey, visualTitle: V.title }).from(P)
+    .leftJoin(V, eq(V.id, P.visualId))
+    .where(and(eq(P.organizationId, organizationId), inArray(P.establishmentId, establishmentIds), gte(P.scheduledAt, parisInstant(from, "00:00")), lte(P.scheduledAt, parisInstant(addDaysIso(to, 1), "00:00"))));
+  return rows.map((r) => ({ id: r.id, establishmentId: r.establishmentId, day: parisDay(r.scheduledAt), status: r.status, key: keyOf(r) }));
+}
+
+/** Avertissements d'anti-répétition de publications données (calendrier). Ne vérifie aucun droit : appelé par listPosts. */
+export async function postWarningsUnchecked(organizationId: string, posts: { id: string; establishmentId: string; day: string }[], dbx: DB = defaultDb): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!posts.length) return out;
+  const ests = [...new Set(posts.map((p) => p.establishmentId))];
+  const settings = await dbx.select({ e: S.establishmentId, max: S.maxPostsPerDay, rep: S.repeatDays }).from(S).where(and(eq(S.organizationId, organizationId), inArray(S.establishmentId, ests)));
+  const days = posts.map((p) => p.day).sort();
+  const all = await plannedUnchecked(organizationId, ests, addDaysIso(days[0]!, -90), addDaysIso(days.at(-1)!, 90), dbx);
+  for (const p of posts) {
+    const st = settings.find((x) => x.e === p.establishmentId) ?? { max: 2, rep: 14 };
+    const me = all.find((x) => x.id === p.id);
+    if (!me || me.status === "annule") continue;
+    const w = repetitionWarnings(me as PlannedPost, all.filter((x) => x.establishmentId === p.establishmentId) as PlannedPost[], { maxPerDay: st.max, repeatDays: st.rep });
+    if (w.length) out.set(p.id, w);
+  }
+  return out;
+}
+
+/** Horaires conseillés et idées de contenu d'un établissement. */
+export async function socialInsights(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const today = parisDay(now);
+  const [best, [st]] = await Promise.all([
+    bestTimesUnchecked(ctx.organizationId, e.id, now, dbx),
+    dbx.select({ repeatDays: S.repeatDays, autoReviews: S.autoReviews, autoBestTimes: S.autoBestTimes }).from(S).where(and(eq(S.establishmentId, e.id), eq(S.organizationId, ctx.organizationId))),
+  ]);
+  const repeatDays = st?.repeatDays ?? 14;
+  const planned = await plannedUnchecked(ctx.organizationId, [e.id], addDaysIso(today, -Math.max(repeatDays, 30)), addDaysIso(today, 30), dbx);
+  const live = planned.filter((p) => p.status !== "annule");
+  const recentKeys = new Set(live.filter((p) => p.day >= addDaysIso(today, -repeatDays)).map((p) => p.key).filter(Boolean));
+  const ideas: ContentIdea[] = [];
+  const studio = (q: Record<string, string>) => `/studio/nouveau?${new URLSearchParams({ e: e.id, ...q })}`;
+
+  // Moments de l'année à venir.
+  for (const m of seasonalMoments(today)) {
+    if (recentKeys.has(repeatKey(m.label))) continue;
+    ideas.push({ key: `moment:${m.code}`, kind: "moment", title: `Annoncer ${m.label}`, detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}`, href: studio({ m: "evenement", titre: m.label.replace(/^(la |le |les |l')/, "").replace(/^./, (c) => c.toUpperCase()), texte: m.hint }) });
+  }
+
+  // Plats les plus vendus sur 30 jours, pas publiés récemment ; fiche avec photo d'abord.
+  if (hasPermission(ctx, "recipes.view") && hasPermission(ctx, "sales.view")) {
+    const E = schema.salesEntries, R = schema.recipes;
+    const sold = await dbx.select({ product: E.product, qty: sql<string>`sum(coalesce(${E.quantity}, 1))` }).from(E)
+      .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, e.id), sql`${E.product} IS NOT NULL`, gte(E.businessDate, addDaysIso(today, -30)), lte(E.businessDate, today)))
+      .groupBy(E.product).orderBy(desc(sql`sum(coalesce(${E.quantity}, 1))`)).limit(30);
+    const recipes = await dbx.select({ id: R.id, name: R.name, course: R.course, createdAt: R.createdAt }).from(R).where(and(eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt), ne(R.course, "preparation")));
+    const byName = new Map(recipes.map((r) => [repeatKey(r.name), r]));
+    const photos = await recipePhotos(ctx, recipes.map((r) => r.id), dbx);
+    const top = sold.map((s) => ({ s, r: byName.get(repeatKey(s.product!)) })).filter((x) => x.r && !recentKeys.has(repeatKey(x.r.name)))
+      .sort((a, b) => Number(photos.has(b.r!.id)) - Number(photos.has(a.r!.id))).slice(0, 3);
+    for (const { s, r } of top) ideas.push({ key: `plat:${r!.id}`, kind: "plat", title: `Mettre en avant « ${r!.name} »`, detail: `${s.qty.replace(/\.0+$/, "").replace(".", ",")} vendu(s) en 30 jours, pas publié depuis ${repeatDays} jours${photos.has(r!.id) ? " ; sa photo est prête" : " ; ajoutez sa photo sur la fiche technique"}.`, href: studio({ m: "plat", fiche: r!.id }) });
+    // Nouveautés de la carte (fiches créées depuis 21 jours).
+    const since = new Date(now.getTime() - 21 * 86_400_000);
+    for (const r of recipes.filter((x) => x.createdAt >= since && !recentKeys.has(repeatKey(x.name))).slice(0, 3)) {
+      if (ideas.some((i) => i.key === `plat:${r.id}`)) continue;
+      ideas.push({ key: `nouveau:${r.id}`, kind: "nouveau", title: `Présenter la nouveauté « ${r.name} »`, detail: `Fiche technique créée le ${parisDay(r.createdAt).split("-").reverse().join("/")}${photos.has(r.id) ? ", photo prête" : ""}.`, href: studio({ m: "plat", fiche: r.id }) });
+    }
+  }
+
+  // Beaux avis récents non publiés (si la publication automatique des avis est éteinte).
+  if (!st?.autoReviews && hasPermission(ctx, "reviews.view")) {
+    const RV = schema.reviews;
+    const [n] = await dbx.select({ n: sql<number>`count(*)::int` }).from(RV)
+      .where(and(eq(RV.organizationId, ctx.organizationId), eq(RV.establishmentId, e.id), gte(RV.rating, 5), sql`char_length(coalesce(${RV.text}, '')) >= 20`, gte(RV.reviewedOn, addDaysIso(today, -14))));
+    if (n && n.n > 0) ideas.push({ key: "avis", kind: "avis", title: `Partager ${n.n} avis 5 ★ des 14 derniers jours`, detail: "La confiance des clients se partage : ALTAIR peut aussi les préparer tout seul (Automatique et connexion).", href: studio({ m: "avis" }) });
+  }
+
+  // Photos jamais utilisées de la médiathèque.
+  const M = schema.mediaAssets;
+  const [unused] = await dbx.select({ n: sql<number>`count(*)::int` }).from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), isNull(M.archivedAt), eq(M.usedCount, 0), sql`(${M.establishmentId} IS NULL OR ${M.establishmentId} = ${e.id})`));
+  if (unused && unused.n > 0) ideas.push({ key: "photos", kind: "photos", title: `${unused.n} photo(s) jamais publiée(s)`, detail: "Elles attendent dans la médiathèque : le Studio les propose en premier.", href: "/studio/mediatheque" });
+
+  // Rythme : au moins 3 publications par semaine.
+  const week = live.filter((p) => p.day > addDaysIso(today, -7) && p.day <= addDaysIso(today, 7)).length;
+  if (week < 3) ideas.push({ key: "rythme", kind: "rythme", title: "Publier plus régulièrement", detail: `${week} publication(s) sur les 7 derniers et 7 prochains jours ; 3 par semaine au moins entretiennent la visibilité.`, href: "/reseaux-sociaux/nouveau" });
+
+  return { best, ideas, autoBestTimes: st?.autoBestTimes ?? false, repeatDays };
+}

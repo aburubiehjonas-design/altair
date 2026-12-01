@@ -23,6 +23,9 @@ import { taskStats } from "./tasks";
 import { maintenanceStats } from "./maintenance";
 import { pendingQuotes } from "./maintenance-repairs";
 import { dueDocuments, noticeToSignal } from "./business-docs";
+import { registersSummary } from "./registers";
+import { adminCalendar } from "./admin-calendar";
+import { addDays as addDaysIso } from "@/lib/finance/recurrence";
 import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rules";
 
 export const CREDIT_WAIT_ALERT_DAYS = 7;
@@ -38,7 +41,7 @@ import { laborAlertThresholds } from "./payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 import { treasuryAlerts } from "./cash-position";
 
-export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption" | "ecart_fournisseur" | "tresorerie";
+export type AlertKind = "equipe" | "haccp" | "tache" | "maintenance" | "prix" | "stock" | "commande" | "reception" | "avoir" | "marge" | "fiche" | "document" | "document_preavis" | "idee" | "avis" | "masse_salariale" | "surstock" | "conformite_rh" | "peremption" | "ecart_fournisseur" | "tresorerie" | "registre" | "echeance";
 export interface AlertItem { kind: AlertKind; severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
 
 const minusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -88,6 +91,21 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         }
       }
     }
+  }
+  // Registres de conformité (v0.162) : exercice incendie, contrôles réglementaires échus, attestations de vigilance manquantes.
+  if (can("compliance.view")) {
+    const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));
+    for (const [id, r] of await registersSummary(ctx, establishmentIds, today, dbx)) {
+      const name = names.get(id) ?? "";
+      if (r.fireDrill.state === "never") out.push({ kind: "registre", severity: "warning", title: `${name} : aucun exercice d'évacuation consigné`, detail: "Exercice au moins tous les six mois (Code du travail, art. R4227-39, à valider).", href: `/conformite/registres?e=${id}&r=exercice_incendie`, date: null });
+      else if (r.fireDrill.state === "expired") out.push({ kind: "registre", severity: "warning", title: `${name} : exercice d'évacuation à refaire`, detail: `Dernier exercice le ${r.fireDrill.lastOn?.split("-").reverse().join("/")}.`, href: `/conformite/registres?e=${id}&r=exercice_incendie`, date: null });
+      if (r.controlsLate.length) out.push({ kind: "registre", severity: "danger", title: `${name} : ${r.controlsLate.length} contrôle(s) réglementaire(s) échu(s)`, detail: r.controlsLate.join(", "), href: `/conformite/registres?e=${id}&r=controle`, date: null });
+      if (r.vigilanceMissing.length) out.push({ kind: "registre", severity: "warning", title: `${name} : ${r.vigilanceMissing.length} attestation(s) de vigilance à obtenir`, detail: r.vigilanceMissing.slice(0, 5).join(", "), href: `/conformite/registres?e=${id}&r=vigilance`, date: null });
+    }
+    // Échéances fiscales et sociales des 7 prochains jours (règles à valider).
+    const cal = await adminCalendar(ctx, today, 1, dbx);
+    const limit = addDaysIso(today, 7);
+    for (const d of cal.deadlines.filter((x) => x.date <= limit)) out.push({ kind: "echeance", severity: "warning", title: `${d.companyName} : ${d.title}`, detail: `${d.date.split("-").reverse().join("/")}${d.establishmentName ? ` · ${d.establishmentName}` : ""}`, href: "/conformite/calendrier", date: d.date });
   }
   // Documents : échéances dépassées ou dans le délai de rappel (assurances, contrôles, bail…).
   if (can("documents.view")) {

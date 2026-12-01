@@ -161,8 +161,9 @@ await step("propriétaire : résultat estimé, Connect, administration, module n
   await mfa.getByRole("checkbox", { name: /Imposer la double authentification/ }).check();
   await mfa.getByRole("button", { name: "Enregistrer" }).click();
   await mfa.getByText(/Activez d'abord la double authentification/).waitFor();
-  await p.goto(BASE + "/modules/gmail");
-  await p.getByText("Non développée").waitFor();
+  // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
+  await p.goto(BASE + "/boite-mail/boites");
+  await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
 });
 
 await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
@@ -681,7 +682,11 @@ await step("planning : notes du jour, publication par équipe, PDF publié archi
   await p.waitForLoadState("networkidle");
   const note = p.locator("[data-day-note-form='2026-11-24']");
   await note.locator("input[name=text]").fill("Livraison e2e 9h");
-  await note.getByRole("button", { name: "Enregistrer la note" }).click();
+  // Attendre la réponse de l'action serveur avant de recharger (CI plus lente : le rechargement partait trop tôt).
+  await Promise.all([
+    p.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/planning")),
+    note.getByRole("button", { name: "Enregistrer la note" }).click(),
+  ]);
   await p.waitForLoadState("networkidle");
   await p.reload();
   assert.equal(await p.locator("[data-day-note-form='2026-11-24'] input[name=text]").inputValue(), "Livraison e2e 9h");
@@ -1235,7 +1240,18 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
-  await p.getByLabel(/HACCP seulement/).check();
+  await p.waitForURL(/\/equipe\/[0-9a-f-]+/);
+  await p.waitForLoadState("networkidle");
+  // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
+  // pendant l'hydratation pouvait revenir cochée sur la CI.
+  const espace = p.locator("input[name=parts][value=espace]"), haccpBox = p.locator("input[name=parts][value=haccp]");
+  for (let i = 0; i < 5 && ((await espace.isChecked()) || !(await haccpBox.isChecked())); i++) {
+    await espace.uncheck();
+    await haccpBox.check();
+    await p.waitForTimeout(200);
+  }
+  assert.equal(await espace.isChecked(), false);
+  assert.equal(await haccpBox.isChecked(), true);
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
@@ -1807,7 +1823,8 @@ await step("comptes à relier : état réel de chaque source, Google en attente 
   const p = owner.page;
   await p.goto(BASE + "/connect/comptes");
   await p.locator("[data-accounts-progress]").waitFor();
-  assert.equal(await p.locator("[data-account]").count(), 8);
+  assert.equal(await p.locator("[data-account]").count(), 9);
+  assert.equal(await p.locator('[data-account="boite_mail"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
   assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
   assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");
@@ -3090,6 +3107,85 @@ await step("pièces de l'établissement : liste prête, dépôt d'un PDF, éché
   await g.page.locator("[data-testid=pieces] li[data-slot=extincteurs][data-state=fourni]").getByText("Échéance le 15/06/2031").waitFor();
   await g.page.goto(BASE + "/conformite");
   await g.page.locator("[data-testid=pieces-summary]").first().getByText(/Pièces de l'établissement : [1-9]\d* \/ \d+ fournies/).waitFor();
+  await g.ctx.close();
+});
+
+await step("équipe : recrutement jusqu'à l'embauche, intégration, formations, entretiens, compétences ; flux entre sociétés ; accueil par fonction", async () => {
+  const { ctx, page: p } = await loginAs("demo.direction@altair.local");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/equipe/recrutement");
+  await p.getByRole("heading", { name: "Recrutement" }).waitFor();
+  await p.getByLabel("Prénom").fill("Candide");
+  await p.getByLabel("Nom", { exact: true }).fill("Essai");
+  await p.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const row = p.locator("tr[data-candidate]", { hasText: "Candide Essai" });
+  await row.waitFor();
+  await row.getByText("Suivre").click();
+  await row.getByLabel("Équipe").fill("Salle");
+  await row.getByRole("button", { name: "Embaucher" }).click();
+  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?embauche=\d+/);
+  await p.locator("[data-hired]").getByText(/Fiche salarié créée et parcours d'intégration démarré/).waitFor();
+  await shot(p, "90-embauche");
+  await p.goto(BASE + "/equipe/integration");
+  await p.locator("[data-onboarding]", { hasText: "Candide Essai" }).first().waitFor();
+  await shot(p, "91-integration");
+  for (const [url, title] of [["/equipe/formations", "Formations"], ["/equipe/entretiens", "Entretiens"], ["/equipe/competences", "Compétences"], ["/groupe/flux", "Flux entre sociétés"]]) {
+    await p.goto(BASE + url);
+    await p.getByRole("heading", { name: title, exact: true }).waitFor();
+    assert.ok(!(await p.content()).includes("Application error"), url);
+  }
+  await p.goto(BASE + "/tableau-de-bord");
+  await p.locator("[data-preset=finance]").getByRole("button", { name: "Utiliser" }).click();
+  await p.locator("[data-preset=finance]").getByRole("button", { name: "Appliqué" }).waitFor();
+  await p.goto(BASE + "/");
+  await p.locator("[data-dashboard-layout=finance]").waitFor();
+  assert.ok(!(await p.locator('[data-tile="reservations"]').count()), "la fonction Finance masque les réservations");
+  await shot(p, "92-accueil-finance");
+  await p.goto(BASE + "/tableau-de-bord");
+  await p.getByRole("button", { name: "Revenir à l'affichage par défaut" }).click();
+  await p.goto(BASE + "/");
+  await p.locator("[data-dashboard-layout=complet]").waitFor();
+  await ctx.close();
+});
+
+await step("registres, calendrier fiscal, qualité des plats et liste d'attente (v0.162)", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/conformite/registres?r=exercice_incendie");
+  await g.page.fill("#r-p", "12");
+  await g.page.fill("#r-d", "5");
+  await g.page.getByRole("button", { name: "Enregistrer" }).click();
+  await g.page.getByText(/Prochaine échéance : \d{2}\/\d{2}\/\d{4}/).waitFor();
+  await g.page.locator("[data-testid=register-table] tbody tr").first().getByText("12 participant(s)").waitFor();
+  await g.page.goto(BASE + "/conformite/registres?r=immobilisations");
+  await g.page.locator("[data-testid=asset-totals]").waitFor();
+  await g.page.goto(BASE + "/conformite/calendrier");
+  await g.page.locator("[data-testid=retention]").waitFor();
+  const ics = await g.page.request.get(BASE + "/conformite/calendrier/ics");
+  assert.equal(ics.status(), 200);
+  assert.ok((await ics.text()).startsWith("BEGIN:VCALENDAR"));
+  await shot(g.page, "74-calendrier-fiscal");
+  // Une fiche technique au moins (la démonstration de base peut ne pas en avoir à ce stade du parcours).
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  try {
+    await sql.query(`INSERT INTO recipes (organization_id, name, course, created_by)
+      SELECT m.organization_id, 'Plat contrôle e2e', 'plat', u.id FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.organization_id
+      WHERE u.email = 'demo.direction@altair.local' AND o.is_demo ON CONFLICT DO NOTHING`);
+  } finally { await sql.end(); }
+  await g.page.goto(BASE + "/haccp/qualite");
+  const dish = await g.page.locator("#q-r option").nth(1).getAttribute("value");
+  await g.page.selectOption("#q-r", dish);
+  await g.page.fill("#q-w", "300");
+  await g.page.getByRole("button", { name: "Enregistrer le contrôle" }).click();
+  await g.page.getByText(/ : (conforme|NON CONFORME) · /).waitFor();
+  await g.page.locator("[data-testid=dish-stats]").waitFor();
+  await g.page.goto(BASE + "/reservations/attente");
+  await g.page.fill("#w-name", "Client Attente E2E");
+  await g.page.fill("#w-phone", "0600000000");
+  await g.page.getByRole("button", { name: "Inscrire", exact: true }).click();
+  await g.page.locator("li[data-waitlist='Client Attente E2E']").waitFor();
+  await shot(g.page, "75-liste-attente");
   await g.ctx.close();
 });
 

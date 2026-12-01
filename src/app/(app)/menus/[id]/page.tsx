@@ -5,13 +5,15 @@ import { ChefHat, Copy } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { COURSES, DEFAULT_TARGET_MARGIN_PCT, FOOD_COST_ALERT_PCT, getRecipe, recipeVersionHistory } from "@/lib/services/stock";
-import { D, Money, PORTION_UNIT, formatEUR, formatQuantity, formatUnitPrice, formatVatRate, suggestedPrice } from "@/lib/finance";
+import { D, Money, PORTION_UNIT, grossQuantity, formatEUR, formatQuantity, formatUnitPrice, formatVatRate, suggestedPrice } from "@/lib/finance";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
 import { RecipeForm } from "../recipe-form";
 import { frDecimal, recipeFormOptions, recipeInitial } from "../recipe-data";
 import { archiveRecipeAction, duplicateRecipeAction } from "../../stocks/actions";
+import { recipePhotos } from "@/lib/services/media";
+import { RecipePhoto } from "../recipe-photo";
 
 export const metadata: Metadata = { title: "Fiche technique" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -26,7 +28,8 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
-  const [opts, versions] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id)]);
+  const [opts, versions, photos] = await Promise.all([canManage ? recipeFormOptions(s.ctx) : null, recipeVersionHistory(s.ctx, r.id), recipePhotos(s.ctx, [r.id])]);
+  const photoId = photos.get(r.id) ?? null;
   const margin = r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
   const suggestion = cost.costPerPortion ? suggestedPrice(cost.costPerPortion, margin, r.vatRate) : null;
   const grossMargin = cost.foodCostPct ? new D(100).minus(cost.foodCostPct) : null;
@@ -45,6 +48,10 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
       {(cost.cycle || cost.tooDeep) && <div className="mb-4"><Alert tone="danger" title={cost.cycle ? "Cette fiche s'utilise elle-même via une préparation" : "Trop de niveaux de préparations"}>Le coût ne peut pas être calculé : retirez la préparation en cause.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.4fr]">
         <div className="space-y-6">
+          <Card>
+            <CardTitle hint="Rangée aussi dans la médiathèque et proposée par le Studio">Photo du plat</CardTitle>
+            <RecipePhoto recipeId={r.id} name={r.name} photoUrl={photoId ? `/media/${photoId}` : null} canManage={canManage} />
+          </Card>
           <Card>
             <CardTitle hint="Au dernier prix d'achat connu">Coût de revient</CardTitle>
             <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
@@ -91,7 +98,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
                     {lines.map((l, i) => (
                       <tr key={l.line.id}>
                         <td>{l.kind === "recipe" ? <Link href={`/menus/${l.line.subRecipeId}`} className="text-accent hover:underline">{l.name}</Link> : l.name}{l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}</td>
-                        <td className="num text-right">{formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}</td>
+                        <td className="num text-right">{formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}{l.line.wastePct && <span className="block text-[11px] text-muted" data-waste={l.line.wastePct}>net · perte {frDecimal(l.line.wastePct)} % · brut {formatQuantity(new D(grossQuantity(l.line.quantity, l.line.wastePct)).toDecimalPlaces(3, D.ROUND_UP).toString())}</span>}</td>
                         <td className="num text-right">{l.kind === "recipe" ? <span className="text-xs text-muted">voir la fiche</span> : l.price ? <span title={l.price.source === "catalogue" ? "Prix catalogue (aucune facture)" : `${l.price.supplier}, facture du ${day(l.price.date)}`}>{formatUnitPrice(l.price.price)} / {l.itemUnit}{l.price.source === "catalogue" && <span className="ml-1 text-[10px] text-muted">cat.</span>}</span> : <span className="text-warning">Donnée manquante</span>}</td>
                         <td className="num text-right">{cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}</td>
                         <td className="num text-right">{shares[i] ? <span className="inline-flex items-center gap-2"><span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block"><span className="block h-full bg-accent" style={{ width: `${shares[i]!.toNumber()}%` }} /></span>{pct(shares[i]!)}</span> : "—"}</td>

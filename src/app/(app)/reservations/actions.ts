@@ -64,9 +64,9 @@ export async function statusAction(_p: FormState, f: FormData): Promise<FormStat
   const s = await requirePage("reservations.manage");
   let r;
   try { r = await setReservationStatus(s.ctx, str(f, "id"), str(f, "status") as ReservationStatus, { reason: str(f, "reason"), notify: str(f, "notify") === "1" }); } catch (e) { return fail(e); }
-  if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+  if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/reservations", "layout");
-  return { status: "success", message: r.emailed ? "Fait · e-mail envoyé au client." : "Fait." };
+  return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${r.waitlistOffered ? ` Place proposée par e-mail à ${r.waitlistOffered} (liste d'attente).` : ""}` };
 }
 
 export async function resendAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -137,6 +137,7 @@ export async function liveStatusAction(id: string, status: ReservationStatus): P
   const s = await requirePage("reservations.manage");
   let r;
   try { r = await setReservationStatus(s.ctx, id, status); } catch (e) { return { ok: false, message: fail(e).message ?? "Erreur." }; }
+  if (r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/reservations", "layout");
   const verb: Record<string, string> = { arrivee: "installé(e)", terminee: "parti(e) : table libérée", no_show: "non venu(e) : table libérée" };
   return { ok: true, message: `${r.reservation.name} ${verb[status] ?? "mis à jour"}.` };

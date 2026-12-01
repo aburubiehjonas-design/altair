@@ -8,6 +8,10 @@ import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@
 import { InstallSteps } from "@/components/shell/install-hint";
 import { DisableMfa, EnrollMfa, PasswordForm, RegenerateCodes } from "./forms";
 import { revokeSessionsAction } from "./actions";
+import { hasPermission } from "@/lib/auth/permissions";
+import { myPinStatus } from "@/lib/services/clock";
+import { ActionForm } from "@/components/ui/action-form";
+import { ownPinAction } from "../pointeuse/actions";
 
 export const metadata: Metadata = { title: "Mon profil" };
 
@@ -28,6 +32,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const st = await getSecurityStatus(s.user.id);
   const canEncrypt = encryptionAvailable();
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
+  const pins = hasPermission(s.ctx, "self.view") || hasPermission(s.ctx, "haccp.record") ? await myPinStatus(s.ctx) : [];
   const pendingQr = pending ? { secret: pending.secret, qrSvg: await QRCode.toString(pending.uri, { type: "svg", margin: 1 }) } : null;
 
   return (
@@ -46,6 +51,23 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <dt className="text-muted">Mot de passe</dt><dd>{st.passwordChangedAt ? `modifié le ${fmt(st.passwordChangedAt)}` : "jamais modifié depuis la création du compte"}</dd>
           </dl>
         </Card>
+
+        {pins.length > 0 && (
+          <Card data-own-pin>
+            <CardTitle hint="Pointage et tablette HACCP">Mon code à 4 chiffres</CardTitle>
+            <ul className="space-y-3 text-sm">{pins.map((p) => (
+              <li key={p.employeeId}>
+                <p>{pins.length > 1 ? <strong>{p.establishment} : </strong> : null}{p.hasPin ? "Votre code est actif." : "Vous n'avez pas encore de code."}</p>
+                {p.canChoose ? (
+                  <ActionForm action={ownPinAction} hidden={{ employeeId: p.employeeId }} submit={p.hasPin ? "Changer mon code" : "Choisir mon code"} reset className="mt-2 flex flex-wrap items-center gap-2 space-y-0">
+                    <input name="pin" data-secret type="password" inputMode="numeric" pattern="\d{4,6}" required minLength={4} maxLength={6} autoComplete="off" placeholder="4 à 6 chiffres" aria-label="Mon nouveau code"
+                      className="h-9 w-44 rounded-lg border border-border bg-surface-2 px-2 font-mono text-sm tracking-widest" />
+                  </ActionForm>
+                ) : <p className="mt-1 text-xs text-muted">Votre responsable fixe les codes : demandez-lui pour le créer ou le changer.</p>}
+              </li>
+            ))}</ul>
+          </Card>
+        )}
 
         <Card>
           <CardTitle>Changer le mot de passe</CardTitle>

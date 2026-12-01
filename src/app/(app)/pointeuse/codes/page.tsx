@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { getQrEnabled, pinList } from "@/lib/services/clock";
+import { getPinPolicy, getQrEnabled, pinList } from "@/lib/services/clock";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { removePinAction, setPinAction, setQrAction } from "../actions";
+import { pinPolicyAction, removePinAction, setPinAction, setQrAction } from "../actions";
 
 export const metadata: Metadata = { title: "Codes PIN de pointage" };
 
@@ -16,6 +16,7 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
   const list = est ? await pinList(s.ctx, est.id) : [];
   const withPin = list.filter((p) => p.hasPin).length;
   const qrOn = est ? await getQrEnabled(s.ctx, est.id) : false;
+  const policy = est ? await getPinPolicy(s.ctx, est.id) : { byEmployee: false };
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Codes PIN de pointage"
@@ -25,6 +26,14 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
         <EmptyState title="Aucun salarié actif dans cet établissement">Ajoutez d&apos;abord les salariés dans Équipe.</EmptyState>
       ) : (
         <div className="max-w-3xl space-y-4">
+          <Card data-pin-policy>
+            <p className="font-medium">Qui choisit le code à 4 chiffres ?</p>
+            <p className="mt-1 text-sm text-muted">Le même code sert à pointer sur la borne et à ouvrir la tablette HACCP. Vous pouvez le fixer vous-même ci-dessous, ou laisser chaque salarié le choisir depuis son profil (Mon profil, sur son téléphone). Dans les deux cas, vous gardez la main pour le remplacer ou le supprimer.</p>
+            <ActionForm action={pinPolicyAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-4 space-y-0">
+              <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="0" defaultChecked={!policy.byEmployee} className="h-4 w-4" />Je fixe les codes moi-même</label>
+              <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="1" defaultChecked={policy.byEmployee} className="h-4 w-4" />Chaque salarié choisit son code</label>
+            </ActionForm>
+          </Card>
           <Card data-clock-qr>
             <p className="font-medium">Pointage par QR code</p>
             <p className="mt-1 text-sm text-muted">La borne affiche en plus un QR code qui change toutes les 30 secondes. Le salarié le scanne avec son téléphone, connecté à son espace ALTAIR (son compte doit être relié à sa fiche salarié), et pointe sans code PIN. Il faut être devant la borne : une photo du code ne fonctionne plus après 2 minutes.</p>

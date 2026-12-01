@@ -1,5 +1,42 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
+- [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
+- [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications
+- [ ] Porteur : ajouter les adresses Gmail testeuses dans Google Cloud (Audience) et activer l'API Gmail dans le projet ALTAIR
+- [ ] Porteur : demander la validation Google du scope gmail.readonly avant d'ouvrir ALTAIR Mail à d'autres restaurants
+- [ ] Outlook (Microsoft Graph), modèles et réponses, envois programmés, transmission à Pennylane
+
+## Terminé (01/12/2026, v0.161 « Équipe, flux entre sociétés, accueil par fonction »)
+- [x] Recrutement (postes, candidats par étape, embauche en un clic, conservation CNIL)
+- [x] Intégration (modèle d'étapes, contrôles automatiques), formations (attestations, échéances), entretiens (échéances légales, compte rendu PDF), compétences (grille, postes fragiles)
+- [x] Flux entre sociétés liées (repérage factures et banque, éliminations indicatives, encours)
+- [x] Centre de commande par fonction et personnalisable, tuile Équipe
+- [ ] Éventuel : notifications d'échéance (formation expirée, entretien en retard) dans le centre de notifications
+- [ ] Éventuel : dépôt du CV en fichier, entretien au retour d'absence longue
+
+## Terminé (01/12/2026, v0.162 « Registres sans papier, calendrier fiscal, qualité des plats, liste d'attente »)
+- [x] Registres EPI, exercices incendie, contrôles (remplis depuis Documents), attestations de vigilance (fournisseurs repérés dans les achats)
+- [x] Immobilisations et crédit-bail proposés depuis les factures (Achats, Pennylane), amortissement indicatif
+- [x] Calendrier fiscal et social (TVA, DSN, IS, CFE, liasse), seuils d'effectif, durées de conservation, export .ics, alertes à 7 jours
+- [x] Contrôle qualité des plats au passe ; liste d'attente avec place proposée automatiquement à l'annulation
+- [ ] Faire valider les périodicités, seuils et échéances (préventeur, expert-comptable, cabinet de paie) : K-275, K-277
+- [ ] Régime simplifié de TVA, effectif moyen sur 12 mois ; poids de portion calculé depuis la fiche technique
+
+## Terminé (01/12/2026, v0.163 « Tablettes verrouillées, accès multiples »)
+- [x] Tablette appairée verrouillée sur son usage (connexion refusée, priorité sur un compte ouvert)
+- [x] Tablette HACCP : accueil en tuiles, compteurs Aujourd'hui / Semaine / Mois, onglets Accueil / Historique / Tâches / Paramètres
+- [x] Code à 4 chiffres fixé par le responsable ou choisi par le salarié (option par établissement)
+- [x] Accès salarié cumulables (Espace salarié, HACCP, RH et planning) et ouverture d'accès en groupe depuis Équipe
+- [ ] Relevés HACCP hors ligne sur la tablette (K-243)
+
+## Terminé (01/12/2026, v0.164 « Rentabilité et marketing : la suite »)
+- [x] Tuile Activité, pertes de préparation, photo du plat et médiathèque, note des fournisseurs
+- [x] Commissions des plateformes et redevances de franchise dans les charges
+- [x] Réseaux sociaux : meilleurs horaires, idées de contenu, anti-répétition
+- [x] Demandes de prix à plusieurs fournisseurs, commandes groupées multi-établissements
+- [ ] Éventuel : demande de prix au colis et référence fournisseur ; relance automatique des fournisseurs sans réponse
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil

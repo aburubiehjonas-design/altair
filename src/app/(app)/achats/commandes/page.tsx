@@ -26,7 +26,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Commandes fournisseurs"
         description="Préparez vos bons de commande à partir du stock et des seuils, transmettez-les au fournisseur, puis réceptionnez la livraison : le stock se met à jour et la facture se saisit en un clic."
-        actions={canManage && <Link href="/achats/commandes/nouvelle" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau bon de commande</Link>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {scope.establishments.length > 1 && <Link href="/achats/commandes-groupees" className={buttonClass("secondary", "sm") + " h-9"}>Commandes groupées</Link>}
+          {canManage && <Link href="/achats/commandes/nouvelle" className={buttonClass("primary", "sm") + " h-9"}><Plus className="h-4 w-4" /> Nouveau bon de commande</Link>}
+        </div>} />
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les commandes">
           {scope.establishments.length > 1 && <div><label htmlFor="c-e" className="mb-1 block text-[11px] text-muted">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}

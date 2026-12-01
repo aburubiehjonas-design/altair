@@ -107,6 +107,6 @@ describe("banque", () => {
     const staff = await dashboardTiles({ ...A.ctx, role: "staff" }, [est], est, "2026-12-07");
     expect(staff.bank).toBeNull();
     const none = await dashboardTiles(A.ctx, [], "all", "2026-12-07");
-    expect(none).toEqual({ bank: null, bookings: null, reviews: null });
+    expect(none).toEqual({ activity: null, bank: null, bookings: null, reviews: null });
   });
 });

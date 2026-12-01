@@ -1,0 +1,221 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { seal } from "@/lib/auth/secret-box";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { addDocument } from "@/lib/services/business-docs";
+import { addRegisterEntry, cancelRegisterEntry, listRegister, registersSummary, vigilanceOverview } from "@/lib/services/registers";
+import { assetSuggestions, createAsset, disposeAsset, listAssets } from "@/lib/services/fixed-assets";
+import { adminCalendar, saveCalendarSettings } from "@/lib/services/admin-calendar";
+import { saveCashSettings } from "@/lib/services/cash-position";
+import { dishStats, listDishChecks, recordDishCheck, setDishTarget } from "@/lib/services/dish-quality";
+import { createDefaultServices, createReservation, setReservationStatus } from "@/lib/services/reservations";
+import { addToWaitlist, convertWaitlist, listWaitlist, removeFromWaitlist, setWaitlistAutoOffer } from "@/lib/services/waitlist";
+import { listAlerts } from "@/lib/services/alerts";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string, company: string, eva: string, supplierBig: string, supplierSmall: string, recipe: string;
+const today = "2026-12-01";
+const viewer = (): AccessContext => ({ ...A.ctx, role: "viewer" });
+const cook = (): AccessContext => ({ ...A.ctx, role: "cuisine" });
+let inv = 0;
+async function invoice(supplierId: string, date: string, ht: string, opts: { kind?: "invoice" | "credit_note"; category?: string } = {}) {
+  const [r] = await db.insert(schema.purchaseInvoices).values({ organizationId: A.ctx.organizationId, establishmentId: est, supplierId, invoiceNumber: `F-${++inv}`, kind: opts.kind ?? "invoice",
+    invoiceDate: date, totalHt: ht, totalVat: "0", totalTtc: ht, createdBy: A.ctx.userId }).returning({ id: schema.purchaseInvoices.id });
+  await db.insert(schema.purchaseInvoiceLines).values({ organizationId: A.ctx.organizationId, invoiceId: r!.id, position: 1, label: "Ligne", category: opts.category ?? "food", quantity: "1", unit: "u", unitPriceHt: ht, vatRate: "0.20", lineHt: ht } as never);
+  return r!.id;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Registres");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Soleil SAS" });
+  company = co.id;
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
+  const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+  eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+  await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Max", birthName: "Fictif", contract: { kind: "cdi", startDate: "2026-02-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" } });
+  await createEmployee(A.ctx, { establishmentId: est, team: "Direction", firstName: "Jo", birthName: "Gérant", contract: { kind: "dirigeant", startDate: "2026-01-01", position: "Gérant" } });
+  const [s1] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Grossiste Exemple", createdBy: A.ctx.userId }).returning();
+  const [s2] = await db.insert(schema.suppliers).values({ organizationId: A.ctx.organizationId, name: "Petit Maraîcher", createdBy: A.ctx.userId }).returning();
+  supplierBig = s1!.id; supplierSmall = s2!.id;
+  const [r] = await db.insert(schema.recipes).values({ organizationId: A.ctx.organizationId, name: "Entrecôte frites", course: "plat", createdBy: A.ctx.userId }).returning();
+  recipe = r!.id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("registres de conformité", () => {
+  it("exercice incendie : échéance proposée à 6 mois, participants obligatoires, date future refusée", async () => {
+    await expect(addRegisterEntry(A.ctx, { establishmentId: est, kind: "exercice_incendie", topic: "evacuation", performedOn: "2026-06-10" }, today)).rejects.toThrow(/participants/);
+    await expect(addRegisterEntry(A.ctx, { establishmentId: est, kind: "exercice_incendie", topic: "evacuation", performedOn: "2026-12-02", participants: "8" }, today)).rejects.toThrow(/futur/);
+    const row = await addRegisterEntry(A.ctx, { establishmentId: est, kind: "exercice_incendie", topic: "evacuation", performedOn: "2026-06-10", participants: "8", durationMinutes: "4", result: "conforme" }, today);
+    expect(row.nextDueOn).toBe("2026-12-10");
+    const { latest } = await listRegister(A.ctx, est, "exercice_incendie", today);
+    expect(latest.find((l) => l.topic === "evacuation")).toMatchObject({ state: "soon", days: 9 });
+  });
+  it("EPI : salarié de l'établissement obligatoire, droits et isolation", async () => {
+    await expect(addRegisterEntry(A.ctx, { establishmentId: est, kind: "epi", topic: "gants_coupure", performedOn: today }, today)).rejects.toThrow(/salarié/);
+    await expect(addRegisterEntry(viewer(), { establishmentId: est, kind: "epi", topic: "gants_coupure", performedOn: today, employeeId: eva }, today)).rejects.toThrow(PermissionDeniedError);
+    await expect(addRegisterEntry(B.ctx, { establishmentId: est, kind: "epi", topic: "gants_coupure", performedOn: today, employeeId: eva }, today)).rejects.toThrow(PermissionDeniedError);
+    await expect(addRegisterEntry(A.ctx, { establishmentId: est, kind: "epi", topic: "inconnu", performedOn: today, employeeId: eva }, today)).rejects.toThrow(/Type inconnu/);
+    const r = await addRegisterEntry(A.ctx, { establishmentId: est, kind: "epi", topic: "gants_coupure", performedOn: today, employeeId: eva, quantity: "2", size: "8" }, today);
+    expect(r.nextDueOn).toBeNull();
+    const list = await listRegister(viewer(), est, "epi", today);
+    expect(list.entries[0]).toMatchObject({ employeeName: "Eva Exemple", quantity: 2, title: "Gants anti-coupure" });
+    await expect(listRegister(B.ctx, est, "epi", today)).rejects.toThrow(PermissionDeniedError);
+  });
+  it("annulation avec motif, jamais supprimée, audit écrit", async () => {
+    const r = await addRegisterEntry(A.ctx, { establishmentId: est, kind: "epi", topic: "tablier", performedOn: today, employeeId: eva }, today);
+    await expect(cancelRegisterEntry(A.ctx, r.id, "")).rejects.toThrow(/motif/);
+    await cancelRegisterEntry(A.ctx, r.id, "Erreur de saisie");
+    await expect(cancelRegisterEntry(A.ctx, r.id, "Encore")).rejects.toThrow(/déjà annulée/);
+    const list = await listRegister(A.ctx, est, "epi", today);
+    expect(list.entries.at(-1)).toMatchObject({ id: r.id, cancelReason: "Erreur de saisie" });
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, r.id), eq(schema.auditLog.action, "register.cancel")));
+    expect(audit).toHaveLength(1);
+  });
+  it("contrôles remplis tout seuls depuis les rapports rangés dans Documents, une seule fois", async () => {
+    await addDocument(A.ctx, { establishmentId: est, category: "controle", title: "Rapport extincteurs 2026", party: "Sécurité Feu Exemple", issuedOn: "2026-03-01", expiresOn: "2027-03-01", checklistCode: "extincteurs" }, null);
+    await addDocument(A.ctx, { establishmentId: est, category: "controle", title: "Vérification électrique", party: "Bureau Exemple", issuedOn: "2025-10-01", checklistCode: "electricite" }, null);
+    await addDocument(A.ctx, { establishmentId: est, category: "controle", title: "Sans date", checklistCode: "gaz" }, null);
+    const first = await listRegister(A.ctx, est, "controle", today);
+    expect(first.entries).toHaveLength(2);
+    expect(first.entries.find((e) => e.topic === "extincteurs")).toMatchObject({ source: "document", organism: "Sécurité Feu Exemple", nextDueOn: "2027-03-01", performedOn: "2026-03-01" });
+    expect(first.entries.find((e) => e.topic === "electricite")!.nextDueOn).toBe("2026-10-01");
+    expect(first.latest.find((l) => l.topic === "electricite")!.state).toBe("expired");
+    expect(first.latest.find((l) => l.topic === "gaz")!.state).toBe("never");
+    expect((await listRegister(A.ctx, est, "controle", today)).entries).toHaveLength(2);
+    // Lecture seule : aucune écriture déclenchée.
+    expect((await listRegister(viewer(), est, "controle", today)).entries).toHaveLength(2);
+  });
+  it("vigilance : fournisseurs au-dessus de 5 000 € HT sur 12 mois repérés dans les achats, avoirs déduits", async () => {
+    await invoice(supplierBig, "2026-03-10", "3000");
+    await invoice(supplierBig, "2026-09-10", "2500");
+    await invoice(supplierBig, "2025-06-10", "9000");
+    await invoice(supplierSmall, "2026-05-10", "5200");
+    await invoice(supplierSmall, "2026-06-10", "400", { kind: "credit_note" });
+    let v = await vigilanceOverview(A.ctx, est, today);
+    expect(v.rows.map((r) => [r.name, r.totalHt, r.state])).toEqual([["Grossiste Exemple", "5500.00", "manquante"]]);
+    await expect(addRegisterEntry(A.ctx, { establishmentId: est, kind: "vigilance", topic: "urssaf", performedOn: "2026-11-20" }, today)).rejects.toThrow(/fournisseur/);
+    await addRegisterEntry(A.ctx, { establishmentId: est, kind: "vigilance", topic: "urssaf", performedOn: "2026-11-20", supplierId: supplierBig }, today);
+    v = await vigilanceOverview(A.ctx, est, today);
+    expect(v.rows[0]).toMatchObject({ state: "a_jour", attestation: { nextDueOn: "2027-05-20" } });
+  });
+  it("synthèse et alertes des registres", async () => {
+    const sum = (await registersSummary(A.ctx, [est], today)).get(est)!;
+    expect(sum.fireDrill.state).toBe("soon");
+    expect(sum.controlsLate).toEqual(["Vérification des installations électriques"]);
+    expect(sum.vigilanceMissing).toEqual([]);
+    const alerts = await listAlerts(A.ctx, [est], today);
+    expect(alerts.filter((a) => a.kind === "registre").map((a) => a.title)).toEqual(["Brasserie : 1 contrôle(s) réglementaire(s) échu(s)"]);
+  });
+});
+
+describe("immobilisations et crédit-bail", () => {
+  it("factures proposées : 500 € HT et plus, sans denrées, pas encore inscrites ; Pennylane par catégorie", async () => {
+    const oven = await invoice(supplierBig, "2026-04-01", "6000", { category: "cleaning_maintenance" });
+    await invoice(supplierBig, "2026-04-02", "450", { category: "other" });
+    await db.insert(schema.pennylaneRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "supplier_invoice", externalId: "pl-1", number: "PL-1", label: "Caisse enregistreuse",
+      thirdParty: "Caisse Exemple", date: "2026-05-01", amount: "1200", tax: "200", categories: [{ id: "1", label: "Immobilisations corporelles", weight: "1", groupId: null }] });
+    const sug = await assetSuggestions(A.ctx, est, today);
+    expect(sug.purchases.map((p) => p.id)).toEqual([oven]);
+    expect(sug.pennylane.map((p) => p.totalHt)).toEqual(["1000.00"]);
+    await createAsset(A.ctx, { establishmentId: est, label: "Four mixte", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-04-01", amountHt: "6000", purchaseInvoiceId: oven, supplierId: supplierBig });
+    await expect(createAsset(A.ctx, { establishmentId: est, label: "Four mixte bis", category: "materiel_cuisine", financing: "achat", acquiredOn: "2026-04-01", amountHt: "6000", purchaseInvoiceId: oven })).rejects.toThrow(/déjà inscrite/);
+    expect((await assetSuggestions(A.ctx, est, today)).purchases).toEqual([]);
+  });
+  it("valeurs indicatives, crédit-bail, sortie avec motif ; droits", async () => {
+    await expect(createAsset(A.ctx, { establishmentId: est, label: "Lave-vaisselle", category: "materiel_cuisine", financing: "credit_bail", acquiredOn: "2026-01-01" })).rejects.toThrow(/loyer/);
+    await createAsset(A.ctx, { establishmentId: est, label: "Lave-vaisselle", category: "materiel_cuisine", financing: "credit_bail", acquiredOn: "2026-01-01", leaseMonthlyHt: "150,00", leaseEndOn: "2028-12-31", leaseResidualHt: "60" });
+    await expect(createAsset(viewer(), { establishmentId: est, label: "X", category: "autre", financing: "achat", acquiredOn: today, amountHt: "600" })).rejects.toThrow(PermissionDeniedError);
+    const reg = await listAssets(A.ctx, est, today);
+    const ovenRow = reg.items.find((i) => i.label === "Four mixte")!;
+    expect(ovenRow.usefulLifeMonths).toBe(60);
+    expect(ovenRow.dotationThisYear).toBe("900.00");
+    expect(ovenRow.netBookValue).toBe("5196.67");
+    expect(reg.items.find((i) => i.label === "Lave-vaisselle")!.lease).toMatchObject({ months: 25, remainingHt: "3810.00" });
+    expect(reg.totals).toMatchObject({ grossHt: "6000.00", leaseMonthly: "150.00" });
+    await expect(disposeAsset(A.ctx, ovenRow.id, { disposedOn: today, reason: "" })).rejects.toThrow(/motif/);
+    await disposeAsset(A.ctx, ovenRow.id, { disposedOn: today, reason: "Vendu" });
+    expect((await listAssets(A.ctx, est, today)).totals.grossHt).toBe("0.00");
+    await expect(listAssets(B.ctx, est, today)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("calendrier fiscal et social", () => {
+  it("réglages manquants signalés, puis échéances calculées depuis la trésorerie et l'effectif de l'équipe", async () => {
+    let cal = await adminCalendar(A.ctx, today);
+    expect(cal.missing.map((m) => m.what)).toEqual(["Brasserie : régime et jour d'échéance de la TVA", "Soleil SAS : mois de clôture de l'exercice", "Soleil SAS : soumise ou non à l'impôt sur les sociétés"]);
+    expect(cal.companies[0]!.headcount).toBe(2);
+    expect(cal.deadlines.filter((d) => d.kind === "social")[0]).toMatchObject({ date: "2026-12-15" });
+    await saveCashSettings(A.ctx, est, { vatRegime: "monthly", vatDueDay: "19" } as never);
+    await expect(saveCalendarSettings(viewer(), { companyId: company, fiscalYearEndMonth: "12", corporateTax: "oui", dsnDay: "" })).rejects.toThrow(PermissionDeniedError);
+    await expect(saveCalendarSettings(B.ctx, { companyId: company, fiscalYearEndMonth: "12", corporateTax: "oui", dsnDay: "" })).rejects.toThrow(/introuvable/);
+    await saveCalendarSettings(A.ctx, { companyId: company, fiscalYearEndMonth: "12", corporateTax: "oui", dsnDay: "" });
+    cal = await adminCalendar(A.ctx, today);
+    expect(cal.missing).toEqual([]);
+    expect(cal.deadlines.slice(0, 3).map((d) => `${d.date} ${d.kind}`).sort()).toEqual(["2026-12-15 cfe", "2026-12-15 impot_societes", "2026-12-15 social"]);
+    expect(cal.deadlines.some((d) => d.kind === "tva" && d.date === "2026-12-19")).toBe(true);
+    expect(cal.companies[0]!.thresholds.find((t) => t.code === "cse")!.state).toBe("non_atteint");
+    const alerts = await listAlerts(A.ctx, [est], "2026-12-10");
+    expect(alerts.filter((a) => a.kind === "echeance").map((a) => a.date)).toEqual(["2026-12-15", "2026-12-15", "2026-12-15"]);
+  });
+});
+
+describe("contrôle qualité par plat", () => {
+  it("cible par plat (recipes.manage), contrôle au passe par un cuisinier, verdict et statistiques", async () => {
+    await expect(setDishTarget(cook(), { recipeId: recipe, portionWeightG: "320" })).rejects.toThrow(PermissionDeniedError);
+    await setDishTarget(A.ctx, { recipeId: recipe, portionWeightG: "320", tolerancePct: "", platingStandard: "Frites à droite" });
+    const ok = await recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, weightG: "330", platingOk: "oui", temperatureOk: "" }, null, new Date("2026-12-01T12:10:00Z"));
+    expect(ok).toMatchObject({ conform: true, verdict: "conforme", deltaG: 10 });
+    const ko = await recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, weightG: "280", platingOk: "oui", temperatureOk: "oui" }, null, new Date("2026-12-01T12:20:00Z"));
+    expect(ko).toMatchObject({ conform: false, verdict: "trop_leger" });
+    await expect(recordDishCheck(cook(), { establishmentId: est, recipeId: recipe, platingOk: "non" })).rejects.toThrow(/dressage/i);
+    await expect(recordDishCheck(B.ctx, { establishmentId: estB, recipeId: recipe, platingOk: "oui" })).rejects.toThrow(/Plat introuvable/);
+    const checks = await listDishChecks(A.ctx, est, "2026-11-01", today);
+    expect(checks).toHaveLength(2);
+    expect(dishStats(checks)[0]).toMatchObject({ count: 2, conform: 1, light: 1, avgDeltaG: -15 });
+  });
+});
+
+describe("liste d'attente des réservations", () => {
+  it("une annulation propose la place par e-mail au premier inscrit qui convient, puis réservation en un clic", async () => {
+    await createDefaultServices(A.ctx, est);
+    await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "bistrot@example.com", senderName: "Le Bistrot", appUrl: "http://localhost:3000" } });
+    const day = "2027-03-12";
+    const res = await createReservation(A.ctx, { establishmentId: est, day, time: "20:00", covers: 4, name: "Partant", phone: "0600000001" });
+    await expect(addToWaitlist(A.ctx, { establishmentId: est, day, timeFrom: "19:00", timeTo: "21:00", covers: 2, name: "Sans contact" }, today)).rejects.toThrow(/téléphone ou un e-mail/);
+    await expect(addToWaitlist(A.ctx, { establishmentId: est, day: "2026-11-30", timeFrom: "19:00", timeTo: "21:00", covers: 2, name: "Passé", phone: "0600000009" }, today)).rejects.toThrow(/passé/);
+    const phoneOnly = await addToWaitlist(A.ctx, { establishmentId: est, day, timeFrom: "19:00", timeTo: "21:00", covers: 2, name: "Téléphone seul", phone: "0600000002" }, today);
+    const first = await addToWaitlist(A.ctx, { establishmentId: est, day, timeFrom: "19:30", timeTo: "21:00", covers: 3, name: "Alice Exemple", email: "alice@example.com" }, today);
+    await addToWaitlist(A.ctx, { establishmentId: est, day, timeFrom: "19:00", timeTo: "22:00", covers: 2, name: "Bruno Exemple", email: "bruno@example.com" }, today);
+    const r = await setReservationStatus(A.ctx, res.reservation.id, "annulee", { reason: "Client malade" });
+    expect(r.waitlistOffered).toBe("Alice Exemple");
+    const mails = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "reservation_liste_attente"));
+    expect(mails.map((m) => m.toEmail)).toEqual(["alice@example.com"]);
+    expect(mails[0]!.subject).toContain("20 h 00");
+    const list = await listWaitlist(viewer(), est, today);
+    expect(list.find((w) => w.id === first.id)).toMatchObject({ status: "proposee", offeredTime: "20:00" });
+    expect(list.find((w) => w.id === phoneOnly.id)!.freeSlots).toContain("20:00");
+    const conv = await convertWaitlist(A.ctx, first.id, { time: "20:00" });
+    expect(conv.reservation).toMatchObject({ day, time: "20:00", covers: 3, name: "Alice Exemple" });
+    await expect(convertWaitlist(A.ctx, first.id, { time: "20:00" })).rejects.toThrow(/plus en attente/);
+    await removeFromWaitlist(A.ctx, phoneOnly.id, "A trouvé ailleurs");
+    expect((await listWaitlist(A.ctx, est, today)).find((w) => w.id === phoneOnly.id)).toMatchObject({ status: "annulee", closeReason: "A trouvé ailleurs" });
+  });
+  it("proposition automatique coupée : l'annulation ne prévient personne ; droits", async () => {
+    await expect(setWaitlistAutoOffer(viewer(), est, false)).rejects.toThrow(PermissionDeniedError);
+    await setWaitlistAutoOffer(A.ctx, est, false);
+    const res = await createReservation(A.ctx, { establishmentId: est, day: "2027-03-12", time: "19:00", covers: 2, name: "Autre", phone: "0600000003" });
+    const r = await setReservationStatus(A.ctx, res.reservation.id, "annulee", { reason: "Annulé" });
+    expect(r.waitlistOffered).toBeNull();
+    await expect(addToWaitlist(viewer(), { establishmentId: est, day: "2027-03-12", timeFrom: "19:00", timeTo: "21:00", covers: 2, name: "X", phone: "0600000004" }, today)).rejects.toThrow(PermissionDeniedError);
+    await expect(listWaitlist(B.ctx, est, today)).rejects.toThrow(PermissionDeniedError);
+  });
+});

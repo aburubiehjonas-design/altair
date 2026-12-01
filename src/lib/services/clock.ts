@@ -62,6 +62,61 @@ export async function removePin(ctx: AccessContext, employeeId: string, dbx: DB 
   });
 }
 
+/* Qui choisit le code (v0.160) : le responsable seul, ou aussi le salarié depuis son profil. */
+
+export async function getPinPolicy(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return { byEmployee: (await qrSettings(ctx.organizationId, establishmentId, dbx))?.pinByEmployee ?? false };
+}
+
+export async function setPinPolicy(ctx: AccessContext, establishmentId: string, byEmployee: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.clockQrSettings;
+  await dbx.transaction(async (tx) => {
+    await tx.insert(t).values({ establishmentId, organizationId: ctx.organizationId, secret: randomBytes(32).toString("base64url"), pinByEmployee: byEmployee, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: t.establishmentId, set: { pinByEmployee: byEmployee, updatedBy: ctx.userId, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_policy", entityType: "establishment", entityId: establishmentId, after: { byEmployee } });
+  });
+}
+
+/** Un salarié connecté (espace salarié ou accès HACCP) voit l'état de son propre code. */
+function assertSelfPin(ctx: AccessContext) {
+  if (!hasPermission(ctx, "self.view") && !hasPermission(ctx, "haccp.record")) assertPermission(ctx, "self.view");
+}
+
+/** Fiches salarié du compte connecté : a-t-il un code, peut-il le choisir lui-même. */
+export async function myPinStatus(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertSelfPin(ctx);
+  const rows = await dbx.select({ id: schema.employees.id, est: schema.establishments.name, estId: schema.employees.establishmentId, pin: schema.clockPins.employeeId, byEmployee: schema.clockQrSettings.pinByEmployee })
+    .from(schema.employees)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
+    .leftJoin(schema.clockPins, eq(schema.clockPins.employeeId, schema.employees.id))
+    .leftJoin(schema.clockQrSettings, eq(schema.clockQrSettings.establishmentId, schema.employees.establishmentId))
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId), isNull(schema.employees.archivedAt)))
+    .orderBy(asc(schema.establishments.name));
+  return rows.map((r) => ({ employeeId: r.id, establishment: r.est, hasPin: !!r.pin, canChoose: !!r.byEmployee }));
+}
+
+/** Le salarié choisit son propre code, si le responsable l'a permis pour son établissement. Le code n'est jamais journalisé. */
+export async function setOwnPin(ctx: AccessContext, employeeId: string, pin: string, dbx: DB = defaultDb) {
+  assertSelfPin(ctx);
+  if (!isUuid(employeeId)) throw new ClockError("Salarié introuvable.");
+  const [e] = await dbx.select().from(schema.employees).where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)));
+  if (!e || e.archivedAt) throw new ClockError("Salarié introuvable.");
+  if (!(await qrSettings(ctx.organizationId, e.establishmentId, dbx))?.pinByEmployee) throw new ClockError("Votre responsable fixe lui-même les codes : demandez-lui de changer le vôtre.");
+  const p = pin.trim();
+  const problem = pinProblem(p);
+  if (problem) throw new ClockError(problem);
+  const pinHash = await hashPassword(p);
+  await dbx.transaction(async (tx) => {
+    await tx.insert(schema.clockPins).values({ employeeId, organizationId: ctx.organizationId, pinHash, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: schema.clockPins.employeeId, set: { pinHash, failedAttempts: 0, lockedUntil: null, updatedBy: ctx.userId, updatedAt: new Date() } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_self_set", entityType: "employee", entityId: employeeId });
+  });
+}
+
 /** Salariés actifs d'un établissement et état de leur code (jamais le code). */
 export async function pinList(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "clock.manage");

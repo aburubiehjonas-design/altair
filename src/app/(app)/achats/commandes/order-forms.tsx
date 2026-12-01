@@ -46,8 +46,10 @@ export type CatalogRow = {
   priceHint: string | null; suggested: string | null;
 };
 
-export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
+export function OrderEditor({ orderId, catalog, others, initial, supplier, group }: {
   orderId: string; catalog: CatalogRow[]; others: CatalogRow[];
+  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
+  group?: { href: string; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
   supplier: { minOrderHt: string | null; cutoff: string | null; fee: DeliveryFeeRule };
 }) {
@@ -162,14 +164,15 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier }: {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-6" aria-live="polite">
             <dt className="text-muted">Produits ({filled.length})</dt><dd className="num text-right">{formatEUR(linesHt)}</dd>
-            <dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(fee)}</dd>
-            <dt className="font-semibold">Total HT</dt><dd className="num text-right font-semibold">{formatEUR(linesHt.add(fee))}</dd>
+            {group ? <><dt className="text-muted">Frais de livraison</dt><dd className="text-right text-xs text-muted">répartis sur la commande groupée</dd></> : <><dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(fee)}</dd></>}
+            <dt className="font-semibold">{group ? "Produits HT" : "Total HT"}</dt><dd className="num text-right font-semibold">{formatEUR(group ? linesHt : linesHt.add(fee))}</dd>
             {supplier.minOrderHt && <><dt className="text-muted">Minimum {formatEUR(Money.of(supplier.minOrderHt))}</dt><dd className="text-right">{below ? <Badge tone="danger">manque {formatEUR(Money.of(supplier.minOrderHt).sub(linesHt))}</Badge> : <Badge tone="success">atteint</Badge>}</dd></>}
             {supplier.cutoff && <><dt className="text-muted">Heure limite</dt><dd className="text-right">{supplier.cutoff}</dd></>}
           </dl>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer</Button>
-            <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>
+            {group ? <a href={group.href} className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm hover:border-accent">Commande groupée{group.number ? ` ${group.number}` : ""} →</a>
+              : <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>}
           </div>
         </div>
       </div>

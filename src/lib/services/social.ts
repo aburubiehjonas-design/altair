@@ -28,6 +28,7 @@ import { writeAudit } from "./audit";
 import { notify } from "./feedback";
 import { membersWithAccess } from "./reputation-policy";
 import { requireEstablishment } from "./scope";
+import { bestTimesUnchecked, postWarningsUnchecked, slotTime } from "./social-insights";
 
 export class SocialError extends Error {}
 export const META_PROVIDER = "meta";
@@ -47,11 +48,15 @@ export const settingsSchema = z.object({
   closureDaysBefore: z.coerce.number().int().min(0, "Entre 0 et 14 jours").max(14, "Entre 0 et 14 jours"),
   autoReviews: z.boolean(), reviewMinRating: z.coerce.number().int().min(4, "Note minimale : 4 ou 5").max(5, "Note minimale : 4 ou 5"), reviewTime: hhmm("Avis"),
   hashtags: z.string().trim().max(500, "Hashtags : 500 caractères au plus").optional().nullable().transform((v) => v || null),
+  maxPostsPerDay: z.coerce.number().int().min(1, "Publications par jour : de 1 à 5").max(5, "Publications par jour : de 1 à 5").optional().default(2),
+  repeatDays: z.coerce.number().int().min(0, "Écart entre deux publications du même sujet : de 0 à 90 jours").max(90, "Écart entre deux publications du même sujet : de 0 à 90 jours").optional().default(14),
+  autoBestTimes: z.boolean().optional().default(false),
 });
 export type SocialSettingsInput = z.input<typeof settingsSchema>;
 export const DEFAULT_SOCIAL_SETTINGS = {
   networks: ["instagram", "facebook"], requireApproval: true, autoMenu: false, menuTime: "11:00", autoEvents: false, eventTime: "18:00",
   closureDaysBefore: 3, autoReviews: false, reviewMinRating: 5, reviewTime: "17:30", hashtags: null as string | null,
+  maxPostsPerDay: 2, repeatDays: 14, autoBestTimes: false,
 };
 
 export async function getSocialSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -60,7 +65,8 @@ export async function getSocialSettings(ctx: AccessContext, establishmentId: str
   const [r] = await dbx.select().from(S).where(and(eq(S.establishmentId, e.id), eq(S.organizationId, ctx.organizationId)));
   if (!r) return { configured: false, ...DEFAULT_SOCIAL_SETTINGS };
   return { configured: true, networks: r.networks, requireApproval: r.requireApproval, autoMenu: r.autoMenu, menuTime: r.menuTime, autoEvents: r.autoEvents, eventTime: r.eventTime,
-    closureDaysBefore: r.closureDaysBefore, autoReviews: r.autoReviews, reviewMinRating: r.reviewMinRating, reviewTime: r.reviewTime, hashtags: r.hashtags };
+    closureDaysBefore: r.closureDaysBefore, autoReviews: r.autoReviews, reviewMinRating: r.reviewMinRating, reviewTime: r.reviewTime, hashtags: r.hashtags,
+    maxPostsPerDay: r.maxPostsPerDay, repeatDays: r.repeatDays, autoBestTimes: r.autoBestTimes };
 }
 
 export async function saveSocialSettings(ctx: AccessContext, establishmentId: string, input: SocialSettingsInput, dbx: DB = defaultDb) {
@@ -289,7 +295,10 @@ export async function listPosts(ctx: AccessContext, establishmentIds: string[], 
     .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds),
       gte(P.scheduledAt, parisInstant(from, "00:00")), lt(P.scheduledAt, parisInstant(addDaysIso(to, 1), "00:00"))))
     .orderBy(asc(P.scheduledAt)).limit(500);
-  return rows.map((r) => ({ ...r, day: parisDay(r.scheduledAt), time: parisTime(r.scheduledAt) }));
+  const out = rows.map((r) => ({ ...r, day: parisDay(r.scheduledAt), time: parisTime(r.scheduledAt) }));
+  // Anti-répétition (v0.164) : trop de publications le même jour, même sujet trop rapproché.
+  const warnings = await postWarningsUnchecked(ctx.organizationId, out.filter((r) => r.status !== "annule" && r.status !== "publie"), dbx);
+  return out.map((r) => ({ ...r, warnings: warnings.get(r.id) ?? [] }));
 }
 
 /** Nombre de publications à valider (pastille du menu). */
@@ -388,10 +397,23 @@ type Settings = typeof S.$inferSelect;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** Crée la publication automatique (et au besoin son visuel) ; rien si la même origine a déjà une publication. */
-async function createAutoPost(dbx: DB, st: Settings, o: { source: SocialSource; sourceKey: string; at: Date; visualId?: string; newVisual?: StudioContent; format: "carre" | "portrait" | "facebook"; caption: string }): Promise<boolean> {
+async function createAutoPost(dbx: DB, st: Settings, o: { source: SocialSource; sourceKey: string; at: Date; notAfter?: Date; visualId?: string; newVisual?: StudioContent; format: "carre" | "portrait" | "facebook"; caption: string }): Promise<boolean> {
   return dbx.transaction(async (tx: Tx) => {
     const [exists] = await tx.select({ id: P.id }).from(P).where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, o.source), eq(P.sourceKey, o.sourceKey)));
     if (exists) return false;
+    // Anti-répétition (v0.164) : au-delà du nombre de publications par jour réglé, la publication glisse au jour suivant
+    // (même heure, 7 jours au plus). Le menu du jour n'a de sens que le jour même : il n'est jamais déplacé.
+    if (o.source !== "menu_du_jour") {
+      for (let i = 0; i < 7; i++) {
+        const day = parisDay(o.at);
+        const [n] = await tx.select({ n: sql<number>`count(*)::int` }).from(P).where(and(eq(P.establishmentId, st.establishmentId), ne(P.status, "annule"),
+          gte(P.scheduledAt, parisInstant(day, "00:00")), lt(P.scheduledAt, parisInstant(addDaysIso(day, 1), "00:00"))));
+        if ((n?.n ?? 0) < st.maxPostsPerDay) break;
+        const next = new Date(o.at.getTime() + 86_400_000);
+        if (o.notAfter && next.getTime() >= o.notAfter.getTime()) break; // une annonce de fermeture reste avant la fermeture
+        o = { ...o, at: next };
+      }
+    }
     let visualId = o.visualId ?? null;
     if (o.newVisual) {
       const [v] = await tx.insert(V).values({ organizationId: st.organizationId, establishmentId: st.establishmentId, template: o.newVisual.template, format: o.format,
@@ -427,6 +449,15 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     const before = created;
     try {
       const brand = await loadBrand(st.organizationId, st.establishmentId, dbx);
+      // Horaires automatiques (v0.164) : meilleur horaire calculé du jour visé, sinon l'heure fixe réglée.
+      const best = st.autoBestTimes ? await bestTimesUnchecked(st.organizationId, st.establishmentId, now, dbx) : null;
+      const slot = (fixed: string, minDay?: string) => {
+        const first = minDay ?? today;
+        let at = nextSlot(now, slotTime(best, first, fixed), minDay);
+        const d = parisDay(at);
+        if (best && d !== first) at = nextSlot(now, slotTime(best, d, fixed), d);
+        return at;
+      };
       const visuals = (template: string, since: Date) => dbx.select({ id: V.id, format: V.format, content: V.content, caption: V.caption, hasPhoto: sql<boolean>`${V.photo} IS NOT NULL` }).from(V)
         .where(and(eq(V.organizationId, st.organizationId), eq(V.establishmentId, st.establishmentId), eq(V.template, template), gte(V.updatedAt, since)));
       const complete = (template: "menu_du_jour" | "evenement", v: { content: unknown; hasPhoto: boolean }) => { try { return missingFields(parseContent(template, v.content), v.hasPhoto).length === 0; } catch { return false; } };
@@ -445,7 +476,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
           const [used] = await dbx.select({ id: P.id }).from(P).where(eq(P.visualId, v.id)).limit(1);
           if (used || !isPostableFormat(v.format) || !complete("evenement", v)) continue;
           const caption = v.caption?.trim() || suggestCaption(parseContent("evenement", v.content), brand);
-          if (await createAutoPost(dbx, st, { source: "evenement", sourceKey: v.id, at: nextSlot(now, st.eventTime), visualId: v.id, format: v.format, caption })) created++;
+          if (await createAutoPost(dbx, st, { source: "evenement", sourceKey: v.id, at: slot(st.eventTime), visualId: v.id, format: v.format, caption })) created++;
         }
         const X = schema.reservationExceptions;
         const closures = await dbx.select({ id: X.id, day: X.day, note: X.note }).from(X)
@@ -453,10 +484,10 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
         for (const c of closures) {
           const announce = addDaysIso(c.day, -st.closureDaysBefore);
           if (announce > today) continue; // pas encore le moment : la passe d'un jour suivant s'en charge
-          const at = nextSlot(now, st.eventTime);
+          const at = slot(st.eventTime);
           if (at.getTime() >= parisInstant(c.day, "00:00").getTime()) continue;
           const content: StudioContent = { template: "evenement", data: closureEventContent(c.day, c.note, today) };
-          if (await createAutoPost(dbx, st, { source: "fermeture", sourceKey: c.id, at, newVisual: content, format: "carre", caption: suggestCaption(content, brand) })) created++;
+          if (await createAutoPost(dbx, st, { source: "fermeture", sourceKey: c.id, at, notAfter: parisInstant(c.day, "00:00"), newVisual: content, format: "carre", caption: suggestCaption(content, brand) })) created++;
         }
       }
       if (st.autoReviews) {
@@ -472,7 +503,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
           const [last] = await dbx.select({ at: P.scheduledAt }).from(P).where(and(eq(P.establishmentId, st.establishmentId), eq(P.source, "avis"), ne(P.status, "annule"))).orderBy(desc(P.scheduledAt)).limit(1);
           const minDay = last && last.at.getTime() >= now.getTime() - 86_400_000 ? addDaysIso(parisDay(last.at), 1) : undefined;
           const content: StudioContent = { template: "avis", data: reviewVisualContent({ rating: r.rating, author: r.author, text: r.text!, sourceLabel: sourceLabel(r.source) }) };
-          if (await createAutoPost(dbx, st, { source: "avis", sourceKey: r.id, at: nextSlot(now, st.reviewTime, minDay), newVisual: content, format: "carre", caption: suggestCaption(content, brand) })) created++;
+          if (await createAutoPost(dbx, st, { source: "avis", sourceKey: r.id, at: slot(st.reviewTime, minDay), newVisual: content, format: "carre", caption: suggestCaption(content, brand) })) created++;
         }
       }
     } catch (e) {

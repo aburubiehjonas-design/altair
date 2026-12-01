@@ -138,3 +138,25 @@ export function tableFit(tables: { id: string; seats: number | null }[], busy: {
   if (free.some((t) => (t.seats ?? 0) >= covers)) return "table";
   return free.reduce((a, t) => a + (t.seats ?? 0), 0) >= covers ? "assembler" : "aucune";
 }
+
+/* ───────── Liste d'attente (v0.162) ───────── */
+
+export const WAITLIST_STATUSES = [
+  { code: "en_attente", label: "En attente", tone: "info" },
+  { code: "proposee", label: "Place proposée", tone: "warning" },
+  { code: "convertie", label: "Réservation faite", tone: "success" },
+  { code: "annulee", label: "Retirée", tone: "neutral" },
+] as const;
+export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number]["code"];
+export const waitlistLabel = (s: string) => WAITLIST_STATUSES.find((x) => x.code === s)?.label ?? s;
+export const waitlistTone = (s: string) => WAITLIST_STATUSES.find((x) => x.code === s)?.tone ?? "neutral";
+
+/**
+ * Première personne de la liste d'attente à qui proposer une place libérée : même jour, heure libérée dans sa plage,
+ * pas plus de couverts que ceux libérés. Ordre d'inscription (premier arrivé, premier servi).
+ */
+export function pickWaitlistMatch<T extends { status: string; day: string; timeFrom: string; timeTo: string; covers: number; createdAt: Date }>(entries: readonly T[], freed: { day: string; time: string; covers: number }): T | null {
+  const ok = entries.filter((e) => e.status === "en_attente" && e.day === freed.day && e.timeFrom <= freed.time && freed.time <= e.timeTo && e.covers <= freed.covers);
+  ok.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return ok[0] ?? null;
+}

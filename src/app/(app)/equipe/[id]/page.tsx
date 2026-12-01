@@ -10,6 +10,8 @@ import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
 import { FILE_CATEGORIES, employeeAccess, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/employee-space";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { ActionForm } from "@/components/ui/action-form";
+import { AccessPartsFields } from "@/components/team/access-parts-fields";
+import { describeParts } from "@/lib/team/access-parts";
 import { accessKindAction, deleteFileAction, grantAccessAction, revokeAccessAction, uploadFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction, sendForSignatureAction } from "../signature-actions";
 import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures } from "@/lib/services/signatures";
@@ -26,8 +28,8 @@ import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
 import { DPAE_API } from "@/lib/integrations/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
+import { DevelopmentCard } from "@/components/team/development-card";
 
-const ACCESS_KINDS = [{ code: "staff", label: "Espace salarié complet" }, { code: "cuisine", label: "HACCP seulement (cuisine)" }, { code: "rh", label: "RH et planning" }] as const;
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -113,6 +115,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
+      {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
       <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
@@ -171,32 +174,29 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{e.emergencyPhone}</a></>}</> : null}</Row>
             </dl>
           </Card>
+          <DevelopmentCard employeeId={e.id} />
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
           {access && (
             <Card className="xl:col-span-2">
-              <CardTitle hint="Espace salarié, HACCP seulement, ou RH et planning">Accès salarié</CardTitle>
+              <CardTitle hint="Espace salarié, HACCP, RH et planning : un, deux ou les trois">Accès salarié</CardTitle>
               {access.linked && access.active ? (
-                <p className="mb-3 text-sm">Accès ouvert pour <strong>{access.email}</strong>{access.role ? ` (${ROLE_LABEL[access.role as keyof typeof ROLE_LABEL]})` : ""}. {access.shared ? "Compte partagé avec une autre organisation : la personne utilise son mot de passe habituel (« mot de passe oublié » sinon)." : access.lastLoginAt ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : access.pendingInviteUntil ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.` : "Pas encore connecté."}</p>
+                <p className="mb-3 text-sm">Accès ouvert pour <strong>{access.email}</strong>{access.parts ? ` (${describeParts(access.parts)})` : access.role ? ` (${ROLE_LABEL[access.role as keyof typeof ROLE_LABEL]})` : ""}. {access.shared ? "Compte partagé avec une autre organisation : la personne utilise son mot de passe habituel (« mot de passe oublié » sinon)." : access.lastLoginAt ? `Dernière connexion le ${access.lastLoginAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.` : access.pendingInviteUntil ? `Lien d'invitation valable jusqu'au ${access.pendingInviteUntil.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, pas encore utilisé.` : "Pas encore connecté."}</p>
               ) : (
-                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. « Espace salarié » : son planning, ses documents, les messages et l'HACCP. « HACCP seulement » : uniquement l'HACCP, les tâches du jour et les pannes. « RH et planning » : les fiches salariés, le planning, la pointeuse et les documents RH.` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
+                <p className="mb-3 text-sm text-muted">{access.email ? `Le salarié n'a pas encore d'accès. Un compte sera créé pour ${access.email}, limité à son établissement. Cochez un ou plusieurs accès : « Espace salarié » (son planning, ses documents, les messages), « HACCP » (relevés, nettoyage, traçabilité, tâches du jour), « RH et planning » (fiches salariés, planning de l'équipe, pointeuse, documents RH).` : "Renseignez l'e-mail du salarié sur sa fiche pour lui ouvrir un accès."}</p>
               )}
               {canManage && !e.archivedAt && (
                 <div className="flex flex-wrap items-start gap-3">
                   {(!access.linked || !access.active || (!access.lastLoginAt && !access.shared)) && access.email && (
                     <ActionForm action={grantAccessAction} hidden={{ employeeId: e.id }} submit={access.linked && access.active ? "Nouveau lien d'invitation" : "Ouvrir l'accès"} pending="Ouverture…" className="min-w-0 flex-1">
-                      <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="mb-1 text-xs text-muted">Type d&apos;accès</legend>
-                        {ACCESS_KINDS.map((k) => <label key={k.code} className="flex items-center gap-2"><input type="radio" name="kind" value={k.code} defaultChecked={(access.role ?? "staff") === k.code || (k.code === "staff" && !ACCESS_KINDS.some((x) => x.code === access.role))} />{k.label}</label>)}
-                      </fieldset>
+                      <AccessPartsFields defaults={access.linked && access.parts?.length ? access.parts : undefined} />
                     </ActionForm>
                   )}
-                  {access.linked && access.active && (!!access.lastLoginAt || access.shared) && ACCESS_KINDS.some((k) => k.code === access.role) && (
-                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Changer le type d'accès" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-accent" className="flex flex-wrap items-end gap-2 space-y-0">
-                      <select name="kind" defaultValue={access.role ?? "staff"} aria-label="Type d'accès" className="h-9 rounded-lg border border-border bg-surface px-2 text-sm">
-                        {ACCESS_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}
-                      </select>
+                  {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
+                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-accent" className="min-w-0 flex-1">
+                      <AccessPartsFields defaults={access.parts} />
                     </ActionForm>
                   )}
-                  {access.linked && access.active && ACCESS_KINDS.some((k) => k.code === access.role) && (
+                  {access.linked && access.active && access.parts && (
                     <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-4 text-sm hover:border-danger hover:text-danger" />
                   )}
                 </div>

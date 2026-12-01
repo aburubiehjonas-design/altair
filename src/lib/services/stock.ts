@@ -363,6 +363,10 @@ export const recipeSchema = z.object({
     itemId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
     subRecipeId: z.string().uuid().nullable().optional().transform((v) => v ?? null),
     quantity: qtyStr, unit: z.string().min(1),
+    /** Perte de préparation en % (vide = aucune) : la quantité saisie est alors nette. */
+    wastePct: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+      .refine((v) => v === null || /^\d{1,2}(\.\d{1,2})?$/.test(v), "Perte de préparation invalide (de 0 à 99 %)")
+      .transform((v) => (v === null || Number(v) === 0 ? null : v)),
   }).refine((l) => (l.itemId === null) !== (l.subRecipeId === null), "Ingrédient obligatoire")).max(100, "100 ingrédients au maximum"),
 }).refine((r) => (r.yieldQuantity === null) === (r.yieldUnit === null), { message: "Rendement : indiquez la quantité et l'unité", path: ["yieldQuantity"] })
   .refine((r) => r.yieldUnit === null || ["kg", "g", "L", "cl", "pièce"].includes(r.yieldUnit), { message: "Unité de rendement invalide", path: ["yieldUnit"] });
@@ -409,9 +413,9 @@ export async function loadRecipeVersionsUnchecked(ctx: AccessContext, dbx: DB = 
 }
 
 /** Composition comparable (portions, rendement, lignes dans l'ordre, quantités normalisées). */
-const compositionKey = (c: { portions: string; yieldQuantity: string | null; yieldUnit: string | null; lines: readonly { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }[] }) =>
+const compositionKey = (c: { portions: string; yieldQuantity: string | null; yieldUnit: string | null; lines: readonly { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string | null }[] }) =>
   JSON.stringify([new D(c.portions).toString(), c.yieldQuantity ? new D(c.yieldQuantity).toString() : null, c.yieldUnit,
-    c.lines.map((l) => [l.itemId, l.subRecipeId, new D(l.quantity).toString(), l.unit])]);
+    c.lines.map((l) => [l.itemId, l.subRecipeId, new D(l.quantity).toString(), l.unit, ...(l.wastePct ? [new D(l.wastePct).toString()] : [])])]);
 
 /** Historique des versions d'une fiche, de la plus récente à la plus ancienne. */
 export async function recipeVersionHistory(ctx: AccessContext, recipeId: string, dbx: DB = defaultDb) {
@@ -478,7 +482,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
   };
   const day = parisToday();
   if (data.effectiveFrom && data.effectiveFrom > day) throw new StockError("La date d'effet ne peut pas être dans le futur.");
-  const composition = { portions: data.portions, yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit, lines: data.lines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })) };
+  const composition = { portions: data.portions, yieldQuantity: data.yieldQuantity, yieldUnit: data.yieldUnit, lines: data.lines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit, ...(l.wastePct ? { wastePct: l.wastePct } : {}) })) };
   try {
     return await dbx.transaction(async (tx) => {
       const V = schema.recipeVersions;
@@ -498,7 +502,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
         if (!last) {
           // Fiche sans historique (créée hors formulaire) : sa composition d'avant devient la version d'origine.
           [last] = await tx.insert(V).values({ organizationId: ctx.organizationId, recipeId: id, version: 1, effectiveFrom: null, portions: before!.portions, yieldQuantity: before!.yieldQuantity, yieldUnit: before!.yieldUnit,
-            lines: oldLines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })), createdBy: before!.createdBy }).returning();
+            lines: oldLines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit, ...(l.wastePct ? { wastePct: l.wastePct } : {}) })), createdBy: before!.createdBy }).returning();
         }
         if (compositionKey(last!) !== compositionKey(composition)) {
           const from = data.effectiveFrom ?? day;
@@ -534,9 +538,9 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
   return dbx.transaction(async (tx) => {
     const { id: _id, createdAt: _c, archivedAt: _a, createdBy: _b, updatedAt: _u, name: _n, ...rest } = r;
     const [row] = await tx.insert(schema.recipes).values({ ...rest, name, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
-    if (lines.length) await tx.insert(schema.recipeLines).values(lines.map((l) => ({ organizationId: ctx.organizationId, recipeId: row!.id, position: l.position, itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })));
+    if (lines.length) await tx.insert(schema.recipeLines).values(lines.map((l) => ({ organizationId: ctx.organizationId, recipeId: row!.id, position: l.position, itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit, wastePct: l.wastePct })));
     await tx.insert(schema.recipeVersions).values({ organizationId: ctx.organizationId, recipeId: row!.id, version: 1, effectiveFrom: null, portions: r.portions, yieldQuantity: r.yieldQuantity, yieldUnit: r.yieldUnit,
-      lines: lines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit })), createdBy: ctx.userId });
+      lines: lines.map((l) => ({ itemId: l.itemId, subRecipeId: l.subRecipeId, quantity: l.quantity, unit: l.unit, ...(l.wastePct ? { wastePct: l.wastePct } : {}) })), createdBy: ctx.userId });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.duplicate", entityType: "recipe", entityId: row!.id, after: { from: id, name } });
     return row!;
   });
