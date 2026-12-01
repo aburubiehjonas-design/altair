@@ -672,9 +672,15 @@ export const recipeLines = pgTable("recipe_lines", {
   /** Quantité brute pour la recette entière, dans l'unité indiquée (convertie vers l'unité d'achat ou de rendement). */
   quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
   unit: text("unit").notNull(),
+  /**
+   * Perte de préparation (épluchage, parage, cuisson) en % du brut. Renseignée : `quantity` est la quantité NETTE et le coût
+   * comme la sortie de stock portent sur la quantité brute = nette ÷ (1 − perte). NULL : `quantity` est la quantité brute.
+   */
+  wastePct: numeric("waste_pct", { precision: 5, scale: 2 }),
   createdAt: createdAt(),
 }, (t) => [
   index("recipe_lines_recipe_idx").on(t.recipeId),
+  check("recipe_lines_waste_ck", sql`${t.wastePct} IS NULL OR (${t.wastePct} >= 0 AND ${t.wastePct} < 100)`),
   index("recipe_lines_sub_idx").on(t.subRecipeId),
   check("recipe_lines_qty_ck", sql`${t.quantity} > 0`),
   check("recipe_lines_source_ck", sql`(${t.itemId} IS NULL) <> (${t.subRecipeId} IS NULL)`),
@@ -696,7 +702,7 @@ export const recipeVersions = pgTable("recipe_versions", {
   portions: numeric("portions", { precision: 10, scale: 2 }).notNull(),
   yieldQuantity: numeric("yield_quantity", { precision: 19, scale: 4 }),
   yieldUnit: text("yield_unit"),
-  lines: jsonb("lines").$type<{ itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }[]>().notNull(),
+  lines: jsonb("lines").$type<{ itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string | null }[]>().notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
 }, (t) => [
@@ -4564,3 +4570,39 @@ export const clockEventPhotos = pgTable("clock_event_photos", {
   data: bytea("data").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("clock_event_photos_org_idx").on(t.organizationId, t.createdAt), check("clock_event_photos_size_ck", sql`octet_length(${t.data}) <= 307200`)]);
+
+/* ──────────────── Médiathèque (v0.161) ──────────────── */
+
+/**
+ * Photo de la médiathèque : plats, salle, équipe, ambiance. Alimentée seule par les photos des fiches techniques
+ * (source « fiche », reliée à la fiche) et par les photos posées dans le Studio (source « studio ») ; l'envoi direct
+ * reste possible (source « upload »). Une même image (empreinte SHA-256) n'est gardée qu'une fois par organisation.
+ * `establishment_id` NULL = commune à tous les établissements (les fiches techniques sont communes).
+ * `used_count` / `last_used_at` : réemplois par le Studio (base de l'anti-répétition des publications).
+ */
+export const mediaAssets = pgTable("media_assets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+  title: text("title").notNull(),
+  tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+  source: text("source").notNull().default("upload"),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  usedCount: integer("used_count").notNull().default(0),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("media_assets_org_idx").on(t.organizationId, t.createdAt),
+  index("media_assets_recipe_idx").on(t.recipeId),
+  uniqueIndex("media_assets_hash_uq").on(t.organizationId, t.sha256),
+  check("media_assets_source_ck", sql`${t.source} IN ('upload', 'fiche', 'studio')`),
+  check("media_assets_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
+  check("media_assets_size_ck", sql`${t.size} BETWEEN 1 AND 5242880`),
+  check("media_assets_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 120`),
+]);

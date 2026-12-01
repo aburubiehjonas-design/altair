@@ -1,0 +1,184 @@
+/**
+ * Médiathèque (v0.161) : toutes les photos de l'organisation au même endroit, réutilisables par le Studio et les
+ * publications. Elle se remplit seule : photo du plat posée sur une fiche technique (source « fiche »), photo posée dans
+ * un visuel du Studio (source « studio »). L'envoi direct (source « upload ») reste possible.
+ * Droits : voir = `marketing.view` ou `recipes.view` ; gérer = `marketing.manage` ; photo d'une fiche = `recipes.manage`.
+ * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
+ */
+import { createHash } from "node:crypto";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { writeAudit } from "./audit";
+import { sniffMime } from "./employee-space";
+import { requireEstablishment } from "./scope";
+
+export class MediaError extends Error {}
+export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+export const MEDIA_SOURCES = { upload: "Envoyée", fiche: "Fiche technique", studio: "Studio" } as const;
+export type MediaSource = keyof typeof MEDIA_SOURCES;
+const M = schema.mediaAssets;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+function canView(ctx: AccessContext) {
+  if (!hasPermission(ctx, "marketing.view") && !hasPermission(ctx, "recipes.view")) throw new PermissionDeniedError("marketing.view");
+}
+
+/** Mots-clés : minuscules, sans doublon, 12 au plus, 30 caractères chacun. */
+export function normalizeTags(raw: string | readonly string[] | null | undefined): string[] {
+  const list = typeof raw === "string" ? raw.split(/[,;#\n]/) : raw ?? [];
+  return [...new Set(list.map((t) => t.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 30)).filter(Boolean))].slice(0, 12);
+}
+
+function checkImage(bytes: Uint8Array) {
+  if (!bytes.length) throw new MediaError("Choisissez une photo.");
+  if (bytes.length > MAX_MEDIA_BYTES) throw new MediaError("Photo trop lourde : 5 Mo au maximum.");
+  const mime = sniffMime(bytes);
+  if (!mime || !["image/jpeg", "image/png", "image/webp"].includes(mime)) throw new MediaError("La photo doit être une image JPEG, PNG ou WebP.");
+  return mime;
+}
+
+/**
+ * Ajoute une photo (ou rend celle déjà présente avec la même empreinte, complétée de ses nouveaux mots-clés).
+ * Ne vérifie pas de droit : l'appelant l'a fait (Studio, fiche technique, envoi direct). Filtre organization_id conservé.
+ */
+export async function addMediaUnchecked(tx: Tx | DB, ctx: AccessContext, input: {
+  bytes: Uint8Array; title: string; tags?: string[]; source: MediaSource; establishmentId?: string | null; recipeId?: string | null;
+}): Promise<{ id: string; created: boolean }> {
+  const mime = checkImage(input.bytes);
+  const sha256 = createHash("sha256").update(input.bytes).digest("hex");
+  const title = input.title.trim().slice(0, 120) || "Photo";
+  const tags = normalizeTags(input.tags ?? []);
+  const [found] = await tx.select({ id: M.id, tags: M.tags, recipeId: M.recipeId, archivedAt: M.archivedAt }).from(M).where(and(eq(M.organizationId, ctx.organizationId), eq(M.sha256, sha256)));
+  if (found) {
+    await tx.update(M).set({
+      tags: normalizeTags([...found.tags, ...tags]), archivedAt: null,
+      ...(input.recipeId && !found.recipeId ? { recipeId: input.recipeId } : {}),
+    }).where(eq(M.id, found.id));
+    return { id: found.id, created: false };
+  }
+  const [r] = await tx.insert(M).values({
+    organizationId: ctx.organizationId, establishmentId: input.establishmentId ?? null, recipeId: input.recipeId ?? null, title, tags,
+    source: input.source, mime, data: Buffer.from(input.bytes), size: input.bytes.length, sha256, createdBy: ctx.userId,
+  }).returning({ id: M.id });
+  return { id: r!.id, created: true };
+}
+
+/** Envoi direct dans la médiathèque. */
+export async function uploadMedia(ctx: AccessContext, input: { bytes: Uint8Array; title?: string | null; tags?: string | null; establishmentId?: string | null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const est = input.establishmentId || null;
+  if (est) await requireEstablishment(ctx, est, dbx);
+  return dbx.transaction(async (tx) => {
+    const r = await addMediaUnchecked(tx, ctx, { bytes: input.bytes, title: input.title ?? "Photo", tags: normalizeTags(input.tags), source: "upload", establishmentId: est });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: r.created ? "media.upload" : "media.reuse", entityType: "media_asset", entityId: r.id, after: { title: input.title, establishmentId: est } });
+    return r;
+  });
+}
+
+const listCols = {
+  id: M.id, establishmentId: M.establishmentId, recipeId: M.recipeId, title: M.title, tags: M.tags, source: M.source, mime: M.mime, size: M.size,
+  usedCount: M.usedCount, lastUsedAt: M.lastUsedAt, createdAt: M.createdAt, archivedAt: M.archivedAt,
+};
+
+/** Photos visibles : communes à l'organisation et celles des établissements accessibles. */
+export async function listMedia(ctx: AccessContext, opts: { establishmentIds: string[]; tag?: string | null; source?: string | null; archived?: boolean }, dbx: DB = defaultDb) {
+  canView(ctx);
+  for (const id of opts.establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const tag = opts.tag ? normalizeTags([opts.tag])[0] : null;
+  const rows = await dbx.select({ ...listCols, recipeName: schema.recipes.name }).from(M)
+    .leftJoin(schema.recipes, eq(schema.recipes.id, M.recipeId))
+    .where(and(
+      eq(M.organizationId, ctx.organizationId),
+      opts.establishmentIds.length ? or(isNull(M.establishmentId), inArray(M.establishmentId, opts.establishmentIds)) : isNull(M.establishmentId),
+      opts.archived ? sql`${M.archivedAt} IS NOT NULL` : isNull(M.archivedAt),
+      tag ? sql`${tag} = ANY(${M.tags})` : undefined,
+      opts.source && opts.source in MEDIA_SOURCES ? eq(M.source, opts.source) : undefined,
+    )).orderBy(desc(M.createdAt)).limit(500);
+  const tags = [...new Set(rows.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b, "fr"));
+  return { items: rows, tags };
+}
+
+async function loadMedia(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new MediaError("Photo introuvable.");
+  const [m] = await dbx.select(listCols).from(M).where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+  if (!m) throw new MediaError("Photo introuvable.");
+  if (m.establishmentId) await requireEstablishment(ctx, m.establishmentId, dbx);
+  return m;
+}
+
+export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  canView(ctx);
+  const m = await loadMedia(ctx, id, dbx);
+  const [d] = await dbx.select({ data: M.data }).from(M).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
+  return { data: d!.data, mime: m.mime };
+}
+
+export async function updateMedia(ctx: AccessContext, id: string, input: { title: string; tags: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const m = await loadMedia(ctx, id, dbx);
+  const title = input.title.trim().slice(0, 120);
+  if (!title) throw new MediaError("Donnez un titre à la photo.");
+  const tags = normalizeTags(input.tags);
+  await dbx.transaction(async (tx) => {
+    await tx.update(M).set({ title, tags }).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "media.update", entityType: "media_asset", entityId: m.id, before: { title: m.title, tags: m.tags }, after: { title, tags } });
+  });
+}
+
+/** Archive (ou rétablit) une photo : elle n'est plus proposée, les visuels qui l'utilisent gardent leur copie. */
+export async function setMediaArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const m = await loadMedia(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(M).set({ archivedAt: archived ? new Date() : null }).where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "media.archive" : "media.restore", entityType: "media_asset", entityId: m.id });
+  });
+}
+
+/** Note un réemploi par le Studio (alimente l'anti-répétition). Ne vérifie pas de droit : appelé après saveVisual. */
+export async function markMediaUsedUnchecked(tx: Tx | DB, ctx: AccessContext, id: string, at: Date = new Date()) {
+  if (!isUuid(id)) return;
+  await tx.update(M).set({ usedCount: sql`${M.usedCount} + 1`, lastUsedAt: at }).where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+}
+
+/* ──────────────── Photo du plat (fiche technique) ──────────────── */
+
+/** Photo principale de chaque fiche demandée : la plus récente reliée à la fiche et non archivée. */
+export async function recipePhotos(ctx: AccessContext, recipeIds: string[], dbx: DB = defaultDb): Promise<Map<string, string>> {
+  if (!hasPermission(ctx, "recipes.view") && !hasPermission(ctx, "marketing.view")) return new Map();
+  const ids = recipeIds.filter(isUuid);
+  if (!ids.length) return new Map();
+  const rows = await dbx.select({ id: M.id, recipeId: M.recipeId }).from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), inArray(M.recipeId, ids), isNull(M.archivedAt))).orderBy(desc(M.createdAt));
+  const out = new Map<string, string>();
+  for (const r of rows) if (r.recipeId && !out.has(r.recipeId)) out.set(r.recipeId, r.id);
+  return out;
+}
+
+/** Pose (ou remplace) la photo du plat d'une fiche ; l'ancienne reste dans la médiathèque. */
+export async function setRecipePhoto(ctx: AccessContext, recipeId: string, bytes: Uint8Array, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.manage");
+  if (!isUuid(recipeId)) throw new MediaError("Fiche introuvable.");
+  const [r] = await dbx.select({ id: schema.recipes.id, name: schema.recipes.name, course: schema.recipes.course }).from(schema.recipes)
+    .where(and(eq(schema.recipes.id, recipeId), eq(schema.recipes.organizationId, ctx.organizationId)));
+  if (!r) throw new MediaError("Fiche introuvable.");
+  return dbx.transaction(async (tx) => {
+    const res = await addMediaUnchecked(tx, ctx, { bytes, title: r.name, tags: ["plat", r.course], source: "fiche", recipeId: r.id });
+    // La photo choisie devient la principale : la plus récente reliée à la fiche.
+    await tx.update(M).set({ recipeId: r.id, createdAt: new Date() }).where(and(eq(M.id, res.id), eq(M.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.photo_set", entityType: "recipe", entityId: r.id, after: { mediaId: res.id } });
+    return res.id;
+  });
+}
+
+/** Détache la photo du plat (elle reste dans la médiathèque). */
+export async function removeRecipePhoto(ctx: AccessContext, recipeId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "recipes.manage");
+  if (!isUuid(recipeId)) throw new MediaError("Fiche introuvable.");
+  await dbx.transaction(async (tx) => {
+    const rows = await tx.update(M).set({ recipeId: null }).where(and(eq(M.organizationId, ctx.organizationId), eq(M.recipeId, recipeId))).returning({ id: M.id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.photo_remove", entityType: "recipe", entityId: recipeId, after: { detached: rows.length } });
+  });
+}

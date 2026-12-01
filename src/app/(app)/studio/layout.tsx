@@ -8,6 +8,7 @@ export default async function StudioLayout({ children }: { children: ReactNode }
     <>
       <SubNav label="Sections Studio" items={[
         { href: "/studio", label: "Visuels", exact: true, match: ["/studio/nouveau"] },
+        { href: "/studio/mediatheque", label: "Médiathèque" },
         { href: "/studio/charte", label: "Charte graphique" },
       ]} />
       {children}

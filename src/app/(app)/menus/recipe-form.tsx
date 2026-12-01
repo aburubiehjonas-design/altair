@@ -8,7 +8,7 @@ import { FR_VAT_RATES } from "@/lib/finance/vat";
 import { formatVatRate } from "@/lib/finance/format";
 import { D } from "@/lib/finance/decimal";
 import { compatibleUnits, computeRecipeCost } from "@/lib/finance/stock";
-import { PORTION_UNIT, costShares, suggestedPrice } from "@/lib/finance/recipe-graph";
+import { PORTION_UNIT, costShares, grossQuantity, suggestedPrice } from "@/lib/finance/recipe-graph";
 import { formatEUR } from "@/lib/finance/money";
 import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -18,11 +18,11 @@ export type SubRecipeOption = {
   id: string; name: string; units: string[]; portions: string; yieldQuantity: string | null; yieldUnit: string | null;
   totalCost: string | null; subIds: string[]; allergens: string[]; allergenTraces: string[];
 };
-type Line = { key: number; source: string; quantity: string; unit: string };
+type Line = { key: number; source: string; quantity: string; unit: string; waste: string };
 export type RecipeInitial = {
   id?: string; name: string; course: string; portions: string; sellingPriceTtc: string; vatRate: string; method: string;
   yieldQuantity: string; yieldUnit: string; targetMarginPct: string; steps: string[]; allergens: string[]; allergenTraces: string[];
-  lines: { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string }[];
+  lines: { itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string }[];
 };
 
 const COURSES = [["entree", "Entrée"], ["plat", "Plat"], ["dessert", "Dessert"], ["boisson", "Boisson"], ["accompagnement", "Accompagnement"], ["preparation", "Préparation de base"]] as const;
@@ -40,7 +40,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
     name: initial.name, course: initial.course, portions: initial.portions, sellingPriceTtc: initial.sellingPriceTtc, vatRate: initial.vatRate,
     method: initial.method, yieldQuantity: initial.yieldQuantity, yieldUnit: initial.yieldUnit, targetMarginPct: initial.targetMarginPct,
   });
-  const [lines, setLines] = useState<Line[]>(() => initial.lines.map((l) => ({ key: seq++, source: l.itemId ? `item:${l.itemId}` : `recipe:${l.subRecipeId}`, quantity: l.quantity, unit: l.unit })));
+  const [lines, setLines] = useState<Line[]>(() => initial.lines.map((l) => ({ key: seq++, source: l.itemId ? `item:${l.itemId}` : `recipe:${l.subRecipeId}`, quantity: l.quantity, unit: l.unit, waste: l.wastePct ?? "" })));
   const [steps, setSteps] = useState<string[]>(initial.steps.length ? initial.steps : [""]);
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [extra, setExtra] = useState({ contains: initial.allergens, traces: initial.allergenTraces });
@@ -62,14 +62,16 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
   };
   const unitsFor = (source: string) => { const r = resolve(source); return r.item ? compatibleUnits(r.item.unit) : r.sub ? r.sub.units : []; };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const add = () => { const first = items[0]; if (first) setLines((ls) => [...ls, { key: seq++, source: `item:${first.id}`, quantity: "", unit: first.unit }]); };
+  const add = () => { const first = items[0]; if (first) setLines((ls) => [...ls, { key: seq++, source: `item:${first.id}`, quantity: "", unit: first.unit, waste: "" }]); };
 
   // Aperçu par le même moteur que le serveur (decimal.js).
   const preview = useMemo(() => {
     try {
       const costLines = lines.map((l) => {
         const r = resolve(l.source);
-        const quantity = isNum(l.quantity) ? norm(l.quantity) : "0";
+        const net = isNum(l.quantity) ? norm(l.quantity) : "0";
+        const w = norm(l.waste);
+        const quantity = /^\d{1,2}(\.\d{1,2})?$/.test(w) ? grossQuantity(net, w) : net;
         if (r.item) return { quantity, unit: l.unit, itemUnit: r.item.unit, unitPriceHt: r.item.price };
         const sub = r.sub;
         if (!sub || !sub.totalCost) return { quantity, unit: l.unit, itemUnit: l.unit, unitPriceHt: null };
@@ -91,7 +93,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
   const payload = JSON.stringify({
     ...head, steps: steps.map((s) => s.trim()).filter(Boolean), allergens: extra.contains, allergenTraces: extra.traces, effectiveFrom: effectiveFrom || null,
     yieldQuantity: head.yieldQuantity.trim() || null, yieldUnit: head.yieldQuantity.trim() ? head.yieldUnit || null : null, targetMarginPct: head.targetMarginPct.trim() || null,
-    lines: lines.map((l) => { const [kind, id] = l.source.split(":"); return { itemId: kind === "item" ? id : null, subRecipeId: kind === "recipe" ? id : null, quantity: norm(l.quantity), unit: l.unit }; }),
+    lines: lines.map((l) => { const [kind, id] = l.source.split(":"); return { itemId: kind === "item" ? id : null, subRecipeId: kind === "recipe" ? id : null, quantity: norm(l.quantity), unit: l.unit, wastePct: norm(l.waste) || null }; }),
   });
   const moveStep = (i: number, d: -1 | 1) => setSteps((st) => { const n = [...st]; const j = i + d; if (j < 0 || j >= n.length) return st; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
 
@@ -124,15 +126,15 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
         <h3 className="mb-2 text-sm font-semibold">Ingrédients et préparations (pour la recette entière)</h3>
         {!items.length && !allowedSubs.length ? <Alert tone="info" title="Aucun produit disponible">Créez d&apos;abord vos produits dans Stock, ou saisissez une facture d&apos;achat.</Alert> : (
           <div className="space-y-2">
-            <div className="hidden grid-cols-[1fr_7rem_6rem_6rem_4rem_2.5rem] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid" aria-hidden>
-              <span>Ingrédient</span><span className="text-right">Quantité</span><span>Unité</span><span className="text-right">Coût</span><span className="text-right">Part</span><span />
+            <div className="hidden grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-wider text-muted lg:grid" aria-hidden>
+              <span>Ingrédient</span><span className="text-right">Quantité</span><span>Unité</span><span className="text-right" title="Perte de préparation (épluchage, parage, cuisson)">Perte %</span><span className="text-right">Coût</span><span className="text-right">Part</span><span />
             </div>
             {lines.map((l, i) => {
               const r = resolve(l.source);
               const cost = preview?.lineCosts[i];
               const share = shares[i];
               return (
-                <div key={l.key} className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-lg border border-border p-2 lg:grid-cols-[1fr_7rem_6rem_6rem_4rem_2.5rem] lg:border-0 lg:p-0">
+                <div key={l.key} className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-lg border border-border p-2 lg:grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] lg:border-0 lg:p-0">
                   <Select aria-label={`Ingrédient ${i + 1}`} value={l.source} onChange={(e) => { const u = unitsFor(e.target.value); update(l.key, { source: e.target.value, unit: u.includes(l.unit) ? l.unit : u[0] ?? l.unit }); }} className="col-span-2 h-10 text-[13px] lg:col-span-1 lg:h-9">
                     {items.length > 0 && <optgroup label="Produits">{items.map((x) => <option key={x.id} value={`item:${x.id}`}>{x.name}{x.price ? "" : " (prix inconnu)"}</option>)}</optgroup>}
                     {allowedSubs.length > 0 && <optgroup label="Préparations">{allowedSubs.map((x) => <option key={x.id} value={`recipe:${x.id}`}>{x.name}{x.totalCost ? "" : " (coût incomplet)"}</option>)}</optgroup>}
@@ -141,6 +143,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
                   <div className="flex items-center gap-2 lg:contents">
                     <Input aria-label={`Quantité ${i + 1}`} inputMode="decimal" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} className="h-10 w-24 text-right text-[13px] lg:h-9 lg:w-full" placeholder="0,250" />
                     <Select aria-label={`Unité ${i + 1}`} value={l.unit} onChange={(e) => update(l.key, { unit: e.target.value })} className="h-10 w-24 text-[13px] lg:h-9 lg:w-full">{(unitsFor(l.source).length ? unitsFor(l.source) : [l.unit]).map((u) => <option key={u} value={u}>{u === PORTION_UNIT ? "portion(s)" : u}</option>)}</Select>
+                    <Input aria-label={`Perte de préparation ${i + 1} (%)`} inputMode="decimal" value={l.waste} onChange={(e) => update(l.key, { waste: e.target.value })} className="h-10 w-20 text-right text-[13px] lg:h-9 lg:w-full" placeholder="0" title="Perte de préparation en % du brut (épluchage, parage, cuisson). Renseignée, la quantité est nette." />
                   </div>
                   <span className="num text-right text-sm">{cost ? formatEUR(cost) : cost === null ? <span className="text-xs text-warning">prix ?</span> : "—"}</span>
                   <span className="num hidden text-right text-xs text-muted lg:block">{share ? pct(share) : ""}</span>
@@ -149,6 +152,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct }: { items: 
               );
             })}
             <Button type="button" variant="secondary" size="sm" onClick={add}><Plus className="h-4 w-4" /> Ajouter un ingrédient</Button>
+            <p className="text-[11px] text-muted">Perte % : part perdue à la préparation (ex. 20 % pour des carottes épluchées). Renseignée, la quantité saisie est nette et ALTAIR compte le brut (nette ÷ (1 − perte)) dans le coût, le stock et les commandes.</p>
             {allowedSubs.length > 0 && <p className="text-[11px] text-muted">Les préparations (fond, sauce, pâte…) sont vos autres fiches : leur coût et leurs allergènes sont repris automatiquement.</p>}
           </div>
         )}

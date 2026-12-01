@@ -129,6 +129,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <p className={`num mt-1 text-2xl font-semibold ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
               <p className="mt-1 text-[11px] text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
             </Link>
+            {tiles.activity && (
+              <Link href={tiles.activity.present !== null ? `/pointeuse${q}` : `/achats/commandes${q}`} className={tile} data-tile="activite">
+                <p className="text-xs text-muted">Activité aujourd&apos;hui</p>
+                <p className="num mt-1 text-2xl font-semibold">{tiles.activity.present === null ? "—" : `${tiles.activity.present} présent${tiles.activity.present > 1 ? "s" : ""}`}{tiles.activity.planned ? <span className="text-sm font-normal text-muted"> / {tiles.activity.planned} prévu{tiles.activity.planned > 1 ? "s" : ""}</span> : null}</p>
+                <ul className="mt-1 space-y-0.5 text-[11px] text-muted">
+                  {tiles.activity.onBreak > 0 && <li>{tiles.activity.onBreak} en pause</li>}
+                  {tiles.activity.deliveries !== null && (
+                    <li className={tiles.activity.lateDeliveries ? "text-warning" : ""} data-activity="livraisons">
+                      {tiles.activity.deliveries ? `${tiles.activity.deliveries} livraison(s) attendue(s)${tiles.activity.nextSuppliers.length ? ` : ${tiles.activity.nextSuppliers.join(", ")}` : ""}` : "Aucune livraison attendue"}
+                      {tiles.activity.lateDeliveries ? ` · ${tiles.activity.lateDeliveries} en retard` : ""}
+                    </li>
+                  )}
+                  {tiles.activity.tasksDone !== null && (
+                    <li className={tiles.activity.tasksLate ? "text-danger" : ""} data-activity="taches">
+                      {tiles.activity.tasksTotal ? `Tâches : ${tiles.activity.tasksDone} / ${tiles.activity.tasksTotal} faites${tiles.activity.tasksLate ? ` · ${tiles.activity.tasksLate} en retard` : ""}` : "Aucune tâche prévue aujourd'hui"}
+                    </li>
+                  )}
+                </ul>
+              </Link>
+            )}
             {budget && (
               <Link href={`/finance/budget${q}`} className={tile} data-tile="budget">
                 <p className="text-xs text-muted">Budget du mois (CA HT)</p>

@@ -24,7 +24,7 @@ export default async function NewVisualPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader eyebrow={`Studio · ${est.name}`} title={`Nouveau visuel : ${templateLabel(sp.m).toLowerCase()}`} />
       <StudioEditor id={null} establishmentId={est.id} template={sp.m} format={sp.m === "evenement" ? "portrait" : "carre"} content={c.data} caption={null}
-        photoUrl={null} logoUrl={brand.hasLogo ? `/studio/logo/${est.id}` : null} brand={brand} recipes={sources.recipes} reviews={sources.reviews} canManage today={today} />
+        photoUrl={null} logoUrl={brand.hasLogo ? `/studio/logo/${est.id}` : null} brand={brand} recipes={sources.recipes} reviews={sources.reviews} media={sources.media} canManage today={today} />
     </>
   );
 }

@@ -1,0 +1,130 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { createProduct } from "@/lib/services/products";
+import { getRecipe, saveRecipe, duplicateRecipe } from "@/lib/services/stock";
+import { createOrder, saveOrderDraft, sendOrder } from "@/lib/services/orders";
+import { dashboardTiles } from "@/lib/services/dashboard";
+import { listMedia, readMedia, recipePhotos, removeRecipePhoto, setRecipePhoto, uploadMedia, setMediaArchived } from "@/lib/services/media";
+import { saveVisual, studioSources } from "@/lib/services/studio";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { grossQuantity } from "@/lib/finance";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// v0.161 : tuile Activité, pertes de préparation, photo du plat et médiathèque. Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, sup: string, carotte: string, boeuf: string;
+const png = (seed: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, seed, seed + 1, seed + 2, 7, 7, 7]);
+const line = (label: string, unit: "kg", quantity: string, price: string) => ({ label, category: "food" as const, quantity, unit, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Rentab");
+  B = await makeTenant("Ailleurs");
+  const co = await createCompany(A.ctx, { legalName: "Rentab SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Rentab" })).id;
+  sup = (await createSupplier(A.ctx, { name: "Primeurs" })).id;
+  carotte = (await createProduct(A.ctx, { name: "Carotte", unit: "kg", category: "food", defaultSupplierId: sup })).id;
+  boeuf = (await createProduct(A.ctx, { name: "Bœuf", unit: "kg", category: "food", defaultSupplierId: sup })).id;
+  await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "P-1", invoiceDate: "2026-11-02", lines: [line("Carotte", "kg", "10", "2.00"), line("Bœuf", "kg", "5", "20.00")] });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Pertes de préparation par ligne de fiche", () => {
+  it("quantité brute = nette ÷ (1 − perte), exacte", () => {
+    expect(grossQuantity("0.200", "20")).toBe("0.25");
+    expect(grossQuantity("1", null)).toBe("1");
+    expect(grossQuantity("1", "0")).toBe("1");
+    expect(() => grossQuantity("1", "100")).toThrow();
+  });
+
+  let bourguignon: string;
+  it("le coût porte sur le brut ; la perte est gardée, versionnée et copiée", async () => {
+    bourguignon = (await saveRecipe(A.ctx, null, { name: "Bourguignon", course: "plat", portions: "4", sellingPriceTtc: "22", vatRate: "0.10",
+      lines: [{ itemId: carotte, quantity: "400", unit: "g", wastePct: "20" }, { itemId: boeuf, quantity: "800", unit: "g", wastePct: "" }] })).id;
+    const r = (await getRecipe(A.ctx, bourguignon))!;
+    // Carottes : 0,4 kg net ÷ 0,8 = 0,5 kg brut × 2 € = 1 € ; bœuf 0,8 kg × 20 € = 16 €.
+    expect(r.cost.totalCost!.toFixed()).toBe("17.00");
+    expect(r.lines.map((l) => l.line.wastePct)).toEqual(["20.00", null]);
+    const [v] = await db.select().from(schema.recipeVersions).where(eq(schema.recipeVersions.recipeId, bourguignon));
+    expect(v!.lines[0]).toMatchObject({ wastePct: "20" });
+    const copy = await duplicateRecipe(A.ctx, bourguignon);
+    expect((await getRecipe(A.ctx, copy.id))!.cost.totalCost!.toFixed()).toBe("17.00");
+  });
+
+  it("changer seulement la perte crée une nouvelle composition ; perte invalide refusée", async () => {
+    await saveRecipe(A.ctx, bourguignon, { name: "Bourguignon", course: "plat", portions: "4", sellingPriceTtc: "22", vatRate: "0.10",
+      lines: [{ itemId: carotte, quantity: "400", unit: "g", wastePct: "50" }, { itemId: boeuf, quantity: "800", unit: "g" }] });
+    expect((await getRecipe(A.ctx, bourguignon))!.cost.totalCost!.toFixed()).toBe("17.60");
+    const versions = await db.select().from(schema.recipeVersions).where(eq(schema.recipeVersions.recipeId, bourguignon));
+    expect(versions.length).toBe(2);
+    await expect(saveRecipe(A.ctx, bourguignon, { name: "Bourguignon", course: "plat", portions: "4", vatRate: "0.10", lines: [{ itemId: carotte, quantity: "400", unit: "g", wastePct: "100" }] })).rejects.toThrow(/Perte/);
+  });
+});
+
+describe("Photo du plat et médiathèque", () => {
+  let recipe: string;
+  beforeAll(async () => { recipe = (await saveRecipe(A.ctx, null, { name: "Tarte Tatin", course: "dessert", portions: "8", vatRate: "0.10", lines: [] })).id; });
+
+  it("la photo posée sur la fiche rejoint la médiathèque, reliée au plat", async () => {
+    const id = await setRecipePhoto(A.ctx, recipe, png(1));
+    expect((await recipePhotos(A.ctx, [recipe])).get(recipe)).toBe(id);
+    const { items, tags } = await listMedia(A.ctx, { establishmentIds: [est] });
+    expect(items.find((m) => m.id === id)).toMatchObject({ source: "fiche", recipeName: "Tarte Tatin", title: "Tarte Tatin" });
+    expect(tags).toContain("plat");
+    expect((await readMedia(A.ctx, id)).mime).toBe("image/png");
+  });
+
+  it("une même image n'est gardée qu'une fois ; le Studio la range et compte son emploi", async () => {
+    const again = await uploadMedia(A.ctx, { bytes: png(1), title: "Doublon", tags: "dessert, Maison" });
+    expect(again.created).toBe(false);
+    await saveVisual(A.ctx, { establishmentId: est, template: "plat", format: "carre", content: { name: "Tarte Tatin", price: "9" }, photo: png(1) });
+    await saveVisual(A.ctx, { establishmentId: est, template: "plat", format: "carre", content: { name: "Terrasse", price: "1" }, photo: png(9) });
+    const { items } = await listMedia(A.ctx, { establishmentIds: [est] });
+    expect(items.length).toBe(2);
+    const tatin = items.find((m) => m.recipeId === recipe)!;
+    expect(tatin.tags).toEqual(expect.arrayContaining(["plat", "dessert", "maison"]));
+    expect(tatin.usedCount).toBe(1);
+    expect(items.find((m) => m.source === "studio")).toMatchObject({ establishmentId: est, usedCount: 1 });
+  });
+
+  it("le Studio propose la photo du plat et la médiathèque, les moins utilisées d'abord", async () => {
+    const src = await studioSources(A.ctx, est, today());
+    expect(src.recipes.find((r) => r.id === recipe)!.photoUrl).toMatch(/^\/media\//);
+    await uploadMedia(A.ctx, { bytes: png(20), title: "Salle" });
+    expect(src.media.length).toBe(2);
+    expect((await studioSources(A.ctx, est, today())).media[0]!.title).toBe("Salle");
+  });
+
+  it("retirer la photo la détache seulement ; archive ; cloisonnement et droits", async () => {
+    await removeRecipePhoto(A.ctx, recipe);
+    expect((await recipePhotos(A.ctx, [recipe])).size).toBe(0);
+    const { items } = await listMedia(A.ctx, { establishmentIds: [est] });
+    await setMediaArchived(A.ctx, items[0]!.id, true);
+    expect((await listMedia(A.ctx, { establishmentIds: [est], archived: true })).items.length).toBe(1);
+    await expect(readMedia(B.ctx, items[1]!.id)).rejects.toThrow(/introuvable/);
+    expect((await listMedia(B.ctx, { establishmentIds: [] })).items.length).toBe(0);
+    await expect(uploadMedia({ ...A.ctx, role: "chef" }, { bytes: png(30) })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(uploadMedia(A.ctx, { bytes: new Uint8Array([1, 2, 3]) })).rejects.toThrow(/JPEG, PNG ou WebP/);
+  });
+});
+
+describe("Tuile Activité de l'accueil", () => {
+  it("livraisons attendues aujourd'hui et en retard, tâches et présents", async () => {
+    const d = today();
+    const o = await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: d });
+    await saveOrderDraft(A.ctx, o.id, { expectedDate: d, lines: [{ itemId: carotte, amount: "5", unitPriceHt: "2" }] });
+    await sendOrder(A.ctx, o.id);
+    const late = await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: d });
+    await saveOrderDraft(A.ctx, late.id, { expectedDate: d, lines: [{ itemId: boeuf, amount: "1", unitPriceHt: "20" }] });
+    await sendOrder(A.ctx, late.id);
+    await db.update(schema.purchaseOrders).set({ expectedDate: "2026-01-05" }).where(and(eq(schema.purchaseOrders.id, late.id), eq(schema.purchaseOrders.organizationId, A.ctx.organizationId)));
+    const t = await dashboardTiles(A.ctx, [est], est, d);
+    expect(t.activity).toMatchObject({ present: 0, deliveries: 1, lateDeliveries: 1, nextSuppliers: ["Primeurs"], tasksDone: 0, tasksTotal: 0 });
+    // Rôle sans pointeuse ni achats ni tâches : pas de tuile.
+    expect((await dashboardTiles({ ...A.ctx, role: "viewer" }, [est], est, d)).activity).toMatchObject({ present: null, tasksDone: 0 });
+  });
+});

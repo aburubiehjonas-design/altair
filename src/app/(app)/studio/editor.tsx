@@ -10,11 +10,12 @@ import {
 import { canvasMeasure, paint } from "@/lib/studio/paint";
 import { saveVisualAction, type StudioState } from "./actions";
 
-type Recipe = { id: string; name: string; course: string; priceTtc: string | null };
+type Recipe = { id: string; name: string; course: string; priceTtc: string | null; photoUrl?: string | null };
+type Media = { id: string; title: string; url: string; usedCount: number };
 type Review = { id: string; rating: number; author: string | null; text: string | null; sourceLabel: string; reviewedOn: string };
 export type EditorProps = {
   id: string | null; establishmentId: string; template: StudioTemplate; format: StudioFormat; content: StudioContent["data"]; caption: string | null;
-  photoUrl: string | null; logoUrl: string | null; brand: Brand; recipes: Recipe[]; reviews: Review[]; canManage: boolean; today: string;
+  photoUrl: string | null; logoUrl: string | null; brand: Brand; recipes: Recipe[]; reviews: Review[]; media?: Media[]; canManage: boolean; today: string;
 };
 
 const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
@@ -106,6 +107,16 @@ export function StudioEditor(p: EditorProps) {
     setPhoto({ blob, url: URL.createObjectURL(blob), removed: false });
   }
 
+  /** Photo reprise d'ALTAIR (fiche technique, médiathèque) : copiée dans le visuel à l'enregistrement. */
+  async function photoFromUrl(url: string) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      setPhoto({ blob, url: URL.createObjectURL(blob), removed: false });
+    } catch { setNotice("La photo n'a pas pu être chargée."); }
+  }
+
   const payload = JSON.stringify({ id: p.id, establishmentId: p.establishmentId, template: p.template, format, content: data, caption: caption === null || caption === autoCaption ? null : caption });
 
   return (
@@ -136,7 +147,7 @@ export function StudioEditor(p: EditorProps) {
         <section className="space-y-3 rounded-2xl border border-border p-4">
           <h2 className="text-sm font-semibold">Contenu</h2>
           {p.template === "menu_du_jour" && <MenuFields d={data as MenuContent} set={set} recipes={p.recipes} />}
-          {p.template === "plat" && <PlatFields d={data as PlatContent} set={set} recipes={p.recipes} />}
+          {p.template === "plat" && <PlatFields d={data as PlatContent} set={set} recipes={p.recipes} onRecipePhoto={(url) => { if (!images.photo) void photoFromUrl(url); }} />}
           {p.template === "evenement" && <EventFields d={data as EventContent} set={set} />}
           {p.template === "avis" && <ReviewFields d={data as ReviewContent} set={set} reviews={p.reviews} />}
           {usesPhoto && (
@@ -147,7 +158,14 @@ export function StudioEditor(p: EditorProps) {
                   <input id="st-photo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => void pickPhoto(e.target.files?.[0])} /></label>
                 {images.photo && <button type="button" className={small} onClick={() => setPhoto({ blob: null, url: null, removed: true })}><Trash2 size={16} aria-hidden /> Retirer</button>}
               </div>
-              <p className="mt-1 text-xs text-muted">Photo prise au téléphone : elle est réduite avant l&apos;envoi et cadrée automatiquement.</p>
+              {(p.media?.length ?? 0) > 0 && (
+                <div className="mt-2"><Label htmlFor="st-media">Ou dans la médiathèque</Label>
+                  <Select id="st-media" value="" onChange={(e) => { const m = p.media!.find((x) => x.id === e.target.value); if (m) void photoFromUrl(m.url); }}>
+                    <option value="">Choisir une photo…</option>
+                    {p.media!.map((m) => <option key={m.id} value={m.id}>{m.title}{m.usedCount ? ` · utilisée ${m.usedCount} fois` : " · jamais utilisée"}</option>)}
+                  </Select></div>
+              )}
+              <p className="mt-1 text-xs text-muted">Photo prise au téléphone : elle est réduite avant l&apos;envoi et cadrée automatiquement. Le plat d&apos;une fiche technique reprend sa photo ; les photos jamais ou le moins récemment utilisées sont proposées d&apos;abord pour varier les publications.</p>
             </div>
           )}
         </section>
@@ -224,12 +242,12 @@ function MenuFields({ d, set, recipes }: { d: MenuContent; set: SetFn; recipes: 
   );
 }
 
-function PlatFields({ d, set, recipes }: { d: PlatContent; set: SetFn; recipes: Recipe[] }) {
+function PlatFields({ d, set, recipes, onRecipePhoto }: { d: PlatContent; set: SetFn; recipes: Recipe[]; onRecipePhoto: (url: string) => void }) {
   return (
     <>
       {recipes.length > 0 && (
         <div><Label htmlFor="st-recipe">Reprendre une fiche technique</Label>
-          <Select id="st-recipe" value="" onChange={(e) => { const r = recipes.find((x) => x.id === e.target.value); if (r) set({ name: r.name, price: r.priceTtc }); }}>
+          <Select id="st-recipe" value="" onChange={(e) => { const r = recipes.find((x) => x.id === e.target.value); if (r) { set({ name: r.name, price: r.priceTtc }); if (r.photoUrl) onRecipePhoto(r.photoUrl); } }}>
             <option value="">Choisir un plat…</option>
             {recipes.filter((r) => r.course !== "preparation").map((r) => <option key={r.id} value={r.id}>{r.name}{r.priceTtc ? ` · ${formatPrice(r.priceTtc)}` : ""}</option>)}
           </Select></div>

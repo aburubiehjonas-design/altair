@@ -25,6 +25,6 @@ export function recipeInitial(data: NonNullable<Awaited<ReturnType<typeof getRec
     method: r.method ?? "", yieldQuantity: r.yieldQuantity ? frDecimal(r.yieldQuantity) : "", yieldUnit: r.yieldUnit ?? "",
     targetMarginPct: r.targetMarginPct ? frDecimal(r.targetMarginPct) : "", steps: r.steps ?? [],
     allergens: r.allergens, allergenTraces: r.allergenTraces,
-    lines: data.lines.map((l) => ({ itemId: l.line.itemId, subRecipeId: l.line.subRecipeId, quantity: frDecimal(l.line.quantity), unit: l.line.unit })),
+    lines: data.lines.map((l) => ({ itemId: l.line.itemId, subRecipeId: l.line.subRecipeId, quantity: frDecimal(l.line.quantity), unit: l.line.unit, wastePct: l.line.wastePct ? frDecimal(l.line.wastePct) : "" })),
   };
 }

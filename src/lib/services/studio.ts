@@ -3,7 +3,7 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (créer, modifier, supprimer, régler la charte).
  * Le dessin et l'export PNG se font dans le navigateur : ALTAIR ne publie rien et n'appelle aucun service externe.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -13,6 +13,7 @@ import { Money } from "@/lib/finance/money";
 import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
 import { requireEstablishment } from "./scope";
+import { addMediaUnchecked, markMediaUsedUnchecked, recipePhotos } from "./media";
 
 export class StudioError extends Error {}
 const B = schema.studioBrands;
@@ -125,6 +126,11 @@ export async function saveVisual(ctx: AccessContext, input: VisualInput, dbx: DB
   if (photo.photo !== undefined && template !== "plat" && template !== "evenement") throw new StudioError("Ce modèle n'utilise pas de photo.");
   const title = visualTitle(content);
   return dbx.transaction(async (tx) => {
+    // Toute photo posée dans le Studio rejoint la médiathèque (une seule fois par image) et y compte comme un emploi.
+    if (input.photo && input.photo !== "remove") {
+      const m = await addMediaUnchecked(tx, ctx, { bytes: input.photo, title, tags: [template === "plat" ? "plat" : "événement"], source: "studio", establishmentId: input.establishmentId });
+      await markMediaUsedUnchecked(tx, ctx, m.id);
+    }
     if (input.id) {
       const before = await getVisual(ctx, input.id, tx as unknown as DB);
       if (before.template !== template) throw new StudioError("Le modèle d'un visuel ne change pas : créez-en un nouveau.");
@@ -193,5 +199,14 @@ export async function studioSources(ctx: AccessContext, establishmentId: string,
       .where(and(eq(RV.organizationId, ctx.organizationId), eq(RV.establishmentId, establishmentId), gte(RV.rating, 4), isNotNull(RV.text), gte(RV.reviewedOn, since.toISOString().slice(0, 10))))
       .orderBy(desc(RV.rating), desc(RV.reviewedOn)).limit(50)).map((r) => ({ ...r, sourceLabel: sourceLabel(r.source) }))
     : [];
-  return { recipes: recipes.map((r) => ({ ...r, priceTtc: r.priceTtc ? Money.of(r.priceTtc).round().toFixed() : null })), reviews };
+  // Photos : celle du plat (fiche technique) et la médiathèque de l'établissement, les moins utilisées récemment d'abord.
+  const photos = await recipePhotos(ctx, recipes.map((r) => r.id), dbx);
+  const M = schema.mediaAssets;
+  const media = await dbx.select({ id: M.id, title: M.title, usedCount: M.usedCount, lastUsedAt: M.lastUsedAt }).from(M)
+    .where(and(eq(M.organizationId, ctx.organizationId), isNull(M.archivedAt), or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId))))
+    .orderBy(sql`${M.lastUsedAt} ASC NULLS FIRST`, desc(M.createdAt)).limit(100);
+  return {
+    recipes: recipes.map((r) => ({ ...r, priceTtc: r.priceTtc ? Money.of(r.priceTtc).round().toFixed() : null, photoUrl: photos.has(r.id) ? `/media/${photos.get(r.id)}` : null })),
+    reviews, media: media.map((m) => ({ id: m.id, title: m.title, url: `/media/${m.id}`, usedCount: m.usedCount })),
+  };
 }
