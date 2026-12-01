@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.139.0",
+    date: "2026-12-01",
+    title: "Vos chiffres expliqués, et le pré-bilan de l'année",
+    highlights: [
+      { text: "Bénéfice affiche un encadré « En clair » : combien vous gagnez, pourquoi c'est plus ou moins que la période comparée (ventes, achats, salaires, charges), si les marchandises et les salaires restent dans les repères de la restauration, la meilleure journée et le plat qui rapporte le plus ou fait perdre de l'argent.", href: "/finance/benefice" },
+      { text: "Nouveau Pré-bilan : le compte de résultat de l'année présenté comme chez l'expert-comptable (ventes, achats consommés, charges externes, impôts et taxes, personnel, résultat, impôt estimé, résultat net), avec l'année précédente et mois par mois.", href: "/finance/pre-bilan" },
+      { text: "Une liste « Avant la clôture » signale ce qui manque (mois sans vente, postes vides, inventaire de fin d'année, paramètres d'impôt) et rappelle ce que seul l'expert-comptable fait : amortissements, provisions, bilan et liasse fiscale." },
+    ],
+  },
+  {
     version: "0.138.0",
     date: "2026-12-01",
     title: "Ce que rapporte chaque plat vendu",

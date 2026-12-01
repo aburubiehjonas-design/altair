@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.139.0] — 01/12/2026 — Explications en langage simple et pré-bilan
+### Ajouté
+- **« En clair »** sur Bénéfice et Pré-bilan (FIN-EXPLAIN-001, demande du porteur) : phrases générées par des règles, sans clé d'IA : bénéfice après impôt et part gardée par euro vendu, causes de l'écart avec la période comparée triées par effet (CA, marchandises, masse salariale, autres charges), repères usuels de la restauration (matière 30 %, masse salariale 35 %, prime cost 65 %), meilleure et moins bonne tranche, plat qui rapporte le plus, plat à perte, écart matière > 10 %. Une donnée absente fait taire la phrase.
+- **Finance › Pré-bilan** (`/finance/pre-bilan`, FIN-PREBILAN-001) : compte de résultat estimé de l'exercice civil (à date pour l'année en cours) par rubriques du plan comptable (70, 60-603, 61-62 détaillé, 63, 64, résultat d'exploitation, 695, résultat net) avec l'année précédente à date égale et la variation ; mois par mois ; contrôles avant clôture (mois sans vente, postes essentiels vides, inventaire de clôture validé, paramètres d'IS) ; rappel de ce qui reste à l'expert-comptable (amortissements, provisions, financier, exceptionnel, bilan, liasse).
+### Technique
+- `src/lib/finance/explain.ts` (pur), `src/lib/services/pre-bilan.ts` (réutilise `getOperatingResult` et `getProfitBreakdown`). Pas de migration.
+### Tests
+- Unitaires `explain` ; intégration `pre-bilan` (rubriques cohérentes au centime, N−1 à date, contrôles, refus).
+
 ## [0.138.0] — 01/12/2026 — Bénéfice par plat vendu
 ### Ajouté
 - **Finance › Bénéfice › Ce que rapporte chaque plat vendu** (demande du porteur) : par plat de la carte vendu sur la période (ou le jour en vue heure), quantité, prix moyen HT, CA HT, coût matière d'après la fiche technique (version en vigueur le jour de la vente, derniers prix d'achat connus), marge matière, part de la masse salariale et des autres charges au prorata du CA HT, bénéfice avant impôt, impôt estimé au taux effectif de la période (rien sur une perte), bénéfice après impôt au total et par plat (FIN-PROFIT-005). Écart entre coût théorique des fiches et coût des marchandises réel ; produits vendus sans fiche signalés. Droits : `finance.view`, `sales.view`, `recipes.view`.

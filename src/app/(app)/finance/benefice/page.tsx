@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
-  Money, PROFIT_COMPARE_MODES, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
+  Money, PROFIT_COMPARE_MODES, explainProfit, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
   type Figure, type ProfitLine,
 } from "@/lib/finance";
 import { ProfitError, getDishProfits, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/profit";
@@ -86,6 +86,12 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
   }
 
   const dishes = data ? await getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null;
+  const explained = data ? explainProfit({
+    total: data.total.line,
+    compare: data.total.compare && data.comparePeriod ? { line: data.total.compare.line, label: `la période comparée (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` } : null,
+    rows: data.hourly ? [] : data.rows,
+    dishes,
+  }) : [];
   const q = (over: Record<string, string>) => `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
   const prevLabel = data?.comparePeriod ? `${cmpLabel.label} (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` : undefined;
@@ -131,6 +137,20 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
             <FigureCard figure={t.line.tax} previous={t.compare?.line.tax} previousLabel={prevLabel} lowerIsBetter />
             <FigureCard figure={t.line.profitAfterTax} previous={t.compare?.line.profitAfterTax} previousLabel={prevLabel} emphasis />
           </div>
+
+          {explained.length > 0 && (
+            <Card className="mt-6" data-section="profit-explained">
+              <CardTitle hint="Phrases calculées par ALTAIR à partir des chiffres ci-dessus, sans intelligence artificielle payante. Repères usuels de la restauration, pas des normes.">En clair</CardTitle>
+              <ul className="space-y-1.5 text-sm">
+                {explained.map((x) => (
+                  <li key={x.text} data-tone={x.tone} className="flex gap-2">
+                    <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${x.tone === "good" ? "bg-success" : x.tone === "bad" ? "bg-danger" : x.tone === "warning" ? "bg-warning" : "bg-muted"}`} />
+                    <span>{x.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           {data.hourly ? (
             <Card className="mt-6" data-section="profit-hourly">

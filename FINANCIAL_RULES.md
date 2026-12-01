@@ -367,6 +367,13 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 - Bénéfice avant impôt = CA HT − coût matière − part des charges ; impôt = bénéfice positif × (impôt estimé ÷ bénéfice avant impôt de la période) ; 0 sur une perte. Par plat = total ÷ quantité, au centime.
 - Écart matière = coût des marchandises réel de la période − Σ coût matière des plats chiffrés (pertes, offerts, portions, ventes sans fiche, achats stockés).
 
+### FIN-EXPLAIN-001 — explications (v0.139)
+- Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
+
+### FIN-PREBILAN-001 — pré-bilan (v0.139)
+- Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
+- Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors amortissements, provisions, financier, exceptionnel.
+
 ## 22. Catégories Pennylane (v0.136, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
 
 ### FIN-PENNY-001 — correspondance

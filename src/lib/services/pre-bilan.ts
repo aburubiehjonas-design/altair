@@ -1,0 +1,80 @@
+/**
+ * Pré-bilan de l'exercice (FIN-PREBILAN-001, v0.139.0) : compte de résultat estimé de l'année civile (à date pour
+ * l'exercice en cours), présenté selon les grandes rubriques du plan comptable (ventes, achats consommés, charges
+ * externes, impôts et taxes, personnel, résultat d'exploitation, impôt sur les sociétés, résultat net), mois par mois,
+ * avec l'année précédente, et la liste de ce qui reste à faire avec l'expert-comptable.
+ * Ce n'est ni le bilan ni la liasse fiscale : Pennylane et l'expert-comptable font foi.
+ */
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D, EXPENSE_CATEGORIES, Money, toDecimal, type ExpenseCategory, type Figure, type Period } from "@/lib/finance";
+import { getOperatingResult } from "./reporting";
+import { getProfitBreakdown, type ProfitBreakdown } from "./profit";
+import { requireEstablishment } from "./scope";
+
+export class PreBilanError extends Error {}
+
+/** Rubriques du compte de résultat (numéros de comptes indicatifs du plan comptable général). */
+export const PREBILAN_SECTIONS: { key: string; label: string; accounts: string; categories: readonly ExpenseCategory[] }[] = [
+  { key: "external", label: "Charges externes (loyer, énergie, assurances, honoraires, entretien, télécoms, publicité, banque…)", accounts: "61-62", categories: ["rent", "energy", "insurance", "telecom_software", "cleaning_maintenance", "fees", "bank_fees", "marketing", "other"] },
+  { key: "taxes", label: "Impôts et taxes d'exploitation", accounts: "63", categories: ["taxes"] },
+];
+
+export type PreBilanLine = { key: string; label: string; accounts: string; current: string | null; previous: string | null; detail?: { label: string; current: string | null; previous: string | null }[] };
+
+const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const fiscalPeriod = (year: number, today: string): Period => ({ from: `${year}-01-01`, to: today.slice(0, 4) === String(year) ? today : `${year}-12-31` });
+
+export async function getPreBilan(ctx: AccessContext, establishmentIds: string[], year: number, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "sales.view");
+  if (!Number.isInteger(year) || year < 2000 || year > Number(today.slice(0, 4))) throw new PreBilanError("Année invalide.");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const period = fiscalPeriod(year, today);
+  const prevTo = `${year - 1}${period.to.slice(4)}`;
+  const prevPeriod: Period = { from: `${year - 1}-01-01`, to: prevTo.endsWith("-02-29") && !isLeap(year - 1) ? `${year - 1}-02-28` : prevTo };
+  const [cur, prev, months] = await Promise.all([
+    getOperatingResult(ctx, establishmentIds, period, dbx),
+    getOperatingResult(ctx, establishmentIds, prevPeriod, dbx),
+    getProfitBreakdown(ctx, establishmentIds, period, { granularity: "month", compare: "same_date" }, dbx),
+  ]);
+  const catOf = (r: typeof cur, c: ExpenseCategory) => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+  const sumCats = (r: typeof cur, cats: readonly ExpenseCategory[]) => {
+    const vals = cats.map((c) => catOf(r, c)).filter((v): v is string => v !== null);
+    return vals.length ? vals.reduce((a, v) => a.plus(toDecimal(v)), new D(0)).toFixed(2) : null;
+  };
+  const total = months.total.line, totalPrev = months.total.compare?.line ?? null;
+  const v = (f: Figure | undefined | null) => f?.value ?? null;
+  const label = (c: ExpenseCategory) => EXPENSE_CATEGORIES.find((x) => x.code === c)!.label;
+
+  const lines: PreBilanLine[] = [
+    { key: "revenue", label: "Chiffre d'affaires HT (ventes de la caisse)", accounts: "70", current: v(total.revenueHt), previous: v(totalPrev?.revenueHt) },
+    { key: "cogs", label: "Achats consommés de marchandises (nourriture et boissons, variation de stock comprise)", accounts: "60-603", current: v(total.costOfGoods), previous: v(totalPrev?.costOfGoods) },
+    ...PREBILAN_SECTIONS.map((s) => ({
+      key: s.key, label: s.label, accounts: s.accounts, current: sumCats(cur, s.categories), previous: sumCats(prev, s.categories),
+      detail: s.categories.length > 1 ? s.categories.map((c) => ({ label: label(c), current: catOf(cur, c), previous: catOf(prev, c) })).filter((d) => d.current !== null || d.previous !== null) : undefined,
+    })),
+    { key: "payroll", label: "Charges de personnel (salaires et cotisations)", accounts: "64", current: v(total.payroll), previous: v(totalPrev?.payroll) },
+    { key: "operating", label: "Résultat d'exploitation estimé", accounts: "", current: v(total.profitBeforeTax), previous: v(totalPrev?.profitBeforeTax) },
+    { key: "tax", label: "Impôt sur les sociétés estimé", accounts: "695", current: v(total.tax), previous: v(totalPrev?.tax) },
+    { key: "net", label: "Résultat net estimé", accounts: "12", current: v(total.profitAfterTax), previous: v(totalPrev?.profitAfterTax) },
+  ];
+
+  // Contrôles avant d'aller voir l'expert-comptable.
+  const inv = schema.inventories;
+  const closing = establishmentIds.length ? await dbx.select({ establishmentId: inv.establishmentId, countDate: inv.countDate }).from(inv)
+    .where(and(eq(inv.organizationId, ctx.organizationId), inArray(inv.establishmentId, establishmentIds), eq(inv.status, "validated"), gte(inv.countDate, `${year}-12-24`), lte(inv.countDate, `${year + 1}-01-07`))) : [];
+  const monthsWithoutSales = months.rows.filter((r) => r.line.revenueHt.value === null || Money.of(r.line.revenueHt.value).isZero()).map((r) => r.label);
+  const finished = period.to === `${year}-12-31`;
+  const checks: { ok: boolean | null; text: string }[] = [
+    { ok: monthsWithoutSales.length === 0, text: monthsWithoutSales.length ? `Mois sans vente importée : ${monthsWithoutSales.join(", ")}.` : "Ventes présentes chaque mois." },
+    { ok: cur.missingCategories.length === 0, text: cur.missingCategories.length ? `Postes sans aucune charge sur l'année : ${cur.missingCategories.map(label).join(", ")} (Donnée manquante, à relier via Pennylane ou à saisir).` : "Tous les postes essentiels ont des charges." },
+    { ok: finished ? closing.length >= establishmentIds.length : null, text: closing.length >= establishmentIds.length && establishmentIds.length ? "Inventaire de fin d'année validé." : `Inventaire de clôture à faire et à valider autour du 31/12/${year} (stock final du bilan).` },
+    { ok: months.taxes.every((t) => !t.current.settings.isDefault), text: months.taxes.some((t) => t.current.settings.isDefault) ? "Paramètres de l'impôt sur les sociétés par défaut : à confirmer avec l'expert-comptable." : "Paramètres de l'impôt confirmés." },
+  ];
+  return { year, period, prevPeriod, lines, months, checks, finished, warnings: cur.chargesHt.warnings };
+}
+
+export type PreBilan = Awaited<ReturnType<typeof getPreBilan>>;
+export type { ProfitBreakdown };

@@ -508,5 +508,6 @@
 - [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.136
 - [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.137
 - [x] Bénéfice par plat vendu avant et après impôt (fiches techniques, charges au prorata du CA, écart matière) — v0.138
-- [ ] Explications des chiffres en langage simple, rapports comptables et pré-bilan de fin d'année — demande du 01/12
+- [x] Explications des chiffres en langage simple (« En clair ») et pré-bilan de l'exercice — v0.139
+- [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-239)
 - [ ] Météo (source publique gratuite) et fréquentation hôtelière Paris (INSEE) à côté des comparaisons — demande du 01/12
