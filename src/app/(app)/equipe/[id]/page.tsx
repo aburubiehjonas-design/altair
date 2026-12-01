@@ -26,6 +26,7 @@ import { attachDpaeReceiptAction, declareDpaeAction } from "../dpae-actions";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
 import { DPAE_API } from "@/lib/integrations/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
+import { DevelopmentCard } from "@/components/team/development-card";
 
 const ACCESS_KINDS = [{ code: "staff", label: "Espace salarié complet" }, { code: "cuisine", label: "HACCP seulement (cuisine)" }, { code: "rh", label: "RH et planning" }] as const;
 
@@ -171,6 +172,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{e.emergencyPhone}</a></>}</> : null}</Row>
             </dl>
           </Card>
+          <DevelopmentCard employeeId={e.id} />
           {e.notes && <Card className="xl:col-span-2"><CardTitle>Notes internes</CardTitle><p className="whitespace-pre-line text-sm">{e.notes}</p></Card>}
           {access && (
             <Card className="xl:col-span-2">

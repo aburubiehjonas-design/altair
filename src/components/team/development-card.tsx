@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { employeeDevelopment } from "@/lib/services/team-development";
+import { TRAINING_STATE_LABEL, frDate, reviewKindLabel } from "@/lib/team/development";
+import { Badge, Card, CardTitle } from "@/components/ui/primitives";
+
+/** Carte « Parcours » de la fiche salarié : intégration, formations, prochain entretien, compétences (v0.160). */
+export async function DevelopmentCard({ employeeId }: { employeeId: string }) {
+  const { ctx } = await requirePage("team.view");
+  const d = await employeeDevelopment(ctx, employeeId).catch(() => null);
+  if (!d) return null;
+  return (
+    <Card className="xl:col-span-2" data-development-card>
+      <CardTitle hint="Intégration, formations, entretiens, compétences">Parcours</CardTitle>
+      <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div><p className="text-[11px] text-muted">Intégration</p>
+          <p>{d.onboarding ? `${d.onboarding.done} / ${d.onboarding.total} étapes${d.onboarding.late ? ` · ${d.onboarding.late} en retard` : ""}` : "Aucun parcours"}</p>
+          <Link href="/equipe/integration" className="text-[11px] text-accent hover:underline">Voir</Link></div>
+        <div><p className="text-[11px] text-muted">Formations</p>
+          {!d.trainings.length ? <p>Aucune enregistrée</p> : <ul>{d.trainings.map((t) => <li key={t.id}>{t.title} <Badge tone={t.state === "expiree" ? "danger" : t.state === "a_renouveler" ? "warning" : "neutral"}>{t.superseded ? "Renouvelée" : TRAINING_STATE_LABEL[t.state]}</Badge></li>)}</ul>}
+          <Link href={`/equipe/formations?salarie=${employeeId}`} className="text-[11px] text-accent hover:underline">Voir</Link></div>
+        <div><p className="text-[11px] text-muted">Prochain entretien</p>
+          <p>{d.nextReview ? <>{reviewKindLabel(d.nextReview.kind)} : <span className={d.nextReview.late && !d.nextReview.planned ? "text-danger" : ""}>{frDate(d.nextReview.dueOn)}</span>{d.nextReview.planned ? " (planifié)" : ""}</> : "—"}</p>
+          {d.nextReview && <Link href="/equipe/entretiens" className="text-[11px] text-accent hover:underline">Voir</Link>}</div>
+        <div><p className="text-[11px] text-muted">Postes tenus en autonomie</p>
+          <p>{d.skills.length ? d.skills.join(", ") : "Non évalué"}</p>
+          <Link href="/equipe/competences" className="text-[11px] text-accent hover:underline">Voir</Link></div>
+      </div>
+    </Card>
+  );
+}

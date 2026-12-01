@@ -616,6 +616,15 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   return { ...row.r, reviewer: row.reviewer, employee: { id: e.id, firstName: e.firstName, lastName: e.lastName, team: e.team } };
 }
 
+/** Personnes qui peuvent mener un entretien : membres actifs dont le rôle gère l'équipe. */
+export async function reviewerCandidates(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const m = schema.memberships, u = schema.users;
+  const rows = await dbx.select({ id: u.id, name: u.displayName, role: m.role }).from(m).innerJoin(u, eq(u.id, m.userId))
+    .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt))).orderBy(asc(u.displayName));
+  return rows.filter((r) => hasPermission(r.role, "team.manage"));
+}
+
 /** Le compte rendu, rangé dans les documents du salarié (visible dans son espace). Retourne l'identifiant du fichier. */
 export async function shareReviewWithEmployee(ctx: AccessContext, id: string, pdf: Uint8Array, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
@@ -763,3 +772,30 @@ export async function teamDevelopmentTile(ctx: AccessContext, establishmentIds: 
   };
 }
 
+
+/* ═══════════════════════ Résumé sur la fiche salarié ═══════════════════════ */
+
+/** Parcours d'un salarié pour sa fiche : intégration, formations, prochain entretien (team.manage), compétences évaluées. */
+export async function employeeDevelopment(ctx: AccessContext, employeeId: string, today = todayParis(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  const e = await loadEmployee(ctx, employeeId, dbx);
+  const i = schema.onboardingItems;
+  const [items, tr, skills] = await Promise.all([
+    dbx.select({ dueOn: i.dueOn, doneAt: i.doneAt }).from(i).where(and(eq(i.organizationId, ctx.organizationId), eq(i.employeeId, e.id))),
+    listTrainings(ctx, [e.establishmentId], today, { employeeId: e.id, includeExited: true }, dbx),
+    dbx.select({ level: schema.employeeSkills.level, name: schema.skills.name }).from(schema.employeeSkills).innerJoin(schema.skills, eq(schema.skills.id, schema.employeeSkills.skillId))
+      .where(and(eq(schema.employeeSkills.organizationId, ctx.organizationId), eq(schema.employeeSkills.employeeId, e.id), isNull(schema.skills.archivedAt))),
+  ]);
+  let nextReview: { kind: ReviewKind; dueOn: string; late: boolean; planned: boolean } | null = null;
+  if (hasPermission(ctx, "team.manage") && !e.archivedAt) {
+    const b = await reviewBoard(ctx, [e.establishmentId], today, dbx);
+    const d = b.rows.find((r) => r.employee.id === e.id)?.due.sort((a, b2) => a.dueOn.localeCompare(b2.dueOn))[0];
+    nextReview = d ? { kind: d.kind, dueOn: d.dueOn, late: d.late, planned: !!d.planned } : null;
+  }
+  return {
+    onboarding: items.length ? onboardingProgress(items, today) : null,
+    trainings: tr.rows.filter((t) => t.status !== "annulee").slice(0, 6),
+    nextReview,
+    skills: skills.filter((s) => s.level >= 2).map((s) => s.name),
+  };
+}
