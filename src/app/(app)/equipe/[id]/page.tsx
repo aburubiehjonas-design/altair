@@ -114,6 +114,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
           <Link href="/equipe" className="text-sm text-muted hover:text-fg">Retour à l&apos;équipe</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
+      {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
       <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}

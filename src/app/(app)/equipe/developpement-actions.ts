@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -59,11 +60,14 @@ export async function moveCandidateAction(_p: FormState, f: FormData) {
   return run(async (ctx) => { await moveCandidate(ctx, str(f, "id"), str(f, "stage") as CandidateStage, str(f, "reason")); return "Étape changée."; }, ["/equipe/recrutement"]);
 }
 export async function hireCandidateAction(_p: FormState, f: FormData) {
-  return run(async (ctx) => {
-    const r = await hireCandidate(ctx, str(f, "id"), { team: str(f, "team"), startDate: str(f, "startDate"), birthName: str(f, "birthName") });
-    return { status: "success", message: `Fiche salarié créée et parcours d'intégration démarré (${r.onboardingItems} étapes). Saisissez maintenant le contrat et la DPAE sur la fiche.`,
-      link: `/equipe/${r.employeeId}`, linkLabel: "Fiche du nouveau salarié :" };
+  let hired: { employeeId: string; onboardingItems: number } | null = null;
+  const state = await run(async (ctx) => {
+    hired = await hireCandidate(ctx, str(f, "id"), { team: str(f, "team"), startDate: str(f, "startDate"), birthName: str(f, "birthName") });
+    return "Embauche enregistrée.";
   }, ["/equipe/recrutement", "/equipe/integration", "/equipe"]);
+  // La ligne du candidat quitte la liste « en cours » : on ouvre directement la fiche du nouveau salarié, avec le message.
+  if (state.status === "success" && hired) redirect(`/equipe/${(hired as { employeeId: string }).employeeId}?embauche=${(hired as { onboardingItems: number }).onboardingItems}`);
+  return state;
 }
 export async function deleteCandidateAction(_p: FormState, f: FormData) {
   return run(async (ctx) => { await deleteCandidate(ctx, str(f, "id")); return "Candidature effacée."; }, ["/equipe/recrutement"]);

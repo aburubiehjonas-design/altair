@@ -3106,10 +3106,11 @@ await step("équipe : recrutement jusqu'à l'embauche, intégration, formations,
   await row.getByText("Suivre").click();
   await row.getByLabel("Équipe").fill("Salle");
   await row.getByRole("button", { name: "Embaucher" }).click();
-  await p.getByText(/Fiche salarié créée et parcours d'intégration démarré/).waitFor();
-  await shot(p, "90-recrutement");
+  await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?embauche=\d+/);
+  await p.locator("[data-hired]").getByText(/Fiche salarié créée et parcours d'intégration démarré/).waitFor();
+  await shot(p, "90-embauche");
   await p.goto(BASE + "/equipe/integration");
-  await p.locator("[data-onboarding]", { hasText: "Candide Essai" }).waitFor();
+  await p.locator("[data-onboarding]", { hasText: "Candide Essai" }).first().waitFor();
   await shot(p, "91-integration");
   for (const [url, title] of [["/equipe/formations", "Formations"], ["/equipe/entretiens", "Entretiens"], ["/equipe/competences", "Compétences"], ["/groupe/flux", "Flux entre sociétés"]]) {
     await p.goto(BASE + url);
