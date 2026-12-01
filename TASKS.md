@@ -510,4 +510,5 @@
 - [x] Bénéfice par plat vendu avant et après impôt (fiches techniques, charges au prorata du CA, écart matière) — v0.138
 - [x] Explications des chiffres en langage simple (« En clair ») et pré-bilan de l'exercice — v0.139
 - [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-239)
-- [ ] Météo (source publique gratuite) et fréquentation hôtelière Paris (INSEE) à côté des comparaisons — demande du 01/12
+- [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.140
+- [ ] Vérifier la première lecture Météo-France et INSEE en production (K-240) ; station et zone selon la ville de l'établissement

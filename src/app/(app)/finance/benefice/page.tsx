@@ -6,6 +6,8 @@ import {
   Money, PROFIT_COMPARE_MODES, explainProfit, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
   type Figure, type ProfitLine,
 } from "@/lib/finance";
+import { contextSummary, weatherLabel } from "@/lib/context/parsers";
+import { readContext } from "@/lib/services/context-data";
 import { ProfitError, getDishProfits, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/profit";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -86,6 +88,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
   }
 
   const dishes = data ? await getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null;
+  const context = data ? await readContext(s.ctx, [data.period, ...(data.comparePeriod ? [data.comparePeriod] : []), ...data.rows.flatMap((r) => (r.compare ? [r.compare.period] : []))]) : null;
   const explained = data ? explainProfit({
     total: data.total.line,
     compare: data.total.compare && data.comparePeriod ? { line: data.total.compare.line, label: `la période comparée (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` } : null,
@@ -185,7 +188,8 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                       <tr key={r.key} data-bucket={r.key}>
                         <td className="whitespace-nowrap">
                           {granularity === "day" ? <Link className="hover:text-accent hover:underline" href={q({ maille: "hour", jour: r.key })} title="Voir heure par heure">{r.label}</Link> : r.label}
-                          {r.compare && <span className="block text-[11px] text-muted">vs {frDate(r.compare.period.from)}{r.compare.period.to !== r.compare.period.from ? ` → ${frDate(r.compare.period.to)}` : ""}</span>}
+                          {granularity === "day" && weatherLabel(context?.weather.get(r.key)) && <span className="block text-[11px] text-muted" data-weather>{weatherLabel(context?.weather.get(r.key))}</span>}
+                          {r.compare && <span className="block text-[11px] text-muted">vs {frDate(r.compare.period.from)}{r.compare.period.to !== r.compare.period.from ? ` → ${frDate(r.compare.period.to)}` : ""}{granularity === "day" && weatherLabel(context?.weather.get(r.compare.period.from)) ? ` (${weatherLabel(context?.weather.get(r.compare.period.from))})` : ""}</span>}
                         </td>
                         <LineCells line={r.line} prev={r.compare?.line} />
                       </tr>
@@ -239,6 +243,28 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                   {dishes.notAnalysed.length > 0 && <p className="mt-1 text-xs text-warning">{dishes.notAnalysed.length} produit(s) vendu(s) sans fiche technique reliée : {dishes.notAnalysed.slice(0, 8).map((x) => x.label).join(", ")}{dishes.notAnalysed.length > 8 ? "…" : ""} (<Link className="text-accent hover:underline" href="/menus/correspondances">associer les produits à leurs fiches</Link>).</p>}
                 </>
               )}
+            </Card>
+          )}
+
+          {context && (
+            <Card className="mt-6" data-section="profit-context">
+              <CardTitle hint="Données publiques gratuites, lues automatiquement une fois par jour : météo de Paris-Montsouris (Météo-France, Licence Ouverte) et taux d'occupation des hôtels à Paris (INSEE). Pour comprendre une bonne ou une mauvaise période, pas pour la calculer.">Contexte à Paris : météo et hôtels</CardTitle>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[{ title: "Période affichée", p: data.period }, ...(data.comparePeriod ? [{ title: "Période comparée", p: data.comparePeriod }] : [])].map(({ title, p }) => {
+                  const c = contextSummary(context.weather, context.hotels, p);
+                  return (
+                    <div key={title} className="rounded-xl border border-border p-3 text-sm">
+                      <p className="mb-1 text-xs text-muted">{title} ({frDate(p.from)}{p.to !== p.from ? ` → ${frDate(p.to)}` : ""})</p>
+                      <p>Température maximale moyenne : {c.avgMaxTemp === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${c.avgMaxTemp.replace(".", ",")} °C`}</p>
+                      <p>Jours de pluie (1 mm ou plus) : {c.rainyDays === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${c.rainyDays} sur ${c.knownDays}`}</p>
+                      <p>Occupation des hôtels à Paris : {c.months.map((m) => `${m.month.slice(5, 7)}/${m.month.slice(0, 4)} ${m.occupancyPct === null ? "Donnée manquante" : `${m.occupancyPct.replace(/\.?0+$/, "").replace(".", ",")} %`}`).join(" · ")}</p>
+                    </div>
+                  );
+                })}
+              </div>
+              {context.sources.length === 0 ? <p className="mt-2 text-xs text-muted">Première lecture des données publiques en attente (elle se fait automatiquement chaque matin).</p>
+                : context.sources.filter((x) => x.lastError).map((x) => <p key={x.source} className="mt-2 text-xs text-warning">{x.source === "insee" ? "INSEE" : "Météo-France"} : dernière lecture en échec ({x.lastError}). Nouvel essai automatique.</p>)}
+              <p className="mt-2 text-[11px] text-muted">L&apos;INSEE publie l&apos;occupation hôtelière avec environ deux mois de décalage : le mois en cours reste « Donnée manquante ».</p>
             </Card>
           )}
 

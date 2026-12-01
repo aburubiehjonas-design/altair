@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.140.0] — 01/12/2026 — Météo et occupation hôtelière de Paris
+### Ajouté
+- **Contexte à Paris** dans Finance › Bénéfice (demande du porteur) : météo du jour (température maximale, pluie) sous chaque jour et son jour comparé ; encadré température maximale moyenne, jours de pluie (≥ 1 mm) et taux d'occupation des hôtels à Paris par mois, pour la période et la période comparée. « Donnée manquante » tant qu'une valeur n'est pas publiée.
+- Lecture automatique par le planificateur, au plus une fois par 20 heures après 6 h (nouvel essai 3 heures après un échec) : Météo-France « Données climatologiques de base - quotidiennes » (data.gouv.fr, Licence Ouverte 2.0, station Paris-Montsouris 75114001) et INSEE BDM SDMX (série 010599005). Sans clé ni compte ; Open-Meteo écarté (gratuit seulement hors usage commercial). Désactivable par `ALTAIR_CONTEXT_SYNC=off`.
+### Technique
+- Migration 0102 (`contexte_meteo_hotels`) : tables `context_observations` et `context_sources`, données publiques communes sans `organization_id` (ADR-150). `src/lib/context/parsers.ts` (pur), `src/lib/services/context-data.ts`. Registre des intégrations : deux fiches « Données publiques » (documentation lue le 01/12/2026, aucun appel réel, K-240).
+### Tests
+- Unitaires `context-parsers` (SDMX, CSV Météo-France, choix du fichier, résumé) ; intégration `context-data` (lecture simulée, cadence, erreur conservée, aucun appel réseau en test).
+
 ## [0.139.0] — 01/12/2026 — Explications en langage simple et pré-bilan
 ### Ajouté
 - **« En clair »** sur Bénéfice et Pré-bilan (FIN-EXPLAIN-001, demande du porteur) : phrases générées par des règles, sans clé d'IA : bénéfice après impôt et part gardée par euro vendu, causes de l'écart avec la période comparée triées par effet (CA, marchandises, masse salariale, autres charges), repères usuels de la restauration (matière 30 %, masse salariale 35 %, prime cost 65 %), meilleure et moins bonne tranche, plat qui rapporte le plus, plat à perte, écart matière > 10 %. Une donnée absente fait taire la phrase.

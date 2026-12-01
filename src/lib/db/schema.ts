@@ -4162,3 +4162,31 @@ export const googlePosts = pgTable("google_posts", {
   check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
   check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
 ]);
+
+/**
+ * Données publiques de contexte (v0.140.0) : météo quotidienne (Météo-France, données climatologiques de base,
+ * Licence Ouverte 2.0) et fréquentation hôtelière mensuelle (INSEE, BDM). Données publiques communes à toutes les
+ * organisations : aucune donnée d'un restaurant n'y figure, aucune colonne organization_id (ADR-150).
+ * `period` = jour (météo) ou premier jour du mois (INSEE).
+ */
+export const contextObservations = pgTable("context_observations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  source: text("source").notNull(),
+  series: text("series").notNull(),
+  period: date("period", { mode: "string" }).notNull(),
+  value: numeric("value", { precision: 12, scale: 3 }),
+  extra: jsonb("extra").$type<Record<string, string | null>>(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("context_observations_uq").on(t.source, t.series, t.period),
+  check("context_observations_source_ck", sql`${t.source} IN ('meteo_france', 'insee')`),
+]);
+
+/** Dernière lecture de chaque source publique (une ligne par source). */
+export const contextSources = pgTable("context_sources", {
+  source: text("source").primaryKey(),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  rows: integer("rows"),
+});

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.140.0",
+    date: "2026-12-01",
+    title: "Météo et hôtels de Paris à côté de vos chiffres",
+    highlights: [
+      { text: "Bénéfice montre la météo de chaque jour (température maximale, pluie) à côté du jour comparé, et un encadré « Contexte à Paris » : température moyenne, jours de pluie et taux d'occupation des hôtels parisiens, pour la période et pour la période comparée.", href: "/finance/benefice" },
+      { text: "Sources publiques et gratuites, lues automatiquement chaque matin : Météo-France (station Paris-Montsouris) et INSEE. Rien à relier. L'INSEE publie l'occupation des hôtels avec environ deux mois de retard." },
+    ],
+  },
+  {
     version: "0.139.0",
     date: "2026-12-01",
     title: "Vos chiffres expliqués, et le pré-bilan de l'année",
