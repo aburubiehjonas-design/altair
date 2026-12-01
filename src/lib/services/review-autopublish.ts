@@ -19,6 +19,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { GoogleError, REPLY_MAX_BYTES, getReview as googleGetReview, starRating, updateReply, type GoogleFetcher } from "@/lib/google/business";
 import { buildReplyDraft, findForbiddenWords, levelOf, type EffectivePolicy, type Level, type LevelKey } from "@/lib/reputation/rules";
 import type { AutopublishLevels } from "@/lib/db/schema";
+import { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, PUBLISH_HOURS, RETRY_DELAYS_MIN, parisHourOf } from "@/lib/google/publishing";
 import { writeAudit } from "./audit";
 import { notify } from "./feedback";
 import { loadAccessContext } from "./access";
@@ -29,19 +30,14 @@ import { accessToken, establishmentConnection, googleConfigured, isConnected, lo
 
 export class AutopublishError extends Error {}
 const A = schema.reviewAutopublish, P = schema.reviewPublications, V = schema.reviews;
-export const AUTOPUBLISH_CONFIRMATION = "PUBLIER AUTOMATIQUEMENT";
+export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /** Délais par défaut (heures) : le temps pour une personne de relire, plus long pour les avis négatifs. */
 export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 1, "4": 2, "3": 12, "2": 24, "1": 48 };
 export const defaultLevels = (): AutopublishLevels => Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: false, delayHours: DEFAULT_DELAYS[k] }])) as AutopublishLevels;
-export const MAX_ATTEMPTS = 5;
-/** Attente avant le nouvel essai n° (essais déjà faits) : 15 min, 1 h, 4 h, 12 h. */
-export const RETRY_DELAYS_MIN = [15, 60, 240, 720];
-/** Fenêtre de publication (heure de Paris) : 8 h – 22 h. */
-export const PUBLISH_HOURS = { from: 8, to: 22 };
 const ALERT_ROLES: Role[] = ["owner", "admin", "director"];
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
-const parisHour = (now: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((x) => x.type === "hour")?.value ?? 0);
+const parisHour = parisHourOf;
 
 const levelSchema = z.object({
   enabled: z.boolean(),

@@ -1,5 +1,5 @@
 /**
- * Clé Anthropic de l'organisation et dépense du mois (assistant et lecture des bons de livraison partagent le même plafond).
+ * Clé Anthropic de l'organisation et dépense du mois (assistant, lecture des bons de livraison et actualités Google partagent le même plafond).
  * Ne vérifie aucun droit : les appelants le font. N'importe aucun autre service (pas de cycle).
  */
 import { and, eq, gte, isNull, sql } from "drizzle-orm";
@@ -22,7 +22,7 @@ const parisMonthStart = (now: Date) => sql`(date_trunc('month', ${now.toISOStrin
 
 /**
  * Dépense du mois (heure de Paris) : messages présents + coût des conversations supprimées ce mois-ci (trace d'audit)
- * + lectures de bons de livraison.
+ * + lectures de bons de livraison + suggestions d'actualités Google (v0.133).
  */
 export async function aiMonthSpend(organizationId: string, now: Date, dbx: DB): Promise<string> {
   const m = schema.aiMessages, a = schema.auditLog, n = schema.deliveryNoteScans;
@@ -32,5 +32,7 @@ export async function aiMonthSpend(organizationId: string, now: Date, dbx: DB): 
   const [d] = await dbx.select({ total: sql<string>`coalesce(sum((${a.after} -> 'costByMonth' ->> ${month})::numeric), 0)::text` }).from(a)
     .where(and(eq(a.organizationId, organizationId), eq(a.action, AI_DELETE_ACTION), gte(a.createdAt, from)));
   const [b] = await dbx.select({ total: sql<string>`coalesce(sum(${n.costUsd}), 0)::text` }).from(n).where(and(eq(n.organizationId, organizationId), gte(n.createdAt, from)));
-  return toDecimal(r?.total ?? "0").plus(toDecimal(d?.total ?? "0")).plus(toDecimal(b?.total ?? "0")).toFixed(2);
+  const gp = schema.googlePosts;
+  const [g] = await dbx.select({ total: sql<string>`coalesce(sum(${gp.aiCostUsd}), 0)::text` }).from(gp).where(and(eq(gp.organizationId, organizationId), gte(gp.createdAt, from)));
+  return toDecimal(r?.total ?? "0").plus(toDecimal(d?.total ?? "0")).plus(toDecimal(b?.total ?? "0")).plus(toDecimal(g?.total ?? "0")).toFixed(2);
 }

@@ -9,7 +9,7 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Cashpad | 1 | 2 | Aucune API publique trouvée ; intégrations tierces (Pennylane, agrégateurs type Chift) | ? | Inconnue | **Import CSV ALTAIR v1 ou v2 enrichi, ou export de caisse tel quel avec association de colonnes mémorisée (opérationnel ; aucune hypothèse sur l'export natif)** | Non configuré |
 | Gmail (envoi) | 1 | 6 | SMTP smtp.gmail.com:465 avec mot de passe d'application (support.google.com/mail/answer/185833 lu le 28/11/2026 : 16 caractères, validation en deux étapes obligatoire, révoqué au changement de mot de passe, « non recommandé » par Google ; hôte et port SMTP absents des pages d'aide lues, confirmés par le test réel) | **V** (28/11/2026, e-mail de test reçu depuis la production) | Mot de passe d'application chiffré dans ALTAIR | Liens copiables | **Opérationnel** (Équipe › E-mails et signature) |
 | Google Calendar / Drive | 2 | 6 | API Google | D | OAuth 2.0 | — | Non configuré |
-| Google Business Profile | 1 | 8 | Business Profile APIs : avis v4 (`accounts.locations.reviews` list, get, updateReply sur mybusiness.googleapis.com/v4), comptes (mybusinessaccountmanagement v1), établissements (mybusinessbusinessinformation v1, `readMask` obligatoire) | D | Compte Google relié par l'unique connexion « Se connecter avec Google » (`google_account`, scope `business.manage`), jetons chiffrés, renouvelés et ré-enregistrés chiffrés ; aucun flux OAuth propre (ADR-142) | Saisie ou import CSV dans /reputation (toujours disponible) ; connexion, synchronisation et publication automatique par note livrées en v0.132 (`/reputation/google`, `/reputation/reponses`) | Documentation officielle lue le 30/11/2026 (sources ci-dessous) ; **accès API non accordé** (quota 0 jusqu'à acceptation du formulaire « Application for Basic API Access », puis 300 QPM) ; jamais appelé réellement ; à vérifier au premier appel réel (K-221 à K-223) |
+| Google Business Profile | 1 | 8 | Business Profile APIs : avis v4 (`accounts.locations.reviews` list, get, updateReply sur mybusiness.googleapis.com/v4), actualités v4 (`accounts.locations.localPosts` create, list, get, delete, v0.133), comptes (mybusinessaccountmanagement v1), établissements (mybusinessbusinessinformation v1, `readMask` obligatoire) | D | Compte Google relié par l'unique connexion « Se connecter avec Google » (`google_account`, scope `business.manage`), jetons chiffrés, renouvelés et ré-enregistrés chiffrés ; aucun flux OAuth propre (ADR-142) | Saisie ou import CSV dans /reputation (toujours disponible) ; connexion, synchronisation et publication automatique par note livrées en v0.132 (`/reputation/google`, `/reputation/reponses`) ; actualités Google livrées en v0.133 (`/reputation/actualites`), jamais appelées | Documentation officielle lue le 30/11/2026 (sources ci-dessous) ; **accès API non accordé** (quota 0 jusqu'à acceptation du formulaire « Application for Basic API Access », puis 300 QPM) ; jamais appelé réellement ; à vérifier au premier appel réel (K-221 à K-223) |
 | Google Analytics / Search Console | 3 | 8 | GA4 Data API / Search Console API | D | OAuth 2.0 | — | Non configuré |
 | Meta (Instagram, Facebook) | 2 | 8 | Graph API v23.0 (publication Instagram et page Facebook, statistiques), revue d'application | D | Jeton de page (OAuth 2.0) | Export PNG et partage depuis le Studio ; avis Facebook saisis ou importés dans /reputation | Connecteur prêt à s'activer (v0.124, `/reseaux-sociaux/reglages`) ; application Meta à créer par le porteur, toujours demandée (30/11/2026) : aucun appel réel, rien n'est publié (K-207) |
 | WhatsApp Business | 2 | 7 | Cloud API | D | Jeton système | — | Non configuré |
@@ -74,12 +74,22 @@ Mise à jour le 29/11/2026 (v0.83) : aucun changement d'état pour Cashpad (aucu
 
 Mise à jour le 30/11/2026 (v0.102) : aucun changement d'état (aucun compte, aucun appel). L'import accepte désormais un export de caisse quelconque : l'utilisateur valide une fois l'association de ses colonnes (suggestion d'après les noms de colonnes, sans hypothèse sur un format de logiciel), ALTAIR la mémorise par signature d'en-têtes et importe ensuite les fichiers du même format sans saisie. Le fichier converti passe par tous les contrôles du format v2.
 
-## Lecture locale des bons de livraison (v0.133, 30/11/2026)
+## Lecture locale des bons de livraison (v0.134, 30/11/2026)
 Aucune API externe : Tesseract 5 (paquets Debian `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`) et Poppler (`poppler-utils`) sont installés dans l'image du serveur et appelés localement. Vérifié le 30/11/2026 sur Tesseract 5.3.4 : photo inclinée et bruitée d'un bon (4 lignes) lue exactement en moins d'une seconde, PDF texte et PDF scanné lus. Aucun coût, aucune donnée envoyée hors du serveur. Limites : écriture manuscrite et photos floues (K-184).
 
 ## Pour chaque futur connecteur, documenter
 API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,
 gestion d'erreurs, webhooks, déduplication, dernière synchronisation, statut, mode de secours.
+
+### Google Business Profile : publications (v0.133)
+
+Relevé le 2026-11-30 **sans relecture depuis le conteneur** (réseau vers developers.google.com bloqué) : structure connue de la référence v4, aucun appel réel, accès API non accordé (K-221, K-230). Pages à relire au premier appel :
+
+- Ressource et méthodes : https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts (`create` : `POST /v4/{parent=accounts/*/locations/*}/localPosts` ; `list` : `GET …/localPosts?pageSize≤100&pageToken=` ; `get` / `delete` : `{name=accounts/*/locations/*/localPosts/*}` ; `patch` non utilisé en v1 ; `reportInsights` non utilisé).
+- Contenu : https://developers.google.com/my-business/content/posts-data (`summary` 1 500 caractères au plus, `topicType` STANDARD / EVENT / OFFER, `callToAction` {actionType, url} sans url pour CALL, `event.schedule`, `offer`, `media` [{mediaFormat PHOTO, sourceUrl}], retour `name`, `state`, `searchUrl`).
+- Prérequis d'accès : https://developers.google.com/my-business/content/prereqs.
+
+À vérifier au premier appel réel : forme exacte du `parent` (même chemin reconstitué que les avis, K-222), refus pour règles de contenu (code 400), passage `PROCESSING` → `LIVE` (non relu en v1, K-231), lecture de l'image par Google à l'adresse publique (K-233).
 
 ### Google Business Profile (v0.132)
 

@@ -181,7 +181,7 @@
 - [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
 - [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
-- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.134)
+- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.135)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
 - [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
@@ -304,12 +304,25 @@
 - [x] Revue : réponse saisie dans ALTAIR pendant une publication jamais écrasée ; saisie refusée pendant l'appel à Google
 - [x] Revue : avis des règles de réponse selon la connexion de l'organisation ; badge « Bloquée » avec le vrai motif ; intervalle affiché « environ toutes les 30 minutes » ; test démonstration avec publication due
 
+## Actualités Google (v0.133)
+- [x] Migration 0099 (`actualites_google`) : `google_post_settings` (rythme, sources, bouton par défaut, publication automatique désactivée par défaut), `google_posts` (origine unique, IA / modèle / humain, contenu LocalPost, image, statuts, essais, coût IA)
+- [x] Client Google `localPosts` (création, liste, lecture, suppression), méthodes PATCH / DELETE ; règles communes `src/lib/google/publishing.ts`
+- [x] Règles pures `src/lib/google-posts/rules.ts` : créneaux (jours précis ou N par semaine, heure de Paris), contrôles, modèles déterministes, extrait d'avis anonyme, rotation des sources, moments de l'année
+- [x] Service `google-posts.ts` : réglages, activation confirmée, actualités (saisie, modification, validation, annulation, nouvel essai, publier maintenant, régénérer, image du Studio, retirer de Google), préparation (IA ou modèle, coût compté, plafond), publication (fenêtre, arrêt d'urgence, mots interdits, en attente d'accès sans essai, quota 0, 5 essais, rapprochement), expiration ; planificateur `runGooglePosts`
+- [x] Fin d'accès Google : actualités ouvertes annulées et publication automatique coupée (déconnexion, autre compte, autre fiche)
+- [x] Pages `/reputation/actualites`, `[id]`, `nouvelle`, `reglages`, onglet « Actualités Google », cloche `google_post_a_valider`, image publique `/api/google-posts/image/[token]`
+- [x] Tests : unitaires `google-posts-rules`, `google-business-client` ; intégration `google-posts` ; étape e2e
+- [x] Revue : préparation coupée ou réglages changés → actualités automatiques non validées remises à valider (et `enabled` exigé à l'envoi) ; rythme changé → hors rythme annulées ; une actualité par jour ; délai de préparation respecté (passe suivante) ; annulation pendant l'envoi respectée ; expiration au-delà de 24 h de retard ou jour des faits passé ; 403 « droits insuffisants » en échec avec alerte
+- [ ] **Porteur** : accès aux API Business Profile (voir « Avis Google automatiques (v0.132) ») ; premier appel réel des actualités (K-230)
+- [ ] Relire l'état `PROCESSING` → `LIVE` / `REJECTED` et les statistiques des actualités (K-231)
+- [ ] Saisonnalité des fiches techniques pour la source « saison » (K-232)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
 - [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
-- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.135)
+- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.136)
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
 - [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
@@ -336,8 +349,8 @@
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
-- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.133)
-- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.135)
+- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.134)
+- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.136)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
 - [x] Versionner les correspondances Ventes ↔ fiches (v0.105)

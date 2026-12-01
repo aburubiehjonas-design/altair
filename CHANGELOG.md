@@ -1,33 +1,52 @@
 # Journal des modifications
 
-## [0.135.0] — 30/11/2026 — Références apprises des bons de livraison
+## [0.136.0] — 30/11/2026 — Références apprises des bons de livraison
 ### Ajouté
 - **Références apprises sans saisie** : à la lecture d'un bon de livraison, une ligne rapprochée par son libellé (ressemblance ≥ 0,85) d'un produit commandé enregistre sa référence sur la fiche si elle y manque : code-barres (EAN/UPC/GTIN, clé de contrôle vérifiée) ou référence fournisseur (fiche sans fournisseur habituel ou chez ce fournisseur). Le bon suivant est reconnu par sa référence, même si le libellé change ; le scan à l'inventaire retrouve aussi le produit.
 - Carte « Contrôle fournisseur » : « Appris pour les prochains bons : … ».
 ### Technique
-- Règles pures `src/lib/stock/reference-learning.ts` (rien n'est écrasé ; code déjà porté par un autre produit ou lu sur deux lignes : ignoré). Audit `purchase_item.references_learned`, liste gardée sur la lecture (`extracted.learned`, sans migration). ADR-146.
+- Règles pures `src/lib/stock/reference-learning.ts` (rien n'est écrasé ; code déjà porté par un autre produit ou lu sur deux lignes : ignoré). Audit `purchase_item.references_learned`, liste gardée sur la lecture (`extracted.learned`, sans migration). ADR-147.
 ### Tests
 - `reference-learning.test.ts`, `delivery-note-learning.test.ts`.
 
-## [0.134.0] — 30/11/2026 — Historique des prix d'offre (K-120)
+## [0.135.0] — 30/11/2026 — Historique des prix d'offre (K-120)
 ### Ajouté
 - **Historique des prix d'offre** (`supplier_offer_prices`) : un point à la création, à chaque changement de prix ou de contenu (saisie ou mercuriale importée), reprise du prix courant des offres existantes à la migration ; affiché sous chaque offre (page de prix d'un article) avec la variation en %.
 - **Offre modifiée à la main chez le fournisseur habituel** : le prix ramené à l'unité de stock devient le prix catalogue et un changement `manual` est tracé ; la hausse est mesurée et alertée comme une mercuriale importée. Offre d'un autre fournisseur, d'une autre référence ou au contenu non convertible : historique seulement.
 ### Technique
-- Migration 0099 (table et reprise). ADR-145 ; K-120 résolu.
+- Migration 0100 (table et reprise). ADR-146 ; K-120 résolu.
 ### Tests
 - `offer-price-history.test.ts`.
 
-## [0.133.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
+## [0.134.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
 ### Modifié
 - **Lecture locale et gratuite par défaut** : la photo ou le PDF du bon de livraison est lu par Tesseract 5 (français + anglais) installé dans l'image du serveur ; un PDF produit par un logiciel est lu directement (`pdftotext -layout`), un PDF scanné est converti en images (`pdftoppm`, 200 dpi, 3 pages au plus). Aucun service externe, aucun coût.
 - **Découpage par règles** (`src/lib/ocr/delivery-note-text.ts`) : numéro et date du bon, référence en tête de ligne, libellé (les « 82% » restent dans le nom), unité, et colonnes reconnues par cohérence quantité × prix unitaire = montant au centime ; sinon quantité seule et montant s'il a des centimes. Totaux, TVA, en-têtes et mentions légales écartés ; une ligne sans prix cohérent n'est gardée que si son libellé ressemble à un produit de la commande.
 - **Clé Anthropic facultative** : utilisée seulement si elle est active et sous son plafond mensuel ; démonstration, clé absente ou plafond atteint → lecture locale. Le moteur utilisé est enregistré (`extracted.engine`, audit) et affiché sur la commande.
 - Rapprochement des libellés : « Œ » et « Æ » ramenés à « oe » et « ae » (« Œufs » ↔ « Oeufs plein air »).
 ### Technique
-- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-144 ; K-184 mis à jour.
+- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-145 ; K-184 mis à jour.
 ### Tests
 - `delivery-note-text.test.ts` (texte réel d'une photo lue par Tesseract), `delivery-note-ocr.test.ts` (vraie lecture d'une photo de test quand Tesseract est installé), `supplier-control.test.ts` (lecture sans clé), e2e (bon lu sans clé).
+## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
+### Ajouté
+- **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).
+- **Préparation automatique** quelques heures avant chaque créneau (12 à 168 h, 48 h par défaut), à partir de faits réels : menu du jour et événements du Studio, fermetures et services modifiés du calendrier des réservations, plats les plus vendus sur 4 semaines, moments de l'année (calendrier fixe), beaux avis récents (extrait sans nom). Sources par rotation (une fermeture passe en premier) ; une source sans donnée est ignorée, rien n'est inventé.
+- **Textes proposés par l'IA** (clé Anthropic de l'organisation, plafond mensuel commun à l'assistant et à la lecture des bons de livraison, coût compté) avec la raison de la proposition ; **repli sur les modèles d'ALTAIR** sans clé, en cas d'erreur, de sortie inutilisable ou de plafond atteint. Bouton « Régénérer le texte ».
+- **Éditeur** (`/reputation/actualites/[id]`) : type (nouveauté, événement, offre), texte avec compteur sur 1 500 caractères, bouton d'action (Réserver par défaut vers le lien de réservation ALTAIR s'il existe), dates d'événement ou d'offre, code promo, image dessinée depuis un visuel du Studio, aperçu ; Valider, Publier maintenant, Annuler, Nouvel essai, Retirer de Google. Saisie à la main (`/reputation/actualites/nouvelle`).
+- **Publication automatique** (`/reputation/actualites/reglages`) : **désactivée par défaut**, activable seulement avec le compte Google relié, la fiche choisie, une organisation réelle et le texte « PUBLIER AUTOMATIQUEMENT » ; la désactiver remet « à valider » les actualités planifiées sans validation.
+- Cloche : « N actualités Google à valider » (sujet « Avis clients ») ; alertes en cas de mot interdit ou d'échec définitif.
+### Sécurité
+- Rien n'est publié : pour une organisation de démonstration ou suspendue, pendant l'arrêt d'urgence des automatisations (relu avant chaque envoi), hors 8 h – 22 h, avec un mot interdit (revérifié juste avant l'envoi), sans application Google configurée, sans compte relié ou sans fiche choisie (« en attente d'accès », aucun essai consommé). 5 essais au plus (15 min, 1 h, 4 h, 12 h), réservation atomique, rapprochement d'une publication interrompue chez Google : jamais de doublon. Audit de chaque action et de chaque essai (au nom de la personne qui a validé ou activé, dont les droits sont relus).
+- **Jamais de publication périmée ni non voulue** (revue) : une actualité planifiée ou en échec dont le créneau est dépassé de plus de 24 h, ou dont le jour des faits est passé (menu du jour, fermeture, moment de l'année, fin d'événement), expire avec une alerte au lieu de partir le jour où l'accès Google revient ; un refus Google 403 « droits insuffisants » est un échec avec alerte (seul le quota 0 reste « en attente d'accès ») ; préparation automatique coupée : plus aucune actualité automatique ne part sans validation (et les planifiées repassent « à valider ») ; sources, bouton ou langue changés : idem ; rythme changé : actualités automatiques non validées hors du nouveau rythme annulées ; **une seule actualité par jour** et par établissement (un brouillon déplacé n'est pas doublé) ; une actualité annulée pendant l'envoi (fiche changée, compte déconnecté) le reste et n'est jamais relancée (créée chez Google malgré tout : enregistrée « publiée » pour pouvoir la retirer).
+- Préparation : chaque créneau est préparé **au moins** le délai choisi avant lui (la passe quotidienne de 6 h prépare ce qui tomberait avant la passe suivante), y compris pour un créneau du soir avec 12 h de délai.
+- Déconnexion ou changement du compte Google, changement de fiche : actualités ouvertes annulées et publication automatique coupée dans la même transaction ; rythme, sources et historique publié conservés.
+### Technique
+- Migration 0099 (`actualites_google`) : tables `google_post_settings`, `google_posts`. `src/lib/google/business.ts` (localPosts : création, liste, lecture, suppression ; méthodes PATCH et DELETE), `src/lib/google/publishing.ts` (règles communes avec les réponses aux avis), `src/lib/google-posts/rules.ts`, `src/lib/services/google-posts.ts`, `suggestGooglePost` (`src/lib/ai/provider.ts`, transport simulé), passe `runGooglePosts` du planificateur, image servie à Google `/api/google-posts/image/[token]`. ADR-144, K-230 à K-233. Registre des intégrations : publications « documentées, jamais appelées ».
+- Suppression d'un établissement ou d'une société : nouvelles tables libellées (et `social_settings`, `social_posts`, jusque-là sans libellé).
+### Tests
+- Unitaires `google-posts-rules` (créneaux, heure d'été et d'hiver, contrôles, modèles, extrait anonyme, rotation, moments de l'année, lecture de la suggestion) et `google-business-client` (corps LocalPost, appels simulés, erreurs) ; intégration `google-posts` (droits et isolation, verrous de la publication automatique, modèle et IA simulée avec coût, sortie inutilisable, plafond, mots interdits, arrêt d'urgence, démonstration, en attente d'accès sans essai consommé, quota 0, essais et échec final, rapprochement sans doublon, hors horaires, expiration, fin d'accès Google, libellés de suppression, audit) ; e2e : page des actualités et bandeau « en attente d'accès ».
+
 ## [0.132.0] — 30/11/2026 — Réponses automatiques aux avis Google
 ### Ajouté
 - **Réputation › Google** (`/reputation/google`) : avec le compte Google relié par le bouton existant « Se connecter avec Google » (Comptes à relier, **une seule connexion Google dans ALTAIR**), choix de la fiche Google par établissement, synchronisation des avis environ toutes les 30 minutes (idempotente, rattachement des avis saisis à la main, réponse Google recopiée, alertes 1 ★ et transmissions 2 ★ de la v0.90 appliquées aux nouveaux avis). Sans compte Google relié, la page renvoie vers ce bouton ; tant que Google n'a pas accordé l'accès, elle affiche « En attente d'accès Google » et les étapes à suivre.
