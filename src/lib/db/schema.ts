@@ -868,10 +868,14 @@ export const purchaseOrders = pgTable("purchase_orders", {
   receivedBy: uuid("received_by").references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelReason: text("cancel_reason"),
+  /** Demande de prix d'origine (v0.165) et commande groupée multi-établissements dont ce bon fait partie (v0.166). */
+  priceRequestId: uuid("price_request_id").references((): AnyPgColumn => priceRequests.id, { onDelete: "restrict" }),
+  groupId: uuid("group_id").references((): AnyPgColumn => purchaseOrderGroups.id, { onDelete: "restrict" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
+  index("purchase_orders_group_idx").on(t.groupId),
   index("purchase_orders_est_idx").on(t.organizationId, t.establishmentId, t.status),
   uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
   check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
@@ -3606,7 +3610,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
   check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')`),
-  check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
 ]);
 
 /** Transfert de stock entre deux établissements de la même organisation : figé, annulable avec motif (FIN-STOCK-008). */
@@ -4487,7 +4491,7 @@ export const supplierOfferPrices = pgTable("supplier_offer_prices", {
   createdAt: createdAt(),
 }, (t) => [
   index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
-  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
   check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
 ]);
 
@@ -4647,4 +4651,104 @@ export const establishmentFeeRules = pgTable("establishment_fee_rules", {
   check("establishment_fee_rules_channel_ck", sql`${t.matchChannel} IS NULL OR ${t.matchChannel} IN ('sur_place', 'emporter', 'livraison', 'click_collect', 'autre')`),
   check("establishment_fee_rules_dates_ck", sql`${t.validTo} IS NULL OR ${t.validTo} >= ${t.validFrom}`),
   check("establishment_fee_rules_label_ck", sql`char_length(${t.label}) BETWEEN 1 AND 80`),
+]);
+
+/**
+ * Demandes de prix à plusieurs fournisseurs (v0.165, FIN-PURCH-RFQ) : une liste de produits et de quantités envoyée à
+ * plusieurs fournisseurs ; chacun répond en ligne par un lien personnel (ou l'acheteur saisit la réponse reçue par
+ * téléphone) ; le comparatif retient le moins cher par ligne ou au total, puis crée les bons de commande en brouillon.
+ */
+export const priceRequests = pgTable("price_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  number: text("number").notNull(),
+  title: text("title").notNull(),
+  replyBy: date("reply_by").notNull(),
+  neededBy: date("needed_by"),
+  note: text("note"),
+  /** brouillon → envoyee → attribuee (bons créés) ; annulee. */
+  status: text("status").notNull().default("brouillon"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  awardedAt: timestamp("awarded_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("price_requests_number_uq").on(t.organizationId, t.number),
+  index("price_requests_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("price_requests_status_ck", sql`${t.status} IN ('brouillon', 'envoyee', 'attribuee', 'annulee')`),
+]);
+
+/** Ligne demandée : quantité en colis si le produit a un conditionnement, sinon en unité de stock (comme un bon de commande). */
+export const priceRequestLines = pgTable("price_request_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull().references(() => priceRequests.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
+  label: text("label").notNull(),
+  unit: text("unit").notNull(),
+  amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
+  packSize: numeric("pack_size", { precision: 19, scale: 4 }),
+  packLabel: text("pack_label"),
+}, (t) => [
+  uniqueIndex("price_request_lines_item_uq").on(t.requestId, t.itemId),
+  check("price_request_lines_amount_ck", sql`${t.amount} > 0`),
+]);
+
+/** Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (en ligne ou saisie par l'acheteur). */
+export const priceRequestSuppliers = pgTable("price_request_suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull().references(() => priceRequests.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  tokenHash: text("token_hash"),
+  emailed: boolean("emailed").notNull().default(false),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+  answeredVia: text("answered_via"),
+  answeredName: text("answered_name"),
+  answerNote: text("answer_note"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("price_request_suppliers_uq").on(t.requestId, t.supplierId),
+  uniqueIndex("price_request_suppliers_token_uq").on(t.tokenHash),
+  check("price_request_suppliers_via_ck", sql`${t.answeredVia} IS NULL OR ${t.answeredVia} IN ('en_ligne', 'saisie')`),
+]);
+
+/** Prix proposé par un fournisseur pour une ligne, HT par unité de stock ; null = ne peut pas fournir. */
+export const priceRequestOffers = pgTable("price_request_offers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  requestSupplierId: uuid("request_supplier_id").notNull().references(() => priceRequestSuppliers.id, { onDelete: "cascade" }),
+  lineId: uuid("line_id").notNull().references(() => priceRequestLines.id, { onDelete: "cascade" }),
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }),
+  /** Ligne retenue à l'attribution (bon de commande créé chez ce fournisseur). */
+  awarded: boolean("awarded").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("price_request_offers_uq").on(t.requestSupplierId, t.lineId),
+  check("price_request_offers_price_ck", sql`${t.unitPriceHt} IS NULL OR ${t.unitPriceHt} >= 0`),
+]);
+
+/**
+ * Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon
+ * par établissement (lignes, réception, facture et stock propres à chacun). Les frais de livraison de la commande
+ * unique sont répartis au prorata des montants de chaque établissement. Envoi consolidé : un seul message au fournisseur.
+ */
+export const purchaseOrderGroups = pgTable("purchase_order_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id").notNull().references(() => suppliers.id, { onDelete: "restrict" }),
+  number: text("number"),
+  expectedDate: date("expected_date").notNull(),
+  comment: text("comment"),
+  status: text("status").notNull().default("draft"),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("purchase_order_groups_number_uq").on(t.organizationId, t.number),
+  check("purchase_order_groups_status_ck", sql`${t.status} IN ('draft', 'sent', 'cancelled')`),
 ]);

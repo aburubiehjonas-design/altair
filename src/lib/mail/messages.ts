@@ -168,6 +168,14 @@ export function quoteMail(o: { clientName: string; title: string; number: string
   };
 }
 
+/** Demande de prix à un fournisseur (v0.165) : lien personnel pour répondre en ligne, ligne par ligne. */
+export function priceRequestMail(o: { supplier: string; number: string; lines: number; replyBy: string; neededBy: string | null; organization: string; link: string; note: string | null; sender: string }) {
+  return {
+    subject: `Demande de prix ${o.number} : ${o.organization}`,
+    text: `Bonjour ${o.supplier},\n\nNous préparons une commande de ${o.lines} produit${o.lines > 1 ? "s" : ""}${o.neededBy ? ` pour une livraison le ${frDate(o.neededBy)}` : ""}. Pourriez-vous nous indiquer vos meilleurs prix HT avant le ${frDate(o.replyBy)} ?${o.note ? `\n\n${o.note}` : ""}\n\nLa liste et le formulaire de réponse (deux minutes, sans compte à créer) :\n${o.link}\n\nMerci d'avance.${sign(o.sender)}`,
+  };
+}
+
 export function quoteAnsweredMail(o: { number: string; title: string; client: string; accepted: boolean; note: string | null; link: string; sender: string }) {
   return {
     subject: o.accepted ? `Devis ${o.number} accepté par ${o.client}` : `Devis ${o.number} refusé par ${o.client}`,
