@@ -128,7 +128,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
       const r = await kioskPunchAction({ establishmentId, employeeId: card.employeeId, kind, photo: flow.photo, signature, mealTaken: kind === "out" ? flow.mealTaken : null });
       if (r.ok) {
         const hello = kind === "in" ? "Bon service" : kind === "out" ? "Merci et à bientôt" : kind === "break_start" ? "Bonne pause" : "Bon retour";
-        done({ tone: "ok", text: `${hello} ${r.firstName} : ${CLOCK_KIND_LABEL[r.kind].toLowerCase()} enregistrée à ${r.time.replace(":", " h ")}.` });
+        done({ tone: "ok", text: `${hello} ${r.firstName} : ${CLOCK_KIND_LABEL[r.kind].toLowerCase()} ${r.kind === "in" || r.kind === "break_end" ? "enregistrée" : "enregistré"} à ${r.time.replace(":", " h ")}.` });
         void refresh();
       } else {
         done({ tone: "error", text: r.message });
