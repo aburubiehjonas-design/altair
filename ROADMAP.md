@@ -29,8 +29,10 @@ Ordre fixé par le cahier des charges (`ALTAIR_MASTER_PLAN.md`, « Ordre de prio
 
 Règle : un lot d'une priorité inférieure ne passe devant P0 que sur décision du porteur ; une intégration ou une règle juridique ne devient « Opérationnelle en production » qu'après un appel réel vérifié ou une validation professionnelle.
 
+HACCP automatique (v0.136, 30/11/2026) : sondes de température prêtes à brancher, registre des actions correctives alimenté sans saisie, nettoyage réparti d'après le planning, traçabilité reliée aux lots à DLC du stock. DLC des entamés et préparations rappelées d'après les étiquettes. Suite : sonde réelle (accord du porteur).
+
 ## Prochaines étapes recommandées (ordre)
-0. ✓ v0.136 (01/12/2026) : tablettes de l'établissement (borne de pointage et tablette HACCP sans compte ouvert, guide d'installation). Ensuite : relevés HACCP hors ligne sur la tablette.
+0. ✓ v0.137 (01/12/2026) : tablettes de l'établissement (borne de pointage et tablette HACCP sans compte ouvert, guide d'installation). Ensuite : relevés HACCP hors ligne sur la tablette.
 1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
 2. ✓ Lot 1 « sécurité du compte » (v0.4.0) : profil, mot de passe, 2FA, CSP, limitation de débit. Reste de la Phase 1 : invitations, rôles dans l'interface, RLS.
 3. Plan par lots validé avec le porteur le 28/11 : 2) achats et fournisseurs, 3) stocks et fiches techniques, 4) équipe et planning, 5) HACCP/tâches/maintenance, 6) réservations/plan de salle/clientèle, 7) banque et trésorerie puis Pennylane, 8) documents/devis/rapports, puis marketing et IA.

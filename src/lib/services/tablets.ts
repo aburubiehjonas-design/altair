@@ -1,5 +1,5 @@
 /**
- * Tablettes de l'établissement (v0.136) : borne de pointage et tablette HACCP, appairées depuis l'administration
+ * Tablettes de l'établissement (v0.137) : borne de pointage et tablette HACCP, appairées depuis l'administration
  * avec un code à usage unique, sans compte de gérant ouvert sur la tablette.
  *
  * - La tablette garde un jeton dans un cookie ; seule son empreinte est en base. Retirer la tablette coupe l'accès aussitôt.

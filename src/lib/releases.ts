@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.136.0",
+    version: "0.137.0",
     date: "2026-12-01",
     title: "Borne de pointage et tablette HACCP, sans compte ouvert",
     highlights: [
@@ -25,6 +25,19 @@ export const RELEASES = [
       { text: "Borne : plein écran, chacun touche son nom et tape son code PIN ; photo au pointage en option (visible du responsable, effacée après 31 jours). Le QR code pour pointer avec son téléphone reste proposé." },
       { text: "Tablette HACCP : elle n'ouvre que l'HACCP. Le salarié touche son nom, tape son code PIN (le même que pour pointer) et chaque relevé porte son nom ; la tablette se referme seule après 3 minutes sans toucher l'écran." },
       { text: "Guide pas à pas pour installer ALTAIR sur le téléphone de chaque salarié (planning, documents, messages de l'équipe) et sur les tablettes, avec un bouton « Installer l'application » sur Android.", href: "/aide/applications" },
+    ],
+  },
+  {
+    version: "0.136.0",
+    date: "2026-11-30",
+    title: "HACCP automatique",
+    highlights: [
+      { text: "Sondes de température : une sonde connectée envoie elle-même la température d'un frigo ; chaque mesure devient un relevé HACCP, sans saisie. Le branchement est prêt, il reste à choisir un modèle de sonde compatible.", href: "/haccp/sondes" },
+      { text: "Nouveau registre des actions correctives : ALTAIR y ouvre tout seul chaque écart (sonde hors plage ou muette, relevés ou nettoyage de la veille oubliés, produit à DLC dépassée encore en stock). L'équipe note l'action menée pour le clore.", href: "/haccp/actions-correctives" },
+      { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
+      { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
+      { text: "Produits entamés et préparations maison : la date notée sur l'étiquette d'ouverture suffit, ALTAIR les rappelle la veille et le jour de leur DLC sur la page HACCP et dans les alertes.", href: "/haccp" },
+      { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
     ],
   },
   {

@@ -14,7 +14,7 @@ import { HaccpLogin } from "./haccp-login";
 export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
 /**
- * Écran des tablettes de l'établissement (v0.136), sans compte connecté :
+ * Écran des tablettes de l'établissement (v0.137), sans compte connecté :
  * appairage par code, borne de pointage plein écran, ou identification par code PIN pour l'HACCP.
  */
 export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {

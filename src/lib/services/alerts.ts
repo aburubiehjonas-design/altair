@@ -15,6 +15,8 @@ import { priceRises } from "./price-rises";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
 import { listEstablishments } from "./structure";
 import { haccpDashboard } from "./haccp";
+import { openCorrectiveCount } from "./haccp-corrective";
+import { openedProductsWatch } from "./haccp-opened";
 import { routineStats } from "./haccp-routines";
 import { traceStats } from "./haccp-trace";
 import { taskStats } from "./tasks";
@@ -59,6 +61,10 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       if (r.cleaning.lateToday.length) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : nettoyage en retard`, detail: r.cleaning.lateToday.join(", "), href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
       else if (r.cleaning.dueToday > 0) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${r.cleaning.dueToday} poste(s) de nettoyage à faire`, detail: "Selon la fréquence du plan de nettoyage.", href: `/haccp/nettoyage?e=${h.establishmentId}`, date: null });
       if (h.today.missing.length) out.push({ kind: "haccp", severity: "warning", title: `${h.name} : ${h.today.expected - h.today.done} relevé(s) de température à faire aujourd'hui`, detail: h.today.missing.join(", "), href: `/haccp/releves?e=${h.establishmentId}`, date: null });
+      const ca = await openCorrectiveCount(ctx, h.establishmentId, dbx);
+      if (ca.open > 0) out.push({ kind: "haccp", severity: "danger", title: `${h.name} : ${ca.open} action(s) corrective(s) HACCP à traiter`, detail: "Écarts détectés automatiquement (sonde, relevés ou nettoyage non faits, DLC dépassée) ou signalés par l'équipe.", href: `/haccp/actions-correctives?e=${h.establishmentId}`, date: null });
+      const opened = (await openedProductsWatch(ctx, h.establishmentId, new Date(), dbx)).filter((o) => o.status !== "demain");
+      if (opened.length) out.push({ kind: "haccp", severity: opened.some((o) => o.status === "depassee") ? "danger" : "warning", title: `${h.name} : ${opened.length} produit(s) entamé(s) ou préparation(s) à DLC`, detail: `À vérifier et jeter s'ils sont encore en cuisine : ${opened.map((o) => o.productionName ?? o.productLabel).join(", ")}.`, href: `/haccp?e=${h.establishmentId}#entames`, date: null });
     }
   }
   // Tâches en retard et maintenance (pannes en cours, entretiens dépassés).

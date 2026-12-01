@@ -417,6 +417,11 @@
 - [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
 - [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
+## HACCP automatique (30/11/2026, fil parallèle)
+- [x] v0.136 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
+- [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
+- [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
+- [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
@@ -511,8 +516,8 @@
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
 
-## Terminé (v0.136, 01/12/2026, tablettes de l'établissement)
+## Terminé (v0.137, 01/12/2026, tablettes de l'établissement)
 - [x] Menu Tablettes : borne de pointage et tablette HACCP appairées par code ou QR, réappairer, retirer
 - [x] Écran `/tablette` sans compte : borne plein écran (photo facultative), tablette HACCP avec code PIN du salarié et fermeture automatique
 - [x] Guide `/aide/applications` (téléphones des salariés, borne, tablette HACCP) et bouton « Installer l'application »
-- [ ] Relevés HACCP hors ligne sur la tablette (K-240) ; badge QR personnel (K-242)
+- [ ] Relevés HACCP hors ligne sur la tablette (K-243) ; badge QR personnel (K-245)

@@ -712,8 +712,15 @@
     {
       "idx": 101,
       "version": "7",
-      "when": 1796120859227,
-      "tag": "0101_tablettes",
+      "when": 1796116850997,
+      "tag": "0101_haccp_automatique",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796121665398,
+      "tag": "0102_tablettes",
       "breakpoints": true
     }
   ]

@@ -17,7 +17,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
   );
 }
 
-/** Guide pas à pas (v0.136) : l'application salarié sur chaque téléphone, la borne de pointage et la tablette HACCP. */
+/** Guide pas à pas (v0.137) : l'application salarié sur chaque téléphone, la borne de pointage et la tablette HACCP. */
 export default async function InstallGuidePage() {
   const s = await requirePage();
   const manager = hasPermission(s.ctx, "clock.manage") || hasPermission(s.ctx, "haccp.manage");

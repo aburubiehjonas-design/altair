@@ -1,5 +1,5 @@
 {
-  "id": "a6e51271-8f08-417f-808e-d3b81ec7c497",
+  "id": "fd281336-5ad0-4859-ad90-76b9bf13a941",
   "prevId": "d2fb5a18-8dea-42a4-9cac-1b4404fb8798",
   "version": "7",
   "dialect": "postgresql",
@@ -5104,104 +5104,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.clock_event_photos": {
-      "name": "clock_event_photos",
-      "schema": "",
-      "columns": {
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime": {
-          "name": "mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "clock_event_photos_org_idx": {
-          "name": "clock_event_photos_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "clock_event_photos_event_id_clock_events_id_fk": {
-          "name": "clock_event_photos_event_id_clock_events_id_fk",
-          "tableFrom": "clock_event_photos",
-          "tableTo": "clock_events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "clock_event_photos_organization_id_organizations_id_fk": {
-          "name": "clock_event_photos_organization_id_organizations_id_fk",
-          "tableFrom": "clock_event_photos",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "clock_event_photos_size_ck": {
-          "name": "clock_event_photos_size_ck",
-          "value": "octet_length(\"clock_event_photos\".\"data\") <= 307200"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.clock_events": {
@@ -12202,6 +12104,218 @@
         "google_posts_image_ck": {
           "name": "google_posts_image_ck",
           "value": "(\"google_posts\".\"image\" IS NULL) = (\"google_posts\".\"image_mime\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.haccp_corrective_actions": {
+      "name": "haccp_corrective_actions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dedup_key": {
+          "name": "dedup_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detected_at": {
+          "name": "detected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "action_taken": {
+          "name": "action_taken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "haccp_corrective_actions_dedup_uq": {
+          "name": "haccp_corrective_actions_dedup_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedup_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "haccp_corrective_actions_open_idx": {
+          "name": "haccp_corrective_actions_open_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "detected_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"haccp_corrective_actions\".\"closed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "haccp_corrective_actions_organization_id_organizations_id_fk": {
+          "name": "haccp_corrective_actions_organization_id_organizations_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "haccp_corrective_actions_establishment_id_establishments_id_fk": {
+          "name": "haccp_corrective_actions_establishment_id_establishments_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "haccp_corrective_actions_closed_by_users_id_fk": {
+          "name": "haccp_corrective_actions_closed_by_users_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "closed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "haccp_corrective_actions_created_by_users_id_fk": {
+          "name": "haccp_corrective_actions_created_by_users_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "haccp_corrective_actions_source_ck": {
+          "name": "haccp_corrective_actions_source_ck",
+          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel')"
+        },
+        "haccp_corrective_actions_close_ck": {
+          "name": "haccp_corrective_actions_close_ck",
+          "value": "(\"haccp_corrective_actions\".\"closed_at\" IS NULL) = (\"haccp_corrective_actions\".\"action_taken\" IS NULL) AND (\"haccp_corrective_actions\".\"closed_at\" IS NULL) = (\"haccp_corrective_actions\".\"closed_by\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -20951,6 +21065,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "quantity": {
+          "name": "quantity",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stock_lot_id": {
+          "name": "stock_lot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "packaging_ok": {
           "name": "packaging_ok",
           "type": "boolean",
@@ -21028,6 +21154,19 @@
           "tableTo": "purchase_items",
           "columnsFrom": [
             "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "reception_control_lines_stock_lot_id_stock_expiry_lots_id_fk": {
+          "name": "reception_control_lines_stock_lot_id_stock_expiry_lots_id_fk",
+          "tableFrom": "reception_control_lines",
+          "tableTo": "stock_expiry_lots",
+          "columnsFrom": [
+            "stock_lot_id"
           ],
           "columnsTo": [
             "id"
@@ -26282,7 +26421,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -29795,7 +29934,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",
@@ -30042,234 +30181,6 @@
         "suppliers_terms_ck": {
           "name": "suppliers_terms_ck",
           "value": "\"suppliers\".\"payment_terms_days\" IS NULL OR (\"suppliers\".\"payment_terms_days\" >= 0 AND \"suppliers\".\"payment_terms_days\" <= 365)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.tablet_devices": {
-      "name": "tablet_devices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "photo_on_punch": {
-          "name": "photo_on_punch",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "pairing_code_hash": {
-          "name": "pairing_code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pairing_expires_at": {
-          "name": "pairing_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "paired_at": {
-          "name": "paired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "operator_employee_id": {
-          "name": "operator_employee_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "operator_token_hash": {
-          "name": "operator_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "operator_until": {
-          "name": "operator_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "tablet_devices_org_idx": {
-          "name": "tablet_devices_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "tablet_devices_token_uq": {
-          "name": "tablet_devices_token_uq",
-          "columns": [
-            {
-              "expression": "token_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "tablet_devices_pairing_uq": {
-          "name": "tablet_devices_pairing_uq",
-          "columns": [
-            {
-              "expression": "pairing_code_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "tablet_devices_organization_id_organizations_id_fk": {
-          "name": "tablet_devices_organization_id_organizations_id_fk",
-          "tableFrom": "tablet_devices",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "tablet_devices_establishment_id_establishments_id_fk": {
-          "name": "tablet_devices_establishment_id_establishments_id_fk",
-          "tableFrom": "tablet_devices",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "tablet_devices_operator_employee_id_employees_id_fk": {
-          "name": "tablet_devices_operator_employee_id_employees_id_fk",
-          "tableFrom": "tablet_devices",
-          "tableTo": "employees",
-          "columnsFrom": [
-            "operator_employee_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "tablet_devices_created_by_users_id_fk": {
-          "name": "tablet_devices_created_by_users_id_fk",
-          "tableFrom": "tablet_devices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "tablet_devices_mode_ck": {
-          "name": "tablet_devices_mode_ck",
-          "value": "\"tablet_devices\".\"mode\" IN ('pointeuse', 'haccp')"
         }
       },
       "isRLSEnabled": false
@@ -30779,7 +30690,13 @@
           "name": "recorded_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "sensor_id": {
+          "name": "sensor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "cancelled_at": {
           "name": "cancelled_at",
@@ -30855,6 +30772,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "temperature_readings_sensor_idx": {
+          "name": "temperature_readings_sensor_idx",
+          "columns": [
+            {
+              "expression": "sensor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "read_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -30910,6 +30848,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "temperature_readings_sensor_id_temperature_sensors_id_fk": {
+          "name": "temperature_readings_sensor_id_temperature_sensors_id_fk",
+          "tableFrom": "temperature_readings",
+          "tableTo": "temperature_sensors",
+          "columnsFrom": [
+            "sensor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "temperature_readings_cancelled_by_users_id_fk": {
           "name": "temperature_readings_cancelled_by_users_id_fk",
           "tableFrom": "temperature_readings",
@@ -30930,7 +30881,200 @@
       "checkConstraints": {
         "temperature_readings_action_ck": {
           "name": "temperature_readings_action_ck",
-          "value": "\"temperature_readings\".\"conform\" OR \"temperature_readings\".\"corrective_action\" IS NOT NULL"
+          "value": "\"temperature_readings\".\"conform\" OR \"temperature_readings\".\"corrective_action\" IS NOT NULL OR \"temperature_readings\".\"sensor_id\" IS NOT NULL"
+        },
+        "temperature_readings_author_ck": {
+          "name": "temperature_readings_author_ck",
+          "value": "\"temperature_readings\".\"recorded_by\" IS NOT NULL OR \"temperature_readings\".\"sensor_id\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.temperature_sensors": {
+      "name": "temperature_sensors",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "equipment_id": {
+          "name": "equipment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hint": {
+          "name": "token_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keep_every_minutes": {
+          "name": "keep_every_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 15
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_temperature": {
+          "name": "last_temperature",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "temperature_sensors_token_uq": {
+          "name": "temperature_sensors_token_uq",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "temperature_sensors_est_idx": {
+          "name": "temperature_sensors_est_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "temperature_sensors_organization_id_organizations_id_fk": {
+          "name": "temperature_sensors_organization_id_organizations_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "temperature_sensors_establishment_id_establishments_id_fk": {
+          "name": "temperature_sensors_establishment_id_establishments_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "temperature_sensors_equipment_id_equipment_id_fk": {
+          "name": "temperature_sensors_equipment_id_equipment_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "equipment",
+          "columnsFrom": [
+            "equipment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "temperature_sensors_created_by_users_id_fk": {
+          "name": "temperature_sensors_created_by_users_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "temperature_sensors_keep_ck": {
+          "name": "temperature_sensors_keep_ck",
+          "value": "\"temperature_sensors\".\"keep_every_minutes\" BETWEEN 1 AND 240"
         }
       },
       "isRLSEnabled": false

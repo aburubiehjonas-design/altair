@@ -93,6 +93,9 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
 
 /* ──────────────── Relevés de température ──────────────── */
 
+/** Auteur affiché d'un relevé : la personne, ou « Sonde … » pour une mesure transmise par une sonde (v0.136). */
+const readingAuthor = sql<string>`coalesce(${schema.users.displayName}, 'Sonde « ' || ${schema.temperatureSensors.name} || ' »')`;
+
 export const readingsSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   entries: z.array(z.object({
@@ -151,11 +154,12 @@ export async function listReadings(ctx: AccessContext, establishmentIds: string[
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const r = schema.temperatureReadings;
-  return dbx.select({ reading: r, equipmentName: schema.equipment.name, equipmentKind: schema.equipment.kind, establishmentName: schema.establishments.name, by: schema.users.displayName })
+  return dbx.select({ reading: r, equipmentName: schema.equipment.name, equipmentKind: schema.equipment.kind, establishmentName: schema.establishments.name, by: readingAuthor })
     .from(r)
     .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, r.establishmentId))
-    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .leftJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
     .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.establishmentId, establishmentIds),
       sql`${dayOf(r.readAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
       opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
@@ -181,8 +185,8 @@ export async function todayRound(ctx: AccessContext, establishmentId: string, no
   const today = parisDay(now);
   const counts = await dbx.select({ id: r.equipmentId, n: sql<number>`count(*)::int` }).from(r)
     .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), sql`${dayOf(r.readAt)} = ${today}::date`)).groupBy(r.equipmentId);
-  const last = await dbx.selectDistinctOn([r.equipmentId], { id: r.equipmentId, temperature: r.temperature, readAt: r.readAt, conform: r.conform, by: schema.users.displayName })
-    .from(r).innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+  const last = await dbx.selectDistinctOn([r.equipmentId], { id: r.equipmentId, temperature: r.temperature, readAt: r.readAt, conform: r.conform, by: readingAuthor })
+    .from(r).leftJoin(schema.users, eq(schema.users.id, r.recordedBy)).leftJoin(schema.temperatureSensors, eq(schema.temperatureSensors.id, r.sensorId))
     .where(and(eq(r.establishmentId, establishmentId), isNull(r.cancelledAt), inArray(r.equipmentId, eqs.map((e) => e.id))))
     .orderBy(r.equipmentId, desc(r.readAt));
   const c = new Map(counts.map((x) => [x.id, Number(x.n)]));
@@ -221,6 +225,9 @@ export const receptionSchema = z.object({
     temperature: optTemp,
     dlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
     lotNumber: optText(60),
+    /** Quantité reçue en unité de stock (facultative) : avec un produit et une DLC, crée le lot à date limite du stock (v0.136). */
+    quantity: z.string().optional().nullable().transform((v) => (v ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".") || null)
+      .refine((v) => v === null || (/^\d{1,13}(\.\d{1,4})?$/.test(v) && Number(v) > 0), "Quantité invalide (ex. 2,5)"),
     packagingOk: z.boolean().default(true),
     labelOk: z.boolean().default(true),
     note: optText(300),
@@ -273,13 +280,43 @@ export async function createReceptionControl(ctx: AccessContext, input: Receptio
       receivedAt: now, deliveryNote: data.deliveryNote, truckTemperature: data.truckTemperature, vehicleClean: data.vehicleClean, conform, decision: data.decision,
       correctiveAction: data.correctiveAction, comment: data.comment, recordedBy: ctx.userId,
     }).returning();
+    const lotIds = data.decision === "refuse" ? data.lines.map(() => null)
+      : await linkReceptionLots(tx as unknown as DB, ctx, data.establishmentId, data.purchaseOrderId, day, data.lines.map((l, i) => ({ ...l, conform: checks[i]!.conform })));
     await tx.insert(schema.receptionControlLines).values(data.lines.map((l, i) => ({
       organizationId: ctx.organizationId, controlId: row!.id, position: i + 1, itemId: l.itemId, label: l.label, category: l.category, temperature: l.temperature,
-      tempMax: checks[i]!.max, dlc: l.dlc, lotNumber: l.lotNumber, packagingOk: l.packagingOk, labelOk: l.labelOk, conform: checks[i]!.conform, note: l.note,
+      tempMax: checks[i]!.max, dlc: l.dlc, lotNumber: l.lotNumber, quantity: l.quantity, stockLotId: lotIds[i] ?? null, packagingOk: l.packagingOk, labelOk: l.labelOk, conform: checks[i]!.conform, note: l.note,
     })));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: data.lines.length } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: data.lines.length, stockLots: lotIds.filter(Boolean).length } });
     return row!;
   });
+}
+
+/**
+ * Relie chaque ligne contrôlée (produit + DLC) au lot à date limite du stock, sans double saisie (K-155) :
+ * - livraison d'une commande : le lot déjà créé par la réception de la commande (même produit, même date) est repris ;
+ * - sinon, avec une quantité : le lot est créé ici (DLC, n° de lot, reçu aujourd'hui) et tracé.
+ * Une ligne non conforme ne crée pas de lot (produit refusé ou isolé) ; une livraison refusée n'en crée aucun.
+ */
+async function linkReceptionLots(dbx: DB, ctx: AccessContext, establishmentId: string, purchaseOrderId: string | null, day: string,
+  lines: { itemId: string | null; dlc: string | null; lotNumber: string | null; quantity: string | null; conform: boolean }[]): Promise<(string | null)[]> {
+  const L = schema.stockExpiryLots;
+  const out: (string | null)[] = [];
+  for (const l of lines) {
+    if (!l.itemId || !l.dlc || !l.conform) { out.push(null); continue; }
+    if (purchaseOrderId) {
+      const [lot] = await dbx.select({ id: L.id }).from(L).innerJoin(schema.purchaseOrderLines, eq(schema.purchaseOrderLines.id, L.orderLineId))
+        .where(and(eq(L.organizationId, ctx.organizationId), eq(schema.purchaseOrderLines.orderId, purchaseOrderId), eq(L.itemId, l.itemId), eq(L.expiresOn, l.dlc))).limit(1);
+      if (lot) { out.push(lot.id); continue; }
+    }
+    if (!l.quantity) { out.push(null); continue; }
+    const [lot] = await dbx.insert(L).values({
+      organizationId: ctx.organizationId, establishmentId, itemId: l.itemId, kind: "dlc", expiresOn: l.dlc, receivedOn: day,
+      quantity: l.quantity, lotNumber: l.lotNumber, createdBy: ctx.userId,
+    }).returning();
+    await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "stock.expiry_lot.create", entityType: "stock_expiry_lot", entityId: lot!.id, after: { ...lot, origin: "controle_reception_haccp" } });
+    out.push(lot!.id);
+  }
+  return out;
 }
 
 export async function cancelReceptionControl(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {

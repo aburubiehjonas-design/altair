@@ -1,0 +1,169 @@
+/**
+ * Sondes de température connectées (v0.136).
+ * - Une sonde est rattachée à un équipement suivi ; elle transmet ses mesures à POST /api/haccp/sondes avec son jeton.
+ * - Chaque mesure conservée devient un relevé HACCP (horodaté, jamais modifié) signé « Sonde … » au lieu d'une personne.
+ * - Hors plage : relevé non conforme ET action corrective ouverte au registre (une par épisode, close par l'équipe).
+ * - Aucun fabricant intégré ni vérifié : point d'entrée générique (INTEGRATION_REGISTRY.md). Une mesure de démonstration
+ *   n'est possible que dans une organisation de démonstration (is_demo).
+ */
+import { and, asc, desc, eq, isNull, like } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { isConform, parseTemperature, formatRange } from "@/lib/haccp/rules";
+import { hashSensorToken, keepSensorReading, newSensorToken, sensorMeasuredAt, sensorSilent } from "@/lib/haccp/automation";
+import { HaccpError } from "@/lib/haccp/errors";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { openCorrectiveActionTx } from "./haccp-corrective";
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+export const sensorSchema = z.object({
+  equipmentId: z.string().uuid("Équipement obligatoire"),
+  name: z.string().trim().min(1, "Nom de la sonde obligatoire").max(80),
+  keepEveryMinutes: z.coerce.number().int().min(1, "Intervalle : 1 à 240 minutes").max(240, "Intervalle : 1 à 240 minutes").default(15),
+});
+
+async function loadSensor(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Sonde introuvable.");
+  const [s] = await dbx.select().from(schema.temperatureSensors).where(and(eq(schema.temperatureSensors.id, id), eq(schema.temperatureSensors.organizationId, ctx.organizationId)));
+  if (!s) throw new HaccpError("Sonde introuvable.");
+  await requireEstablishment(ctx, s.establishmentId, dbx);
+  return s;
+}
+
+export async function listSensors(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const s = schema.temperatureSensors;
+  const rows = await dbx.select({ sensor: s, equipmentName: schema.equipment.name, tempMin: schema.equipment.tempMin, tempMax: schema.equipment.tempMax })
+    .from(s).innerJoin(schema.equipment, eq(schema.equipment.id, s.equipmentId))
+    .where(and(eq(s.organizationId, ctx.organizationId), eq(s.establishmentId, establishmentId)))
+    .orderBy(asc(s.archivedAt), asc(schema.equipment.position), asc(s.name));
+  return rows.map((r) => {
+    const { tokenHash: _h, ...sensor } = r.sensor;
+    return {
+      sensor, equipmentName: r.equipmentName, range: formatRange(r.tempMin, r.tempMax),
+      silent: !sensor.archivedAt && sensorSilent(sensor.lastSeenAt, sensor.createdAt, now),
+      lastConform: sensor.lastTemperature === null ? null : isConform(sensor.lastTemperature, r.tempMin, r.tempMax),
+    };
+  });
+}
+
+/** Crée une sonde : le jeton n'est rendu qu'ici, une seule fois. */
+export async function createSensor(ctx: AccessContext, input: z.input<typeof sensorSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const data = sensorSchema.parse(input);
+  const [e] = await dbx.select().from(schema.equipment).where(and(eq(schema.equipment.id, data.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
+  if (!e) throw new HaccpError("Équipement introuvable.");
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  if (e.archivedAt || !e.tempTracked) throw new HaccpError("Choisissez un équipement suivi en température (non archivé).");
+  const t = newSensorToken();
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(schema.temperatureSensors).values({
+      organizationId: ctx.organizationId, establishmentId: e.establishmentId, equipmentId: e.id, name: data.name, tokenHash: t.hash, tokenHint: t.hint,
+      keepEveryMinutes: data.keepEveryMinutes, createdBy: ctx.userId,
+    }).returning();
+    const { tokenHash: _h, ...safe } = row!;
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "temperature_sensor.create", entityType: "temperature_sensor", entityId: row!.id, after: safe });
+    return { sensor: safe, token: t.token };
+  });
+}
+
+/** Nouveau jeton (l'ancien cesse aussitôt de fonctionner). */
+export async function rotateSensorToken(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const s = await loadSensor(ctx, id, dbx);
+  if (s.archivedAt) throw new HaccpError("Sonde archivée.");
+  const t = newSensorToken();
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.temperatureSensors).set({ tokenHash: t.hash, tokenHint: t.hint }).where(eq(schema.temperatureSensors.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "temperature_sensor.rotate_token", entityType: "temperature_sensor", entityId: id, after: { tokenHint: t.hint } });
+  });
+  return t.token;
+}
+
+export async function setSensorArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const s = await loadSensor(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.temperatureSensors).set({ archivedAt: archived ? new Date() : null }).where(eq(schema.temperatureSensors.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "temperature_sensor.archive" : "temperature_sensor.restore", entityType: "temperature_sensor", entityId: id, before: { archivedAt: s.archivedAt } });
+  });
+}
+
+export class SensorAuthError extends Error {}
+
+export type IngestResult = { stored: boolean; conform: boolean; readingId: string | null; correctiveActionId: string | null };
+
+/**
+ * Mesure transmise par une sonde (sans session : le jeton fait foi). Refusée si la sonde ou son équipement est archivé.
+ * Le relevé porte la plage de l'équipement au moment de la mesure.
+ */
+export async function ingestSensorReading(token: string, payload: { temperature: unknown; measuredAt?: unknown }, now: Date = new Date(), dbx: DB = defaultDb): Promise<IngestResult> {
+  const [row] = await dbx.select({ sensor: schema.temperatureSensors, equipment: schema.equipment }).from(schema.temperatureSensors)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
+    .where(eq(schema.temperatureSensors.tokenHash, hashSensorToken(token)));
+  if (!row || row.sensor.archivedAt) throw new SensorAuthError("Jeton de sonde inconnu ou sonde archivée.");
+  return ingestForSensor(row, payload, now, dbx);
+}
+
+async function ingestForSensor(row: { sensor: typeof schema.temperatureSensors.$inferSelect; equipment: typeof schema.equipment.$inferSelect }, payload: { temperature: unknown; measuredAt?: unknown }, now: Date, dbx: DB): Promise<IngestResult> {
+  if (row.equipment.archivedAt || !row.equipment.tempTracked) throw new HaccpError("Équipement archivé ou non suivi en température.");
+  const raw = typeof payload.temperature === "number" ? String(payload.temperature) : typeof payload.temperature === "string" ? payload.temperature : "";
+  let t: string;
+  try { t = parseTemperature(raw); } catch (e) { throw new HaccpError((e as Error).message); }
+  let at: Date;
+  try { at = sensorMeasuredAt(payload.measuredAt, now); } catch (e) { throw new HaccpError((e as Error).message); }
+  const s = row.sensor, q = row.equipment;
+  const conform = isConform(t, q.tempMin, q.tempMax);
+  const r = schema.temperatureReadings;
+  return dbx.transaction(async (tx) => {
+    // Verrou de la sonde : deux mesures simultanées ne créent pas deux relevés.
+    await tx.select({ id: schema.temperatureSensors.id }).from(schema.temperatureSensors).where(eq(schema.temperatureSensors.id, s.id)).for("update");
+    const [last] = await tx.select({ at: r.readAt, conform: r.conform }).from(r).where(and(eq(r.sensorId, s.id), isNull(r.cancelledAt))).orderBy(desc(r.readAt)).limit(1);
+    const keep = keepSensorReading({ conform, lastKept: last ? { at: new Date(last.at), conform: last.conform } : null, at, keepEveryMinutes: s.keepEveryMinutes });
+    if (!s.lastSeenAt || at > new Date(s.lastSeenAt)) await tx.update(schema.temperatureSensors).set({ lastSeenAt: at, lastTemperature: t }).where(eq(schema.temperatureSensors.id, s.id));
+    if (!keep) return { stored: false, conform, readingId: null, correctiveActionId: null };
+    const [reading] = await tx.insert(r).values({
+      organizationId: s.organizationId, establishmentId: s.establishmentId, equipmentId: q.id, readAt: at, temperature: t, tempMin: q.tempMin, tempMax: q.tempMax,
+      conform, correctiveAction: null, comment: null, recordedBy: null, sensorId: s.id,
+    }).returning();
+    await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "temperature.sensor_record", entityType: "temperature_reading", entityId: reading!.id, after: reading });
+    let ca: string | null = null;
+    if (!conform) {
+      // Un épisode hors plage = une action corrective par sonde tant qu'elle n'est pas close ; après clôture, un nouvel écart en rouvre une.
+      const CA = schema.haccpCorrectiveActions;
+      const [pending] = await tx.select({ id: CA.id }).from(CA)
+        .where(and(eq(CA.organizationId, s.organizationId), eq(CA.source, "sonde_hors_plage"), isNull(CA.closedAt), like(CA.dedupKey, `sonde_hors_plage:${s.id}:%`))).limit(1);
+      ca = pending ? pending.id : await openCorrectiveActionTx(tx, {
+        organizationId: s.organizationId, establishmentId: s.establishmentId, source: "sonde_hors_plage", sourceId: reading!.id,
+        dedupKey: `sonde_hors_plage:${s.id}:${reading!.id}`,
+        title: `${q.name} : ${t.replace(".", ",")} °C (plage ${formatRange(q.tempMin, q.tempMax)})`,
+        detail: `Mesure de la sonde « ${s.name} ». Vérifier la porte, le chargement et le groupe froid ; contrôler les produits (température à cœur) avant de décider de les garder ou de les jeter.`,
+        detectedAt: at,
+      });
+    }
+    return { stored: true, conform, readingId: reading!.id, correctiveActionId: ca };
+  });
+}
+
+/** Démonstration seulement (organisation is_demo) : envoie une mesure comme le ferait une sonde. */
+export async function simulateSensorReading(ctx: AccessContext, id: string, temperature: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const s = await loadSensor(ctx, id, dbx);
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  if (!org?.isDemo) throw new HaccpError("La mesure de démonstration n'existe que dans l'organisation de démonstration : une vraie sonde transmet elle-même ses mesures.");
+  if (s.archivedAt) throw new HaccpError("Sonde archivée.");
+  const [equipment] = await dbx.select().from(schema.equipment).where(eq(schema.equipment.id, s.equipmentId));
+  // Même chemin que l'appel HTTPS d'une sonde (après la vérification du jeton).
+  return ingestForSensor({ sensor: s, equipment: equipment! }, { temperature }, now, dbx);
+}
+
+/** Sondes actives de toutes les organisations (planificateur) avec leur équipement. */
+export async function activeSensorsForScan(dbx: DB = defaultDb) {
+  return dbx.select({ sensor: schema.temperatureSensors, equipmentName: schema.equipment.name }).from(schema.temperatureSensors)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
+    .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
+}

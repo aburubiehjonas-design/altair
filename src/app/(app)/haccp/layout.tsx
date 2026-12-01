@@ -11,6 +11,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
     <>
       <SubNav label="Sections HACCP" items={[
         { href: "/haccp", label: "Aujourd'hui", exact: true, match: ["/haccp/releves"] },
+        { href: "/haccp/actions-correctives", label: "Actions correctives" },
         { href: "/haccp/temperatures", label: "Températures" },
         { href: "/haccp/receptions", label: "Réceptions" },
         { href: "/haccp/nettoyage", label: "Nettoyage" },
@@ -21,6 +22,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
         { href: "/haccp/dossier", label: "Dossier PDF" },
         { href: "/haccp/equipements", label: "Équipements" },
         ...(tablets ? [{ href: "/tablettes", label: "Tablette" }] : []),
+        { href: "/haccp/sondes", label: "Sondes" },
       ]} />
       {children}
     </>

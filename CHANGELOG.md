@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.136.0] — 01/12/2026 — Tablettes de l'établissement : borne de pointage et tablette HACCP
+## [0.137.0] — 01/12/2026 — Tablettes de l'établissement : borne de pointage et tablette HACCP
 ### Ajouté
 - **Tablettes** (`/tablettes`, demande du porteur : une tablette de pointage, une tablette HACCP, pour chaque restaurant inscrit) : création par un responsable (`clock.manage` pour la borne, `haccp.manage` pour la tablette HACCP), code d'appairage de 8 caractères à usage unique valable 15 minutes, avec lien et QR code ; liste des tablettes (appairée, vue le…, code en attente ou expiré), « Réappairer » (l'ancienne tablette est déconnectée), « Retirer » (accès coupé aussitôt). Liens depuis la Pointeuse et l'HACCP.
 - **Écran `/tablette`** (sans compte connecté) : appairage par code ; **borne de pointage** plein écran (code PIN, file hors ligne et QR code de la v0.101 inchangés) ; **tablette HACCP** : choix du nom, code PIN, puis l'HACCP seul avec un bandeau « Terminer » et fermeture automatique après 3 minutes sans toucher l'écran.
@@ -11,9 +11,20 @@
 - Borne : droits de la personne qui l'a créée **réduits au seul pointage** dans son établissement. Tablette HACCP : aucun droit sans salarié identifié ; ensuite les droits **du compte du salarié**, réduits à `haccp.view` et `haccp.record` dans l'établissement de la tablette, pendant 10 minutes glissantes. Un salarié sans accès ALTAIR (compte relié à sa fiche) ne peut pas s'identifier : ses relevés ne porteraient pas son nom.
 - Si la personne qui a créé la tablette perd le droit de la gérer (départ, rôle changé, établissement retiré), la tablette cesse de fonctionner. Code PIN : même blocage après 5 erreurs que la borne (vérification extraite dans `verifyEmployeePin`).
 ### Technique
-- Migration 0101 (`tablettes`) : tables `tablet_devices` et `clock_event_photos`. `src/lib/services/tablets.ts`, `currentTablet` / `tabletAsSession` dans `src/lib/auth/session.ts`. ADR-147, K-240 à K-242.
+- Migration 0102 (`tablettes`) : tables `tablet_devices` et `clock_event_photos`. `src/lib/services/tablets.ts`, `currentTablet` / `tabletAsSession` dans `src/lib/auth/session.ts`. ADR-148, K-243 à K-245.
 ### Tests
 - Intégration `tablets` : droits et isolation, code à usage unique et expiré, réappairage et retrait, créateur privé de ses droits, droits réduits de la borne, photo (type, taille, lecture réservée au responsable), tablette HACCP (aucun droit sans salarié, salarié sans compte refusé, droits du salarié réduits, fenêtre de 10 minutes glissante, « Terminer »), pages ouvertes.
+## [0.136.0] — 30/11/2026 — HACCP automatique
+### Ajouté
+- **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).
+- **Registre des actions correctives** (`/haccp/actions-correctives`) : ouvert automatiquement par le planificateur (sonde muette depuis 2 h, relevés de température et nettoyage quotidien de la veille incomplets, lot à DLC dépassée encore ouvert sur 60 jours) et par les sondes (une action par épisode hors plage), ou signalé par l'équipe ; clos avec l'action menée (`haccp.record`, donc aussi le rôle « Cuisine »). Jamais supprimé ; repris dans les alertes HACCP (et donc les automatisations) et dans le dossier HACCP en PDF.
+- **Planning** : un jour sans personne au planning (alors que l'établissement en a un dans les 7 jours autour) n'ouvre pas d'écart ; le nettoyage dû du jour est réparti entre les personnes de cuisine ou de plonge présentes (tour de rôle, heure limite respectée), « mes postes » sur `/haccp`.
+- **Traçabilité reliée au stock** : un contrôle à réception avec produit, DLC et quantité crée le lot à date limite (Stocks › Dates limites) ; pour une commande, le lot déjà créé par la réception de la commande est repris ; ligne non conforme ou livraison refusée : aucun lot. Recherche **« Retrouver un lot »** (`/haccp/tracabilite/lot`) : livraisons, étiquettes et lots du stock par n° de lot ou produit.
+- **DLC des produits entamés et des préparations maison** : tirée des étiquettes de traçabilité « Ouverture / entame » ou « Utilisé en production » (champ « DLC après ouverture ») ; carte « Entamés et préparations à DLC » sur `/haccp` (DLC hier, aujourd'hui ou demain) et alerte HACCP (dépassée : danger, du jour : à surveiller), donc reprise par les automatisations. La durée de conservation après ouverture reste celle notée par l'équipe (K-060).
+### Technique
+- Migration 0101 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-148, K-243 à K-245.
+### Tests
+- `haccp-auto.test.ts` (intégration : sondes, point d'entrée HTTPS, registre, détection, planning, lots, entamés et préparations), `haccp-automation.test.ts` (règles).
 ## [0.135.0] — 01/12/2026 — Masse salariale : primes et repas comptés
 ### Ajouté
 - **Primes** dans Finance › Masse salariale (FIN-PAYROLL-014) : salarié, date, libellé, montant brut ; suppression avec motif. Chaque prime s'ajoute au prévu et au réel de son jour, chargée avec le coefficient en vigueur ; une prime à venir entre dans la projection.
