@@ -58,7 +58,7 @@ async function syncInvoiceLines(organizationId: string, establishmentId: string,
 }
 
 /**
- * Catégories des factures fournisseurs (v0.138, FIN-PENNY-001) : GET /supplier_invoices/{id}/categories (documenté le
+ * Catégories des factures fournisseurs (v0.139, FIN-PENNY-001) : GET /supplier_invoices/{id}/categories (documenté le
  * 01/12/2026, non confirmé par un appel réel). Les factures des 13 derniers mois sans catégories lues, les plus récentes
  * d'abord ; relues à chaque synchronisation si elles ont été modifiées (catégorisation faite après coup dans Pennylane).
  */

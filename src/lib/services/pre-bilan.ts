@@ -1,5 +1,5 @@
 /**
- * Pré-bilan de l'exercice (FIN-PREBILAN-001, v0.141.0) : compte de résultat estimé de l'année civile (à date pour
+ * Pré-bilan de l'exercice (FIN-PREBILAN-001, v0.142.0) : compte de résultat estimé de l'année civile (à date pour
  * l'exercice en cours), présenté selon les grandes rubriques du plan comptable (ventes, achats consommés, charges
  * externes, impôts et taxes, personnel, résultat d'exploitation, impôt sur les sociétés, résultat net), mois par mois,
  * avec l'année précédente, et la liste de ce qui reste à faire avec l'expert-comptable.

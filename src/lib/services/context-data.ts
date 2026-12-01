@@ -1,9 +1,9 @@
 /**
- * Données publiques de contexte (v0.142.0, ADR-153) : météo quotidienne de Paris (Météo-France via data.gouv.fr) et taux
+ * Données publiques de contexte (v0.143.0, ADR-154) : météo quotidienne de Paris (Météo-France via data.gouv.fr) et taux
  * d'occupation des hôtels parisiens (INSEE, BDM). Lues par le planificateur au plus une fois par jour, sans clé ni compte,
  * stockées une seule fois pour toutes les organisations (aucune donnée de restaurant). Une source injoignable laisse les
  * données précédentes et note l'erreur : la page affiche alors « Donnée manquante » ou la dernière valeur connue.
- * Sources jamais appelées depuis l'environnement de développement (proxy) : à confirmer au premier passage en production (K-248).
+ * Sources jamais appelées depuis l'environnement de développement (proxy) : à confirmer au premier passage en production (K-251).
  */
 import { gunzipSync } from "node:zlib";
 import { and, between, eq, inArray, sql } from "drizzle-orm";

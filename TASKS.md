@@ -516,12 +516,17 @@
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
 
-## Terminé (v0.137, 01/12/2026, bénéfice avant et après impôt)
+## Terminé (v0.138, 01/12/2026, bénéfice avant et après impôt)
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente
-- [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.138
-- [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.139
-- [x] Bénéfice par plat vendu avant et après impôt (fiches techniques, charges au prorata du CA, écart matière) — v0.140
-- [x] Explications des chiffres en langage simple (« En clair ») et pré-bilan de l'exercice — v0.141
-- [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-247)
-- [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.142
-- [ ] Vérifier la première lecture Météo-France et INSEE en production (K-248) ; station et zone selon la ville de l'établissement
+- [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.139
+- [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.140
+- [x] Bénéfice par plat vendu avant et après impôt (fiches techniques, charges au prorata du CA, écart matière) — v0.141
+- [x] Explications des chiffres en langage simple (« En clair ») et pré-bilan de l'exercice — v0.142
+- [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-250)
+- [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.143
+- [ ] Vérifier la première lecture Météo-France et INSEE en production (K-251) ; station et zone selon la ville de l'établissement
+## Terminé (v0.137, 01/12/2026, DPAE en un clic)
+- [x] Département de naissance (fiche) et heure d'embauche (contrat)
+- [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
+- [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
+- [ ] Habilitation à l'API DPAE de l'URSSAF et envoi direct (accord du porteur, K-243)

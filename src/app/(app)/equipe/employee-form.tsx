@@ -5,7 +5,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { ContractFields } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
-export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "nationality" | "familySituation"
+export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "birthDepartment" | "nationality" | "familySituation"
   | "workPermitType" | "workPermitNumber" | "workPermitExpiry" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "emergencyContact" | "emergencyPhone"
   | "bic" | "accountHolder" | "medicalVisitDate" | "medicalVisitNextDue" | "notes", string | null>> & { disability?: boolean; reinforcedMedical?: boolean };
 
@@ -65,6 +65,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
         </div>
         {field("birthDate", "Date de naissance", { type: "date" })}
         {field("birthPlace", "Commune de naissance")}
+        {field("birthDepartment", "Département de naissance (DPAE)", { maxLength: 3, placeholder: "75, 2A, 971 ; 99 si né à l'étranger" })}
         {field("birthCountry", "Pays de naissance")}
         {field("nationality", "Nationalité")}
         <div>

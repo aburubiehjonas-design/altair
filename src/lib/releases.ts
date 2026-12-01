@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.142.0",
+    version: "0.143.0",
     date: "2026-12-01",
     title: "Météo et hôtels de Paris à côté de vos chiffres",
     highlights: [
@@ -26,7 +26,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.141.0",
+    version: "0.142.0",
     date: "2026-12-01",
     title: "Vos chiffres expliqués, et le pré-bilan de l'année",
     highlights: [
@@ -36,7 +36,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.140.0",
+    version: "0.141.0",
     date: "2026-12-01",
     title: "Ce que rapporte chaque plat vendu",
     highlights: [
@@ -46,7 +46,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.139.0",
+    version: "0.140.0",
     date: "2026-12-01",
     title: "Objectifs du budget calculés depuis l'an dernier",
     highlights: [
@@ -56,7 +56,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.138.0",
+    version: "0.139.0",
     date: "2026-12-01",
     title: "Vos catégories Pennylane rangées toutes seules",
     highlights: [
@@ -66,7 +66,7 @@ export const RELEASES = [
     ],
   },
   {
-    version: "0.137.0",
+    version: "0.138.0",
     date: "2026-12-01",
     title: "Combien vous gagnez, à l'heure, au jour, à la semaine et au mois",
     highlights: [
@@ -74,6 +74,16 @@ export const RELEASES = [
       { text: "Comparez en un clic avec le même jour l'an dernier (un mardi face à un mardi), la même date l'an dernier ou la période précédente : l'écart s'affiche à chaque ligne." },
       { text: "L'impôt sur les sociétés est estimé avec 15 % jusqu'à 42 500 € de bénéfice par an puis 25 %. Ces taux se modifient société par société et restent à confirmer par votre expert-comptable. Ce n'est pas le résultat comptable : Pennylane fait foi." },
       { text: "Le détail heure par heure se remplit avec l'heure de chaque ticket de caisse ; dès que la caisse sera reliée, il se mettra à jour sans rien saisir." },
+    ],
+  },
+  {
+    version: "0.137.0",
+    date: "2026-12-01",
+    title: "DPAE en un clic depuis la fiche salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, onglet Contrats : le bouton « Déclarer la DPAE » prépare la déclaration préalable à l'embauche avec tout ce que vous avez déjà saisi (employeur, salarié, contrat). Rien à ressaisir, et elle est rangée tout de suite dans le dossier du salarié.", href: "/equipe" },
+      { text: "S'il manque une information (code APE, service de santé au travail, sexe, département de naissance…), ALTAIR vous dit exactement laquelle avant de préparer quoi que ce soit. La fiche salarié a maintenant le département de naissance, et le contrat l'heure d'embauche." },
+      { text: "Vous déposez la DPAE sur net-entreprises.fr ou urssaf.fr, puis « Ranger l'accusé de réception » : l'accusé est classé dans le dossier du salarié et la DPAE passe à « enregistrée ». L'envoi direct à l'URSSAF viendra quand l'URSSAF aura habilité ALTAIR à son API DPAE : rien ne lui est envoyé d'ici là." },
     ],
   },
   {

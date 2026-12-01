@@ -1,5 +1,5 @@
 /**
- * Bénéfice par plat vendu (FIN-PROFIT-005, v0.140.0) : pour chaque plat de la carte vendu sur la période,
+ * Bénéfice par plat vendu (FIN-PROFIT-005, v0.141.0) : pour chaque plat de la carte vendu sur la période,
  *  - coût matière = coût de la fiche technique (prix d'achat connus, Pennylane compris) × quantité vendue ;
  *  - marge sur coût matière = CA HT − coût matière ;
  *  - part des charges = CA HT du plat × (masse salariale + autres charges de la période) ÷ CA HT de la période ;

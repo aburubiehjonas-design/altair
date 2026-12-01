@@ -1,15 +1,15 @@
 # Journal des modifications
 
-## [0.142.0] — 01/12/2026 — Météo et occupation hôtelière de Paris
+## [0.143.0] — 01/12/2026 — Météo et occupation hôtelière de Paris
 ### Ajouté
 - **Contexte à Paris** dans Finance › Bénéfice (demande du porteur) : météo du jour (température maximale, pluie) sous chaque jour et son jour comparé ; encadré température maximale moyenne, jours de pluie (≥ 1 mm) et taux d'occupation des hôtels à Paris par mois, pour la période et la période comparée. « Donnée manquante » tant qu'une valeur n'est pas publiée.
 - Lecture automatique par le planificateur, au plus une fois par 20 heures après 6 h (nouvel essai 3 heures après un échec) : Météo-France « Données climatologiques de base - quotidiennes » (data.gouv.fr, Licence Ouverte 2.0, station Paris-Montsouris 75114001) et INSEE BDM SDMX (série 010599005). Sans clé ni compte ; Open-Meteo écarté (gratuit seulement hors usage commercial). Désactivable par `ALTAIR_CONTEXT_SYNC=off`.
 ### Technique
-- Migration 0102  : tables `context_observations` et `context_sources`, données publiques communes sans `organization_id` (ADR-153). `src/lib/context/parsers.ts` (pur), `src/lib/services/context-data.ts`. Registre des intégrations : deux fiches « Données publiques » (documentation lue le 01/12/2026, aucun appel réel, K-248).
+- Migration 0103  : tables `context_observations` et `context_sources`, données publiques communes sans `organization_id` (ADR-154). `src/lib/context/parsers.ts` (pur), `src/lib/services/context-data.ts`. Registre des intégrations : deux fiches « Données publiques » (documentation lue le 01/12/2026, aucun appel réel, K-251).
 ### Tests
 - Unitaires `context-parsers` (SDMX, CSV Météo-France, choix du fichier, résumé) ; intégration `context-data` (lecture simulée, cadence, erreur conservée, aucun appel réseau en test).
 
-## [0.141.0] — 01/12/2026 — Explications en langage simple et pré-bilan
+## [0.142.0] — 01/12/2026 — Explications en langage simple et pré-bilan
 ### Ajouté
 - **« En clair »** sur Bénéfice et Pré-bilan (FIN-EXPLAIN-001, demande du porteur) : phrases générées par des règles, sans clé d'IA : bénéfice après impôt et part gardée par euro vendu, causes de l'écart avec la période comparée triées par effet (CA, marchandises, masse salariale, autres charges), repères usuels de la restauration (matière 30 %, masse salariale 35 %, prime cost 65 %), meilleure et moins bonne tranche, plat qui rapporte le plus, plat à perte, écart matière > 10 %. Une donnée absente fait taire la phrase.
 - **Finance › Pré-bilan** (`/finance/pre-bilan`, FIN-PREBILAN-001) : compte de résultat estimé de l'exercice civil (à date pour l'année en cours) par rubriques du plan comptable (70, 60-603, 61-62 détaillé, 63, 64, résultat d'exploitation, 695, résultat net) avec l'année précédente à date égale et la variation ; mois par mois ; contrôles avant clôture (mois sans vente, postes essentiels vides, inventaire de clôture validé, paramètres d'IS) ; rappel de ce qui reste à l'expert-comptable (amortissements, provisions, financier, exceptionnel, bilan, liasse).
@@ -18,7 +18,7 @@
 ### Tests
 - Unitaires `explain` ; intégration `pre-bilan` (rubriques cohérentes au centime, N−1 à date, contrôles, refus).
 
-## [0.140.0] — 01/12/2026 — Bénéfice par plat vendu
+## [0.141.0] — 01/12/2026 — Bénéfice par plat vendu
 ### Ajouté
 - **Finance › Bénéfice › Ce que rapporte chaque plat vendu** (demande du porteur) : par plat de la carte vendu sur la période (ou le jour en vue heure), quantité, prix moyen HT, CA HT, coût matière d'après la fiche technique (version en vigueur le jour de la vente, derniers prix d'achat connus), marge matière, part de la masse salariale et des autres charges au prorata du CA HT, bénéfice avant impôt, impôt estimé au taux effectif de la période (rien sur une perte), bénéfice après impôt au total et par plat (FIN-PROFIT-005). Écart entre coût théorique des fiches et coût des marchandises réel ; produits vendus sans fiche signalés. Droits : `finance.view`, `sales.view`, `recipes.view`.
 - Le coût des fiches suit les factures Pennylane dès que la source « pennylane » des derniers prix (fil stocks et fiches techniques, PR #117) est intégrée : aucune saisie.
@@ -27,7 +27,7 @@
 ### Tests
 - Unitaires `dish-profit` (entrecôte-frites, impôt nul sur une perte, écart matière, Donnée manquante) ; intégration dans `theoretical-stock`.
 
-## [0.139.0] — 01/12/2026 — Objectifs du budget calculés depuis l'historique
+## [0.140.0] — 01/12/2026 — Objectifs du budget calculés depuis l'historique
 ### Ajouté
 - **Finance › Budget › Objectifs automatiques depuis l'historique** (demande du porteur) : base au choix (même mois de l'année précédente ou mois précédent) et évolution en % (−90 à +500) ; CA HT et couverts × facteur jours × (1 + g), food, beverage et labor cost au ratio de la base, charges = charges fixes de la base × facteur jours + charges variables × facteur jours × (1 + g) (FIN-BUDGET-002). Aperçu sans enregistrement, puis enregistrement du mois ou de chaque mois jusqu'en décembre depuis son propre mois N−1 (`budget.manage`, audit `budget.from_history`) ; une valeur sans base garde l'objectif déjà saisi.
 - **Objectif jour par jour** : CA du même jour de la semaine 364 jours plus tôt × (1 + g) ; un jour sans vente l'an dernier reste « Donnée manquante ».
@@ -36,27 +36,40 @@
 ### Tests
 - Unitaires `budget-growth` ; intégration `budget-history` (aperçu N−1 + 10 %, J−364, droits, valeurs sans base conservées, jusqu'en décembre, audit).
 
-## [0.138.0] — 01/12/2026 — Catégories Pennylane rangées automatiquement
+## [0.139.0] — 01/12/2026 — Catégories Pennylane rangées automatiquement
 ### Ajouté
 - **Finance › Catégories Pennylane** (`/finance/categories-pennylane`, demande du porteur) : chaque catégorie lue dans Pennylane (factures fournisseurs et opérations bancaires, 12 derniers mois) avec son poste ALTAIR, rangée **automatiquement par son nom** (Food → achats alimentaires, Beverage → boissons, Loyers → loyer, Energie → énergie, Assurance, Logiciels / Abonnement / PTT → télécoms et logiciels, Maintenance / Petit Matériel / Consommable → nettoyage et maintenance, Comptable / Juridique / Prestataire externe → honoraires, Marketing, Amende → autres, rh → personnel), choix manuel en secours (`budget.manage`, audit `pennylane.category.map`) ; « Non catégorisé » et catégories sans poste signalés avec la liste des factures non comptées (FIN-PENNY-001, FIN-PENNY-003).
 - **Résultat et bénéfice alimentés par Pennylane** (FIN-PENNY-002) : HT de chaque facture fournisseur ventilé selon les poids de ses catégories ; achats alimentaires et boissons au jour de la facture, autres charges sur le mois de la facture ; jamais en double avec les factures d'achat ou les inventaires ALTAIR ; une charge saisie du même poste et de la même période est remplacée (conservée) ; personnel non ajouté (la masse salariale vient du planning et des contrats) ; avertissement chiffré pour les factures non comptées.
 ### Modifié
 - Synchronisation Pennylane : lecture des catégories des factures fournisseurs (`GET /supplier_invoices/{id}/categories`, 13 mois, 150 par passage, relues tant que « Non catégorisé ») et des catégories embarquées dans les transactions. Déconnexion : correspondances effacées quand plus aucun Pennylane n'est relié dans l'organisation.
 ### Technique
-- `src/lib/pennylane/categories.ts` (pur), `src/lib/services/pennylane-categories.ts`, `pennylaneChargeInputs` dans `reporting.ts`, source de charge `pennylane`. Migration 0102  : colonne `pennylane_records.categories`, table `pennylane_category_mappings`. Registre des intégrations mis à jour (documentation lue le 01/12/2026, aucun appel réel). ADR-149, K-244.
+- `src/lib/pennylane/categories.ts` (pur), `src/lib/services/pennylane-categories.ts`, `pennylaneChargeInputs` dans `reporting.ts`, source de charge `pennylane`. Migration 0103  : colonne `pennylane_records.categories`, table `pennylane_category_mappings`. Registre des intégrations mis à jour (documentation lue le 01/12/2026, aucun appel réel). ADR-150, K-247.
 ### Tests
 - Unitaires `pennylane-categories` (18 catégories du pilote, lecture tolérante, HT jamais remplacé par le TTC, poids, Non catégorisé, charges, remplacement) ; intégration `pennylane-categories` (lecture simulée, résultat, choix manuel audité, droits, remplacement d'une charge saisie, déconnexion).
 
-## [0.137.0] — 01/12/2026 — Bénéfice avant et après impôt par heure, jour, semaine et mois
+## [0.138.0] — 01/12/2026 — Bénéfice avant et après impôt par heure, jour, semaine et mois
 ### Ajouté
 - **Finance › Bénéfice** (`/finance/benefice`, demande du porteur) : bénéfice avant impôt estimé (CA HT − coût des marchandises − masse salariale chargée − autres charges proratisées), impôt sur les sociétés estimé et bénéfice après impôt, par **heure** (un jour choisi), **jour**, **semaine ISO** ou **mois**, avec total de la période et marge nette. Aucune saisie : tout vient des ventes importées de la caisse, des achats et inventaires, du planning, des pointages et contrats, et des charges (FIN-PROFIT-001).
 - **Comparaison au choix** à chaque ligne et sur les cartes : même jour de semaine un an avant (J − 364), même date un an avant, période précédente (mois complet : mois précédent complet) ; écart en euros et en % (FIN-PROFIT-004). Une période sans vente reste « Donnée manquante ».
 - **Impôt sur les sociétés estimé** par société (FIN-PROFIT-002) : taux effectif = IS annuel du bénéfice de la période ramené à 365 jours (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI, valeurs par défaut) ÷ ce bénéfice ; paramètres modifiables (éligibilité au taux réduit, taux, plafond, origine) avec le droit « budget.manage », audités (`company.tax_settings.save` / `reset`), « à valider par l'expert-comptable ».
 - **Heure par heure** (FIN-PROFIT-003) : CA de l'heure d'après l'heure des tickets, masse salariale au prorata de la présence de l'équipe (shifts, heures réelles si validées), coût des marchandises au prorata du CA, autres charges réparties sur les heures ouvertes (5 h → 4 h, un service après minuit reste sur son jour), au centime par la méthode du plus fort reste ; ventes sans heure signalées.
 ### Technique
-- `src/lib/finance/profit.ts` (moteur pur), `src/lib/services/profit.ts` ; `getOperatingResult` découpé en `loadOperatingInputs` (une lecture par fenêtre) + `operatingResultFromInputs` (calcul pur d'une sous-période), résultats inchangés ; `listSalesTotals` renvoie l'établissement. Migration 0102 (`benefice_impot`) : colonne `companies.tax_settings`. Module « Bénéfice » au registre. 120 tranches au plus par affichage.
+- `src/lib/finance/profit.ts` (moteur pur), `src/lib/services/profit.ts` ; `getOperatingResult` découpé en `loadOperatingInputs` (une lecture par fenêtre) + `operatingResultFromInputs` (calcul pur d'une sous-période), résultats inchangés ; `listSalesTotals` renvoie l'établissement. Migration 0103 (`benefice_impot`) : colonne `companies.tax_settings`. Module « Bénéfice » au registre. 120 tranches au plus par affichage.
 ### Tests
 - Unitaires `profit` (IS, taux effectif, tranches, semaines ISO, comparaisons, 29 février, ligne de bénéfice, somme de sociétés, présence par heure, répartition au centime, Donnée manquante) ; intégration `profit` (égalité avec le résultat estimé, N-1, heure par heure, limite de tranches, paramètres d'impôt audités et isolés, droits).
+
+## [0.137.0] — 01/12/2026 — DPAE en un clic depuis la fiche salarié
+### Ajouté
+- **Bouton « Déclarer la DPAE »** (fiche salarié › Contrats, contrat initial, demande du porteur) : la DPAE est préparée depuis la fiche salarié, le contrat et les mentions employeur, **sans ressaisie**, en PDF (rubriques employeur, salarié, embauche, marche à suivre), puis **rangée automatiquement dans le dossier du salarié** (nouvelle catégorie de fichier « DPAE préparée par ALTAIR », confidentielle, non visible du salarié). Le document dit qu'il n'est pas un accusé de réception.
+- **Rubriques manquantes listées** avant toute préparation (SIRET, code APE, adresse, service de prévention et de santé au travail, sexe, date, commune et département de naissance, heure d'embauche, date de fin d'un CDD) ; une rubrique vide s'affiche « Donnée manquante », jamais inventée. Le NIR absent ne bloque pas (la date et le lieu de naissance suffisent, à confirmer au dépôt). Stage et dirigeant : « pas de DPAE ».
+- **« Ranger l'accusé de réception »** : l'accusé (PDF ou photo) est classé dans le dossier du salarié (catégorie DPAE, visible du salarié) et la DPAE passe à « enregistrée » sur le contrat (date de l'accusé, n° facultatif) ; le dossier numérique passe de « manquant » à « à surveiller » (DPAE préparée) puis « présent ».
+- Fiche salarié : **département de naissance** (2 chiffres, 2A/2B, outre-mer, 99 né à l'étranger) ; contrat : **heure d'embauche** (aussi saisissable au moment du clic).
+### Sécurité
+- **Aucun envoi à l'URSSAF** : branchement « API DPAE » préparé (`src/lib/integrations/dpae.ts`), toujours en mode préparation, même avec des identifiants ; l'envoi réel demandera l'habilitation URSSAF, la lecture du guide d'implémentation et l'accord explicite du porteur. Audit `dpae.prepare` (avec `sentToUrssaf: false`) et `contract.hire_time`, permissions `team.manage`, isolation par organisation et établissement.
+### Technique
+- Migration 0102 (`dpae_un_clic`) : `employees.birth_department`, `employee_contracts.hire_time` (contraintes de format). `src/lib/team/dpae.ts` (fonctions pures), `src/lib/services/dpae.ts`, `src/app/(app)/equipe/dpae-actions.ts`. Registre des intégrations : « URSSAF : API DPAE » documentée, non vérifiée (fiche data.gouv.fr lue le 01/12/2026). ADR-148, K-243 à K-245.
+### Tests
+- Unitaires `dpae` (rubriques, manquants, né à l'étranger, nature du contrat, durée d'essai, départements, document, aucun envoi, dossier) ; intégration `dpae` (refus incomplet, droits et isolation, préparation rangée dans le dossier, audit sans envoi, accusé rangé et DPAE enregistrée, avenant et stage).
 
 ## [0.136.0] — 30/11/2026 — HACCP automatique
 ### Ajouté

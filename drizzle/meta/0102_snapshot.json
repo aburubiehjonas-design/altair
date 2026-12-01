@@ -1,6 +1,6 @@
 {
-  "id": "22745bd7-852e-4dd0-b544-d165d5d9669e",
-  "prevId": "839b083f-d167-44f0-84ce-61b9aaff3c47",
+  "id": "4fc66f5c-8069-4972-a3f8-67f6f0f47774",
+  "prevId": "fd281336-5ad0-4859-ad90-76b9bf13a941",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5651,12 +5651,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tax_settings": {
-          "name": "tax_settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6037,139 +6031,6 @@
           "value": "(\"compliance_items\".\"status\" <> 'verifie' OR \"compliance_items\".\"document_id\" IS NOT NULL) AND (\"compliance_items\".\"status\" <> 'non_applicable_declare' OR \"compliance_items\".\"reason\" IS NOT NULL)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.context_observations": {
-      "name": "context_observations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "series": {
-          "name": "series",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period": {
-          "name": "period",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "numeric(12, 3)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extra": {
-          "name": "extra",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "context_observations_uq": {
-          "name": "context_observations_uq",
-          "columns": [
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "series",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "period",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "context_observations_source_ck": {
-          "name": "context_observations_source_ck",
-          "value": "\"context_observations\".\"source\" IN ('meteo_france', 'insee')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.context_sources": {
-      "name": "context_sources",
-      "schema": "",
-      "columns": {
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_attempt_at": {
-          "name": "last_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_success_at": {
-          "name": "last_success_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rows": {
-          "name": "rows",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.conversation_members": {
@@ -8233,6 +8094,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "hire_time": {
+          "name": "hire_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "dpae_status": {
           "name": "dpae_status",
           "type": "text",
@@ -8381,6 +8248,10 @@
         "employee_contracts_rate_ck": {
           "name": "employee_contracts_rate_ck",
           "value": "(\"employee_contracts\".\"hourly_rate_gross\" IS NULL OR \"employee_contracts\".\"hourly_rate_gross\" >= 0) AND (\"employee_contracts\".\"monthly_gross\" IS NULL OR \"employee_contracts\".\"monthly_gross\" >= 0)"
+        },
+        "employee_contracts_hire_time_ck": {
+          "name": "employee_contracts_hire_time_ck",
+          "value": "\"employee_contracts\".\"hire_time\" IS NULL OR \"employee_contracts\".\"hire_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
         },
         "employee_contracts_meal_ck": {
           "name": "employee_contracts_meal_ck",
@@ -8673,6 +8544,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "birth_department": {
+          "name": "birth_department",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "family_situation": {
           "name": "family_situation",
           "type": "text",
@@ -8920,6 +8797,10 @@
         "employees_gender_ck": {
           "name": "employees_gender_ck",
           "value": "\"employees\".\"gender\" IS NULL OR \"employees\".\"gender\" IN ('F', 'M', 'X')"
+        },
+        "employees_birth_department_ck": {
+          "name": "employees_birth_department_ck",
+          "value": "\"employees\".\"birth_department\" IS NULL OR \"employees\".\"birth_department\" ~ '^([0-9]{2}|2[AB]|9[78][0-9])$'"
         }
       },
       "isRLSEnabled": false
@@ -17740,112 +17621,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.pennylane_category_mappings": {
-      "name": "pennylane_category_mappings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category_key": {
-          "name": "category_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target": {
-          "name": "target",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "pennylane_category_mappings_uq": {
-          "name": "pennylane_category_mappings_uq",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "category_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "pennylane_category_mappings_organization_id_organizations_id_fk": {
-          "name": "pennylane_category_mappings_organization_id_organizations_id_fk",
-          "tableFrom": "pennylane_category_mappings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "pennylane_category_mappings_updated_by_users_id_fk": {
-          "name": "pennylane_category_mappings_updated_by_users_id_fk",
-          "tableFrom": "pennylane_category_mappings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.pennylane_records": {
       "name": "pennylane_records",
       "schema": "",
@@ -17945,12 +17720,6 @@
         },
         "lines": {
           "name": "lines",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "categories": {
-          "name": "categories",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -26672,7 +26441,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -30185,7 +29954,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

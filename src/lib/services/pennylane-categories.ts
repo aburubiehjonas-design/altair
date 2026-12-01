@@ -1,5 +1,5 @@
 /**
- * Catégories Pennylane → postes ALTAIR (v0.138, FIN-PENNY-001 à 003) : liste des catégories lues dans Pennylane avec
+ * Catégories Pennylane → postes ALTAIR (v0.139, FIN-PENNY-001 à 003) : liste des catégories lues dans Pennylane avec
  * leur poste ALTAIR (automatique par nom, ou choisi à la main en secours), montants des 12 derniers mois, factures
  * « Non catégorisé » signalées. Rien n'est jamais écrit dans Pennylane.
  */

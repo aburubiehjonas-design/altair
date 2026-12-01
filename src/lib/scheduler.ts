@@ -83,7 +83,7 @@ export async function tick(now = new Date()) {
     const cl = await runChecklistReminders(now);
     if (cl.reminded || cl.escalated) console.info(`[planificateur] check-lists en retard : ${cl.reminded} rappel(s), ${cl.escalated} relance(s)`);
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
-    // Données publiques (v0.142) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
+    // Données publiques (v0.143) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
     try {
       const cx = await runContextSync(now, { hour: parisHour(now) });
       if (cx.insee !== null || cx.meteo !== null) console.info(`[planificateur] données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);

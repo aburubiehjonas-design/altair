@@ -1,5 +1,5 @@
 /**
- * Explications en langage simple (FIN-EXPLAIN-001, v0.141.0) : des phrases générées par des règles, sans clé d'IA payante,
+ * Explications en langage simple (FIN-EXPLAIN-001, v0.142.0) : des phrases générées par des règles, sans clé d'IA payante,
  * à partir des chiffres déjà calculés (bénéfice, comparaison, tranches, plats). Aucune phrase n'invente un chiffre :
  * une donnée absente fait taire la phrase correspondante. Les repères (matière 30 %, masse salariale 35 %, prime cost 65 %)
  * sont des repères usuels de la restauration, présentés comme tels, jamais comme des normes.

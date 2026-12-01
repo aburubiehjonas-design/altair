@@ -387,7 +387,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 ### FIN-FORECAST-004 — présentation
 - Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo, les vacances et les événements ne sont pas pris en compte (K-169).
 
-## 21. Bénéfice avant et après impôt (v0.137, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
+## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
 Estimations de gestion : hors charges financières, amortissements et éléments exceptionnels ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
 
 ### FIN-PROFIT-001 — bénéfice avant impôt d'une tranche
@@ -405,20 +405,20 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 ### FIN-PROFIT-004 — comparaisons
 - Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
 
-### FIN-PROFIT-005 — bénéfice par plat vendu (v0.140)
+### FIN-PROFIT-005 — bénéfice par plat vendu (v0.141)
 - Coût matière = coût d'une portion de la fiche (version en vigueur à la date de vente, derniers prix d'achat) × portions vendues ; « Donnée manquante » si un ingrédient n'a pas de prix.
 - Part des charges = CA HT du plat × (masse salariale + autres charges de la période) ÷ CA HT de la période (convention de gestion, au centime).
 - Bénéfice avant impôt = CA HT − coût matière − part des charges ; impôt = bénéfice positif × (impôt estimé ÷ bénéfice avant impôt de la période) ; 0 sur une perte. Par plat = total ÷ quantité, au centime.
 - Écart matière = coût des marchandises réel de la période − Σ coût matière des plats chiffrés (pertes, offerts, portions, ventes sans fiche, achats stockés).
 
-### FIN-EXPLAIN-001 — explications (v0.141)
+### FIN-EXPLAIN-001 — explications (v0.142)
 - Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
 
-### FIN-PREBILAN-001 — pré-bilan (v0.141)
+### FIN-PREBILAN-001 — pré-bilan (v0.142)
 - Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
 - Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors amortissements, provisions, financier, exceptionnel.
 
-## 22. Catégories Pennylane (v0.138, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
+## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
 
 ### FIN-PENNY-001 — correspondance
 - Clé = libellé normalisé (minuscules, sans accents ni ponctuation). Choix manuel de l'organisation s'il existe, sinon premier motif par nom (boissons avant alimentaire), sinon « à ranger ». « Non catégorisé » ne se range jamais (à catégoriser dans Pennylane).
@@ -432,7 +432,7 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 ### FIN-PENNY-003 — opérations bancaires
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
 
-## 23. Objectifs depuis l'historique (v0.139, `src/lib/finance/budget-growth.ts`)
+## 23. Objectifs depuis l'historique (v0.140, `src/lib/finance/budget-growth.ts`)
 
 ### FIN-BUDGET-002 — base et évolution
 - Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).

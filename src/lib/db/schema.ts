@@ -991,6 +991,8 @@ export const employees = pgTable("employees", {
   birthPlace: text("birth_place"),
   nationality: text("nationality"),
   birthCountry: text("birth_country"),
+  /** Département de naissance pour la DPAE (v0.137) : 2 chiffres, 2A/2B, 3 chiffres outre-mer, 99 = étranger. */
+  birthDepartment: text("birth_department"),
   /** Célibataire, marié(e), pacsé(e)… (texte libre court). */
   familySituation: text("family_situation"),
   /** Titre de séjour / autorisation de travail (salariés étrangers hors UE) : type, numéro, échéance. */
@@ -1026,6 +1028,7 @@ export const employees = pgTable("employees", {
   index("employees_org_idx").on(t.organizationId, t.establishmentId),
   uniqueIndex("employees_registry_uq").on(t.organizationId, t.registryNumber),
   check("employees_gender_ck", sql`${t.gender} IS NULL OR ${t.gender} IN ('F', 'M', 'X')`),
+  check("employees_birth_department_ck", sql`${t.birthDepartment} IS NULL OR ${t.birthDepartment} ~ '^([0-9]{2}|2[AB]|9[78][0-9])$'`),
 ]);
 
 /** Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée au contrat d'origine). */
@@ -1053,6 +1056,8 @@ export const employeeContracts = pgTable("employee_contracts", {
   replacedPerson: text("replaced_person"),
   mealBenefit: text("meal_benefit"),
   endReason: text("end_reason"),
+  /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */
+  hireTime: text("hire_time"),
   /**
    * DPAE enregistrée par le restaurateur (ADR-094), sur le contrat initial seulement : null = non renseignée,
    * « enregistree » (date + n° d'accusé facultatif) ou « non_concernee_declaree » (motif obligatoire, déclaration du restaurateur).
@@ -1072,6 +1077,7 @@ export const employeeContracts = pgTable("employee_contracts", {
   check("employee_contracts_category_ck", sql`${t.category} IN ('employe', 'agent_maitrise', 'cadre')`),
   check("employee_contracts_hours_ck", sql`${t.weeklyHours} IS NULL OR (${t.weeklyHours} > 0 AND ${t.weeklyHours} <= 48)`),
   check("employee_contracts_rate_ck", sql`(${t.hourlyRateGross} IS NULL OR ${t.hourlyRateGross} >= 0) AND (${t.monthlyGross} IS NULL OR ${t.monthlyGross} >= 0)`),
+  check("employee_contracts_hire_time_ck", sql`${t.hireTime} IS NULL OR ${t.hireTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("employee_contracts_meal_ck", sql`${t.mealBenefit} IS NULL OR ${t.mealBenefit} IN ('nature', 'indemnite', 'aucun')`),
 ]);
 
@@ -2241,7 +2247,7 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
   lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
   /**
-   * Catégories Pennylane de la pièce (v0.138) : `id`, `label`, `weight` (part de la pièce), `groupId` ; null = pas encore lues
+   * Catégories Pennylane de la pièce (v0.139) : `id`, `label`, `weight` (part de la pièce), `groupId` ; null = pas encore lues
    * (factures fournisseurs : GET /supplier_invoices/{id}/categories ; transactions : embarquées dans la liste).
    */
   categories: jsonb("categories").$type<{ id: string; label: string; weight: string | null; groupId: string | null }[]>(),
@@ -2253,7 +2259,7 @@ export const pennylaneRecords = pgTable("pennylane_records", {
 ]);
 
 /**
- * Correspondance catégorie Pennylane → poste ALTAIR (v0.138, FIN-PENNY-001) par organisation. Sans ligne, la correspondance
+ * Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. Sans ligne, la correspondance
  * automatique par nom s'applique ; une ligne enregistre un choix fait à la main (secours), `target` null = « à ranger ».
  */
 export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", {
@@ -4269,9 +4275,9 @@ export const googlePosts = pgTable("google_posts", {
 ]);
 
 /**
- * Données publiques de contexte (v0.142.0) : météo quotidienne (Météo-France, données climatologiques de base,
+ * Données publiques de contexte (v0.143.0) : météo quotidienne (Météo-France, données climatologiques de base,
  * Licence Ouverte 2.0) et fréquentation hôtelière mensuelle (INSEE, BDM). Données publiques communes à toutes les
- * organisations : aucune donnée d'un restaurant n'y figure, aucune colonne organization_id (ADR-153).
+ * organisations : aucune donnée d'un restaurant n'y figure, aucune colonne organization_id (ADR-154).
  * `period` = jour (météo) ou premier jour du mois (INSEE).
  */
 export const contextObservations = pgTable("context_observations", {

@@ -10,11 +10,11 @@ La page `/modules` affiche l'état de tous les modules ; `tests/unit/registries.
 |---|---|---|---|---|
 | Accueil / Dashboard | 9 | 1 | En développement | Centre de commande traçable, filtres période/établissement/groupe |
 | Finance (résultat) | 10 | 2 | En développement | Résultat opérationnel estimé, ratios |
-| Budget | 10 | 2 | Opérationnelle en production | Objectifs mensuels par établissement, budget contre réalisé estimé ; objectifs calculés depuis l'historique avec un % choisi et objectif du jour J-364 (v0.139) |
-| Pré-bilan | 10 | 2 | Développée | Compte de résultat estimé de l'exercice par rubriques du plan comptable, N-1 à date, mois par mois, explications « En clair », contrôles avant clôture (v0.141) |
+| Budget | 10 | 2 | Opérationnelle en production | Objectifs mensuels par établissement, budget contre réalisé estimé ; objectifs calculés depuis l'historique avec un % choisi et objectif du jour J-364 (v0.140) |
+| Pré-bilan | 10 | 2 | Développée | Compte de résultat estimé de l'exercice par rubriques du plan comptable, N-1 à date, mois par mois, explications « En clair », contrôles avant clôture (v0.142) |
 | Prévisions | 10 | 2 | Développée | CA prévu jour par jour (même jour de semaine N-1, réservations) avec fourchette, seuil de rentabilité et point mort, simulateur « et si » (v0.97, `/finance/previsions`) |
-| Catégories Pennylane | 10 | 2 | Développée (v0.138) | Catégories Pennylane rangées automatiquement dans les postes ALTAIR (modifiables en secours), « Non catégorisé » signalé, factures rangées dans le résultat sans double comptage (`/finance/categories-pennylane`) |
-| Bénéfice | 10 | 2 | Développée (v0.137) | Bénéfice avant et après impôt estimé par heure, jour, semaine et mois depuis les ventes, achats, inventaires, masse salariale et charges ; IS estimé (taux réduit PME puis normal, paramétrables, à valider par l'expert-comptable) ; comparaison même jour / même date N-1 ou période précédente (`/finance/benefice`) |
+| Catégories Pennylane | 10 | 2 | Développée (v0.139) | Catégories Pennylane rangées automatiquement dans les postes ALTAIR (modifiables en secours), « Non catégorisé » signalé, factures rangées dans le résultat sans double comptage (`/finance/categories-pennylane`) |
+| Bénéfice | 10 | 2 | Développée (v0.138) | Bénéfice avant et après impôt estimé par heure, jour, semaine et mois depuis les ventes, achats, inventaires, masse salariale et charges ; IS estimé (taux réduit PME puis normal, paramétrables, à valider par l'expert-comptable) ; comparaison même jour / même date N-1 ou période précédente (`/finance/benefice`) |
 | Masse salariale | 10 | 2 | Développée (v0.82) | Masse salariale chargée estimée (planning publié, pointages, contrats × coefficient de charges patronales saisi, à valider par l'expert-comptable) dans le labor cost et le résultat, sans double comptage avec la paie saisie ; paramètres versionnés ; alerte masse salariale / CA. Estimation, pas la paie (`/finance/masse-salariale`) |
 | Charges | 10 | 2 | En développement | Saisie, suppression tracée |
 | Ventes | 13 | 2 | En développement | Import CSV ALTAIR v1, historique des lots |
