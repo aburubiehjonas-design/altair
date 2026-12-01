@@ -1,8 +1,11 @@
 # Journal des modifications
 
-## [0.134.0] — 01/12/2026 — Menu : catégorie « Intelligence » retirée
+## [0.134.0] — 01/12/2026 — Menu : « Intelligence », « Tâches » et « Marketing » retirées
 ### Modifié
 - **« Intelligence » n'apparaît plus dans le menu** ni dans la liste des modules (demande du porteur). Les calculs restent en place pour les autres modules : recommandations lues par l'assistant, propositions de prix et e-mails de négociation déjà préparés, lecture des bons de livraison et textes des actualités Google avec la clé Anthropic. Les écrans existants restent ouverts par leur adresse et depuis Connexions (réglage de la clé), rien n'est supprimé.
+- **« Tâches » n'apparaît plus dans le menu** (Opérations) ni dans la liste des modules (demande du porteur). Les tâches continuent de fonctionner là où elles servent : « Tâches du jour » dans l'espace des employés et du compte Cuisine, carte « Tâches du jour » de l'HACCP, « Mon service », alertes de tâches en retard (qui mènent toujours à la page).
+- **« Marketing » (campagnes e-mail) n'apparaît plus dans le menu** (Croissance) ni dans la liste des modules (demande du porteur). Studio, Réseaux sociaux, Réputation (avis Google) et Référencement restent dans le menu : ils n'en dépendent pas. Les campagnes restent ouvertes depuis Clients (fidélité, analyse : « Préparer une campagne ») et par leur adresse.
+- Technique : champ `hidden` dans `src/lib/modules/registry.ts` (`visibleModules()` pour le menu et la liste des modules) ; les modules masqués restent connus pour les pages, les retours d'usage et les idées.
 
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
