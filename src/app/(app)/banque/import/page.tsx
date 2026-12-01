@@ -5,12 +5,13 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listAccounts, listImports } from "@/lib/services/bank";
 import { ActionForm } from "@/components/ui/action-form";
 import { deleteImportAction } from "../actions";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { ImportForm } from "./import-form";
 
 export const metadata: Metadata = { title: "Importer un relevé" };
+const count = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
 
 export default async function ImportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("bank.manage");
@@ -20,11 +21,13 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const [accounts, imports] = await Promise.all([listAccounts(s.ctx, est.id), listImports(s.ctx, est.id)]);
   const manage = hasPermission(s.ctx.role, "bank.manage");
+  const removed = count(sp.supprime), reopened = count(sp.factures) ?? 0;
   const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "?");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Banque" title="Importer un relevé" actions={<EstablishmentPicker action="/banque/import" establishments={scope.establishments} selected={est.id} />}
         description="Téléchargez le relevé depuis votre banque en ligne (format CSV/Excel ou OFX), puis déposez-le ici. Une opération déjà importée n'est jamais ajoutée deux fois." />
+      {removed !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Relevé supprimé : ${removed} opération(s) retirée(s)${reopened ? `, ${reopened} facture(s) remise(s) à payer` : ""}.`} /></div>}
       {!accounts.length ? (
         <EmptyState title="Ajoutez d'abord le compte" action={<Link href={`/banque/comptes?e=${est.id}`} className="text-sm text-accent hover:underline">Comptes et règles</Link>}>Le compte indique le solde de départ à une date.</EmptyState>
       ) : (
@@ -44,7 +47,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
             {imports.length ? <ul className="divide-y divide-border text-sm">{imports.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-2 py-2" data-bank-import={i.fileName}>
                 <span className="min-w-0 flex-1 truncate"><span className="font-medium">{i.fileName}</span><span className="block text-xs text-muted">{i.account} · du {fr(i.periodFrom)} au {fr(i.periodTo)} · {i.operations} opération(s) · importé le {i.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</span></span>
-                {manage && <ActionForm action={deleteImportAction} hidden={{ id: i.id }} submit="Supprimer ce relevé" confirm={`Supprimer le relevé « ${i.fileName} » et ses ${i.operations} opération(s) ?`} className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs text-danger hover:border-danger" />}
+                {manage && <ActionForm action={deleteImportAction} hidden={{ id: i.id, establishmentId: est.id }} submit="Supprimer ce relevé" confirm={`Supprimer le relevé « ${i.fileName} » et ses ${i.operations} opération(s) ?`} className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-2.5 text-xs text-danger hover:border-danger" />}
               </li>
             ))}</ul> : <p className="text-sm text-muted">Aucun relevé importé.</p>}
           </Card>

@@ -6,12 +6,13 @@ import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
 import { listAccounts, listRules } from "@/lib/services/bank";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { archiveAccountAction, deleteAccountAction, defaultRulesAction, removeRuleAction, ruleAction, saveAccountAction } from "../actions";
 
 export const metadata: Metadata = { title: "Comptes et règles" };
+const count = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
 const sel = "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9";
 const btn = "inline-flex h-12 w-full items-center justify-center rounded-xl px-4 text-sm font-semibold lg:h-10";
 const DIR: Record<string, string> = { in: "entrées", out: "sorties", any: "entrées et sorties" };
@@ -38,11 +39,13 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const manage = hasPermission(s.ctx, "bank.manage");
   const today = todayParis();
+  const removed = count(sp.supprime), reopened = count(sp.factures) ?? 0;
   const [accounts, rules] = await Promise.all([listAccounts(s.ctx, est.id, { includeArchived: true }), listRules(s.ctx)]);
   return (
     <>
       <PageHeader eyebrow="ALTAIR Banque" title="Comptes et règles" actions={<EstablishmentPicker action="/banque/comptes" establishments={scope.establishments} selected={est.id} />}
         description="ALTAIR ne se connecte pas à votre banque : il lit les relevés que vous importez. Le solde de départ et sa date servent de point de départ." />
+      {removed !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Compte supprimé avec ${removed} opération(s)${reopened ? ` ; ${reopened} facture(s) remise(s) à payer` : ""}.`} /></div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="space-y-4">
           {accounts.map((a) => (
@@ -55,7 +58,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <ActionForm action={saveAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Enregistrer" buttonClass={`${btn} border border-border`}><AccountFields a={a.account} today={today} /></ActionForm>
               ) : <p className="text-sm text-muted">Solde de départ {formatEUR(Money.of(a.account.openingBalance))} au {a.account.openingDate.split("-").reverse().join("/")}.</p>}
               {manage && <ActionForm action={archiveAccountAction} hidden={{ id: a.account.id, archived: a.account.archivedAt ? "0" : "1" }} submit={a.account.archivedAt ? "Réactiver" : "Archiver le compte"} className="mt-2 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-muted hover:text-fg" />}
-              {manage && <ActionForm action={deleteAccountAction} hidden={{ id: a.account.id }} submit="Supprimer le compte et ses opérations" confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${a.transactions} opération(s) ?`} className="mt-1 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-danger hover:underline" />}
+              {manage && <ActionForm action={deleteAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Supprimer le compte et ses opérations" confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${a.transactions} opération(s) ?`} className="mt-1 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-danger hover:underline" />}
             </Card>
           ))}
           {manage && (
