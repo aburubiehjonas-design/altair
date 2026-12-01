@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { Money } from "@/lib/finance";
+import { categoryKey, embeddedCategories, isUncategorized, parseCategoryLinks, pennylaneChargeLines, replacedByPennylane, splitByCategories, suggestTarget, supplierInvoiceHt } from "@/lib/pennylane/categories";
+
+describe("Correspondance automatique par nom (FIN-PENNY-001)", () => {
+  it("catégories Pennylane du Soleil d'Or (capture du 01/12/2026)", () => {
+    const got = Object.fromEntries(["Non catégorisé", "Comptable", "Beverage", "Amende", "Assurance", "Juridique", "Logiciels", "Loyers", "Energie", "Food", "Prestataire externe", "PTT", "Abonnement", "Maintenance", "Petit Matériel", "Consommable", "rh", "Marketing"]
+      .map((l) => [l, suggestTarget(l)]));
+    expect(got).toEqual({
+      "Non catégorisé": null, Comptable: "fees", Beverage: "beverage", Amende: "other", Assurance: "insurance", Juridique: "fees", Logiciels: "telecom_software", Loyers: "rent",
+      Energie: "energy", Food: "food", "Prestataire externe": "fees", PTT: "telecom_software", Abonnement: "telecom_software", Maintenance: "cleaning_maintenance",
+      "Petit Matériel": "cleaning_maintenance", Consommable: "cleaning_maintenance", rh: "payroll", Marketing: "marketing",
+    });
+    expect(suggestTarget("Ventes restaurant")).toBe("ignore");
+    expect(suggestTarget("Truc inconnu")).toBeNull();
+    expect(isUncategorized("Non  catégorisé")).toBe(true);
+    expect(categoryKey("Énergie / Gaz")).toBe("energie gaz");
+  });
+
+  it("lecture tolérante des catégories (forme documentée v2)", () => {
+    expect(parseCategoryLinks([{ id: 1, label: "Food", weight: "0.7", category_group: { id: 9 } }, { label: "sans id" }, null])).toEqual([{ id: "1", label: "Food", weight: "0.7", groupId: "9" }]);
+    expect(embeddedCategories({ categories: [{ id: 2, label: "Loyers", weight: "1" }] })).toEqual([{ id: "2", label: "Loyers", weight: "1", groupId: null }]);
+    expect(embeddedCategories({})).toBeNull();
+    expect(supplierInvoiceHt({ amount: "120.00", currency_amount_before_tax: "100.00" })).toBe("100.00");
+    expect(supplierInvoiceHt({ amount: "120.00", tax: "20.00" })).toBe("100.00");
+    expect(supplierInvoiceHt({ amount: "120.00" })).toBeNull(); // jamais le TTC à la place du HT
+  });
+
+  it("ventilation au prorata des poids, « Non catégorisé » à part", () => {
+    const r = splitByCategories(Money.of("100.00"), parseCategoryLinks([{ id: 1, label: "Food", weight: "0.7" }, { id: 2, label: "Non catégorisé", weight: "0.3" }]), new Map());
+    expect(r.parts.map((p) => [p.target, p.amountHt.toFixed()])).toEqual([["food", "70.00"]]);
+    expect(r.unsorted.map((u) => [u.reason, u.amountHt.toFixed()])).toEqual([["uncategorized", "30.00"]]);
+    // Choix manuel prioritaire ; « à ranger » (null) n'est pas compté.
+    const m = splitByCategories(Money.of("10.00"), parseCategoryLinks([{ id: 3, label: "Divers bar", weight: "1" }]), new Map([["divers bar", "beverage" as const]]));
+    expect(m.parts[0]!.target).toBe("beverage");
+    expect(splitByCategories(Money.of("10.00"), parseCategoryLinks([{ id: 3, label: "Food", weight: "1" }]), new Map([["food", null]])).unsorted[0]!.reason).toBe("unmapped");
+  });
+});
+
+describe("Charges du résultat (FIN-PENNY-002)", () => {
+  const inv = (id: string, date: string, ht: string, cats: { label: string; weight?: string }[] | null) =>
+    ({ id, establishmentId: "e1", date, number: id, thirdParty: "Fournisseur", raw: { currency_amount_before_tax: ht }, categories: cats ? parseCategoryLinks(cats.map((c, i) => ({ id: i + 1, weight: "1", ...c }))) : null });
+
+  it("loyer réparti sur le mois, achats au jour, personnel et doublons ALTAIR non comptés", () => {
+    const r = pennylaneChargeLines({
+      invoices: [inv("1", "2026-12-05", "2000.00", [{ label: "Loyers" }]), inv("2", "2026-12-03", "300.00", [{ label: "Food" }]), inv("3", "2026-12-03", "80.00", [{ label: "Beverage" }]),
+        inv("4", "2026-12-04", "500.00", [{ label: "rh" }]), inv("5", "2026-12-04", "50.00", [{ label: "Non catégorisé" }]), inv("6", "2026-12-04", "40.00", null)],
+      mapping: new Map(), altairPurchaseKeys: new Set(["e1|beverage"]), inventoryEstablishments: new Set(),
+    });
+    expect(r.lines.map((l) => [l.category, l.periodStart, l.periodEnd, l.amountHt])).toEqual([["rent", "2026-12-01", "2026-12-31", "2000.00"], ["food", "2026-12-03", "2026-12-03", "300.00"]]);
+    expect(r.skipped.map((s) => s.reason).sort()).toEqual(["altair_purchases", "no_category", "payroll", "uncategorized"]);
+  });
+
+  it("une charge saisie du même poste et de la même période est remplacée ; la paie saisie jamais", () => {
+    const lines = [{ id: "pennylane:1:rent", recordId: "1", establishmentId: "e1", category: "rent" as const, date: "2026-12-05", periodStart: "2026-12-01", periodEnd: "2026-12-31", amountHt: "2000.00", label: "Loyers", supplier: null }];
+    const r = replacedByPennylane([
+      { id: "a", establishmentId: "e1", category: "rent", periodStart: "2026-12-01", periodEnd: "2026-12-31" },
+      { id: "b", establishmentId: "e1", category: "rent", periodStart: "2026-11-01", periodEnd: "2026-11-30" },
+      { id: "c", establishmentId: "e2", category: "rent", periodStart: "2026-12-01", periodEnd: "2026-12-31" },
+      { id: "d", establishmentId: "e1", category: "energy", periodStart: "2026-12-01", periodEnd: "2026-12-31" },
+    ], lines);
+    expect(r.replaced.map((x) => x.id)).toEqual(["a"]);
+  });
+});

@@ -12,6 +12,7 @@ import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
+import { runContextSync } from "@/lib/services/context-data";
 import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { runGoogleReviews } from "@/lib/services/google-business";
@@ -82,6 +83,11 @@ export async function tick(now = new Date()) {
     const cl = await runChecklistReminders(now);
     if (cl.reminded || cl.escalated) console.info(`[planificateur] check-lists en retard : ${cl.reminded} rappel(s), ${cl.escalated} relance(s)`);
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
+    // Données publiques (v0.143) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
+    try {
+      const cx = await runContextSync(now, { hour: parisHour(now) });
+      if (cx.insee !== null || cx.meteo !== null) console.info(`[planificateur] données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
+    } catch (e) { console.error("[planificateur] données publiques", e); }
     const sy = await runAutoSyncs(now);
     if (sy.ok || sy.failed) console.info(`[planificateur] synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`);
     // Réseaux sociaux : publications automatiques (menu du jour, événements, fermetures, avis), publication des

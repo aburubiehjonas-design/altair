@@ -17,6 +17,66 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.143.0",
+    date: "2026-12-01",
+    title: "Météo et hôtels de Paris à côté de vos chiffres",
+    highlights: [
+      { text: "Bénéfice montre la météo de chaque jour (température maximale, pluie) à côté du jour comparé, et un encadré « Contexte à Paris » : température moyenne, jours de pluie et taux d'occupation des hôtels parisiens, pour la période et pour la période comparée.", href: "/finance/benefice" },
+      { text: "Sources publiques et gratuites, lues automatiquement chaque matin : Météo-France (station Paris-Montsouris) et INSEE. Rien à relier. L'INSEE publie l'occupation des hôtels avec environ deux mois de retard." },
+    ],
+  },
+  {
+    version: "0.142.0",
+    date: "2026-12-01",
+    title: "Vos chiffres expliqués, et le pré-bilan de l'année",
+    highlights: [
+      { text: "Bénéfice affiche un encadré « En clair » : combien vous gagnez, pourquoi c'est plus ou moins que la période comparée (ventes, achats, salaires, charges), si les marchandises et les salaires restent dans les repères de la restauration, la meilleure journée et le plat qui rapporte le plus ou fait perdre de l'argent.", href: "/finance/benefice" },
+      { text: "Nouveau Pré-bilan : le compte de résultat de l'année présenté comme chez l'expert-comptable (ventes, achats consommés, charges externes, impôts et taxes, personnel, résultat, impôt estimé, résultat net), avec l'année précédente et mois par mois.", href: "/finance/pre-bilan" },
+      { text: "Une liste « Avant la clôture » signale ce qui manque (mois sans vente, postes vides, inventaire de fin d'année, paramètres d'impôt) et rappelle ce que seul l'expert-comptable fait : amortissements, provisions, bilan et liasse fiscale." },
+    ],
+  },
+  {
+    version: "0.141.0",
+    date: "2026-12-01",
+    title: "Ce que rapporte chaque plat vendu",
+    highlights: [
+      { text: "Dans Bénéfice, chaque plat vendu montre son prix moyen, son coût d'ingrédients d'après la fiche technique, sa marge, sa part des salaires et des charges, puis ce qu'il rapporte avant et après impôt, au total et par plat. Choisissez un jour pour voir la journée.", href: "/finance/benefice" },
+      { text: "Le coût des ingrédients suit les derniers prix d'achat : dès que les factures Pennylane sont lues, une entrecôte à 5 € HT le kilo, les pommes de terre et le poivre mettent la fiche à jour toute seule." },
+      { text: "ALTAIR montre aussi l'écart entre le coût des fiches et les marchandises réellement achetées ou consommées (pertes, offerts, portions), et la liste des produits vendus sans fiche." },
+    ],
+  },
+  {
+    version: "0.140.0",
+    date: "2026-12-01",
+    title: "Objectifs du budget calculés depuis l'an dernier",
+    highlights: [
+      { text: "Dans le budget, choisissez une base (même mois de l'an dernier ou mois précédent) et un pourcentage, par exemple +5 % : ALTAIR calcule seul le chiffre d'affaires, les couverts, les charges, le food cost, le beverage cost et le labor cost visés.", href: "/finance/budget" },
+      { text: "Les achats et les salaires suivent le chiffre d'affaires ; le loyer, l'énergie et les autres charges fixes restent au niveau de la base. Le nombre de jours du mois est pris en compte." },
+      { text: "Objectif jour par jour : chaque jour est comparé au même jour de la semaine de l'an dernier (J−364), plus votre pourcentage. Un clic enregistre les objectifs du mois, ou de chaque mois jusqu'en décembre." },
+    ],
+  },
+  {
+    version: "0.139.0",
+    date: "2026-12-01",
+    title: "Vos catégories Pennylane rangées toutes seules",
+    highlights: [
+      { text: "Une fois Pennylane relié, ALTAIR lit la catégorie de chaque facture fournisseur et de chaque opération bancaire (Food, Beverage, Loyers, Énergie, Assurance, Logiciels…) et la range dans le bon poste : achats alimentaires, boissons, loyer, énergie… Le résultat et le bénéfice se remplissent tout seuls, sans double comptage avec les achats déjà dans ALTAIR.", href: "/finance/categories-pennylane" },
+      { text: "Les factures « Non catégorisé » sont signalées avec leur montant : catégorisez-les dans Pennylane, ALTAIR les relit à la synchronisation suivante. Une correspondance se change à la main seulement en secours." },
+      { text: "Une charge saisie à la main (loyer, énergie…) est remplacée par la facture Pennylane du même mois : la saisie reste un secours." },
+    ],
+  },
+  {
+    version: "0.138.0",
+    date: "2026-12-01",
+    title: "Combien vous gagnez, à l'heure, au jour, à la semaine et au mois",
+    highlights: [
+      { text: "Nouvelle page Finance › Bénéfice : votre bénéfice avant et après impôt, calculé tout seul à partir des ventes de la caisse, des achats et inventaires, de la masse salariale (planning, pointages, contrats) et des charges. Choisissez l'heure, le jour, la semaine ou le mois.", href: "/finance/benefice" },
+      { text: "Comparez en un clic avec le même jour l'an dernier (un mardi face à un mardi), la même date l'an dernier ou la période précédente : l'écart s'affiche à chaque ligne." },
+      { text: "L'impôt sur les sociétés est estimé avec 15 % jusqu'à 42 500 € de bénéfice par an puis 25 %. Ces taux se modifient société par société et restent à confirmer par votre expert-comptable. Ce n'est pas le résultat comptable : Pennylane fait foi." },
+      { text: "Le détail heure par heure se remplit avec l'heure de chaque ticket de caisse ; dès que la caisse sera reliée, il se mettra à jour sans rien saisir." },
+    ],
+  },
+  {
     version: "0.137.0",
     date: "2026-12-01",
     title: "DPAE en un clic depuis la fiche salarié",

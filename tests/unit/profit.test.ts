@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, computeOperatingResult, corporateTaxOnAnnual, effectiveTaxRate, isoWeek,
+  profitBuckets, profitLineFromResult, staffMinutesByHour, sumProfitLines, type ExpenseInput, type SaleInput,
+} from "@/lib/finance";
+
+const sale = (d: string, ht: string): SaleInput => ({ id: `s-${d}-${ht}`, businessDate: d, amountHt: ht, amountTtc: ht, covers: null, status: "real_unvalidated", batchId: "b1" });
+const exp = (category: ExpenseInput["category"], from: string, to: string, ht: string): ExpenseInput => ({ id: `${category}-${from}`, category, periodStart: from, periodEnd: to, amountHt: ht, status: "real_unvalidated" });
+
+describe("Impôt sur les sociétés estimé (FIN-PROFIT-002)", () => {
+  it("15 % jusqu'à 42 500 € puis 25 %", () => {
+    expect(corporateTaxOnAnnual(Money.of("40000"), DEFAULT_CORPORATE_TAX).toFixed()).toBe("6000.00");
+    // 42 500 × 15 % + 57 500 × 25 % = 6 375 + 14 375
+    expect(corporateTaxOnAnnual(Money.of("100000"), DEFAULT_CORPORATE_TAX).toFixed()).toBe("20750.00");
+    expect(corporateTaxOnAnnual(Money.of("-5000"), DEFAULT_CORPORATE_TAX).toFixed()).toBe("0.00");
+    expect(corporateTaxOnAnnual(Money.of("100000"), { ...DEFAULT_CORPORATE_TAX, reducedRateEligible: false }).toFixed()).toBe("25000.00");
+  });
+
+  it("taux effectif sur le bénéfice annualisé ; bénéfice négatif : 0 %", () => {
+    // 10 000 € sur 73 jours → 50 000 € par an → 6 375 + 1 875 = 8 250 → 16,5 %
+    const r = effectiveTaxRate(Money.of("10000"), 73, DEFAULT_CORPORATE_TAX);
+    expect(r.annualisedProfit).toBe("50000.00");
+    expect(r.annualTax).toBe("8250.00");
+    expect(r.ratePct).toBe("16.5");
+    expect(effectiveTaxRate(Money.of("-200"), 30, DEFAULT_CORPORATE_TAX).ratePct).toBe("0");
+  });
+});
+
+describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
+  it("semaines ISO rognées à la période et mois calendaires", () => {
+    const w = profitBuckets({ from: "2026-12-01", to: "2026-12-14" }, "week");
+    expect(w.map((b) => b.period)).toEqual([
+      { from: "2026-12-01", to: "2026-12-06" }, { from: "2026-12-07", to: "2026-12-13" }, { from: "2026-12-14", to: "2026-12-14" },
+    ]);
+    expect(w[0]!.label).toMatch(/^Semaine 49 .*partielle$/);
+    const m = profitBuckets({ from: "2026-01-15", to: "2026-03-31" }, "month");
+    expect(m.map((b) => b.label)).toEqual(["janv. 2026 (du 15 au 31)", "févr. 2026", "mars 2026"]);
+    expect(profitBuckets({ from: "2026-12-01", to: "2026-12-03" }, "day").map((b) => b.label)).toEqual(["mar. 1 déc.", "mer. 2 déc.", "jeu. 3 déc."]);
+    expect(isoWeek("2027-01-01")).toEqual({ year: 2026, week: 53 });
+  });
+
+  it("même jour de semaine (J − 364), même date, période précédente", () => {
+    const d = { from: "2026-12-01", to: "2026-12-01" }; // mardi
+    expect(comparisonPeriod(d, "same_weekday")).toEqual({ from: "2025-12-02", to: "2025-12-02" }); // mardi aussi
+    expect(comparisonPeriod(d, "same_date")).toEqual({ from: "2025-12-01", to: "2025-12-01" });
+    expect(comparisonPeriod(d, "previous")).toEqual({ from: "2026-11-30", to: "2026-11-30" });
+    expect(comparisonPeriod({ from: "2026-03-01", to: "2026-03-31" }, "previous")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(comparisonPeriod({ from: "2028-02-29", to: "2028-02-29" }, "same_date")).toEqual({ from: "2027-02-28", to: "2027-02-28" });
+    expect(comparisonPeriod(d, "none")).toBeNull();
+  });
+});
+
+describe("Bénéfice d'une tranche (FIN-PROFIT-001)", () => {
+  const period = { from: "2026-12-01", to: "2026-12-02" };
+  const r = computeOperatingResult({
+    period, now: "2026-12-03T00:00:00Z", isDemo: false, lastSyncAt: null,
+    sales: [sale("2026-12-01", "1000.00"), sale("2026-12-02", "500.00")],
+    expenses: [exp("food", "2026-12-01", "2026-12-02", "300.00"), exp("payroll", "2026-12-01", "2026-12-02", "400.00"), exp("rent", "2026-12-01", "2026-12-31", "3100.00")],
+  });
+  const rate = effectiveTaxRate(Money.of(r.operatingResult.value!), 2, DEFAULT_CORPORATE_TAX);
+
+  it("avant impôt = CA − marchandises − masse salariale − autres charges ; après impôt = avant − impôt", () => {
+    const l = profitLineFromResult(r, rate);
+    // loyer : 3 100 × 2/31 = 200
+    expect([l.revenueHt.value, l.costOfGoods.value, l.payroll.value, l.otherCharges.value, l.profitBeforeTax.value]).toEqual(["1500.00", "300.00", "400.00", "200.00", "600.00"]);
+    // 600 € sur 2 jours → 109 500 € par an → IS 6 375 + 16 750 = 23 125 → taux 21,118… %
+    expect(l.tax.value).toBe("126.71");
+    expect(l.profitAfterTax.value).toBe("473.29");
+    expect(l.netMargin.value).toBe("31.55");
+    expect(l.profitAfterTax.status).toBe("estimated");
+    expect(l.tax.warnings.join(" ")).toMatch(/par défaut/);
+  });
+
+  it("aucune vente : Donnée manquante, jamais 0", () => {
+    const empty = computeOperatingResult({ period, now: "2026-12-03T00:00:00Z", isDemo: false, lastSyncAt: null, sales: [], expenses: [] });
+    const l = profitLineFromResult(empty, effectiveTaxRate(Money.zero(), 2, DEFAULT_CORPORATE_TAX));
+    expect(l.profitBeforeTax.value).toBeNull();
+    expect(l.profitAfterTax.value).toBeNull();
+    expect(l.payroll).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("somme de deux sociétés", () => {
+    const l = profitLineFromResult(r, rate);
+    const s = sumProfitLines([l, l]);
+    expect(s.profitAfterTax.value).toBe("946.58");
+    expect(s.netMargin.value).toBe("31.55");
+  });
+});
+
+describe("Détail à l'heure (FIN-PROFIT-003)", () => {
+  it("présence par heure, service après minuit", () => {
+    const m = staffMinutesByHour([{ start: "11:30", end: "14:00" }, { start: "22:00", end: "01:00" }]);
+    expect(m[11]).toBe(30);
+    expect(m[12]).toBe(60);
+    expect(m[13]).toBe(60);
+    expect(m[23]).toBe(60);
+    expect(m[0]).toBe(60);
+    expect(m[1]).toBe(0);
+  });
+
+  it("répartition au centime : la somme des heures égale le jour quand toutes les ventes sont horodatées", () => {
+    const period = { from: "2026-12-01", to: "2026-12-01" };
+    const r = computeOperatingResult({
+      period, now: "2026-12-02T00:00:00Z", isDemo: false, lastSyncAt: null,
+      sales: [sale("2026-12-01", "700.00"), sale("2026-12-01", "300.00")],
+      expenses: [exp("food", "2026-12-01", "2026-12-01", "250.00"), exp("payroll", "2026-12-01", "2026-12-01", "300.00"), exp("rent", "2026-12-01", "2026-12-01", "100.00")],
+    });
+    const day = profitLineFromResult(r, effectiveTaxRate(Money.of("350"), 1, DEFAULT_CORPORATE_TAX));
+    const sales = Array<string | null>(24).fill(null);
+    sales[12] = "700.00"; sales[20] = "300.00";
+    const staff = staffMinutesByHour([{ start: "12:00", end: "13:00" }, { start: "19:00", end: "21:00" }]);
+    const h = computeHourlyProfit({ date: "2026-12-01", day, salesHtByHour: sales, untimedHt: "0", staffMinutes: staff, taxRatePct: "25" });
+    expect(h.available).toBe(true);
+    expect(h.rows.map((x) => x.hour)).toEqual([12, 19, 20]);
+    const sum = (k: "revenueHt" | "costOfGoods" | "payroll" | "otherCharges" | "profitBeforeTax") => Money.sum(h.rows.map((x) => Money.of(x.line[k].value ?? "0"))).toFixed();
+    expect(sum("revenueHt")).toBe("1000.00");
+    expect(sum("costOfGoods")).toBe("250.00");
+    expect(sum("payroll")).toBe("300.00");
+    expect(sum("otherCharges")).toBe("100.00");
+    expect(sum("profitBeforeTax")).toBe("350.00");
+    const h12 = h.rows.find((x) => x.hour === 12)!.line;
+    // 700 − 175 (25 % du CA) − 100 (1 h sur 3 h de présence) − 33,34
+    expect(h12.profitBeforeTax.value).toBe("391.66");
+    expect(h12.tax.value).toBe("97.92");
+  });
+
+  it("sans heure de vente ni présence : indisponible (Donnée manquante)", () => {
+    const period = { from: "2026-12-01", to: "2026-12-01" };
+    const r = computeOperatingResult({ period, now: "2026-12-02T00:00:00Z", isDemo: false, lastSyncAt: null, sales: [sale("2026-12-01", "100.00")], expenses: [] });
+    const day = profitLineFromResult(r, effectiveTaxRate(Money.of("100"), 1, DEFAULT_CORPORATE_TAX));
+    const h = computeHourlyProfit({ date: "2026-12-01", day, salesHtByHour: Array(24).fill(null), untimedHt: "100.00", staffMinutes: Array(24).fill(0), taxRatePct: "15" });
+    expect(h.available).toBe(false);
+    expect(h.warnings[0]).toMatch(/Donnée manquante/);
+  });
+});
+
+describe("Ventes sans heure (FIN-PROFIT-003)", () => {
+  it("gardent leur part des charges : heures + ligne « sans heure » = journée", () => {
+    const period = { from: "2026-12-01", to: "2026-12-01" };
+    const r = computeOperatingResult({
+      period, now: "2026-12-02T00:00:00Z", isDemo: false, lastSyncAt: null,
+      sales: [sale("2026-12-01", "250.00"), sale("2026-12-01", "750.00")],
+      expenses: [exp("food", "2026-12-01", "2026-12-01", "300.00"), exp("payroll", "2026-12-01", "2026-12-01", "400.00"), exp("rent", "2026-12-01", "2026-12-01", "100.00")],
+    });
+    const day = profitLineFromResult(r, effectiveTaxRate(Money.of("200"), 1, DEFAULT_CORPORATE_TAX));
+    const sales = Array<string | null>(24).fill(null);
+    sales[12] = "250.00";
+    const h = computeHourlyProfit({ date: "2026-12-01", day, salesHtByHour: sales, untimedHt: "750.00", staffMinutes: staffMinutesByHour([{ start: "12:00", end: "13:00" }]), taxRatePct: "15" });
+    const line = h.rows[0]!.line;
+    expect([line.revenueHt.value, line.costOfGoods.value, line.payroll.value, line.otherCharges.value, line.profitBeforeTax.value]).toEqual(["250.00", "75.00", "100.00", "25.00", "50.00"]);
+    expect(h.untimedRow!.profitBeforeTax.value).toBe("150.00");
+    expect(h.warnings[0]).toMatch(/75 % du CA/);
+  });
+});

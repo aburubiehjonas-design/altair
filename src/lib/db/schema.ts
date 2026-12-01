@@ -111,6 +111,11 @@ export const companies = pgTable("companies", {
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
   hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
+  /**
+   * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
+   * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
+   */
+  taxSettings: jsonb("tax_settings").$type<{ reducedRateEligible: boolean; reducedRatePct: string; reducedThreshold: string; normalRatePct: string; sourceNote: string | null; updatedAt: string }>(),
   createdAt: createdAt(),
 }, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
 
@@ -2241,12 +2246,33 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   raw: jsonb("raw").notNull().default({}),
   /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
   lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
+  /**
+   * Catégories Pennylane de la pièce (v0.139) : `id`, `label`, `weight` (part de la pièce), `groupId` ; null = pas encore lues
+   * (factures fournisseurs : GET /supplier_invoices/{id}/categories ; transactions : embarquées dans la liste).
+   */
+  categories: jsonb("categories").$type<{ id: string; label: string; weight: string | null; groupId: string | null }[]>(),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
   check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction')`),
 ]);
+
+/**
+ * Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. Sans ligne, la correspondance
+ * automatique par nom s'applique ; une ligne enregistre un choix fait à la main (secours), `target` null = « à ranger ».
+ */
+export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Libellé normalisé (minuscules, sans accents). */
+  categoryKey: text("category_key").notNull(),
+  label: text("label").notNull(),
+  /** Code de catégorie de charges ALTAIR, ou « ignore ». */
+  target: text("target"),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("pennylane_category_mappings_uq").on(t.organizationId, t.categoryKey)]);
 
 /** Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. Prix saisis TTC, TVA ventilée par taux. */
 export const quotes = pgTable("quotes", {
@@ -4247,3 +4273,31 @@ export const googlePosts = pgTable("google_posts", {
   check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
   check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
 ]);
+
+/**
+ * Données publiques de contexte (v0.143.0) : météo quotidienne (Météo-France, données climatologiques de base,
+ * Licence Ouverte 2.0) et fréquentation hôtelière mensuelle (INSEE, BDM). Données publiques communes à toutes les
+ * organisations : aucune donnée d'un restaurant n'y figure, aucune colonne organization_id (ADR-154).
+ * `period` = jour (météo) ou premier jour du mois (INSEE).
+ */
+export const contextObservations = pgTable("context_observations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  source: text("source").notNull(),
+  series: text("series").notNull(),
+  period: date("period", { mode: "string" }).notNull(),
+  value: numeric("value", { precision: 12, scale: 3 }),
+  extra: jsonb("extra").$type<Record<string, string | null>>(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("context_observations_uq").on(t.source, t.series, t.period),
+  check("context_observations_source_ck", sql`${t.source} IN ('meteo_france', 'insee')`),
+]);
+
+/** Dernière lecture de chaque source publique (une ligne par source). */
+export const contextSources = pgTable("context_sources", {
+  source: text("source").primaryKey(),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  rows: integer("rows"),
+});
