@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
@@ -16,6 +16,8 @@ const base = (): QuoteInput => ({
   clientName: "Jeanne Test", clientCompany: "Test SARL", clientEmail: "jeanne.test@example.com", validUntil: "2026-12-20", depositPercent: "30",
   lines: [{ label: "Menu", quantity: "25", unitPriceTtc: "45", vatRate: "10" }, { label: "Vins", quantity: "10", unitPriceTtc: "32,50", vatRate: "20" }],
 });
+/** Les acceptations datent du jour du run (horloge réelle ou now() SQL) : on les ramène dans le mois de TODAY pour un test indépendant de la date. */
+const pinAcceptedToToday = () => db.update(schema.quotes).set({ acceptedAt: new Date(`${TODAY}T11:00:00Z`) }).where(and(eq(schema.quotes.establishmentId, est), isNotNull(schema.quotes.acceptedAt)));
 const tokenOf = (link: string) => decodeURIComponent(link.split("#jeton=")[1]!);
 
 beforeAll(async () => {
@@ -97,6 +99,7 @@ describe("devis", () => {
     expect((await getQuote(A.ctx, q.id, TODAY)).acceptedVia).toBe("manuel");
     const copy = await duplicateQuote(A.ctx, q.id, TODAY);
     expect(copy).toMatchObject({ status: "brouillon", eventDate: null, totalTtc: "1450.0000" });
+    await pinAcceptedToToday();
     const list = await listQuotes(A.ctx, { selection: est, filter: "tous" }, TODAY);
     expect(list.rows.length).toBe(5);
     expect(list.stats).toMatchObject({ acceptedCount: 2, depositsDue: 1 });
@@ -187,6 +190,7 @@ describe("devis", () => {
     const q = await createQuote(A.ctx, { ...base(), title: "Réveillon" }, TODAY);
     await sendQuote(A.ctx, q.id, "http://h", { email: false });
     await setQuoteStatus(A.ctx, q.id, "accepte", { name: "Accord" });
+    await pinAcceptedToToday();
     // 1er décembre 00 h 30 à Paris = 30 novembre 23 h 30 UTC.
     await db.update(schema.quotes).set({ acceptedAt: new Date("2026-11-30T23:30:00Z") }).where(eq(schema.quotes.id, q.id));
     const dec = await listQuotes(A.ctx, { selection: est, filter: "tous" }, "2026-12-01");
