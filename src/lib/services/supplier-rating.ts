@@ -1,0 +1,59 @@
+/**
+ * Note des fournisseurs (v0.162) : calculée seule à partir des commandes, des réceptions, des factures et des demandes
+ * d'avoir déjà présentes dans ALTAIR ; aucune saisie. Recalculée à chaque affichage (rien n'est figé).
+ * Droits : purchases.view ; filtrage organization_id ; périmètre d'établissements vérifié.
+ */
+import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/finance";
+import { scoreSupplier, type SupplierScore } from "@/lib/finance/supplier-score";
+import { purchaseControlFor } from "./purchase-settings";
+import { requireEstablishment } from "./scope";
+
+/** Période observée par défaut : 6 mois. */
+export const SUPPLIER_RATING_DAYS = 180;
+
+export interface SupplierRating extends SupplierScore { supplierId: string; name: string; period: { from: string; to: string } }
+
+export async function supplierRatings(ctx: AccessContext, establishmentIds: string[], today: string, opts: { days?: number; supplierIds?: string[] } = {}, dbx: DB = defaultDb): Promise<Map<string, SupplierRating>> {
+  assertPermission(ctx, "purchases.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const out = new Map<string, SupplierRating>();
+  if (!establishmentIds.length) return out;
+  const from = addDays(today, -(opts.days ?? SUPPLIER_RATING_DAYS));
+  const O = schema.purchaseOrders, L = schema.purchaseOrderLines, I = schema.purchaseInvoices, IL = schema.purchaseInvoiceLines, C = schema.creditRequests;
+  const supFilter = (col: typeof O.supplierId | typeof I.supplierId | typeof C.supplierId) => (opts.supplierIds ? inArray(col, opts.supplierIds.length ? opts.supplierIds : ["00000000-0000-0000-0000-000000000000"]) : undefined);
+  const [suppliers, orders, lines, invoiceLines, credits, control] = await Promise.all([
+    dbx.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers).where(and(eq(schema.suppliers.organizationId, ctx.organizationId), opts.supplierIds ? inArray(schema.suppliers.id, opts.supplierIds.length ? opts.supplierIds : ["00000000-0000-0000-0000-000000000000"]) : undefined)),
+    dbx.select({ id: O.id, supplierId: O.supplierId, expectedDate: O.expectedDate, receivedDate: O.receivedDate, status: O.status }).from(O)
+      .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds), inArray(O.status, ["sent", "confirmed", "received"]), gte(O.expectedDate, from), lte(O.expectedDate, today), supFilter(O.supplierId))),
+    dbx.select({ supplierId: O.supplierId, quantity: L.quantity, receivedQuantity: L.receivedQuantity, unitPriceHt: L.unitPriceHt, receivedUnitPriceHt: L.receivedUnitPriceHt }).from(L)
+      .innerJoin(O, eq(O.id, L.orderId))
+      .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds), eq(O.status, "received"), gte(O.expectedDate, from), lte(O.expectedDate, today), supFilter(O.supplierId))),
+    dbx.select({ supplierId: I.supplierId, itemId: IL.itemId, date: I.invoiceDate, price: IL.unitPriceHt }).from(IL)
+      .innerJoin(I, eq(I.id, IL.invoiceId))
+      .where(and(eq(I.organizationId, ctx.organizationId), inArray(I.establishmentId, establishmentIds), isNull(I.cancelledAt), eq(I.kind, "invoice"), gte(I.invoiceDate, from), lte(I.invoiceDate, today), supFilter(I.supplierId)))
+      .orderBy(I.invoiceDate, IL.position),
+    dbx.select({ supplierId: C.supplierId }).from(C)
+      .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds), ne(C.status, "cancelled"), gte(C.createdAt, new Date(`${from}T00:00:00Z`)), supFilter(C.supplierId))),
+    purchaseControlFor(ctx, establishmentIds, dbx),
+  ]);
+  for (const s of suppliers) {
+    const series = new Map<string, { first: string; last: string; n: number }>();
+    for (const l of invoiceLines) {
+      if (l.supplierId !== s.id || !l.itemId) continue;
+      const cur = series.get(l.itemId);
+      if (cur) { cur.last = l.price; cur.n++; } else series.set(l.itemId, { first: l.price, last: l.price, n: 1 });
+    }
+    const sc = scoreSupplier({
+      orders: orders.filter((o) => o.supplierId === s.id),
+      lines: lines.filter((l) => l.supplierId === s.id),
+      prices: [...series.values()].filter((x) => x.n >= 2),
+      disputes: credits.filter((c) => c.supplierId === s.id).length,
+      today, tolerancePct: control.org.receptionTolerancePct ?? "0", riseThresholdPct: control.org.riseThresholdPct,
+    });
+    out.set(s.id, { ...sc, supplierId: s.id, name: s.name, period: { from, to: today } });
+  }
+  return out;
+}

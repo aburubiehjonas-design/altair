@@ -10,7 +10,8 @@ import { dashboardTiles } from "@/lib/services/dashboard";
 import { listMedia, readMedia, recipePhotos, removeRecipePhoto, setRecipePhoto, uploadMedia, setMediaArchived } from "@/lib/services/media";
 import { saveVisual, studioSources } from "@/lib/services/studio";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { grossQuantity } from "@/lib/finance";
+import { addDays, grossQuantity } from "@/lib/finance";
+import { supplierRatings } from "@/lib/services/supplier-rating";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // v0.161 : tuile Activité, pertes de préparation, photo du plat et médiathèque. Données fictives uniquement.
@@ -121,10 +122,26 @@ describe("Tuile Activité de l'accueil", () => {
     const late = await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: d });
     await saveOrderDraft(A.ctx, late.id, { expectedDate: d, lines: [{ itemId: boeuf, amount: "1", unitPriceHt: "20" }] });
     await sendOrder(A.ctx, late.id);
-    await db.update(schema.purchaseOrders).set({ expectedDate: "2026-01-05" }).where(and(eq(schema.purchaseOrders.id, late.id), eq(schema.purchaseOrders.organizationId, A.ctx.organizationId)));
+    await db.update(schema.purchaseOrders).set({ expectedDate: addDays(d, -3) }).where(and(eq(schema.purchaseOrders.id, late.id), eq(schema.purchaseOrders.organizationId, A.ctx.organizationId)));
     const t = await dashboardTiles(A.ctx, [est], est, d);
     expect(t.activity).toMatchObject({ present: 0, deliveries: 1, lateDeliveries: 1, nextSuppliers: ["Primeurs"], tasksDone: 0, tasksTotal: 0 });
     // Rôle sans pointeuse ni achats ni tâches : pas de tuile.
     expect((await dashboardTiles({ ...A.ctx, role: "viewer" }, [est], est, d)).activity).toMatchObject({ present: null, tasksDone: 0 });
+  });
+});
+
+describe("Note des fournisseurs", () => {
+  it("calculée seule à partir des commandes et des factures, cloisonnée", async () => {
+    const d = today();
+    const r = (await supplierRatings(A.ctx, [est], d)).get(sup)!;
+    // Une commande dépassée et non reçue : ponctualité 0/1 ; aucun autre critère mesurable.
+    expect(r.criteria.punctuality).toMatchObject({ good: 0, total: 1 });
+    expect(r.criteria.prices.total).toBe(0);
+    expect(r.score!.toString()).toBe("0");
+    expect(r.reliability).toBe("low");
+    await createInvoice(A.ctx, { establishmentId: est, supplierId: sup, invoiceNumber: "P-2", invoiceDate: d, lines: [line("Carotte", "kg", "10", "2.50")] });
+    expect((await supplierRatings(A.ctx, [est], d)).get(sup)!.criteria.prices).toMatchObject({ good: 0, total: 1 });
+    expect((await supplierRatings(B.ctx, [], d)).size).toBe(0);
+    await expect(supplierRatings(B.ctx, [est], d)).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
