@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { emargementDay } from "@/lib/services/emargement";
+import { serviceDay } from "@/lib/team/clock";
+import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EmargementTable } from "./table";
+
+export const metadata: Metadata = { title: "Émargement" };
+
+const shiftDay = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const navBtn = "inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+
+/** Émargement (v0.176) : planifié, émargé, contrôle photo et signature, heures réelles à valider pour la paie. */
+export default async function EmargementPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("clock.manage");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const today = serviceDay(new Date());
+  const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  const b = est ? await emargementDay(s.ctx, est.id, day) : null;
+  const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const rows = b ? (q ? b.rows.filter((r) => fold(r.employee.name).includes(fold(q))) : b.rows) : [];
+  const href = (d: string) => `/pointeuse/emargement?e=${est?.id ?? ""}&d=${d}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+  const label = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${day}T12:00:00Z`));
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Pointeuse" title="Émargement"
+        description="Pour chaque shift : l'horaire prévu, l'heure réellement pointée sur la borne, la photo et la signature de contrôle. Vérifiez les heures réelles, cochez et validez : la préparation de la paie prend les heures validées." />
+      {!est || !b ? <EmptyState title="Aucun établissement accessible" /> : (
+        <div className="space-y-4">
+          <form method="get" action="/pointeuse/emargement" className="flex flex-wrap items-center gap-2">
+            {scope.establishments.length > 1 ? (
+              <select name="e" defaultValue={est.id} aria-label="Établissement" className="h-10 rounded-[10px] border border-border bg-field px-3 pr-8 text-sm font-medium text-fg shadow-xs">
+                {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </select>
+            ) : <input type="hidden" name="e" value={est.id} />}
+            <Link href={href(shiftDay(day, -7))} className={navBtn} aria-label="Semaine précédente"><ChevronsLeft className="h-4 w-4" aria-hidden /></Link>
+            <Link href={href(shiftDay(day, -1))} className={navBtn} aria-label="Jour précédent"><ChevronLeft className="h-4 w-4" aria-hidden /></Link>
+            <input type="date" name="d" defaultValue={day} aria-label="Jour" className="h-10 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs" />
+            <Link href={href(shiftDay(day, 1))} className={navBtn} aria-label="Jour suivant"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
+            <Link href={href(shiftDay(day, 7))} className={navBtn} aria-label="Semaine suivante"><ChevronsRight className="h-4 w-4" aria-hidden /></Link>
+            <input type="search" name="q" defaultValue={q} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur" className="h-10 min-w-[220px] flex-1 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:flex-none" />
+            <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+            {day !== today && <Link href={href(today)} className="text-sm font-medium text-accent hover:underline">Aujourd&apos;hui</Link>}
+          </form>
+          <p className="text-sm text-muted"><span className="font-semibold capitalize text-fg">{label}</span> · {b.rows.length} ligne(s) · {b.toProcess} à traiter</p>
+          {b.pendingOffline > 0 && <Alert tone="warning" title={`${b.pendingOffline} pointage(s) fait(s) hors ligne attendent votre accord`}>Ils ne comptent pas encore. Validez-les dans <Link className="underline" href={`/pointeuse?e=${est.id}&d=${day}`}>Aujourd&apos;hui</Link>, puis revenez ici.</Alert>}
+          {!b.canValidate && <Alert tone="info" title="Lecture seule">Valider les heures réelles demande aussi le droit de gérer le planning.</Alert>}
+          {!rows.length ? (
+            <EmptyState title={q ? "Personne ne correspond à cette recherche" : "Aucun shift prévu ni pointage ce jour-là"}>Les shifts du planning apparaissent ici, même sans pointage.</EmptyState>
+          ) : <EmargementTable key={`${est.id}-${day}`} rows={rows} canValidate={b.canValidate} />}
+          <p className="text-xs text-muted">Photos et signatures de contrôle : visibles des responsables de l&apos;établissement seulement, effacées automatiquement après 31 jours. <Link href={`/pointeuse/paie?e=${est.id}`} className="text-accent hover:underline">Voir la préparation de la paie</Link></p>
+        </div>
+      )}
+    </>
+  );
+}

@@ -4,8 +4,9 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, kioskRoster, punch, punchOffline, punchQr, removePin, setOwnPin, setPhoneSettings, setPin, setPinPolicy, setQrEnabled } from "@/lib/services/clock";
+import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, punch, punchOffline, punchQr, removePin, setOwnPin, setPhoneSettings, setPin, setPinPolicy, setQrEnabled } from "@/lib/services/clock";
 import { headers } from "next/headers";
+import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/emargement";
 import QRCode from "qrcode";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { parseCoordinate } from "@/lib/team/geofence";
@@ -45,7 +46,7 @@ export async function ownPinAction(_p: FormState, f: FormData): Promise<FormStat
   return { status: "success", message: "Votre code est enregistré. Gardez-le pour vous : il sert à pointer et à ouvrir la tablette HACCP." };
 }
 export async function removePinAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("clock.manage", "pin", async (ctx) => { await removePin(ctx, str(f, "employeeId")); return "Code supprimé : ce salarié ne peut plus pointer."; });
+  return run("clock.manage", "pin", async (ctx) => { await removePin(ctx, str(f, "employeeId")); return "Code supprimé : ce salarié ne peut plus ouvrir la tablette HACCP."; });
 }
 export async function manualEventAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("clock.manage", "manual", async (ctx) => {
@@ -70,12 +71,14 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
 /* Borne : réponses structurées pour l'écran tactile. */
 export type KioskResult = { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
 
-export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; pin: string; photo?: string | null }): Promise<KioskResult> {
+export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; photo?: string | null; signature?: string | null; mealTaken?: boolean | null }): Promise<KioskResult> {
   const s = await requirePage("clock.kiosk");
   try {
-    // Photo seulement depuis une borne appairée qui la demande (jamais depuis un compte connecté).
-    const raw = s.tablet?.device.photoOnPunch && typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
-    const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind, pin: input.pin }, new Date(), undefined, raw);
+    // Pas de code sur la borne (choix du porteur, 2026-12-01) : photo et signature obligatoires à chaque pointage.
+    const raw = typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
+    const sign = typeof input.signature === "string" && input.signature.length <= 82_000 ? Buffer.from(input.signature, "base64") : null;
+    const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind }, new Date(), undefined, raw,
+      { signature: sign, mealTaken: typeof input.mealTaken === "boolean" ? input.mealTaken : null });
     revalidatePath("/pointeuse");
     return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };
   } catch (e) { return { ok: false, message: errorMessage(e, "borne") }; }
@@ -92,10 +95,11 @@ export async function kioskOfflineAction(items: { establishmentId: string; emplo
   return { sent, rejected };
 }
 
-export async function kioskRosterAction(establishmentId: string) {
+export async function kioskBoardAction(establishmentId: string) {
   const s = await requirePage("clock.kiosk");
-  return kioskRoster(s.ctx, establishmentId);
+  return kioskBoard(s.ctx, establishmentId);
 }
+
 
 /* Pointage par QR code */
 export async function setQrAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -139,4 +143,20 @@ export async function setPhoneSettingsAction(_p: FormState, f: FormData): Promis
     });
     return "Réglages enregistrés.";
   });
+}
+
+/* Émargement (v0.176) : validation des heures réelles, en lot. */
+export type EmargementItem = { shiftId: string; noShow: boolean; actualStart: string | null; actualEnd: string | null; actualBreakMinutes: number | null; meals: number };
+export async function validateEmargementAction(items: EmargementItem[]): Promise<{ ok: boolean; message: string }> {
+  const s = await requirePage("clock.manage");
+  try {
+    const r = await validateEmargement(s.ctx, Array.isArray(items) ? items.slice(0, 200) : []);
+    revalidatePath("/pointeuse", "layout");
+    revalidatePath("/planning");
+    const head = r.validated ? `${r.validated} shift(s) validé(s) : la paie prendra ces heures réelles.` : "Aucun shift validé.";
+    return { ok: !r.errors.length, message: r.errors.length ? `${head} À reprendre : ${[...new Set(r.errors)].slice(0, 3).join(" · ")}` : head };
+  } catch (e) { return { ok: false, message: e instanceof EmargementError ? e.message : errorMessage(e, "emargement") }; }
+}
+export async function reopenEmargementAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("clock.manage", "emargement", async (ctx) => { await reopenEmargement(ctx, str(f, "shiftId")); return "Shift rouvert : il repasse « à traiter »."; });
 }

@@ -3171,6 +3171,8 @@ export const clockEvents = pgTable("clock_events", {
   /** Pointage par téléphone avec zone (v0.101) : distance à l'établissement et précision annoncée, en mètres. Jamais la position elle-même. */
   geoDistanceM: integer("geo_distance_m"),
   geoAccuracyM: integer("geo_accuracy_m"),
+  /** Départ pointé à la borne : le salarié déclare avoir pris son repas sur place (avantage en nature), repris à l'émargement. */
+  mealTaken: boolean("meal_taken"),
   createdAt: createdAt(),
 }, (t) => [
   index("clock_events_est_day_idx").on(t.establishmentId, t.day),
@@ -4989,6 +4991,8 @@ export const tabletDevices = pgTable("tablet_devices", {
   name: text("name").notNull(),
   /** Photo facultative au pointage (borne seulement). */
   photoOnPunch: boolean("photo_on_punch").notNull().default(false),
+  /** Signature au doigt à chaque pointage (borne seulement, v0.176 émargement). */
+  signatureOnPunch: boolean("signature_on_punch").notNull().default(false),
   /** Code d'appairage à usage unique (empreinte), valable 15 minutes. */
   pairingCodeHash: text("pairing_code_hash"),
   pairingExpiresAt: timestamp("pairing_expires_at", { withTimezone: true }),
@@ -5017,6 +5021,15 @@ export const clockEventPhotos = pgTable("clock_event_photos", {
   data: bytea("data").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("clock_event_photos_org_idx").on(t.organizationId, t.createdAt), check("clock_event_photos_size_ck", sql`octet_length(${t.data}) <= 307200`)]);
+
+/** Signature au doigt sur la borne au moment du pointage (émargement, v0.176) : PNG, responsable seulement, effacée après 31 jours. */
+export const clockEventSignatures = pgTable("clock_event_signatures", {
+  eventId: uuid("event_id").primaryKey().references(() => clockEvents.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("clock_event_signatures_org_idx").on(t.organizationId, t.createdAt), check("clock_event_signatures_size_ck", sql`octet_length(${t.data}) <= 61440`)]);
 
 /* ──────────────── ALTAIR Mail (v0.160, §14) : boîtes Gmail reliées par OAuth, e-mails reçus et pièces lues ──────────────── */
 

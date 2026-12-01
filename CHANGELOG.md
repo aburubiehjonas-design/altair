@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.176.0] — 01/12/2026 — Pointeuse sur tablette et émargement
+### Ajouté
+- **Borne « shifts du jour »** (`src/app/(app)/pointeuse/borne/shift-kiosk.tsx`, `kioskBoard` dans `src/lib/services/emargement.ts`), sur la tablette appairée et sur `/pointeuse/borne` : à gauche date, grande horloge, consigne photo, liste « X n'a pas enregistré son arrivée », état en ligne / dernière synchronisation / actualiser ; à droite onglets « Tous les shifts » / « En retard (n) », une carte par salarié prévu (initiales, nom, « Planifié : 11:00 - 22:00 | Pause : 30 min », statut À venir / En retard / En cours / En pause / Terminé / Pas venu), index alphabétique, autres salariés actifs sans shift prévu à part. Toucher une carte ouvre **Détails du shift** (horaire planifié et émargé, repas avantage en nature, pauses planifiées et émargées) avec « Commencer mon shift », « Commencer ma pause », « Reprendre après la pause », « Terminer mon shift » ; au départ, case « J'ai pris mon repas sur place ».
+- **Sans code, comme la pointeuse du restaurant** (demande du porteur) : **contrôle de photo** automatique obligatoire (compte à rebours 3, 2, 1, caméra frontale, JPEG 320 px ; sans caméra, « Réessayer » et pas de pointage) puis **signature au doigt** obligatoire ; « Signer » enregistre le pointage. `punch` sans code exige photo et signature (« Photo et signature obligatoires pour pointer. »), avec code (API, tests) inchangé. Les options photo et signature par tablette disparaissent du menu Tablettes (toujours actives). Le code personnel ne sert plus qu'à ouvrir la tablette HACCP (textes de `/pointeuse/codes` et de l'aide ajustés). Fenêtre refermée seule après 60 s d'inactivité. File hors ligne inchangée (sans photo ni signature).
+- **Émargement** (`/pointeuse/emargement`, `emargementDay` / `validateEmargement`) : sélecteur d'établissement, jour et semaine précédents / suivants, date, recherche d'un collaborateur ; tableau Collaborateur, Planifié, Émargé (rouge au-delà de 5 min d'écart, « Aucun »), Contrôle (photos d'arrivée et de départ), Réel renseigné (heures et pause modifiables, case repas, « Pas venu ? »), Durée, Statut (À traiter, En cours, À venir, Validé, Absence validée, Sans shift), bouton Voir (pointages, photos, signatures, rouvrir), cases à cocher et **Valider** en lot. Journées en coupure : chaque période pointée est rattachée au shift qui la recouvre.
+- Signatures servies au responsable seulement (`/pointeuse/signature/[id]`, droit `clock.manage`).
+### Modifié
+- Heures réelles proposées : arrivée et départ pointés ; pause pointée, sinon pause prévue (signalée « pause prévue »). La validation écrit les heures réelles du shift (`validateShift`) : la préparation de la paie et la masse salariale les prennent en priorité (déjà le cas pour les shifts validés).
+- `SignaturePad` accepte un rappel `onChange` et une hauteur.
+### Technique
+- Migration 0128 : table `clock_event_signatures` (PNG ≤ 60 Ko, RLS), colonnes `clock_events.meal_taken` et `tablet_devices.signature_on_punch`. Photos et signatures effacées après 31 jours (purge à chaque pointage). Ancienne borne par équipes (`kiosk.tsx`) retirée.
+
 ## [0.175.0] — 01/12/2026 — Mode clair partout
 ### Supprimé
 - **Mode sombre** retiré à la demande du porteur : un seul thème, clair, sur tous les écrans, quel que soit le réglage de l'appareil ou un ancien choix mémorisé. Le bouton lune / soleil disparaît de l'en-tête et de la page publique. Le menu latéral et les bandeaux d'accueil restent marine (c'est le dessin, pas un thème).

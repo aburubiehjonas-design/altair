@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { ZodError } from "zod";
 import { requireAnyPage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { TabletError, createTablet, formatPairingCode, renewPairingCode, revokeTablet, setTabletPhoto, PAIRING_MINUTES } from "@/lib/services/tablets";
+import { TabletError, createTablet, formatPairingCode, renewPairingCode, revokeTablet, setTabletPhoto, setTabletSignature, PAIRING_MINUTES } from "@/lib/services/tablets";
 import type { FormState } from "@/components/ui/action-form";
 
 const PERMS = ["clock.manage", "haccp.manage"] as const;
@@ -29,7 +29,7 @@ async function pairingState(code: string): Promise<PairingState> {
 export async function createTabletAction(_p: PairingState, f: FormData): Promise<PairingState> {
   const s = await requireAnyPage(PERMS);
   try {
-    const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode: str(f, "mode") as "pointeuse", name: str(f, "name"), photoOnPunch: str(f, "photo") === "1" });
+    const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode: str(f, "mode") as "pointeuse", name: str(f, "name"), photoOnPunch: str(f, "photo") === "1", signatureOnPunch: str(f, "signature") === "1" });
     revalidatePath("/tablettes");
     return pairingState(r.code);
   } catch (e) { return { status: "error", message: errorMessage(e, "creation") }; }
@@ -57,4 +57,12 @@ export async function tabletPhotoAction(_p: FormState, f: FormData): Promise<For
   try { await setTabletPhoto(s.ctx, str(f, "id"), on); } catch (e) { return { status: "error", message: errorMessage(e, "photo") }; }
   revalidatePath("/tablettes");
   return { status: "success", message: on ? "Photo au pointage activée." : "Photo au pointage désactivée." };
+}
+
+export async function tabletSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requireAnyPage(PERMS);
+  const on = str(f, "on") === "1";
+  try { await setTabletSignature(s.ctx, str(f, "id"), on); } catch (e) { return { status: "error", message: errorMessage(e, "signature") }; }
+  revalidatePath("/tablettes");
+  return { status: "success", message: on ? "Signature au pointage activée." : "Signature au pointage désactivée." };
 }

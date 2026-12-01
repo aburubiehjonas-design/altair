@@ -28,7 +28,8 @@ const step = async (name, fn) => {
   }
 };
 
-const browser = await chromium.launch();
+// Caméra simulée : la borne de pointage prend une photo obligatoire.
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
 
 async function loginAs(email, password = PW) {
@@ -1285,23 +1286,31 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
   await shot(m, "48-cuisine-panne-mobile");
   const issueUrl = m.url().replace(/\?.*$/, "");
-  // Borne de pointage sur la tablette de cuisine : Camille pointe son arrivée avec son code.
+  // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
+  await ctx.grantPermissions(["camera"], { origin: BASE });
   await m.goto(BASE + "/pointeuse/borne");
-  const tile = m.locator("li", { hasText: "Camille E." });
-  await tile.getByRole("button", { name: "Arrivée" }).click();
-  for (const d of ["1", "2", "3", "4"]) await m.getByRole("button", { name: d, exact: true }).click();
-  await m.getByRole("button", { name: "Valider le code" }).click();
-  await m.getByRole("alert").filter({ hasText: "Code incorrect." }).waitFor();
-  await tile.getByRole("button", { name: "Arrivée" }).click();
-  for (const d of ["4", "8", "2", "7"]) await m.getByRole("button", { name: d, exact: true }).click();
-  await m.getByRole("button", { name: "Valider le code" }).click();
-  await m.getByRole("status").filter({ hasText: /Bonjour Camille : arrivée à/ }).waitFor();
-  await m.locator("li", { hasText: "Camille E." }).getByText(/Présent depuis/).waitFor();
+  const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
+  await tile.getByRole("button").click();
+  await m.getByRole("dialog").getByText("Détails du shift").waitFor();
+  await m.getByRole("button", { name: "Commencer mon shift" }).click();
+  await m.getByRole("dialog").getByText("Contrôle de photo").waitFor();
+  const sigPad = m.getByRole("img", { name: "Signez dans le cadre" });
+  await sigPad.waitFor({ timeout: 15000 });
+  const sbox = await sigPad.boundingBox();
+  await m.mouse.move(sbox.x + 30, sbox.y + 80); await m.mouse.down();
+  await m.mouse.move(sbox.x + 120, sbox.y + 40, { steps: 8 }); await m.mouse.move(sbox.x + 220, sbox.y + 90, { steps: 8 }); await m.mouse.up();
+  await m.getByRole("button", { name: "Signer" }).click();
+  await m.getByRole("status").filter({ hasText: /Bon service Camille : arrivée enregistrée à/ }).waitFor();
+  await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
   await shot(m, "50-pointeuse-borne-mobile");
   await ctx.close();
   await p.goto(BASE + "/pointeuse");
   await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();
   await shot(p, "51-pointeuse-jour");
+  // Émargement : la ligne de Camille montre l'heure pointée.
+  await p.goto(BASE + "/pointeuse/emargement");
+  await p.locator("tr", { hasText: "Camille EXEMPLE" }).getByText(/^en cours$/i).first().waitFor();
+  await shot(p, "51b-emargement");
   await p.goto(BASE + "/pointeuse/semaine");
   await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
   await p.goto(BASE + "/pointeuse/codes");

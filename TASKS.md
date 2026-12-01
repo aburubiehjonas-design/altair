@@ -1,5 +1,11 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
+- [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré
+- [x] Émargement responsable : planifié / émargé / contrôle / réel / durée / statut, validation en lot vers la paie
+- [ ] Éventuel : borne sans code PIN (photo seule) si le porteur le décide
+- [ ] Éventuel : purge planifiée des photos et signatures (K-307)
+
 ## Terminé (01/12/2026, v0.169 « Réponses aux e-mails préparées pour vous »)
 - [x] Réponses automatiques aux e-mails : modèles, brouillons à relire, envoi sur clic (ADR-194)
 - [ ] Envoi dans le fil Gmail quand le scope gmail.send sera validé (K-296)
