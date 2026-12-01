@@ -61,7 +61,7 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
             <div className="min-w-0 space-y-6">
               <Card>
                 <CardTitle hint="Estimation de gestion, non validée par la paie"
-                  action={<span className="flex items-center gap-3 text-sm"><Link href={qs(shiftMonth(month, -1))} className="text-accent hover:underline">← Mois précédent</Link>{month < today.slice(0, 7) && <Link href={qs(shiftMonth(month, 1))} className="text-accent hover:underline">Mois suivant →</Link>}</span>}>
+                  action={<span className="flex items-center gap-3 text-sm"><Link href={qs(shiftMonth(month, -1))} className="font-medium text-accent hover:underline">← Mois précédent</Link>{month < today.slice(0, 7) && <Link href={qs(shiftMonth(month, 1))} className="font-medium text-accent hover:underline">Mois suivant →</Link>}</span>}>
                   Récapitulatif de {monthLabel(month)}
                 </CardTitle>
                 {!recap.people.length ? <EmptyState title="Aucun repas saisi ce mois-ci">Donnée manquante.</EmptyState> : (
@@ -79,7 +79,7 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
                           <tr key={x.key}>
                             <td>{x.name}</td>
                             <td className="num text-right">{x.meals}{x.offered ? <span className="text-[11px] text-muted"> ({x.offered} off.)</span> : null}</td>
-                            <td className="num text-right">{formatEUR(x.cost)}{x.costUnknown ? <span className="block text-[10px] text-warning">{x.costUnknown} sans prix</span> : null}</td>
+                            <td className="num text-right">{formatEUR(x.cost)}{x.costUnknown ? <span className="block text-[11px] text-warning">{x.costUnknown} sans prix</span> : null}</td>
                             <td className="num text-right">{formatEUR(x.paid)}</td>
                             <td className="num text-right">{x.employeeId ? (x.unvalued === x.meals ? <span className="text-warning">Donnée manquante</span> : formatEUR(x.benefit)) : "—"}</td>
                             <td className="num text-right">{x.shiftMeals === null ? "—" : x.shiftMeals !== x.meals ? <Badge tone="warning" title="Écart entre les repas saisis ici et ceux cochés sur les shifts validés">{x.shiftMeals}</Badge> : x.shiftMeals}</td>
@@ -88,7 +88,7 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
                       </table>
                     </div>
                     {recap.totals.unvalued > 0 && <div className="mt-3"><Alert tone="warning" title="Valeur du repas non renseignée">Renseignez-la dans Finance, paramètres de masse salariale, pour estimer l&apos;avantage en nature.</Alert></div>}
-                    <p className="mt-3 text-[11px] text-muted">Avantage en nature = valeur du repas en vigueur le jour du repas moins la participation payée, jamais négatif. L&apos;export de paie reste fondé sur les repas cochés à la validation des shifts : la colonne « Sur les shifts » signale les écarts à corriger. À valider par votre gestionnaire de paie.</p>
+                    <p className="mt-3 text-xs leading-relaxed text-muted">Avantage en nature = valeur du repas en vigueur le jour du repas moins la participation payée, jamais négatif. L&apos;export de paie reste fondé sur les repas cochés à la validation des shifts : la colonne « Sur les shifts » signale les écarts à corriger. À valider par votre gestionnaire de paie.</p>
                     {recap.topDishes.length > 0 && <p className="mt-2 text-xs text-muted">Plats les plus servis : {recap.topDishes.map((d) => `${d.name} (${d.count})`).join(", ")}</p>}
                   </>
                 )}
@@ -97,9 +97,9 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
                 <CardTitle hint={`${rows.length} ligne${rows.length > 1 ? "s" : ""}`}>Repas saisis</CardTitle>
                 {!rows.length ? <EmptyState title="Aucun repas">Donnée manquante.</EmptyState> : (
                   <ul className="divide-y divide-border">{rows.map((r) => (
-                    <li key={r.id} className={`flex flex-wrap items-start gap-3 py-2.5 text-sm ${r.cancelledAt ? "opacity-50" : ""}`}>
+                    <li key={r.id} className={`flex flex-wrap items-start gap-3 py-3 text-sm ${r.cancelledAt ? "opacity-50" : ""}`}>
                       <div className="min-w-0 flex-1">
-                        <p><span className="font-medium">{r.employeeId ? `${r.firstName} ${r.lastName}` : `${r.beneficiaryName} (hors équipe)`}</span> · {r.recipeId ? <Link href={`/menus/${r.recipeId}`} className="text-accent hover:underline">{r.dishLabel}</Link> : r.dishLabel}</p>
+                        <p><span className="font-medium text-fg">{r.employeeId ? `${r.firstName} ${r.lastName}` : `${r.beneficiaryName} (hors équipe)`}</span> · {r.recipeId ? <Link href={`/menus/${r.recipeId}`} className="text-accent hover:underline">{r.dishLabel}</Link> : r.dishLabel}</p>
                         <p className="text-xs text-muted">{frDay(r.mealDate)}{r.service ? ` · ${r.service}` : ""} · {mealPricingLabel(r.pricing)} · payé {eur(r.amountPaid)} · coût {eur(r.totalCost)} · {r.by}{r.comment ? ` · ${r.comment}` : ""}</p>
                         {r.cancelledAt && <p className="text-[11px] text-danger">Annulé : {r.cancelReason}</p>}
                       </div>
@@ -118,10 +118,10 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface-2 p-3">
-      <p className="text-[11px] uppercase tracking-wider text-muted">{label}</p>
-      <p className="num mt-1 text-lg font-semibold">{value}</p>
-      {hint && <p className="text-[11px] text-muted">{hint}</p>}
+    <div className="min-w-0 rounded-xl bg-surface-2/60 p-4">
+      <p className="text-[13px] font-medium text-muted">{label}</p>
+      <p className="num mt-2 text-[22px] font-bold leading-none tracking-tight text-fg">{value}</p>
+      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
     </div>
   );
 }

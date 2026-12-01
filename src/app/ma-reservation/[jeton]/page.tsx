@@ -16,19 +16,19 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
   const v = await publicReservationView(jeton);
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
       <div className="relative w-full max-w-md">
         {!v ? (
-          <div className="rounded-2xl border border-border bg-surface/80 p-6 text-sm" role="alert">Réservation introuvable : le lien est peut-être incomplet. Contactez directement le restaurant.</div>
+          <div className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs" role="alert">Réservation introuvable : le lien est peut-être incomplet. Contactez directement le restaurant.</div>
         ) : (
           <>
             <div className="mb-6 text-center">
-              <h1 className="text-2xl font-semibold">{v.restaurant}</h1>
+              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{v.restaurant}</h1>
               {v.address && <p className="mt-1 text-sm text-muted">{v.address}</p>}
-              <p className="mt-2 text-sm">Votre réservation</p>
+              <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Votre réservation</p>
             </div>
-            <div className="space-y-4 rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur" data-my-reservation>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <div className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6" data-my-reservation>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm text-fg">
                 <dt className="text-muted">Au nom de</dt><dd className="font-medium">{v.name}</dd>
                 <dt className="text-muted">Date</dt><dd className="font-medium first-letter:uppercase">{frDate(v.day)}</dd>
                 <dt className="text-muted">Heure</dt><dd className="font-medium">{v.time.replace(":", " h ")}</dd>
@@ -38,7 +38,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
               </dl>
               {v.state.canCancel
                 ? <CancelForm token={jeton} deadline={frInstant(v.state.deadline)} />
-                : <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm" data-cancel-closed>{SELF_CANCEL_MESSAGES[v.state.reason]}</p>}
+                : <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>{SELF_CANCEL_MESSAGES[v.state.reason]}</p>}
             </div>
           </>
         )}

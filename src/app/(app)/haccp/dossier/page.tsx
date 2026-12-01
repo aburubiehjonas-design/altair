@@ -35,7 +35,7 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
             <p className="text-xs text-muted">Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans Traçabilité.</p>
             <button type="submit" className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong shadow-accent">Télécharger le PDF</button>
           </form>
-          <p className="mt-4 rounded-lg border border-border bg-surface-2 p-3 text-xs text-muted">
+          <p className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
             <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de vérification. ALTAIR garde l&apos;empreinte du fichier : l&apos;inspecteur scanne le QR, dépose le PDF et voit tout de suite s&apos;il a été modifié après son édition.
           </p>
         </Card>
@@ -45,9 +45,9 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
           <CardTitle>Dernières éditions scellées</CardTitle>
           <ul className="divide-y divide-border text-sm">
             {sealed.map(({ s: x, by }) => (
-              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-fg">
                 <span>Du {fr(x.periodFrom)} au {fr(x.periodTo)} <span className="text-muted">· édité le {x.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} par {by}</span></span>
-                <a href={`/verifier/${x.verifyToken}`} className="text-accent underline underline-offset-2" target="_blank" rel="noopener">Vérifier</a>
+                <a href={`/verifier/${x.verifyToken}`} className="font-medium text-accent underline underline-offset-2" target="_blank" rel="noopener">Vérifier</a>
               </li>
             ))}
           </ul>

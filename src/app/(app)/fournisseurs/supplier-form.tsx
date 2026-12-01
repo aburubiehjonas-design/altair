@@ -34,13 +34,13 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         <div><Label htmlFor="s-lead">Délai de livraison (jours)</Label><Input id="s-lead" name="leadTimeDays" inputMode="numeric" defaultValue={supplier?.leadTimeDays ?? ""} placeholder="Ex. 1" /></div>
       </div>
       <div>
-        <p className="mb-1 text-sm font-medium">Jours de livraison</p>
+        <p className="mb-1.5 text-[13px] font-medium text-fg/90">Jours de livraison</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de livraison">{WEEKDAYS.map((d) => (
-          <label key={d.n} className="flex h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent/10 lg:h-9">
+          <label key={d.n} className="flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 text-sm text-fg hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft lg:h-9">
             <input type="checkbox" name="deliveryDays" value={d.n} defaultChecked={supplier?.deliveryDays?.includes(d.n) ?? false} />{d.short}
           </label>
         ))}</div>
-        <p className="mt-1 text-[11px] text-muted">Avec l&apos;heure limite et le délai, ALTAIR vous rappelle chaque matin les fournisseurs à commander aujourd&apos;hui (Achats › Commandes du jour). Aucun jour coché = livre tous les jours.</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">Avec l&apos;heure limite et le délai, ALTAIR vous rappelle chaque matin les fournisseurs à commander aujourd&apos;hui (Achats › Commandes du jour). Aucun jour coché = livre tous les jours.</p>
       </div>
       <div className="grid items-end gap-4 sm:grid-cols-2">
         <div><Label htmlFor="s-feemode">Frais de livraison</Label>

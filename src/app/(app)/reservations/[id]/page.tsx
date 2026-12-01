@@ -44,7 +44,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     ...(r.reminderSentAt ? [["Rappel de la veille", `Envoyé le ${fmtDateTime(r.reminderSentAt)}`] as [string, string]] : []),
   ];
   const clientLink = manageLink(r.manageToken);
-  if (clientLink && isActive(r.status)) info.push(["Lien du client", <a key="l" href={clientLink} target="_blank" rel="noreferrer" className="break-all text-accent" title="Lien envoyé dans les e-mails : le client y voit et annule sa réservation">{clientLink.replace(/^https?:\/\//, "")}</a>]);
+  if (clientLink && isActive(r.status)) info.push(["Lien du client", <a key="l" href={clientLink} target="_blank" rel="noreferrer" className="break-all text-accent hover:underline" title="Lien envoyé dans les e-mails : le client y voit et annule sa réservation">{clientLink.replace(/^https?:\/\//, "")}</a>]);
   if (r.arrivedAt) info.push(["Arrivée", fmtDateTime(r.arrivedAt)]);
   if (r.cancelledAt) info.push(["Annulée", `${fmtDateTime(r.cancelledAt)} · ${r.cancelReason ?? ""}`]);
   return (

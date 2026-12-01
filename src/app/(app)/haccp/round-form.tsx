@@ -63,11 +63,11 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
           {!offline.notice && s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         </div>
         {offline.pending > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/60 bg-surface p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg">
             <span>{offline.pending} relevé(s) gardé(s) sur cet appareil, en attente de réseau.{offline.failed ? ` ${offline.failed}` : ""}</span>
             <span className="flex gap-2">
-              <button type="button" onClick={offline.flush} className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium">Envoyer maintenant</button>
-              {offline.failed && <button type="button" onClick={offline.dropFailed} className="min-h-11 rounded-lg border border-danger px-3 text-sm font-medium text-danger">Supprimer les relevés refusés</button>}
+              <button type="button" onClick={offline.flush} className="min-h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Envoyer maintenant</button>
+              {offline.failed && <button type="button" onClick={offline.dropFailed} className="min-h-11 rounded-[10px] border border-danger/25 bg-danger/8 px-3 text-sm font-semibold text-danger hover:border-danger">Supprimer les relevés refusés</button>}
             </span>
           </div>
         )}
