@@ -10,10 +10,8 @@ import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
-import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
-import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
@@ -79,9 +77,6 @@ export async function tick(now = new Date()) {
     // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
     const mr = await runMessageReminders(now, parisHour(now));
     if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
-    // Check-lists du jour en retard : rappel aux personnes désignées par le planning, relance aux responsables 30 minutes après.
-    const cl = await runChecklistReminders(now);
-    if (cl.reminded || cl.escalated) console.info(`[planificateur] check-lists en retard : ${cl.reminded} rappel(s), ${cl.escalated} relance(s)`);
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
     // Données publiques (v0.143) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
     try {
@@ -119,9 +114,6 @@ export async function tick(now = new Date()) {
     // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
     const ca = await runClockAutoApply(now);
     if (ca.applied) console.info(`[planificateur] heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`);
-    // Échanges de shift dont le shift est passé ou a changé : « expirée ».
-    const sw = await expireStaleSwaps(todayParis(now));
-    if (sw) console.info(`[planificateur] échanges de shift expirés : ${sw}`);
     // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
     const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
     if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);

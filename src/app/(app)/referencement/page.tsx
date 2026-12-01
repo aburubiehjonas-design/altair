@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { DESCRIPTION_MAX, DIRECTORIES, LINK_KEYS, PRICE_RANGES, hoursText } from "@/lib/seo/rules";
+import { DESCRIPTION_MAX, LINK_KEYS, PRICE_RANGES, hoursText, type SeoInput } from "@/lib/seo/rules";
+import { COSTS, DIRECTORY_CATEGORIES, STATE_LABELS, isCategory, paginate, type CopyField } from "@/lib/seo/directories";
+import { CopyButton } from "@/components/ui/copy-button";
 import { getSeo } from "@/lib/services/seo";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
@@ -16,11 +18,31 @@ import { markListingAction, saveSeoAction } from "./actions";
 export const metadata: Metadata = { title: "Référencement" };
 const btn = "inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold lg:h-9";
 const area = "w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const FIELD_LABELS: Record<CopyField, string> = { name: "Nom", address: "Adresse", phone: "Téléphone", website: "Site internet", email: "E-mail", description: "Description",
+  cuisines: "Cuisine", price: "Gamme de prix", hours: "Horaires", booking: "Lien de réservation", menu: "Lien de la carte" };
+function fieldValue(f: CopyField, i: SeoInput): string | null {
+  switch (f) {
+    case "name": return i.name;
+    case "address": return [i.addressLine, [i.postalCode, i.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
+    case "phone": return i.phone;
+    case "website": return i.website;
+    case "email": return i.email;
+    case "description": return i.description;
+    case "cuisines": return i.cuisines.length ? i.cuisines.join(", ") : null;
+    case "price": return i.priceRange;
+    case "hours": return i.hours.length ? hoursText(i.hours).join("\n") : null;
+    case "booking": return i.bookingUrl;
+    case "menu": return i.menuUrl;
+  }
+}
+const STATUS_FILTERS = [{ code: "", label: "Tous" }, { code: "a_faire", label: "À faire" }, { code: "a_mettre_a_jour", label: "À mettre à jour" }, { code: "inscrit", label: "Inscrits" }] as const;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export default async function SeoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection);
   if (!est) return (<><PageHeader eyebrow="ALTAIR Croissance" title="Référencement" /><EmptyState title="Aucun établissement accessible" /></>);
   const h = await headers();
@@ -30,6 +52,20 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
   const p = g.profile, i = g.input;
   const keywords = p?.keywords.length ? p.keywords : g.suggestions.keywords;
   const todo = g.checks.filter((c) => !c.ok);
+  const cat = isCategory(one(sp.cat)) ? one(sp.cat) : "";
+  const statut = STATUS_FILTERS.some((f) => f.code === one(sp.statut)) ? one(sp.statut) : "";
+  const filtered = g.directories.filter((x) => (!cat || x.def.category === cat)
+    && (!statut || (statut === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === statut)));
+  const pg = paginate(filtered, Number(one(sp.p) || 1));
+  const href = (o: { cat?: string; statut?: string; p?: number }) => {
+    const q = new URLSearchParams({ e: est.id });
+    const c = o.cat ?? cat, st = o.statut ?? statut;
+    if (c) q.set("cat", c);
+    if (st) q.set("statut", st);
+    if (o.p && o.p > 1) q.set("p", String(o.p));
+    return `/referencement?${q.toString()}#sites`;
+  };
+  const count = (k: string) => g.directories.filter((x) => (k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k)).length;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Croissance" title="Référencement"
@@ -56,7 +92,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid grid-cols-1 gap-6">
         <div className="min-w-0 space-y-6">
           <Card>
             <CardTitle hint="Nom et adresse : Administration › Établissements">Fiche publique</CardTitle>
@@ -98,30 +134,72 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
           </Card>
         </div>
 
-        <Card className="min-w-0" data-directories>
-          <CardTitle hint="Cochez après vérification ; ALTAIR signale tout seul une fiche à corriger si une information change">Annuaires</CardTitle>
-          <ul className="space-y-3">{DIRECTORIES.map((d) => {
-            const l = g.listings.find((x) => x.directory === d.code);
-            const state = !l ? { t: "À vérifier", tone: "neutral" as const } : l.status === "absent" ? { t: "Absent", tone: "warning" as const } : l.stale ? { t: "À corriger", tone: "danger" as const } : { t: "En ligne", tone: "success" as const };
+      </div>
+
+      <Card className="mt-6 min-w-0" data-directories id="sites">
+        <CardTitle hint={`${g.directories.length} sites · ${count("inscrit")} inscrit(s) · ${count("a_faire")} à faire · ${count("a_mettre_a_jour")} à mettre à jour`}>Où inscrire le restaurant</CardTitle>
+        <p className="mb-3 text-xs text-muted">État suivi automatiquement : un site est « détecté » dès qu&apos;un autre module le prouve (lien enregistré, bouton Réserver, avis reçus, compte relié) et passe « à mettre à jour » dès que le nom, l&apos;adresse, le téléphone ou le site changent. Les informations à coller sont reprises de votre fiche : rien à ressaisir. Contenu vérifié le 01/12/2026.</p>
+        <nav aria-label="Catégorie" className="mb-2 flex flex-wrap gap-2">
+          {[{ code: "", label: "Toutes" }, ...DIRECTORY_CATEGORIES].map((c) => (
+            <Link key={c.code || "all"} href={href({ cat: c.code, p: 1 })} className={`rounded-full border px-3 py-1.5 text-sm ${cat === c.code ? "border-accent bg-accent-soft font-medium" : "border-border"}`}>{c.label}</Link>
+          ))}
+        </nav>
+        <nav aria-label="État" className="mb-4 flex flex-wrap gap-2">
+          {STATUS_FILTERS.map((f) => (
+            <Link key={f.code || "all"} href={href({ statut: f.code, p: 1 })} className={`rounded-full border px-3 py-1 text-xs ${statut === f.code ? "border-accent bg-accent-soft font-medium" : "border-border text-muted"}`}>{f.label}</Link>
+          ))}
+        </nav>
+        {pg.items.length === 0 ? <p className="text-sm text-muted">Aucun site dans ce filtre.</p> : (
+          <ul className="space-y-3">{pg.items.map(({ def: d, row: l, detection, state, url }) => {
+            const st = STATE_LABELS[state], cost = COSTS[d.cost];
             return (
-              <li key={d.code} className="rounded-xl border border-border p-3" data-directory={d.code}>
+              <li key={d.code} className="rounded-xl border border-border p-3" data-directory={d.code} data-state={state}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <a href={l?.url ?? d.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm font-medium hover:text-accent">{d.label}<ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
-                  <Badge tone={state.tone}>{state.t}</Badge>
+                  <a href={url ?? d.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-sm font-medium hover:text-accent">{d.label}<ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
+                  <span className="flex flex-wrap gap-1.5"><Badge tone={cost.tone} title={d.costNote}>{cost.label}</Badge><Badge tone={st.tone}>{st.label}</Badge></span>
                 </div>
-                {l && <p className="mt-1 text-xs text-muted">Vérifié le {stamp(l.checkedAt)}{l.stale ? " · nom, adresse, téléphone ou site ont changé depuis" : ""}</p>}
+                <p className="mt-1 text-xs text-muted">{d.why}</p>
+                {l && l.status !== "absent" && <p className="mt-1 text-xs text-muted">Vérifié le {stamp(l.checkedAt)}{l.stale ? " · nom, adresse, téléphone ou site ont changé depuis" : ""}</p>}
+                {!l && detection && <p className="mt-1 text-xs text-muted">Détecté automatiquement : {detection.evidence}.</p>}
+                <details className="mt-2 text-sm">
+                  <summary className="cursor-pointer text-accent">Comment s&apos;inscrire et infos à copier</summary>
+                  <p className="mt-2 text-xs"><b>Coût :</b> {d.costNote}</p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">{d.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+                  <p className="mt-2 text-xs"><a href={d.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Lien officiel : {d.url}</a></p>
+                  <dl className="mt-2 space-y-1.5 rounded-xl bg-surface-2 p-2 text-xs">{d.fields.map((f) => {
+                    const v = fieldValue(f, i);
+                    return (
+                      <div key={f} className="flex items-start justify-between gap-2">
+                        <div className="min-w-0"><dt className="font-medium">{FIELD_LABELS[f]}</dt><dd className={`whitespace-pre-line break-words ${v ? "" : "text-warning"}`}>{v ?? "Donnée manquante"}</dd></div>
+                        {v && <CopyButton text={v} />}
+                      </div>
+                    );
+                  })}</dl>
+                  <p className="mt-2 text-xs text-muted">Synchronisation : {d.api.note}</p>
+                </details>
                 {manage && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "en_ligne", url: l?.url ?? "" }} submit={l?.stale ? "Corrigé" : "En ligne et à jour"} buttonClass={`${btn} border border-border`} />
-                    {l?.status !== "absent" && <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Absent" buttonClass={`${btn} border border-border text-muted`} />}
+                    <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "en_ligne", url: url ?? "" }} submit={state === "a_mettre_a_jour" ? "Corrigé" : "Inscrit et à jour"} buttonClass={`${btn} border border-border`} />
+                    {state !== "a_faire" && state !== "non_concerne" && <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Pas inscrit" buttonClass={`${btn} border border-border text-muted`} />}
+                    {state !== "non_concerne" ? <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "non_concerne" }} submit="Non concerné" buttonClass={`${btn} border border-border text-muted`} />
+                      : <ActionForm action={markListingAction} hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }} submit="Remettre à faire" buttonClass={`${btn} border border-border text-muted`} />}
                   </div>
                 )}
               </li>
             );
           })}</ul>
-          <p className="mt-3 text-xs text-muted">Lecture automatique de la fiche Google et des positions : en attente de l&apos;accès Google Business Profile et Search Console (à demander par le porteur, voir <Link href="/connect" className="text-accent hover:underline">Intégrations</Link>).</p>
-        </Card>
-      </div>
+        )}
+        {pg.pages > 1 && (
+          <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2" data-pagination>
+            {pg.current > 1 && <Link href={href({ p: pg.current - 1 })} className="rounded-lg border border-border px-3 py-1.5 text-sm">Précédente</Link>}
+            {Array.from({ length: pg.pages }, (_, k) => k + 1).map((n) => (
+              <Link key={n} href={href({ p: n })} aria-current={n === pg.current ? "page" : undefined} className={`rounded-lg border px-3 py-1.5 text-sm ${n === pg.current ? "border-accent bg-accent-soft font-medium" : "border-border"}`}>{n}</Link>
+            ))}
+            {pg.current < pg.pages && <Link href={href({ p: pg.current + 1 })} className="rounded-lg border border-border px-3 py-1.5 text-sm">Suivante</Link>}
+          </nav>
+        )}
+        <p className="mt-3 text-xs text-muted">Lecture automatique de la fiche Google et des positions : en attente de l&apos;accès Google Business Profile et Search Console (voir <Link href="/connect" className="text-accent hover:underline">Intégrations</Link>).</p>
+      </Card>
     </>
   );
 }

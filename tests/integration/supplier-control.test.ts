@@ -68,8 +68,22 @@ beforeAll(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe("Bon de livraison photographié", () => {
-  it("sans clé Anthropic : refus clair ; droits et isolation", async () => {
-    await expect(scanDeliveryNote(A.ctx, po, note(BL))).rejects.toThrow(/clé Anthropic/);
+  it("sans clé Anthropic : lecture locale gratuite (OCR + règles), même comparaison ; droits et isolation", async () => {
+    const fr = TODAY.split("-").reverse().join("/");
+    const ocr = new Uint8Array([...PNG, ...Buffer.from(`ALTAIR-OCR:Primeurs Démo\nSIRET 123 456 789 00012 - 75001 Paris\nBON DE LIVRAISON N° BL-4521\nDate : ${fr}\n`
+      + "Réf. Désignation Qté Unité PU HT Montant HT\nTOM1 TOMATES GRAPPE CAT.1 10 kg 2,90 29,00\nSAL2 Salade batavia 10 pce 0,95 9,50\nPER3 Persil plat 1 botte 1,20 1,20\nTotal HT 39,70\nTVA 5,5 % 2,18", "utf8")]);
+    const r = await scanDeliveryNote(A.ctx, po, ocr);
+    expect(r.status).toBe("lu");
+    const c = await deliveryNoteControl(V.ctx, po);
+    const by = (n: string) => c.match!.lines.find((l) => (l.expected?.name ?? l.doc?.label) === n)!;
+    expect([by("Tomates grappe").gaps, by("Salade batavia").gaps, by("Citrons").gaps, by("Persil plat").gaps]).toEqual([["prix"], ["quantite"], ["manquant"], ["en_plus"]]);
+    expect(c.match!.impactHt.toFixed()).toBe("-5.70");
+    expect(c.number).toBe("BL-4521");
+    const [scan] = await db.select().from(schema.deliveryNoteScans).where(eq(schema.deliveryNoteScans.id, r.scanId));
+    expect([scan!.extracted?.engine, scan!.costUsd]).toEqual(["ocr", "0.000000"]);
+    // Remise à zéro pour les essais avec la clé facultative.
+    await db.delete(schema.deliveryNoteScans).where(eq(schema.deliveryNoteScans.orderId, po));
+    await db.delete(schema.notifications).where(eq(schema.notifications.kind, "ecart_fournisseur"));
     await expect(scanDeliveryNote(V.ctx, po, note(BL))).rejects.toThrow(PermissionDeniedError);
     await expect(scanDeliveryNote(B.ctx, po, note(BL))).rejects.toThrow();
     await saveAiSettings(A.ctx, { apiKey: KEY, monthlyCapUsd: "20" });
@@ -100,7 +114,8 @@ describe("Bon de livraison photographié", () => {
     expect(await readDeliveryNoteFile(B.ctx, po, r.scanId).catch(() => null)).toBeNull();
     expect(Number((await getAiSettings(A.ctx)).spentUsd)).toBeGreaterThan(0);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "purchase_order.delivery_note_scan"));
-    expect(audit[0]!.after).toMatchObject({ status: "lu", lines: 3, number: "BL-4521" });
+    expect(audit.map((a) => (a.after as { engine?: string }).engine).sort()).toEqual(["ia", "ocr"]);
+    expect(audit.find((a) => (a.after as { engine?: string }).engine === "ia")!.after).toMatchObject({ status: "lu", lines: 3, number: "BL-4521" });
   });
 
   it("bon illisible : conservé en échec avec le motif", async () => {

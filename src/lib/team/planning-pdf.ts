@@ -10,6 +10,8 @@ export interface PlanningPdfRow { name: string; hours: string; cells: PlanningPd
 export interface PlanningPdfTeam { name: string; color: string; rows: PlanningPdfRow[] }
 export interface PlanningPdfInput {
   establishment: string; title: string; dayLabels: string[]; teams: PlanningPdfTeam[];
+  /** Note du jour (livraison, événement…), une par jour, vide sinon. */
+  dayNotes?: string[];
   status: string; generatedAt: string; footer?: string;
 }
 
@@ -33,6 +35,19 @@ function fit(text: string, font: PDFFont, size: number, width: number) {
   let t = text;
   while (t.length > 1 && font.widthOfTextAtSize(`${t}…`.replace("…", "..."), size) > width) t = t.slice(0, -1);
   return `${t}...`;
+}
+
+/** Découpe un texte en lignes qui tiennent dans la largeur. */
+function wrap(text: string, font: PDFFont, size: number, width: number) {
+  const out: string[] = [];
+  let cur = "";
+  for (const w of text.split(" ")) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (font.widthOfTextAtSize(next, size) <= width) cur = next;
+    else { if (cur) out.push(cur); cur = fit(w, font, size, width); }
+  }
+  if (cur) out.push(cur);
+  return out;
 }
 
 export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array> {
@@ -66,6 +81,15 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
     page.drawText(f, { x: M, y: M / 2, size: 7, font: reg, color: muted });
   };
   header();
+  // Ligne « Notes » sous l'en-tête des jours, seulement s'il y a au moins une note.
+  if (p.dayNotes?.some((n) => n)) {
+    const lines = p.dayNotes.map((n) => wrap(clean(n), reg, 7, dayW - 8).slice(0, 4));
+    const h = Math.max(14, Math.max(...lines.map((l) => l.length)) * 9 + 5);
+    page!.drawRectangle({ x: M, y: y - h, width: W - 2 * M, height: h, color: rgb(0.99, 0.97, 0.88) });
+    page!.drawText("Notes", { x: M + 4, y: y - 10, size: 8, font: bold, color: ink });
+    lines.forEach((l, i) => l.forEach((t, j) => page!.drawText(t, { x: M + nameW + i * dayW + 4, y: y - 10 - j * 9, size: 7, font: reg, color: ink })));
+    y -= h;
+  }
   for (const team of p.teams) {
     if (y - 18 - 22 < M) { footer(); header(); }
     // Bandeau d'équipe : la séparation salle / cuisine reste visible sur papier.

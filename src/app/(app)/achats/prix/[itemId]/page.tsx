@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers, priceHistory, PURCHASE_UNITS } from "@/lib/services/purchases";
 import { organizationPriceRises } from "@/lib/services/price-rises";
-import { offerComparison } from "@/lib/services/supplier-offers";
+import { offerComparison, offerPriceHistory } from "@/lib/services/supplier-offers";
 import { D, fmtThreshold, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -41,9 +41,11 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   const pts = h.points;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const [rises, cmp, suppliers] = await Promise.all([organizationPriceRises(s.ctx, todayParis(), { itemIds: [itemId] }), offerComparison(s.ctx, itemId), canManage ? listSuppliers(s.ctx) : Promise.resolve([])]);
+  const history = await offerPriceHistory(s.ctx, cmp?.rows.map((r) => r.offer.offer.id) ?? []);
+  const SOURCE: Record<string, string> = { manual: "saisie", import: "mercuriale", migration: "reprise" };
   const threshold = rises.control.riseThresholdPct;
   const rise = rises.byItem.get(itemId) ?? null;
-  const src = (x: string) => (x === "catalogue" ? "mercuriale ou prix catalogue" : x === "reception" ? "réception" : x);
+  const src = (x: string) => (x === "catalogue" ? "mercuriale ou prix catalogue" : x === "reception" ? "réception" : x === "pennylane" ? "facture Pennylane" : x);
   return (
     <>
       <PageHeader eyebrow="Historique des prix" title={`${h.item.name} (${h.item.unit})`} description="Chaque point est une ligne de facture d'achat non annulée (avoirs exclus)."
@@ -78,7 +80,21 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                     <td className="num text-right">{formatQuantity(r.offer.offer.contentQuantity)} {r.offer.offer.contentUnit}</td>
                     <td className="num text-right">{r.normalized ? <>{formatUnitPrice(r.normalized)} {r.best && <Badge tone="success">meilleure offre</Badge>}</> : <span className="text-xs text-warning" title={r.reason ?? undefined}>Donnée manquante ({r.reason})</span>}</td>
                     <td className="num text-right">{r.gapPct === null ? "—" : r.gapPct.isZero() ? "0 %" : `+${r.gapPct.toString().replace(".", ",")} %`}</td>
-                    <td className="num text-xs">{r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}</td>
+                    <td className="num text-xs">{r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}
+                      {(history.get(r.offer.offer.id)?.length ?? 0) > 1 && (
+                        <details className="mt-1" data-offer-history>
+                          <summary className="cursor-pointer text-muted">Historique ({history.get(r.offer.offer.id)!.length})</summary>
+                          <ul className="mt-1 space-y-0.5">
+                            {history.get(r.offer.offer.id)!.slice(0, 12).map((p, i, all) => {
+                              const prev = all[i + 1];
+                              const same = prev && prev.contentUnit === p.contentUnit && new D(prev.contentQuantity).eq(p.contentQuantity) && !new D(prev.priceHt).isZero();
+                              const pct = same ? new D(p.priceHt).minus(prev.priceHt).div(prev.priceHt).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP) : null;
+                              return <li key={p.id}>{day(p.effectiveDate)} : {formatUnitPrice(p.priceHt)} / {formatQuantity(p.contentQuantity)} {p.contentUnit} <span className="text-muted">({SOURCE[p.source] ?? p.source})</span>{pct && !pct.isZero() && <span className={pct.gt(0) ? "ml-1 text-danger" : "ml-1 text-success"}>{pct.gt(0) ? "+" : "−"}{pct.abs().toString().replace(".", ",")} %</span>}</li>;
+                            })}
+                          </ul>
+                        </details>
+                      )}
+                    </td>
                     {canManage && <td><ActionForm action={archiveOfferAction} submit="Archiver" hidden={{ id: r.offer.offer.id }} buttonClass="text-xs text-muted underline hover:text-fg" confirm="Archiver cette offre ?" className="space-y-0" /></td>}
                   </tr>
                 ))}
@@ -121,7 +137,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   <tr key={`${p.invoiceId}-${i}`}>
                     <td className="num">{day(p.date)}</td>
                     <td>{p.supplier}<p className="text-xs text-muted">{p.establishment}</p></td>
-                    <td><Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link></td>
+                    <td>{p.source === "pennylane" ? <span>n° {p.invoiceNumber} <span className="text-xs text-muted">(Pennylane)</span></span> : <Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link>}</td>
                     <td className="num text-right">{formatUnitPrice(p.unitPriceHt)}</td>
                     <td className="text-right"><ChangeBadge pct={p.changePct} thresholdPct={threshold} /></td>
                   </tr>

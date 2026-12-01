@@ -1156,6 +1156,8 @@ export const planningAbsences = pgTable("planning_absences", {
   check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
 ]);
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
 /** Publication d'une semaine de planning par établissement (semaine = lundi). */
 export const planningWeeks = pgTable("planning_weeks", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1169,12 +1171,29 @@ export const planningWeeks = pgTable("planning_weeks", {
   /** Budget de la semaine (étape 3) : chiffre d'affaires HT prévu et heures prévues. */
   salesForecastHt: money("sales_forecast_ht"),
   hoursBudget: numeric("hours_budget", { precision: 8, scale: 2 }),
+  /** Équipes publiées : null = toutes (publication de l'établissement), sinon seulement celles-ci (ex. Cuisine). */
+  publishedTeams: text("published_teams").array(),
+  /** PDF du planning tel qu'il a été publié la dernière fois (archive, ADR planning). */
+  publishedPdf: bytea("published_pdf"),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("planning_weeks_uq").on(t.establishmentId, t.weekStart)]);
 
+/** Note du jour au planning (livraison, événement, privatisation…), visible de l'équipe une fois la semaine publiée. */
+export const planningDayNotes = pgTable("planning_day_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  text: text("text").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("planning_day_notes_uq").on(t.establishmentId, t.date),
+  check("planning_day_notes_len_ck", sql`char_length(${t.text}) BETWEEN 1 AND 500`),
+]);
+
 /* ── Lot 4, étape 5 : espace salarié et messagerie ───────────────────────── */
 
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /** Invitation à créer son mot de passe (accès salarié). Seul le SHA-256 du jeton est stocké. */
 export const accountInvites = pgTable("account_invites", {
@@ -1248,6 +1267,7 @@ export const leaveAdjustments = pgTable("leave_adjustments", {
 ]);
 
 /**
+ * RETIRÉ en v0.149 (ADR-161) : plus aucun code ne lit ni n'écrit cette table, gardée pour ne supprimer aucune donnée.
  * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
  * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
  * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
@@ -3781,7 +3801,7 @@ export const deliveryNoteScans = pgTable("delivery_note_scans", {
   size: integer("size").notNull(),
   /** lu (lignes extraites), echec (lecture impossible : voir error). */
   status: text("status").notNull(),
-  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[] }>(),
+  extracted: jsonb("extracted").$type<{ supplierName: string | null; number: string | null; date: string | null; lines: { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }[]; engine?: "ocr" | "ia"; learned?: { itemId: string; name: string; kind: "barcode" | "supplier_ref"; code: string }[] }>(),
   error: text("error"),
   costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -3900,7 +3920,7 @@ export const seoListings = pgTable("seo_listings", {
 }, (t) => [
   uniqueIndex("seo_listings_est_dir_uq").on(t.establishmentId, t.directory),
   index("seo_listings_org_idx").on(t.organizationId),
-  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent')`),
+  check("seo_listings_status_ck", sql`${t.status} IN ('en_ligne', 'absent', 'non_concerne')`),
 ]);
 
 /**
@@ -3995,6 +4015,36 @@ export const cashWithdrawals = pgTable("cash_withdrawals", {
   index("cash_withdrawals_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
   check("cash_withdrawals_kind_ck", sql`${t.kind} IN ('fournisseur', 'banque', 'pourboires', 'avance', 'autre')`),
   check("cash_withdrawals_amount_ck", sql`${t.amount} > 0`),
+]);
+
+/**
+ * Caisse d'un serveur à la fermeture, saisie à la main quand la caisse officielle n'est pas encore reliée (v0.150).
+ * Par défaut les montants viennent tout seuls des ventes importées (serveur de chaque ticket × mode de paiement).
+ * Une ressaisie annule la précédente. Jamais modifiée ni supprimée, annulable avec motif.
+ */
+export const waiterClosings = pgTable("waiter_closings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Journée de service (Paris). */
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  /** Nom du serveur tel qu'affiché, et sa clé normalisée (même clé que les ventes importées). */
+  waiterLabel: text("waiter_label").notNull(),
+  waiterKey: text("waiter_key").notNull(),
+  groupe: numeric("groupe", { precision: 12, scale: 2 }).notNull(),
+  cb: numeric("cb", { precision: 12, scale: 2 }).notNull(),
+  especes: numeric("especes", { precision: 12, scale: 2 }).notNull(),
+  autre: numeric("autre", { precision: 12, scale: 2 }).notNull(),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("waiter_closings_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  check("waiter_closings_amounts_ck", sql`${t.groupe} >= 0 AND ${t.cb} >= 0 AND ${t.especes} >= 0 AND ${t.autre} >= 0`),
+  check("waiter_closings_key_ck", sql`length(${t.waiterKey}) BETWEEN 1 AND 120`),
 ]);
 
 /** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
@@ -4324,3 +4374,68 @@ export const contextSources = pgTable("context_sources", {
   lastError: text("last_error"),
   rows: integer("rows"),
 });
+
+/**
+ * Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou contenu connu (création, modification à la
+ * main, mercuriale importée ; reprise de l'existant à la migration). L'offre garde son prix courant.
+ */
+export const supplierOfferPrices = pgTable("supplier_offer_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  offerId: uuid("offer_id").notNull().references(() => supplierOffers.id, { onDelete: "cascade" }),
+  priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
+  contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
+  contentUnit: text("content_unit").notNull(),
+  effectiveDate: date("effective_date", { mode: "string" }).notNull(),
+  source: text("source").notNull(),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
+  check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration')`),
+  check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+]);
+
+/**
+ * Prix d'achat lus sur les lignes des factures fournisseurs Pennylane (recalculés à chaque synchronisation) : une ligne
+ * reliée à un article, quantité et prix HT ramenés à l'unité de stock. Alimente le dernier prix connu, donc le coût des
+ * fiches techniques. Copie dérivée : Pennylane reste la comptabilité officielle.
+ */
+export const pennylaneItemPrices = pgTable("pennylane_item_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  recordId: uuid("record_id").notNull().references(() => pennylaneRecords.id, { onDelete: "cascade" }),
+  lineIndex: integer("line_index").notNull(),
+  itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "cascade" }),
+  invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
+  supplierName: text("supplier_name"),
+  label: text("label").notNull(),
+  quantity: numeric("quantity", { precision: 19, scale: 4 }).notNull(),
+  unitPriceHt: numeric("unit_price_ht", { precision: 19, scale: 6 }).notNull(),
+  /** confirme (correspondance validée), reference, libelle (ressemblance forte). */
+  method: text("method").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("pennylane_item_prices_line_uq").on(t.recordId, t.lineIndex),
+  index("pennylane_item_prices_item_idx").on(t.organizationId, t.itemId, t.invoiceDate),
+  check("pennylane_item_prices_method_ck", sql`${t.method} IN ('confirme', 'reference', 'libelle')`),
+  check("pennylane_item_prices_values_ck", sql`${t.quantity} > 0 AND ${t.unitPriceHt} >= 0`),
+]);
+
+/**
+ * Correspondances confirmées d'un libellé de facture fournisseur (fournisseur + libellé normalisés) vers un article ;
+ * article null = « pas un produit stocké » (frais, service…). Apprises une fois, appliquées à toutes les factures suivantes.
+ */
+export const invoiceLabelLinks = pgTable("invoice_label_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  linkKey: text("link_key").notNull(),
+  supplierName: text("supplier_name"),
+  label: text("label").notNull(),
+  itemId: uuid("item_id").references(() => purchaseItems.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("invoice_label_links_key_uq").on(t.organizationId, t.linkKey),
+]);

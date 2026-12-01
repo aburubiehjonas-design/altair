@@ -8,8 +8,9 @@ import { createShift } from "@/lib/services/planning";
 import { importSalesFile } from "@/lib/services/sales";
 import { getChecklistTemplate, readChecklistPhoto, saveChecklistTemplate, submitChecklist } from "@/lib/services/haccp-routines";
 import { completeTask, dayTasks, readTaskPhoto, saveTask } from "@/lib/services/tasks";
-import { checklistDuties, myServiceDay } from "@/lib/services/service-day";
+import { myServiceDay } from "@/lib/services/service-day";
 import { cancelCashCount, cancelCashWithdrawal, cashDay, readWithdrawalPhoto, recordCashCount, recordCashWithdrawal } from "@/lib/services/cash-counts";
+import { cancelWaiterClosing, recordWaiterClosing, waiterClosingDay } from "@/lib/services/waiter-closings";
 import { listLogbook, markLogbookDone, markLogbookRead, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, listIncidents, reportIncident } from "@/lib/services/incidents";
 import { closingReport } from "@/lib/services/closing-report";
@@ -45,31 +46,18 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("check-lists attribuées par le planning", () => {
-  let openId: string, closeId: string;
-  it("ouverture à qui commence le plus tôt, fermeture à qui finit le plus tard", async () => {
-    openId = (await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Ouverture cuisine", items: ["Frigos relevés", "Plans désinfectés"], moment: "ouverture", team: "Cuisine" })).id;
-    closeId = (await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Fermeture cuisine", items: ["Gaz coupé", "Chambre froide fermée"], moment: "fermeture", team: "Cuisine", photoItems: [0, 9] })).id;
-    expect((await getChecklistTemplate(A.ctx, closeId)).photoItems).toEqual([0]);
-    const duties = await checklistDuties(A.ctx, est, today);
-    expect(duties.find((d) => d.template.id === openId)!.people.map((p) => p.name)).toEqual(["Lea T."]);
-    expect(duties.find((d) => d.template.id === closeId)!.people.map((p) => p.name)).toEqual(["Marc T."]);
-    const mine = await myServiceDay(closer, est);
-    expect(mine.checklists!.filter((c) => c.mine).map((c) => c.template.name)).toEqual(["Fermeture cuisine"]);
-    expect(mine.summary.myChecklistsTodo).toBe(1);
-    await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "X", items: ["a"], moment: "midi" })).rejects.toThrow(/Moment invalide/);
-  });
+describe("photo de preuve sur une check-list HACCP", () => {
   it("un point « photo » exige une photo de preuve, gardée et relisible", async () => {
+    const closeId = (await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Contrôles cuisine", items: ["Gaz coupé", "Chambre froide fermée"], photoItems: [0, 9] })).id;
+    expect((await getChecklistTemplate(A.ctx, closeId)).photoItems).toEqual([0]);
     const answers = [{ answer: "oui" as const }, { answer: "oui" as const }];
     await expect(submitChecklist(closer, { templateId: closeId, answers })).rejects.toThrow(/photo de preuve obligatoire/);
     await expect(submitChecklist(closer, { templateId: closeId, answers }, undefined, { 0: new Uint8Array([1, 2, 3]) })).rejects.toThrow(/JPEG, PNG ou WebP/);
     const run = await submitChecklist(closer, { templateId: closeId, answers }, undefined, { 0: PNG, 1: PNG });
-    expect([run.photoCount, run.moment]).toEqual([2, "fermeture"]);
+    expect(run.photoCount).toBe(2);
     expect((await readChecklistPhoto(A.ctx, run.id, 0)).mime).toBe("image/png");
     await expect(readChecklistPhoto(B.ctx, run.id, 0)).rejects.toThrow();
     await expect(db.execute(sql`delete from checklist_run_photos where run_id = ${run.id}`)).rejects.toThrow();
-    const after = await checklistDuties(A.ctx, est, today);
-    expect(after.find((d) => d.template.id === closeId)!.run!.by).toBe("Marc");
   });
 });
 
@@ -134,6 +122,39 @@ describe("comptage de caisse", () => {
   });
 });
 
+describe("clôture des caisses serveurs", () => {
+  it("caisses par serveur remplies depuis les ventes importées, serveur au planning sans caisse en « Donnée manquante »", async () => {
+    const d = await waiterClosingDay(A.ctx, est, today);
+    const julie = d.rows.find((r) => r.label === "Julie")!;
+    expect([julie.source, julie.amounts!.cb.toFixed(), julie.amounts!.especes.toFixed(), julie.amounts!.groupe.toFixed(), julie.total!.toFixed()]).toEqual(["caisse", "44.00", "66.00", "0.00", "110.00"]);
+    const omar = d.rows.find((r) => r.label.startsWith("Omar"))!;
+    expect([omar.onDuty, omar.amounts, omar.total]).toEqual([true, null, null]);
+    expect([d.recap!.total.toFixed(), d.missing]).toEqual(["110.00", 1]);
+  });
+  it("saisie de secours par l'équipe : une ressaisie remplace la précédente, le total clôture caisse additionne tout le monde", async () => {
+    await recordWaiterClosing(waiter, { establishmentId: est, waiter: "Omar T.", groupe: "30", cb: "20" });
+    const r = await recordWaiterClosing(waiter, { establishmentId: est, waiter: "Omar T.", groupe: "30,00", cb: "25,50", especes: "" });
+    expect(r.total).toBe("55.50");
+    await recordWaiterClosing(A.ctx, { establishmentId: est, waiter: "JULIE", cb: "44", especes: "60" });
+    const d = await waiterClosingDay(A.ctx, est, today);
+    expect(d.rows.filter((x) => x.label.startsWith("Omar"))).toHaveLength(1);
+    const julie = d.rows.find((x) => x.key === "julie")!;
+    expect([julie.source, julie.total!.toFixed(), julie.gap!.toFixed()]).toEqual(["saisie", "104.00", "-6.00"]);
+    expect([d.recap!.groupe.toFixed(), d.recap!.cb.toFixed(), d.recap!.especes.toFixed(), d.recap!.total.toFixed(), d.missing]).toEqual(["30.00", "69.50", "60.00", "159.50", 0]);
+    const blind = await waiterClosingDay(waiter, est, today);
+    expect([blind.canSales, blind.rows.every((x) => x.fromSales === null)]).toEqual([false, true]);
+    await expect(recordWaiterClosing(waiter, { establishmentId: est, waiter: "Omar T." })).rejects.toThrow(/au moins un montant/);
+    await expect(recordWaiterClosing(waiter, { establishmentId: est, waiter: "Omar T.", cb: "12,345" })).rejects.toThrow(/invalide/);
+    await expect(recordWaiterClosing(opener, { establishmentId: est, waiter: "Lea", cb: "10" })).rejects.toThrow(PermissionDeniedError);
+    await expect(recordWaiterClosing(B.ctx, { establishmentId: est, waiter: "X", cb: "10" })).rejects.toThrow();
+    await expect(cancelWaiterClosing(waiter, julie.manual!.id, "Erreur")).rejects.toThrow(PermissionDeniedError);
+    await cancelWaiterClosing(A.ctx, julie.manual!.id, "Erreur de saisie");
+    expect((await waiterClosingDay(A.ctx, est, today)).rows.find((x) => x.key === "julie")!.source).toBe("caisse");
+    await expect(db.execute(sql`delete from waiter_closings where id = ${r.id}`)).rejects.toThrow();
+    await expect(db.execute(sql`update waiter_closings set cb = 1 where id = ${r.id}`)).rejects.toThrow();
+  });
+});
+
 describe("cahier de liaison et incidents", () => {
   it("message, lu par, à traiter puis traité ; jamais supprimé", async () => {
     const e = await postLogbookEntry(opener, { establishmentId: est, body: "Livraison boucher reportée à demain", category: "a_traiter", team: "Cuisine" }, PNG);
@@ -159,18 +180,18 @@ describe("cahier de liaison et incidents", () => {
 });
 
 describe("rapport de fermeture", () => {
-  it("la section Service reprend check-lists, caisse, incidents, cahier et photos", async () => {
+  it("la section Service reprend caisse, incidents, cahier et photos (sans check-list d'ouverture ni de fermeture)", async () => {
     const r = await closingReport(A.ctx, est, today);
     const sec = r.sections.find((s) => s.code === "service")!;
     const v = (k: string) => sec.lines.find((l) => l.figure.key === k)?.figure;
-    expect(v("service.opening_missed")!.value).toBe("1");
-    expect(v("service.closing_missed")!.value).toBe("0");
+    expect(v("service.opening_missed")).toBeUndefined();
     expect(v("service.incidents")!.value).toBe("1");
     expect(v("service.logbook")!.value).toBe("1");
     expect(v("service.photos")!.value).toBe("5"); // 2 check-list + 1 tâche + 1 message + 1 ticket de caisse
     expect([v("service.cash_counted")!.value, v("service.cash_gap")!.value, v("service.cash_gap")!.status]).toEqual(["211.70", "165.70", "estimated"]);
     expect(v("service.cash_withdrawals")!.value).toBe("20.00");
-    expect(sec.tables.map((t) => t.title)).toEqual(["Ouverture et fermeture", "Incidents", "Cahier de liaison"]);
+    expect(v("service.till_total")!.value).toBe("165.50"); // Julie 110 (caisse) + Omar 55,50 (saisi)
+    expect(sec.tables.map((t) => t.title)).toEqual(["Incidents", "Cahier de liaison"]);
     const j1 = sec.lines.find((l) => l.figure.key === "service.cash_counted")!;
     expect(j1.j1!.value).toBe("150.00");
     const staff = await closingReport({ ...A.ctx, role: "chef" }, est, minus(today, 1));

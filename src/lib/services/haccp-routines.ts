@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
-  CHECKLIST_PRESETS, CLEANING_FREQUENCIES, checklistDue, OIL_CHECK_KINDS, cleaningDue, freshness, oilConform, parsePercent, parseTemperature,
+  CLEANING_FREQUENCIES, checklistDue, OIL_CHECK_KINDS, cleaningDue, freshness, oilConform, parsePercent, parseTemperature,
   type CleaningFrequency, type Freshness, type OilCheckKind,
 } from "@/lib/haccp/rules";
 import type { Period } from "@/lib/finance";
@@ -320,16 +320,6 @@ export async function archiveChecklistTemplate(ctx: AccessContext, id: string, a
     const [row] = await tx.update(schema.checklistTemplates).set({ archivedAt: archived ? new Date() : null }).where(eq(schema.checklistTemplates.id, id)).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "checklist_template.archive" : "checklist_template.restore", entityType: "checklist_template", entityId: id, before, after: row });
   });
-}
-
-export async function createChecklistPresets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "haccp.manage");
-  const existing = (await listChecklistTemplates(ctx, establishmentId, {}, dbx)).map((t) => t.template.name.toLowerCase());
-  let n = 0;
-  for (const p of CHECKLIST_PRESETS) if (!existing.includes(p.name.toLowerCase())) {
-    await saveChecklistTemplate(ctx, null, { establishmentId, name: p.name, items: [...p.items], moment: p.moment, team: p.team, dueBy: p.dueBy ?? undefined, photoItems: [...(p.photoItems ?? [])] }, dbx); n++;
-  }
-  return n;
 }
 
 export const checklistRunSchema = z.object({

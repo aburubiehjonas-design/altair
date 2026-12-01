@@ -4,18 +4,11 @@
  * Aucune promesse de position : ALTAIR ne lit aucun classement (Search Console et Google Business Profile non reliés).
  */
 import { createHash } from "node:crypto";
+import { DIRECTORY_CATALOG } from "./directories";
 
-export const DIRECTORIES = [
-  { code: "google", label: "Google (fiche d'établissement)", url: "https://business.google.com/", main: true },
-  { code: "apple", label: "Apple Plans (Business Connect)", url: "https://businessconnect.apple.com/", main: true },
-  { code: "bing", label: "Bing Places", url: "https://www.bingplaces.com/", main: true },
-  { code: "tripadvisor", label: "Tripadvisor", url: "https://www.tripadvisor.fr/Owners", main: false },
-  { code: "thefork", label: "TheFork", url: "https://www.theforkmanager.com/", main: false },
-  { code: "pagesjaunes", label: "PagesJaunes", url: "https://www.solocal.com/", main: false },
-  { code: "facebook", label: "Facebook (page)", url: "https://www.facebook.com/pages/create", main: false },
-  { code: "instagram", label: "Instagram (profil professionnel)", url: "https://www.instagram.com/", main: false },
-] as const;
-export type DirectoryCode = (typeof DIRECTORIES)[number]["code"];
+/** Catalogue complet des sites (v0.153) : voir directories.ts. */
+export const DIRECTORIES = DIRECTORY_CATALOG;
+export type DirectoryCode = string;
 export const isDirectory = (c: string): c is DirectoryCode => DIRECTORIES.some((d) => d.code === c);
 
 export const LINK_KEYS = [

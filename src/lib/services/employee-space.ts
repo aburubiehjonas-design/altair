@@ -62,8 +62,15 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
   const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6), days = weekDates(monday);
   const [week] = await dbx.select().from(schema.planningWeeks).where(and(eq(schema.planningWeeks.organizationId, ctx.organizationId),
     eq(schema.planningWeeks.establishmentId, me.establishmentId), eq(schema.planningWeeks.weekStart, monday)));
-  const base = { me, monday, days, published: !!week?.publishedAt, changedAt: week?.changedAt ?? null, publishedAt: week?.publishedAt ?? null };
-  if (!week?.publishedAt) return { ...base, people: [], unassigned: [] };
+  // Publication par équipe : seules les équipes publiées sont visibles ; la sienne non publiée = rien à voir encore.
+  const teams = week?.publishedAt ? week.publishedTeams ?? null : null;
+  const visible = !!week?.publishedAt && (!teams || teams.includes(me.team));
+  const base = { me, monday, days, published: visible, changedAt: week?.changedAt ?? null, publishedAt: visible ? week!.publishedAt : null, notes: {} as Record<string, string> };
+  if (!visible) return { ...base, people: [], unassigned: [] };
+  const noteRows = await dbx.select().from(schema.planningDayNotes).where(and(eq(schema.planningDayNotes.organizationId, ctx.organizationId),
+    eq(schema.planningDayNotes.establishmentId, me.establishmentId), gte(schema.planningDayNotes.date, monday), lte(schema.planningDayNotes.date, sunday)));
+  base.notes = Object.fromEntries(noteRows.map((n) => [n.date, n.text]));
+  const inTeams = (t: string) => !teams || teams.includes(t);
   const [emps, shiftRows] = await Promise.all([
     dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, team: schema.employees.team, userId: schema.employees.userId })
       .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, me.establishmentId)))
@@ -85,8 +92,8 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
     return { id: e.id, name: `${e.firstName} ${e.lastName}`.trim(), firstName: e.firstName, team: e.team, isMe: e.id === me.id, shifts,
       absences: absences.filter((a) => a.employeeId === e.id).map((a) => ({ date: a.date, kind: a.kind, part: a.part })),
       minutes: shifts.reduce((n, s) => n + s.minutes, 0) };
-  }).filter((p) => p.shifts.length || p.absences.length);
-  const unassigned = shiftRows.filter((s) => !s.employeeId).map((s) => ({ id: s.id, date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), team: s.team, tag: s.tag }));
+  }).filter((p) => (p.shifts.length || p.absences.length) && inTeams(p.team));
+  const unassigned = shiftRows.filter((s) => !s.employeeId && inTeams(s.team)).map((s) => ({ id: s.id, date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), team: s.team, tag: s.tag }));
   return { ...base, people, unassigned };
 }
 

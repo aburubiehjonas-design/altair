@@ -3,7 +3,7 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -39,6 +39,50 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" 
 async function orgIsDemo(ctx: AccessContext, dbx: DB) {
   const [o] = await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   return !!o?.d;
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Historique des prix d'offre (K-120) : ajoute un point si le prix ou le contenu a changé (ou à la création). Appelée dans la
+ * transaction de l'écriture d'origine (droits et organisation déjà vérifiés). Aussi utilisée par l'import de mercuriale.
+ */
+export async function recordOfferPriceUnchecked(tx: Tx | DB, ctx: AccessContext, offer: OfferRow, source: "manual" | "import", before?: Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit"> | null) {
+  if (before && new D(before.priceHt).eq(offer.priceHt) && new D(before.contentQuantity).eq(offer.contentQuantity) && before.contentUnit === offer.contentUnit) return false;
+  await tx.insert(schema.supplierOfferPrices).values({ organizationId: ctx.organizationId, offerId: offer.id, priceHt: offer.priceHt, contentQuantity: offer.contentQuantity,
+    contentUnit: offer.contentUnit, effectiveDate: offer.priceDate ?? today(), source, createdBy: ctx.userId });
+  return true;
+}
+
+/**
+ * Offre modifiée à la main chez le fournisseur habituel du produit : son prix ramené à l'unité de stock devient le prix
+ * catalogue et un changement de prix est tracé (source « manual »), comme une mercuriale importée. Les hausses de prix
+ * et leur alerte en tiennent compte (K-120). Offre d'un autre fournisseur ou contenu non convertible : rien.
+ */
+async function syncCatalogFromOfferUnchecked(tx: Tx, ctx: AccessContext, offer: OfferRow) {
+  const [item] = await tx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, offer.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  if (!item || item.defaultSupplierId !== offer.supplierId) return null;
+  if (item.supplierRef && offer.supplierRef && item.supplierRef.trim().toLowerCase() !== offer.supplierRef.trim().toLowerCase()) return null;
+  const unit = offerUnitPrice({ priceHt: offer.priceHt, contentQuantity: offer.contentQuantity, contentUnit: offer.contentUnit }, item.unit);
+  if (!unit) return null;
+  const price = unit.toDecimalPlaces(6, D.ROUND_HALF_UP);
+  if (item.catalogPriceHt && new D(item.catalogPriceHt).eq(price)) return null;
+  const date = offer.priceDate ?? today();
+  await tx.update(schema.purchaseItems).set({ catalogPriceHt: price.toFixed(6), catalogPriceDate: date, updatedAt: new Date() }).where(eq(schema.purchaseItems.id, item.id));
+  await tx.insert(schema.catalogPriceChanges).values({ organizationId: ctx.organizationId, itemId: item.id, supplierId: offer.supplierId, oldPriceHt: item.catalogPriceHt, newPriceHt: price.toFixed(6),
+    effectiveDate: date, source: "manual", createdBy: ctx.userId });
+  return { oldPriceHt: item.catalogPriceHt, newPriceHt: price.toFixed(6) };
+}
+
+/** Historique des prix de plusieurs offres, le plus récent d'abord. */
+export async function offerPriceHistory(ctx: AccessContext, offerIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!offerIds.length) return new Map<string, (typeof schema.supplierOfferPrices.$inferSelect)[]>();
+  const P = schema.supplierOfferPrices;
+  const rows = await dbx.select().from(P).where(and(eq(P.organizationId, ctx.organizationId), inArray(P.offerId, offerIds))).orderBy(desc(P.effectiveDate), desc(P.createdAt));
+  const out = new Map<string, (typeof rows)[number][]>();
+  for (const r of rows) out.set(r.offerId, [...(out.get(r.offerId) ?? []), r]);
+  return out;
 }
 
 /** Offres actives d'un produit ou d'un fournisseur (archivées comprises sur demande). */
@@ -114,10 +158,13 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
         const [before] = await tx.select().from(schema.supplierOffers).where(and(eq(schema.supplierOffers.id, data.id), eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt)));
         if (!before) throw new SupplierOfferError("Offre introuvable ou archivée.");
         const [row] = await tx.update(schema.supplierOffers).set({ ...values, source: "manual", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, data.id)).returning();
-        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.update", entityType: "supplier_offer", entityId: data.id, before, after: row });
+        const changed = await recordOfferPriceUnchecked(tx, ctx, row!, "manual", before);
+        const catalog = changed ? await syncCatalogFromOfferUnchecked(tx, ctx, row!) : null;
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.update", entityType: "supplier_offer", entityId: data.id, before, after: { ...row, catalog } });
         return row!;
       }
       const [row] = await tx.insert(schema.supplierOffers).values({ ...values, organizationId: ctx.organizationId, source: "manual", createdBy: ctx.userId }).returning();
+      await recordOfferPriceUnchecked(tx, ctx, row!, "manual");
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.create", entityType: "supplier_offer", entityId: row!.id, after: row });
       return row!;
     });

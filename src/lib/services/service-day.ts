@@ -1,7 +1,7 @@
 /**
  * Service du jour (v0.127) : chaque personne voit ce qui lui revient aujourd'hui, attribué automatiquement depuis le planning.
- * - Check-lists d'ouverture, de service et de fermeture (modèles du HACCP avec moment et équipe) : la logique des check-lists,
- *   du plan de nettoyage et des tâches reste celle des modules existants, rien n'est dupliqué.
+ * - La logique du plan de nettoyage et des tâches reste celle des modules existants, rien n'est dupliqué.
+ * - Pas de check-list d'ouverture ni de fermeture (retirées à la demande du porteur, ADR-162).
  * - Tâches du jour désignées à une personne ou à une équipe du planning.
  * - Cahier de liaison non lu, incidents ouverts, comptage de caisse à la fermeture.
  * Lecture seule : aucune écriture, donc aucun journal d'audit ici.
@@ -9,13 +9,11 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { dutyFor, isMoment, type DutyShift, type ServiceMoment } from "@/lib/ops/service";
-import { checklistDue } from "@/lib/haccp/rules";
-import { parisHHMM } from "@/lib/team/clock";
+import { dutyFor, type DutyShift } from "@/lib/ops/service";
 import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { requireEstablishment } from "./scope";
 import { dayTasks } from "./tasks";
-import { cleaningDueOn, listChecklistTemplates } from "./haccp-routines";
+import { cleaningDueOn } from "./haccp-routines";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 /** Ancre midi UTC : toujours le même jour civil à Paris. */
@@ -31,30 +29,6 @@ export async function dayRoster(ctx: AccessContext, establishmentId: string, day
   return rows.map((r) => ({ employeeId: r.employeeId, userId: r.userId, name: `${r.firstName} ${r.lastName.charAt(0)}.`.trim(), team: r.team, startTime: r.startTime, endTime: r.endTime, tag: r.tag }));
 }
 
-export type ChecklistDuty = Awaited<ReturnType<typeof checklistDuties>>[number];
-
-/** Check-lists actives du jour avec les personnes désignées par le planning et le passage du jour (s'il existe). */
-export async function checklistDuties(ctx: AccessContext, establishmentId: string, day: string, now: Date = new Date(), dbx: DB = defaultDb, roster?: DutyShift[]) {
-  assertPermission(ctx, "haccp.view");
-  const shifts = roster ?? await dayRoster(ctx, establishmentId, day, dbx);
-  const templates = (await listChecklistTemplates(ctx, establishmentId, { now: anchor(day) }, dbx)).filter((t) => parisDay(t.template.createdAt) <= day);
-  const ids = templates.map((t) => t.template.id);
-  const r = schema.checklistRuns;
-  const runs = ids.length ? await dbx.select({ id: r.id, templateId: r.templateId, doneAt: r.doneAt, noCount: r.noCount, photoCount: r.photoCount, by: schema.users.displayName }).from(r)
-    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
-    .where(and(inArray(r.templateId, ids), isNull(r.cancelledAt), sql`(${r.doneAt} AT TIME ZONE 'Europe/Paris')::date = ${day}::date`)).orderBy(r.doneAt) : [];
-  const today = parisDay(now), nowTime = parisHHMM(now);
-  return templates.map(({ template: t }) => {
-    const moment: ServiceMoment | null = isMoment(t.moment) ? t.moment : null;
-    const people = dutyFor(shifts, { moment, team: t.team, dueTime: t.dueBy });
-    const run = runs.find((x) => x.templateId === t.id) ?? null;
-    const state = day < today ? (run ? "faite" : "en_retard") : day > today ? "a_faire" : checklistDue(t.dueBy, !!run, nowTime);
-    return { template: t, moment, people, run, state, mine: people.some((p) => p.userId === ctx.userId) };
-  });
-}
-
-const MOMENT_ORDER: Record<string, number> = { ouverture: 0, service: 1, fermeture: 2 };
-
 /**
  * Écran « Mon service » : ce qui revient à la personne connectée aujourd'hui, puis le reste de l'équipe.
  * Chaque bloc n'est rempli que si le rôle y a droit ; un bloc absent n'est pas un bloc vide.
@@ -67,9 +41,6 @@ export async function myServiceDay(ctx: AccessContext, establishmentId: string, 
   const roster = await dayRoster(ctx, establishmentId, day, dbx);
   const me = roster.filter((s) => s.userId === ctx.userId);
   const myTeams = [...new Set(me.map((s) => s.team.toLocaleLowerCase("fr")))];
-
-  const checklists = can("haccp.view") ? (await checklistDuties(ctx, establishmentId, day, now, dbx, roster))
-    .sort((a, b) => (MOMENT_ORDER[a.moment ?? "service"]! - MOMENT_ORDER[b.moment ?? "service"]!) || a.template.name.localeCompare(b.template.name, "fr")) : null;
 
   const t = await dayTasks(ctx, establishmentId, now, day, dbx);
   const tasks = t.tasks.map((x) => {
@@ -108,9 +79,8 @@ export async function myServiceDay(ctx: AccessContext, establishmentId: string, 
 
   return {
     day, establishment: { id: est.id, name: est.name }, roster, me, myTeams,
-    checklists, tasks, cleaning, logbookUnread, openIncidents, cash,
+    tasks, cleaning, logbookUnread, openIncidents, cash,
     summary: {
-      myChecklistsTodo: checklists?.filter((c) => c.mine && !c.run).length ?? 0,
       myTasksTodo: tasks.filter((x) => x.mine && !x.completion).length,
     },
   };

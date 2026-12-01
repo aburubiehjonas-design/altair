@@ -55,7 +55,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               <dt className="text-muted">Valeur HT</dt><dd className="num text-right">{r.value ? formatEUR(r.value) : "Donnée manquante"}</dd>
             </dl>
           )}
-          <p className="mt-4 text-sm">Prix retenu : {r?.price ? <><span className="num font-medium">{formatUnitPrice(r.price.price)} / {item.unit}</span> <span className="text-xs text-muted">{r.price.source === "catalogue" ? "(prix catalogue)" : `(${r.price.supplier}, ${day(r.price.date)})`}</span></> : <span className="text-muted">Donnée manquante</span>}</p>
+          <p className="mt-4 text-sm">Prix retenu : {r?.price ? <><span className="num font-medium">{formatUnitPrice(r.price.price)} / {item.unit}</span> <span className="text-xs text-muted">{r.price.source === "catalogue" ? "(prix catalogue)" : `(${r.price.supplier}, ${r.price.source === "pennylane" ? "facture Pennylane, " : ""}${day(r.price.date)})`}</span></> : <span className="text-muted">Donnée manquante</span>}</p>
           {r && r.status !== "ok" && r.status !== "inconnu" && <div className="mt-4"><Alert tone={r.status === "rupture" ? "danger" : "warning"} title={r.status === "rupture" ? "Rupture de stock" : "Sous le stock minimum"}>{r.toOrder?.gt(0) ? `Commander ${formatQuantity(r.toOrder)} ${item.unit} pour revenir au stock cible.` : "Définissez un stock cible pour obtenir la quantité à commander."}</Alert></div>}
           {canManage && est && r && (
             <div className="mt-6 border-t border-border pt-4">

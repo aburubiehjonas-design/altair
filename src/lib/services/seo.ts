@@ -10,8 +10,13 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { percentFigure } from "@/lib/reports/closing";
 import { DESCRIPTION_MAX, LINK_KEYS, PRICE_RANGES, auditChecks, auditScore, draftDescription, isDirectory, napHash, openingHours, plainProfile, restaurantJsonLd, suggestKeywords, type SeoInput } from "@/lib/seo/rules";
+import { DIRECTORY_CATALOG, detectListings, listingState } from "@/lib/seo/directories";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "./audit";
+import { GOOGLE_LISTING_PROVIDER as GOOGLE_PROVIDER } from "./google-review-cleanup";
+
+/** Fournisseur de la connexion Meta (Réseaux sociaux, social.ts). */
+const META_PROVIDER = "meta";
 import { requireEstablishment } from "./scope";
 
 export class SeoError extends Error {}
@@ -66,6 +71,18 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
       .where(and(eq(rv.organizationId, ctx.organizationId), eq(rv.establishmentId, establishmentId), gte(rv.reviewedOn, since))),
     dbx.select().from(schema.seoListings).where(and(eq(schema.seoListings.organizationId, ctx.organizationId), eq(schema.seoListings.establishmentId, establishmentId))),
   ]);
+  const IC = schema.integrationConnections, bc = schema.bookingChannels;
+  const [[channels], sources, conns] = await Promise.all([
+    dbx.select().from(bc).where(and(eq(bc.organizationId, ctx.organizationId), eq(bc.establishmentId, establishmentId))),
+    dbx.selectDistinct({ source: rv.source }).from(rv).where(and(eq(rv.organizationId, ctx.organizationId), eq(rv.establishmentId, establishmentId))),
+    dbx.select({ provider: IC.provider, status: IC.status, publicConfig: IC.publicConfig }).from(IC).where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.establishmentId, establishmentId))),
+  ]);
+  const google = conns.find((c) => c.provider === GOOGLE_PROVIDER && c.status !== "disabled");
+  const detected = detectListings({
+    links: profile?.links ?? {}, booking: { thefork: channels?.theforkUrl ?? null, opentable: channels?.opentableUrl ?? null, zenchef: channels?.zenchefUrl ?? null },
+    reviewSources: sources.map((x) => x.source), googleLocation: ((google?.publicConfig ?? {}) as { locationName?: string | null }).locationName ?? null,
+    metaConnected: conns.some((c) => c.provider === META_PROVIDER && c.status === "connected"),
+  });
   const input: SeoInput = {
     name: est.name, addressLine: est.addressLine, postalCode: est.postalCode, city: est.city,
     phone: profile?.phone ?? null, website: profile?.website ?? null, email: profile?.email ?? null, description: profile?.description ?? null,
@@ -73,14 +90,22 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     hours: openingHours(services), bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
   };
   const hash = napHash(input);
-  return { est, profile: profile ?? null, input, hash, listings, reviewUrl: repS?.reviewUrl ?? null, recentReviews: reviews?.n ?? 0, repliedRecentReviews: reviews?.replied ?? 0, since };
+  return { est, profile: profile ?? null, input, hash, listings, detected, reviewUrl: repS?.reviewUrl ?? null, recentReviews: reviews?.n ?? 0, repliedRecentReviews: reviews?.replied ?? 0, since };
 }
 
 export async function getSeo(ctx: AccessContext, establishmentId: string, today: string, origin: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const d = await collect(ctx, establishmentId, today, origin, dbx);
   const listings = d.listings.map((l) => ({ ...l, stale: l.status === "en_ligne" && l.napHash !== d.hash }));
-  const checks = auditChecks({ input: d.input, listings, reviewUrl: d.reviewUrl, recentReviews: d.recentReviews, repliedRecentReviews: d.repliedRecentReviews });
+  const directories = DIRECTORY_CATALOG.map((def) => {
+    const row = listings.find((l) => l.directory === def.code);
+    const det = d.detected[def.code] ?? null;
+    return { def, row: row ?? null, detection: det, state: listingState(row, !!det), url: row?.url ?? det?.url ?? null };
+  });
+  /** Présences confirmées ou détectées automatiquement (comptent pour le score). */
+  const presence = directories.filter((x) => x.state === "inscrit" || x.state === "a_jour_detecte" || x.state === "a_mettre_a_jour")
+    .map((x) => ({ directory: x.def.code, status: "en_ligne", stale: x.state === "a_mettre_a_jour" }));
+  const checks = auditChecks({ input: d.input, listings: presence, reviewUrl: d.reviewUrl, recentReviews: d.recentReviews, repliedRecentReviews: d.repliedRecentReviews });
   const sc = auditScore(checks);
   const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   const score = percentFigure("seo.score", "Score de visibilité", sc.earned, sc.total, {
@@ -89,16 +114,16 @@ export async function getSeo(ctx: AccessContext, establishmentId: string, today:
     warnings: ["Contrôle de complétude de la fiche : ce n'est pas une position dans Google (Search Console et Google Business Profile ne sont pas reliés)."],
   });
   return {
-    establishment: d.est, profile: d.profile, input: d.input, napHash: d.hash, listings, checks, score,
+    establishment: d.est, profile: d.profile, input: d.input, napHash: d.hash, listings, directories, checks, score,
     jsonLd: restaurantJsonLd(d.input), plain: plainProfile(d.input),
     suggestions: { keywords: suggestKeywords(d.input.city, d.input.cuisines).filter((k) => !d.input.keywords.includes(k)), description: d.input.description ? null : draftDescription(d.input) },
   };
 }
 
-/** Une personne a vérifié l'annuaire : en ligne (avec les informations actuelles) ou absent. */
+/** Une personne a vérifié le site : inscrit (avec les informations actuelles), absent (à faire) ou non concerné. */
 export async function markListing(ctx: AccessContext, input: { establishmentId: string; directory: string; status: string; url?: string | null }, today: string, origin: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.manage");
-  const v = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), directory: z.string().refine(isDirectory, "Annuaire inconnu"), status: z.enum(["en_ligne", "absent"], { message: "État invalide" }), url: url.optional().nullable() }).parse(input);
+  const v = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), directory: z.string().refine(isDirectory, "Annuaire inconnu"), status: z.enum(["en_ligne", "absent", "non_concerne"], { message: "État invalide" }), url: url.optional().nullable() }).parse(input);
   const d = await collect(ctx, v.establishmentId, today, origin, dbx);
   const sl = schema.seoListings;
   const values = { status: v.status, url: v.url ? v.url : null, napHash: v.status === "en_ligne" ? d.hash : null, checkedBy: ctx.userId, checkedAt: new Date() };

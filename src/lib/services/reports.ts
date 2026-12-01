@@ -20,7 +20,7 @@ import { SALES_CHANNEL_LABEL, type SalesChannel } from "@/lib/imports/sales-csv-
 import { addDaysIso, csvAmount, csvDoc, dailyOccurrence, lastMonth, lastWeek, periodLabel, previousPeriod, sameLastYear } from "@/lib/reports/period";
 import { getOperatingResult } from "./reporting";
 import { closingMail, closingReport, closingReportPdf } from "./closing-report";
-import { treasury } from "./bank";
+import { activeAccount, treasury } from "./bank";
 import { dueDocuments } from "./business-docs";
 import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
 import { listEstablishments } from "./structure";
@@ -74,7 +74,7 @@ export async function managementReport(ctx: AccessContext, selection: string | "
       ] });
       const tx = schema.bankTransactions;
       const cats = await dbx.select({ category: tx.category, total: sql<string>`sum(${tx.amount})`, n: sql<number>`count(*)::int` }).from(tx)
-        .where(and(eq(tx.organizationId, ctx.organizationId), eq(tx.establishmentId, ids[0]!), gte(tx.bookingDate, period.from), lte(tx.bookingDate, period.to))).groupBy(tx.category);
+        .where(and(eq(tx.organizationId, ctx.organizationId), eq(tx.establishmentId, ids[0]!), gte(tx.bookingDate, period.from), lte(tx.bookingDate, period.to), activeAccount(tx.accountId))).groupBy(tx.category);
       if (cats.length) sections[sections.length - 1]!.table = { columns: ["Mouvements bancaires de la période", "Montant"], rows: cats.sort((a, b) => Money.of(a.total).compare(Money.of(b.total))).map((c) => [`${bankCategoryLabel(c.category)} (${c.n})`, eur(c.total)]) };
     }
   }
@@ -181,7 +181,7 @@ async function exportTable(ctx: AccessContext, code: string, selection: string |
   } else if (code === "banque") {
     const t = schema.bankTransactions;
     const data = await dbx.select({ t, account: schema.bankAccounts.name }).from(t).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, t.accountId))
-      .where(and(eq(t.organizationId, ctx.organizationId), inArray(t.establishmentId, ids), gte(t.bookingDate, period.from), lte(t.bookingDate, period.to))).orderBy(asc(t.bookingDate));
+      .where(and(eq(t.organizationId, ctx.organizationId), inArray(t.establishmentId, ids), gte(t.bookingDate, period.from), lte(t.bookingDate, period.to), isNull(schema.bankAccounts.archivedAt))).orderBy(asc(t.bookingDate));
     head = ["Date", "Établissement", "Compte", "Libellé", "Montant", "Catégorie", "Note"];
       rows = data.map(({ t: r, account }) => [frDate(r.bookingDate), est.get(r.establishmentId) ?? "", account, r.label, csvAmount(r.amount), bankCategoryLabel(r.category), r.note]);
   } else {

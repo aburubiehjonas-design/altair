@@ -265,6 +265,10 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   await shot(p, "10-facture");
   await p.goto(BASE + "/achats/prix");
   await p.getByText("Tomates E2E").waitFor();
+  // Prix depuis Pennylane : page ouverte sans Pennylane relié (état vide, aucun appel).
+  await p.getByRole("link", { name: "Prix depuis Pennylane" }).click();
+  await p.getByRole("heading", { name: "Prix depuis Pennylane" }).waitFor();
+  await p.getByText("Aucune facture fournisseur lue").waitFor();
 });
 
 await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {
@@ -358,10 +362,11 @@ await step("commandes : bon de commande, réception partielle, facture prérempl
   await p.getByText(/enregistrée comme envoyée/).waitFor();
   await p.reload();
   await p.getByText("Réceptionner la livraison").waitFor();
-  // Bon de livraison photographié : sans clé d'IA (démonstration), refus clair et réception manuelle possible.
+  // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.
   await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
-  await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) });
-  await p.getByText(/Lecture automatique non activée/).waitFor();
+  await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', { name: "bl.png", mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("ALTAIR-OCR:BON DE LIVRAISON N° BL-E2E\nTomates E2E 2 kg 12,345 24,69\nTotal HT 24,69", "utf8")]) });
+  await p.getByText(/Bon de livraison lu/).first().waitFor();
+  await p.locator("[data-supplier-control]").getByText(/lu sur le serveur ALTAIR/).waitFor();
   await p.fill('[aria-label="Quantité reçue Tomates E2E"]', "2");
   await p.fill("#r-bl", "BL-E2E");
   const dlc = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
@@ -605,6 +610,8 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
   await p.locator("[data-week-number]", { hasText: "S. 48" }).waitFor();
+  // La petite question « vous a fait gagner du temps ? » peut apparaître en bas à droite, au-dessus des cases à viser.
+  await p.addStyleTag({ content: '[role=dialog][aria-label="Une petite question"]{display:none!important}' });
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
   // Glisser le shift prédéfini sur le jeudi 26/11.
   const cell = row.locator("td[data-drop$='|2026-11-26']");
@@ -613,6 +620,9 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   await p.locator("[data-template-palette]").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
   await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
+  // Laisser la page se rafraîchir et le message du dépôt s'effacer : un nouveau rendu pendant le glisser l'annulerait.
+  await p.waitForLoadState("networkidle");
+  await cell.getByRole("status").waitFor({ state: "detached" }).catch(() => {});
   // Puis déplacer ce shift au vendredi 27/11.
   await cell.locator("[data-shift-id]").first().dragTo(row.locator("td[data-drop$='|2026-11-27']"));
   await row.locator("td[data-drop$='|2026-11-27']").getByText("7h00 - 15h00 (30mn)").waitFor();
@@ -635,7 +645,7 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   // Dépublier : le planning n'est plus visible des salariés.
   await p.goto(BASE + "/planning?semaine=2026-11-23");
   await p.waitForLoadState("networkidle");
-  await p.getByRole("button", { name: "Dépublier" }).click();
+  await p.getByRole("button", { name: "Dépublier", exact: true }).click();
   await p.getByText(/Planning dépublié/).waitFor();
   await p.getByRole("button", { name: "Publier la semaine" }).click();
   await p.getByText("Planning publié.").first().waitFor();
@@ -670,6 +680,33 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.waitForURL(/\/equipe\?supprime=1/);
   await p.getByText("Fiche salarié supprimée.").waitFor();
   assert.equal(await p.getByRole("link", { name: "Doublon ERREUR" }).count() + await p.getByRole("link", { name: "Doublon Erreur" }).count(), 0);
+});
+
+await step("planning : notes du jour, publication par équipe, PDF publié archivé", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/planning?semaine=2026-11-23");
+  await p.waitForLoadState("networkidle");
+  const note = p.locator("[data-day-note-form='2026-11-24']");
+  await note.locator("input[name=text]").fill("Livraison e2e 9h");
+  await note.getByRole("button", { name: "Enregistrer la note" }).click();
+  await p.waitForLoadState("networkidle");
+  await p.reload();
+  assert.equal(await p.locator("[data-day-note-form='2026-11-24'] input[name=text]").inputValue(), "Livraison e2e 9h");
+  // La semaine est publiée : on retire la cuisine seule, puis on la republie.
+  const cuisine = p.locator("[data-team-publish='Cuisine']");
+  await cuisine.getByRole("button", { name: "Dépublier Cuisine" }).click();
+  await p.getByText(/Planning Cuisine dépublié/).waitFor();
+  await p.reload();
+  await p.locator("[data-team-status='Cuisine']", { hasText: "Non publié" }).waitFor();
+  await p.getByText(/Publié pour/).first().waitFor();
+  await p.locator("[data-team-publish='Cuisine']").getByRole("button", { name: "Publier Cuisine" }).click();
+  await p.getByText(/Planning Cuisine publié/).waitFor();
+  await p.reload();
+  const href = await p.locator("[data-published-pdf]").getAttribute("href");
+  const pdf = await p.request.get(BASE + href);
+  assert.equal(pdf.status(), 200);
+  assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+  await shot(p, "25c-planning-notes-equipes");
 });
 
 await step("documents RH : mentions employeur, contrat et avenant en PDF", async () => {
@@ -1032,7 +1069,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await ctx.close();
 });
 
-await step("HACCP sur téléphone : nettoyage, check-list d'ouverture avec un « Non », contrôle d'huile non conforme", async () => {
+await step("HACCP sur téléphone : nettoyage, check-list avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
@@ -1594,6 +1631,13 @@ await step("banque sur téléphone : trésorerie, import d'un relevé sans doubl
   await p.getByText("2 opération(s) ajoutée(s).").waitFor();
   await upload();
   await p.getByText("0 opération(s) ajoutée(s), 2 déjà présente(s) ignorée(s).").waitFor();
+  // v0.151 : liste des relevés importés ; suppression du relevé vide (doublon), le premier reste.
+  await p.reload();
+  const empty = p.locator("[data-bank-import='releve-e2e.csv']").filter({ hasText: "0 opération(s)" });
+  await empty.waitFor();
+  p.once("dialog", (d) => d.accept());
+  await empty.getByRole("button", { name: "Supprimer ce relevé" }).click();
+  await p.getByText("Relevé supprimé : 0 opération(s) retirée(s).").waitFor();
   await p.goto(BASE + "/banque/operations?q=E2E");
   await p.getByText("PRLV ASSURANCE E2E").waitFor();
   const row = p.locator("li", { hasText: "PRLV ASSURANCE E2E" });
@@ -2119,13 +2163,20 @@ await step("référencement : fiche reprise des données, balisage schema.org, a
   await p.getByText(/Fiche enregistrée/).waitFor();
   await p.reload();
   assert.match(await p.locator("[data-jsonld]").inputValue(), /"@type": "Restaurant"/);
-  await p.locator('[data-directory="google"]').getByRole("button", { name: /En ligne et à jour|Corrigé/ }).click();
-  await p.locator('[data-directory="google"]').getByText("En ligne", { exact: true }).waitFor();
+  await p.locator('[data-directory="google"]').getByRole("button", { name: /Inscrit et à jour|Corrigé/ }).click();
+  await p.locator('[data-directory="google"]').getByText("Inscrit", { exact: true }).waitFor();
   await p.fill("#s-phone", "01 98 76 54 32");
   await p.getByRole("button", { name: "Enregistrer la fiche" }).click();
   await p.getByText(/Fiche enregistrée/).waitFor();
   await p.reload();
-  await p.locator('[data-directory="google"]').getByText("À corriger", { exact: true }).waitFor();
+  await p.locator('[data-directory="google"]').getByText("Fiche à mettre à jour", { exact: true }).waitFor();
+  // Catalogue paginé : page 2, filtre par catégorie.
+  await p.locator("[data-pagination]").getByRole("link", { name: "2", exact: true }).click();
+  await p.waitForURL(/[?&]p=2/);
+  await p.locator('[data-pagination] [aria-current="page"]', { hasText: "2" }).waitFor();
+  assert.equal(await p.locator('[data-directory="google"]').count(), 0);
+  await p.goto(BASE + "/referencement?cat=livraison#sites");
+  await p.locator('[data-directory="ubereats"]').waitFor();
   await shot(p, "44-referencement");
 });
 
@@ -2728,7 +2779,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
   await p.goto(BASE + "/service"); await pick();
   await p.getByRole("heading", { name: "Mon service" }).waitFor();
-  await p.getByText("Check-lists du jour").waitFor();
+  await p.getByText("À faire pour vous").waitFor();
   await p.getByRole("link", { name: /Cahier de liaison/ }).first().click();
   await p.waitForURL(/\/service\/liaison/);
   await p.fill("#lb-body", "Livraison du boucher reportée à demain 8 h (e2e)");
@@ -2750,6 +2801,15 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.click("button:has-text('Enregistrer le comptage')");
   await p.getByText("Comptage enregistré : 152,00 €.").waitFor();
   await p.getByText("Comptage de fermeture du jour").waitFor();
+  await p.getByText("Clôture des caisses serveurs").waitFor();
+  await p.click("summary:has-text('Saisir une caisse à la main')");
+  await p.fill("#wc-waiter", "Nina (e2e)");
+  await p.fill("#wc-groupe", "40");
+  await p.fill("#wc-cb", "25,50");
+  await p.click("button:has-text('Ajouter à la clôture')");
+  await p.getByText("Caisse de Nina (e2e) notée : 65,50 €.", { exact: false }).waitFor();
+  await p.locator("tr", { hasText: "Nina (e2e)" }).getByText("65,50", { exact: false }).first().waitFor();
+  await p.locator("tfoot", { hasText: "Total clôture caisse" }).waitFor();
   const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `caisse : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "61-service-caisse-mobile");
@@ -2764,7 +2824,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByText("Verres recommandés", { exact: false }).waitFor();
   await p.goto(BASE + "/rapports/fermeture");
   if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
-  await p.getByText("Service : ouverture, fermeture, caisse et registres").first().waitFor();
+  await p.getByText("Service : caisse et registres").first().waitFor();
   await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
   await ctx.close();
 });
@@ -2897,8 +2957,6 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await spot.getByRole("button", { name: kind }).click();
   await spot.locator('[data-phone-result="ok"]').getByText(new RegExp(`« ${kind} » enregistrée`)).waitFor();
   await shot(m, "29c-salarie-pointage-telephone");
-  await m.goto(BASE + "/moi/echanges");
-  await m.getByRole("heading", { name: "Échanges de shift" }).waitFor();
   await ctx.close();
   // Le responsable voit le pointage « Téléphone » et la distance, jamais la position.
   await p.goto(BASE + "/pointeuse");

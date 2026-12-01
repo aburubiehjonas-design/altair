@@ -59,4 +59,26 @@ describe("référencement", () => {
     expect(await publicJsonLd(est, B.ctx.organizationId, "x")).toBeNull();
     await expect(getSeo(B.ctx, est, TODAY, ORIGIN)).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("catalogue : statut détecté automatiquement, non concerné, score", async () => {
+    // Lien Instagram de la fiche + avis Tripadvisor importé + lien TheFork du bouton Réserver : détectés sans saisie.
+    await db.insert(schema.reviews).values({ organizationId: A.ctx.organizationId, establishmentId: est, source: "tripadvisor", createdBy: A.ctx.userId, reviewedOn: "2026-11-20", rating: 5, fingerprint: "seo-ta" });
+    await db.insert(schema.bookingChannels).values({ organizationId: A.ctx.organizationId, establishmentId: est, theforkUrl: "https://www.thefork.fr/restaurant/bistrot" });
+    let g = await getSeo(A.ctx, est, TODAY, ORIGIN);
+    const st = (c: string) => g.directories.find((x) => x.def.code === c)!;
+    expect(g.directories.length).toBeGreaterThanOrEqual(30);
+    expect(st("instagram")).toMatchObject({ state: "a_jour_detecte", url: "https://instagram.com/bistrot" });
+    expect(st("tripadvisor").state).toBe("a_jour_detecte");
+    expect(st("thefork")).toMatchObject({ state: "a_jour_detecte", url: "https://www.thefork.fr/restaurant/bistrot" });
+    expect(st("google").state).toBe("inscrit");
+    expect(st("yelp").state).toBe("a_faire");
+    expect(g.checks.find((c) => c.code === "directories")!.ok).toBe(true);
+    await markListing(A.ctx, { establishmentId: est, directory: "ubereats", status: "non_concerne" }, TODAY, ORIGIN);
+    await markListing(A.ctx, { establishmentId: est, directory: "tripadvisor", status: "absent" }, TODAY, ORIGIN);
+    g = await getSeo(A.ctx, est, TODAY, ORIGIN);
+    expect(st("ubereats").state).toBe("non_concerne");
+    expect(st("tripadvisor").state).toBe("a_faire");
+    await expect(markListing(A.ctx, { establishmentId: est, directory: "yelp", status: "supprime" }, TODAY, ORIGIN)).rejects.toThrow(/État/);
+    await expect(markListing({ ...A.ctx, role: "viewer" }, { establishmentId: est, directory: "yelp", status: "en_ligne" }, TODAY, ORIGIN)).rejects.toThrow(PermissionDeniedError);
+  });
 });

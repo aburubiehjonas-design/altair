@@ -5,7 +5,6 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SpaceError, cancelAbsenceRequest, requestAbsence, updateMyContact } from "@/lib/services/employee-space";
-import { SwapError, answerSwap, cancelSwap, proposeSwap } from "@/lib/services/shift-swaps";
 import { ClockError, punchPhone } from "@/lib/services/clock";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,7 +16,7 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
     return { status: "success", message: ok };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).slice(0, 3).join(" · ") };
-    if (e instanceof SpaceError || e instanceof SwapError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[espace salarié]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -37,25 +36,6 @@ export async function requestAbsenceAction(_p: FormState, f: FormData): Promise<
 export async function cancelRequestAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   return run(() => cancelAbsenceRequest(s.ctx, str(f, "id")), "Demande annulée.", "/moi/profil");
-}
-
-/* Échanges de shift */
-export async function proposeSwapAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("self.view");
-  // Valeur du choix : « idCollègue » (cession) ou « idCollègue:idShift » (échange).
-  const [toEmployeeId = "", counterShiftId = ""] = str(f, "target").split(":");
-  deliverAfterResponse(s.ctx.organizationId);
-  return run(() => proposeSwap(s.ctx, { shiftId: str(f, "shiftId"), toEmployeeId, counterShiftId, message: str(f, "message") }), "Proposition envoyée à votre collègue.", "/moi/echanges");
-}
-export async function answerSwapAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("self.view");
-  const accept = str(f, "decision") === "accept";
-  deliverAfterResponse(s.ctx.organizationId);
-  return run(() => answerSwap(s.ctx, str(f, "id"), accept), accept ? "Accepté : votre responsable doit maintenant valider l'échange." : "Proposition refusée.", "/moi/echanges");
-}
-export async function cancelSwapAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("self.view");
-  return run(() => cancelSwap(s.ctx, str(f, "id")), "Demande annulée.", "/moi/echanges");
 }
 
 /* Pointage depuis le téléphone */

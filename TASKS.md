@@ -181,7 +181,7 @@
 - [x] Transferts de stock (ADR-091) : `/stocks/transferts` (liste, nouveau, détail, annulation), stock en continu, valorisation et lots FIFO, écart théorique / réel (colonne « dont transferts »), mouvements du produit, consommation et résultat (total du groupe inchangé), blocage de la suppression d'un établissement
 - [x] Tests : unitaires `price-rise`, `supplier-offers`, `reception-control`, compléments `valuation` et `cost-of-goods` ; intégration `purchase-settings`, `supplier-offers`, `reception-control`, `stock-transfers`, compléments `alerts`, `price-import` et `tenant-isolation` ; e2e mis à jour (seuil 20 % réglé puis remis au défaut, non lancé dans ce lot)
 - [x] Démonstration : deux offres comparées (sac de 5 kg et vrac au kg) et un transfert Brasserie → Café
-- [ ] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120)
+- [x] Historique de prix par offre et alerte sur une offre modifiée à la main (K-120, v0.146)
 - [ ] Poids pesé à la réception pour les produits à la pièce (K-121)
 - [x] Bons de commande préremplis au prix de l'offre (K-122, v0.99)
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
@@ -322,7 +322,7 @@
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
 - [x] Étape « téléphone » : écrans du quotidien au doigt, installable sur l'écran d'accueil, inventaire théorique/compté (v0.10.0)
-- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel, scan de code-barres
+- [ ] Suite téléphone : commande multi-fournisseurs, modèles de commande, inventaire partiel (scan de code-barres fait, codes appris des bons depuis v0.147)
 - [x] Lot 3 bis étape 4 : recettes complètes (sous-recettes, allergènes et traces, étapes, fiche de fabrication, prix conseillé, duplication) (v0.11.0)
 - [x] Lot 3 bis étape 5 : valorisation dernier prix/CUMP/FIFO, import de mercuriale Excel/CSV, page Alertes (v0.12.0)
 - [ ] Alertes : notifications (e-mail ou push) quand une alerte importante apparaît
@@ -349,6 +349,9 @@
 - [x] Stocks et fiches, suite (v0.91) : fiches versionnées (K-115), code article (K-117), base du stock compté ou théorique (K-118), dates limites DLC / DDM à la réception avec alerte et automatisation
 - [x] Clôture automatique des lots à date limite (v0.103) : perte « péremption » et inventaire validé
 - [x] Contrôle fournisseur au détail près (v0.103) : bon de livraison photographié et lu, facture Pennylane comparée ligne à ligne, alerte immédiate
+- [x] Bon de livraison lu gratuitement sur le serveur, sans clé d'IA (Tesseract + règles, clé Claude facultative) (v0.145)
+- [x] Coût des fiches techniques tiré des factures Pennylane, mis à jour à chaque facture, libellés confirmés une seule fois (v0.148)
+- [x] Codes-barres et références fournisseur appris des bons de livraison lus, sans saisie (v0.147)
 - [x] Demande d'avoir préremplie avec les écarts de la facture Pennylane (v0.104)
 - [ ] Confirmer les lignes de facture Pennylane au premier jeton réel (K-185)
 - [x] Versionner les correspondances Ventes ↔ fiches (v0.105)
@@ -379,6 +382,7 @@
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
 ## Rôles, planning et équipe (30/11/2026, fil parallèle)
+- [x] v0.149 : planning, notes du jour, publication par équipe, PDF publié archivé ; échanges de shift retirés (demande du porteur)
 - [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
 - [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
 - [x] v0.115 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
@@ -446,7 +450,9 @@
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
 - [x] v0.127 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
-- [ ] Rappel par e-mail d'une check-list en retard (K-212)
+- [x] v0.150 : check-lists d'ouverture et de fermeture retirées (demande du porteur), modèles existants archivés, rappels retirés
+- [x] v0.150 : clôture de caisse par serveur (groupe, CB, espèces, total) et « Total clôture caisse », rempli depuis les ventes importées, saisie de secours
+- [ ] Cashpad : brancher la lecture des clôtures quand le restaurant aura sa caisse (même chemin que l'import de ventes)
 - [x] Sorties d'espèces dans le comptage de caisse ; fond de caisse retiré (le restaurant n'en a pas)
 
 ## Tableau de bord groupe
@@ -459,7 +465,7 @@
 ## Application salarié et pointeuse (v0.121, 30/11/2026, fil parallèle)
 - [x] Pointage depuis le téléphone, zone GPS facultative (distance seulement), refus tracés
 - [x] Report automatique des heures pointées dans le planning chaque matin (droits de la personne qui l'active)
-- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration
+- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration (retirés en v0.149 à la demande du porteur)
 - [x] Barre d'onglets salarié (Planning, Pointer, Échanges, Messages, Profil), raccourcis de l'application
 - [ ] Solde de congés dans l'espace salarié (fil « congés payés », `myLeaveBalance`)
 - [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone
@@ -522,6 +528,11 @@
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
 
+## Terminé (v0.151, 01/12/2026, suppression d'un relevé bancaire)
+- [x] Message de confirmation affiché par la page après la suppression
+- [x] Supprimer un relevé importé ou un compte (opérations retirées partout, facture rapprochée remise à payer, audit)
+- [x] Opérations des comptes archivés exclues des listes, catégories, rapports et exports
+
 ## Terminé (v0.137, 01/12/2026, DPAE en un clic)
 - [x] Département de naissance (fiche) et heure d'embauche (contrat)
 - [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
@@ -537,3 +548,8 @@
 - [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-250)
 - [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.143
 - [ ] Vérifier la première lecture Météo-France et INSEE en production (K-251) ; station et zone selon la ville de l'établissement
+
+## Terminé (v0.153, 01/12/2026, référencement élargi)
+- [x] Catalogue de 36 sites vérifiés (coût, étapes, lien officiel, API), paginé par 10, filtres catégorie et état
+- [x] Informations à copier reprises de la fiche, état détecté automatiquement, « Non concerné »
+- [ ] Synchronisation Google Business Profile (fiche) dès l'accès API accordé ; page Facebook et Instagram dès l'application Meta

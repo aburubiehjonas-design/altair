@@ -1,5 +1,104 @@
 # Journal des modifications
 
+## [0.153.0] — 01/12/2026 — Référencement : catalogue de 36 sites, paginé
+### Ajouté
+- **Référencement › Où inscrire le restaurant** (`/referencement#sites`, demande du porteur) : catalogue de 36 sites vérifiés sur le web le 01/12/2026 (`src/lib/seo/directories.ts`), en 7 catégories (moteurs et cartes, avis et guides, réservation, livraison et anti-gaspi, réseaux sociaux, annuaires, presse et sorties à Paris). Liste au format existant, **paginée par 10** (page 1, 2, 3, 4), filtres par catégorie et par état.
+- Par site : utilité, coût (gratuit, gratuit + options, abonnement, commission, sélection par la rédaction), étapes d'inscription, lien officiel, état de l'API, et **informations de la fiche prêtes à copier** (champs demandés par le site ; « Donnée manquante » si absente).
+- **État suivi automatiquement** : « Inscrit (détecté) » quand un autre module le prouve (lien enregistré dans la fiche, lien TheFork/OpenTable/Zenchef du bouton Réserver, avis reçus de ce site, fiche Google reliée, page Facebook reliée) ; « Fiche à mettre à jour » dès que nom, adresse, téléphone ou site changent après une confirmation ; nouvel état « Non concerné ». Les présences détectées comptent dans le score de visibilité.
+### Technique
+- Migration 0112 (`referencement_non_concerne`) : statut `non_concerne` sur `seo_listings`. `DIRECTORIES` (rules.ts) = catalogue complet. Composant `CopyButton`. ADR-164, K-257, K-258.
+### Tests
+- Unitaires `seo-directories` (catalogue, pagination, états, détection) ; intégration `seo` (détection, non concerné, droits) ; e2e : libellés, page 2, filtre « Livraison ».
+
+## [0.152.0] — 01/12/2026 — Menu : « Intelligence », « Tâches » et « Marketing » retirées
+### Modifié
+- **« Intelligence » n'apparaît plus dans le menu** ni dans la liste des modules (demande du porteur). Les calculs restent en place pour les autres modules : recommandations lues par l'assistant, propositions de prix et e-mails de négociation déjà préparés, lecture des bons de livraison et textes des actualités Google avec la clé Anthropic. Les écrans existants restent ouverts par leur adresse et depuis Connexions (réglage de la clé), rien n'est supprimé.
+- **« Tâches » n'apparaît plus dans le menu** (Opérations) ni dans la liste des modules (demande du porteur). Les tâches continuent de fonctionner là où elles servent : « Tâches du jour » dans l'espace des employés et du compte Cuisine, carte « Tâches du jour » de l'HACCP, « Mon service », alertes de tâches en retard (qui mènent toujours à la page).
+- **« Marketing » (campagnes e-mail) n'apparaît plus dans le menu** (Croissance) ni dans la liste des modules (demande du porteur). Studio, Réseaux sociaux, Réputation (avis Google) et Référencement restent dans le menu : ils n'en dépendent pas. Les campagnes restent ouvertes depuis Clients (fidélité, analyse : « Préparer une campagne ») et par leur adresse.
+- Technique : champ `hidden` dans `src/lib/modules/registry.ts` (`visibleModules()` pour le menu et la liste des modules) ; les modules masqués restent connus pour les pages, les retours d'usage et les idées.
+
+## [0.151.0] — 01/12/2026 — Supprimer un relevé bancaire
+### Ajouté
+- **Supprimer un relevé importé** (Banque › Importer un relevé › « Relevés importés ») : ses opérations disparaissent de la trésorerie, du tableau de bord, des rapports et des exports ; une facture que ce relevé avait marquée payée par rapprochement redevient à payer (une facture marquée payée à la main n'est pas touchée) ; le fichier peut être réimporté.
+- **Supprimer un compte bancaire** avec ses relevés et ses opérations (Comptes et règles, confirmation demandée).
+### Corrigé
+- Signalé par le porteur : des chiffres d'un relevé « supprimé » restaient visibles. Les opérations d'un compte archivé ne comptent plus dans la liste des opérations, la répartition par catégorie, l'estimation des encaissements, le rapport de gestion ni l'export bancaire.
+### Sécurité
+- Suppressions réservées au droit « bank.manage », limitées à l'organisation et aux établissements de la personne, tracées à l'audit (`bank.import_delete`, `bank_account.delete`) avec le fichier, son empreinte et les montants retirés.
+### Tests
+- `bank-delete.test.ts` (intégration : solde, tableau de bord, facture remise à payer, réimport, compte archivé, suppression du compte, droits).
+- e2e : le message « Relevé supprimé » est affiché par la page (la ligne supprimée emportait son message).
+
+## [0.150.0] — 01/12/2026 — Clôture de caisse par serveur ; plus de check-lists d'ouverture et de fermeture
+### Ajouté (demande du porteur : « comptage de caisse juste chaque soir »)
+- **Clôture des caisses serveurs** (Service › Caisse) : un serveur par ligne avec sa caisse par catégorie **Groupe, CB, Espèces** (et « Autres » s'il y en a) et son **total**, puis la ligne **« Total clôture caisse »** qui additionne automatiquement tout le monde. Montants en décimal exact ; un serveur sans caisse connue affiche « Donnée manquante », jamais 0. Pas de fond de caisse.
+- **Rempli tout seul depuis la caisse** : chaque ticket des ventes importées est rangé sous son serveur et son mode de paiement (lignes de paiement v2 si présentes, sinon mode de paiement de chaque ligne). Quand Cashpad sera relié, ses ventes arriveront par le même chemin : plus rien à noter à la clôture. Cashpad n'est jamais appelé ni modifié.
+- **Saisie de secours** par serveur (droit « Compter la caisse ») tant que la caisse n'est pas reliée : une ressaisie remplace la précédente ; si la caisse a aussi les ventes du serveur, l'écart saisie − caisse s'affiche. Annulation par la direction avec motif, jamais de modification ni de suppression (triggers).
+- Les serveurs de salle au planning du jour apparaissent même sans vente, pour ne pas oublier une caisse.
+- **Rapport de fermeture** : nouvelle ligne « Total clôture caisse (tous les serveurs) ».
+### Retiré (demande du porteur : « ça ne sert à rien »)
+- **Check-lists d'ouverture et de fermeture** : plus de check-lists types (cuisine et salle), plus d'attribution par le planning dans « Mon service », plus de rappels dans la cloche, plus de lignes « ouverture / fermeture non faites » dans le rapport de fermeture. Les modèles existants d'ouverture ou de fermeture sont **archivés** (jamais supprimés, restaurables depuis HACCP › Check-lists ; l'historique des passages reste consultable).
+- Champs « Moment du service » et « Équipe du planning » retirés du formulaire des check-lists ; le moteur de check-lists HACCP (check-lists libres, photo de preuve sur un point) reste disponible.
+### Inchangé
+- « Mon service » garde les tâches attribuées par le planning, le comptage de caisse (sans fond de caisse), les sorties d'espèces, le cahier de liaison et les incidents.
+### Technique
+- Migration 0111 : table `waiter_closings` (saisie de secours, triggers annulation seule et sans suppression). Service `src/lib/services/waiter-closings.ts`, règles pures `tillBucket`, `tillsByWaiter`, `tillRecap` dans `src/lib/ops/service.ts`. Montants issus des ventes visibles avec « ventes » et « équipe » (détail par serveur, comme le reporting). ADR-163.
+- Migration 0110 (archivage des modèles d'ouverture et de fermeture). Colonnes `moment` / `team` des check-lists conservées sans usage (pas de migration destructive). Démo : une check-list « Contrôles cuisine (démo) » remplace les check-lists types. ADR-162.
+### Tests
+- Clôture des caisses serveurs : `service-day.test.ts` (caisses depuis les ventes, saisie de secours, récapitulatif, droits, triggers, rapport) et `service-rules.test.ts` (catégories, sommes exactes).
+- `service-day.test.ts`, `haccp-routines.test.ts` mis à jour ; `service-reminders.test.ts` supprimé avec le service.
+
+## [0.149.0] — 01/12/2026 — Planning : notes du jour, publication par équipe, échanges de shift retirés
+### Ajouté
+- **Notes et événements** (table `planning_day_notes`) : une note par jour (livraison, privatisation, événement…) sur une ligne en haut du planning, saisie directement dans la case ; reprise dans le PDF et, une fois la semaine publiée, dans l'espace salarié.
+- **Publication par équipe** (`planning_weeks.published_teams`) : « Publier Cuisine » ou « Dépublier Salle » depuis le bandeau de chaque équipe ; les salariés d'une équipe non publiée ne voient pas encore la semaine ; seuls les salariés de l'équipe concernée reçoivent l'e-mail. « Publier la semaine » publie toujours tout.
+- **PDF de la version publiée** (`planning_weeks.published_pdf`) : archivé à chaque publication (seulement les équipes publiées), téléchargeable par « PDF publié » ; effacé si la semaine est entièrement dépubliée.
+### Retiré
+- **Échanges de shift** (v0.121), à la demande du porteur : page `/moi/echanges` et entrée du menu, lien « Échanger » sous chaque shift, alerte « proposition d'échange » de l'espace salarié, section « Échanges de shift » de `/equipe/demandes` (la page devient « Demandes d'absence »), compteur du menu Équipe, e-mails d'échange et expiration automatique du planificateur. Seul le responsable modifie le planning. La table `shift_swaps` est gardée telle quelle (aucune donnée supprimée, ADR-161).
+### Sécurité
+- `team.manage` pour écrire, `team.view` pour le PDF archivé ; établissement vérifié ; audit `planning.note`, `planning.note_delete`, `planning.publish` / `planning.unpublish` avec l'équipe.
+### Technique
+- Migration 0109. ADR-160, ADR-161, K-255 ; K-203 clos.
+### Tests
+- `planning-equipes.test.ts` ; tests des échanges de shift retirés (`staff-app.test.ts`, `geofence.test.ts`) ; scénario e2e « notes du jour, publication par équipe, PDF publié archivé ».
+## [0.148.0] — 01/12/2026 — Coût des fiches techniques tiré des factures Pennylane
+### Ajouté
+- **Prix des articles depuis les factures Pennylane, sans saisie** : chaque ligne des factures fournisseurs lues dans Pennylane est reliée à un article (correspondance déjà confirmée, référence, ou libellé très ressemblant sans concurrent proche), son prix est ramené à l'unité de stock (kg, g, L, pièce, colis via le conditionnement) et devient le dernier prix connu de l'article (source « facture Pennylane »). Le coût de chaque fiche technique suit ainsi chaque nouvelle facture, au jour le jour ; recalcul à chaque synchronisation.
+- Page **Achats › Historique des prix › Prix depuis Pennylane** : libellés à confirmer une seule fois (article suggéré, « pas un produit stocké », ou création de l'article en un clic), puis appliqués à toutes les factures suivantes du fournisseur ; dernier prix tiré des factures pour chaque article.
+- Historique des prix d'un article et alertes de hausse : les factures Pennylane y figurent.
+### Technique
+- Migration 0108 (`pennylane_item_prices`, `invoice_label_links`). Règles pures `src/lib/stock/invoice-line-pricing.ts` ; service `pennylane-prices.ts` (appelé par `runPennylaneSync`) ; `lastPrices` et `firstPricesInWindow` lisent la nouvelle source ; à date égale, la facture ou la réception saisie dans ALTAIR l'emporte. Avoirs, frais de port, consignes et remises écartés. ADR-159, K-254.
+### Tests
+- `invoice-line-pricing.test.ts`, `pennylane-prices.test.ts`.
+
+## [0.147.0] — 30/11/2026 — Références apprises des bons de livraison
+### Ajouté
+- **Références apprises sans saisie** : à la lecture d'un bon de livraison, une ligne rapprochée par son libellé (ressemblance ≥ 0,85) d'un produit commandé enregistre sa référence sur la fiche si elle y manque : code-barres (EAN/UPC/GTIN, clé de contrôle vérifiée) ou référence fournisseur (fiche sans fournisseur habituel ou chez ce fournisseur). Le bon suivant est reconnu par sa référence, même si le libellé change ; le scan à l'inventaire retrouve aussi le produit.
+- Carte « Contrôle fournisseur » : « Appris pour les prochains bons : … ».
+### Technique
+- Règles pures `src/lib/stock/reference-learning.ts` (rien n'est écrasé ; code déjà porté par un autre produit ou lu sur deux lignes : ignoré). Audit `purchase_item.references_learned`, liste gardée sur la lecture (`extracted.learned`, sans migration). ADR-158.
+### Tests
+- `reference-learning.test.ts`, `delivery-note-learning.test.ts`.
+
+## [0.146.0] — 30/11/2026 — Historique des prix d'offre (K-120)
+### Ajouté
+- **Historique des prix d'offre** (`supplier_offer_prices`) : un point à la création, à chaque changement de prix ou de contenu (saisie ou mercuriale importée), reprise du prix courant des offres existantes à la migration ; affiché sous chaque offre (page de prix d'un article) avec la variation en %.
+- **Offre modifiée à la main chez le fournisseur habituel** : le prix ramené à l'unité de stock devient le prix catalogue et un changement `manual` est tracé ; la hausse est mesurée et alertée comme une mercuriale importée. Offre d'un autre fournisseur, d'une autre référence ou au contenu non convertible : historique seulement.
+### Technique
+- Migration 0107 (table et reprise). ADR-157 ; K-120 résolu.
+### Tests
+- `offer-price-history.test.ts`.
+
+## [0.145.0] — 30/11/2026 — Bon de livraison lu sur le serveur, sans clé d'IA
+### Modifié
+- **Lecture locale et gratuite par défaut** : la photo ou le PDF du bon de livraison est lu par Tesseract 5 (français + anglais) installé dans l'image du serveur ; un PDF produit par un logiciel est lu directement (`pdftotext -layout`), un PDF scanné est converti en images (`pdftoppm`, 200 dpi, 3 pages au plus). Aucun service externe, aucun coût.
+- **Découpage par règles** (`src/lib/ocr/delivery-note-text.ts`) : numéro et date du bon, référence en tête de ligne, libellé (les « 82% » restent dans le nom), unité, et colonnes reconnues par cohérence quantité × prix unitaire = montant au centime ; sinon quantité seule et montant s'il a des centimes. Totaux, TVA, en-têtes et mentions légales écartés ; une ligne sans prix cohérent n'est gardée que si son libellé ressemble à un produit de la commande.
+- **Clé Anthropic facultative** : utilisée seulement si elle est active et sous son plafond mensuel ; démonstration, clé absente ou plafond atteint → lecture locale. Le moteur utilisé est enregistré (`extracted.engine`, audit) et affiché sur la commande.
+- Rapprochement des libellés : « Œ » et « Æ » ramenés à « oe » et « ae » (« Œufs » ↔ « Oeufs plein air »).
+### Technique
+- Image Docker : paquets `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`, `poppler-utils`. Transport simulé `ALTAIR_OCR_TRANSPORT=mock` (tests, CI). ADR-156 ; K-184 mis à jour.
+### Tests
+- `delivery-note-text.test.ts` (texte réel d'une photo lue par Tesseract), `delivery-note-ocr.test.ts` (vraie lecture d'une photo de test quand Tesseract est installé), `supplier-control.test.ts` (lecture sans clé), e2e (bon lu sans clé).
 ## [0.144.0] — 01/12/2026 — Trésorerie automatique depuis Pennylane
 ### Ajouté
 - **Prévision et échéances** (`/banque/tresorerie`) : tout est lu dans Pennylane, en lecture seule, sans saisie. Solde des comptes bancaires Pennylane (nouvelle liste `GET /bank_accounts`, droit « bank_accounts:readonly ») ; secours signalé : relevés importés dans ALTAIR.

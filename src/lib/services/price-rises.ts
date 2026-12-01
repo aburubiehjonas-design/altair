@@ -1,6 +1,6 @@
 /**
  * Hausses de prix sur une fenêtre glissante et impact annuel (FIN-PURCH-004 et 005, ADR-090).
- * P1 = dernier prix connu (facture, réception, ou catalogue / mercuriale plus récent), P0 = dernier prix connu au début de la fenêtre
+ * P1 = dernier prix connu (facture, réception, facture Pennylane, ou catalogue / mercuriale plus récent), P0 = dernier prix connu au début de la fenêtre
  * (à défaut, premier prix de la fenêtre). Transferts entre établissements exclus : ce ne sont pas des prix fournisseurs.
  * Chaque fonction publique : permission, filtrage organization_id, contrôle d'établissement (aucune écriture).
  */
@@ -55,6 +55,12 @@ async function firstPricesInWindow(ctx: AccessContext, establishmentIds: string[
     .where(and(eq(schema.catalogPriceChanges.organizationId, ctx.organizationId), gt(schema.catalogPriceChanges.effectiveDate, start), lte(schema.catalogPriceChanges.effectiveDate, today), inArray(schema.catalogPriceChanges.itemId, itemIds)))
     .orderBy(schema.catalogPriceChanges.effectiveDate, schema.catalogPriceChanges.createdAt);
   for (const r of cat) cand.push({ itemId: r.itemId, price: r.price, date: r.date, source: "catalogue", supplier: r.supplier ?? "Prix catalogue" });
+  const pl = await dbx.select({ itemId: schema.pennylaneItemPrices.itemId, price: schema.pennylaneItemPrices.unitPriceHt, date: schema.pennylaneItemPrices.invoiceDate, supplier: schema.pennylaneItemPrices.supplierName })
+    .from(schema.pennylaneItemPrices)
+    .where(and(eq(schema.pennylaneItemPrices.organizationId, ctx.organizationId), inArray(schema.pennylaneItemPrices.establishmentId, establishmentIds),
+      gt(schema.pennylaneItemPrices.invoiceDate, start), lte(schema.pennylaneItemPrices.invoiceDate, today), inArray(schema.pennylaneItemPrices.itemId, itemIds)))
+    .orderBy(schema.pennylaneItemPrices.invoiceDate, schema.pennylaneItemPrices.lineIndex);
+  for (const r of pl) cand.push({ itemId: r.itemId, price: r.price, date: r.date, source: "pennylane", supplier: r.supplier ?? "Facture Pennylane" });
   // Tri stable par date : à date égale, l'ordre facture → réception → catalogue est conservé.
   for (const c of [...cand].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) if (!out.has(c.itemId)) out.set(c.itemId, { price: c.price, date: c.date, source: c.source, supplier: c.supplier });
   return out;

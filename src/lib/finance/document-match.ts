@@ -47,7 +47,7 @@ export interface MatchedLine {
 const STOP = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "et", "a", "au", "aux", "en", "x", "kg", "g", "l", "cl", "ml", "pce", "pc", "piece", "pieces", "colis", "carton", "u", "un", "une", "par", "sac", "bt", "btl"]);
 
 export function normalizeLabel(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return s.replace(/œ/gi, "oe").replace(/æ/gi, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 function tokens(s: string): Set<string> {
   return new Set(normalizeLabel(s).split(" ").filter((t) => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t)).map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)));
@@ -80,7 +80,7 @@ function unitOf(u: string | null | undefined): string | null {
 }
 
 /** Quantité du document en unité de stock, ou la raison pour laquelle elle ne peut pas l'être. */
-function toStock(e: ExpectedLine, q: D, rawUnit: string | null | undefined): { q: D | null; why: string | null } {
+export function toStock(e: Pick<ExpectedLine, "unit" | "packSize">, q: D, rawUnit: string | null | undefined): { q: D | null; why: string | null } {
   let unit = unitOf(rawUnit);
   if (unit === "ml") { q = q.div(1000); unit = "L"; }
   if (!unit || unit === e.unit) return { q, why: null };

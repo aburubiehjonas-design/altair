@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MODULES, MODULE_STATUSES, MODULE_STATUS_HELP, MODULE_STATUS_LABEL, isModuleStarted } from "@/lib/modules/registry";
+import { MODULES, MODULE_STATUSES, MODULE_STATUS_HELP, MODULE_STATUS_LABEL, isModuleStarted, visibleModules } from "@/lib/modules/registry";
 import { CONNECTORS, CONNECTOR_FAMILIES, VERIFICATION_LABEL } from "@/lib/integrations/registry";
 
 const APP = path.resolve("src/app");
@@ -92,5 +92,16 @@ describe("registre des intégrations", () => {
       if (c.fallbackHref) expect(hasPage(APP, segmentsOf(c.fallbackHref)), `${c.provider} → ${c.fallbackHref}`).toBe(true);
       if (c.docsUrl) expect(c.docsUrl, c.provider).toMatch(/^https:\/\//);
     }
+  });
+});
+
+describe("Menu", () => {
+  it("« Intelligence », « Tâches » et « Marketing » retirées du menu (v0.152), mais toujours connues pour les pages et les retours", () => {
+    const shown = visibleModules().map((m) => m.slug);
+    for (const slug of ["intelligence", "taches", "marketing"]) expect(shown).not.toContain(slug);
+    expect(MODULES.map((m) => m.slug)).toEqual(expect.arrayContaining(["intelligence", "taches", "marketing"]));
+    expect(shown.length).toBe(MODULES.length - 3);
+    // Les autres modules de Croissance restent dans le menu.
+    for (const slug of ["studio", "reseaux-sociaux", "reputation", "referencement"]) expect(shown).toContain(slug);
   });
 });

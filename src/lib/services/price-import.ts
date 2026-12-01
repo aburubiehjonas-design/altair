@@ -12,6 +12,7 @@ import { writeAudit } from "./audit";
 import { lastPrices } from "./stock";
 import { listEstablishments } from "./structure";
 import { purchaseControlFor } from "./purchase-settings";
+import { recordOfferPriceUnchecked } from "./supplier-offers";
 
 export class PriceImportError extends Error {}
 
@@ -122,10 +123,13 @@ export async function applyPriceList(ctx: AccessContext, supplierId: string, inp
         eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.itemId, it.id), eq(schema.supplierOffers.supplierId, supplier.id),
         isNull(schema.supplierOffers.archivedAt), sql`lower(coalesce(${schema.supplierOffers.supplierRef}, '')) = ${(ref ?? "").toLowerCase()}`));
       if (existing) {
-        await tx.update(schema.supplierOffers).set({ ...offer, source: "import", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, existing.id));
+        const [before] = await tx.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.id, existing.id));
+        const [o] = await tx.update(schema.supplierOffers).set({ ...offer, source: "import", updatedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.supplierOffers.id, existing.id)).returning();
+        await recordOfferPriceUnchecked(tx, ctx, o!, "import", before);
         offers.push({ itemId: it.id, offerId: existing.id, created: false });
       } else {
-        const [o] = await tx.insert(schema.supplierOffers).values({ ...offer, organizationId: ctx.organizationId, itemId: it.id, supplierId: supplier.id, supplierRef: ref, source: "import", createdBy: ctx.userId }).returning({ id: schema.supplierOffers.id });
+        const [o] = await tx.insert(schema.supplierOffers).values({ ...offer, organizationId: ctx.organizationId, itemId: it.id, supplierId: supplier.id, supplierRef: ref, source: "import", createdBy: ctx.userId }).returning();
+        await recordOfferPriceUnchecked(tx, ctx, o!, "import");
         offers.push({ itemId: it.id, offerId: o!.id, created: true });
       }
       await tx.update(schema.purchaseItems).set({

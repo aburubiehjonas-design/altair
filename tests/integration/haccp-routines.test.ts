@@ -4,7 +4,7 @@ import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { saveEquipment } from "@/lib/services/haccp";
 import {
-  archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, cleaningPlan, createChecklistPresets, createCleaningPreset, listChecklistRuns, listChecklistTemplates,
+  archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, cleaningPlan, createCleaningPreset, listChecklistRuns, listChecklistTemplates,
   listCleaningRecords, listFryers, listOilChecks, recordCleaning, recordOilCheck, routineStats, saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist,
 } from "@/lib/services/haccp-routines";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -60,11 +60,10 @@ describe("plan de nettoyage", () => {
 });
 
 describe("check-lists", () => {
-  it("check-lists types puis remplissage oui / non / non évalué", async () => {
-    expect(await createChecklistPresets(A.ctx, est)).toBe(4);
-    expect(await createChecklistPresets(A.ctx, est)).toBe(0);
+  it("check-list créée puis remplissage oui / non / non évalué (pas de check-list type d'ouverture ni de fermeture)", async () => {
+    await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Contrôles cuisine", items: ["Frigos relevés", "Frigo 2 relevé", "Plans désinfectés", "Poubelles vidées"] });
     const [open] = await listChecklistTemplates(A.ctx, est);
-    expect(open!.template.name).toBe("Ouverture");
+    expect(open!.template.name).toBe("Contrôles cuisine");
     const n = open!.template.items.length;
     const answers: { answer: "oui" | "non" | "na"; comment?: string }[] = Array.from({ length: n }, () => ({ answer: "oui" }));
     answers[1] = { answer: "non" as const };
@@ -78,9 +77,9 @@ describe("check-lists", () => {
   });
   it("modifier un modèle ne change pas les check-lists déjà remplies", async () => {
     const [open] = await listChecklistTemplates(A.ctx, est);
-    await saveChecklistTemplate(A.ctx, open!.template.id, { establishmentId: est, name: "Ouverture cuisine", items: ["Point unique"] });
+    await saveChecklistTemplate(A.ctx, open!.template.id, { establishmentId: est, name: "Contrôles du matin", items: ["Point unique"] });
     const runs = await listChecklistRuns(A.ctx, [est], all);
-    expect(runs[0]!.run.templateName).toBe("Ouverture");
+    expect(runs[0]!.run.templateName).toBe("Contrôles cuisine");
     expect(runs[0]!.run.answers.length).toBeGreaterThan(1);
     await expect(saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Vide", items: [" "] })).rejects.toThrow(/au moins un point/);
     await cancelChecklistRun(A.ctx, runs[0]!.run.id, "Doublon");
@@ -117,8 +116,8 @@ describe("tableau de bord", () => {
     expect(s.cleaning.total).toBe(1);
     expect(s.cleaning.freshness).toBe("ok");
     expect(s.cleaning.dueToday).toBeGreaterThan(5);
-    expect(s.checklists.templates).toBe(4);
-    expect(s.checklists.notDoneToday).toEqual(["Ouverture cuisine", "Fermeture", "Ouverture salle", "Fermeture salle"]);
+    expect(s.checklists.templates).toBe(1);
+    expect(s.checklists.notDoneToday).toEqual(["Contrôles du matin"]);
     expect(s.oils.total).toBe(2);
     expect(s.nonConform7d).toBe(1);
   });

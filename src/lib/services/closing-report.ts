@@ -33,8 +33,8 @@ import { receptionGaps } from "./orders";
 import { listReadings, listReceptionControls, todayRound } from "./haccp";
 import { cleaningDueOn, listChecklistRuns, listChecklistTemplates, listOilChecks } from "./haccp-routines";
 import { dayTasks } from "./tasks";
-import { checklistDuties } from "./service-day";
 import { cashDay } from "./cash-counts";
+import { closingTillTotal } from "./waiter-closings";
 import { listIncidents } from "./incidents";
 import { listLogbook } from "./logbook";
 import { dutyLabel, incidentKindLabel, incidentSeverityLabel, logbookCategoryLabel } from "@/lib/ops/service";
@@ -105,7 +105,7 @@ export async function closingReport(ctx: AccessContext, establishmentId: string,
     { code: "stocks", title: "Stocks : signaux du jour", permission: can("stock.view"), compare: ["j1"], build: (d, main) => stockSection(ctx, establishmentId, d, main, finance, can("purchases.view"), opts, dbx) },
     { code: "haccp", title: "HACCP", permission: can("haccp.view"), compare: ["j1", "weekdayN1"], build: (d, main) => haccpSection(ctx, establishmentId, d, main, d < today, opts, dbx) },
     { code: "taches", title: "Tâches", permission: can("tasks.view"), compare: ["j1", "weekdayN1"], build: (d, main) => tasksSection(ctx, establishmentId, d, main, now, opts, dbx) },
-    { code: "service", title: "Service : ouverture, fermeture, caisse et registres", permission: can("tasks.view"), compare: ["j1"], build: (d, main) => serviceSection(ctx, establishmentId, d, main, now, opts, dbx) },
+    { code: "service", title: "Service : caisse et registres", permission: can("tasks.view"), compare: ["j1"], build: (d, main) => serviceSection(ctx, establishmentId, d, main, now, opts, dbx) },
     { code: "pointage", title: "Pointage et présence", permission: can("clock.view"), compare: ["j1", "weekdayN1"], build: (d, main) => clockSection(ctx, establishmentId, d, main, d < today, now, opts, dbx) },
     {
       code: "masse_salariale", title: "Masse salariale estimée", permission: finance, compare: ["j1", "weekdayN1"],
@@ -308,7 +308,7 @@ async function tasksSection(ctx: AccessContext, est: string, d: string, main: bo
 }
 
 /**
- * Service du jour (v0.127) : check-lists d'ouverture et de fermeture (attribuées par le planning), photos de preuve,
+ * Service du jour (v0.127) : photos de preuve,
  * comptage de caisse (montants avec finance.view seulement), incidents et cahier de liaison du jour.
  */
 async function serviceSection(ctx: AccessContext, est: string, d: string, main: boolean, now: Date, opts: (d: string, o: Omit<FigureOpts, "period" | "isDemo">) => FigureOpts, dbx: DB): Promise<Built> {
@@ -317,19 +317,10 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
   const period = dayPeriod(d);
   let photos = 0;
   if (can("haccp.view")) {
-    const duties = await checklistDuties(ctx, est, d, now, dbx);
-    const src = ["Check-lists (HACCP) attribuées par le planning du jour (Service du jour)"];
-    for (const [moment, key, label] of [["ouverture", "service.opening_missed", "Check-lists d'ouverture non faites"], ["fermeture", "service.closing_missed", "Check-lists de fermeture non faites"]] as const) {
-      const list = duties.filter((x) => x.moment === moment);
-      figures.push(countFigure(key, label, list.length ? list.filter((x) => !x.run).length : null, opts(d, { formula: `Check-lists « ${moment} » actives sans passage non annulé ce jour`, sources: src,
-        missingReason: `Aucune check-list d'${moment === "ouverture" ? "ouverture" : "fermeture"} configurée (HACCP › Check-lists, champ « Moment du service »).` })));
-    }
-    photos += duties.reduce((t, x) => t + (x.run?.photoCount ?? 0), 0);
-    if (main) {
-      const shown = duties.filter((x) => x.moment === "ouverture" || x.moment === "fermeture");
-      if (shown.length) tables.push({ title: "Ouverture et fermeture", columns: ["Check-list", "Prévue pour (planning)", "Faite"],
-        rows: shown.map((x) => [x.template.name, dutyLabel(x.people, x.template.team), x.run ? `${parisHHMM(new Date(x.run.doneAt))} par ${x.run.by}${x.run.noCount ? ` (${x.run.noCount} non)` : ""}` : "Non faite"]) });
-    }
+    const r = schema.checklistRuns, tpl = schema.checklistTemplates;
+    const [p] = await dbx.select({ n: sql<number>`coalesce(sum(${r.photoCount}), 0)::int` }).from(r).innerJoin(tpl, eq(tpl.id, r.templateId))
+      .where(and(eq(tpl.organizationId, ctx.organizationId), eq(tpl.establishmentId, est), sql`${r.cancelledAt} IS NULL AND (${r.doneAt} AT TIME ZONE 'Europe/Paris')::date = ${d}::date`));
+    photos += Number(p!.n);
   }
   if (can("tasks.view")) {
     const tc = schema.taskCompletions;
@@ -367,6 +358,13 @@ async function serviceSection(ctx: AccessContext, est: string, d: string, main: 
   figures.push(countFigure("service.photos", "Photos de preuve", photos, opts(d, { formula: "Photos jointes ce jour aux check-lists, tâches, incidents, messages et comptages de caisse que votre rôle peut voir", sources: ["Service du jour"] })));
   if (can("finance.view") && can("cash.count") && can("sales.view")) {
     const c = await cashDay(ctx, est, d, dbx);
+    if (can("team.view")) {
+      const t = await closingTillTotal(ctx, est, d, dbx);
+      figures.push(eurFigure("service.till_total", "Total clôture caisse (tous les serveurs)", t.total, opts(d, { status: "real_unvalidated", reliability: t.missing ? "medium" : "high",
+        formula: "Σ caisses des serveurs (groupe + CB + espèces + autres) : ventes importées rangées par serveur et mode de paiement, ou saisie de secours",
+        sources: ["Ventes importées (caisse officielle)", "Clôture des caisses serveurs (Service du jour)"],
+        warnings: t.missing ? [`${t.missing} serveur(s) sans caisse connue, non comptés.`] : [], missingReason: "Aucune vente importée ni caisse saisie ce jour (Service › Caisse)." })));
+    }
     const src = ["Comptage de caisse (Service du jour)"];
     const missing = "Aucun comptage de caisse de fermeture ce jour (Service › Caisse).";
     figures.push(eurFigure("service.cash_counted", "Caisse comptée (fermeture)", c.closing ? c.closing.countedTotal : null, opts(d, { status: "real_unvalidated", reliability: "high", formula: "Σ billets et pièces × valeur, dernier comptage de fermeture non annulé", sources: src, missingReason: missing })));
