@@ -29,7 +29,7 @@ export default async function InstallGuidePage() {
       <div className="grid max-w-5xl gap-4">
         <Card data-guide="telephone">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold"><Smartphone className="h-5 w-5 text-accent" aria-hidden />1. L&apos;application salarié sur le téléphone de chacun</h2>
-          <p className="mb-4 text-sm text-muted">Chaque salarié voit son planning, ses documents (bulletins, contrats à signer), échange ses shifts, pointe, reçoit les messages de l&apos;équipe et du staff.</p>
+          <p className="mb-4 text-sm text-muted">Chaque salarié voit son planning, ses documents (bulletins, contrats à signer), pointe, reçoit les messages de l&apos;équipe et du staff.</p>
           <ol className="space-y-3">
             <Step n={1}>{team ? <>Le responsable ouvre l&apos;accès : <Link href="/equipe" className="text-accent hover:underline">Équipe</Link>, fiche du salarié, « Accès salarié » (choisir « Espace salarié complet »). </> : <>Votre responsable ouvre votre accès depuis votre fiche salarié. </>}Le salarié reçoit un e-mail pour choisir son mot de passe.</Step>
             <Step n={2}>Sur son téléphone, il ouvre le lien de l&apos;e-mail puis se connecte.</Step>
