@@ -3,7 +3,8 @@ import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { ACTIONS, DEFAULT_MINUTES, SEVERITIES, TRIGGERS, TRIGGER_GROUPS, RUN_FROM_HOUR, RUN_UNTIL_HOUR, actionCardLabel, isDraftAction, triggerLabel, type RuleParams } from "@/lib/automations/rules";
-import { automationsOverview, members } from "@/lib/services/automations";
+import { automationsOverview, countPendingApprovals, members } from "@/lib/services/automations";
+import { DELAY_CHOICES, RULE_WEEKDAYS, advancedSummary, type RuleConditions } from "@/lib/automations/advanced";
 import { activeMailConfig } from "@/lib/services/mail";
 import { listEstablishments } from "@/lib/services/structure";
 import { ActionForm } from "@/components/ui/action-form";
@@ -16,9 +17,10 @@ const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris",
 
 function RuleFields({ prefix, v, establishments, people, mail }: {
   prefix: string; mail: boolean;
-  v: { name: string; trigger: string; minSeverity: string; establishmentId: string | null; recipientIds: string[]; byEmail: boolean; action: string; params: RuleParams };
+  v: { name: string; trigger: string; minSeverity: string; establishmentId: string | null; recipientIds: string[]; byEmail: boolean; action: string; params: RuleParams; conditions?: RuleConditions | null; delayMinutes?: number | null; approverId?: string | null };
   establishments: { id: string; name: string }[]; people: { id: string; name: string; role: string }[];
 }) {
+  const c = v.conditions ?? {};
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><Label htmlFor={`${prefix}-name`} required>Nom</Label><Input id={`${prefix}-name`} name="name" required defaultValue={v.name} placeholder="Ex. Prévenir le chef d'une rupture" /></div>
@@ -60,6 +62,33 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
         <input type="checkbox" name="byEmail" defaultChecked={v.byEmail} className="h-4 w-4" />
         Aussi par e-mail{mail ? "" : " (la boîte d'envoi n'est pas configurée : seule la cloche sera utilisée)"}
       </label>
+      <details className="sm:col-span-2 rounded-lg border border-border px-3 py-2" data-advanced open={!!(c.weekdays?.length || c.hourFrom || c.keyword || v.delayMinutes || v.approverId)}>
+        <summary className="cursor-pointer text-sm">Conditions, délai et validation (facultatif)</summary>
+        <div className="mt-3 space-y-3">
+          <fieldset className="min-w-0">
+            <legend className="mb-1.5 text-xs font-medium text-muted">Seulement ces jours (aucun coché = tous les jours)</legend>
+            <div className="flex flex-wrap gap-1">{RULE_WEEKDAYS.map((w) => (
+              <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                <input type="checkbox" name="condWeekdays" value={w.n} defaultChecked={!!c.weekdays?.includes(w.n)} className="h-4 w-4" />{w.short}
+              </label>
+            ))}</div>
+          </fieldset>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="min-w-0"><Label htmlFor={`${prefix}-hf`}>De (heure de Paris)</Label><Input id={`${prefix}-hf`} name="condHourFrom" type="time" step={900} defaultValue={c.hourFrom ?? ""} /></div>
+            <div className="min-w-0"><Label htmlFor={`${prefix}-ht`}>À</Label><Input id={`${prefix}-ht`} name="condHourTo" type="time" step={900} defaultValue={c.hourTo ?? ""} /></div>
+            <div className="min-w-0"><Label htmlFor={`${prefix}-kw`}>Contient le mot</Label><Input id={`${prefix}-kw`} name="condKeyword" maxLength={60} defaultValue={c.keyword ?? ""} placeholder="Ex. chambre froide" /></div>
+          </div>
+          <p className="text-xs text-muted">Une plage « 22:00 → 02:00 » passe minuit. Le mot est cherché dans le titre et le détail de la situation, sans tenir compte des accents ni des majuscules.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0"><Label htmlFor={`${prefix}-delay`}>Délai avant de prévenir</Label>
+              <Select id={`${prefix}-delay`} name="delayMinutes" defaultValue={String(v.delayMinutes ?? 0)}>{DELAY_CHOICES.map((d) => <option key={d.minutes} value={d.minutes}>{d.label}</option>)}</Select>
+              <p className="mt-1 text-xs text-muted">La situation doit durer au moins ce temps (vérifié toutes les 15 minutes) ; réglée entre-temps, personne n&apos;est dérangé.</p></div>
+            {!isDraftAction(v.action) && <div className="min-w-0"><Label htmlFor={`${prefix}-appr`}>Validation avant de prévenir</Label>
+              <Select id={`${prefix}-appr`} name="approverId" defaultValue={v.approverId ?? ""}><option value="">Sans validation</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
+              <p className="mt-1 text-xs text-muted">Cette personne reçoit d&apos;abord la situation (avec ses propres droits) et décide : valider prévient les destinataires, refuser demande un motif.</p></div>}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
@@ -70,6 +99,7 @@ export default async function AutomationsPage() {
   const people = await members(s.ctx);
   const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const mail = !!(await activeMailConfig(s.ctx.organizationId));
+  const toApprove = await countPendingApprovals(s.ctx);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "Ancien membre";
   return (
     <>
@@ -98,6 +128,11 @@ export default async function AutomationsPage() {
             <p className="text-xs text-muted">Bons de commande, demandes d&apos;avoir et demandes d&apos;intervention préparés par les règles : rien n&apos;existe dans les modules avant validation.</p></div>
           <Link href="/automatisations/brouillons" className={btn}>Voir les brouillons</Link>
         </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3" data-approvals-card>
+          <div className="min-w-0"><p className="font-medium">Situations à valider ({toApprove})</p>
+            <p className="text-xs text-muted">Règles avec validation : les destinataires ne sont prévenus qu&apos;après votre accord.</p></div>
+          <Link href="/automatisations/validations" className={btn}>Voir mes validations</Link>
+        </div>
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
@@ -111,6 +146,7 @@ export default async function AutomationsPage() {
                   <p className="font-medium">{r.name}</p>
                   <p className="text-xs text-muted">SI {triggerLabel(r.trigger).toLowerCase()}{r.minSeverity === "danger" ? " (urgent seulement)" : ""} · {r.establishmentName ?? "tous les établissements"}</p>
                   <p className="text-xs text-muted">{isDraftAction(r.action) ? `ALORS ${actionCardLabel(r.action)} · prévenir ${r.recipientIds.map(nameOf).join(", ")}` : `ALORS prévenir ${r.recipientIds.map(nameOf).join(", ")}`}{r.byEmail ? " · cloche et e-mail" : " · cloche"}{r.lastTriggeredAt ? ` · dernier déclenchement le ${stamp(r.lastTriggeredAt)}` : ""}</p>
+                  {advancedSummary(r, r.approverId ? nameOf(r.approverId) : null).length > 0 && <p className="text-xs text-muted" data-rule-advanced>{advancedSummary(r, r.approverId ? nameOf(r.approverId) : null).join(" · ")}</p>}
                 </div>
                 <Badge tone={r.enabled && !o.state.paused ? "success" : "neutral"}>{!r.enabled ? "En pause" : o.state.paused ? "Arrêt d'urgence" : "Active"}</Badge>
               </div>

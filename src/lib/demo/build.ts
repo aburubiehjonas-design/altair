@@ -129,8 +129,10 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
     for (let back = 0; back <= monthsBack; back++) {
       const { start, end } = monthBounds(today, back);
       const k = scale * activity(start, today);
+      // Charges fixes (loyer, assurance, abonnements) : même montant chaque mois, sans saisonnalité (repérées comme abonnements, FIN-SUBS-001).
+      const FIXED = new Set(["rent", "insurance", "telecom_software", "fees"]);
       const exp = async (category: Parameters<typeof createExpense>[1]["category"], label: string, ht: number, vatRate: string, dataStatus: "real_unvalidated" | "provisional" | "estimated") =>
-        createExpense(ctx, { establishmentId: est.id, category, label: `${label} (démo)`, supplier: "Fournisseur fictif", periodStart: start, periodEnd: end, amountHt: cents(ht * k * (0.95 + rnd() * 0.1)), vatRate, dataStatus });
+        createExpense(ctx, { establishmentId: est.id, category, label: `${label} (démo)`, supplier: "Fournisseur fictif", periodStart: start, periodEnd: end, amountHt: cents(FIXED.has(category) ? ht * scale : ht * k * (0.95 + rnd() * 0.1)), vatRate, dataStatus });
       const status = back === 0 ? "provisional" : "real_unvalidated";
       // Démonstration complète : achats par factures (14 derniers mois) et masse salariale estimée depuis les plannings validés.
       if (!opts.showcase || back > 13) {

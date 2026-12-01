@@ -1,5 +1,12 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.162 « Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements »)
+- [x] Challenges des serveurs : modèles, classement, objectifs, récompenses, records, clôture et notifications (ADR-172)
+- [x] Rapports personnalisables : indicateurs, ordre, aperçu, public, envoi sur seuil (ADR-173)
+- [x] Éditeur d'automatisations avancé : conditions, délai, validation avant envoi (ADR-174)
+- [x] Suivi des abonnements payés (ADR-175)
+- [ ] Réponses automatiques aux e-mails (brouillons à valider) après la fusion d'ALTAIR Mail (PR #167)
+
 ## Terminé (01/12/2026, v0.161 « Prévisions avec le calendrier, planning proposé, simulations »)
 - [x] Jours fériés, vacances scolaires (zones A, B, C) et événements dans les prévisions, effets mesurés sur l'historique (ADR-169)
 - [x] Planning proposé d'après les prévisions, ajouté en brouillon (ADR-170)

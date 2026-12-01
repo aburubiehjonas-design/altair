@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.162.0",
+    date: "2026-12-01",
+    title: "Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements",
+    highlights: [
+      { text: "Challenges des serveurs : doubles, desserts, apéritifs, digestifs, vins, meilleur CA ou CA par heure, calculés tout seuls depuis les ventes de la caisse. Objectif collectif, récompenses, classement en direct, records, et résultat envoyé à chacun à la fin.", href: "/ventes/challenges" },
+      { text: "Rapports sur mesure : choisissez les indicateurs et leur ordre, voyez l'aperçu, et choisissez le public (les serveurs et la cuisine ne voient jamais le résultat ni la trésorerie). Un envoi peut ne partir que si un seuil est dépassé, par exemple « food cost au-dessus de 32 % ».", href: "/rapports#personnaliser" },
+      { text: "Automatisations avancées : une règle peut ne s'appliquer que certains jours ou à certaines heures, seulement si la situation contient un mot, après un délai (si elle dure), ou après la validation d'une personne choisie.", href: "/automatisations" },
+      { text: "Nouvelle page Abonnements : tout ce que vous payez chaque mois, trimestre ou année, repéré tout seul dans les factures et les charges, avec le coût mensuel et annuel, la prochaine échéance, les hausses de prix et les abonnements à vérifier.", href: "/finance/abonnements" },
+    ],
+  },
+  {
     version: "0.161.0",
     date: "2026-12-01",
     title: "Prévisions avec le calendrier, planning proposé, simulations",

@@ -2628,10 +2628,19 @@ export const reportSchedules = pgTable("report_schedules", {
   lastPeriodFrom: date("last_period_from", { mode: "string" }),
   lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
   active: boolean("active").notNull().default(true),
+  /**
+   * Rapport personnalisé (v0.162, rapport de gestion seulement) : indicateurs choisis, dans l'ordre d'affichage (null = rapport
+   * complet), public visé (filtre de confidentialité : « equipe » et « cuisine » ne reçoivent jamais de résultat ni de charges)
+   * et condition d'envoi (seuil sur un indicateur ; sinon envoi à chaque période).
+   */
+  indicators: jsonb("indicators").$type<string[]>(),
+  audience: text("audience"),
+  sendCondition: jsonb("send_condition").$type<{ indicator: string; op: "lt" | "gt"; value: string }>(),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("report_schedules_org_idx").on(t.organizationId),
+  check("report_schedules_audience_ck", sql`${t.audience} IS NULL OR ${t.audience} IN ('proprietaire', 'direction', 'comptable', 'equipe', 'cuisine')`),
   check("report_schedules_freq_ck", sql`${t.frequency} IN ('daily', 'weekly', 'monthly')`),
   check("report_schedules_time_ck", sql`${t.sendTime} ~ '^(0[5-9]|1[0-9]|2[0-2]):(00|15|30|45)$'`),
   check("report_schedules_days_ck", sql`${t.frequency} <> 'daily' OR (CASE WHEN jsonb_typeof(${t.weekdays}) = 'array' THEN jsonb_array_length(${t.weekdays}) >= 1 ELSE false END)`),
@@ -3069,6 +3078,14 @@ export const automationRules = pgTable("automation_rules", {
   /** Seuils de la règle (chaînes décimales, jamais de flottant ; minutes en entier). */
   params: jsonb("params").$type<{ thresholdPct?: string; minAmountEur?: string; minutes?: number }>().notNull().default({}),
   enabled: boolean("enabled").notNull().default(true),
+  /**
+   * Éditeur avancé (v0.162) : conditions supplémentaires (jours de la semaine ISO, plage horaire de Paris, mot dans le titre),
+   * délai (la situation doit durer ce nombre de minutes avant d'être signalée) et validation (une personne valide chaque
+   * situation avant qu'elle parte aux destinataires).
+   */
+  conditions: jsonb("conditions").$type<{ weekdays?: number[]; hourFrom?: string; hourTo?: string; keyword?: string }>().notNull().default({}),
+  delayMinutes: integer("delay_minutes").notNull().default(0),
+  approverId: uuid("approver_id").references(() => users.id, { onDelete: "set null" }),
   lastTriggeredAt: timestamp("last_triggered_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
@@ -3077,6 +3094,7 @@ export const automationRules = pgTable("automation_rules", {
   index("automation_rules_org_idx").on(t.organizationId, t.enabled),
   check("automation_rules_severity_ck", sql`${t.minSeverity} IN ('warning', 'danger')`),
   check("automation_rules_action_ck", sql`${t.action} IN ('notify', 'draft_purchase_order', 'draft_credit_request', 'draft_maintenance_request')`),
+  check("automation_rules_delay_ck", sql`${t.delayMinutes} >= 0 AND ${t.delayMinutes} <= 10080`),
 ]);
 
 /**
@@ -4587,4 +4605,70 @@ export const forecastEvents = pgTable("forecast_events", {
   index("forecast_events_org_idx").on(t.organizationId, t.fromDay),
   check("forecast_events_range_ck", sql`${t.toDay} >= ${t.fromDay} AND ${t.toDay} - ${t.fromDay} <= 92`),
   check("forecast_events_impact_ck", sql`${t.impactPct} IS NULL OR (${t.impactPct} >= -100 AND ${t.impactPct} <= 500)`),
+]);
+
+/** Première détection d'une situation par une règle avec délai (v0.162) : signalée seulement si elle dure encore après le délai. */
+export const automationPending = pgTable("automation_pending", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleId: uuid("rule_id").notNull().references(() => automationRules.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  itemKey: text("item_key").notNull(),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.ruleId, t.userId, t.itemKey] }), index("automation_pending_org_idx").on(t.organizationId)]);
+
+/**
+ * Situations à valider avant envoi (v0.162) : une règle avec « validation » les dépose ici pour la personne chargée de valider ;
+ * une fois validée, chaque destinataire est prévenu (avec ses propres droits). Refus : motif obligatoire. Jamais supprimées.
+ */
+export const automationApprovals = pgTable("automation_approvals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleId: uuid("rule_id").notNull().references(() => automationRules.id, { onDelete: "cascade" }),
+  approverId: uuid("approver_id").notNull().references(() => users.id),
+  day: date("day", { mode: "string" }).notNull(),
+  itemKey: text("item_key").notNull(),
+  title: text("title").notNull(),
+  detail: text("detail"),
+  href: text("href"),
+  status: text("status").notNull().default("pending"),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  reason: text("reason"),
+  delivered: integer("delivered").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("automation_approvals_once_uq").on(t.ruleId, t.day, t.itemKey),
+  index("automation_approvals_org_idx").on(t.organizationId, t.status, t.createdAt),
+  check("automation_approvals_status_ck", sql`${t.status} IN ('pending', 'approved', 'rejected')`),
+  check("automation_approvals_reason_ck", sql`${t.status} <> 'rejected' OR ${t.reason} IS NOT NULL`),
+]);
+
+/**
+ * Challenges commerciaux des serveurs (v0.162, §12) : indicateur, mots-clés produits et familles, période, récompenses saisies
+ * (texte, traitement social à valider par l'expert-comptable) et objectif collectif. Le classement est calculé depuis les ventes ;
+ * à la clôture (lendemain de la fin), il est figé dans `results` (historique et records).
+ */
+export const salesChallenges = pgTable("sales_challenges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  preset: text("preset").notNull().default("perso"),
+  metric: text("metric").notNull(),
+  keywords: jsonb("keywords").$type<string[]>().notNull().default([]),
+  categories: jsonb("categories").$type<string[]>().notNull().default([]),
+  fromDay: date("from_day", { mode: "string" }).notNull(),
+  toDay: date("to_day", { mode: "string" }).notNull(),
+  rewards: jsonb("rewards").$type<{ rank: number; label: string }[]>().notNull().default([]),
+  targetValue: numeric("target_value", { precision: 14, scale: 3 }),
+  results: jsonb("results").$type<{ rank: number | null; label: string; employeeId: string | null; employeeName: string | null; score: string | null; reward: string | null }[]>(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("sales_challenges_org_idx").on(t.organizationId, t.establishmentId, t.toDay),
+  check("sales_challenges_metric_ck", sql`${t.metric} IN ('quantite', 'ca_ht', 'ca_heure')`),
+  check("sales_challenges_range_ck", sql`${t.toDay} >= ${t.fromDay} AND ${t.toDay} - ${t.fromDay} <= 366`),
+  check("sales_challenges_target_ck", sql`${t.targetValue} IS NULL OR ${t.targetValue} > 0`),
 ]);

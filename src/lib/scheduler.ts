@@ -2,6 +2,7 @@ import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
 import { runAllAutomations } from "@/lib/services/automations";
+import { runChallengeClosing } from "@/lib/services/challenges";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
@@ -65,6 +66,11 @@ export async function tick(now = new Date()) {
       const gp = await runGooglePosts(now, publicAppUrl());
       if (gp.generated || gp.published || gp.failed || gp.expired) console.info(`[planificateur] actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
     } catch (e) { console.error("[planificateur] actualités Google", e); }
+    // Challenges des serveurs terminés (v0.162) : classement figé et résultat notifié, une fois.
+    try {
+      const ch = await runChallengeClosing(todayParis(now));
+      if (ch.closed) console.info(`[planificateur] challenges clôturés : ${ch.closed}`);
+    } catch (e) { console.error("[planificateur] challenges", e); }
     // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
     const xp = await expireStaleDrafts(now);
     if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);

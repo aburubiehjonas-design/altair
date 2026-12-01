@@ -407,6 +407,26 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 ### FIN-STRATEGY-003 — objectif de bénéfice
 - Prix : objectif ÷ (CA × (1 − taux de commissions)) ; couverts : objectif ÷ (CA × taux de marge) ; food cost : objectif ÷ CA ; masse salariale : objectif ÷ masse salariale ; autres charges : objectif ÷ charges fixes hors personnel. Effort signalé irréaliste au-delà de 15 %, 30 %, 8 points, 25 %, 40 %.
 
+## 26. Challenges des serveurs (v0.162, `src/lib/team/challenges.ts`)
+### SALES-CHALLENGE-001 — lignes comptées
+- Ligne de vente attribuée à un serveur, dans l'établissement et la période ; produit contenant un mot-clé (mot entier, pluriel en « s » ou « x ») ou catégorie contenant une famille, sans accents ni majuscules. Sans mot-clé ni famille : toutes les ventes du serveur.
+### SALES-CHALLENGE-002 — score et classement
+- Quantité (ligne sans quantité = 1, signalé), CA HT, ou CA HT ÷ heures travaillées × 60 (heures validées, pointées, sinon planifiées de `/ventes/serveurs`) ; sans heures : « Donnée manquante », classé après. Décroissant, ex æquo au même rang.
+### SALES-CHALLENGE-003 — objectif et récompenses
+- Objectif collectif = somme des scores (quantité ou CA) ÷ objectif × 100, une décimale. Récompenses affichées telles que saisies, jamais versées en paie par ALTAIR (traitement social à valider par l'expert-comptable).
+
+## 27. Rapports personnalisés (v0.162, `src/lib/reports/custom.ts`)
+### REPORT-CUSTOM-001 à 003
+- Indicateurs choisis, dans l'ordre choisi ; une section suit l'ordre de son premier indicateur ; aucun choix = rapport complet. Public « equipe » et « cuisine » : liste autorisée fermée (jamais résultat, charges, trésorerie). Condition d'envoi : valeur brute (décimale) de l'indicateur comparée strictement à la valeur saisie (pourcentages en points) ; donnée manquante = pas d'envoi, journalisé.
+
+## 28. Abonnements payés (v0.162, `src/lib/finance/subscriptions.ts`)
+### FIN-SUBS-001 — détection
+- Même fournisseur (factures d'achat hors avoirs) ou même charge (catégorie + fournisseur ou libellé), 26 derniers mois ; paiements du même jour additionnés ; écarts mensuels 26–35 jours, trimestriels 84–97, annuels 350–380 pour au moins 80 % des écarts ; au moins 3 paiements (2 en annuel) ; chaque montant HT à ±20 % de la médiane. Charges saisies récurrentes reprises telles quelles.
+### FIN-SUBS-002 — coût
+- Coût mensuel = dernier montant HT ÷ mois de la fréquence, arrondi au centime ; annuel = mensuel × 12 (estimation).
+### FIN-SUBS-003 — alertes
+- Prochaine échéance = dernier paiement + fréquence (mois calendaires) ; « à vérifier » au-delà de 15 jours après ; hausse = (dernier − précédent) ÷ précédent × 100, une décimale.
+
 ## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
 Estimations de gestion : hors charges financières, amortissements et éléments exceptionnels ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
 
