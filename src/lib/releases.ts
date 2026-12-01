@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.137.0",
+    date: "2026-12-01",
+    title: "Objectifs du budget calculés depuis l'an dernier",
+    highlights: [
+      { text: "Dans le budget, choisissez une base (même mois de l'an dernier ou mois précédent) et un pourcentage, par exemple +5 % : ALTAIR calcule seul le chiffre d'affaires, les couverts, les charges, le food cost, le beverage cost et le labor cost visés.", href: "/finance/budget" },
+      { text: "Les achats et les salaires suivent le chiffre d'affaires ; le loyer, l'énergie et les autres charges fixes restent au niveau de la base. Le nombre de jours du mois est pris en compte." },
+      { text: "Objectif jour par jour : chaque jour est comparé au même jour de la semaine de l'an dernier (J−364), plus votre pourcentage. Un clic enregistre les objectifs du mois, ou de chaque mois jusqu'en décembre." },
+    ],
+  },
+  {
     version: "0.136.0",
     date: "2026-12-01",
     title: "Vos catégories Pennylane rangées toutes seules",

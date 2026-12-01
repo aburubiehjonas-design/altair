@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.137.0] — 01/12/2026 — Objectifs du budget calculés depuis l'historique
+### Ajouté
+- **Finance › Budget › Objectifs automatiques depuis l'historique** (demande du porteur) : base au choix (même mois de l'année précédente ou mois précédent) et évolution en % (−90 à +500) ; CA HT et couverts × facteur jours × (1 + g), food, beverage et labor cost au ratio de la base, charges = charges fixes de la base × facteur jours + charges variables × facteur jours × (1 + g) (FIN-BUDGET-002). Aperçu sans enregistrement, puis enregistrement du mois ou de chaque mois jusqu'en décembre depuis son propre mois N−1 (`budget.manage`, audit `budget.from_history`) ; une valeur sans base garde l'objectif déjà saisi.
+- **Objectif jour par jour** : CA du même jour de la semaine 364 jours plus tôt × (1 + g) ; un jour sans vente l'an dernier reste « Donnée manquante ».
+### Technique
+- `src/lib/finance/budget-growth.ts` (pur), `budgetFromHistory` et `applyBudgetFromHistory` dans `src/lib/services/budget.ts` (une lecture de l'enveloppe via `loadOperatingInputs`). Pas de migration.
+### Tests
+- Unitaires `budget-growth` ; intégration `budget-history` (aperçu N−1 + 10 %, J−364, droits, valeurs sans base conservées, jusqu'en décembre, audit).
+
 ## [0.136.0] — 01/12/2026 — Catégories Pennylane rangées automatiquement
 ### Ajouté
 - **Finance › Catégories Pennylane** (`/finance/categories-pennylane`, demande du porteur) : chaque catégorie lue dans Pennylane (factures fournisseurs et opérations bancaires, 12 derniers mois) avec son poste ALTAIR, rangée **automatiquement par son nom** (Food → achats alimentaires, Beverage → boissons, Loyers → loyer, Energie → énergie, Assurance, Logiciels / Abonnement / PTT → télécoms et logiciels, Maintenance / Petit Matériel / Consommable → nettoyage et maintenance, Comptable / Juridique / Prestataire externe → honoraires, Marketing, Amende → autres, rh → personnel), choix manuel en secours (`budget.manage`, audit `pennylane.category.map`) ; « Non catégorisé » et catégories sans poste signalés avec la liste des factures non comptées (FIN-PENNY-001, FIN-PENNY-003).

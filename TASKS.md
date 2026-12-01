@@ -506,5 +506,5 @@
 ## Terminé (v0.135, 01/12/2026, bénéfice avant et après impôt)
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente
 - [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.136
-- [ ] Budget : objectifs calculés depuis l'an dernier avec un % de progression choisi — demande du 01/12
+- [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.137
 - [ ] Météo (source publique gratuite) et fréquentation hôtelière Paris (INSEE) à côté des comparaisons — demande du 01/12
