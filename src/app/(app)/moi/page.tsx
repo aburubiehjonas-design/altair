@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, publishedWeek } from "@/lib/services/employee-space";
 import { mySignatures } from "@/lib/services/signatures";
+import { mySwapsToAnswer } from "@/lib/services/shift-swaps";
 import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -33,6 +34,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   }
   const [w, signatures] = await Promise.all([publishedWeek(s.ctx, date), mySignatures(s.ctx)]);
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length;
+  const swapsToAnswer = await mySwapsToAnswer(s.ctx);
   const mine = w.people.find((p) => p.isMe);
   const step = view === "jour" ? 1 : 7;
   const href = (d: string, v: View = view) => `/moi?vue=${v}&date=${d}`;
@@ -40,6 +42,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="Mon espace" title={`Bonjour ${me.firstName}`} description="Votre planning publié par votre responsable." />
+      {swapsToAnswer > 0 && <div className="mb-4"><Alert tone="info" title={`${swapsToAnswer} proposition${swapsToAnswer > 1 ? "s" : ""} d'échange de shift`}><Link href="/moi/echanges" className="text-accent underline">Répondre</Link></Alert></div>}
       {toSign > 0 && <div className="mb-4"><Alert tone="info" title={`${toSign} document${toSign > 1 ? "s" : ""} à signer`}><Link href="/moi/profil" className="text-accent underline">Les lire et les signer</Link></Alert></div>}
       <nav aria-label="Affichage" className="mb-4 flex gap-1 rounded-lg border border-border bg-surface p-1 text-sm sm:w-fit">
         {VIEWS.map((v) => (
@@ -77,6 +80,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
                           <div key={x.id} className="rounded-lg border border-border bg-surface-2 px-3 py-2">
                             <p className="flex flex-wrap items-center gap-2 text-sm font-medium">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}<span className="text-xs font-normal text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</span></p>
                             {x.note && <p className="text-xs text-muted">{x.note}</p>}
+                            {!x.validated && d >= today && <Link href={`/moi/echanges?shift=${x.id}`} className="mt-1 inline-flex items-center gap-1 text-xs text-accent hover:underline" data-swap-link><ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />Échanger</Link>}
                             {x.validated && <p className="mt-1 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Shift validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}${x.realMinutes !== null ? ` (${fmtHours(x.realMinutes)})` : ""}`}</p>}
                           </div>
                         ))}

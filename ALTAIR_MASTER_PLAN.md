@@ -1,5 +1,12 @@
 # ALTAIR — Plan maître (cahier des charges du porteur)
 
+## Règle directrice : zéro papier (Jonas, 30/11/2026)
+
+« Je souhaite avoir avec ALTAIR tout mon restaurant dessus. Plus aucun papier dans le restaurant. Tout est digitalisé et 100 % automatisé avec l'IA. »
+
+Chaque module remplace les formulaires, registres, check-lists, affichages et bons papier par leur équivalent numérique : saisie sur tablette ou téléphone, signature à l'écran, photo, horodatage et archivage. Les données arrivent d'abord par les connecteurs (Pennylane, Cashpad, réseaux sociaux, Google), et la saisie manuelle n'est qu'un secours. L'IA prend le relais quand la clé est active. Les règles de CLAUDE.md restent valables : aucune obligation inventée, les documents légaux sont « à valider par un professionnel », et une estimation n'est jamais présentée comme un résultat comptable.
+
+
 > Cahier des charges transmis par le porteur le 29/11/2026, en deux parties, à considérer comme un seul projet. Texte repris tel quel. Le suivi de réalisation est dans `ALTAIR_PROGRESS.md`. Le cahier fondateur du 27/11/2026 (version 1.0) reste la référence d'origine ; celui-ci le complète sans rien retirer.
 
 ---

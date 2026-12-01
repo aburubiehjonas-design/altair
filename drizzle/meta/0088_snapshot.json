@@ -1,5 +1,5 @@
 {
-  "id": "0a83fc1a-af02-44ab-b11d-868da39cb473",
+  "id": "e70001cf-3c86-4e10-af0b-651ed89a5d5b",
   "prevId": "55277e05-c4c8-4031-a338-3bd432863cab",
   "version": "7",
   "dialect": "postgresql",
@@ -12050,6 +12050,236 @@
       },
       "isRLSEnabled": false
     },
+    "public.leave_adjustments": {
+      "name": "leave_adjustments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counter": {
+          "name": "counter",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_date": {
+          "name": "effective_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "leave_adjustments_emp_idx": {
+          "name": "leave_adjustments_emp_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "leave_adjustments_organization_id_organizations_id_fk": {
+          "name": "leave_adjustments_organization_id_organizations_id_fk",
+          "tableFrom": "leave_adjustments",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "leave_adjustments_employee_id_employees_id_fk": {
+          "name": "leave_adjustments_employee_id_employees_id_fk",
+          "tableFrom": "leave_adjustments",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "leave_adjustments_created_by_users_id_fk": {
+          "name": "leave_adjustments_created_by_users_id_fk",
+          "tableFrom": "leave_adjustments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "leave_adjustments_counter_ck": {
+          "name": "leave_adjustments_counter_ck",
+          "value": "\"leave_adjustments\".\"counter\" IN ('cp_n1', 'cp_n', 'rc')"
+        },
+        "leave_adjustments_amount_ck": {
+          "name": "leave_adjustments_amount_ck",
+          "value": "\"leave_adjustments\".\"amount\" <> 0 AND abs(\"leave_adjustments\".\"amount\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.leave_settings": {
+      "name": "leave_settings",
+      "schema": "",
+      "columns": {
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cp_unit": {
+          "name": "cp_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ouvrables'"
+        },
+        "overtime_as_rest": {
+          "name": "overtime_as_rest",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "leave_settings_establishment_id_establishments_id_fk": {
+          "name": "leave_settings_establishment_id_establishments_id_fk",
+          "tableFrom": "leave_settings",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "leave_settings_organization_id_organizations_id_fk": {
+          "name": "leave_settings_organization_id_organizations_id_fk",
+          "tableFrom": "leave_settings",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "leave_settings_updated_by_users_id_fk": {
+          "name": "leave_settings_updated_by_users_id_fk",
+          "tableFrom": "leave_settings",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "leave_settings_unit_ck": {
+          "name": "leave_settings_unit_ck",
+          "value": "\"leave_settings\".\"cp_unit\" IN ('ouvrables', 'ouvres')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.loyalty_events": {
       "name": "loyalty_events",
       "schema": "",
@@ -14511,130 +14741,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.planning_day_notes": {
-      "name": "planning_day_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "planning_day_notes_uq": {
-          "name": "planning_day_notes_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "planning_day_notes_organization_id_organizations_id_fk": {
-          "name": "planning_day_notes_organization_id_organizations_id_fk",
-          "tableFrom": "planning_day_notes",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_notes_establishment_id_establishments_id_fk": {
-          "name": "planning_day_notes_establishment_id_establishments_id_fk",
-          "tableFrom": "planning_day_notes",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_notes_updated_by_users_id_fk": {
-          "name": "planning_day_notes_updated_by_users_id_fk",
-          "tableFrom": "planning_day_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "planning_day_notes_len_ck": {
-          "name": "planning_day_notes_len_ck",
-          "value": "char_length(\"planning_day_notes\".\"text\") BETWEEN 1 AND 500"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.planning_weeks": {
       "name": "planning_weeks",
       "schema": "",
@@ -14691,18 +14797,6 @@
         "hours_budget": {
           "name": "hours_budget",
           "type": "numeric(8, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_teams": {
-          "name": "published_teams",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_pdf": {
-          "name": "published_pdf",
-          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },
@@ -22390,7 +22484,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -25061,7 +25155,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

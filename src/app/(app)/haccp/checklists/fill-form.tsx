@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -14,7 +15,7 @@ const OPTIONS: { v: A; label: string; on: string }[] = [
 ];
 
 /** Remplissage d'une check-list au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
-export function ChecklistFillForm({ templateId, items }: { templateId: string; items: string[] }) {
+export function ChecklistFillForm({ templateId, items, photoItems = [] }: { templateId: string; items: string[]; photoItems?: number[] }) {
   const [s, action, pending] = useActionState(submitChecklistAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
@@ -35,6 +36,11 @@ export function ChecklistFillForm({ templateId, items }: { templateId: string; i
                   className={`h-12 rounded-lg border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}>{o.label}</button>
               ))}
             </div>
+            <label className={`mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm ${photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}>
+              <Camera className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="flex-1">{photoItems.includes(i) ? "Photo de preuve (obligatoire)" : "Ajouter une photo (facultatif)"}</span>
+              <input type="file" name={`p:${i}`} accept="image/jpeg,image/png,image/webp" capture="environment" aria-label={`Photo : ${label}`} className="max-w-40 text-xs" />
+            </label>
             {answers[i] === "non" && <input name={`c:${i}`} required maxLength={300} aria-label={`Ce qui a été fait : ${label}`} placeholder="Ce qui a été fait (obligatoire)" className="mt-3 h-12 w-full rounded-xl border border-danger bg-surface-2 px-3 text-sm" />}
           </li>
         ))}

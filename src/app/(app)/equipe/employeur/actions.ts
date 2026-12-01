@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HrDocumentError, updateEmployer } from "@/lib/services/hr-documents";
+import { HrDocumentError, deleteEmployerSignature, saveEmployerSignature, updateEmployer } from "@/lib/services/hr-documents";
+import type { FormState } from "@/components/ui/action-form";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
 const FIELDS = ["representativeCivility", "rcsCity", "urssafNumber", "mobilityArea", "representativeName", "representativeTitle", "siret", "apeCode", "addressLine", "postalCode", "city", "urssaf", "pensionFund", "welfareFund", "healthInsurer", "occupationalHealth"] as const;
@@ -24,4 +25,24 @@ export async function updateEmployerAction(_p: ActionState, f: FormData): Promis
     console.error("[employeur]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
   }
+}
+
+async function runSig(fn: () => Promise<void>, ok: string): Promise<FormState> {
+  try { await fn(); } catch (e) {
+    if (e instanceof HrDocumentError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[employeur] signature", e);
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+  revalidatePath("/equipe/employeur");
+  return { status: "success", message: ok };
+}
+
+export async function saveEmployerSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  return runSig(() => saveEmployerSignature(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("drawing") ?? "")), "Signature enregistrée : elle sera apposée sur les prochains documents générés.");
+}
+
+export async function deleteEmployerSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  return runSig(() => deleteEmployerSignature(s.ctx, String(f.get("establishmentId") ?? "")), "Signature supprimée.");
 }

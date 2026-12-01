@@ -61,7 +61,7 @@ describe("plan de nettoyage", () => {
 
 describe("check-lists", () => {
   it("check-lists types puis remplissage oui / non / non évalué", async () => {
-    expect(await createChecklistPresets(A.ctx, est)).toBe(2);
+    expect(await createChecklistPresets(A.ctx, est)).toBe(4);
     expect(await createChecklistPresets(A.ctx, est)).toBe(0);
     const [open] = await listChecklistTemplates(A.ctx, est);
     expect(open!.template.name).toBe("Ouverture");
@@ -117,8 +117,8 @@ describe("tableau de bord", () => {
     expect(s.cleaning.total).toBe(1);
     expect(s.cleaning.freshness).toBe("ok");
     expect(s.cleaning.dueToday).toBeGreaterThan(5);
-    expect(s.checklists.templates).toBe(2);
-    expect(s.checklists.notDoneToday).toEqual(["Ouverture cuisine", "Fermeture"]);
+    expect(s.checklists.templates).toBe(4);
+    expect(s.checklists.notDoneToday).toEqual(["Ouverture cuisine", "Fermeture", "Ouverture salle", "Fermeture salle"]);
     expect(s.oils.total).toBe(2);
     expect(s.nonConform7d).toBe(1);
   });

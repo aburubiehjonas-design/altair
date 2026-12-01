@@ -1,0 +1,2 @@
+ALTER TABLE "report_schedules" DROP CONSTRAINT "report_schedules_kind_ck";--> statement-breakpoint
+ALTER TABLE "report_schedules" ADD CONSTRAINT "report_schedules_kind_ck" CHECK ("report_schedules"."kind" IN ('gestion', 'fermeture', 'groupe'));

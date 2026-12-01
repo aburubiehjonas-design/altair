@@ -19,6 +19,7 @@ import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "
 import { setAbsence } from "./planning";
 import { assertAttachable, hasMembershipOutside } from "./password-reset";
 import { activeMailConfig, enqueueMail } from "./mail";
+import { dispatchNotification, membersWith } from "./notification-center";
 import { absenceDecisionMail, absenceRequestMail, invitationMail } from "@/lib/mail/messages";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
@@ -84,7 +85,9 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
     const shifts = shiftRows.filter((s) => s.employeeId === e.id).map((s) => ({
       id: s.id, date: s.date, startTime: s.startTime.slice(0, 5), endTime: s.endTime.slice(0, 5), breakMinutes: s.breakMinutes, team: s.team, tag: s.tag, note: s.note,
       minutes: workedMinutes(s), validated: !!s.validatedAt, noShow: s.noShow,
-      actualStart: s.actualStart?.slice(0, 5) ?? null, actualEnd: s.actualEnd?.slice(0, 5) ?? null, realMinutes: s.validatedAt ? realWorkedMinutes(s) : null,
+      // Heures réelles (pointées, validées) : seulement pour soi ; les collègues ne voient que le planning publié.
+      actualStart: e.id === me.id ? s.actualStart?.slice(0, 5) ?? null : null, actualEnd: e.id === me.id ? s.actualEnd?.slice(0, 5) ?? null : null,
+      realMinutes: e.id === me.id && s.validatedAt ? realWorkedMinutes(s) : null,
     }));
     return { id: e.id, name: `${e.firstName} ${e.lastName}`.trim(), firstName: e.firstName, team: e.team, isMe: e.id === me.id, shifts,
       absences: absences.filter((a) => a.employeeId === e.id).map((a) => ({ date: a.date, kind: a.kind, part: a.part })),
@@ -156,6 +159,9 @@ export const FILE_CATEGORIES = [
   { code: "attestation", label: "Attestation" },
   { code: "identite", label: "Pièce d'identité, titre de séjour" },
   { code: "sante", label: "Santé, visite médicale" },
+  { code: "dpae", label: "Déclaration préalable à l'embauche (DPAE)" },
+  { code: "fin_contrat", label: "Documents de fin de contrat" },
+  { code: "releve_heures", label: "Relevé d'heures signé" },
   { code: "autre", label: "Autre document" },
 ] as const;
 export const fileCategoryLabel = (c: string) => FILE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
@@ -317,8 +323,12 @@ export async function requestAbsence(ctx: AccessContext, input: z.input<typeof a
     const [row] = await tx.insert(schema.absenceRequests).values({ organizationId: ctx.organizationId, employeeId: me.id, kind: v.kind, part: v.part,
       startDate: v.startDate, endDate: end, comment: v.comment, createdBy: ctx.userId }).returning({ id: schema.absenceRequests.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence_request.create", entityType: "employee", entityId: me.id, after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part } });
+    // Responsables (droit équipe, même établissement) : cloche et push selon leurs préférences ; l'e-mail part toujours à la boîte de l'organisation.
+    const what = describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part });
+    const managers = await membersWith(tx, ctx.organizationId, "team.manage", me.establishmentId, ctx.userId);
+    await dispatchNotification(tx, ctx.organizationId, managers, { category: "absences", kind: "absence_demande", title: `Demande d'absence : ${me.firstName} ${me.lastName}`, body: what, href: "/equipe/demandes", email: false });
     const cfg = await activeMailConfig(ctx.organizationId, tx);
-    if (cfg) await enqueueMail(tx, ctx.organizationId, { kind: "absence_demande", to: cfg.address, ...absenceRequestMail({ employee: `${me.firstName} ${me.lastName}`, what: describeRequest({ kind: v.kind, startDate: v.startDate, endDate: end, part: v.part }), comment: v.comment, link: `${cfg.appUrl}/equipe/demandes`, sender: cfg.senderName }) }, cfg);
+    if (cfg) await enqueueMail(tx, ctx.organizationId, { kind: "absence_demande", to: cfg.address, ...absenceRequestMail({ employee: `${me.firstName} ${me.lastName}`, what, comment: v.comment, link: `${cfg.appUrl}/equipe/demandes`, sender: cfg.senderName }) }, cfg);
     return row!.id;
   });
 }
@@ -386,7 +396,14 @@ export async function decideAbsenceRequest(ctx: AccessContext, id: string, accep
     if (accept) await setAbsence(ctx, { employeeId: r.r.employeeId, date: r.r.startDate, until: r.r.endDate, kind: r.r.kind, part: r.r.part, note: r.r.comment }, tx as unknown as DB);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "absence_request.accept" : "absence_request.refuse", entityType: "employee", entityId: r.r.employeeId, after: { id, note: decisionNote } });
     const cfg = await activeMailConfig(ctx.organizationId, tx);
-    const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
+    const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName, userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
+    if (e?.userId) {
+      // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
+      const d = await dispatchNotification(tx, ctx.organizationId, [e.userId], { category: "absences", kind: "absence_reponse", title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
+        body: `${describeRequest(r.r)}${decisionNote ? ` · ${decisionNote}` : ""}`, href: "/moi/profil",
+        email: ({ cfg: c }) => absenceDecisionMail({ firstName: e.firstName, what: describeRequest(r.r), accepted: accept, note: decisionNote, link: `${c.appUrl}/moi/profil`, sender: c.senderName }) });
+      if (d.inApp || d.email || d.push || d.sms) return;
+    }
     if (cfg && e?.email) await enqueueMail(tx, ctx.organizationId, { kind: "absence_reponse", to: e.email, ...absenceDecisionMail({ firstName: e.firstName, what: describeRequest(r.r), accepted: accept, note: decisionNote, link: `${cfg.appUrl}/moi/profil`, sender: cfg.senderName }) }, cfg);
   });
 }

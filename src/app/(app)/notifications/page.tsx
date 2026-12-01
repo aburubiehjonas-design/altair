@@ -14,8 +14,8 @@ export default async function NotificationsPage() {
   if (list.some((n) => !n.readAt)) await markNotificationsRead(s.ctx);
   return (
     <>
-      <PageHeader eyebrow="Mon espace" title="Notifications" description="Réponses à vos idées, changements de statut, idées livrées." />
-      {!list.length ? <EmptyState title="Aucune notification" action={<Link href="/idees" className="text-sm text-accent hover:underline">Voir les idées de l&apos;équipe</Link>}>Vous serez prévenu ici quand une idée que vous suivez avance.</EmptyState> : (
+      <PageHeader eyebrow="Mon espace" title="Notifications" description="Tout ce qu'ALTAIR vous signale : planning, absences, alertes, réservations, avis, idées. Réglez les canaux dans « Mes préférences »." />
+      {!list.length ? <EmptyState title="Aucune notification" action={<Link href="/idees" className="text-sm text-accent hover:underline">Voir les idées de l&apos;équipe</Link>}>Vous serez prévenu ici dès qu'un module a quelque chose à vous signaler.</EmptyState> : (
         <ul className="space-y-2">{list.map((n) => {
           const inner = (
             <Card className={`p-3 ${n.readAt ? "" : "border-accent/50 bg-accent-soft"}`}>

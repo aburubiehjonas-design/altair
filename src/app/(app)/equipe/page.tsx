@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEmployees, teamNames } from "@/lib/services/team";
 import { pendingRequestCount } from "@/lib/services/employee-space";
+import { pendingSwapCount } from "@/lib/services/shift-swaps";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { Alert, Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -19,11 +20,13 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const scope = await loadScope(s.ctx, sp);
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const status = (["actifs", "sortis", "tous"].includes(p("statut")) ? p("statut") : "actifs") as "actifs" | "sortis" | "tous";
-  const [rows, teams, pending] = await Promise.all([
+  const [rows, teams, pendingAbs, pendingSwaps] = await Promise.all([
     listEmployees(s.ctx, scope.establishmentIds, { status, team: p("equipe") || undefined, kind: p("contrat") || undefined, q: p("q") || undefined }),
     teamNames(s.ctx),
     pendingRequestCount(s.ctx),
+    pendingSwapCount(s.ctx),
   ]);
+  const pending = pendingAbs + pendingSwaps;
   const canManage = hasPermission(s.ctx, "team.manage");
   const byTeam = new Map<string, typeof rows>();
   for (const r of rows) byTeam.set(r.employee.team, [...(byTeam.get(r.employee.team) ?? []), r]);
@@ -33,7 +36,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <PageHeader eyebrow="ALTAIR Équipe" title="Équipe"
         description="Fiches salariés, contrats et avenants selon la convention HCR, documents RH, registre unique du personnel, accès salarié et demandes d'absence."
         actions={<div className="flex flex-wrap gap-2">
-          <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence{pending ? ` (${pending})` : ""}</Link>
+          <Link href="/equipe/conges" className={buttonClass("secondary", "sm") + " h-9"}>Compteurs de congés</Link>
+          <Link href="/equipe/demandes" className={buttonClass(pending ? "primary" : "secondary", "sm") + " h-9"}>Demandes d&apos;absence et échanges{pending ? ` (${pending})` : ""}</Link>
           <a href={registerHref} className={buttonClass("secondary", "sm") + " h-9"}><Download className="h-4 w-4" /> Registre du personnel</a>
           {canManage && <Link href="/equipe/employeur" className={buttonClass("secondary", "sm") + " h-9"}>Mentions employeur</Link>}
           {canManage && <Link href="/equipe/emails" className={buttonClass("secondary", "sm") + " h-9"}>E-mails et signature</Link>}

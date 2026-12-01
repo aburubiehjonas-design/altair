@@ -1,0 +1,225 @@
+/**
+ * Compteurs de congés payés (CP) et de repos compensateur (RC), calculés seuls à partir des contrats, du planning
+ * (absences posées ou demandes acceptées) et des heures réelles. Fonctions pures : aucune lecture en base.
+ *
+ * Règles retenues (à valider par un professionnel, expert-comptable ou cabinet de paie) :
+ * - Période d'acquisition du 1er juin N au 31 mai N+1 (C. trav. art. R3141-4, à défaut d'accord).
+ * - 2,5 jours ouvrables par mois de travail effectif (art. L3141-3), 30 au maximum par période ; en jours ouvrés,
+ *   l'équivalent 25/12 (≈ 2,08) par mois, 25 au maximum (réglage de l'établissement).
+ * - Un mois est crédité quand il est terminé, au prorata des jours couverts par un contrat ouvrant droit aux CP
+ *   (extras, stagiaires et dirigeants exclus : l'extra perçoit en principe une indemnité de 10 % à chaque contrat).
+ * - Congé sans solde : jour non acquis. Arrêt maladie non professionnel : 2 jours ouvrables par mois au lieu de 2,5
+ *   (loi n° 2024-364, art. L3141-5-1). CP, repos compensateur, formation, évènement familial, férié : assimilés.
+ * - Période close : total arrondi au nombre entier immédiatement supérieur (art. L3141-7).
+ * - CP pris : chaque jour de CP posé au planning compte 1 (demi-journée 0,5), sauf le dimanche en jours ouvrables
+ *   et le samedi et le dimanche en jours ouvrés. Ils s'imputent d'abord sur le solde N-1, puis sur N.
+ * - Le reliquat non pris au 31 mai est reporté sur la période suivante (signalé : il est en principe perdu sauf
+ *   accord, report légal ou faute de l'employeur).
+ * - RC : si l'établissement convertit les heures supplémentaires en repos (repos compensateur de remplacement),
+ *   chaque semaine terminée crédite ses heures au-delà de 35 h majorées (+10 %, +20 %, +50 %, convention HCR) ;
+ *   un jour de « Repos compensateur » au planning consomme 1/5 des heures hebdomadaires du contrat.
+ */
+import { D } from "@/lib/finance/decimal";
+import { addDays } from "./planning";
+import { splitWeek } from "./payroll";
+
+export type LeaveUnit = "ouvrables" | "ouvres";
+export const LEAVE_UNITS: { code: LeaveUnit; label: string; hint: string }[] = [
+  { code: "ouvrables", label: "Jours ouvrables", hint: "2,5 jours par mois, 30 par an (du lundi au samedi)" },
+  { code: "ouvres", label: "Jours ouvrés", hint: "2,08 jours par mois, 25 par an (du lundi au vendredi)" },
+];
+export const LEAVE_RULES_NOTE = "Calcul automatique à partir des contrats, du planning et des heures réelles. Règles à valider par un professionnel (expert-comptable ou cabinet de paie) ; le bulletin de paie fait foi.";
+
+/** Contrats sans acquisition de CP dans ALTAIR. */
+export const CP_EXCLUDED_KINDS = ["extra", "stage", "dirigeant"] as const;
+export const ADJUSTMENT_COUNTERS = [
+  { code: "cp_n1", label: "CP N-1 (jours)" },
+  { code: "cp_n", label: "CP N (jours)" },
+  { code: "rc", label: "Repos compensateur (heures)" },
+] as const;
+export type AdjustmentCounter = (typeof ADJUSTMENT_COUNTERS)[number]["code"];
+
+export interface LeaveContract { kind: string; startDate: string; endDate: string | null; weeklyHours: string | null }
+export interface LeaveAbsence { date: string; kind: string; part: string }
+export interface LeaveAdjustment { id?: string; date: string; counter: string; amount: string; reason?: string | null }
+
+const ZERO = new D(0);
+export const monthlyRate = (unit: LeaveUnit) => (unit === "ouvres" ? new D(25).div(12) : new D(5).div(2));
+export const maxPerPeriod = (unit: LeaveUnit) => new D(unit === "ouvres" ? 25 : 30);
+/** Part du droit mensuel gardée pendant un arrêt maladie non professionnel (2 / 2,5). */
+const SICK_RATIO = new D(4).div(5);
+
+/** Début (1er juin) de la période d'acquisition contenant `iso`. */
+export const periodStartOf = (iso: string) => {
+  const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7));
+  return `${m >= 6 ? y : y - 1}-06-01`;
+};
+export const periodEndOf = (start: string) => `${Number(start.slice(0, 4)) + 1}-05-31`;
+const nextPeriod = (start: string) => `${Number(start.slice(0, 4)) + 1}-06-01`;
+const monthEnd = (month: string) => {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+const dow = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+const partValue = (part: string) => (part === "journee" ? new D(1) : new D(1).div(2));
+
+const cpEligible = (c: LeaveContract) => !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind);
+const covers = (c: LeaveContract, day: string) => c.startDate <= day && (!c.endDate || c.endDate >= day);
+
+/** Valeur décomptée d'un jour de CP posé (0 pour un dimanche, ou un samedi en jours ouvrés). */
+export function cpDayValue(a: LeaveAbsence, unit: LeaveUnit): D {
+  const d = dow(a.date);
+  if (d === 0 || (unit === "ouvres" && d === 6)) return ZERO;
+  return partValue(a.part);
+}
+
+export interface CpMonth { month: string; acquired: string; eligibleDays: string; days: number; reducedDays: string }
+export interface CpPeriod {
+  start: string; end: string; closed: boolean;
+  /** Solde reporté de la période précédente + reprises N-1 = « Acquis N-1 » pendant cette période. */
+  carriedIn: string; adjustmentsPrev: string; availablePrev: string;
+  acquired: string; acquiredRaw: string; adjustmentsCur: string; rounded: boolean; capped: boolean;
+  takenFromPrev: string; takenFromCur: string; carriedOut: string; months: CpMonth[];
+}
+export interface CpCounters {
+  eligible: boolean; unit: LeaveUnit;
+  periodStart: string; periodEnd: string; countedThrough: string | null;
+  acquiredPrev: string; takenPrev: string; balancePrev: string;
+  acquiredCur: string; takenCur: string; balanceCur: string;
+  total: string; upcoming: string; projected: string;
+  periods: CpPeriod[];
+}
+
+const fix = (d: D) => d.toDecimalPlaces(2).toFixed(2);
+
+/**
+ * Compteurs CP d'un salarié à la date `today` (jour J, exclu des mois crédités : un mois l'est quand il est fini).
+ * Les CP posés après `today` sont « à venir » : le solde prévisionnel les retire.
+ */
+export function computeCp(input: { contracts: readonly LeaveContract[]; absences: readonly LeaveAbsence[]; adjustments: readonly LeaveAdjustment[]; unit: LeaveUnit; today: string }): CpCounters {
+  const { unit, today } = input;
+  const eligibleContracts = input.contracts.filter(cpEligible);
+  const cpAdj = input.adjustments.filter((a) => (a.counter === "cp_n1" || a.counter === "cp_n") && a.date <= today);
+  const curStart = periodStartOf(today);
+  const firstDates = [...eligibleContracts.map((c) => c.startDate), ...cpAdj.map((a) => a.date)].sort();
+  const empty: CpCounters = { eligible: false, unit, periodStart: curStart, periodEnd: periodEndOf(curStart), countedThrough: null,
+    acquiredPrev: "0.00", takenPrev: "0.00", balancePrev: "0.00", acquiredCur: "0.00", takenCur: "0.00", balanceCur: "0.00", total: "0.00", upcoming: "0.00", projected: "0.00", periods: [] };
+  if (!firstDates.length) return empty;
+
+  const byDay = new Map<string, LeaveAbsence[]>();
+  for (const a of input.absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), a]);
+  const rate = monthlyRate(unit), max = maxPerPeriod(unit);
+
+  const periods: CpPeriod[] = [];
+  let carry = ZERO;
+  let countedThrough: string | null = null;
+  for (let p = periodStartOf(firstDates[0]!); p <= curStart; p = nextPeriod(p)) {
+    const end = periodEndOf(p), closed = end < today;
+    const inP = (d: string) => d >= p && d <= end;
+    const adjPrev = cpAdj.filter((a) => a.counter === "cp_n1" && inP(a.date)).reduce((t, a) => t.plus(a.amount), ZERO);
+    const adjCur = cpAdj.filter((a) => a.counter === "cp_n" && inP(a.date)).reduce((t, a) => t.plus(a.amount), ZERO);
+    const months: CpMonth[] = [];
+    let raw = ZERO;
+    for (let i = 0; i < 12; i++) {
+      const y = Number(p.slice(0, 4)) + (i >= 7 ? 1 : 0), m = ((5 + i) % 12) + 1;
+      const month = `${y}-${String(m).padStart(2, "0")}`, last = monthEnd(month);
+      if (last >= today) break;
+      const days = Number(last.slice(8, 10));
+      let weight = ZERO, reduced = ZERO;
+      for (let k = 1; k <= days; k++) {
+        const day = `${month}-${String(k).padStart(2, "0")}`;
+        if (!eligibleContracts.some((c) => covers(c, day))) continue;
+        let w = new D(1);
+        for (const a of byDay.get(day) ?? []) {
+          const part = partValue(a.part);
+          if (a.kind === "sans_solde") w = w.minus(part);
+          else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
+        }
+        if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
+        weight = weight.plus(D.max(w, ZERO));
+      }
+      const acquired = rate.times(weight).div(days);
+      raw = raw.plus(acquired);
+      countedThrough = last;
+      if (weight.gt(0)) months.push({ month, acquired: fix(acquired), eligibleDays: fix(weight), days, reducedDays: fix(reduced) });
+    }
+    const capped = raw.gt(max);
+    let acquired = capped ? max : raw;
+    const rounded = closed && !acquired.isInteger();
+    if (closed) acquired = acquired.ceil();
+    acquired = acquired.plus(adjCur);
+    const prev = carry.plus(adjPrev);
+    const taken = input.absences.filter((a) => a.kind === "conge_paye" && inP(a.date) && a.date <= today).reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
+    const fromPrev = D.min(taken, D.max(prev, ZERO));
+    const fromCur = taken.minus(fromPrev);
+    const carriedOut = prev.minus(fromPrev).plus(acquired.minus(fromCur));
+    periods.push({ start: p, end, closed, carriedIn: fix(carry), adjustmentsPrev: fix(adjPrev), availablePrev: fix(prev), acquired: fix(acquired), acquiredRaw: fix(raw), adjustmentsCur: fix(adjCur), rounded, capped,
+      takenFromPrev: fix(fromPrev), takenFromCur: fix(fromCur), carriedOut: fix(carriedOut), months });
+    carry = carriedOut;
+  }
+  const cur = periods.at(-1)!;
+  const acquiredPrev = new D(cur.carriedIn).plus(cur.adjustmentsPrev);
+  const balancePrev = acquiredPrev.minus(cur.takenFromPrev);
+  const balanceCur = new D(cur.acquired).minus(cur.takenFromCur);
+  const total = balancePrev.plus(balanceCur);
+  const upcoming = input.absences.filter((a) => a.kind === "conge_paye" && a.date > today).reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
+  return {
+    eligible: eligibleContracts.length > 0 || cpAdj.length > 0, unit, periodStart: curStart, periodEnd: periodEndOf(curStart), countedThrough,
+    acquiredPrev: fix(acquiredPrev), takenPrev: cur.takenFromPrev, balancePrev: fix(balancePrev),
+    acquiredCur: cur.acquired, takenCur: cur.takenFromCur, balanceCur: fix(balanceCur),
+    total: fix(total), upcoming: fix(upcoming), projected: fix(total.minus(upcoming)), periods,
+  };
+}
+
+/* ── Repos compensateur ───────────────────────────────────────────────────── */
+
+export interface RcWeek { monday: string; workedMin: number }
+export interface RcWeekCredit { monday: string; workedMin: number; overtimeMin: number; creditMin: number }
+export interface RcCounters { enabled: boolean; acquiredMin: number; takenMin: number; adjustmentsMin: number; balanceMin: number; upcomingMin: number; weeks: RcWeekCredit[]; missingContractDays: number }
+
+/** Heures hebdomadaires du contrat couvrant `day` (hors extra), en minutes. */
+const contractWeekMin = (contracts: readonly LeaveContract[], day: string) => {
+  const c = contracts.filter((x) => covers(x, day) && x.kind !== "extra").at(-1);
+  return c?.weeklyHours ? new D(c.weeklyHours).times(60).round().toNumber() : null;
+};
+
+/** Minutes d'heures supplémentaires majorées converties en repos pour une semaine (36e-39e +10 %, 40e-43e +20 %, 44e+ +50 %). */
+export function overtimeRestMinutes(workedMin: number): { overtimeMin: number; creditMin: number } {
+  const s = splitWeek(workedMin, null);
+  const credit = new D(s.ot10).times("1.1").plus(new D(s.ot20).times("1.2")).plus(new D(s.ot50).times("1.5"));
+  return { overtimeMin: s.ot10 + s.ot20 + s.ot50, creditMin: credit.round().toNumber() };
+}
+
+export function computeRc(input: { contracts: readonly LeaveContract[]; weeks: readonly RcWeek[]; absences: readonly LeaveAbsence[]; adjustments: readonly LeaveAdjustment[]; overtimeAsRest: boolean; today: string }): RcCounters {
+  const weeks: RcWeekCredit[] = [];
+  let acquired = 0;
+  if (input.overtimeAsRest) {
+    for (const w of input.weeks) {
+      if (addDays(w.monday, 6) >= input.today) continue;
+      // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
+      if (contractWeekMin(input.contracts, w.monday) === null && contractWeekMin(input.contracts, addDays(w.monday, 6)) === null) continue;
+      const r = overtimeRestMinutes(w.workedMin);
+      if (r.creditMin > 0) { weeks.push({ monday: w.monday, workedMin: w.workedMin, ...r }); acquired += r.creditMin; }
+    }
+  }
+  let taken = 0, upcoming = 0, missing = 0;
+  for (const a of input.absences.filter((x) => x.kind === "recuperation")) {
+    const wk = contractWeekMin(input.contracts, a.date);
+    if (wk === null) { missing++; continue; }
+    const min = new D(wk).div(5).times(partValue(a.part)).round().toNumber();
+    if (a.date <= input.today) taken += min; else upcoming += min;
+  }
+  const adj = input.adjustments.filter((a) => a.counter === "rc" && a.date <= input.today).reduce((t, a) => t.plus(new D(a.amount).times(60)), ZERO).round().toNumber();
+  return { enabled: input.overtimeAsRest, acquiredMin: acquired, takenMin: taken, adjustmentsMin: adj, balanceMin: acquired + adj - taken, upcomingMin: upcoming, weeks, missingContractDays: missing };
+}
+
+/* ── Affichage ────────────────────────────────────────────────────────────── */
+
+/** « 10,4 j », « -0,06 j », « 0 j ». */
+export const fmtDays = (v: string) => `${new D(v).toDecimalPlaces(2).toString().replace(".", ",")} j`;
+/** « 7 h 30 », « -2 h 05 ». */
+export const fmtRestHours = (min: number) => {
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  return `${min < 0 ? "-" : ""}${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
+};
+export const isNegative = (v: string) => new D(v).isNegative() && !new D(v).isZero();

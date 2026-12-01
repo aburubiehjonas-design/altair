@@ -7,7 +7,7 @@ import { FeedbackError, getFeedback } from "@/lib/services/feedback";
 import { FEEDBACK_STATUSES, moduleLabel, statusDef } from "@/lib/feedback/rules";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { CommentForm, MergeForm, StatusForm } from "../forms";
+import { CommentForm, DeleteIdeaForm, MergeForm, StatusForm } from "../forms";
 import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDateTime, frDay } from "../ui";
 
 export const metadata: Metadata = { title: "Idée" };
@@ -77,6 +77,13 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
             <Card><CardTitle hint="L'auteur et les votants sont prévenus">Répondre et décider</CardTitle>
               <StatusForm id={it.id} status={it.status} statuses={FEEDBACK_STATUSES} version={it.releaseVersion ?? CURRENT_RELEASE.version} />
               <div className="mt-5 border-t border-border pt-4"><MergeForm id={it.id} /></div>
+            </Card>
+          )}
+          {f.canDelete && (
+            <Card data-idea-delete>
+              <CardTitle hint={f.canManage ? "Réservé à la direction et à l'auteur" : "Vous en êtes l'auteur"}>Supprimer</CardTitle>
+              <p className="mb-3 text-xs text-muted">Définitif : l&apos;idée, ses votes, ses commentaires et sa capture sont effacés{f.merged.length ? `, ainsi que les ${f.merged.length} idée(s) regroupée(s) ici` : ""}. Le journal d&apos;audit en garde la trace.</p>
+              <DeleteIdeaForm id={it.id} number={it.number} />
             </Card>
           )}
           <Card>

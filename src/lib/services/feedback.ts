@@ -14,6 +14,8 @@ import { feedbackStatusMail } from "@/lib/mail/messages";
 import { sniffMime } from "./employee-space";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { writeAudit } from "./audit";
+import { isPlatformAdminInTestOrg } from "./platform";
+import { dispatchNotification, type NotificationInput } from "./notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class FeedbackError extends Error {}
@@ -151,6 +153,7 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
     // `isMerged` reste vrai même quand l'élément gardé est masqué pour ce lecteur (un problème privé regroupé
     // avant la règle « un problème ne se regroupe pas ») : la fiche est alors fermée sans en dévoiler le titre.
     authorName: author, votes, myVote, thread, mergedInto, isMerged: !!it.mergedIntoId, merged, canManage: manage,
+    canDelete: (await deleteRight(ctx, it, merged.length, dbx)).allowed,
   };
 }
 
@@ -268,6 +271,69 @@ export async function mergeFeedback(ctx: AccessContext, duplicateId: string, kee
   });
 }
 
+/**
+ * Droit de supprimer une idée :
+ * - la direction (feedback.manage : propriétaire, administrateur, directeur) supprime toute idée de l'organisation où elle
+ *   est connectée (jamais d'une autre : filtre organization_id) ; le super-administrateur de la plateforme (relu en base)
+ *   aussi, mais UNIQUEMENT dans une organisation de test (is_test) : dans une organisation cliente, il n'a que les droits
+ *   de son rôle (un problème privé d'un client reste invisible pour lui) ;
+ * - l'auteur supprime la sienne, sauf si d'autres idées y ont été regroupées (elles portent les voix d'autres personnes).
+ */
+async function deleteRight(ctx: AccessContext, it: Pick<typeof F.$inferSelect, "authorId">, absorbed: number, dbx: DB | Tx) {
+  if (canManage(ctx) || await isPlatformAdminInTestOrg(ctx, dbx as DB)) return { allowed: true, asAdmin: true } as const;
+  if (it.authorId === ctx.userId) {
+    if (absorbed > 0) return { allowed: false, asAdmin: false, reason: "D'autres idées ont été regroupées dans la vôtre : seule la direction peut la supprimer." } as const;
+    return { allowed: true, asAdmin: false } as const;
+  }
+  return { allowed: false, asAdmin: false, reason: "Seuls l'auteur et la direction peuvent supprimer cette idée." } as const;
+}
+
+/** Peut-on afficher le bouton « Supprimer l'idée » ? (même règle que deleteFeedback) */
+export async function canDeleteFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "feedback.use") || !isUuid(id)) return false;
+  const admin = canManage(ctx) || await isPlatformAdminInTestOrg(ctx, dbx);
+  const [it] = await dbx.select({ authorId: F.authorId }).from(F).where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), admin ? sql`true` : visibleTo(ctx)));
+  if (!it) return false;
+  const [a] = await dbx.select({ n: sql<number>`count(*)::int` }).from(F).where(and(eq(F.organizationId, ctx.organizationId), eq(F.mergedIntoId, id)));
+  return (await deleteRight(ctx, it, Number(a?.n ?? 0), dbx)).allowed;
+}
+
+/**
+ * Suppression définitive d'une idée (problème ou question), dans une seule transaction :
+ * votes et commentaires (cascade), capture (dans la ligne), idées regroupées dedans (leurs voix y avaient été transférées :
+ * sans cela elles réapparaîtraient comme idées ouvertes, sans voix), notifications qui pointent vers elles.
+ * Un sujet d'entraide lié garde son contenu (idea_id remis à vide par la base). Le journal d'audit garde la trace.
+ */
+export async function deleteFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "feedback.use");
+  if (!isUuid(id)) throw new FeedbackError("Idée introuvable.");
+  return dbx.transaction(async (tx) => {
+    const admin = canManage(ctx) || await isPlatformAdminInTestOrg(ctx, tx as unknown as DB);
+    // La direction (et le super-administrateur dans une organisation de test) voit toute l'organisation ; les autres selon les règles de visibilité.
+    const [it] = await tx.select().from(F).where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), admin ? sql`true` : visibleTo(ctx))).for("update");
+    if (!it) throw new FeedbackError("Idée introuvable.");
+    const absorbed = await tx.select({ id: F.id, number: F.number, title: F.title }).from(F)
+      .where(and(eq(F.organizationId, ctx.organizationId), eq(F.mergedIntoId, id)));
+    const right = await deleteRight(ctx, it, absorbed.length, tx);
+    if (!right.allowed) throw new FeedbackError(right.reason);
+    const [votes] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.feedbackVotes).where(eq(schema.feedbackVotes.feedbackId, id));
+    const [comments] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.feedbackComments).where(eq(schema.feedbackComments.feedbackId, id));
+    const ids = [id, ...absorbed.map((a) => a.id)];
+    // Les idées regroupées d'abord (sinon ON DELETE SET NULL les ferait réapparaître), puis l'idée elle-même.
+    if (absorbed.length) await tx.delete(F).where(and(eq(F.organizationId, ctx.organizationId), inArray(F.id, absorbed.map((a) => a.id))));
+    const del = await tx.delete(F).where(and(eq(F.organizationId, ctx.organizationId), eq(F.id, id))).returning({ id: F.id });
+    if (!del.length) throw new FeedbackError("Suppression impossible : rien n'a été effacé.");
+    // Plus de lien mort dans la cloche.
+    await tx.delete(schema.notifications).where(and(eq(schema.notifications.organizationId, ctx.organizationId), inArray(schema.notifications.href, ids.map((x) => `/idees/${x}`))));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.delete", entityType: "feedback", entityId: id,
+      before: { number: it.number, title: it.title, kind: it.kind, status: it.status, authorId: it.authorId, votes: Number(votes?.n ?? 0), comments: Number(comments?.n ?? 0), screenshot: !!it.screenshot, merged: absorbed.map((a) => a.number) },
+      after: { by: right.asAdmin ? "direction" : "auteur" },
+    });
+    return { number: it.number, title: it.title, mergedDeleted: absorbed.length };
+  });
+}
+
 /** File de tri de la direction : retours sans réponse (les plus anciens d'abord) et ceux qui dépassent le délai promis. */
 export async function triageQueue(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "feedback.manage");
@@ -302,9 +368,10 @@ export async function managerIds(dbx: DB | Tx, organizationId: string) {
   return rows.filter((r) => hasPermission(memberSubject(r), "feedback.manage")).map((r) => r.u);
 }
 
-export async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null }) {
+/** Passe par le centre de notifications (préférences de chaque personne : cloche, e-mail, push, SMS). */
+export async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null; email?: NotificationInput["email"] }) {
   if (!userIds.length) return;
-  await dbx.insert(schema.notifications).values(userIds.map((userId) => ({ organizationId, userId, kind: n.kind, title: n.title.slice(0, 200), body: n.body ?? null, href: n.href ?? null })));
+  await dispatchNotification(dbx, organizationId, userIds, { category: n.kind, ...n });
 }
 
 /** Auteur et votants (sauf la personne qui agit) : cloche, et e-mail si la boîte d'envoi est configurée. */
@@ -318,6 +385,7 @@ async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSe
     kind: delivered ? "feedback_livree" : "feedback_statut",
     title: delivered ? `C'est livré : ${it.title}` : `Idée n°${it.number} : ${st.label}`,
     body: note ?? st.promise, href: `/idees/${it.id}`,
+    email: ({ firstName, cfg }) => feedbackStatusMail({ firstName, number: it.number, title: it.title, status: st.label, note, delivered, link: `${cfg.appUrl}/idees/${it.id}`, sender: cfg.senderName }),
   });
   // Testeurs ALTAIR : invités à essayer dès qu'une idée passe en cours (s'ils ne la suivent pas déjà).
   if (it.status === "en_cours" && it.kind !== "probleme") {
@@ -328,13 +396,6 @@ async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSe
       kind: "feedback_testeurs", title: `Testeurs : « ${it.title} » est en cours`,
       body: "Vous êtes parmi les premiers à pouvoir l'essayer. Dites ce que vous en pensez dans les commentaires de l'idée.", href: `/idees/${it.id}`,
     });
-  }
-  const cfg = ids.length ? await activeMailConfig(ctx.organizationId, tx) : null;
-  if (cfg) {
-    const people = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(inArray(schema.users.id, ids));
-    for (const p of people) {
-      await enqueueMail(tx, ctx.organizationId, { kind: "idee_statut", to: p.email, ...feedbackStatusMail({ firstName: p.name.split(" ")[0] ?? p.name, number: it.number, title: it.title, status: st.label, note, delivered, link: `${cfg.appUrl}/idees/${it.id}`, sender: cfg.senderName }) }, cfg);
-    }
   }
   return ids.length;
 }

@@ -7,14 +7,15 @@
  * Chaque étape est horodatée dans le journal de preuve de la demande et dans l'audit.
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { fileSensitivity } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
-import { signatureCodeMail, signatureDoneMail, signatureRefusedMail, signatureRequestMail } from "@/lib/mail/messages";
+import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
+import { signatureCodeMail, signatureDoneMail, signatureRefusedMail, signatureReminderMail, signatureRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { hashToken } from "./auth";
 import { requireEstablishment } from "./scope";
@@ -24,7 +25,7 @@ import { activeMailConfig, enqueueMail, type MailConfig } from "./mail";
 export class SignatureError extends Error {}
 
 /** Documents que le salarié signe (l'attestation et le certificat ne portent que la signature de l'employeur). */
-export const SIGNABLE_KINDS: readonly HrDocKind[] = ["contrat", "avenant", "avertissement", "fin_essai", "renouvellement_essai"];
+export const SIGNABLE_KINDS: readonly HrDocKind[] = ["contrat", "avenant", "avertissement", "fin_essai", "renouvellement_essai", "solde_tout_compte", "releve_heures"];
 export const SIGNATURE_STATUS_LABEL: Record<string, string> = { en_attente: "En attente de signature", signe: "Signé", refuse: "Refusé", annule: "Annulé" };
 export const LINK_DAYS = 14;
 const CODE_MINUTES = 15, MAX_CODES = 5, MAX_ATTEMPTS = 5;
@@ -67,11 +68,12 @@ export async function requestSignature(ctx: AccessContext, employeeId: string, k
   const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
   const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   const id = await dbx.transaction(async (tx) => {
-    const prior = await tx.select({ id: schema.signatureRequests.id, events: schema.signatureRequests.events }).from(schema.signatureRequests)
+    const prior = await tx.select({ id: schema.signatureRequests.id, events: schema.signatureRequests.events, title: schema.signatureRequests.title }).from(schema.signatureRequests)
       .where(and(eq(schema.signatureRequests.organizationId, ctx.organizationId), eq(schema.signatureRequests.employeeId, employeeId), eq(schema.signatureRequests.kind, kind), eq(schema.signatureRequests.status, "en_attente")));
     for (const p of prior) {
       const [row] = await tx.select({ contractId: schema.signatureRequests.contractId }).from(schema.signatureRequests).where(eq(schema.signatureRequests.id, p.id));
-      if ((row?.contractId ?? null) === contractId || !["contrat", "avenant"].includes(kind)) {
+      // Relevé d'heures : seule une demande du même mois est remplacée (titre identique).
+      if (kind === "releve_heures" ? p.title === doc.info.title : (row?.contractId ?? null) === contractId || !["contrat", "avenant"].includes(kind)) {
         await tx.update(schema.signatureRequests).set({ status: "annule", events: [...p.events, event("annulation")] }).where(eq(schema.signatureRequests.id, p.id));
       }
     }
@@ -142,8 +144,55 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
+/** Relances automatiques : 3 puis 7 jours après l'envoi (ou le dernier renvoi), entre 9 h et 20 h (heure de Paris). */
+export const REMINDER_AFTER_DAYS = [3, 7] as const;
+
+/** Échéance de la prochaine relance d'une demande en attente, ou null s'il n'y en a plus (fonction pure, testée). */
+export function nextReminderAt(r: { createdAt: Date; events: { at: string; event: string }[]; remindersSent: number }): Date | null {
+  const days = REMINDER_AFTER_DAYS[r.remindersSent];
+  if (days === undefined) return null;
+  const resent = r.events.filter((e) => e.event === "renvoi").at(-1);
+  const from = resent ? new Date(resent.at) : r.createdAt;
+  return new Date(from.getTime() + days * 86_400_000);
+}
+
+/**
+ * Planificateur : relance par e-mail les salariés qui n'ont pas encore signé (au plus 2 relances par demande).
+ * Le lien est renouvelé (seul son SHA-256 est stocké, l'ancien ne fonctionne plus) sans prolonger l'échéance.
+ * Organisations de démonstration exclues ; aucune relance si la boîte d'envoi n'est pas active.
+ */
+export async function runSignatureReminders(now: Date, parisHourNow: number, dbx: DB = defaultDb): Promise<{ sent: number }> {
+  if (parisHourNow < 9 || parisHourNow >= 20) return { sent: 0 };
+  const sr = schema.signatureRequests;
+  const pending = await dbx.select({ id: sr.id, organizationId: sr.organizationId, createdAt: sr.createdAt, events: sr.events, remindersSent: sr.remindersSent, lastReminderAt: sr.lastReminderAt, expiresAt: sr.expiresAt, kind: sr.kind, title: sr.title, signerEmail: sr.signerEmail, employeeId: sr.employeeId })
+    .from(sr).innerJoin(schema.organizations, eq(schema.organizations.id, sr.organizationId))
+    .where(and(eq(sr.status, "en_attente"), lt(sr.remindersSent, REMINDER_AFTER_DAYS.length), gt(sr.expiresAt, new Date(now.getTime() + 86_400_000)), eq(schema.organizations.isDemo, false)));
+  let sent = 0;
+  for (const r of pending) {
+    const due = nextReminderAt(r);
+    if (!due || due > now) continue;
+    if (r.lastReminderAt && now.getTime() - r.lastReminderAt.getTime() < 2 * 86_400_000) continue;
+    const cfg = await activeMailConfig(r.organizationId, dbx);
+    if (!cfg) continue;
+    const [e] = await dbx.select({ firstName: schema.employees.firstName }).from(schema.employees).where(eq(schema.employees.id, r.employeeId));
+    const [o] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, r.organizationId));
+    const token = randomBytes(32).toString("base64url");
+    await dbx.transaction(async (tx) => {
+      // Garde sur le statut et le compteur : une signature, une annulation ou une autre passe entre-temps l'emporte.
+      const [done] = await tx.update(sr).set({ tokenHash: hashToken(token), remindersSent: r.remindersSent + 1, lastReminderAt: now, events: appendEvent(event("relance")) })
+        .where(and(eq(sr.id, r.id), eq(sr.status, "en_attente"), eq(sr.remindersSent, r.remindersSent))).returning({ id: sr.id });
+      if (!done) return;
+      const m = signatureReminderMail({ firstName: e?.firstName ?? "", title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title, organization: o?.name ?? "", link: `${cfg.appUrl}/signer#jeton=${token}`, expiresAt: r.expiresAt, sender: cfg.senderName });
+      await enqueueMail(tx, r.organizationId, { kind: "signature_relance", to: r.signerEmail, ...m, signatureRequestId: r.id }, cfg);
+      await writeAudit(tx, { organizationId: r.organizationId, userId: null, action: "signature.remind", entityType: "employee", entityId: r.employeeId, after: { id: r.id, reminder: r.remindersSent + 1 } });
+      sent++;
+    });
+  }
+  return { sent };
+}
+
 /** Catégorie du fichier salarié qui reçoit l'exemplaire signé (et donc son niveau de sensibilité, ADR-096). */
-export const signatureFileCategory = (kind: string) => (kind === "contrat" || kind === "avenant" ? "contrat" : "autre");
+export const signatureFileCategory = (kind: string) => (kind === "contrat" || kind === "avenant" ? "contrat" : kind === "solde_tout_compte" ? "fin_contrat" : kind === "releve_heures" ? "releve_heures" : "autre");
 
 /**
  * PDF pour la direction : le document signé s'il existe, sinon le document envoyé. Mêmes octets que le fichier salarié
@@ -247,11 +296,15 @@ export const signInputSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/, "Le code compte 6 chiffres."),
   typedName: z.string().trim().min(3, "Saisissez vos nom et prénom.").max(120),
   consent: z.boolean().refine((v) => v, "Cochez la case pour confirmer votre accord."),
+  /** Signature tracée à l'écran (data URL PNG), facultative. */
+  drawing: z.string().max(140_000, "Signature tracée trop lourde : effacez et recommencez.").optional().nullable(),
 });
 
 /** Vérifie le code, scelle le PDF, le range sur la fiche et envoie l'exemplaire signé aux deux parties. */
 export async function signDocument(loc: Locator, input: z.input<typeof signInputSchema>, meta: Meta, dbx: DB = defaultDb) {
   const v = signInputSchema.parse(input);
+  let drawing: Uint8Array | null;
+  try { drawing = parseDrawnSignature(v.drawing); } catch (e) { throw new SignatureError(e instanceof DrawnSignatureError ? e.message : "Signature tracée illisible."); }
   const r = await resolve(loc, dbx);
   assertOpen(r);
   if (!r.codeHash || !r.codeExpiresAt || r.codeExpiresAt < new Date()) throw new SignatureError("Code expiré : demandez un nouveau code.");
@@ -279,12 +332,12 @@ export async function signDocument(loc: Locator, input: z.input<typeof signInput
   const events = [...r.events, event("signature", meta)];
   const sealed = await sealSignedPdf(new Uint8Array(r.documentPdf), {
     requestId: r.id, title: r.title, originalSha256: r.documentSha256, issuer: r.employerName, sentAt: r.createdAt,
-    signer: { name: `${e.firstName} ${e.lastName}`, typedName: v.typedName, email: r.signerEmail }, signedAt, ip: meta.ip, userAgent: meta.userAgent, events,
+    signer: { name: `${e.firstName} ${e.lastName}`, typedName: v.typedName, email: r.signerEmail }, signedAt, ip: meta.ip, userAgent: meta.userAgent, events, drawing,
   });
   const signedSha = sha256(sealed);
   const cfg = await activeMailConfig(r.organizationId, dbx);
   await dbx.transaction(async (tx) => {
-    const [done] = await tx.update(schema.signatureRequests).set({ status: "signe", signedAt, signedName: v.typedName, signedPdf: Buffer.from(sealed), signedSha256: signedSha, codeHash: null, events })
+    const [done] = await tx.update(schema.signatureRequests).set({ status: "signe", signedAt, signedName: v.typedName, signedPdf: Buffer.from(sealed), signedSha256: signedSha, codeHash: null, events, drawnSignature: drawing ? Buffer.from(drawing) : null })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente"))).returning({ id: schema.signatureRequests.id });
     if (!done) throw new SignatureError("Ce document est déjà signé.");
     const [f] = await tx.insert(schema.employeeFiles).values({
@@ -299,7 +352,7 @@ export async function signDocument(loc: Locator, input: z.input<typeof signInput
       await enqueueMail(tx, r.organizationId, { kind: "signature_faite", to: cfg.address, ...signatureDoneMail({ ...base, forEmployer: true }), signatureRequestId: r.id }, cfg);
     }
     await writeAudit(tx, { organizationId: r.organizationId, userId: "ctx" in loc ? loc.ctx.userId : e.userId, action: "signature.sign", entityType: "employee", entityId: r.employeeId, ip: meta.ip,
-      after: { id: r.id, kind: r.kind, originalSha256: r.documentSha256, signedSha256: signedSha, via: "ctx" in loc ? "espace" : "lien" } });
+      after: { id: r.id, kind: r.kind, originalSha256: r.documentSha256, signedSha256: signedSha, via: "ctx" in loc ? "espace" : "lien", drawn: !!drawing } });
   });
   return { organizationId: r.organizationId };
 }
