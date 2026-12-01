@@ -1,5 +1,14 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.170 « Hygiène : ce qu'Onrush avait en plus »)
+- [x] Veille RappelConso croisée avec traçabilité, stock et catalogue, action corrective et notification
+- [x] Matrice des allergènes imprimable, page client publique avec QR et filtre
+- [x] Nuisibles : contrat, n° Certibiocide, plan des pièges, passages signés par le technicien sur un lien, rappels de retard
+- [x] Dossier HACCP scellé (QR, empreinte, page /verifier)
+- [x] Relevés de température hors ligne
+- [ ] Surveiller le premier passage de la veille RappelConso en production (K-296)
+- [ ] Éventuel : mise en cache hors ligne de la tournée par le service worker (K-298)
+
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications
