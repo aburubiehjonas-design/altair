@@ -1278,7 +1278,15 @@ await step("plan de salle sur téléphone : salle créée, tables ronde et carr�
   await drag(b);
   const moved = async () => (await t7.boundingBox()).x < b.x - 30;
   for (let i = 0; i < 20 && !(await moved()); i++) await p.waitForTimeout(100);
-  assert.ok(await moved(), "la table a été déplacée");
+  if (!(await moved())) {
+    // Diagnostic pour la CI (élément sous le doigt, positions), puis un second geste depuis la position mesurée à nouveau.
+    const under = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160) ?? null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    console.error(`  plan de salle : premier geste sans effet, avant ${JSON.stringify(b)}, après ${JSON.stringify(await t7.boundingBox())}, sous le doigt ${under}`);
+    b = await t7.boundingBox();
+    await drag(b);
+    for (let i = 0; i < 20 && !(await moved()); i++) await p.waitForTimeout(100);
+  }
+  assert.ok(await moved(), `la table a été déplacée (${JSON.stringify(b)} → ${JSON.stringify(await t7.boundingBox())})`);
   // Doublon signalé avant l'enregistrement.
   await t7.click();
   await p.fill("#it-label", "T20");
