@@ -250,7 +250,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
       )}
 
       {flow && (
-        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#070a18]/45 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kiosk-dialog-title">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#1d1a1b]/45 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kiosk-dialog-title">
           <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="kiosk-dialog-title" className="font-display text-2xl font-bold tracking-[-0.02em]">
@@ -355,7 +355,7 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
 
   return (
     <div className="grid items-center gap-4 sm:grid-cols-[1fr_auto]">
-      <div className="relative overflow-hidden rounded-2xl bg-[#070a18]">
+      <div className="relative overflow-hidden rounded-2xl bg-[#1d1a1b]">
         <video ref={video} muted playsInline className={`aspect-[4/3] w-full -scale-x-100 object-cover ${failed ? "hidden" : ""}`} aria-label="Aperçu de la caméra" />
         {failed && (
           <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80">

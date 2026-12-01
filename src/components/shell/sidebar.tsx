@@ -38,13 +38,13 @@ const LIMITED_ONLY = ["/service", "/moi/equipe", "/haccp", "/taches", "/maintena
  * `platformAdmin` : lien vers la console de la plateforme (le droit est revérifié côté serveur sur la page) ; `testOrganization` : pastille « Société de test ».
  */
 const item = (active: boolean, started = true) =>
-  `nav-item group relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] ${active ? "bg-surface-3 font-semibold text-fg before:absolute before:-left-3 before:top-1.5 before:h-5 before:w-[3px] before:rounded-r-full before:bg-aube" : started ? "font-medium text-fg/75 hover:bg-surface-2 hover:text-fg" : "text-muted hover:bg-surface-2 hover:text-fg/80"}`;
+  `nav-item group relative flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] ${active ? "bg-accent-soft font-semibold text-accent before:absolute before:-left-3 before:top-1.5 before:h-5 before:w-[3px] before:rounded-r-full before:bg-accent" : started ? "font-medium text-fg/75 hover:bg-surface-2 hover:text-fg" : "text-muted hover:bg-surface-2 hover:text-fg/80"}`;
 const pill = "nav-extra grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-white";
 const groupTitle = "nav-group-title px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted";
 
 export function Sidebar({ activePath, limited = false, haccpOnly = false, unread = 0, drafts = 0, seenRelease = null, platformAdmin = false, testOrganization = false }: { activePath: string; limited?: boolean; haccpOnly?: boolean; unread?: number; drafts?: number; seenRelease?: string | null; platformAdmin?: boolean; testOrganization?: boolean }) {
   return (
-    <nav aria-label="Navigation principale" className="ink flex h-full flex-col bg-side">
+    <nav aria-label="Navigation principale" className="flex h-full flex-col bg-surface">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-4">
         <Link href="/" className="nav-item flex min-w-0 items-center rounded-lg" title="ALTAIR — centre de commande">
           <AltairWordmark />

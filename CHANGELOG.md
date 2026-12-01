@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.177.0] — 01/12/2026 — Nouvelle direction artistique : ivoire, bordeaux et nouvel emblème
+### Modifié
+- **Design system v3 « Ivoire et bordeaux »** (`DESIGN_SYSTEM.md`, demande du porteur) : palette ivoire (`#FAF7F2`), bordeaux (`#9B1C31`), anthracite (`#1F1A1B`) et or (`#B8862F`) à la place du bleu et du marine ; tout passe par les jetons de `src/app/globals.css`, aucun écran réécrit. Erreurs en rouge orangé pour rester distinctes du bordeaux de la marque.
+- **Menu latéral clair** (blanc, page active en bordeaux léger) : esprit des outils de planning modernes. Les bandeaux d'accueil (centre de commande, page publique, connexion) passent en anthracite.
+- **Coins plus doux** : cartes 20 px, champs et boutons 12 px.
+- **Nouvel emblème** (`src/components/brand/logo.tsx`, `public/brand/*`, `src/app/icon.svg`) : dessin original, un aigle en vol portant une étoile à quatre branches (Altaïr, étoile de la constellation de l'Aigle). Icônes d'application régénérées (aigle ivoire, étoile or, fond bordeaux), couleur de thème du navigateur et du manifeste en ivoire.
+### Technique
+- Aucun logo, insigne, police ni élément d'une marque tierce n'est repris. Aucune fonctionnalité, route, API ni donnée modifiée.
+
 ## [0.176.0] — 01/12/2026 — Pointeuse sur tablette et émargement
 ### Ajouté
 - **Borne « shifts du jour »** (`src/app/(app)/pointeuse/borne/shift-kiosk.tsx`, `kioskBoard` dans `src/lib/services/emargement.ts`), sur la tablette appairée et sur `/pointeuse/borne` : à gauche date, grande horloge, consigne photo, liste « X n'a pas enregistré son arrivée », état en ligne / dernière synchronisation / actualiser ; à droite onglets « Tous les shifts » / « En retard (n) », une carte par salarié prévu (initiales, nom, « Planifié : 11:00 - 22:00 | Pause : 30 min », statut À venir / En retard / En cours / En pause / Terminé / Pas venu), index alphabétique, autres salariés actifs sans shift prévu à part. Toucher une carte ouvre **Détails du shift** (horaire planifié et émargé, repas avantage en nature, pauses planifiées et émargées) avec « Commencer mon shift », « Commencer ma pause », « Reprendre après la pause », « Terminer mon shift » ; au départ, case « J'ai pris mon repas sur place ».

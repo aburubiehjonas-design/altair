@@ -13,7 +13,7 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="ink relative hidden overflow-hidden bg-side lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_55%_at_85%_5%,rgb(74_99_245/0.55),transparent_70%),radial-gradient(45%_45%_at_0%_100%,rgb(242_179_76/0.14),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_55%_at_85%_5%,var(--ink-glow),transparent_70%),radial-gradient(45%_45%_at_0%_100%,rgb(242_179_76/0.14),transparent_70%)]" />
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-50" />
         <Link href="/" className="relative w-fit" aria-label="ALTAIR, accueil"><AltairWordmark /></Link>
         <div className="relative">
