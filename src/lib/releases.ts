@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.161.0",
+    date: "2026-12-01",
+    title: "Prévisions avec le calendrier, planning proposé, simulations",
+    highlights: [
+      { text: "Les prévisions tiennent compte des jours fériés, des vacances scolaires de votre zone (déduite du code postal) et de vos événements (salon, concert, travaux…). L'effet des vacances et des fériés est mesuré sur vos propres ventes de l'année passée.", href: "/finance/previsions" },
+      { text: "Planning proposé : ALTAIR prépare les shifts de la semaine d'après le chiffre d'affaires prévu, vos horaires habituels et les contrats, dans les limites légales. Vous cochez ce que vous gardez, c'est ajouté en brouillon, puis vous publiez.", href: "/planning/proposition" },
+      { text: "Nouvelle page Simulations : « Puis-je embaucher ? », « Combien puis-je investir dans un deuxième restaurant ? », « Comment gagner 5 000 € de plus par mois ? », chiffré sur vos 3 derniers mois.", href: "/finance/simulations" },
+    ],
+  },
+  {
     version: "0.159.0",
     date: "2026-12-01",
     title: "HACCP : suivi par jour, étiquettes en rafale, historique",

@@ -4564,3 +4564,27 @@ export const clockEventPhotos = pgTable("clock_event_photos", {
   data: bytea("data").notNull(),
   createdAt: createdAt(),
 }, (t) => [index("clock_event_photos_org_idx").on(t.organizationId, t.createdAt), check("clock_event_photos_size_ck", sql`octet_length(${t.data}) <= 307200`)]);
+
+/**
+ * Événements pris en compte dans les prévisions (v0.161, FIN-FORECAST-005) : salon, concert, match, travaux, ou période de
+ * vacances corrigée à la main. Effet attendu facultatif en % du CA (null = signalé sans correction). Jours fériés et vacances
+ * scolaires officielles ne sont pas stockés : ils sont calculés (src/lib/forecast/calendar.ts).
+ */
+export const forecastEvents = pgTable("forecast_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** null = tous les établissements de l'organisation. */
+  establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  fromDay: date("from_day", { mode: "string" }).notNull(),
+  toDay: date("to_day", { mode: "string" }).notNull(),
+  /** Effet attendu sur le CA HT, en % (ex. 25 = +25 %, -40 = -40 %) ; null = non chiffré. */
+  impactPct: numeric("impact_pct", { precision: 6, scale: 2 }),
+  note: text("note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("forecast_events_org_idx").on(t.organizationId, t.fromDay),
+  check("forecast_events_range_ck", sql`${t.toDay} >= ${t.fromDay} AND ${t.toDay} - ${t.fromDay} <= 92`),
+  check("forecast_events_impact_ck", sql`${t.impactPct} IS NULL OR (${t.impactPct} >= -100 AND ${t.impactPct} <= 500)`),
+]);

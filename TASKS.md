@@ -1,5 +1,11 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.161 « Prévisions avec le calendrier, planning proposé, simulations »)
+- [x] Jours fériés, vacances scolaires (zones A, B, C) et événements dans les prévisions, effets mesurés sur l'historique (ADR-169)
+- [x] Planning proposé d'après les prévisions, ajouté en brouillon (ADR-170)
+- [x] Simulations : embauche, deuxième restaurant, +5 000 € par mois (ADR-171)
+- [ ] Recouper la table des vacances scolaires avec education.gouv.fr avant la rentrée 2027 (K-269)
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil

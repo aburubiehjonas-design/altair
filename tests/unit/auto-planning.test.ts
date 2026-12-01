@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { proposePlanning, type AutoPlanningInput, type HistoryShift } from "@/lib/team/auto-planning";
+import { checkEmployeeWeek, weekDates, workedMinutes } from "@/lib/team/planning";
+
+const MONDAY = "2026-12-07";
+const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** 8 semaines d'historique : chaque jour du mardi au samedi, 2 serveurs midi (11–15) et 1 cuisinier (10–15, pause 30). */
+function history(): HistoryShift[] {
+  const out: HistoryShift[] = [];
+  for (let w = 1; w <= 8; w++) {
+    const monday = plus(MONDAY, -7 * w);
+    for (let i = 1; i <= 5; i++) {
+      const date = plus(monday, i);
+      out.push({ employeeId: "s1", team: "Salle", date, startTime: "11:00", endTime: "15:00", breakMinutes: 0, tag: "Midi" });
+      out.push({ employeeId: "s2", team: "Salle", date, startTime: "11:00", endTime: "15:00", breakMinutes: 0, tag: "Midi" });
+      out.push({ employeeId: "c1", team: "Cuisine", date, startTime: "10:00", endTime: "15:00", breakMinutes: 30, tag: "Midi" });
+    }
+  }
+  return out;
+}
+
+const base = (over: Partial<AutoPlanningInput> = {}): AutoPlanningInput => {
+  const days = weekDates(MONDAY);
+  return {
+    monday: MONDAY,
+    // 12 h 30 nécessaires par jour à 100 € / h → 1 250 € de CA.
+    days: days.map((d, i) => ({ date: d, forecastHt: i >= 1 && i <= 5 ? "1250" : null, closed: false, labels: [] })),
+    targetProductivityHt: "100",
+    historyRevenueHt: null,
+    history: history(),
+    historyWeeks: 8,
+    employees: [
+      { id: "s1", name: "Alice Salle", team: "Salle", contractMinutes: 35 * 60, activeDays: days },
+      { id: "s2", name: "Bruno Salle", team: "Salle", contractMinutes: 20 * 60, activeDays: days },
+      { id: "s3", name: "Chloé Salle", team: "Salle", contractMinutes: 35 * 60, activeDays: days },
+      { id: "c1", name: "Denis Cuisine", team: "Cuisine", contractMinutes: 39 * 60, activeDays: days },
+    ],
+    existing: [], previousDay: [], absences: [],
+    ...over,
+  };
+};
+
+describe("planning proposé (TEAM-AUTO-001)", () => {
+  it("reprend la forme habituelle quand la prévision égale les heures habituelles", () => {
+    const r = proposePlanning(base());
+    expect(r.productivity).toEqual({ value: "100.00", source: "parametre" });
+    const tue = r.days[1]!;
+    expect(tue.usualMinutes).toBe(12 * 60 + 30);
+    expect(tue.neededMinutes).toBe(12 * 60 + 30);
+    expect(r.shifts.filter((s) => s.date === tue.date)).toHaveLength(3);
+    // Lundi et dimanche : aucun shift habituel.
+    expect(r.days[0]!.note).toMatch(/Aucun shift habituel/);
+    // Habitudes respectées : Alice et Bruno au midi, Denis en cuisine.
+    expect(r.shifts.filter((s) => s.date === tue.date).map((s) => s.employeeId).sort()).toEqual(["c1", "s1", "s2"]);
+  });
+
+  it("ajoute du monde quand le CA prévu monte (vacances, événement) et respecte les contrats", () => {
+    const r = proposePlanning(base({ days: weekDates(MONDAY).map((d, i) => ({ date: d, forecastHt: i === 5 ? "2050" : i >= 1 && i <= 4 ? "1250" : null, closed: false, labels: i === 5 ? ["Marché de Noël"] : [] })) }));
+    const sat = r.shifts.filter((s) => s.date === plus(MONDAY, 5));
+    // 20 h 30 nécessaires : 2 serveurs de plus que d'habitude (2 × 4 h) environ.
+    expect(sat.length).toBeGreaterThan(3);
+    expect(r.days[5]!.labels).toEqual(["Marché de Noël"]);
+    // Bruno (20 h) n'est pas poussé au-delà de son contrat tant qu'une collègue a des heures disponibles.
+    const minutes = (id: string) => r.shifts.filter((s) => s.employeeId === id).reduce((n, s) => n + workedMinutes(s), 0);
+    expect(minutes("s2")).toBeLessThanOrEqual(20 * 60);
+    // Aucune alerte HCR bloquante.
+    const plan = r.shifts.map((s, i) => ({ ...s, id: String(i) }));
+    for (const e of ["s1", "s2", "s3", "c1"]) expect(checkEmployeeWeek(e, e.startsWith("c") ? "Cuisine" : "Salle", MONDAY, plan, []).filter((a) => a.level === "danger")).toEqual([]);
+  });
+
+  it("jour fermé, shifts déjà posés, absence : rien en double, personne d'absent", () => {
+    const tue = plus(MONDAY, 1), wed = plus(MONDAY, 2);
+    const r = proposePlanning(base({
+      days: weekDates(MONDAY).map((d, i) => ({ date: d, forecastHt: i >= 1 && i <= 5 ? "1250" : null, closed: d === wed, labels: [] })),
+      existing: [{ id: "x", employeeId: "c1", team: "Cuisine", date: tue, startTime: "10:00", endTime: "15:00", breakMinutes: 30 }],
+      absences: [{ employeeId: "s1", date: tue, kind: "conge_paye", part: "journee" }],
+    }));
+    const tueShifts = r.shifts.filter((s) => s.date === tue);
+    expect(tueShifts.some((s) => s.team === "Cuisine")).toBe(false);
+    expect(tueShifts.some((s) => s.employeeId === "s1")).toBe(false);
+    expect(tueShifts.filter((s) => s.team === "Salle")).toHaveLength(2);
+    expect(r.shifts.some((s) => s.date === wed)).toBe(false);
+    expect(r.days[2]!.note).toMatch(/fermé/);
+  });
+
+  it("personne de disponible : shift à pourvoir ; sans prévision : heures habituelles", () => {
+    const r = proposePlanning(base({
+      targetProductivityHt: null,
+      days: weekDates(MONDAY).map((d) => ({ date: d, forecastHt: null, closed: false, labels: [] })),
+      employees: [{ id: "s1", name: "Alice Salle", team: "Salle", contractMinutes: 35 * 60, activeDays: weekDates(MONDAY) }],
+    }));
+    expect(r.productivity.source).toBe("inconnue");
+    expect(r.days[1]!.neededMinutes).toBe(r.days[1]!.usualMinutes);
+    expect(r.unassigned).toBeGreaterThan(0);
+    expect(r.shifts.find((s) => !s.employeeId)!.reason).toMatch(/personne/);
+    // Alice ne travaille jamais plus de 5 jours.
+    expect(new Set(r.shifts.filter((s) => s.employeeId === "s1").map((s) => s.date)).size).toBeLessThanOrEqual(5);
+  });
+
+  it("productivité habituelle depuis les ventes et le planning passés", () => {
+    const r = proposePlanning(base({ targetProductivityHt: null, historyRevenueHt: String(8 * 5 * 1250) }));
+    expect(r.productivity).toEqual({ value: "100.00", source: "habituelle" });
+  });
+});

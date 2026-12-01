@@ -77,8 +77,8 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
   const cafeCo = await createCompany(ctx, { legalName: "Café Démo SARL", legalForm: "SARL" });
   await createHolding(ctx, { parentCompanyId: holding.id, childCompanyId: brasserieCo.id, ownershipPct: "100" });
   await createHolding(ctx, { parentCompanyId: holding.id, childCompanyId: cafeCo.id, ownershipPct: "60" });
-  const brasserie = await createEstablishment(ctx, { companyId: brasserieCo.id, name: "Brasserie Démo", kind: "brasserie", city: "Ville fictive A" });
-  const cafe = await createEstablishment(ctx, { companyId: cafeCo.id, name: "Café Démo", kind: "cafe", city: "Ville fictive B" });
+  const brasserie = await createEstablishment(ctx, { companyId: brasserieCo.id, name: "Brasserie Démo", kind: "brasserie", city: "Ville fictive A", postalCode: "75011" });
+  const cafe = await createEstablishment(ctx, { companyId: cafeCo.id, name: "Café Démo", kind: "cafe", city: "Ville fictive B", postalCode: "69002" });
 
   const rnd = prng(20261127);
   for (const [est, scale] of [[brasserie, 1], [cafe, 0.45]] as const) {

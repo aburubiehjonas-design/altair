@@ -115,7 +115,7 @@ Manques principaux :
 | Lecture Gmail par OAuth et Outlook (Microsoft Graph) | Validation de l'application par Google (scopes restreints) et application Microsoft Entra | Porteur, puis Google et Microsoft |
 | OCR et extraction de documents, IA d'image et de vidéo | Choix d'un service, coût, conditions | Porteur |
 | Légifrance (API PISTE) et sources de veille | Inscription et vérification des flux | Porteur |
-| Météo, jours fériés, vacances scolaires | Choix de sources officielles et vérification datée | Équipe de développement, avec accord du porteur |
+| Météo, jours fériés, vacances scolaires | Jours fériés calculés et vacances recopiées des arrêtés (v0.161, K-269) ; recouper la table avec education.gouv.fr avant chaque rentrée | Équipe de développement |
 | Sauvegarde externe (OVH Object Storage), supervision, test d'intrusion | Services payants | Porteur |
 | Lecteurs et badges RFID | Achat de matériel | Porteur |
 | Taux de charges patronales, heures supplémentaires HCR, contingent annuel, impôt sur les sociétés, consolidation, traitement des primes de challenge, justificatifs de caisse, calendriers fiscaux et sociaux | Validation des règles | Expert-comptable ou cabinet de paie |
@@ -493,7 +493,7 @@ Manques principaux :
 | §13 Réservations | Fichier client, visites, préférences, anniversaires | Opérationnelle en production | `customers.ts`, `live-customers.test.ts`, `customer-tags.test.ts` | — | Rappel des anniversaires | S |
 | §13 Réservations | Taux de remplissage, rotations | En développement | Places restantes ; pas de taux | — | Figure « taux de remplissage » | S |
 | §13 Réservations | Google, TheFork, OpenTable | En attente d'accès API | Provenance saisie à la main ; registre « unknown » | Accès partenaires | Reserve with Google ; import | L |
-| §13 Réservations | Liens avec plannings, prévisions, stocks, achats | Non développée | Aucune référence | — | Exposer les couverts réservés | M |
+| §13 Réservations | Liens avec plannings, prévisions, stocks, achats | En développement | Couverts réservés dans les prévisions (v0.97), donc dans le planning proposé (v0.161) ; stocks et achats non reliés | — | Exposer les couverts réservés | M |
 | §14 Mail | Envoi depuis Gmail (file, renvois, historique) | Opérationnelle en production | `mail.ts`, `email_outbox`, vérifié le 28/11/2026 (K-051), tests | — | OAuth Google | S |
 | §14 Mail | Plusieurs comptes Gmail et Outlook | En développement | Une boîte par organisation ; module « gmail » not_started | OAuth Google, Microsoft | Connexions multiples | L |
 | §14 Mail | Boîte de réception centralisée | Non développée | Envoi seulement (K-082) | Gmail API en lecture | Lecture OAuth | XL |
@@ -567,7 +567,7 @@ Manques principaux :
 | §6 Achats | Négociation et e-mails préparés par l'IA | Développée | v0.100 : e-mail préparé par modèle depuis une hausse ou une offre, validé par une personne (`ai-actions.test.ts`) ; Negotiator « à venir » (`registry.ts` l.33) | Clé Anthropic, Gmail | Action « préparer un e-mail de négociation » validée | M |
 | §7 Stock | Consommations anormales | Développée | `/stocks/ecarts` (v0.84, FIN-STOCK-006) : réel − pertes − théorique par produit entre deux inventaires, valorisé au coût figé de l'inventaire final, tri par écart valorisé ; `consumptionBetween` alimente le résultat estimé depuis v0.81 | — | Alerte sur écart inexpliqué au-delà d'un seuil réglé | S |
 | §7 Fiches techniques | Prix de vente recommandés par l'IA | Développée | v0.117 : prix proposé depuis le menu engineering et appliqué après validation (`ai-price-change.test.ts`) ; `suggestedPrice()` est une formule déterministe et testée, pas une recommandation IA | Ventes par article | Recommandation par l'assistant | M |
-| §8 Équipe | Plannings optimisés par l'IA | Non développée | L'assistant lit le planning (v0.77) sans rien proposer ; pas de météo ni de calendrier | Sources externes, prévisions | Proposition validée et contrôlée HCR | XL |
+| §8 Équipe | Plannings optimisés par l'IA | Développée | v0.161 : `/planning/proposition` (TEAM-AUTO-001, `auto-planning.test.ts`, `previsions-avancees.test.ts`) : heures d'après le CA prévu (fériés, vacances, événements) ÷ productivité visée, horaires habituels, contrats et limites HCR, ajout en brouillon ; sans IA payante. Météo et compétences non prises en compte (K-270) | Ventes horodatées | Productivité par service, compétences | M |
 | §10 Analyse | Recommandations de contenu et meilleurs horaires | Non développée | Rien | Statistiques d'audience, clé | Après le calendrier éditorial | L |
 | §10 Analyse | Analyse des concurrents (données licites) | En attente de validation réglementaire | Aucun code ; CGU et RGPD à valider | Juriste | Cadre validé, source licite | L |
 | §11 Rapports | Analyse et recommandations dans le rapport | Non développée | Aucun texte d'analyse (K-079) | Clé Anthropic | Paragraphe signalé comme estimation | M |
@@ -582,7 +582,7 @@ Manques principaux :
 | §16 IA | Questions achats (fournisseur le plus cher, économies) | Développée | Outil achats ; hausses et offres moins chères via l'outil `recommandations` (v0.98) | Clé | Outil de comparaison de prix | M |
 | §16 IA | Questions sur la carte (menu engineering) | Développée | Outil `carte` (v0.98) sur le menu engineering ; recommandations prix / retrait | Ventes par article | Outil fiches techniques | M |
 | §16 IA | Performance des serveurs | En attente d'accès API | Pas de ventes par serveur | Cashpad | Données, puis outil | L |
-| §16 IA | Questions stratégiques (embauche, 2e restaurant, +5 000 €/mois) | Non développée | Simulateur non exposé | Clé, prévisions | Outils de simulation | L |
+| §16 IA | Questions stratégiques (embauche, 2e restaurant, +5 000 €/mois) | Développée | v0.161 : `/finance/simulations` (FIN-STRATEGY-001 à 003, `strategy.test.ts`), sans clé d'IA, sur les 3 derniers mois | Ventes réelles | Outil de l'assistant qui appelle ces simulations | S |
 | §16 IA | Questions administratives (URSSAF, risques) | En attente de validation réglementaire | Alertes seulement | Professionnel, clé | Liste validée des pièces URSSAF | L |
 | §16 IA | « Fais-moi un rapport complet » | En attente d'accès API | Rapport testé ; IA jamais appelée (K-079) | Clé | Lien vers le PDF | S |
 | §16 IA | Compétences combinées (directeur, contrôleur, RH, marketing…) | En développement | 7 outils (l.111-129) ; manquent réputation, HACCP, documents, banque, paie (K-085) | Clé | Outils manquants | L |
