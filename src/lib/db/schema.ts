@@ -4268,10 +4268,16 @@ export const socialSettings = pgTable("social_settings", {
   reviewMinRating: integer("review_min_rating").notNull().default(5),
   reviewTime: text("review_time").notNull().default("17:30"),
   hashtags: text("hashtags"),
+  /** Anti-répétition (v0.164) : publications par jour au plus, et écart minimal en jours avant de republier le même sujet. */
+  maxPostsPerDay: integer("max_posts_per_day").notNull().default(2),
+  repeatDays: integer("repeat_days").notNull().default(14),
+  /** Horaires automatiques (v0.164) : événements et avis publiés au meilleur horaire calculé du jour plutôt qu'à l'heure fixe. */
+  autoBestTimes: boolean("auto_best_times").notNull().default(false),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("social_settings_org_idx").on(t.organizationId),
+  check("social_settings_repeat_ck", sql`${t.maxPostsPerDay} BETWEEN 1 AND 5 AND ${t.repeatDays} BETWEEN 0 AND 90`),
   check("social_settings_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),

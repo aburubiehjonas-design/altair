@@ -50,6 +50,14 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
                 ))}</div>
               </fieldset>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireApproval" defaultChecked={st.requireApproval} className={box} />Me demander de valider chaque publication préparée automatiquement (conseillé au début)</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoBestTimes" defaultChecked={st.autoBestTimes} className={box} />Publier les événements et les avis au meilleur horaire calculé pour chaque jour (voir Idées et horaires) plutôt qu&apos;aux heures fixes ci-dessus</label>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span>Anti-répétition : au plus</span>
+                <Input aria-label="Publications par jour au plus" type="number" min={1} max={5} name="maxPostsPerDay" defaultValue={st.maxPostsPerDay} className="w-20" />
+                <span>publication(s) par jour, et</span>
+                <Input aria-label="Jours entre deux publications du même sujet" type="number" min={0} max={90} name="repeatDays" defaultValue={st.repeatDays} className="w-20" />
+                <span>jour(s) au moins avant de republier le même plat ou le même sujet.</span>
+              </div>
               <div><Label htmlFor="hashtags">Hashtags ajoutés à chaque publication</Label>
                 <Input id="hashtags" name="hashtags" defaultValue={st.hashtags ?? ""} placeholder="#bistrot #paris11 #faitmaison" /></div>
             </fieldset>

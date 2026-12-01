@@ -16,6 +16,9 @@ import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { feeOverview, saveFeeRule } from "@/lib/services/fee-rules";
+import { socialInsights } from "@/lib/services/social-insights";
+import { listPosts, saveSocialSettings, schedulePost } from "@/lib/services/social";
+import { addDaysIso, parisDay, parisInstant } from "@/lib/social/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // v0.161 : tuile Activité, pertes de préparation, photo du plat et médiathèque. Données fictives uniquement.
@@ -181,5 +184,44 @@ describe("Commissions des plateformes et redevances dans les charges", () => {
     await expect(saveFeeRule(A.ctx, null, { establishmentId: est, kind: "plateforme", label: "Tout", ratePct: "10", basis: "ttc", validFrom: "2026-01-01" })).rejects.toThrow(/canal ou un moyen de paiement/);
     await expect(saveFeeRule({ ...A.ctx, role: "viewer" }, null, { establishmentId: est, kind: "franchise", label: "X", ratePct: "1", basis: "ht", validFrom: "2026-01-01" })).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(saveFeeRule(B.ctx, null, { establishmentId: est, kind: "franchise", label: "X", ratePct: "1", basis: "ht", validFrom: "2026-01-01" })).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
+
+describe("Réseaux sociaux : horaires, idées et anti-répétition", () => {
+  const NOW = parisInstant(today(), "09:00");
+  it("horaire tiré des ventes horodatées et plat le plus vendu proposé, cloisonnés", async () => {
+    const [batch] = await db.select({ id: schema.salesImportBatches.id }).from(schema.salesImportBatches).where(eq(schema.salesImportBatches.organizationId, A.org.id)).limit(1);
+    const day = addDaysIso(today(), -7); // même jour de semaine qu'aujourd'hui
+    await db.insert(schema.salesEntries).values([1, 2, 3].map((i) => ({ organizationId: A.org.id, establishmentId: est, batchId: batch!.id, businessDate: day, ticketRef: `S${i}`,
+      amountHt: "20.00", vatRate: "0.1000", vatAmount: "2.00", amountTtc: "22.00", rowHash: `social-${i}`, soldTime: i === 3 ? "12:30" : "20:15", product: "BOURGUIGNON", quantity: "2" })));
+    const r = await socialInsights(A.ctx, est, NOW);
+    const wd = new Date(`${today()}T12:00:00Z`).getUTCDay();
+    expect(r.best[wd]).toMatchObject({ time: "18:00", method: "ventes" });
+    expect(r.best[(wd + 1) % 7]).toMatchObject({ time: "11:00", method: "defaut" });
+    const idea = r.ideas.find((i) => i.kind === "plat");
+    expect(idea).toMatchObject({ title: "Mettre en avant « Bourguignon »" });
+    expect(idea!.href).toMatch(/fiche=/);
+    expect(r.ideas.some((i) => i.key === "rythme")).toBe(true);
+    await expect(socialInsights({ ...A.ctx, role: "viewer" }, est, NOW)).resolves.toBeTruthy();
+    await expect(socialInsights(B.ctx, est, NOW)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("même plat publié deux fois trop près : avertissement et plus d'idée pour ce plat", async () => {
+    await saveSocialSettings(A.ctx, est, { networks: ["instagram"], requireApproval: true, autoMenu: false, menuTime: "11:00", autoEvents: false, eventTime: "18:00", closureDaysBefore: 3, autoReviews: false, reviewMinRating: 5, reviewTime: "17:30", maxPostsPerDay: 1, repeatDays: 10, autoBestTimes: true });
+    const v = await saveVisual(A.ctx, { establishmentId: est, template: "plat", format: "carre", content: { name: "Bourguignon", description: "Mijoté 6 h", price: "22" } });
+    const d1 = addDaysIso(today(), 2), d2 = addDaysIso(today(), 5);
+    const p1 = await schedulePost(A.ctx, { visualId: v, networks: ["instagram"], caption: "Bourguignon", scheduledAt: `${d1}T12:00` }, NOW);
+    const p2 = await schedulePost(A.ctx, { visualId: v, networks: ["instagram"], caption: "Encore", scheduledAt: `${d2}T12:00` }, NOW);
+    const p3 = await schedulePost(A.ctx, { visualId: v, networks: ["instagram"], caption: "Midi", scheduledAt: `${d2}T19:00` }, NOW);
+    const posts = await listPosts(A.ctx, [est], today(), addDaysIso(today(), 10));
+    const w = (id: string) => posts.find((p) => p.id === id)!.warnings.join(" ");
+    expect(w(p1)).toMatch(/Même sujet publié à 3 jour\(s\) d'écart \(au moins 10/);
+    expect(w(p3)).toMatch(/2 publications ce jour-là \(au plus 1/);
+    expect(w(p3)).toMatch(/0 jour\(s\) d'écart/);
+    expect(w(p2)).toMatch(/2 publications ce jour-là/);
+    const r = await socialInsights(A.ctx, est, NOW);
+    expect(r.autoBestTimes).toBe(true);
+    expect(r.ideas.some((i) => i.kind === "plat")).toBe(false);
+    expect(parisDay(NOW)).toBe(today());
   });
 });

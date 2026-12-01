@@ -42,7 +42,9 @@ function PostCard({ p, manage, showEst }: { p: Post; manage: boolean; showEst: b
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <Badge tone={st.tone}>{st.label}</Badge>
         {waiting && <Badge tone="neutral" title={p.lastError ?? undefined}>en attente d&apos;accès</Badge>}
+        {p.warnings.length > 0 && <Badge tone="warning" title={p.warnings.join(" ")}>à espacer</Badge>}
       </div>
+      {p.warnings.length > 0 && <p className="mt-1 text-[11px] text-warning" data-post-warning>{p.warnings.join(" ")}</p>}
       {manage && p.status === "a_valider" && (
         <div className="mt-2 flex gap-2">
           <ActionForm action={approvePostAction} hidden={{ id: p.id }} submit="Valider" pending="…" buttonClass={small} className="space-y-0" />

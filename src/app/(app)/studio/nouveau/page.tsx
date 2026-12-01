@@ -20,11 +20,16 @@ export default async function NewVisualPage({ searchParams }: { searchParams: Pr
   const today = todayParis();
   const [brand, sources] = await Promise.all([getBrand(s.ctx, est.id), studioSources(s.ctx, est.id, today)]);
   const c = emptyContent(sp.m);
+  // Idées de contenu (Réseaux sociaux) : plat d'une fiche technique avec sa photo, ou moment de l'année, déjà remplis.
+  const fiche = sp.m === "plat" && typeof sp.fiche === "string" ? sources.recipes.find((r) => r.id === sp.fiche) : undefined;
+  const data: Record<string, unknown> = { ...c.data };
+  if (fiche) Object.assign(data, { name: fiche.name, price: fiche.priceTtc });
+  if (sp.m === "evenement" && typeof sp.titre === "string") Object.assign(data, { title: sp.titre.slice(0, 80), ...(typeof sp.texte === "string" ? { description: sp.texte.slice(0, 300) } : {}) });
   return (
     <>
       <PageHeader eyebrow={`Studio · ${est.name}`} title={`Nouveau visuel : ${templateLabel(sp.m).toLowerCase()}`} />
-      <StudioEditor id={null} establishmentId={est.id} template={sp.m} format={sp.m === "evenement" ? "portrait" : "carre"} content={c.data} caption={null}
-        photoUrl={null} logoUrl={brand.hasLogo ? `/studio/logo/${est.id}` : null} brand={brand} recipes={sources.recipes} reviews={sources.reviews} media={sources.media} canManage today={today} />
+      <StudioEditor id={null} establishmentId={est.id} template={sp.m} format={sp.m === "evenement" ? "portrait" : "carre"} content={data as typeof c.data} caption={null}
+        photoUrl={fiche?.photoUrl ?? null} logoUrl={brand.hasLogo ? `/studio/logo/${est.id}` : null} brand={brand} recipes={sources.recipes} reviews={sources.reviews} media={sources.media} canManage today={today} />
     </>
   );
 }
