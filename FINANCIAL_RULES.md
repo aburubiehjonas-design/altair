@@ -361,6 +361,12 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 ### FIN-PROFIT-004 — comparaisons
 - Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
 
+### FIN-PROFIT-005 — bénéfice par plat vendu (v0.138)
+- Coût matière = coût d'une portion de la fiche (version en vigueur à la date de vente, derniers prix d'achat) × portions vendues ; « Donnée manquante » si un ingrédient n'a pas de prix.
+- Part des charges = CA HT du plat × (masse salariale + autres charges de la période) ÷ CA HT de la période (convention de gestion, au centime).
+- Bénéfice avant impôt = CA HT − coût matière − part des charges ; impôt = bénéfice positif × (impôt estimé ÷ bénéfice avant impôt de la période) ; 0 sur une perte. Par plat = total ÷ quantité, au centime.
+- Écart matière = coût des marchandises réel de la période − Σ coût matière des plats chiffrés (pertes, offerts, portions, ventes sans fiche, achats stockés).
+
 ## 22. Catégories Pennylane (v0.136, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
 
 ### FIN-PENNY-001 — correspondance

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.138.0",
+    date: "2026-12-01",
+    title: "Ce que rapporte chaque plat vendu",
+    highlights: [
+      { text: "Dans Bénéfice, chaque plat vendu montre son prix moyen, son coût d'ingrédients d'après la fiche technique, sa marge, sa part des salaires et des charges, puis ce qu'il rapporte avant et après impôt, au total et par plat. Choisissez un jour pour voir la journée.", href: "/finance/benefice" },
+      { text: "Le coût des ingrédients suit les derniers prix d'achat : dès que les factures Pennylane sont lues, une entrecôte à 5 € HT le kilo, les pommes de terre et le poivre mettent la fiche à jour toute seule." },
+      { text: "ALTAIR montre aussi l'écart entre le coût des fiches et les marchandises réellement achetées ou consommées (pertes, offerts, portions), et la liste des produits vendus sans fiche." },
+    ],
+  },
+  {
     version: "0.137.0",
     date: "2026-12-01",
     title: "Objectifs du budget calculés depuis l'an dernier",

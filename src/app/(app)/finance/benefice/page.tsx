@@ -6,7 +6,7 @@ import {
   Money, PROFIT_COMPARE_MODES, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
   type Figure, type ProfitLine,
 } from "@/lib/finance";
-import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/profit";
+import { ProfitError, getDishProfits, getProfitBreakdown, type ProfitBreakdown } from "@/lib/services/profit";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
@@ -55,6 +55,10 @@ function LineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
   );
 }
 
+const money = (v: string | null) => (v === null ? <span className="text-xs text-muted">Donnée manquante</span> : formatEUR(Money.of(v)));
+const moneySigned = (v: string | null) => (v === null ? <span className="text-xs text-muted">Donnée manquante</span> : <span className={Money.of(v).isNegative() ? "text-danger" : ""}>{formatEUR(Money.of(v))}</span>);
+const qty = (v: string) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+
 const HEAD = (first: string, compare: boolean) => (
   <thead>
     <tr>
@@ -81,6 +85,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
     catch (e) { if (e instanceof ProfitError) error = e.message; else throw e; }
   }
 
+  const dishes = data ? await getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null;
   const q = (over: Record<string, string>) => `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
   const prevLabel = data?.comparePeriod ? `${cmpLabel.label} (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` : undefined;
@@ -169,6 +174,51 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                   </tbody>
                 </table>
               </div>
+            </Card>
+          )}
+
+          {dishes && (
+            <Card className="mt-6" data-section="profit-dishes">
+              <CardTitle hint="Pour chaque plat vendu : coût des ingrédients d'après sa fiche technique (prix des dernières factures d'achat, Pennylane compris), puis sa part de la masse salariale et des autres charges au prorata de son chiffre d'affaires, et l'impôt estimé. Répartition de gestion, pas une règle comptable.">
+                Ce que rapporte chaque plat vendu{data.period.from === data.period.to ? `, ${frDate(data.period.from)}` : `, du ${frDate(data.period.from)} au ${frDate(data.period.to)}`}
+              </CardTitle>
+              {!dishes.hasSales ? <p className="text-sm text-muted">Aucune vente détaillée par produit sur la période : importez les ventes au format détaillé (ou reliez la caisse) pour voir la marge de chaque plat.</p> : (
+                <>
+                  <p className="mb-2 text-xs text-muted">
+                    Charges réparties : {dishes.overheadRatePct === null ? "Donnée manquante" : `${dishes.overheadRatePct.replace(".", ",")} % du CA HT`} (masse salariale + autres charges) · impôt estimé : {dishes.taxRatePct === null ? "Donnée manquante" : `${dishes.taxRatePct.replace(".", ",")} % du bénéfice`}
+                    {dishes.revenueCoveragePct !== null && <> · plats chiffrés : {dishes.revenueCoveragePct.replace(".", ",")} % du CA HT</>}
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className={tableClass}>
+                      <thead><tr><th>Plat</th><th className="text-right">Vendus</th><th className="text-right">Prix moyen HT</th><th className="text-right">CA HT</th><th className="text-right">Coût matière</th><th className="text-right">Marge matière</th><th className="text-right">Part des charges</th><th className="text-right">Avant impôt</th><th className="text-right">Après impôt</th><th className="text-right">Après impôt par plat</th></tr></thead>
+                      <tbody>
+                        {dishes.rows.map((r) => (
+                          <tr key={r.key} data-dish={r.key}>
+                            <td>{r.label}<span className="block text-[11px] text-muted">{r.group}</span></td>
+                            <td className="num text-right">{qty(r.quantity)}</td>
+                            <td className="num text-right text-muted">{money(r.unitPrice)}</td>
+                            <td className="num text-right">{money(r.revenueHt)}</td>
+                            <td className="num text-right text-muted">{money(r.materialCost)}</td>
+                            <td className="num text-right">{moneySigned(r.margin)}</td>
+                            <td className="num text-right text-muted">{money(r.overhead)}</td>
+                            <td className="num text-right">{moneySigned(r.profitBeforeTax)}</td>
+                            <td className="num text-right font-semibold">{moneySigned(r.profitAfterTax)}</td>
+                            <td className="num text-right font-semibold">{moneySigned(r.unitProfitAfterTax)}</td>
+                          </tr>
+                        ))}
+                        <tr className="font-semibold"><td>Total des plats</td><td /><td /><td className="num text-right">{money(dishes.totals.revenueHt)}</td><td className="num text-right">{money(dishes.totals.materialCost)}</td><td className="num text-right">{moneySigned(dishes.totals.margin)}</td><td /><td className="num text-right">{moneySigned(dishes.totals.profitBeforeTax)}</td><td className="num text-right">{moneySigned(dishes.totals.profitAfterTax)}</td><td /></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  {dishes.materialGap?.diff != null && (
+                    <p className="mt-2 text-xs" data-material-gap>
+                      Coût matière d&apos;après les fiches : {formatEUR(Money.of(dishes.materialGap.theoretical))} · marchandises réellement consommées ou achetées : {formatEUR(Money.of(dishes.materialGap.actual!))} · écart {formatEUR(Money.of(dishes.materialGap.diff))}.
+                      <span className="text-muted"> Un écart positif vient des pertes, offerts, portions plus généreuses, boissons et produits vendus sans fiche, ou d&apos;achats stockés.</span>
+                    </p>
+                  )}
+                  {dishes.notAnalysed.length > 0 && <p className="mt-1 text-xs text-warning">{dishes.notAnalysed.length} produit(s) vendu(s) sans fiche technique reliée : {dishes.notAnalysed.slice(0, 8).map((x) => x.label).join(", ")}{dishes.notAnalysed.length > 8 ? "…" : ""} (<Link className="text-accent hover:underline" href="/menus/correspondances">associer les produits à leurs fiches</Link>).</p>}
+                </>
+              )}
             </Card>
           )}
 

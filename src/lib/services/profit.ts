@@ -11,10 +11,11 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, profitBuckets, profitLineFromResult,
-  staffMinutesByHour, sumProfitLines,
+  dishProfits, staffMinutesByHour, sumProfitLines, type DishInput,
   type CorporateTaxSettings, type EffectiveTaxRate, type HourlyProfit, type Period, type ProfitBucket, type ProfitCompareMode, type ProfitGranularity, type ProfitLine, type ProfitRow,
 } from "@/lib/finance";
 import { listSales } from "./sales";
+import { menuEngineering } from "./menu-engineering";
 import { loadOperatingInputs, operatingResultFromInputs, type OperatingInputs } from "./reporting";
 import { requireEstablishment } from "./scope";
 import { writeAudit } from "./audit";
@@ -238,4 +239,17 @@ async function hourlyFor(ctx: AccessContext, establishmentIds: string[], date: s
     untimedHt: untimed.toFixed(),
     staffMinutes: staffMinutesByHour(intervals),
   });
+}
+
+/**
+ * Bénéfice par plat vendu (FIN-PROFIT-005) : marges du menu engineering (fiches techniques au prix d'achat connu,
+ * versions en vigueur le jour de la vente) + charges et impôt de la période au prorata du CA HT de chaque plat.
+ * Droits : « finance.view », « sales.view » et « recipes.view ». null si l'utilisateur ne voit pas les fiches.
+ */
+export async function getDishProfits(ctx: AccessContext, establishmentIds: string[], period: Period, line: ProfitLine, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  if (!hasPermission(ctx, "recipes.view") || !hasPermission(ctx, "sales.view")) return null;
+  const me = await menuEngineering(ctx, establishmentIds, period, dbx);
+  const dishes: DishInput[] = me.groups.flatMap((g) => g.items.map((i) => ({ key: i.key, label: i.label, group: g.label, quantity: i.quantity, revenueHt: i.revenueHt, unitCost: i.unitCost })));
+  return { ...dishProfits(dishes, line), notAnalysed: me.notAnalysed, coverage: me.coverage, hasSales: me.hasSales };
 }

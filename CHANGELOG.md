@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.138.0] — 01/12/2026 — Bénéfice par plat vendu
+### Ajouté
+- **Finance › Bénéfice › Ce que rapporte chaque plat vendu** (demande du porteur) : par plat de la carte vendu sur la période (ou le jour en vue heure), quantité, prix moyen HT, CA HT, coût matière d'après la fiche technique (version en vigueur le jour de la vente, derniers prix d'achat connus), marge matière, part de la masse salariale et des autres charges au prorata du CA HT, bénéfice avant impôt, impôt estimé au taux effectif de la période (rien sur une perte), bénéfice après impôt au total et par plat (FIN-PROFIT-005). Écart entre coût théorique des fiches et coût des marchandises réel ; produits vendus sans fiche signalés. Droits : `finance.view`, `sales.view`, `recipes.view`.
+- Le coût des fiches suit les factures Pennylane dès que la source « pennylane » des derniers prix (fil stocks et fiches techniques, PR #117) est intégrée : aucune saisie.
+### Technique
+- `src/lib/finance/dish-profit.ts` (pur), `getDishProfits` dans `src/lib/services/profit.ts` (réutilise `menuEngineering`). Pas de migration.
+### Tests
+- Unitaires `dish-profit` (entrecôte-frites, impôt nul sur une perte, écart matière, Donnée manquante) ; intégration dans `theoretical-stock`.
+
 ## [0.137.0] — 01/12/2026 — Objectifs du budget calculés depuis l'historique
 ### Ajouté
 - **Finance › Budget › Objectifs automatiques depuis l'historique** (demande du porteur) : base au choix (même mois de l'année précédente ou mois précédent) et évolution en % (−90 à +500) ; CA HT et couverts × facteur jours × (1 + g), food, beverage et labor cost au ratio de la base, charges = charges fixes de la base × facteur jours + charges variables × facteur jours × (1 + g) (FIN-BUDGET-002). Aperçu sans enregistrement, puis enregistrement du mois ou de chaque mois jusqu'en décembre depuis son propre mois N−1 (`budget.manage`, audit `budget.from_history`) ; une valeur sans base garde l'objectif déjà saisi.
