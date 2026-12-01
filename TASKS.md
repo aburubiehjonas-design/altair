@@ -379,6 +379,7 @@
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
 ## Rôles, planning et équipe (30/11/2026, fil parallèle)
+- [x] v0.134 : pièces de l'établissement prêtes à remplir dans Documents (dépôt glisser-déposer, échéance lue, lien Conformité)
 - [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
 - [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
 - [x] v0.115 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)

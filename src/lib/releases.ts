@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.134.0",
+    date: "2026-12-01",
+    title: "Documents : la liste des pièces est prête",
+    highlights: [
+      { text: "En ouvrant Documents, vous trouvez la liste des pièces d'un restaurant-brasserie, rangée par rubrique : Kbis, licence, assurances, extincteurs, électricité, gaz, hotte, plan de maîtrise sanitaire, Sacem…", href: "/documents" },
+      { text: "Glissez le fichier sur sa ligne (ou touchez pour le choisir) : il est rangé tout seul, et l'échéance est lue dans le PDF quand elle y est écrite. ALTAIR vous prévient avant qu'elle expire." },
+      { text: "Chaque pièce déposée sert aussitôt de justificatif dans Conformité et dans le dossier S.O.S. contrôle, et la page Conformité affiche combien de pièces sont fournies.", href: "/conformite" },
+    ],
+  },
+  {
     version: "0.133.0",
     date: "2026-11-30",
     title: "Actualités Google préparées pour vous",

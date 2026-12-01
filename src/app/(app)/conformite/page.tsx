@@ -7,6 +7,7 @@ import { APPLICABILITY_LABEL, DOMAINS, ITEM_STATE_LABEL, ITEM_STATE_TONE, READIN
 import { complianceOverview, type OverviewRow } from "@/lib/services/compliance";
 import { listDocuments } from "@/lib/services/business-docs";
 import { suggestProof, type ProofCandidate } from "@/lib/compliance/proof-suggest";
+import { checklistSummary } from "@/lib/services/document-checklist";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
@@ -23,6 +24,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
   const today = todayParis();
   const manage = hasPermission(s.ctx, "compliance.manage") && hasPermission(s.ctx, "documents.view");
   const overview = await complianceOverview(s.ctx, scope.establishmentIds, today);
+  const pieces = await checklistSummary(s.ctx, scope.establishmentIds, today);
   const docsByEst = new Map<string, ProofCandidate[]>();
   if (manage) for (const id of scope.establishmentIds) docsByEst.set(id, (await listDocuments(s.ctx, { selection: id }, today)).rows.map((d) => ({ id: d.id, title: d.title, category: d.category, dueState: d.due.state })));
   return (
@@ -61,6 +63,17 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
             <p className="mt-2 text-xs text-muted">{o.readiness.computable ? `Calculé sur ${o.readiness.retained} obligation(s) validée(s) par un professionnel. ${READINESS_FORMULA}` : o.readiness.reason}
               {" "}Ce score mesure la présence de justificatifs rangés dans ALTAIR : ce n&apos;est ni une certification, ni un avis juridique.</p>
           </Card>
+          {pieces.get(o.establishment.id) && (() => {
+            const p = pieces.get(o.establishment.id)!;
+            return (
+              <Link href={`/documents?e=${o.establishment.id}`} data-testid="pieces-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm hover:border-accent">
+                <span><span className="font-semibold">Pièces de l&apos;établissement : {p.fourni} / {p.total} fournies</span>
+                  {(p.echu > 0 || p.bientot > 0) && <span className="ml-2 text-xs text-warning">{[p.echu ? `${p.echu} échue(s)` : null, p.bientot ? `${p.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</span>}
+                  <span className="block text-xs text-muted">Les fichiers déposés sur leur ligne servent de justificatifs ci-dessous et dans le mode S.O.S. contrôle.</span></span>
+                <span className="text-xs text-accent">Déposer les pièces →</span>
+              </Link>
+            );
+          })()}
           <Card className="mb-4">
             <CardTitle hint="Validées par un professionnel et activées par ALTAIR">Obligations activées</CardTitle>
             {o.activated.length ? <Rows rows={o.activated} est={o.establishment.id} docs={docsByEst.get(o.establishment.id) ?? []} manage={manage} />

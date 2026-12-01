@@ -14,6 +14,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import {
   DOC_CATEGORIES, SENSITIVITY, canReadSensitivity, docCategoryLabel, dueState, effectiveSensitivity, isDocCategory, mustLogDownload, noticeState, readableLevels,
 } from "@/lib/business-docs/rules";
+import { checklistSlot } from "@/lib/business-docs/checklist";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvTable } from "@/lib/web/csv";
 import { sniffMime } from "./employee-space";
@@ -44,6 +45,8 @@ export const docSchema = z.object({
   noticeOn: optDate,
   /** Absent (undefined) : niveau conservé en modification ; "" ou null : « Selon la catégorie » (niveau de la catégorie). */
   sensitivity: z.enum(SENSITIVITY, "Niveau de confidentialité invalide").optional().nullable().or(z.literal("")).transform((v) => (v === undefined ? undefined : v || null)),
+  /** Ligne de la liste « Pièces de l'établissement » (absent : inchangé en modification). */
+  checklistCode: z.string().optional().nullable().refine((v) => !v || !!checklistSlot(v), "Ligne de la liste inconnue").transform((v) => v || undefined),
 }).refine((v) => !v.issuedOn || !v.expiresOn || v.expiresOn >= v.issuedOn, { message: "L'échéance précède la date du document." })
   .refine((v) => !v.noticeOn || !v.expiresOn || v.noticeOn <= v.expiresOn, { message: "La date de préavis doit précéder l'échéance." });
 export type DocInput = z.input<typeof docSchema>;
@@ -77,6 +80,8 @@ const values = (v: z.output<typeof docSchema>, keepSensitivity?: string | null) 
   establishmentId: v.establishmentId, category: v.category, title: v.title, party: v.party, reference: v.reference, issuedOn: v.issuedOn, expiresOn: v.expiresOn,
   reminderDays: v.reminderDays ?? DOC_CATEGORIES.find((c) => c.code === v.category)!.reminder, annualCost: v.annualCost, notes: v.notes, noticeOn: v.noticeOn,
   sensitivity: effectiveSensitivity(v.category, v.sensitivity === undefined ? keepSensitivity : v.sensitivity),
+  // undefined : colonne non écrite (drizzle ignore les clés indéfinies), la ligne de la liste est conservée.
+  checklistCode: v.checklistCode,
 });
 
 /** On n'écrit pas un document que l'on ne pourrait plus relire (ex. un gérant et la catégorie « Banque »). */
@@ -180,7 +185,7 @@ export async function renewDocumentDetailed(ctx: AccessContext, id: string, inpu
   const v = docSchema.parse({
     establishmentId: d.establishmentId, category: d.category, title: d.title, party: d.party, reference: input.reference ?? d.reference, issuedOn: input.issuedOn ?? null,
     expiresOn: input.expiresOn, reminderDays: d.reminderDays, annualCost: input.annualCost ?? (d.annualCost ? String(Number(d.annualCost)) : null), notes: d.notes,
-    noticeOn: input.noticeOn ?? null, sensitivity: d.sensitivity,
+    noticeOn: input.noticeOn ?? null, sensitivity: d.sensitivity, checklistCode: d.checklistCode,
   });
   if (!v.expiresOn) throw new DocError("Indiquez la nouvelle échéance.");
   if (d.expiresOn && v.expiresOn <= d.expiresOn) throw new DocError("La nouvelle échéance doit être après l'ancienne.");

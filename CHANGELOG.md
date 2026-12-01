@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.134.0] — 01/12/2026 — Documents : la liste des pièces est prête
+### Ajouté
+- **Pièces de l'établissement** en tête de `/documents` : 31 lignes en 6 rubriques (société, licences, sécurité et contrôles, hygiène, personnel, caisse et impôts), reprises du cahier des charges et des rubriques de contrôle, **à valider par un professionnel** (ni officielles ni exhaustives, aucune déclarée obligatoire, aucune périodicité inventée). Barre « N / M pièces fournies », état par ligne (à fournir, fourni, échéance proche, échu, fichier manquant).
+- **Dépôt par glisser-déposer** (ou choix du fichier, appareil photo sur téléphone) : le document est créé avec sa catégorie et son intitulé, ou mis à jour (nouvelle version du fichier), ou renouvelé si l'échéance est plus lointaine (l'ancien est archivé).
+- **Échéance lue dans le PDF** (`date-detect.ts`) quand un mot l'annonce (« valable jusqu'au », « prochaine vérification », « échéance »…), notée « à vérifier » ; date du document lue de même. Une date isolée n'est jamais prise pour une échéance ; photos et scans non lus (pas d'OCR). Les rappels existants s'appliquent.
+- **Lien avec la conformité** : une ligne qui correspond au référentiel (licence, terrasse, Sacem, registre de sécurité, vérifications, accessibilité, PMS, formation hygiène, déclaration sanitaire, biodéchets, caisse, CFE, vidéoprotection) range le fichier comme justificatif quand l'utilisateur gère la conformité ; résumé « Pièces de l'établissement » sur `/conformite` ; les pièces sont dans le dossier S.O.S. contrôle par leur catégorie. Pièces produites par ALTAIR (DUERP, registre du personnel, affichages, HACCP) : lien vers leur module.
+### Sécurité
+- `documents.view` / `documents.manage`, catégories à accès restreint réservées (banque, impôts) ; écritures auditées par les services Documents et Conformité. Un seul document en cours par ligne et par établissement (index unique partiel).
+### Technique
+- Migration 0100 (`business_documents.checklist_code`). ADR-145, K-235.
+### Tests
+- `document-checklist.test.ts`, `document-checklist-rules.test.ts`, scénario e2e « pièces de l'établissement ».
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

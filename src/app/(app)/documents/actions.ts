@@ -5,6 +5,8 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DocError, addDocumentDetailed, renewDocumentDetailed, setDocumentArchived, updateDocumentDetailed, type DocFile, type DocInput, type DuplicateInfo } from "@/lib/services/business-docs";
+import { depositChecklistFile } from "@/lib/services/document-checklist";
+import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -60,4 +62,18 @@ export async function archiveDocumentAction(_p: FormState, f: FormData): Promise
   try { await setDocumentArchived(s.ctx, str(f, "id"), archived); } catch (e) { return fail(e); }
   refresh();
   return { status: "success", message: archived ? "Document archivé." : "Document rétabli." };
+}
+
+/** Dépôt d'un fichier sur une ligne de « Pièces de l'établissement » (glisser-déposer ou choix du fichier). */
+export async function depositChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("documents.manage");
+  const file = await fileOf(f);
+  if (!file) return { status: "error", message: "Choisissez un fichier (PDF ou photo)." };
+  try {
+    const r = await depositChecklistFile(s.ctx, { establishmentId: str(f, "establishmentId"), slot: str(f, "slot"), fileName: file.fileName, bytes: file.bytes, expiresOn: str(f, "expiresOn") || null }, todayParis());
+    refresh();
+    revalidatePath("/conformite", "layout");
+    const due = r.expiresOn ? `échéance le ${r.expiresOn.split("-").reverse().join("/")}${r.dateSource === "document" ? " (lue dans le document, à vérifier)" : ""}` : r.readable ? "aucune échéance trouvée dans le document : ajoutez-la si elle existe" : "photo ou scan : ajoutez l'échéance si elle existe";
+    return { status: "success", message: `${r.renewed ? "Renouvelé" : "Enregistré"} : ${due}.${r.linked ? " Justificatif rangé dans Conformité." : ""}${dupNote(r.duplicate)}` };
+  } catch (e) { return fail(e); }
 }
