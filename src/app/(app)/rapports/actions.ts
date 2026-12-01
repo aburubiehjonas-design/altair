@@ -21,6 +21,8 @@ export async function addScheduleAction(_p: FormState, f: FormData): Promise<For
       kind: (str(f, "kind") || "gestion") as "gestion",
       name: str(f, "name"), establishmentId: str(f, "establishmentId"), frequency: str(f, "frequency") as "weekly", sendTime: str(f, "sendTime") || "07:00",
       weekdays: f.getAll("weekdays").map(String), attachPdf: f.get("attachPdf") === "on", notifyInApp: f.get("notifyInApp") === "on", recipients: str(f, "recipients"),
+      indicators: str(f, "indicators"), audience: str(f, "audience"),
+      conditionIndicator: str(f, "conditionIndicator"), conditionOp: str(f, "conditionOp"), conditionValue: str(f, "conditionValue"),
     });
   } catch (e) { return fail(e); }
   revalidatePath("/rapports");

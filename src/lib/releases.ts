@@ -17,6 +17,27 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.167.0",
+    date: "2026-12-01",
+    title: "Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements",
+    highlights: [
+      { text: "Challenges des serveurs : doubles, desserts, apéritifs, digestifs, vins, meilleur CA ou CA par heure, calculés tout seuls depuis les ventes de la caisse. Objectif collectif, récompenses, classement en direct, records, et résultat envoyé à chacun à la fin.", href: "/ventes/challenges" },
+      { text: "Rapports sur mesure : choisissez les indicateurs et leur ordre, voyez l'aperçu, et choisissez le public (les serveurs et la cuisine ne voient jamais le résultat ni la trésorerie). Un envoi peut ne partir que si un seuil est dépassé, par exemple « food cost au-dessus de 32 % ».", href: "/rapports#personnaliser" },
+      { text: "Automatisations avancées : une règle peut ne s'appliquer que certains jours ou à certaines heures, seulement si la situation contient un mot, après un délai (si elle dure), ou après la validation d'une personne choisie.", href: "/automatisations" },
+      { text: "Nouvelle page Abonnements : tout ce que vous payez chaque mois, trimestre ou année, repéré tout seul dans les factures et les charges, avec le coût mensuel et annuel, la prochaine échéance, les hausses de prix et les abonnements à vérifier.", href: "/finance/abonnements" },
+    ],
+  },
+  {
+    version: "0.166.0",
+    date: "2026-12-01",
+    title: "Prévisions avec le calendrier, planning proposé, simulations",
+    highlights: [
+      { text: "Les prévisions tiennent compte des jours fériés, des vacances scolaires de votre zone (déduite du code postal) et de vos événements (salon, concert, travaux…). L'effet des vacances et des fériés est mesuré sur vos propres ventes de l'année passée.", href: "/finance/previsions" },
+      { text: "Planning proposé : ALTAIR prépare les shifts de la semaine d'après le chiffre d'affaires prévu, vos horaires habituels et les contrats, dans les limites légales. Vous cochez ce que vous gardez, c'est ajouté en brouillon, puis vous publiez.", href: "/planning/proposition" },
+      { text: "Nouvelle page Simulations : « Puis-je embaucher ? », « Combien puis-je investir dans un deuxième restaurant ? », « Comment gagner 5 000 € de plus par mois ? », chiffré sur vos 3 derniers mois.", href: "/finance/simulations" },
+    ],
+  },
+  {
     version: "0.165.0",
     date: "2026-12-01",
     title: "Sécurité renforcée : chaque restaurant isolé, alerte de connexion, sauvegardes testées",

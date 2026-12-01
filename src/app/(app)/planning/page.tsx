@@ -155,6 +155,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         {w.hasPublishedPdf && <a href={`/planning/pdf?e=${est.id}&semaine=${monday}&publie=1`} target="_blank" rel="noopener" className={buttonClass("ghost", "sm") + " h-8"} data-published-pdf>PDF publié</a>}
         {canManage && <Link href={`${base}&semaine=${monday}&panneau=suppression${vue !== "semaine" ? `&vue=${vue}` : ""}`} className={buttonClass("ghost", "sm") + " h-8 gap-1.5"}><Trash2 className="h-3.5 w-3.5" />Supprimer plusieurs shifts</Link>}
         <Link href={`/planning/modeles?e=${est.id}`} className={buttonClass("ghost", "sm") + " h-8"}>Shifts prédéfinis</Link>
+        <Link href={`/planning/proposition?e=${est.id}&semaine=${monday}`} className={buttonClass("ghost", "sm") + " h-8"} data-auto-planning-link>Planning proposé</Link>
       </div>
       {canManage && vue === "semaine" && templates.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs" data-template-palette>

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { revenueForecast, profitability } from "@/lib/services/forecast";
+import { profitability } from "@/lib/services/forecast";
+import { calendarForecast } from "@/lib/services/forecast-calendar";
+import { hasPermission } from "@/lib/auth/permissions";
+import { SCHOOL_CALENDAR_CHECKED_ON, SCHOOL_CALENDAR_SOURCE } from "@/lib/forecast/calendar";
+import { ActionForm } from "@/components/ui/action-form";
+import { addForecastEventAction, deleteForecastEventAction } from "./actions";
 import { FORECAST_DISCLAIMER, FinancialInputError, Money, addDays, formatEUR, type SimulationLevers, type SimulationLine } from "@/lib/finance";
 import { monthOf } from "@/lib/reports/period";
 import { Alert, buttonClass, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -48,7 +53,10 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
   const refPeriod = monthOf(`${month}-01`);
   const raw: SimulationLevers = Object.fromEntries(LEVERS.map((l) => [l.key, str(sp[l.param]) || null]));
 
-  const forecast = await revenueForecast(s.ctx, scope.establishmentIds, { from: start, to: addDays(start, horizon - 1) });
+  const forecast = await calendarForecast(s.ctx, scope.establishmentIds, { from: start, to: addDays(start, horizon - 1) });
+  const canEvents = hasPermission(s.ctx, "budget.manage");
+  const estName = (id: string | null) => (id ? scope.establishments.find((e) => e.id === id)?.name ?? "Établissement" : "Tous les établissements");
+  const effectText = (f: string | null, n: number, min: string) => (f === null ? `pas encore mesurable (${n} exemple(s), ${min} minimum)` : `${Number(f) >= 1 ? "+" : ""}${Math.round((Number(f) - 1) * 100)} % (sur ${n} jour(s))`);
   let leverError: string | null = null;
   let prof;
   try {
@@ -82,7 +90,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
 
       <Card data-forecast>
-        <CardTitle hint="Moyenne du même jour de semaine l'an dernier (la semaine correspondante et les 3 semaines avant et après), relevée par les couverts déjà réservés. Fourchette : moyenne ± écart type.">
+        <CardTitle hint="Moyenne du même jour de semaine l'an dernier (la semaine correspondante et les 3 semaines avant et après), relevée par les couverts déjà réservés, puis corrigée des jours fériés, des vacances scolaires et de vos événements. Fourchette : moyenne ± écart type.">
           Chiffre d&apos;affaires prévu, du {fmtDay(forecast.period.from)} au {fmtDay(forecast.period.to)}
         </CardTitle>
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -106,7 +114,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
         )}
         <div className="overflow-x-auto">
           <table className={tableClass}>
-            <thead><tr><th>Jour</th><th className="text-right">CA HT prévu</th><th className="text-right">Fourchette</th><th className="text-right">Réservé</th><th>Base</th><th>Statut</th></tr></thead>
+            <thead><tr><th>Jour</th><th className="text-right">CA HT prévu</th><th className="text-right">Sans calendrier</th><th className="text-right">Fourchette</th><th className="text-right">Réservé</th><th>Calendrier</th><th>Base</th><th>Statut</th></tr></thead>
             <tbody>
               {forecast.days.map((d) => {
                 const sample = d.byEstablishment.filter((x) => !x.closed).reduce((m, x) => Math.min(m, x.sampleSize), Number.POSITIVE_INFINITY);
@@ -114,8 +122,10 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
                   <tr key={d.date} data-forecast-day={d.date}>
                     <td className="whitespace-nowrap"><span className="capitalize">{d.weekday}</span> {fmtDay(d.date)}</td>
                     <td className="text-right"><FigureInline figure={d.revenue} /></td>
+                    <td className="num text-right text-muted" data-forecast-base>{d.adjusted ? eur(d.base.value) : "="}</td>
                     <td className="num whitespace-nowrap text-right text-muted">{d.low === null ? "—" : `${eur(d.low)} – ${eur(d.high)}`}</td>
                     <td className="num text-right">{d.reservedCovers ? `${d.reservedCovers} couv.` : "—"}</td>
+                    <td className="max-w-64 text-xs" data-forecast-labels title={d.revenue.warnings.slice(0, -1).join(" · ")}>{d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}</td>
                     <td className="text-xs text-muted">{d.closed ? "Fermeture exceptionnelle" : d.revenue.value === null ? "Aucune vente de référence" : `${Number.isFinite(sample) ? sample : 0} jour(s) N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}</td>
                     <td><StatusBadge status={d.revenue.status} /></td>
                   </tr>
@@ -124,7 +134,50 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">{FORECAST_DISCLAIMER} Les non-venues ne sont pas déduites ; la météo, les vacances et les événements ne sont pas encore pris en compte.</p>
+        <p className="mt-2 text-[11px] text-muted">{FORECAST_DISCLAIMER} Les non-venues ne sont pas déduites ; la météo n&apos;est pas encore prise en compte. Survolez la colonne « Calendrier » pour le détail de la correction.</p>
+      </Card>
+
+      <Card className="mt-6" data-forecast-calendar>
+        <CardTitle hint={`Jours fériés calculés ; vacances scolaires : ${SCHOOL_CALENDAR_SOURCE} (vérifié le ${fmtDay(SCHOOL_CALENDAR_CHECKED_ON)}). L'effet de chaque type de jour est mesuré sur vos ventes de l'année écoulée.`}>
+          Calendrier et événements
+        </CardTitle>
+        <ul className="mb-4 space-y-1 text-sm" data-forecast-effects>
+          {forecast.effects.map((e) => (
+            <li key={e.establishmentId}>
+              <strong>{estName(e.establishmentId)}</strong> · zone scolaire {e.zone ?? <span className="text-warning">inconnue (code postal à renseigner dans Administration)</span>}
+              {" · "}jours fériés : {effectText(e.ferie.factor, e.ferie.samples, "2")}
+              {" · "}vacances : {effectText(e.vacances.factor, e.vacances.samples, "5")}
+            </li>
+          ))}
+        </ul>
+        <h3 className="mb-2 text-sm font-medium">Événements de la période</h3>
+        {!forecast.events.length ? <p className="mb-3 text-sm text-muted">Aucun événement saisi sur ces dates (salon, concert, match, travaux, fermeture de rue…).</p> : (
+          <ul className="mb-3 divide-y divide-border" data-forecast-events>
+            {forecast.events.map((ev) => (
+              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span><strong>{ev.label}</strong> · {fmtDay(ev.fromDay)}{ev.toDay !== ev.fromDay ? ` → ${fmtDay(ev.toDay)}` : ""} · {estName(ev.establishmentId)} · {ev.impactPct === null ? <span className="text-muted">effet non chiffré</span> : `${ev.impactPct.startsWith("-") ? "" : "+"}${Number(ev.impactPct).toLocaleString("fr-FR")} %`}{ev.note ? <span className="text-muted"> · {ev.note}</span> : null}</span>
+                {canEvents && <ActionForm action={deleteForecastEventAction} hidden={{ id: ev.id }} submit="Retirer" pending="…" className="space-y-0" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger" confirm="Retirer cet événement des prévisions ?" />}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canEvents && (
+          <details className="rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Ajouter un événement</summary>
+            <ActionForm action={addForecastEventAction} submit="Ajouter aux prévisions" reset className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div><Label htmlFor="ev-label">Événement</Label><Input id="ev-label" name="label" required placeholder="ex. Salon de l'agriculture" /></div>
+              <div><Label htmlFor="ev-est">Établissement</Label>
+                <Select id="ev-est" name="establishmentId" defaultValue={scope.establishmentIds.length === 1 ? scope.establishmentIds[0] : ""}>
+                  {s.ctx.establishmentIds === null && <option value="">Tous les établissements</option>}
+                  {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                </Select></div>
+              <div><Label htmlFor="ev-impact">Effet attendu sur le CA (%)</Label><Input id="ev-impact" name="impactPct" inputMode="decimal" placeholder="ex. 30 ou -50 ; vide = non chiffré" /></div>
+              <div><Label htmlFor="ev-from">Du</Label><Input id="ev-from" name="fromDay" type="date" required defaultValue={start} /></div>
+              <div><Label htmlFor="ev-to">Au (inclus)</Label><Input id="ev-to" name="toDay" type="date" /></div>
+              <div><Label htmlFor="ev-note">Note</Label><Input id="ev-note" name="note" placeholder="facultatif" /></div>
+            </ActionForm>
+          </details>
+        )}
       </Card>
 
       <Card className="mt-6" data-break-even>

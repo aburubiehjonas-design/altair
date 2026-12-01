@@ -37,6 +37,19 @@
 - [x] Demandes de prix à plusieurs fournisseurs, commandes groupées multi-établissements
 - [ ] Éventuel : demande de prix au colis et référence fournisseur ; relance automatique des fournisseurs sans réponse
 
+## Terminé (01/12/2026, v0.167 « Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements »)
+- [x] Challenges des serveurs : modèles, classement, objectifs, récompenses, records, clôture et notifications (ADR-190)
+- [x] Rapports personnalisables : indicateurs, ordre, aperçu, public, envoi sur seuil (ADR-191)
+- [x] Éditeur d'automatisations avancé : conditions, délai, validation avant envoi (ADR-192)
+- [x] Suivi des abonnements payés (ADR-193)
+- [ ] Réponses automatiques aux e-mails (brouillons à valider) après la fusion d'ALTAIR Mail (PR #167)
+
+## Terminé (01/12/2026, v0.166 « Prévisions avec le calendrier, planning proposé, simulations »)
+- [x] Jours fériés, vacances scolaires (zones A, B, C) et événements dans les prévisions, effets mesurés sur l'historique (ADR-187)
+- [x] Planning proposé d'après les prévisions, ajouté en brouillon (ADR-188)
+- [x] Simulations : embauche, deuxième restaurant, +5 000 € par mois (ADR-189)
+- [ ] Recouper la table des vacances scolaires avec education.gouv.fr avant la rentrée 2027 (K-289)
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
