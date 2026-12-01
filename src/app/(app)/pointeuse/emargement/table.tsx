@@ -129,7 +129,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#070a18]/45 p-4" role="dialog" aria-modal="true" aria-labelledby="em-title" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#1d1a1b]/45 p-4" role="dialog" aria-modal="true" aria-labelledby="em-title" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
           <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div><h2 id="em-title" className="text-lg font-semibold">{open.employee.name}</h2>
