@@ -44,9 +44,10 @@ export interface ExpenseInput {
    * Origine : charge saisie (défaut), facture d'achat (montant HT signé, avoir négatif) ou consommation calculée
    * entre deux inventaires validés (FIN-RESULT-001, charge synthétique « conso:<initial>:<final>:<catégorie> »),
    * ou masse salariale chargée estimée (FIN-PAYROLL-002, charge synthétique « masse:<établissement>:<du>:<au> »),
-   * ou transfert de stock entre établissements (FIN-STOCK-008, montant signé, id « transfert:<id> », statut estimé).
+   * ou transfert de stock entre établissements (FIN-STOCK-008, montant signé, id « transfert:<id> », statut estimé),
+   * ou facture fournisseur Pennylane rangée par sa catégorie (FIN-PENNY-002, id « pennylane:<pièce>:<catégorie> »).
    */
-  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer";
+  source?: "expense" | "purchase" | "consumption" | "payroll_estimate" | "stock_transfer" | "pennylane";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -74,6 +75,8 @@ export interface OperatingResultInput {
    * figurent déjà dans `expenses` (les exclues en sont retirées). Sert à la méthode, aux plafonds de fiabilité et aux recoupements.
    */
   payroll?: PayrollEstimate;
+  /** Avertissements de la lecture Pennylane (FIN-PENNY-002) : factures non catégorisées, charges remplacées… */
+  extraWarnings?: readonly string[];
 }
 
 export interface ExcludedExpense {
@@ -216,11 +219,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(usesStock ? [`Inventaires validés — module ALTAIR Stocks${input.valuationLabel ? ` (valorisation : ${input.valuationLabel})` : ""}`] : []),
     ...(payrollUsed ? [PAYROLL_SOURCE_LABEL] : []),
     ...(transferEvidence.length ? [TRANSFER_SOURCE_LABEL] : []),
+    ...(usedExpenses.some((e) => e.source === "pennylane") ? [PENNYLANE_SOURCE_LABEL] : []),
   ];
   const evidenceSales = batchIds.map((b) => `import:${b}`);
   const evidenceOf = (e: ExpenseInput) => {
     if (e.source === "payroll_estimate") return [`masse-salariale:${e.id.slice("masse:".length)}`];
-    if (e.source === "stock_transfer") return [e.id];
+    if (e.source === "stock_transfer" || e.source === "pennylane") return [e.id];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];
     const [, a, b] = e.id.split(":");
     return [`inventaire:${a}`, `inventaire:${b}`];
@@ -282,7 +286,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const excludedWarning = excluded.length
     ? [`${excluded.length} charge(s) exclue(s) pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`]
     : [];
-  warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning, ...payrollWarnings);
+  const extra = [...(input.extraWarnings ?? [])];
+  warnings.splice(warnings.length - 1, 0, ...cogsWarnings, ...excludedWarning, ...payrollWarnings, ...extra);
 
   // Marge brute (FIN-MARGIN-001)
   const hasFood = byCat.has("food"), hasBev = byCat.has("beverage");
@@ -327,7 +332,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       ...base, key: "charges_ht", label: "Charges d'exploitation HT", value: usedExpenses.length ? chargesHt.toFixed() : null, unit: "EUR",
       status: expenseStatus, reliability: capPay(missingCategories.length ? "low" : "medium"),
       formula: `Σ (charge HT × jours de chevauchement ÷ jours de la période de la charge)${cogsNote}`, sources: expenseSources, validation: "not_validated", evidence: evidenceExp,
-      warnings: [...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []), ...cogsWarnings, ...excludedWarning, ...payrollWarnings],
+      warnings: [...(missingCategories.length ? [`Catégories manquantes : ${missingCategories.join(", ")}`] : []), ...cogsWarnings, ...excludedWarning, ...payrollWarnings, ...extra],
     },
     operatingResult: {
       ...base, key: "operating_result", label: "Résultat opérationnel estimé", value: s.length ? result.toFixed() : null, unit: "EUR",
@@ -389,6 +394,7 @@ const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 
 const COGS_OTHER: Record<string, RegExp> = { food: /^Boissons|\(Boissons,/, beverage: /^Achats alimentaires|\(Achats alimentaires,/ };
 
 const TRANSFER_SOURCE_LABEL = "Transferts de stock entre établissements — module ALTAIR Stocks (valorisés au coût de sortie, somme nulle sur l'organisation)";
+const PENNYLANE_SOURCE_LABEL = "Factures fournisseurs Pennylane, rangées par leur catégorie Pennylane (Finance › Catégories Pennylane)";
 const PAYROLL_SOURCE_LABEL = "Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)";
 const COEFFICIENT_MISSING_RESULT = "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « payroll » toujours manquante sans charge saisie).";
 const PAYROLL_ESTIMATE_DISCLAIMER_RESULT = "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";

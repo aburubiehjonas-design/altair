@@ -361,5 +361,19 @@ Estimations de gestion : hors charges financières, amortissements et éléments
 ### FIN-PROFIT-004 — comparaisons
 - Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
 
+## 22. Catégories Pennylane (v0.136, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
+
+### FIN-PENNY-001 — correspondance
+- Clé = libellé normalisé (minuscules, sans accents ni ponctuation). Choix manuel de l'organisation s'il existe, sinon premier motif par nom (boissons avant alimentaire), sinon « à ranger ». « Non catégorisé » ne se range jamais (à catégoriser dans Pennylane).
+
+### FIN-PENNY-002 — charges du résultat
+- HT d'une facture fournisseur = `currency_amount_before_tax`, sinon `amount` − `tax` ; jamais le TTC à la place. Ventilé selon les poids des catégories (plus fort reste, au centime), parts égales sans poids.
+- Achats alimentaires et boissons : datés du jour de la facture ; autres postes : répartis sur le mois civil de la facture (prorata jours).
+- Non comptés (signalés) : « ignorer », personnel, Non catégorisé ou sans poste, catégories non lues, HT illisible, et tout poste pour lequel l'établissement a des factures d'achat ALTAIR dans la fenêtre lue (marchandises : aussi des inventaires validés).
+- Une charge saisie (manuelle ou récurrente, hors personnel) du même établissement et du même poste dont la période chevauche celle d'une facture Pennylane comptée est remplacée (conservée, avertissement).
+
+### FIN-PENNY-003 — opérations bancaires
+- Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
+
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.136.0] — 01/12/2026 — Catégories Pennylane rangées automatiquement
+### Ajouté
+- **Finance › Catégories Pennylane** (`/finance/categories-pennylane`, demande du porteur) : chaque catégorie lue dans Pennylane (factures fournisseurs et opérations bancaires, 12 derniers mois) avec son poste ALTAIR, rangée **automatiquement par son nom** (Food → achats alimentaires, Beverage → boissons, Loyers → loyer, Energie → énergie, Assurance, Logiciels / Abonnement / PTT → télécoms et logiciels, Maintenance / Petit Matériel / Consommable → nettoyage et maintenance, Comptable / Juridique / Prestataire externe → honoraires, Marketing, Amende → autres, rh → personnel), choix manuel en secours (`budget.manage`, audit `pennylane.category.map`) ; « Non catégorisé » et catégories sans poste signalés avec la liste des factures non comptées (FIN-PENNY-001, FIN-PENNY-003).
+- **Résultat et bénéfice alimentés par Pennylane** (FIN-PENNY-002) : HT de chaque facture fournisseur ventilé selon les poids de ses catégories ; achats alimentaires et boissons au jour de la facture, autres charges sur le mois de la facture ; jamais en double avec les factures d'achat ou les inventaires ALTAIR ; une charge saisie du même poste et de la même période est remplacée (conservée) ; personnel non ajouté (la masse salariale vient du planning et des contrats) ; avertissement chiffré pour les factures non comptées.
+### Modifié
+- Synchronisation Pennylane : lecture des catégories des factures fournisseurs (`GET /supplier_invoices/{id}/categories`, 13 mois, 150 par passage, relues tant que « Non catégorisé ») et des catégories embarquées dans les transactions. Déconnexion : correspondances effacées quand plus aucun Pennylane n'est relié dans l'organisation.
+### Technique
+- `src/lib/pennylane/categories.ts` (pur), `src/lib/services/pennylane-categories.ts`, `pennylaneChargeInputs` dans `reporting.ts`, source de charge `pennylane`. Migration 0101 (`categories_pennylane`) : colonne `pennylane_records.categories`, table `pennylane_category_mappings`. Registre des intégrations mis à jour (documentation lue le 01/12/2026, aucun appel réel). ADR-146, K-236.
+### Tests
+- Unitaires `pennylane-categories` (18 catégories du pilote, lecture tolérante, HT jamais remplacé par le TTC, poids, Non catégorisé, charges, remplacement) ; intégration `pennylane-categories` (lecture simulée, résultat, choix manuel audité, droits, remplacement d'une charge saisie, déconnexion).
+
 ## [0.135.0] — 01/12/2026 — Bénéfice avant et après impôt par heure, jour, semaine et mois
 ### Ajouté
 - **Finance › Bénéfice** (`/finance/benefice`, demande du porteur) : bénéfice avant impôt estimé (CA HT − coût des marchandises − masse salariale chargée − autres charges proratisées), impôt sur les sociétés estimé et bénéfice après impôt, par **heure** (un jour choisi), **jour**, **semaine ISO** ou **mois**, avec total de la période et marge nette. Aucune saisie : tout vient des ventes importées de la caisse, des achats et inventaires, du planning, des pointages et contrats, et des charges (FIN-PROFIT-001).

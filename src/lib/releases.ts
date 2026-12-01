@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.136.0",
+    date: "2026-12-01",
+    title: "Vos catégories Pennylane rangées toutes seules",
+    highlights: [
+      { text: "Une fois Pennylane relié, ALTAIR lit la catégorie de chaque facture fournisseur et de chaque opération bancaire (Food, Beverage, Loyers, Énergie, Assurance, Logiciels…) et la range dans le bon poste : achats alimentaires, boissons, loyer, énergie… Le résultat et le bénéfice se remplissent tout seuls, sans double comptage avec les achats déjà dans ALTAIR.", href: "/finance/categories-pennylane" },
+      { text: "Les factures « Non catégorisé » sont signalées avec leur montant : catégorisez-les dans Pennylane, ALTAIR les relit à la synchronisation suivante. Une correspondance se change à la main seulement en secours." },
+      { text: "Une charge saisie à la main (loyer, énergie…) est remplacée par la facture Pennylane du même mois : la saisie reste un secours." },
+    ],
+  },
+  {
     version: "0.135.0",
     date: "2026-12-01",
     title: "Combien vous gagnez, à l'heure, au jour, à la semaine et au mois",

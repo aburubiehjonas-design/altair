@@ -2176,12 +2176,33 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   raw: jsonb("raw").notNull().default({}),
   /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
   lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
+  /**
+   * Catégories Pennylane de la pièce (v0.136) : `id`, `label`, `weight` (part de la pièce), `groupId` ; null = pas encore lues
+   * (factures fournisseurs : GET /supplier_invoices/{id}/categories ; transactions : embarquées dans la liste).
+   */
+  categories: jsonb("categories").$type<{ id: string; label: string; weight: string | null; groupId: string | null }[]>(),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
   check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction')`),
 ]);
+
+/**
+ * Correspondance catégorie Pennylane → poste ALTAIR (v0.136, FIN-PENNY-001) par organisation. Sans ligne, la correspondance
+ * automatique par nom s'applique ; une ligne enregistre un choix fait à la main (secours), `target` null = « à ranger ».
+ */
+export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Libellé normalisé (minuscules, sans accents). */
+  categoryKey: text("category_key").notNull(),
+  label: text("label").notNull(),
+  /** Code de catégorie de charges ALTAIR, ou « ignore ». */
+  target: text("target"),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("pennylane_category_mappings_uq").on(t.organizationId, t.categoryKey)]);
 
 /** Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. Prix saisis TTC, TVA ventilée par taux. */
 export const quotes = pgTable("quotes", {
