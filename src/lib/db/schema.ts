@@ -282,7 +282,7 @@ export const salesServicePeriods = pgTable("sales_service_periods", {
 ]);
 
 /**
- * Profils d'import des fichiers de caisse (v0.102) : association colonnes du fichier → format ALTAIR v2, reconnue par la
+ * Profils d'import des fichiers de caisse (v0.136) : association colonnes du fichier → format ALTAIR v2, reconnue par la
  * signature des en-têtes. Le même export se réimporte ensuite sans aucune saisie. Niveau organisation.
  */
 export const salesImportProfiles = pgTable("sales_import_profiles", {
@@ -1478,7 +1478,10 @@ export const temperatureReadings = pgTable("temperature_readings", {
   conform: boolean("conform").notNull(),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
-  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
+  recordedBy: uuid("recorded_by").references(() => users.id),
+  /** Sonde connectée à l'origine du relevé (v0.136) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
@@ -1486,7 +1489,65 @@ export const temperatureReadings = pgTable("temperature_readings", {
 }, (t) => [
   index("temperature_readings_est_idx").on(t.organizationId, t.establishmentId, t.readAt),
   index("temperature_readings_eq_idx").on(t.equipmentId, t.readAt),
-  check("temperature_readings_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
+  index("temperature_readings_sensor_idx").on(t.sensorId, t.readAt),
+  check("temperature_readings_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL OR ${t.sensorId} IS NOT NULL`),
+  check("temperature_readings_author_ck", sql`${t.recordedBy} IS NOT NULL OR ${t.sensorId} IS NOT NULL`),
+]);
+
+/**
+ * Sondes de température connectées (v0.136) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
+ * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
+ */
+export const temperatureSensors = pgTable("temperature_sensors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  /** 4 derniers caractères du jeton, pour le reconnaître. */
+  tokenHint: text("token_hint").notNull(),
+  /** Intervalle minimal entre deux relevés conservés (minutes) : une mesure hors plage est toujours conservée. */
+  keepEveryMinutes: integer("keep_every_minutes").notNull().default(15),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  lastTemperature: numeric("last_temperature", { precision: 5, scale: 1 }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("temperature_sensors_token_uq").on(t.tokenHash),
+  index("temperature_sensors_est_idx").on(t.organizationId, t.establishmentId),
+  check("temperature_sensors_keep_ck", sql`${t.keepEveryMinutes} BETWEEN 1 AND 240`),
+]);
+
+/**
+ * Registre des actions correctives HACCP (v0.136) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
+ * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
+ */
+export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** sonde_hors_plage, sonde_muette, releves_manquants, nettoyage_manquant, date_limite, manuel */
+  source: text("source").notNull(),
+  sourceId: uuid("source_id"),
+  dedupKey: text("dedup_key"),
+  title: text("title").notNull(),
+  detail: text("detail"),
+  detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+  actionTaken: text("action_taken"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  /** Vide : ouverte automatiquement par ALTAIR. */
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
+  index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel')`),
+  check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
 
 /** Contrôles à réception des livraisons : température du camion et des produits, DLC, emballage, décision. */
@@ -1529,6 +1590,9 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
+  /** Quantité reçue en unité de stock (v0.136, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  quantity: numeric("quantity", { precision: 19, scale: 4 }),
+  stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
   labelOk: boolean("label_ok").notNull().default(true),
   conform: boolean("conform").notNull(),
@@ -4149,7 +4213,7 @@ export const socialPosts = pgTable("social_posts", {
   check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
 ]);
 
-/* ──────────────── Actualités Google (v0.133, ADR-144) ──────────────── */
+/* ──────────────── Actualités Google (v0.136, ADR-144) ──────────────── */
 
 /**
  * Réglages des Actualités Google d'un établissement : rythme (jours précis ou N par semaine, à l'heure choisie), sources

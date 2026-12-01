@@ -1130,6 +1130,41 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   await ctx.close();
 });
 
+await step("HACCP automatique : sonde de démonstration hors plage, action corrective ouverte puis close, recherche d'un lot", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  await p.goto(BASE + "/haccp/sondes"); await pick();
+  await p.fill("#sn-name", "Sonde e2e");
+  await p.click("button:has-text('Créer la sonde et son jeton')");
+  await p.getByText("Sonde « Sonde e2e » ajoutée.").waitFor();
+  assert.match(await p.getByLabel("Lien à copier").inputValue(), /^alts_/);
+  await p.reload();
+  const row = p.locator("tr", { hasText: "Sonde e2e" });
+  await row.getByLabel("Température de démonstration").fill("9");
+  await row.locator("button:has-text('Envoyer une mesure de démonstration')").click();
+  await row.getByText("Mesure hors plage enregistrée : action corrective ouverte au registre.").waitFor();
+  let scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `sondes : pas de défilement horizontal (${scrollW}px)`);
+  await p.goto(BASE + "/haccp/actions-correctives"); await pick();
+  const card = p.locator("section", { hasText: "Mesure de la sonde « Sonde e2e »" });
+  await card.getByLabel("Action menée").fill("Porte refermée, produits contrôlés à cœur (e2e)");
+  await card.locator("button:has-text('Clore avec cette action')").click();
+  // Close : elle quitte la liste « À traiter » et apparaît dans « Closes » avec l'action menée.
+  await card.waitFor({ state: "detached" });
+  await p.goto(p.url().replace(/#.*$/, "") + (p.url().includes("?") ? "&" : "?") + "vue=closes");
+  await p.getByText("Porte refermée, produits contrôlés à cœur (e2e)").first().waitFor();
+  scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `actions correctives : pas de défilement horizontal (${scrollW}px)`);
+  await shot(p, "47-haccp-actions-correctives-mobile");
+  await p.goto(BASE + "/haccp/tracabilite/lot?q=E2E-LOT");
+  await p.getByText("Lardons fumés (e2e)").waitFor();
+  await ctx.close();
+});
+
 await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, panne avec photo, réparée par la direction", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");

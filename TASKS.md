@@ -39,7 +39,7 @@
 - [x] Étape 3 : traçabilité (étiquettes en photo, lots, DLC, allergènes), températures produit (refroidissement, remise en température, cœur), dossier HACCP en PDF (v0.22.0)
 - [x] Étape 4 : tâches planifiées, maintenance (registre, pannes, interventions), compte Cuisine HACCP seulement (v0.23.0)
 - [x] Cycle d'une panne (v0.137) : notification des responsables, devis (PDF lu) validé par la direction, facture Pennylane rattachée automatiquement ou PDF déposé, étapes jusqu'à la clôture, page Coûts (mois, année, N-1, équipement, réparateur, part du CA, écart avec le résultat)
-- [ ] Maintenance : lire les photos et PDF scannés de devis et factures avec l'OCR local (K-240) ; contrats de maintenance
+- [ ] Maintenance : lire les photos et PDF scannés de devis et factures avec l'OCR local (K-250) ; contrats de maintenance
 
 ## Terminé (28/11/2026, lot 1 « sécurité du compte »)
 - [x] Page Profil : changement de mot de passe, sessions ouvertes, fermeture des autres sessions
@@ -419,6 +419,11 @@
 - [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
 - [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
+## HACCP automatique (30/11/2026, fil parallèle)
+- [x] v0.136 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
+- [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
+- [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
+- [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
