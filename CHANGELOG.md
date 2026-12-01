@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [À numéroter] — 01/12/2026 — Mode clair partout
+### Supprimé
+- **Mode sombre** retiré à la demande du porteur : un seul thème, clair, sur tous les écrans, quel que soit le réglage de l'appareil ou un ancien choix mémorisé. Le bouton lune / soleil disparaît de l'en-tête et de la page publique. Le menu latéral et les bandeaux d'accueil restent marine (c'est le dessin, pas un thème).
+### Technique
+- Jetons du thème sombre supprimés de `src/app/globals.css`, variante `dark:` retirée, couleurs du manifeste en clair, contrôle d'accessibilité et parcours e2e adaptés (le parcours vérifie qu'un ancien choix « sombre » n'a plus d'effet).
+
 ## [0.174.0] — 01/12/2026 — Refonte graphique, suite : écrans arrivés en v0.169 à v0.172
 ### Modifié
 - Alignement sur le design system v2 (classes uniquement, aucune fonction touchée) des écrans livrés pendant la refonte : étiquettes de cuisine et durées de conservation, nuisibles et rappels HACCP, allergènes, repas du personnel, commandes du jour, réponses automatiques aux e-mails, pages publiques (annulation de réservation, allergènes, passage du prestataire nuisibles, vérification d'un document), et les blocs fusionnés à la main (file hors ligne des relevés, dossier scellé, jours de livraison, annulation par le client, composition de formule).

@@ -207,4 +207,4 @@
 - **Nuisibles** : le technicien signe sur un lien de 7 jours (empreinte SHA-256 seule en base, usage unique), même modèle que la signature des documents RH ; aucun compte prestataire.
 - **Dossier scellé** : on scelle l'empreinte SHA-256 du fichier final (pas un horodatage qualifié ni une signature PDF) ; la vérification se fait dans le navigateur de l'inspecteur, le fichier n'est jamais envoyé. Simple, gratuit, et suffit à prouver qu'un PDF n'a pas été retouché.
 - **Hors ligne** : file en localStorage plutôt qu'un service worker avec cache de pages (CSP à nonce, sessions) ; idempotence par `client_ref` unique par organisation ; heure de l'appareil bornée à 72 h et marquée « saisi hors ligne ».
-
+| ADR à numéroter | 01/12/2026 | Thème unique : le mode sombre est retiré (demande du porteur, « juste le mode clair partout »). L'attribut `data-theme` vaut toujours `light` (posé côté serveur et par le script d'amorçage), l'ancien choix `altair-theme` est effacé, `prefers-color-scheme` n'est plus lu. La zone « encre » (`.ink` : menu, bandeaux) reste marine. |

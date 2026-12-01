@@ -7,7 +7,6 @@ import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { FeedbackHeaderButtons } from "@/components/feedback/header-buttons";
 import { PulsePrompt } from "@/components/feedback/pulse";
-import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { Badge } from "@/components/ui/primitives";
@@ -82,7 +81,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           )}
           <div className={`${limited ? "ml-auto " : "md:ml-0 ml-auto "}flex shrink-0 items-center gap-0.5`}>
             <FeedbackHeaderButtons unread={notes} />
-            <ThemeToggle />
             <Link href="/profil" className="ml-1 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1 hover:bg-surface-2 sm:pr-3" title="Mon profil et sécurité du compte">
               <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,var(--accent),#7b5cff)] text-[11px] font-bold text-white shadow-xs">{initials(s.user.displayName)}</span>
               <span className="hidden text-left sm:block">
