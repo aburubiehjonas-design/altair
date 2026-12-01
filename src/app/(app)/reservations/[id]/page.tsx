@@ -1,3 +1,4 @@
+import { manageLink } from "@/lib/reservations/self-cancel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -42,6 +43,8 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
     ["Confirmation e-mail", r.confirmationSentAt ? `Envoyée le ${fmtDateTime(r.confirmationSentAt)}` : "Non envoyée"],
     ...(r.reminderSentAt ? [["Rappel de la veille", `Envoyé le ${fmtDateTime(r.reminderSentAt)}`] as [string, string]] : []),
   ];
+  const clientLink = manageLink(r.manageToken);
+  if (clientLink && isActive(r.status)) info.push(["Lien du client", <a key="l" href={clientLink} target="_blank" rel="noreferrer" className="break-all text-accent" title="Lien envoyé dans les e-mails : le client y voit et annule sa réservation">{clientLink.replace(/^https?:\/\//, "")}</a>]);
   if (r.arrivedAt) info.push(["Arrivée", fmtDateTime(r.arrivedAt)]);
   if (r.cancelledAt) info.push(["Annulée", `${fmtDateTime(r.cancelledAt)} · ${r.cancelReason ?? ""}`]);
   return (

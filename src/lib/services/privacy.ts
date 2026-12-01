@@ -173,6 +173,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   employee_trainings: { included: true, file: "formations.csv (attestations dans fichiers/)" },
   employee_reviews: { included: true, file: "entretiens.csv (comptes rendus remis dans fichiers/)" },
   employee_skills: { included: true, file: "competences.csv" },
+  staff_meals: { included: true, file: "repas_personnel.csv (plat, prix payé, valeur du repas)" },
 };
 export const CUSTOMER_EXPORT_TABLES: Record<string, { included: true; file: string } | { included: false; reason: string }> = {
   customers: { included: true, file: "fiche.json" },
@@ -298,6 +299,10 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const ES = schema.employeeSkills;
   const sks = await dbx.select({ name: schema.skills.name, level: ES.level, on: ES.assessedOn }).from(ES).innerJoin(schema.skills, eq(schema.skills.id, ES.skillId)).where(mine(ES));
   entries.push(csvEntry("competences.csv", ["Compétence", "Niveau (0 à 4)", "Évalué le"], sks.map((k) => [k.name, k.level, k.on])));
+  const SM = schema.staffMeals;
+  const meals = await dbx.select().from(SM).where(mine(SM)).orderBy(asc(SM.mealDate));
+  entries.push(csvEntry("repas_personnel.csv", ["Date", "Service", "Plat", "Portions", "Prix", "Payé (€)", "Valeur du repas (€)", "Annulé le", "Motif"],
+    meals.map((m) => [m.mealDate, m.service, m.dishLabel, m.portions, m.pricing, m.amountPaid, m.mealValue, iso(m.cancelledAt), m.cancelReason])));
 
   const [pin] = await dbx.select({ updatedAt: schema.clockPins.updatedAt }).from(schema.clockPins).where(mine(schema.clockPins));
   entries.push(json("code_pin.json", { codePinDefini: !!pin, modifieLe: pin?.updatedAt ?? null, note: "Le code lui-même n'est jamais exporté (seule son empreinte est conservée)." }));

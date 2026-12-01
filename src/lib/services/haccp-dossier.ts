@@ -2,7 +2,7 @@
  * Dossier HACCP (lot 5, étape 3) : tous les enregistrements d'un établissement sur une période, en un PDF à présenter
  * lors d'un contrôle sanitaire (DDPP). Les enregistrements annulés restent présents, marqués avec leur motif.
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc as ascOrder, between, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
@@ -35,7 +35,10 @@ export function dossierPeriodError(p: Period): string | null {
   return null;
 }
 
-export async function haccpDossier(ctx: AccessContext, establishmentId: string, period: Period, now: Date = new Date(), dbx: DB = defaultDb, maxRows: number = DOSSIER_MAX_ROWS) {
+/** Cachet facultatif (registre scellé, v0.172) : QR code et lignes imprimées en tête du dossier. */
+export type DossierSeal = { qr: Uint8Array; lines: string[] };
+
+export async function haccpDossier(ctx: AccessContext, establishmentId: string, period: Period, now: Date = new Date(), dbx: DB = defaultDb, maxRows: number = DOSSIER_MAX_ROWS, seal: DossierSeal | null = null) {
   assertPermission(ctx, "haccp.view");
   const err = dossierPeriodError(period);
   if (err) throw new HaccpError(err);
@@ -55,6 +58,10 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   const tooMany = [["relevés de température", readings], ["contrôles à réception", receptions], ["nettoyage", cleaning], ["check-lists", checklists],
     ["huiles de friture", oils], ["traçabilité", traces], ["températures produit", productTemps]].filter(([, rows]) => (rows as unknown[]).length > maxRows).map(([label]) => label as string);
   if (tooMany.length) throw new HaccpError(`Trop d'enregistrements sur la période pour un seul dossier (${tooMany.join(", ")} : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`);
+  const PV = schema.pestControlVisits;
+  const pests = await dbx.select({ v: PV, provider: schema.pestControlContracts.providerName, cert: schema.pestControlContracts.certibiocideNumber }).from(PV)
+    .leftJoin(schema.pestControlContracts, eq(schema.pestControlContracts.id, PV.contractId))
+    .where(and(eq(PV.organizationId, ctx.organizationId), eq(PV.establishmentId, establishmentId), between(PV.visitOn, period.from, period.to))).orderBy(ascOrder(PV.visitOn)).limit(limit);
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows }, dbx);
   const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
   const asc = <T>(rows: T[]) => [...rows].reverse();
@@ -68,6 +75,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     { label: "Nettoyage", n: cleaning.length, nc: 0 },
     { label: "Check-lists", n: checklists.length, nc: checklists.filter((c) => c.run.noCount > 0 && !c.run.cancelledAt).length },
     { label: "Traçabilité (étiquettes)", n: traces.length, nc: 0 },
+    { label: "Passages nuisibles", n: pests.length, nc: pests.filter((p) => !p.v.cancelledAt && p.v.activity && p.v.activity !== "aucune").length },
   ];
   const none = (label: string): Block => ({ kind: "para", text: `Aucun enregistrement sur la période (${label}) : donnée manquante.` });
 
@@ -75,6 +83,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     { kind: "title", text: "Dossier HACCP" },
     { kind: "subtitle", text: `${est.name} · du ${fr(period.from)} au ${fr(period.to)}` },
     { kind: "para", text: `Plan de maîtrise sanitaire : enregistrements tenus dans ALTAIR (horodatage serveur, auteur enregistré, aucune modification ni suppression possible ; une erreur s'annule avec un motif et reste visible). Édité le ${fmtDateTime(now)}.`, size: 9 },
+    ...(seal ? [{ kind: "seal" as const, qr: seal.qr, lines: seal.lines }] : []),
     { kind: "heading", text: "Synthèse" },
     { kind: "table", columns: [{ label: "Enregistrements", width: 3 }, { label: "Nombre", width: 1, align: "right" }, { label: "Non conformes", width: 1, align: "right" }],
       rows: counts.map((c) => [c.label, String(c.n), c.label === "Nettoyage" || c.label.startsWith("Traçabilité") ? "-" : String(c.nc)]), size: 9 },
@@ -90,7 +99,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
 
     { kind: "heading", text: "Relevés de température des équipements" },
     ...(readings.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Équipement", width: 2.4 }, { label: "T°", width: 1, align: "right" as const }, { label: "Plage", width: 1.6 }, { label: "Résultat, action", width: 3.4 }, { label: "Par", width: 1.6 }],
-      rows: asc(readings).map(({ reading: r, equipmentName, by }) => [fmtDateTime(r.readAt), equipmentName, t(r.temperature), formatRange(r.tempMin, r.tempMax), join(ok(r.conform), r.correctiveAction, r.comment) + cancelled(r), by]) }] : [none("températures")]),
+      rows: asc(readings).map(({ reading: r, equipmentName, by }) => [fmtDateTime(r.readAt), equipmentName, t(r.temperature), formatRange(r.tempMin, r.tempMax), join(ok(r.conform), r.correctiveAction, r.comment, r.enteredOffline ? `saisi hors ligne, reçu le ${fmtDateTime(r.createdAt)}` : null) + cancelled(r), by]) }] : [none("températures")]),
 
     { kind: "heading", text: "Contrôles à réception" },
     ...(receptionDetails.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Fournisseur, camion", width: 2.4 }, { label: "Produits contrôlés", width: 4.4 }, { label: "Décision, action", width: 2.4 }, { label: "Par", width: 1.4 }],
@@ -122,6 +131,11 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     ...(traces.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Produit", width: 3 }, { label: "Lot, DLC", width: 2.2 }, { label: "Utilisation", width: 2 }, { label: "Allergènes", width: 2 }, { label: "Par", width: 1.4 }],
       rows: asc(traces).map((x) => [fmtDateTime(x.takenAt), join(x.productLabel, x.brand, x.supplierName, x.weight) + cancelled(x), join(x.lotNumber ? `lot ${x.lotNumber}` : null, x.dlc ? `DLC ${fr(x.dlc)}` : null) || "-",
         join(traceUsageLabel(x.usage), x.productionName, x.hasPhoto ? "photo" : null), (x.allergens ?? []).map(allergenLabel).join(", ") || "-", x.by]) }] : [none("traçabilité")]),
+    { kind: "heading", text: "Lutte contre les nuisibles : passages du prestataire" },
+    ...(pests.length ? [{ kind: "table" as const, columns: [{ label: "Date", width: 1.4 }, { label: "Prestataire, technicien", width: 2.6 }, { label: "Activité, nuisibles", width: 2.4 }, { label: "Constat, actions", width: 4 }, { label: "Signature", width: 1.8 }],
+      rows: pests.map(({ v, provider, cert }) => [fr(v.visitOn) + (v.kind === "curatif" ? "\ncuratif" : ""), join(provider, cert ? `Certibiocide ${cert}` : null, v.technicianName) || "-",
+        join(v.activity === null ? "non renseignée" : v.activity === "aucune" ? "aucune activité" : `activité ${v.activity}`, v.pests.join(", ")),
+        (join(v.findings, v.actions, v.recommendations, v.products) || "-") + cancelled(v), v.signedAt ? `signé par ${v.signerName} le ${fmtDateTime(v.signedAt)}` : "non signé"]) }] : [none("nuisibles")]),
     { kind: "space", size: 10 },
     { kind: "para", text: "Les photos d'étiquettes sont consultables dans ALTAIR (HACCP, Traçabilité).", size: 8 },
   ];

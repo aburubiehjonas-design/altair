@@ -4,7 +4,8 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 
 const dossier = vi.fn();
 vi.mock("@/lib/auth/session", () => ({ currentSession: async () => ({ ctx: { role: "manager", organizationId: "org", userId: "u" } }) }));
-vi.mock("@/lib/services/haccp-dossier", () => ({ dossierPeriodError: () => null, haccpDossier: (...a: unknown[]) => dossier(...a) }));
+vi.mock("@/lib/services/haccp-dossier", () => ({ dossierPeriodError: () => null }));
+vi.mock("@/lib/services/haccp-seal", () => ({ sealedHaccpDossier: (...a: unknown[]) => dossier(...a) }));
 vi.mock("@/lib/web/scope", () => ({ todayParis: () => "2026-11-29" }));
 
 const GET = async (r: Request) => (await import("@/app/(app)/haccp/dossier/pdf/route")).GET(r);
@@ -33,6 +34,7 @@ describe("route du dossier HACCP en PDF", () => {
     const res = await GET(req());
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("dossier-haccp-le-bistrot-2026-01-01-2026-11-29");
+    expect(dossier.mock.calls[0]![3]).toMatch(/^https?:\/\//);
   });
 
   it("refuse un établissement mal formé sans appeler le service", async () => {

@@ -1,5 +1,32 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.169 « Réponses aux e-mails préparées pour vous »)
+- [x] Réponses automatiques aux e-mails : modèles, brouillons à relire, envoi sur clic (ADR-194)
+- [ ] Envoi dans le fil Gmail quand le scope gmail.send sera validé (K-296)
+
+## Terminé (01/12/2026, v0.170 « Étiquettes cuisine et repas du personnel »)
+- [x] Étiquettes préparation (INCO, allergènes en gras), produit entamé (DLC secondaire), plat témoin ; lot automatique ; PDF Brother 62 / 102 mm, AirPrint
+- [x] Durées de conservation par fiche et par produit ; étiquettes versées à la traçabilité
+- [x] Repas du personnel depuis la fiche (offert, au coût, prix libre), récapitulatif mensuel et avantage en nature estimé
+- [ ] Éventuel : impression directe sans boîte de dialogue (application Brother, b-PAC) si le porteur le souhaite
+- [ ] Éventuel : export des repas du personnel vers la paie à la place des repas cochés sur les shifts (décision du porteur)
+
+## Terminé (01/12/2026, v0.171 « Coût des formules, commandes du jour, annulation par le client »)
+- [x] Formules à choix : étapes, plats au choix, suppléments, fourchette de coût, moyenne pondérée par les ventes, marges et food cost des cas extrêmes
+- [x] Commandes du jour : jours de livraison, heure limite, quantités prévues au colis, bon préparé en un clic, rappel du matin
+- [x] Annulation de réservation par le client depuis le lien des e-mails, délai réglable, liste d'attente prévenue
+- [ ] Prévision des commandes par les réservations et les événements du calendrier (K-299)
+- [ ] Porteur : renseigner les jours de livraison de chaque fournisseur et le fournisseur habituel des produits
+
+## Terminé (01/12/2026, v0.172 « Hygiène : ce qu'Onrush avait en plus »)
+- [x] Veille RappelConso croisée avec traçabilité, stock et catalogue, action corrective et notification
+- [x] Matrice des allergènes imprimable, page client publique avec QR et filtre
+- [x] Nuisibles : contrat, n° Certibiocide, plan des pièges, passages signés par le technicien sur un lien, rappels de retard
+- [x] Dossier HACCP scellé (QR, empreinte, page /verifier)
+- [x] Relevés de température hors ligne
+- [ ] Surveiller le premier passage de la veille RappelConso en production (K-302)
+- [ ] Éventuel : mise en cache hors ligne de la tournée par le service worker (K-304)
+
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications

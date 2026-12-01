@@ -869,6 +869,34 @@
       "when": 1796132436678,
       "tag": "0123_automatisations_avancees",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796138120998,
+      "tag": "0124_reponses_mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796138180998,
+      "tag": "0125_etiquettes_repas_personnel",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796142764729,
+      "tag": "0126_formules_commandes_annulation",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796143692919,
+      "tag": "0127_hygiene_rappels_nuisibles",
+      "breakpoints": true
     }
   ]
 }

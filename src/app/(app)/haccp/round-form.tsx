@@ -1,6 +1,7 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
-import { recordTemperaturesAction } from "./actions";
+import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { recordTemperaturesAction, syncOfflineReadingsAction } from "./actions";
+import { batchFromForm, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -27,12 +28,23 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
   const actionSubmit = useKeptSubmit(s, action);
   const [round, setRound] = useState(0);
   useEffect(() => { if (s.status === "success") setRound((r) => r + 1); }, [s]);
+  const offline = useOfflineQueue(establishmentId);
+  // Sans réseau : la tournée est gardée sur l'appareil (heure réelle du relevé) et partira toute seule au retour du réseau.
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      e.preventDefault();
+      if (!e.currentTarget.reportValidity()) return;
+      if (offline.keep(new FormData(e.currentTarget))) setRound((r) => r + 1);
+      return;
+    }
+    actionSubmit(e);
+  }
   // Filtre par zone (emplacement de l'équipement) : les lignes masquées gardent leur saisie et partent avec le formulaire.
   const zones = [...new Set(rows.map((r) => r.location?.trim()).filter((z): z is string => !!z))].sort((a, b) => a.localeCompare(b, "fr"));
   const [zone, setZone] = useState<string | null>(null);
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-3" key={round}>
+    <form action={action} onSubmit={onSubmit} className="space-y-3" key={round}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <datalist id="haccp-actions">{CORRECTIVE_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
       {zones.length > 0 && (
@@ -46,13 +58,73 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
       )}
       <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} hidden={!visible(r)} />)}</ul>
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
-        <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+        <div aria-live="polite">
+          {offline.notice && <Alert tone={offline.notice.tone} title={offline.notice.text} />}
+          {!offline.notice && s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+        </div>
+        {offline.pending > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/60 bg-surface p-3 text-sm">
+            <span>{offline.pending} relevé(s) gardé(s) sur cet appareil, en attente de réseau.{offline.failed ? ` ${offline.failed}` : ""}</span>
+            <span className="flex gap-2">
+              <button type="button" onClick={offline.flush} className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium">Envoyer maintenant</button>
+              {offline.failed && <button type="button" onClick={offline.dropFailed} className="min-h-11 rounded-lg border border-danger px-3 text-sm font-medium text-danger">Supprimer les relevés refusés</button>}
+            </span>
+          </div>
+        )}
         <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-lg hover:bg-accent-strong disabled:opacity-50">
           {pending ? "Enregistrement…" : "Enregistrer les relevés"}
         </button>
       </div>
     </form>
   );
+}
+
+/** File des tournées saisies hors ligne : gardées sur l'appareil, envoyées au retour du réseau (une seule fois chacune). */
+function useOfflineQueue(establishmentId: string) {
+  const [queue, setQueue] = useState<OfflineBatch[]>([]);
+  const [notice, setNotice] = useState<{ tone: "success" | "danger" | "warning"; text: string } | null>(null);
+  const busy = useRef(false);
+  const store = () => { try { return window.localStorage; } catch { return null; } };
+  const flush = useCallback(async () => {
+    if (busy.current || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+    busy.current = true;
+    try {
+      let sent = 0;
+      for (const b of readQueue(store())) {
+        if (b.error) continue;
+        let r: Awaited<ReturnType<typeof syncOfflineReadingsAction>>;
+        try { r = await syncOfflineReadingsAction({ establishmentId: b.establishmentId, readAt: b.readAt, entries: b.entries }); } catch { break; }
+        if (r.retry) break;
+        const rest = readQueue(store()).flatMap((x) => (x.id !== b.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }]));
+        writeQueue(store(), rest);
+        if (r.ok) sent += b.entries.length; else setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.message}` });
+      }
+      if (sent) setNotice({ tone: "success", text: `${sent} relevé(s) saisi(s) hors ligne envoyé(s).` });
+    } finally {
+      busy.current = false;
+      setQueue(readQueue(store()));
+    }
+  }, []);
+  useEffect(() => {
+    setQueue(readQueue(store()));
+    void flush();
+    const on = () => void flush();
+    window.addEventListener("online", on);
+    return () => window.removeEventListener("online", on);
+  }, [flush]);
+  const keep = (f: FormData) => {
+    const b = batchFromForm(f, () => crypto.randomUUID(), new Date());
+    if (!b) { setNotice({ tone: "danger", text: "Saisissez au moins une température." }); return false; }
+    const q = [...readQueue(store()), b];
+    if (!writeQueue(store(), q)) { setNotice({ tone: "danger", text: "Pas de réseau et stockage de l'appareil indisponible : notez les relevés et saisissez-les au retour du réseau." }); return false; }
+    setQueue(q);
+    setNotice({ tone: "warning", text: `Pas de réseau : ${b.entries.length} relevé(s) gardé(s) sur l'appareil avec l'heure de saisie. Envoi automatique au retour du réseau.` });
+    return true;
+  };
+  const dropFailed = () => { const q = readQueue(store()).filter((b) => !b.error); writeQueue(store(), q); setQueue(q); setNotice(null); };
+  const mine = queue.filter((b) => b.establishmentId === establishmentId);
+  const failedN = pendingCount(mine.filter((b) => b.error));
+  return { pending: pendingCount(mine), failed: failedN ? `${failedN} refusé(s) : ${mine.find((b) => b.error)?.error}` : "", notice, keep, flush: () => void flush(), dropFailed };
 }
 
 function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {

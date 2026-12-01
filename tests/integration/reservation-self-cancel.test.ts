@@ -1,0 +1,78 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { seal } from "@/lib/auth/secret-box";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createDefaultServices, createReservation, getReminderSettings, saveSelfCancelSettings } from "@/lib/services/reservations";
+import { SELF_CANCEL_REASON, SelfServiceError, publicCancelReservation, publicReservationView } from "@/lib/services/reservation-self-service";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const DAY = "2026-12-05";
+const BEFORE = new Date("2026-12-04T10:00:00Z");
+const meta = { ip: "203.0.113.7", userAgent: "test" };
+const prevUrl = process.env.APP_URL;
+
+beforeAll(async () => {
+  process.env.APP_URL = "https://altair.test";
+  await resetTestDatabase();
+  A = await makeTenant("Annulation");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Annul SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
+  await createDefaultServices(A.ctx, est);
+  await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "http://localhost:3000" } });
+});
+afterAll(async () => { process.env.APP_URL = prevUrl; await pool.end(); });
+
+const mails = (kind: string) => db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.ctx.organizationId), eq(schema.emailOutbox.kind, kind)));
+
+describe("annulation par le client depuis le lien de l'e-mail", () => {
+  it("jeton personnel unique ; lien d'annulation dans l'e-mail de confirmation", async () => {
+    const { reservation: r } = await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "20:00", covers: 2, name: "Durand", email: "durand.test@example.com", sendEmail: true });
+    expect(r.manageToken).toMatch(/^[0-9a-f]{64}$/);
+    const [m] = await mails("reservation_confirmation");
+    expect(m!.text).toContain(`https://altair.test/ma-reservation/${r.manageToken}`);
+  });
+
+  it("page client : réservation visible, annulation possible ; jeton inconnu → introuvable", async () => {
+    const [r] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Durand"));
+    const v = await publicReservationView(r!.manageToken, BEFORE);
+    expect(v).toMatchObject({ restaurant: "Bistrot", name: "Durand", covers: 2, status: "confirmee", state: { canCancel: true } });
+    expect(v).not.toHaveProperty("internalNote");
+    expect(await publicReservationView("0".repeat(64), BEFORE)).toBeNull();
+    expect(await publicReservationView("pas-un-jeton", BEFORE)).toBeNull();
+    // Moins de 2 h avant 20 h (19 h UTC en décembre) : trop tard.
+    expect((await publicReservationView(r!.manageToken, new Date("2026-12-05T17:30:00Z")))!.state).toMatchObject({ canCancel: false, reason: "trop_tard" });
+  });
+
+  it("annulation : statut, motif, audit sans auteur, équipe prévenue, e-mail au client, une seule fois", async () => {
+    const [r] = await db.select().from(schema.reservations).where(eq(schema.reservations.name, "Durand"));
+    await expect(publicCancelReservation(r!.manageToken, meta, new Date("2026-12-05T18:00:00Z"))).rejects.toThrow(SelfServiceError);
+    await publicCancelReservation(r!.manageToken, meta, BEFORE);
+    const [after] = await db.select().from(schema.reservations).where(eq(schema.reservations.id, r!.id));
+    expect(after).toMatchObject({ status: "annulee", cancelReason: SELF_CANCEL_REASON });
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, r!.id), eq(schema.auditLog.action, "reservation.status")));
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.userId).toBeNull();
+    const n = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.ctx.organizationId), eq(schema.notifications.kind, "reservation_annulee_client")));
+    expect(n.length).toBeGreaterThan(0);
+    expect(await mails("reservation_annulation")).toHaveLength(1);
+    await expect(publicCancelReservation(r!.manageToken, meta, BEFORE)).rejects.toThrow(/déjà annulée/);
+  });
+
+  it("réglage : désactivable par la direction, délai contrôlé, isolement", async () => {
+    await expect(saveSelfCancelSettings({ ...A.ctx, role: "viewer" }, { establishmentId: est, selfCancelEnabled: false, selfCancelMinutes: 120 })).rejects.toThrow(PermissionDeniedError);
+    await expect(saveSelfCancelSettings(B.ctx, { establishmentId: est, selfCancelEnabled: false, selfCancelMinutes: 120 })).rejects.toThrow();
+    await expect(saveSelfCancelSettings(A.ctx, { establishmentId: est, selfCancelEnabled: true, selfCancelMinutes: 45 })).rejects.toThrow(/Délai/);
+    await saveSelfCancelSettings(A.ctx, { establishmentId: est, selfCancelEnabled: false, selfCancelMinutes: 1440 });
+    expect(await getReminderSettings(A.ctx, est)).toMatchObject({ selfCancelEnabled: false, selfCancelMinutes: 1440, linkReady: true });
+    const { reservation: r } = await createReservation(A.ctx, { establishmentId: est, day: DAY, time: "12:30", covers: 3, name: "Martin", email: "martin.test@example.com" });
+    expect((await publicReservationView(r.manageToken, BEFORE))!.state).toMatchObject({ canCancel: false, reason: "desactivee" });
+    await expect(publicCancelReservation(r.manageToken, meta, BEFORE)).rejects.toThrow(SelfServiceError);
+  });
+});

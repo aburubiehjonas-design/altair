@@ -17,6 +17,48 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.172.0",
+    date: "2026-12-01",
+    title: "Hygiène : rappels de produits, allergènes, nuisibles, dossier scellé",
+    highlights: [
+      { text: "Rappels de produits : ALTAIR lit chaque jour les rappels officiels (RappelConso) et les compare à vos étiquettes, vos lots en stock et vos produits. Si l'un vous concerne, une action corrective s'ouvre et vous êtes prévenu.", href: "/haccp/rappels" },
+      { text: "Matrice des allergènes de toute la carte, prête à imprimer, et une page pour vos clients avec QR code : ils cochent ce qu'ils ne mangent pas et voient les plats qui leur conviennent.", href: "/menus/allergenes" },
+      { text: "Nuisibles : le contrat du prestataire (n° Certibiocide, plan des pièges), et chaque passage signé par le technicien sur son téléphone grâce à un lien. Un passage en retard ou des nuisibles constatés ouvrent une action corrective.", href: "/haccp/nuisibles" },
+      { text: "Le dossier HACCP en PDF est maintenant scellé : un QR code permet à l'inspecteur de vérifier en quelques secondes que le document n'a pas été modifié.", href: "/haccp/dossier" },
+      { text: "Relevés de température sans réseau : la tournée est gardée sur le téléphone avec l'heure du relevé, puis envoyée toute seule quand le réseau revient.", href: "/haccp/releves" },
+    ],
+  },
+  {
+    version: "0.171.0",
+    date: "2026-12-01",
+    title: "Coût des formules, commandes du jour, annulation par le client",
+    highlights: [
+      { text: "Formules entrée, plat, dessert avec plats au choix et suppléments : ALTAIR calcule le coût matière du choix le moins cher au plus cher, le coût moyen selon ce que vos clients choisissent vraiment, et votre marge dans chaque cas (y compris avec le supplément).", href: "/commercial/menus" },
+      { text: "Commandes du jour : chaque matin, ALTAIR vous dit quels fournisseurs commander aujourd'hui (heure limite, jours de livraison) et combien, d'après vos ventes prévues et vos fiches techniques, arrondi au colis. Un clic prépare le bon de commande, que vous relisez avant de l'envoyer.", href: "/achats/commandes/du-jour" },
+      { text: "Vos clients peuvent annuler eux-mêmes leur réservation depuis le lien de leur e-mail, jusqu'au délai que vous choisissez : la table se libère, vous êtes prévenu et la place est proposée à la liste d'attente.", href: "/reservations/horaires" },
+    ],
+  },
+  {
+    version: "0.170.0",
+    date: "2026-12-01",
+    title: "Étiquettes cuisine et repas du personnel",
+    highlights: [
+      { text: "Étiquettes cuisine : choisissez la préparation, le produit entamé ou le plat témoin, ALTAIR calcule la DLC, donne un numéro de lot, écrit la composition depuis la fiche technique avec les allergènes en gras, et ouvre le PDF au format exact du rouleau Brother 62 mm ou 102 mm (impression AirPrint depuis l'iPad).", href: "/haccp/etiquettes" },
+      { text: "Chaque étiquette de préparation ou de produit entamé va toute seule dans la traçabilité : le rappel des DLC et la recherche d'un lot la retrouvent, et le QR code de l'étiquette ouvre cette recherche.", href: "/haccp/tracabilite/lot" },
+      { text: "Durées de conservation réglées une fois par fiche et par produit (J+n), reprises à chaque impression ; la DLC d'un produit entamé ne dépasse jamais celle du fabricant.", href: "/haccp/etiquettes/conservation" },
+      { text: "Repas du personnel : choisissez le plat et les salariés (ceux au planning en un clic), offert, au coût de revient ou à prix libre. Récapitulatif du mois par personne avec coût matière, montant payé et avantage en nature estimé, et les écarts avec les repas cochés sur les shifts.", href: "/menus/repas-personnel" },
+    ],
+  },
+  {
+    version: "0.169.0",
+    date: "2026-12-01",
+    title: "Réponses aux e-mails préparées pour vous",
+    highlights: [
+      { text: "Boîte mail › Réponses à relire : pour une demande de réservation, une facture, un devis ou une commande reçus par e-mail, ALTAIR prépare une réponse personnalisée (prénom, objet, établissement) d'après vos modèles. Vous la relisez, la corrigez si besoin, puis cliquez « Envoyer ». Rien ne part sans votre clic.", href: "/boite-mail/reponses" },
+      { text: "Modèles prêts à l'emploi (réservation, facture, devis, commande), modifiables, avec un mot-clé facultatif. Les adresses automatiques (no-reply, newsletters) ne reçoivent jamais de réponse, et une conversation n'en reçoit qu'une.", href: "/boite-mail/reponses#modeles" },
+    ],
+  },
+  {
     version: "0.168.0",
     date: "2026-12-01",
     title: "Menu de gauche plus étroit",

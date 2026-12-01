@@ -29,7 +29,7 @@ const SUPPLIER_FIELDS = ["name", "siret", "vatNumber", "contactName", "email", "
   "minOrderHt", "orderCutoff", "leadTimeDays", "deliveryFeeMode", "deliveryFeeFixed", "deliveryFeePercent"] as const;
 const supplierValues = (f: FormData) => {
   const from = f.getAll("tierFrom").map(String), fee = f.getAll("tierFee").map(String);
-  return { ...Object.fromEntries(SUPPLIER_FIELDS.map((k) => [k, String(f.get(k) ?? "")])), deliveryFeeTiers: from.map((v, i) => ({ from: v, fee: fee[i] ?? "" })) };
+  return { ...Object.fromEntries(SUPPLIER_FIELDS.map((k) => [k, String(f.get(k) ?? "")])), deliveryFeeTiers: from.map((v, i) => ({ from: v, fee: fee[i] ?? "" })), deliveryDays: f.getAll("deliveryDays").map(String) };
 };
 
 export async function createSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {

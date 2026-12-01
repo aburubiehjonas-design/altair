@@ -1,0 +1,34 @@
+/**
+ * File d'attente des relevés de température saisis sans réseau (v0.172) : gardés sur l'appareil (localStorage), puis
+ * envoyés dès que le réseau revient. Chaque relevé porte un identifiant créé sur l'appareil : un renvoi n'est jamais
+ * compté deux fois par le serveur. Fonctions pures (stockage passé en paramètre), testées.
+ */
+export const OFFLINE_KEY = "altair:haccp:releves-hors-ligne:v1";
+
+export type OfflineEntry = { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string };
+export type OfflineBatch = { id: string; establishmentId: string; readAt: string; entries: OfflineEntry[]; error?: string | null };
+type Store = Pick<Storage, "getItem" | "setItem">;
+
+export function readQueue(store: Store | null | undefined): OfflineBatch[] {
+  try {
+    const raw = store?.getItem(OFFLINE_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((b): b is OfflineBatch => !!b && typeof b === "object" && typeof (b as OfflineBatch).id === "string" && Array.isArray((b as OfflineBatch).entries)) : [];
+  } catch { return []; }
+}
+
+export function writeQueue(store: Store | null | undefined, q: OfflineBatch[]): boolean {
+  try { store?.setItem(OFFLINE_KEY, JSON.stringify(q)); return !!store; } catch { return false; }
+}
+
+/** Lit le formulaire de tournée : une ligne par équipement dont la température est remplie. */
+export function batchFromForm(f: FormData, uuid: () => string, now: Date): OfflineBatch | null {
+  const entries = f.getAll("equipmentId").map(String).map((id) => ({
+    equipmentId: id, temperature: String(f.get(`t:${id}`) ?? "").trim(), correctiveAction: String(f.get(`a:${id}`) ?? "").trim(), comment: String(f.get(`c:${id}`) ?? "").trim(), clientRef: uuid(),
+  })).filter((e) => e.temperature !== "");
+  if (!entries.length) return null;
+  return { id: uuid(), establishmentId: String(f.get("establishmentId") ?? ""), readAt: now.toISOString(), entries };
+}
+
+export const pendingCount = (q: OfflineBatch[], establishmentId?: string) =>
+  q.filter((b) => !establishmentId || b.establishmentId === establishmentId).reduce((n, b) => n + b.entries.length, 0);

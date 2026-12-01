@@ -1,4 +1,5 @@
 "use client";
+import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createSupplierAction, updateSupplierAction, type ActionState } from "../achats/actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -6,7 +7,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
-  & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null };
+  & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
 
 const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
 const pct = (v: string | null | undefined) => (v ? String(Number(v) * 100).replace(".", ",") : "");
@@ -31,6 +32,15 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         <div><Label htmlFor="s-min">Minimum de commande HT (€)</Label><Input id="s-min" name="minOrderHt" inputMode="decimal" defaultValue={money(supplier?.minOrderHt)} placeholder="Ex. 200" /></div>
         <div><Label htmlFor="s-cutoff">Heure limite de commande</Label><Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} /></div>
         <div><Label htmlFor="s-lead">Délai de livraison (jours)</Label><Input id="s-lead" name="leadTimeDays" inputMode="numeric" defaultValue={supplier?.leadTimeDays ?? ""} placeholder="Ex. 1" /></div>
+      </div>
+      <div>
+        <p className="mb-1 text-sm font-medium">Jours de livraison</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de livraison">{WEEKDAYS.map((d) => (
+          <label key={d.n} className="flex h-11 items-center gap-1.5 rounded-lg border border-border px-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent/10 lg:h-9">
+            <input type="checkbox" name="deliveryDays" value={d.n} defaultChecked={supplier?.deliveryDays?.includes(d.n) ?? false} />{d.short}
+          </label>
+        ))}</div>
+        <p className="mt-1 text-[11px] text-muted">Avec l&apos;heure limite et le délai, ALTAIR vous rappelle chaque matin les fournisseurs à commander aujourd&apos;hui (Achats › Commandes du jour). Aucun jour coché = livre tous les jours.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <div><Label htmlFor="s-feemode">Frais de livraison</Label>

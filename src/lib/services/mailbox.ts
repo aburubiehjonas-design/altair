@@ -61,7 +61,7 @@ const defaultHttp: HttpFetcher = async (url, init) => {
 /* ──────────────── Visibilité ──────────────── */
 
 type Account = typeof A.$inferSelect;
-const canSee = (ctx: AccessContext, a: Pick<Account, "establishmentId">) =>
+export const canSee = (ctx: AccessContext, a: Pick<Account, "establishmentId">) =>
   a.establishmentId === null ? ctx.establishmentIds === null : ctx.establishmentIds === null || ctx.establishmentIds.includes(a.establishmentId);
 
 /** Boîtes de l'organisation visibles par la personne. */
@@ -242,7 +242,7 @@ export async function matchDocument(dbx: DB | Tx, organizationId: string, d: { k
 export interface SyncResult { messages: number; documents: number; invoices: number }
 
 /** Destinataires des alertes d'une boîte : droit mail.manage et accès à son établissement (ou à tous, pour une boîte d'organisation). */
-async function mailManagers(dbx: DB | Tx, organizationId: string, establishmentId: string | null) {
+export async function mailManagers(dbx: DB | Tx, organizationId: string, establishmentId: string | null) {
   const ids = await membersWith(dbx, organizationId, "mail.manage", establishmentId);
   if (establishmentId) return ids;
   const out: string[] = [];
@@ -324,6 +324,11 @@ export async function syncMailAccount(accountId: string, opts: { dbx?: DB; http?
       }
       if (res.messages) await writeAudit(tx, { organizationId: a.organizationId, userId: null, action: "mail.sync", entityType: "mail_account", entityId: a.id, after: res });
     });
+    // Réponses automatiques (v0.169) : brouillons préparés d'après les modèles, jamais envoyés sans clic d'une personne.
+    if (res.messages) {
+      try { const { prepareReplyDrafts } = await import("./mail-replies"); await prepareReplyDrafts(a.organizationId, dbx, now); }
+      catch (e) { console.error("[boîte mail] réponses", e); }
+    }
     return res;
   } catch (e) {
     const err = e instanceof GmailError || e instanceof MailboxError ? e : null;

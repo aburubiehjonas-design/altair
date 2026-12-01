@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, parisInstant, toMinutes } from "@/lib/reservations/rules";
 import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
+import { manageLink } from "@/lib/reservations/self-cancel";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { createLead } from "./commercial";
 import { todayParis } from "@/lib/web/scope";
@@ -155,7 +156,7 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
   if (status === "en_attente" && d.email) {
     const cfg = await activeMailConfig(p.s.organizationId, dbx);
-    if (cfg) await enqueueMail(dbx, p.s.organizationId, { kind: "reservation_demande", to: d.email, ...reservationRequestedMail({ name: reservation.name, restaurant: p.e.name, day: d.day, time: d.time, covers: d.covers, sender: cfg.senderName }) }, cfg);
+    if (cfg) await enqueueMail(dbx, p.s.organizationId, { kind: "reservation_demande", to: d.email, ...reservationRequestedMail({ name: reservation.name, restaurant: p.e.name, day: d.day, time: d.time, covers: d.covers, sender: cfg.senderName, manageLink: manageLink(reservation.manageToken) }) }, cfg);
   }
   // Prévenir dans la cloche les personnes qui gèrent les réservations de cet établissement.
   const ids = await managersOf(p.s.organizationId, p.e.id, "reservations.manage", dbx);

@@ -109,6 +109,22 @@ describe("dossier HACCP", () => {
     await expect(haccpDossier(B.ctx, est, { from: "2026-01-01", to: "2026-02-01" })).rejects.toThrow();
   });
 
+  it("dossier scellé : QR, empreinte conservée, toute retouche détectée", async () => {
+    const { sealedHaccpDossier, publicSeal, verifySealedFile, listSealedExports } = await import("@/lib/services/haccp-seal");
+    const d = await sealedHaccpDossier(A.ctx, est, { from: "2026-11-01", to: "2026-11-30" }, "https://altair.test/");
+    expect(d.verifyUrl).toBe(`https://altair.test/verifier/${d.token}`);
+    expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
+    expect((await publicSeal(d.token))).toMatchObject({ periodFrom: "2026-11-01", periodTo: "2026-11-30", sha256: d.sha256 });
+    expect((await verifySealedFile(d.token, d.bytes))!.matches).toBe(true);
+    const tampered = new Uint8Array(d.bytes); tampered[tampered.length - 20] = (tampered[tampered.length - 20] ?? 0) ^ 1;
+    expect((await verifySealedFile(d.token, tampered))!.matches).toBe(false);
+    expect(await publicSeal("inconnu-inconnu-inconnu")).toBeNull();
+    expect(await publicSeal("../../etc")).toBeNull();
+    expect((await listSealedExports(A.ctx, est)).length).toBe(1);
+    await expect(listSealedExports(B.ctx, est)).rejects.toThrow();
+    await expect(sealedHaccpDossier(B.ctx, est, { from: "2026-11-01", to: "2026-11-30" }, "https://x.test")).rejects.toThrow();
+  });
+
   it("au-delà du plafond, le dossier est refusé au lieu d'être tronqué en silence", async () => {
     const { haccpDossier } = await import("@/lib/services/haccp-dossier");
     const { db } = await import("@/lib/db/pool");

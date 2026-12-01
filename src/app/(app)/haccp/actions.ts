@@ -33,6 +33,20 @@ export async function recordTemperaturesAction(_p: FormState, f: FormData): Prom
   return { status: "success", message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage avec action corrective` : ", tous conformes"}.` };
 }
 
+/** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
+export type OfflineBatch = { establishmentId: string; readAt: string; entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[] };
+export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const s = await requirePage("haccp.record");
+  try {
+    const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [], offline: { readAt: String(batch?.readAt ?? "") } });
+    revalidatePath("/haccp", "layout");
+    return { ok: true, retry: false, message: r.count ? `${r.count} relevé(s) saisi(s) hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus." };
+  } catch (e) {
+    const f = toError(e);
+    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+  }
+}
+
 export async function cancelReadingAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("haccp.manage");
   try { await cancelReading(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }

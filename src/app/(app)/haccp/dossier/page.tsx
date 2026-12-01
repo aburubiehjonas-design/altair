@@ -3,19 +3,23 @@ import { requirePage } from "@/lib/auth/session";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { listSealedExports } from "@/lib/services/haccp-seal";
 
 export const metadata: Metadata = { title: "Dossier HACCP" };
+const fr = (iso: string) => iso.split("-").reverse().join("/");
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function DossierPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const today = todayParis();
+  const estId = scope.selection ?? scope.establishments[0]?.id ?? null;
+  const sealed = estId ? await listSealedExports(s.ctx, estId) : [];
   const input = "h-12 w-full rounded-lg border border-border bg-surface-2 px-3 text-base";
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Dossier HACCP"
-        description="Tous les enregistrements d'un établissement sur une période, en un PDF à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, check-lists et traçabilité." />
+        description="Tous les enregistrements d'un établissement sur une période, en un PDF scellé à présenter lors d'un contrôle sanitaire : températures, réceptions, températures produit, huiles, nettoyage, check-lists, traçabilité, nuisibles et actions correctives." />
       {!scope.establishments.length ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card className="max-w-xl">
           <CardTitle>Éditer le dossier</CardTitle>
@@ -31,6 +35,22 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
             <p className="text-xs text-muted">Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans Traçabilité.</p>
             <button type="submit" className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong">Télécharger le PDF</button>
           </form>
+          <p className="mt-4 rounded-lg border border-border bg-surface-2 p-3 text-xs text-muted">
+            <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de vérification. ALTAIR garde l&apos;empreinte du fichier : l&apos;inspecteur scanne le QR, dépose le PDF et voit tout de suite s&apos;il a été modifié après son édition.
+          </p>
+        </Card>
+      )}
+      {sealed.length > 0 && (
+        <Card className="mt-6 max-w-xl">
+          <CardTitle>Dernières éditions scellées</CardTitle>
+          <ul className="divide-y divide-border text-sm">
+            {sealed.map(({ s: x, by }) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>Du {fr(x.periodFrom)} au {fr(x.periodTo)} <span className="text-muted">· édité le {x.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} par {by}</span></span>
+                <a href={`/verifier/${x.verifyToken}`} className="text-accent underline underline-offset-2" target="_blank" rel="noopener">Vérifier</a>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </>
