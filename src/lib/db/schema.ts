@@ -1353,6 +1353,175 @@ export const employeeFiles = pgTable("employee_files", {
   createdAt: createdAt(),
 }, (t) => [index("employee_files_emp_idx").on(t.employeeId), index("employee_files_sha_idx").on(t.organizationId, t.sha256), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);
 
+/* ───────────── Développement de l'équipe (v0.160) : recrutement, intégration, formations, entretiens, compétences ───────────── */
+
+/** Poste à pourvoir (recrutement). */
+export const jobOpenings = pgTable("job_openings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  team: text("team").notNull(),
+  contractKind: text("contract_kind").notNull().default("cdi"),
+  weeklyHours: numeric("weekly_hours", { precision: 6, scale: 2 }),
+  startWanted: date("start_wanted", { mode: "string" }),
+  description: text("description"),
+  /** ouvert, pourvu (un candidat embauché), ferme (abandonné). */
+  status: text("status").notNull().default("ouvert"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("job_openings_org_idx").on(t.organizationId, t.establishmentId, t.status),
+  check("job_openings_status_ck", sql`${t.status} IN ('ouvert', 'pourvu', 'ferme')`),
+  check("job_openings_hours_ck", sql`${t.weeklyHours} IS NULL OR (${t.weeklyHours} > 0 AND ${t.weeklyHours} <= 48)`),
+]);
+
+/** Candidat : suivi par étape jusqu'à l'embauche (fiche salarié créée) ou au refus. */
+export const candidates = pgTable("candidates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  jobOpeningId: uuid("job_opening_id").references(() => jobOpenings.id, { onDelete: "set null" }),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  source: text("source").notNull().default("autre"),
+  stage: text("stage").notNull().default("nouveau"),
+  stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
+  interviewAt: timestamp("interview_at", { withTimezone: true }),
+  /** Appréciation de 1 à 5 après l'entretien ou l'essai. */
+  rating: smallint("rating"),
+  notes: text("notes"),
+  refusalReason: text("refusal_reason"),
+  /** Fiche salarié créée à l'embauche. */
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+  /** Dernier contact : point de départ de la durée de conservation (2 ans, référentiel CNIL recrutement). */
+  lastContactAt: timestamp("last_contact_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("candidates_org_idx").on(t.organizationId, t.establishmentId, t.stage),
+  index("candidates_opening_idx").on(t.jobOpeningId),
+  check("candidates_stage_ck", sql`${t.stage} IN ('nouveau', 'preselection', 'entretien', 'essai', 'offre', 'embauche', 'refuse', 'desiste')`),
+  check("candidates_rating_ck", sql`${t.rating} IS NULL OR ${t.rating} BETWEEN 1 AND 5`),
+]);
+
+/** Modèle d'intégration de l'organisation : étapes proposées à chaque nouvel arrivant (équipe vide = toutes les équipes). */
+export const onboardingSteps = pgTable("onboarding_steps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  team: text("team"),
+  label: text("label").notNull(),
+  /** Jours après l'arrivée (négatif = avant). */
+  dayOffset: integer("day_offset").notNull().default(0),
+  /** Contrôle automatique (dpae, contrat_signe, compte, code_pin, visite, formation_hygiene) ; null = case à cocher. */
+  autoCheck: text("auto_check"),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("onboarding_steps_org_idx").on(t.organizationId), check("onboarding_steps_offset_ck", sql`${t.dayOffset} BETWEEN -60 AND 365`)]);
+
+/** Parcours d'intégration d'un salarié : une ligne par étape, cochée à la main ou constatée automatiquement. */
+export const onboardingItems = pgTable("onboarding_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  stepId: uuid("step_id").references(() => onboardingSteps.id, { onDelete: "set null" }),
+  label: text("label").notNull(),
+  dueOn: date("due_on", { mode: "string" }).notNull(),
+  autoCheck: text("auto_check"),
+  position: integer("position").notNull().default(0),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  doneBy: uuid("done_by").references(() => users.id, { onDelete: "set null" }),
+  /** « auto » quand ALTAIR l'a constaté (DPAE enregistrée, code PIN créé…). */
+  doneHow: text("done_how"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("onboarding_items_emp_idx").on(t.organizationId, t.employeeId),
+  uniqueIndex("onboarding_items_step_uq").on(t.employeeId, t.stepId).where(sql`${t.stepId} IS NOT NULL`),
+  check("onboarding_items_how_ck", sql`${t.doneHow} IS NULL OR ${t.doneHow} IN ('manuel', 'auto')`),
+]);
+
+/** Formation d'un salarié (prévue ou réalisée), avec échéance de recyclage et attestation (fichier du salarié). */
+export const employeeTrainings = pgTable("employee_trainings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("autre"),
+  provider: text("provider"),
+  status: text("status").notNull().default("realisee"),
+  plannedOn: date("planned_on", { mode: "string" }),
+  doneOn: date("done_on", { mode: "string" }),
+  validUntil: date("valid_until", { mode: "string" }),
+  hours: numeric("hours", { precision: 6, scale: 2 }),
+  cost: money("cost"),
+  fundedBy: text("funded_by"),
+  fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employee_trainings_emp_idx").on(t.organizationId, t.employeeId),
+  check("employee_trainings_status_ck", sql`${t.status} IN ('prevue', 'realisee', 'annulee')`),
+  check("employee_trainings_done_ck", sql`${t.status} <> 'realisee' OR ${t.doneOn} IS NOT NULL`),
+  check("employee_trainings_valid_ck", sql`${t.validUntil} IS NULL OR ${t.doneOn} IS NULL OR ${t.validUntil} >= ${t.doneOn}`),
+  check("employee_trainings_amounts_ck", sql`(${t.hours} IS NULL OR ${t.hours} > 0) AND (${t.cost} IS NULL OR ${t.cost} >= 0)`),
+]);
+
+/** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
+export const employeeReviews = pgTable("employee_reviews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("prevu"),
+  scheduledOn: date("scheduled_on", { mode: "string" }),
+  doneOn: date("done_on", { mode: "string" }),
+  reviewerId: uuid("reviewer_id").references(() => users.id, { onDelete: "set null" }),
+  summary: text("summary"),
+  objectives: text("objectives"),
+  trainingWishes: text("training_wishes"),
+  employeeComment: text("employee_comment"),
+  /** Compte rendu remis au salarié (PDF rangé dans ses documents). */
+  fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employee_reviews_emp_idx").on(t.organizationId, t.employeeId),
+  check("employee_reviews_kind_ck", sql`${t.kind} IN ('annuel', 'professionnel', 'etat_des_lieux', 'fin_essai')`),
+  check("employee_reviews_status_ck", sql`${t.status} IN ('prevu', 'realise', 'annule')`),
+  check("employee_reviews_done_ck", sql`${t.status} <> 'realise' OR ${t.doneOn} IS NOT NULL`),
+  check("employee_reviews_planned_ck", sql`${t.status} <> 'prevu' OR ${t.scheduledOn} IS NOT NULL`),
+]);
+
+/** Compétence du référentiel de l'organisation (équipe vide = toutes). */
+export const skills = pgTable("skills", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  team: text("team"),
+  name: text("name").notNull(),
+  position: integer("position").notNull().default(0),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("skills_name_uq").on(t.organizationId, sql`lower(${t.name})`).where(sql`${t.archivedAt} IS NULL`)]);
+
+/** Niveau d'un salarié sur une compétence : 0 non formé, 1 en formation, 2 autonome, 3 confirmé, 4 référent (forme les autres). */
+export const employeeSkills = pgTable("employee_skills", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  skillId: uuid("skill_id").notNull().references(() => skills.id, { onDelete: "cascade" }),
+  level: smallint("level").notNull(),
+  assessedOn: date("assessed_on", { mode: "string" }).notNull(),
+  assessedBy: uuid("assessed_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [primaryKey({ columns: [t.employeeId, t.skillId] }), check("employee_skills_level_ck", sql`${t.level} BETWEEN 0 AND 4`)]);
+
 /** E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. */
 export const emailOutbox = pgTable("email_outbox", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2298,6 +2467,50 @@ export const bankRules = pgTable("bank_rules", {
   uniqueIndex("bank_rules_uq").on(t.organizationId, sql`lower(${t.keyword})`, t.direction),
   check("bank_rules_direction_ck", sql`${t.direction} IN ('in', 'out', 'any')`),
 ]);
+
+/**
+ * Flux entre sociétés liées (v0.160) : refacturations, management fees, loyers, prêts, comptes courants, dividendes…
+ * « payeuse » = société qui paie ou supporte la charge ; « bénéficiaire » = celle qui reçoit. Saisis, ou repris d'une facture
+ * d'achat ou d'une opération bancaire dont le tiers est une société du groupe. Annulés (motif), jamais effacés.
+ */
+export const intercompanyFlows = pgTable("intercompany_flows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  payerCompanyId: uuid("payer_company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  payeeCompanyId: uuid("payee_company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  label: text("label").notNull(),
+  flowDate: date("flow_date", { mode: "string" }).notNull(),
+  amountHt: money("amount_ht").notNull(),
+  vatAmount: money("vat_amount"),
+  /** Référence de la convention (convention de trésorerie, de prestations, bail…). */
+  agreementRef: text("agreement_ref"),
+  source: text("source").notNull().default("saisie"),
+  purchaseInvoiceId: uuid("purchase_invoice_id").references(() => purchaseInvoices.id, { onDelete: "set null" }),
+  bankTransactionId: uuid("bank_transaction_id").references(() => bankTransactions.id, { onDelete: "set null" }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancellationReason: text("cancellation_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("intercompany_flows_org_idx").on(t.organizationId, t.flowDate),
+  uniqueIndex("intercompany_flows_invoice_uq").on(t.purchaseInvoiceId).where(sql`${t.purchaseInvoiceId} IS NOT NULL`),
+  uniqueIndex("intercompany_flows_bank_uq").on(t.bankTransactionId).where(sql`${t.bankTransactionId} IS NOT NULL`),
+  check("intercompany_flows_pair_ck", sql`${t.payerCompanyId} <> ${t.payeeCompanyId}`),
+  check("intercompany_flows_amount_ck", sql`${t.amountHt} > 0 AND (${t.vatAmount} IS NULL OR ${t.vatAmount} >= 0)`),
+  check("intercompany_flows_source_ck", sql`${t.source} IN ('saisie', 'facture', 'banque')`),
+  check("intercompany_flows_kind_ck", sql`${t.kind} IN ('refacturation', 'management_fees', 'loyer', 'vente', 'interets', 'dividendes', 'pret', 'remboursement_pret', 'apport_compte_courant', 'remboursement_compte_courant', 'autre')`),
+]);
+
+/** Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés et leur ordre). */
+export const dashboardLayouts = pgTable("dashboard_layouts", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  preset: text("preset").notNull(),
+  blocks: jsonb("blocks").$type<{ key: string; visible: boolean }[]>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.organizationId] })]);
 
 /** Flux prévus (loyer, salaires, URSSAF, TVA, emprunt…) : ponctuels, hebdomadaires ou mensuels. */
 export const cashPlanItems = pgTable("cash_plan_items", {

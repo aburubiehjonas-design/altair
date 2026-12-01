@@ -163,6 +163,8 @@ export const FILE_CATEGORIES = [
   { code: "dpae_preparee", label: "DPAE préparée par ALTAIR (à déposer)" },
   { code: "fin_contrat", label: "Documents de fin de contrat" },
   { code: "releve_heures", label: "Relevé d'heures signé" },
+  { code: "formation", label: "Attestation de formation" },
+  { code: "entretien", label: "Compte rendu d'entretien" },
   { code: "autre", label: "Autre document" },
 ] as const;
 export const fileCategoryLabel = (c: string) => FILE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
