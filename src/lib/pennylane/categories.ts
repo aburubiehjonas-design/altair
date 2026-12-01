@@ -66,6 +66,8 @@ const RULES: { re: RegExp; target: CategoryTarget }[] = [
   { re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecom|telephone|internet|saas|informatique|licence)\b/, target: "telecom_software" },
   { re: /\b(maintenance|entretien|reparation|nettoyage|menage|petit materiel|consommable|consommables|blanchisserie|hygiene)\b/, target: "cleaning_maintenance" },
   { re: /\b(comptable|comptabilite|expert comptable|juridique|avocat|honoraire|honoraires|prestataire|prestataires|conseil|notaire)\b/, target: "fees" },
+  { re: /\b(uber ?eats|deliveroo|just ?eat|thefork|the fork|lafourchette|zenchef|opentable|plateforme|plateformes|livraison commission)\b/, target: "platform_commissions" },
+  { re: /\b(franchise|franchiseur|redevance|redevances|royalties|royalty|droit d entree)\b/, target: "franchise_royalties" },
   { re: /\b(frais bancaires|banque|commission|commissions|tpe|terminal de paiement|agios)\b/, target: "bank_fees" },
   { re: /\b(marketing|publicite|communication|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
   { re: /\b(impot|impots|taxe|taxes|cfe|cvae)\b/, target: "taxes" },

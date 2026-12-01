@@ -4606,3 +4606,39 @@ export const mediaAssets = pgTable("media_assets", {
   check("media_assets_size_ck", sql`${t.size} BETWEEN 1 AND 5242880`),
   check("media_assets_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 120`),
 ]);
+
+/* ──────────────── Commissions des plateformes et redevances (v0.163, FIN-FEES-001) ──────────────── */
+
+/**
+ * Règle de commission d'une plateforme (Uber Eats, Deliveroo, TheFork…) ou de redevance de franchise : taux appliqué aux
+ * ventes de l'établissement (toutes, ou celles d'un canal et/ou d'un moyen de paiement), plus un forfait mensuel éventuel.
+ * Le résultat estimé en tire chaque jour une charge « estimée » ; une charge réelle du même poste (facture, Pennylane,
+ * saisie) sur la même période la remplace. Archivée, jamais supprimée.
+ */
+export const establishmentFeeRules = pgTable("establishment_fee_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  label: text("label").notNull(),
+  ratePct: numeric("rate_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+  basis: text("basis").notNull().default("ttc"),
+  matchChannel: text("match_channel"),
+  matchPayment: text("match_payment"),
+  fixedMonthlyHt: money("fixed_monthly_ht"),
+  validFrom: date("valid_from", { mode: "string" }).notNull(),
+  validTo: date("valid_to", { mode: "string" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("establishment_fee_rules_est_idx").on(t.organizationId, t.establishmentId),
+  check("establishment_fee_rules_kind_ck", sql`${t.kind} IN ('plateforme', 'franchise')`),
+  check("establishment_fee_rules_basis_ck", sql`${t.basis} IN ('ttc', 'ht')`),
+  check("establishment_fee_rules_rate_ck", sql`${t.ratePct} >= 0 AND ${t.ratePct} < 100`),
+  check("establishment_fee_rules_fixed_ck", sql`${t.fixedMonthlyHt} IS NULL OR ${t.fixedMonthlyHt} >= 0`),
+  check("establishment_fee_rules_channel_ck", sql`${t.matchChannel} IS NULL OR ${t.matchChannel} IN ('sur_place', 'emporter', 'livraison', 'click_collect', 'autre')`),
+  check("establishment_fee_rules_dates_ck", sql`${t.validTo} IS NULL OR ${t.validTo} >= ${t.validFrom}`),
+  check("establishment_fee_rules_label_ck", sql`char_length(${t.label}) BETWEEN 1 AND 80`),
+]);

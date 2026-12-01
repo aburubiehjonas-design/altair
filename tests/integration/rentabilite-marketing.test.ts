@@ -12,6 +12,10 @@ import { saveVisual, studioSources } from "@/lib/services/studio";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays, grossQuantity } from "@/lib/finance";
 import { supplierRatings } from "@/lib/services/supplier-rating";
+import { importSalesFile } from "@/lib/services/sales";
+import { createExpense } from "@/lib/services/expenses";
+import { getOperatingResult } from "@/lib/services/reporting";
+import { feeOverview, saveFeeRule } from "@/lib/services/fee-rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // v0.161 : tuile Activité, pertes de préparation, photo du plat et médiathèque. Données fictives uniquement.
@@ -143,5 +147,39 @@ describe("Note des fournisseurs", () => {
     expect((await supplierRatings(A.ctx, [est], d)).get(sup)!.criteria.prices).toMatchObject({ good: 0, total: 1 });
     expect((await supplierRatings(B.ctx, [], d)).size).toBe(0);
     await expect(supplierRatings(B.ctx, [est], d)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
+
+describe("Commissions des plateformes et redevances dans les charges", () => {
+  const nov = { from: "2026-11-01", to: "2026-11-30" };
+  beforeAll(async () => {
+    await importSalesFile(A.ctx, { establishmentId: est, fileName: "nov.csv", today: "2026-11-29", content: [
+      "date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement",
+      "2026-11-03;T1;Cuisine;110,00;10;2;Uber Eats", "2026-11-03;T2;Cuisine;220,00;10;4;CB", "2026-11-10;T3;Cuisine;55,00;10;1;UBER EATS",
+    ].join("\n") });
+  });
+
+  it("plateforme repérée seule dans les ventes, puis commission calculée dans le résultat", async () => {
+    const before = await feeOverview(A.ctx, [est], nov, "2026-11-29");
+    expect(before.detected).toEqual([expect.objectContaining({ label: "Uber Eats", matchPayment: "uber", tickets: 2, amountTtc: "165.00" })]);
+    await saveFeeRule(A.ctx, null, { establishmentId: est, kind: "plateforme", label: "Uber Eats", ratePct: "30", basis: "ttc", matchPayment: "uber", validFrom: "2026-01-01" });
+    await saveFeeRule(A.ctx, null, { establishmentId: est, kind: "franchise", label: "Redevance enseigne", ratePct: "4", basis: "ht", validFrom: "2026-11-01", fixedMonthlyHt: "300" });
+    expect((await feeOverview(A.ctx, [est], nov, "2026-11-29")).detected).toEqual([]);
+    const r = await getOperatingResult(A.ctx, [est], nov);
+    const cat = (c: string) => r.chargesByCategory.find((x) => x.category === c)?.amountHt;
+    // 30 % de 165 € TTC = 49,50 ; redevance 4 % de 350 € HT + 300 € = 314.
+    expect(cat("platform_commissions")).toBe("49.50");
+    expect(cat("franchise_royalties")).toBe("314.00");
+    expect(r.chargesHt.sources.join(" ")).toMatch(/Commissions et redevances calculées/);
+  });
+
+  it("une charge réelle du poste remplace l'estimation des jours couverts ; règles invalides refusées", async () => {
+    await createExpense(A.ctx, { establishmentId: est, category: "platform_commissions", label: "Facture Uber novembre", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "45", vatRate: "20", dataStatus: "real_unvalidated" });
+    const r = await getOperatingResult(A.ctx, [est], nov);
+    expect(r.chargesByCategory.find((x) => x.category === "platform_commissions")?.amountHt).toBe("45.00");
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/remplacée\(s\) par les charges réelles/);
+    await expect(saveFeeRule(A.ctx, null, { establishmentId: est, kind: "plateforme", label: "Tout", ratePct: "10", basis: "ttc", validFrom: "2026-01-01" })).rejects.toThrow(/canal ou un moyen de paiement/);
+    await expect(saveFeeRule({ ...A.ctx, role: "viewer" }, null, { establishmentId: est, kind: "franchise", label: "X", ratePct: "1", basis: "ht", validFrom: "2026-01-01" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(saveFeeRule(B.ctx, null, { establishmentId: est, kind: "franchise", label: "X", ratePct: "1", basis: "ht", validFrom: "2026-01-01" })).rejects.toBeInstanceOf(PermissionDeniedError);
   });
 });
