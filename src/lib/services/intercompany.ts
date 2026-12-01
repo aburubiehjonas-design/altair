@@ -1,5 +1,5 @@
 /**
- * Flux entre sociétés liées (v0.160) : saisis, ou repris d'une facture d'achat ou d'une opération bancaire dont le tiers
+ * Flux entre sociétés liées (v0.162) : saisis, ou repris d'une facture d'achat ou d'une opération bancaire dont le tiers
  * est une autre société du groupe (repérage automatique, accepté ou ignoré d'un clic). Annulés avec motif, jamais effacés.
  *
  * Droits : lecture « finance.view », écriture « bank.manage » ; données de groupe, donc réservées aux membres qui voient tous

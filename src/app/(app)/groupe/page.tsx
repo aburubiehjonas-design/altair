@@ -95,7 +95,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
     );
   };
 
-  // Opérations internes au groupe sur la période (v0.160) : seulement pour qui voit tout le groupe et les chiffres.
+  // Opérations internes au groupe sur la période (v0.162) : seulement pour qui voit tout le groupe et les chiffres.
   const internal = hasPermission(s.ctx, "finance.view") && s.ctx.establishmentIds === null ? await intercompanyOverview(s.ctx, g.period).catch(() => null) : null;
   const withAlerts = g.companies.flatMap((c) => c.establishments).filter((e) => e.alerts && e.alerts.top.length);
 

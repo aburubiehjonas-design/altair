@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.161.0",
+    version: "0.162.0",
     date: "2026-12-01",
     title: "Recrutement, intégration, formations, entretiens, compétences ; flux entre sociétés ; accueil par fonction",
     highlights: [

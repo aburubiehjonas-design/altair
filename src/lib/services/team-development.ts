@@ -1,5 +1,5 @@
 /**
- * Développement de l'équipe (v0.160) : recrutement, intégration des nouveaux, formations, entretiens, compétences.
+ * Développement de l'équipe (v0.162) : recrutement, intégration des nouveaux, formations, entretiens, compétences.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement (celui du salarié ou du poste), audit pour toute écriture.
  * Lecture : team.view. Écriture : team.manage. Entretiens (contenu personnel) : team.manage, en lecture comme en écriture.
  * Règles pures et sources : src/lib/team/development.ts.

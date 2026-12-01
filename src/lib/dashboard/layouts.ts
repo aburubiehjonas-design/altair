@@ -1,5 +1,5 @@
 /**
- * Centre de commande par fonction et personnalisable (v0.160) : règles pures.
+ * Centre de commande par fonction et personnalisable (v0.162) : règles pures.
  * Chaque membre choisit une fonction de départ (Direction, Finance, Exploitation…) puis affiche, masque et ordonne les blocs.
  * Un bloc n'apparaît que si le rôle a le droit de son module (le choix ne donne jamais accès à une donnée interdite).
  */

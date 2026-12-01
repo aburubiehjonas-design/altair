@@ -1,5 +1,5 @@
 /**
- * Développement de l'équipe (v0.160) : règles pures, sans base de données.
+ * Développement de l'équipe (v0.162) : règles pures, sans base de données.
  * Recrutement (étapes, sources, conservation), intégration (étapes par défaut), formations (catégories, échéances),
  * entretiens (échéances légales sourcées), compétences (niveaux, couverture d'une équipe).
  *

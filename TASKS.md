@@ -1,6 +1,6 @@
 # Tâches
 
-## Terminé (01/12/2026, v0.161 « Équipe, flux entre sociétés, accueil par fonction »)
+## Terminé (01/12/2026, v0.162 « Équipe, flux entre sociétés, accueil par fonction »)
 - [x] Recrutement (postes, candidats par étape, embauche en un clic, conservation CNIL)
 - [x] Intégration (modèle d'étapes, contrôles automatiques), formations (attestations, échéances), entretiens (échéances légales, compte rendu PDF), compétences (grille, postes fragiles)
 - [x] Flux entre sociétés liées (repérage factures et banque, éliminations indicatives, encours)

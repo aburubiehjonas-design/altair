@@ -1,5 +1,5 @@
 /**
- * Flux entre sociétés liées (v0.160) : règles pures, sans base de données.
+ * Flux entre sociétés liées (v0.162) : règles pures, sans base de données.
  * Montants en chaînes décimales, calculs en Decimal (src/lib/finance), jamais en flottant.
  *
  * Élimination des opérations internes : indicative, pour préparer un échange avec l'expert-comptable. ALTAIR ne produit

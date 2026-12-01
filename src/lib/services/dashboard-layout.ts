@@ -1,5 +1,5 @@
 /**
- * Centre de commande personnalisé (v0.160) : fonction choisie, blocs affichés et leur ordre, par membre et par organisation.
+ * Centre de commande personnalisé (v0.162) : fonction choisie, blocs affichés et leur ordre, par membre et par organisation.
  * Permission « dashboard.view » ; la ligne appartient à la personne (user_id + organization_id) ; audit à chaque enregistrement.
  * Règles : src/lib/dashboard/layouts.ts.
  */

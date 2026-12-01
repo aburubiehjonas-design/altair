@@ -274,7 +274,7 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const links = await dbx.select().from(NL).where(mine(NL)).orderBy(asc(NL.serverLabel));
   entries.push(csvEntry("noms_de_caisse.csv", ["Nom de serveur dans la caisse", "Associé le", "Modifié le"], links.map((l) => [l.serverLabel, iso(l.createdAt), iso(l.updatedAt)])));
 
-  // Développement de l'équipe (v0.161).
+  // Développement de l'équipe (v0.162).
   const CA = schema.candidates;
   const cand = await dbx.select().from(CA).where(mine(CA)).orderBy(asc(CA.createdAt));
   entries.push(csvEntry("candidature.csv", ["Reçue le", "Source", "Étape", "Entretien", "Appréciation", "Notes"], cand.map((c) => [iso(c.createdAt), c.source, c.stage, iso(c.interviewAt), c.rating, c.notes])));

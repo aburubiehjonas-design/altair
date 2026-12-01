@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.161.0] — 01/12/2026 — Équipe (recrutement, intégration, formations, entretiens, compétences), flux entre sociétés, accueil par fonction
+## [0.162.0] — 01/12/2026 — Équipe (recrutement, intégration, formations, entretiens, compétences), flux entre sociétés, accueil par fonction
 ### Ajouté
 - **Recrutement** (`/equipe/recrutement`) : postes à pourvoir, candidats par étape (nouvelle, présélection, entretien, essai, proposition, embauché, non retenu, a renoncé), entretien daté, appréciation, notes, source ; indicateurs (en cours, embauches, délai moyen d'embauche, « Donnée manquante » sans embauche). **Embaucher** = fiche salarié créée (identité et contact repris), poste « pourvu », parcours d'intégration démarré à la date d'arrivée. Effacement à la demande ; candidatures non retenues signalées après 2 ans sans contact (référentiel CNIL recrutement) avec effacement groupé.
 - **Intégration** (`/equipe/integration`) : modèle d'étapes de l'organisation (12 étapes proposées, modifiables, par équipe, délai en jours), parcours par salarié avec retards ; **contrôles automatiques** : DPAE enregistrée, contrat signé (signature électronique ou contrat déposé), espace salarié ouvert, code de pointage, visite d'information et de prévention renseignée, formation hygiène enregistrée (jamais décochés automatiquement, audit « auto »). Nouveaux arrivants des 60 derniers jours sans parcours listés « à démarrer ».

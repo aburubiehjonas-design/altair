@@ -1,5 +1,5 @@
 /**
- * Compte rendu d'entretien en PDF (v0.160), remis au salarié dans ses documents.
+ * Compte rendu d'entretien en PDF (v0.162), remis au salarié dans ses documents.
  * Pour l'entretien de parcours professionnel, une copie écrite doit être remise au salarié (C. trav. L6315-1).
  */
 import { renderPdf, type Block } from "@/lib/documents/pdf";

@@ -1,6 +1,6 @@
 import { SubNav } from "@/components/shell/sub-nav";
 
-/** Onglets du développement de l'équipe (v0.160). Les entretiens ne s'affichent qu'aux rôles qui les gèrent (team.manage). */
+/** Onglets du développement de l'équipe (v0.162). Les entretiens ne s'affichent qu'aux rôles qui les gèrent (team.manage). */
 export function DevelopmentNav({ canManage }: { canManage: boolean }) {
   return (
     <SubNav label="Équipe" items={[

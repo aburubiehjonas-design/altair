@@ -4,7 +4,7 @@ import { employeeDevelopment } from "@/lib/services/team-development";
 import { TRAINING_STATE_LABEL, frDate, reviewKindLabel } from "@/lib/team/development";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 
-/** Carte « Parcours » de la fiche salarié : intégration, formations, prochain entretien, compétences (v0.160). */
+/** Carte « Parcours » de la fiche salarié : intégration, formations, prochain entretien, compétences (v0.162). */
 export async function DevelopmentCard({ employeeId }: { employeeId: string }) {
   const { ctx } = await requirePage("team.view");
   const d = await employeeDevelopment(ctx, employeeId).catch(() => null);
