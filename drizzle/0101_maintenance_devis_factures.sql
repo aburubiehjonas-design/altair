@@ -72,7 +72,8 @@ CREATE INDEX "maintenance_invoices_issue_idx" ON "maintenance_invoices" USING bt
 CREATE UNIQUE INDEX "maintenance_invoices_pennylane_uq" ON "maintenance_invoices" USING btree ("pennylane_record_id") WHERE "maintenance_invoices"."pennylane_record_id" IS NOT NULL AND "maintenance_invoices"."cancelled_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "maintenance_quotes_issue_idx" ON "maintenance_quotes" USING btree ("issue_id");--> statement-breakpoint
 CREATE INDEX "maintenance_quotes_est_idx" ON "maintenance_quotes" USING btree ("organization_id","establishment_id","status");--> statement-breakpoint
-CREATE UNIQUE INDEX "maintenance_quotes_one_valid_uq" ON "maintenance_quotes" USING btree ("issue_id") WHERE "maintenance_quotes"."status" = 'valide';--> statement-breakpoint
+CREATE UNIQUE INDEX "maintenance_quotes_one_valid_uq" ON "maintenance_quotes" USING btree ("issue_id") WHERE "maintenance_quotes"."status" = 'valide';
+--> statement-breakpoint
 -- Devis de réparation : jamais supprimés (refusés au besoin), sauf suppression d'établissement.
 CREATE TRIGGER maintenance_quotes_no_delete BEFORE DELETE ON maintenance_quotes
   FOR EACH ROW EXECUTE FUNCTION altair_forbid_mutation();

@@ -1,5 +1,5 @@
 {
-  "id": "f754b718-4ec2-42c9-ba0b-157061e4d4ee",
+  "id": "d2fb5a18-8dea-42a4-9cac-1b4404fb8798",
   "prevId": "b11bd325-95e7-4a5f-886d-7aaf22d4e76f",
   "version": "7",
   "dialect": "postgresql",
@@ -15012,350 +15012,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.maintenance_invoices": {
-      "name": "maintenance_invoices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "equipment_id": {
-          "name": "equipment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issue_id": {
-          "name": "issue_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quote_id": {
-          "name": "quote_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pennylane_record_id": {
-          "name": "pennylane_record_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'reparation'"
-        },
-        "repairer": {
-          "name": "repairer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoice_number": {
-          "name": "invoice_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoice_date": {
-          "name": "invoice_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_ht": {
-          "name": "amount_ht",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_ttc": {
-          "name": "amount_ttc",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document": {
-          "name": "document",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document_mime": {
-          "name": "document_mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document_name": {
-          "name": "document_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extracted": {
-          "name": "extracted",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "auto": {
-          "name": "auto",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "match_reason": {
-          "name": "match_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "linked_by": {
-          "name": "linked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_by": {
-          "name": "cancelled_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "maintenance_invoices_est_idx": {
-          "name": "maintenance_invoices_est_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "invoice_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "maintenance_invoices_issue_idx": {
-          "name": "maintenance_invoices_issue_idx",
-          "columns": [
-            {
-              "expression": "issue_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "maintenance_invoices_pennylane_uq": {
-          "name": "maintenance_invoices_pennylane_uq",
-          "columns": [
-            {
-              "expression": "pennylane_record_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"maintenance_invoices\".\"pennylane_record_id\" IS NOT NULL AND \"maintenance_invoices\".\"cancelled_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "maintenance_invoices_organization_id_organizations_id_fk": {
-          "name": "maintenance_invoices_organization_id_organizations_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_establishment_id_establishments_id_fk": {
-          "name": "maintenance_invoices_establishment_id_establishments_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_equipment_id_equipment_id_fk": {
-          "name": "maintenance_invoices_equipment_id_equipment_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "equipment",
-          "columnsFrom": [
-            "equipment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_issue_id_maintenance_issues_id_fk": {
-          "name": "maintenance_invoices_issue_id_maintenance_issues_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "maintenance_issues",
-          "columnsFrom": [
-            "issue_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_quote_id_maintenance_quotes_id_fk": {
-          "name": "maintenance_invoices_quote_id_maintenance_quotes_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "maintenance_quotes",
-          "columnsFrom": [
-            "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_pennylane_record_id_pennylane_records_id_fk": {
-          "name": "maintenance_invoices_pennylane_record_id_pennylane_records_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "pennylane_records",
-          "columnsFrom": [
-            "pennylane_record_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_linked_by_users_id_fk": {
-          "name": "maintenance_invoices_linked_by_users_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "linked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "maintenance_invoices_cancelled_by_users_id_fk": {
-          "name": "maintenance_invoices_cancelled_by_users_id_fk",
-          "tableFrom": "maintenance_invoices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "maintenance_invoices_source_ck": {
-          "name": "maintenance_invoices_source_ck",
-          "value": "\"maintenance_invoices\".\"source\" IN ('pennylane', 'document', 'saisie')"
-        },
-        "maintenance_invoices_kind_ck": {
-          "name": "maintenance_invoices_kind_ck",
-          "value": "\"maintenance_invoices\".\"kind\" IN ('entretien', 'reparation', 'controle')"
-        },
-        "maintenance_invoices_amount_ck": {
-          "name": "maintenance_invoices_amount_ck",
-          "value": "(\"maintenance_invoices\".\"amount_ht\" IS NOT NULL OR \"maintenance_invoices\".\"amount_ttc\" IS NOT NULL) AND (\"maintenance_invoices\".\"amount_ht\" IS NULL OR \"maintenance_invoices\".\"amount_ht\" >= 0) AND (\"maintenance_invoices\".\"amount_ttc\" IS NULL OR \"maintenance_invoices\".\"amount_ttc\" >= 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.maintenance_issues": {
       "name": "maintenance_issues",
       "schema": "",
@@ -15568,276 +15224,6 @@
         "maintenance_issues_status_ck": {
           "name": "maintenance_issues_status_ck",
           "value": "\"maintenance_issues\".\"status\" IN ('ouvert', 'en_cours', 'resolu')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.maintenance_quotes": {
-      "name": "maintenance_quotes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issue_id": {
-          "name": "issue_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "repairer": {
-          "name": "repairer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quote_ref": {
-          "name": "quote_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "received_on": {
-          "name": "received_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_ht": {
-          "name": "amount_ht",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_ttc": {
-          "name": "amount_ttc",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document": {
-          "name": "document",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document_mime": {
-          "name": "document_mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "document_name": {
-          "name": "document_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "extracted": {
-          "name": "extracted",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'a_valider'"
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision_note": {
-          "name": "decision_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "maintenance_quotes_issue_idx": {
-          "name": "maintenance_quotes_issue_idx",
-          "columns": [
-            {
-              "expression": "issue_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "maintenance_quotes_est_idx": {
-          "name": "maintenance_quotes_est_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "maintenance_quotes_one_valid_uq": {
-          "name": "maintenance_quotes_one_valid_uq",
-          "columns": [
-            {
-              "expression": "issue_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"maintenance_quotes\".\"status\" = 'valide'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "maintenance_quotes_organization_id_organizations_id_fk": {
-          "name": "maintenance_quotes_organization_id_organizations_id_fk",
-          "tableFrom": "maintenance_quotes",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "maintenance_quotes_establishment_id_establishments_id_fk": {
-          "name": "maintenance_quotes_establishment_id_establishments_id_fk",
-          "tableFrom": "maintenance_quotes",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "maintenance_quotes_issue_id_maintenance_issues_id_fk": {
-          "name": "maintenance_quotes_issue_id_maintenance_issues_id_fk",
-          "tableFrom": "maintenance_quotes",
-          "tableTo": "maintenance_issues",
-          "columnsFrom": [
-            "issue_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "maintenance_quotes_decided_by_users_id_fk": {
-          "name": "maintenance_quotes_decided_by_users_id_fk",
-          "tableFrom": "maintenance_quotes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "maintenance_quotes_created_by_users_id_fk": {
-          "name": "maintenance_quotes_created_by_users_id_fk",
-          "tableFrom": "maintenance_quotes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "maintenance_quotes_status_ck": {
-          "name": "maintenance_quotes_status_ck",
-          "value": "\"maintenance_quotes\".\"status\" IN ('a_valider', 'valide', 'refuse')"
-        },
-        "maintenance_quotes_amount_ck": {
-          "name": "maintenance_quotes_amount_ck",
-          "value": "(\"maintenance_quotes\".\"amount_ht\" IS NOT NULL OR \"maintenance_quotes\".\"amount_ttc\" IS NOT NULL) AND (\"maintenance_quotes\".\"amount_ht\" IS NULL OR \"maintenance_quotes\".\"amount_ht\" >= 0) AND (\"maintenance_quotes\".\"amount_ttc\" IS NULL OR \"maintenance_quotes\".\"amount_ttc\" >= 0)"
         }
       },
       "isRLSEnabled": false
@@ -17668,6 +17054,170 @@
       },
       "isRLSEnabled": false
     },
+    "public.payroll_bonuses": {
+      "name": "payroll_bonuses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_gross": {
+          "name": "amount_gross",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payroll_bonuses_est_date_idx": {
+          "name": "payroll_bonuses_est_date_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payroll_bonuses_org_idx": {
+          "name": "payroll_bonuses_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payroll_bonuses_organization_id_organizations_id_fk": {
+          "name": "payroll_bonuses_organization_id_organizations_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_establishment_id_establishments_id_fk": {
+          "name": "payroll_bonuses_establishment_id_establishments_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_employee_id_employees_id_fk": {
+          "name": "payroll_bonuses_employee_id_employees_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_created_by_users_id_fk": {
+          "name": "payroll_bonuses_created_by_users_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "payroll_bonuses_amount_ck": {
+          "name": "payroll_bonuses_amount_ck",
+          "value": "\"payroll_bonuses\".\"amount_gross\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.payroll_parameters": {
       "name": "payroll_parameters",
       "schema": "",
@@ -17712,6 +17262,18 @@
         "source_note": {
           "name": "source_note",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_productivity_ht": {
+          "name": "min_productivity_ht",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meal_value": {
+          "name": "meal_value",
+          "type": "numeric(8, 4)",
           "primaryKey": false,
           "notNull": false
         },
@@ -17815,6 +17377,14 @@
         "payroll_parameters_pct_ck": {
           "name": "payroll_parameters_pct_ck",
           "value": "(\"payroll_parameters\".\"employer_charge_pct\" IS NULL OR \"payroll_parameters\".\"employer_charge_pct\" BETWEEN 0 AND 100) AND (\"payroll_parameters\".\"labor_alert_pct\" IS NULL OR \"payroll_parameters\".\"labor_alert_pct\" BETWEEN 0 AND 100)"
+        },
+        "payroll_parameters_prod_ck": {
+          "name": "payroll_parameters_prod_ck",
+          "value": "\"payroll_parameters\".\"min_productivity_ht\" IS NULL OR \"payroll_parameters\".\"min_productivity_ht\" > 0"
+        },
+        "payroll_parameters_meal_ck": {
+          "name": "payroll_parameters_meal_ck",
+          "value": "\"payroll_parameters\".\"meal_value\" IS NULL OR \"payroll_parameters\".\"meal_value\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -18170,6 +17740,151 @@
         "planning_absences_part_ck": {
           "name": "planning_absences_part_ck",
           "value": "\"planning_absences\".\"part\" IN ('journee', 'matin', 'apres_midi')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.planning_day_budgets": {
+      "name": "planning_day_budgets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_ht": {
+          "name": "sales_ht",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "planning_day_budgets_uq": {
+          "name": "planning_day_budgets_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planning_day_budgets_org_idx": {
+          "name": "planning_day_budgets_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planning_day_budgets_organization_id_organizations_id_fk": {
+          "name": "planning_day_budgets_organization_id_organizations_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_day_budgets_establishment_id_establishments_id_fk": {
+          "name": "planning_day_budgets_establishment_id_establishments_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_day_budgets_updated_by_users_id_fk": {
+          "name": "planning_day_budgets_updated_by_users_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "planning_day_budgets_ck": {
+          "name": "planning_day_budgets_ck",
+          "value": "\"planning_day_budgets\".\"sales_ht\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -26469,7 +26184,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -29982,7 +29697,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

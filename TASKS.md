@@ -399,6 +399,14 @@
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## Masse salariale (30/11/2026, fil parallèle)
+- [x] v0.134 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [x] v0.134 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
+- [x] Majorations dans la masse salariale prévue et réelle (Finance › Masse salariale, v0.134, FIN-PAYROLL-013)
+- [x] Primes saisies et repas (avantage en nature) dans la masse salariale prévue et réelle (v0.135, FIN-PAYROLL-014)
+- [ ] Provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
+- [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
+
 ## Configuration guidée §20 (30/11/2026, fil parallèle)
 - [x] v0.108 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
 - [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
