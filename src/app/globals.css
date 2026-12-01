@@ -168,6 +168,9 @@
   --animate-pop: pop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Un conteneur défilant retient aussi ses éléments absolus (textes pour lecteurs d'écran des tableaux larges) : sans cela ils élargissent la page sur téléphone. */
+@layer base { .overflow-x-auto, .overflow-auto { position: relative; } }
+
 /* ── Base ──────────────────────────────────────────────────────────────────────────────────────────────── */
 html, body { background: var(--bg); color: var(--text); }
 /* Défilement doux réservé au site public (ancres) : dans l'application il fausserait les glisser-déposer et les défilements programmés. */

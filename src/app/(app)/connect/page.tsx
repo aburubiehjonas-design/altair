@@ -64,7 +64,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
                   {item.connections.length > 0 && <Badge tone={HEALTH_TONE[item.health]}>{HEALTH_LABEL[item.health]}</Badge>}
                 </div>
               </div>
-              <dl className="mt-3 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-xs">
+              <dl className="mt-3 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs [overflow-wrap:anywhere]">
                 <dt className="text-muted">API officielle</dt><dd>{c.officialApi}</dd>
                 <dt className="text-muted">Authentification</dt><dd>{c.auth}</dd>
                 <dt className="text-muted">Données visées</dt><dd>{c.dataScope}</dd>
