@@ -1235,7 +1235,9 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
   await p.getByRole("link", { name: "Sacha Fictif" }).click();
-  await p.getByLabel(/HACCP seulement/).check();
+  // HACCP seulement : case « HACCP » seule (v0.162, accès cumulables).
+  await p.locator("input[name=parts][value=espace]").uncheck();
+  await p.locator("input[name=parts][value=haccp]").check();
   await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
   const invite = await p.getByLabel("Lien à copier").inputValue();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
