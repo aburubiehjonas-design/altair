@@ -198,7 +198,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Entre établissements : des heures validées ou pointées d'un salarié un jour dans un établissement priment sur ses heures **seulement planifiées** le même jour dans un autre (mutation sans déplacer le shift) ; ces heures planifiées ne sont pas comptées, avertissement « X h planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour ». Limite : deux demi-journées réelles, l'une pointée et l'autre seulement planifiée, ne comptent que la partie pointée (sous-estimation signalée).
 - Taux = contrat en vigueur **le jour travaillé** (`isActiveOn`, avenant : la version la plus récente qui couvre le jour) : `hourly_rate_gross` (méthode `hourly`) ; sinon salaire mensuel brut ÷ (durée hebdomadaire du contrat × 52 ÷ 12) (méthode `monthly_converted`, règle déjà appliquée par `hourlyRate()` au planning, documentée ici ; fiabilité au plus moyenne) ; sinon **Donnée manquante** pour ces heures (dirigeant, stagiaire sans gratification saisie, contrat sans taux, aucun contrat ce jour-là) : elles sont comptées dans les heures mais pas valorisées, avertissement « masse salariale sous-estimée », fiabilité faible.
 - Brut = Σ taux × minutes ÷ 60 en décimal, **sans arrondi intermédiaire** (§2 ; `grossCost()`, qui arrondit à chaque appel, n'est pas utilisé) ; arrondi au centime seulement sur les totaux (établissement, sélection, salarié du détail).
-- Non inclus, cité dans les avertissements : majorations des heures complémentaires et supplémentaires (quantifiées par semaine et par salarié avec `splitWeek`, tranches HCR +10 / +20 / +50 %, comptées au taux normal), congés payés et absences rémunérées, primes, avantages en nature (repas), intérimaires (voir FIN-PAYROLL-003). La masse salariale estimée est donc sous-estimée (K-107).
+- Non inclus, cité dans les avertissements : congés payés et absences rémunérées, primes, avantages en nature (repas), intérimaires (voir FIN-PAYROLL-003). La masse salariale estimée est donc sous-estimée (K-107).
 - Fiabilité : faible si un taux manque ou si des pointages sont à valider ; moyenne si des heures viennent du planning, d'un salaire mensuel converti, ou si des heures majorées existent ; élevée sinon.
 
 ### FIN-PAYROLL-002 — charges patronales
@@ -224,6 +224,50 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Ratio = labor cost après FIN-PAYROLL-003 (charges « payroll » retenues + masse salariale chargée estimée injectée) ÷ CA HT × 100, du 1er du mois à aujourd'hui, par établissement.
 - Seuil = `labor_alert_pct` de la version la plus récente en vigueur aujourd'hui qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
+
+### FIN-PAYROLL-005 — suivi prévu / réel (v0.134, `src/lib/finance/payroll-tracking.ts`)
+- **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
+- **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.
+- **Chargé** : × (1 + coefficient ÷ 100), version en vigueur le jour (`chargeRateAt`). Une tranche dont une minute valorisée n'a pas de coefficient : chargé « Donnée manquante », brut affiché. Minutes sans taux : non valorisées, signalées.
+- Calcul en décimal, arrondi au centime sur chaque tranche affichée (jour, équipe, semaine, total) seulement.
+
+### FIN-PAYROLL-006 — écart et projection
+- **Écart** = réel chargé − prévu chargé **limité aux jours où le réel est connu** (périmètre comparable). Positif : plus cher que prévu.
+- **Projection** = réel chargé à date + prévu chargé des jours **après** aujourd'hui ; statut `forecast`. Un jour passé sans réel n'est pas compté (ni en réel, ni en prévu).
+
+### FIN-PAYROLL-007 — ratio au CA et seuil
+- CA HT = Σ ventes importées du jour (« sales.view » requis, sinon « Donnée manquante »).
+- Ratio réel = Σ chargé réel ÷ Σ CA HT × 100, sur les seuls jours qui ont **les deux** ; ratio planning = même calcul avec le prévu. 2 décimales, arrondi au plus proche.
+- Seuil = celui de FIN-PAYROLL-004 (paramètre, sinon objectif labor cost du budget du mois). Un jour est « au-dessus du seuil » si son ratio réel dépasse strictement le seuil. Sans seuil : aucun signalement.
+
+### FIN-PAYROLL-008 — regroupements et droits
+- Par équipe : équipe du shift ; un réel sans shift (pointage seul) prend l'équipe de la fiche salarié. Par semaine : lundi → dimanche, tronquée à la période.
+- « finance.view » pour les totaux ; détail par jour, semaine et équipe seulement avec « team.view » (K-109). Période de 93 jours au plus.
+
+### FIN-PAYROLL-009 — coût des shifts du planning (v0.134, `src/lib/finance/shift-cost.ts`)
+- Par salarié, shifts de la semaine (lundi → dimanche, cet établissement) triés par date et heure de début ; chaque minute a une position dans la semaine.
+- Taux : contrat en vigueur le dernier jour planifié du salarié dans la semaine. Majoration selon la position : temps partiel, de la durée du contrat au dixième au-delà +10 %, puis +25 % jusqu'à 35 h ; au-delà de 35 h +10 % (36e à 39e), +20 % (40e à 43e), +50 % (44e et suivantes), y compris pour les heures prévues au contrat (39 h, 42 h). Heures « supp. » = minutes au-delà de la durée du contrat (35 h pour un extra).
+- Coût = minutes × taux × (1 + majoration) × (1 + coefficient du jour) ; sans coefficient : brut, signalé. Sans taux : non valorisé, signalé.
+
+### FIN-PAYROLL-010 — heures max, productivité, % des ventes
+- Heures max = ventes budgétées ÷ productivité minimale (paramètre versionné, aucune valeur par défaut). Productivité = ventes budgétées ÷ heures planifiées. % = coût ÷ ventes budgétées × 100 ; maximum = seuil de FIN-PAYROLL-004. Sans ventes ou sans paramètre : « Donnée manquante », aucun dépassement signalé.
+
+### FIN-PAYROLL-011 — ventes budgétées d'un jour
+- 1) saisie du jour (`planning_day_budgets`) ; 2) CA prévu de la semaine − jours saisis, réparti (`allocate`, au centime) selon les ventes du même jour de semaine N-1 (J-364) si les jours restants en ont tous, à parts égales sinon ; 3) prévision ALTAIR du jour (FIN-FORECAST-001, rôles avec « finance.view » et « sales.view », jour non fermé) ; 4) budget CA du mois ÷ nombre de jours du mois ; 5) ventes réelles J-364. Semaine = somme des jours si chaque jour en a une, sinon « Donnée manquante ».
+
+### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
+- Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).
+
+### FIN-PAYROLL-013 — majorations dans le suivi prévu / réel (v0.134)
+- Le prévu et le réel de Finance › Masse salariale appliquent les mêmes majorations que le bandeau du planning (`premiumSegments`) : temps partiel +10 % jusqu'au dixième du contrat puis +25 % ; au-delà de 35 h, HCR +10 % (36e-39e), +20 % (40e-43e), +50 % (44e et suivantes), y compris les heures structurelles des contrats 39 h et 42 h ; un extra est majoré seulement au-delà de 35 h. Taux à valider par l'expert-comptable.
+- Position d'une heure : semaine du salarié (lundi → dimanche), ordre date puis heure de début, calculée séparément pour le prévu (shifts) et le réel (heures validées, sinon pointées). Le service lit les semaines entamées en entier : une période qui commence un mercredi situe bien les heures du mercredi après celles du lundi et du mardi.
+- Durée du contrat : contrat en vigueur le jour travaillé (`weeklyHours`, null pour un extra). Avertissement : heures réalisées avec majoration.
+
+### FIN-PAYROLL-014 — primes et repas (avantage en nature) (v0.135)
+- **Primes** : saisie de secours (salarié, date, libellé, montant brut ; table `payroll_bonuses`, droit « team.sensitive », audit), tant que la paie n'est pas importée (K-108).
+- **Repas** : repas validés au planning (`shifts.meals`, shift validé, hors absence) × valeur d'un repas saisie dans les paramètres versionnés (`meal_value`, à valider par l'expert-comptable, aucune valeur par défaut). Sans valeur : non valorisés, avertissement avec le nombre de repas.
+- Chaque élément est chargé avec le coefficient du jour, ajouté au **prévu et au réel** de son jour (l'écart réel − prévu n'en dépend pas) ; daté après aujourd'hui, il entre seulement dans le prévu et la projection. Équipe : celle de la fiche (prime) ou du shift (repas). Figure « Primes et avantages en nature » (Donnée manquante s'il n'y en a aucun).
+- Non inclus : indemnités de congés payés et absences rémunérées (compteurs tenus par le module Congés), intérimaires. La masse salariale du résultat (FIN-PAYROLL-001) ne reprend pas encore primes et repas (K-239).
 
 ## 17. Stock théorique et menu engineering (v0.84, `src/lib/finance/{theoretical-stock,menu-engineering}.ts`, `src/lib/services/{sales-recipes,theoretical-stock,menu-engineering}.ts`)
 Tout est calculé à la lecture (aucune valeur théorique stockée) : changer une correspondance ou une fiche requalifie aussi le passé, ce qui est tracé au journal d'audit. Statut `estimated` partout, avec la mention « estimation de gestion, pas une écriture de stock ». Calcul exact en décimal (`D`), sans arrondi intermédiaire ; quantités affichées par `formatQuantity`, montants arrondis au centime (`Money.round`). Cashpad n'est jamais appelé.
@@ -342,6 +386,59 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 
 ### FIN-FORECAST-004 — présentation
 - Chaque valeur est une Figure (formule, sources, période, jours de référence en justificatifs). La page rappelle qu'il s'agit de prévisions de gestion et que la météo, les vacances et les événements ne sont pas pris en compte (K-169).
+
+## 21. Bénéfice avant et après impôt (v0.138, `src/lib/finance/profit.ts`, `src/lib/services/profit.ts`)
+Estimations de gestion : hors charges financières, amortissements et éléments exceptionnels ; jamais le résultat comptable (Pennylane) ni l'impôt déclaré.
+
+### FIN-PROFIT-001 — bénéfice avant impôt d'une tranche
+- Bénéfice avant impôt = résultat opérationnel estimé (§7) calculé **sur la tranche elle-même** (jour, semaine ISO rognée, mois rogné) par le même moteur : CA HT − coût des marchandises − charges de personnel (charges « payroll » retenues + masse salariale chargée estimée) − autres charges proratisées au jour.
+- Les données sont lues une fois pour la fenêtre affichée ; chaque tranche est un calcul pur. La somme des jours peut différer du total de la période de quelques centimes (arrondi par tranche) et quand la méthode du coût des marchandises change entre tranche et période (inventaires).
+
+### FIN-PROFIT-002 — impôt sur les sociétés estimé
+- IS annuel(B) = 0 si B ≤ 0 ; sinon taux réduit × min(B, plafond) + taux normal × max(B − plafond, 0) (taux normal seul si non éligible). Défaut : 15 %, 42 500 €, 25 % (art. 219 CGI, exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
+- Taux effectif = IS annuel(bénéfice de la période × 365 ÷ jours) ÷ (bénéfice × 365 ÷ jours), calculé par société sur la période affichée ; impôt de chaque tranche = bénéfice de la tranche × taux effectif (une tranche en perte réduit l'impôt de la période). Plusieurs sociétés : somme des lignes de chaque société.
+
+### FIN-PROFIT-003 — détail à l'heure
+- CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
+- Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+
+### FIN-PROFIT-004 — comparaisons
+- Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
+
+### FIN-PROFIT-005 — bénéfice par plat vendu (v0.141)
+- Coût matière = coût d'une portion de la fiche (version en vigueur à la date de vente, derniers prix d'achat) × portions vendues ; « Donnée manquante » si un ingrédient n'a pas de prix.
+- Part des charges = CA HT du plat × (masse salariale + autres charges de la période) ÷ CA HT de la période (convention de gestion, au centime).
+- Bénéfice avant impôt = CA HT − coût matière − part des charges ; impôt = bénéfice positif × (impôt estimé ÷ bénéfice avant impôt de la période) ; 0 sur une perte. Par plat = total ÷ quantité, au centime.
+- Écart matière = coût des marchandises réel de la période − Σ coût matière des plats chiffrés (pertes, offerts, portions, ventes sans fiche, achats stockés).
+
+### FIN-EXPLAIN-001 — explications (v0.142)
+- Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
+
+### FIN-PREBILAN-001 — pré-bilan (v0.142)
+- Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
+- Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors amortissements, provisions, financier, exceptionnel.
+
+## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/pennylane-categories.ts`)
+
+### FIN-PENNY-001 — correspondance
+- Clé = libellé normalisé (minuscules, sans accents ni ponctuation). Choix manuel de l'organisation s'il existe, sinon premier motif par nom (boissons avant alimentaire), sinon « à ranger ». « Non catégorisé » ne se range jamais (à catégoriser dans Pennylane).
+
+### FIN-PENNY-002 — charges du résultat
+- HT d'une facture fournisseur = `currency_amount_before_tax`, sinon `amount` − `tax` ; jamais le TTC à la place. Ventilé selon les poids des catégories (plus fort reste, au centime), parts égales sans poids.
+- Achats alimentaires et boissons : datés du jour de la facture ; autres postes : répartis sur le mois civil de la facture (prorata jours).
+- Non comptés (signalés) : « ignorer », personnel, Non catégorisé ou sans poste, catégories non lues, HT illisible, et tout poste pour lequel l'établissement a des factures d'achat ALTAIR dans la fenêtre lue (marchandises : aussi des inventaires validés).
+- Une charge saisie (manuelle ou récurrente, hors personnel) du même établissement et du même poste dont la période chevauche celle d'une facture Pennylane comptée est remplacée (conservée, avertissement).
+
+### FIN-PENNY-003 — opérations bancaires
+- Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
+
+## 23. Objectifs depuis l'historique (v0.140, `src/lib/finance/budget-growth.ts`)
+
+### FIN-BUDGET-002 — base et évolution
+- Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).
+- CA HT visé = CA de base × f × (1 + g) au centime ; couverts = couverts de base × f × (1 + g) arrondis à l'unité.
+- Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
+- Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
 
 ## 8. Ce que le moteur ne fait pas (encore)
 Remises fournisseurs (les remises de vente sont traitées depuis v0.83, FIN-SALES-004), avoirs fournisseurs, acomptes, paiements partiels, échéances, amortissements, provisions, TVA non récupérable, multi-devises, comptes de résultat consolidés au prorata des participations. Paie : pas d'import depuis le logiciel de paie ou le cabinet (K-108), pas de valorisation des majorations, congés payés, primes et avantages en nature (K-107), pas de bulletin. Stock théorique : pas de versionnement des fiches (K-115), pas de formules ni de menus composés ni de modificateurs de caisse (K-116), pas de déduplication des offerts déclarés aussi en perte (K-119). Achats : pas d'historique de prix par offre ni d'alerte sur une offre saisie à la main (K-120), pas de poids pesé pour un produit suivi à la pièce (K-121), commandes non préremplies au prix de l'offre (K-122), impact annuel sans extrapolation ni saisonnalité (K-124).

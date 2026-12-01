@@ -131,12 +131,12 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
   return dbx.select().from(schema.salesEntries).where(salesWhere(ctx, establishmentIds, period));
 }
 
-/** Colonnes utiles au résultat estimé seulement : 7 colonnes au lieu de 28 (20 000 lignes par mois et par groupe). */
+/** Colonnes utiles au résultat estimé seulement : 8 colonnes au lieu de 28 (20 000 lignes par mois et par groupe). */
 export async function listSalesTotals(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb) {
   assertPermission(ctx, "sales.view");
   if (!establishmentIds.length) return [];
   const e = schema.salesEntries;
-  return dbx.select({ id: e.id, businessDate: e.businessDate, amountHt: e.amountHt, amountTtc: e.amountTtc, covers: e.covers, dataStatus: e.dataStatus, batchId: e.batchId })
+  return dbx.select({ id: e.id, establishmentId: e.establishmentId, businessDate: e.businessDate, amountHt: e.amountHt, amountTtc: e.amountTtc, covers: e.covers, dataStatus: e.dataStatus, batchId: e.batchId })
     .from(e).where(salesWhere(ctx, establishmentIds, period));
 }
 

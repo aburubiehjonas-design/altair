@@ -66,7 +66,7 @@ describe("Pennylane en lecture seule", () => {
     const s = await getPennylaneSettings(A.ctx, est);
     expect(s).toMatchObject({ status: "connected", companyName: "Bistrot SAS", tokenHint: "WXYZ", hasToken: true });
     // Lignes des factures récentes lues à part (contrôle des prix commandés) ; un refus arrête cette lecture sans erreur globale.
-    expect(seen.map((x) => x.split("|")[1])).toEqual(["/me", "/supplier_invoices", "/customer_invoices", "/transactions", "/supplier_invoices/2/invoice_lines"]);
+    expect(seen.map((x) => x.split("|")[1])).toEqual(["/me", "/supplier_invoices", "/customer_invoices", "/transactions", "/bank_accounts", "/supplier_invoices/2/invoice_lines", "/supplier_invoices/2/categories"]);
     expect((await db.select().from(schema.integrationConnections).where(eq(schema.integrationConnections.id, c!.id)))[0]!.publicConfig).toMatchObject({ lastLineSync: { read: 0, pending: 3 } });
     // Une deuxième lecture met à jour sans doublon.
     await syncPennylane(A.ctx, est, db, fake);

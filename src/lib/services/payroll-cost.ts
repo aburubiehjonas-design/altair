@@ -101,7 +101,7 @@ export async function getPayrollParameters(ctx: AccessContext, establishmentId: 
   const p = schema.payrollParameters;
   return dbx.select({
     id: p.id, establishmentId: p.establishmentId, effectiveFrom: p.effectiveFrom, employerChargePct: p.employerChargePct, laborAlertPct: p.laborAlertPct,
-    sourceNote: p.sourceNote, createdAt: p.createdAt, author: schema.users.displayName,
+    sourceNote: p.sourceNote, minProductivityHt: p.minProductivityHt, mealValue: p.mealValue, createdAt: p.createdAt, author: schema.users.displayName,
   }).from(p).innerJoin(schema.users, eq(schema.users.id, p.createdBy))
     .where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId))).orderBy(desc(p.effectiveFrom));
 }
@@ -116,7 +116,11 @@ export const payrollParametersSchema = z.object({
   employerChargePct: pctField("Coefficient de charges patronales"),
   laborAlertPct: pctField("Seuil d'alerte"),
   sourceNote: z.string().trim().max(300, "Note : 300 caractères au plus").optional().nullable().transform((v) => v || null),
-}).refine((v) => v.employerChargePct !== null || v.laborAlertPct !== null, { message: "Renseignez au moins le coefficient ou le seuil d'alerte.", path: ["employerChargePct"] });
+  minProductivityHt: z.string().trim().optional().nullable().transform((v) => (v ? v.replace(/[\s €/h]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || (/^\d{1,8}(\.\d{1,2})?$/.test(v) && new D(v).gt(0)), "Productivité minimale : montant positif en € HT par heure (ex. 60)"),
+  mealValue: z.string().trim().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || /^\d{1,4}(\.\d{1,4})?$/.test(v), "Valeur du repas : montant en € (ex. 4,22)"),
+}).refine((v) => v.employerChargePct !== null || v.laborAlertPct !== null || v.minProductivityHt !== null || v.mealValue !== null, { message: "Renseignez au moins le coefficient, le seuil d'alerte, la productivité minimale ou la valeur du repas.", path: ["employerChargePct"] });
 
 /**
  * Enregistre une version (une par date d'effet et par établissement : la même date met la version à jour, un champ vide
@@ -132,7 +136,8 @@ export async function savePayrollParameters(ctx: AccessContext, input: z.input<t
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, data.establishmentId), eq(p.effectiveFrom, data.effectiveFrom)));
     // Même date d'effet : un champ laissé vide garde la valeur de la version (pour l'effacer, supprimer la version).
-    const values = { employerChargePct: data.employerChargePct ?? before?.employerChargePct ?? null, laborAlertPct: data.laborAlertPct ?? before?.laborAlertPct ?? null, sourceNote: data.sourceNote ?? before?.sourceNote ?? null };
+    const values = { employerChargePct: data.employerChargePct ?? before?.employerChargePct ?? null, laborAlertPct: data.laborAlertPct ?? before?.laborAlertPct ?? null, sourceNote: data.sourceNote ?? before?.sourceNote ?? null,
+      minProductivityHt: data.minProductivityHt ?? before?.minProductivityHt ?? null, mealValue: data.mealValue ?? before?.mealValue ?? null };
     const [after] = before
       ? await tx.update(p).set({ ...values, createdBy: ctx.userId }).where(eq(p.id, before.id)).returning()
       : await tx.insert(p).values({ ...values, organizationId: ctx.organizationId, establishmentId: data.establishmentId, effectiveFrom: data.effectiveFrom, createdBy: ctx.userId }).returning();

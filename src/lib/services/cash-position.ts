@@ -1,0 +1,323 @@
+/**
+ * Trésorerie automatique (v0.144) : tout part de Pennylane, en lecture seule, sans saisie.
+ * - Solde : comptes bancaires lus dans Pennylane (secours : relevés importés dans ALTAIR, signalé comme tel).
+ * - Transactions Pennylane classées automatiquement (catégorie Pennylane, sinon règles ALTAIR) et rapprochées
+ *   des factures fournisseurs et clients Pennylane et des journées de ventes de la caisse.
+ * - Prévision 30, 60 ou 90 jours : solde + factures à payer et à encaisser à leur échéance + flux prévus
+ *   + encaissements de ventes estimés + TVA estimée à son échéance (régime renseigné, à confirmer avec l'expert-comptable).
+ * - Alertes : passage sous le seuil, factures en retard, TVA proche, synchronisation ancienne.
+ * Rien n'est écrit dans Pennylane ni dans les pièces lues : classements et rapprochements sont recalculés à chaque affichage.
+ * La prévision et la TVA estimée ne sont jamais des résultats comptables (statut « forecast » / « estimated »).
+ */
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { Money, type Figure } from "@/lib/finance";
+import { occurrences, projectBalance, type Flow } from "@/lib/bank/rules";
+import { classifyTransaction, matchTransaction, netVat, vatPeriods, type CategorySource, type InvoiceCandidate, type SalesDay, type TxMatch, type VatRegime } from "@/lib/bank/cash-rules";
+import { addDays } from "@/lib/reservations/rules";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+import { getPennylaneSettings } from "./pennylane";
+import { listAccounts, listPlanItems, listRules } from "./bank";
+
+export class CashError extends Error {}
+export const CASH_HORIZONS = [30, 60, 90] as const;
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
+
+/* ───────── Réglages ───────── */
+
+export const cashSettingsSchema = z.object({
+  vatRegime: z.enum(["monthly", "quarterly", ""]).transform((v) => (v || null) as VatRegime | null),
+  vatDueDay: z.string().trim().optional().transform((v) => (v ? Number(v) : null)).refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 31), "Jour d'échéance entre 1 et 31"),
+  alertThreshold: z.string().trim().optional().transform((v) => (v ? v.replace(/[\s  €]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || /^-?\d{1,13}(\.\d{1,2})?$/.test(v), "Seuil invalide (ex. 5000)"),
+}).refine((v) => !v.vatRegime || v.vatDueDay !== null, { message: "Indiquez le jour d'échéance de la TVA (voir avec votre expert-comptable)." });
+
+export async function getCashSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx.select().from(schema.treasurySettings).where(and(eq(schema.treasurySettings.organizationId, ctx.organizationId), eq(schema.treasurySettings.establishmentId, establishmentId)));
+  return { vatRegime: (r?.vatRegime ?? null) as VatRegime | null, vatDueDay: r?.vatDueDay ?? null, alertThreshold: r?.alertThreshold ?? null, updatedAt: r?.updatedAt ?? null };
+}
+
+export async function saveCashSettings(ctx: AccessContext, establishmentId: string, input: z.input<typeof cashSettingsSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = cashSettingsSchema.parse(input);
+  const before = await getCashSettings(ctx, establishmentId, dbx);
+  const values = { vatRegime: d.vatRegime, vatDueDay: d.vatRegime ? d.vatDueDay : null, alertThreshold: d.alertThreshold, updatedBy: ctx.userId, updatedAt: new Date() };
+  await dbx.transaction(async (tx) => {
+    await tx.insert(schema.treasurySettings).values({ organizationId: ctx.organizationId, establishmentId, ...values })
+      .onConflictDoUpdate({ target: schema.treasurySettings.establishmentId, set: values });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "treasury_settings.save", entityType: "establishment", entityId: establishmentId, before, after: values });
+  });
+}
+
+/* ───────── Données ───────── */
+
+type Rec = typeof schema.pennylaneRecords.$inferSelect;
+const isDue = (r: Rec) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial";
+const left = (r: Rec) => r.remaining ?? r.amount ?? "0";
+const isCard = (m: string) => /(cb|carte|card|visa|master|amex|tpe|contact)/i.test(m);
+const isCash = (m: string) => /(esp|cash|liquide)/i.test(m);
+
+/** Encaissements de la caisse par jour (carte et espèces), depuis les paiements v2, sinon les lignes v1. */
+async function salesDays(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB): Promise<SalesDay[]> {
+  const p = schema.salesPayments, e = schema.salesEntries;
+  const [pay, lines] = await Promise.all([
+    dbx.select({ d: p.businessDate, m: p.method, total: sql<string>`sum(${p.amountTtc})::text` }).from(p)
+      .where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId), gte(p.businessDate, from), lte(p.businessDate, to))).groupBy(p.businessDate, p.method),
+    dbx.select({ d: e.businessDate, m: e.paymentMethod, total: sql<string>`sum(${e.amountTtc})::text` }).from(e)
+      .where(and(eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId), gte(e.businessDate, from), lte(e.businessDate, to), eq(e.formatVersion, 1))).groupBy(e.businessDate, e.paymentMethod),
+  ]);
+  const days = new Map<string, { card: Money; cash: Money }>();
+  const withPayments = new Set(pay.map((x) => x.d));
+  for (const x of [...pay, ...lines.filter((l) => !withPayments.has(l.d))]) {
+    const m = x.m ?? "";
+    const cur = days.get(x.d) ?? { card: Money.zero(), cash: Money.zero() };
+    if (isCard(m)) cur.card = cur.card.add(Money.of(x.total));
+    else if (isCash(m)) cur.cash = cur.cash.add(Money.of(x.total));
+    days.set(x.d, cur);
+  }
+  return [...days].map(([date, v]) => ({ date, card: v.card.toFixed(), cash: v.cash.toFixed() })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface CashTx { id: string; date: string; label: string | null; amount: string; category: string | null; categorySource: CategorySource; match: TxMatch | null; account: string | null }
+export interface DueItem { date: string; amount: string; label: string; kind: "fournisseur" | "client" | "tva" | "prevu"; overdue: boolean; source: string; estimated: boolean; ref: string | null }
+
+export async function cashPosition(ctx: AccessContext, establishmentId: string, today: string, horizonIn: number, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const horizon = (CASH_HORIZONS as readonly number[]).includes(horizonIn) ? horizonIn : 30;
+  const end = addDays(today, horizon - 1);
+  const [settings, pl, isDemoRow] = await Promise.all([
+    getCashSettings(ctx, establishmentId, dbx), getPennylaneSettings(ctx, establishmentId, dbx),
+    dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId)),
+  ]);
+  const isDemo = !!isDemoRow[0]?.d;
+  const synced = (k: "supplier_invoice" | "customer_invoice" | "transaction" | "bank_account") => !!pl.lastSync[k] && !pl.lastSync[k]!.error;
+  const connected = pl.hasToken && pl.status !== "disabled";
+  const lastSyncAt = pl.lastSyncAt?.toISOString() ?? null;
+  const records = connected ? await dbx.select().from(schema.pennylaneRecords).where(and(eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, establishmentId))) : [];
+  const by = (k: string) => records.filter((r) => r.kind === k);
+  const banks = by("bank_account"), plTx = by("transaction"), suppliers = by("supplier_invoice"), customers = by("customer_invoice");
+  const warnings: string[] = [];
+  if (!connected) warnings.push("Pennylane n'est pas connecté : connectez-le pour que la trésorerie se mette à jour toute seule.");
+  else if (pl.lastSyncAt && pl.lastSyncAt.getTime() < Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000) warnings.push(`Dernière lecture de Pennylane le ${frDay(pl.lastSyncAt.toISOString().slice(0, 10))} : les chiffres peuvent être en retard.`);
+
+  /* Solde */
+  let balance: string | null = null;
+  let balanceSource: "pennylane" | "releves" | "none" = "none";
+  const balanceWarnings: string[] = [];
+  const accounts: { name: string; balance: string | null; currency: string | null; source: string }[] = [];
+  const altairAccounts = await listAccounts(ctx, establishmentId, {}, dbx);
+  if (synced("bank_account") && banks.length) {
+    const eurAccounts = banks.filter((b) => !b.currency || b.currency === "EUR");
+    const unreadable = eurAccounts.filter((b) => b.amount === null);
+    if (unreadable.length) balanceWarnings.push(`${unreadable.length} compte(s) sans solde lisible : non comptés.`);
+    if (eurAccounts.length < banks.length) balanceWarnings.push(`${banks.length - eurAccounts.length} compte(s) en devise étrangère non comptés.`);
+    balance = Money.sum(eurAccounts.filter((b) => b.amount !== null).map((b) => Money.of(b.amount!))).toFixed();
+    balanceSource = "pennylane";
+    for (const b of banks) accounts.push({ name: b.label ?? `Compte ${b.externalId}`, balance: b.amount, currency: b.currency, source: "Pennylane" });
+  } else if (altairAccounts.length) {
+    balance = Money.sum(altairAccounts.map((a) => Money.of(a.balance))).toFixed();
+    balanceSource = "releves";
+    balanceWarnings.push(connected ? "Secours : soldes non lus dans Pennylane (droit « bank_accounts:readonly » manquant ?), solde calculé sur les relevés importés." : "Secours : solde calculé sur les relevés importés à la main.");
+    for (const a of altairAccounts) accounts.push({ name: a.account.name, balance: a.balance, currency: "EUR", source: "Relevés importés" });
+  }
+
+  /* Transactions classées et rapprochées (90 derniers jours) */
+  const rules = await listRules(ctx, dbx);
+  const salesFrom = addDays(today, -100);
+  const sales = await salesDays(ctx, establishmentId, salesFrom, today, dbx);
+  const invoiceCands: InvoiceCandidate[] = [
+    ...suppliers.filter((r) => r.amount && r.paymentStatus !== "unknown").map((r) => ({ ref: `pl:${r.externalId}`, source: "pennylane_supplier" as const, label: r.label ?? r.number ?? "Facture fournisseur", number: r.number, amount: r.amount!, date: r.date, dueDate: r.dueDate, thirdParty: r.thirdParty })),
+    ...customers.filter((r) => r.amount && r.paymentStatus !== "unknown").map((r) => ({ ref: `pl:${r.externalId}`, source: "pennylane_customer" as const, label: r.label ?? r.number ?? "Facture client", number: r.number, amount: r.amount!, date: r.date, dueDate: r.dueDate, thirdParty: r.thirdParty })),
+  ];
+  const i = schema.purchaseInvoices;
+  const altairUnpaid = synced("supplier_invoice") ? [] : await dbx.select({ id: i.id, number: i.invoiceNumber, kind: i.kind, ttc: i.totalTtc, date: i.invoiceDate, due: i.dueDate, supplier: schema.suppliers.name, terms: schema.suppliers.paymentTermsDays })
+    .from(i).innerJoin(schema.suppliers, eq(schema.suppliers.id, i.supplierId))
+    .where(and(eq(i.organizationId, ctx.organizationId), eq(i.establishmentId, establishmentId), isNull(i.cancelledAt), isNull(i.paidAt), eq(i.kind, "invoice"), gte(i.invoiceDate, addDays(today, -365)),
+      sql`not exists (select 1 from ${schema.bankTransactions} bt where bt.purchase_invoice_id = ${i.id})`)).orderBy(asc(i.invoiceDate));
+  if (!synced("supplier_invoice")) invoiceCands.push(...altairUnpaid.map((a) => ({ ref: `al:${a.id}`, source: "altair_purchase" as const, label: `${a.supplier} · facture ${a.number}`, number: a.number, amount: a.ttc, date: a.date, dueDate: a.due, thirdParty: a.supplier })));
+  const accName = new Map(banks.map((b) => [b.externalId, b.label]));
+  const used = new Set<string>();
+  const txs: CashTx[] = plTx.filter((r) => r.date && r.amount && r.date >= addDays(today, -90)).sort((a, b) => a.date!.localeCompare(b.date!)).map((r) => {
+    const cats = Array.isArray((r.raw as { categories?: unknown }).categories) ? ((r.raw as { categories: { label?: unknown }[] }).categories).map((c) => (typeof c?.label === "string" ? c.label : "")).filter(Boolean) : [];
+    let { category, source } = classifyTransaction({ label: r.label, amount: r.amount!, categories: cats }, rules);
+    const match = matchTransaction({ amount: r.amount!, date: r.date!, label: r.label, category }, invoiceCands, sales, used);
+    if (match?.kind === "invoice") { used.add(match.invoice.ref); category = match.invoice.source === "pennylane_customer" ? (category?.startsWith("ventes") ? category : "ventes_autres") : "fournisseurs"; source = "invoice"; }
+    if (match?.kind === "sales") { used.add(`sales:${match.method}:${match.date}`); source = source ?? "sales"; }
+    return { id: r.externalId, date: r.date!, label: r.label, amount: r.amount!, category, categorySource: source, match, account: r.bankAccountRef ? accName.get(r.bankAccountRef) ?? null : null };
+  }).reverse();
+  const txStats = { total: txs.length, classified: txs.filter((t) => t.category).length, matched: txs.filter((t) => t.match).length };
+
+  /* Échéancier */
+  const due: DueItem[] = [];
+  const dueOf = (r: Rec) => r.dueDate ?? (r.date ? addDays(r.date, 30) : today);
+  for (const r of suppliers.filter(isDue)) {
+    const d = dueOf(r);
+    if (d <= end) due.push({ date: d, amount: Money.of(left(r)).negate().toFixed(), label: `${r.thirdParty ?? r.label ?? "Fournisseur"}${r.number ? ` · ${r.number}` : ""}`, kind: "fournisseur", overdue: d < today, source: "Pennylane", estimated: !r.dueDate, ref: r.externalId });
+  }
+  for (const r of customers.filter(isDue)) {
+    const d = dueOf(r);
+    if (d <= end) due.push({ date: d, amount: Money.of(left(r)).toFixed(), label: `${r.thirdParty ?? r.label ?? "Client"}${r.number ? ` · ${r.number}` : ""}`, kind: "client", overdue: d < today, source: "Pennylane", estimated: !r.dueDate, ref: r.externalId });
+  }
+  for (const a of altairUnpaid) {
+    const d = a.due ?? addDays(a.date, a.terms ?? 30);
+    if (d <= end) due.push({ date: d, amount: Money.of(a.ttc).negate().toFixed(), label: `${a.supplier} · ${a.number}`, kind: "fournisseur", overdue: d < today, source: "Achats ALTAIR (secours)", estimated: !a.due, ref: a.id });
+  }
+  for (const p of await listPlanItems(ctx, establishmentId, dbx)) {
+    for (const d of occurrences(p, today, end)) due.push({ date: d, amount: Money.of(p.amount).toFixed(), label: p.label, kind: "prevu", overdue: false, source: "Flux prévus", estimated: true, ref: p.id });
+  }
+
+  /* TVA estimée */
+  const vat: { period: { from: string; to: string }; dueDate: string; collected: string | null; deductible: string | null; net: string | null; partial: boolean; warnings: string[] }[] = [];
+  if (settings.vatRegime && settings.vatDueDay) {
+    for (const p of vatPeriods(settings.vatRegime, settings.vatDueDay, today, end)) {
+      const w: string[] = [];
+      const upTo = p.to < today ? p.to : addDays(today, -1);
+      const elapsed = (Date.parse(upTo) - Date.parse(p.from)) / 86_400_000 + 1;
+      const length = (Date.parse(p.to) - Date.parse(p.from)) / 86_400_000 + 1;
+      const e = schema.salesEntries;
+      const [s] = await dbx.select({ v: sql<string | null>`sum(${e.vatAmount})::text`, n: sql<number>`count(distinct ${e.businessDate})::int` }).from(e)
+        .where(and(eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId), gte(e.businessDate, p.from), lte(e.businessDate, upTo)));
+      const inP = (r: Rec) => !!r.date && r.date >= p.from && r.date <= upTo && r.paymentStatus !== "unknown";
+      const custTax = customers.filter(inP);
+      let collected: Money | null = s?.v ? Money.of(s.v) : null;
+      if (!collected) w.push("Aucune vente de caisse sur la période : TVA collectée sur les ventes inconnue.");
+      if (custTax.length) collected = (collected ?? Money.zero()).add(Money.sum(custTax.map((r) => Money.of(r.tax ?? "0"))));
+      let deductible: Money | null = null;
+      if (synced("supplier_invoice")) deductible = Money.sum(suppliers.filter(inP).map((r) => Money.of(r.tax ?? "0")));
+      else {
+        const [pi] = await dbx.select({ v: sql<string>`coalesce(sum(case when ${i.kind} = 'credit_note' then -${i.totalVat} else ${i.totalVat} end), 0)::text` }).from(i)
+          .where(and(eq(i.organizationId, ctx.organizationId), eq(i.establishmentId, establishmentId), isNull(i.cancelledAt), gte(i.invoiceDate, p.from), lte(i.invoiceDate, upTo)));
+        deductible = Money.of(pi?.v ?? "0");
+        w.push("TVA déductible calculée sur les factures saisies dans ALTAIR (Pennylane non lu).");
+      }
+      const partial = p.to >= today;
+      let net: string | null = collected ? netVat(collected.toFixed(), deductible.toFixed()) : null;
+      if (net && partial) {
+        if (elapsed >= 7) { net = Money.of(net).mul(length).div(elapsed).round().toFixed(); w.push(`Période en cours : montant extrapolé sur ${Math.round(elapsed)} jour(s) écoulé(s) sur ${Math.round(length)}.`); }
+        else { net = null; w.push("Période trop récente pour estimer la TVA."); }
+      }
+      vat.push({ period: { from: p.from, to: p.to }, dueDate: p.dueDate, collected: collected?.toFixed() ?? null, deductible: deductible.toFixed(), net, partial, warnings: w });
+      if (net && !Money.of(net).isNegative() && !Money.of(net).isZero()) due.push({ date: p.dueDate, amount: Money.of(net).negate().toFixed(), label: `TVA estimée ${frDay(p.from)} → ${frDay(p.to)}`, kind: "tva", overdue: false, source: "Estimation ALTAIR", estimated: true, ref: null });
+    }
+  }
+  due.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
+
+  /* Encaissements de ventes estimés : moyenne par jour de la semaine (8 semaines) des transactions « ventes », sinon de la caisse décalée d'un jour. */
+  const salesFlows: Flow[] = [];
+  let salesNote: string;
+  const byWd = new Map<number, Money>();
+  const histFrom = addDays(today, -56);
+  const salesTx = txs.filter((t) => t.category?.startsWith("ventes") && t.date >= histFrom && t.date < today && !Money.of(t.amount).isNegative() && !(t.match?.kind === "invoice"));
+  const span = (dates: string[]) => (dates.length ? (Date.parse(today) - Date.parse(dates.sort()[0]!)) / 86_400_000 : 0);
+  const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
+  let basis: "transactions" | "caisse" | null = null;
+  let weeks = 8;
+  const txSpan = span(salesTx.map((t) => t.date));
+  if (txSpan >= 28) {
+    weeks = Math.max(1, Math.round(Math.min(56, txSpan) / 7));
+    for (const t of salesTx) byWd.set(wd(t.date), (byWd.get(wd(t.date)) ?? Money.zero()).add(Money.of(t.amount)));
+    basis = "transactions";
+  } else {
+    const hist = sales.filter((d) => d.date >= histFrom && d.date < today);
+    const hSpan = span(hist.map((d) => d.date));
+    if (hSpan >= 28) {
+      weeks = Math.max(1, Math.round(Math.min(56, hSpan) / 7));
+      for (const d of hist) { const k = wd(addDays(d.date, 1)); byWd.set(k, (byWd.get(k) ?? Money.zero()).add(Money.of(d.card)).add(Money.of(d.cash))); }
+      basis = "caisse";
+    }
+  }
+  if (basis) {
+    for (let k = 0; k < horizon; k++) {
+      const d = addDays(today, k);
+      const avg = (byWd.get(wd(d)) ?? Money.zero()).div(weeks).round();
+      if (!avg.isZero()) salesFlows.push({ date: d, amount: avg.toFixed(), label: "Encaissements de ventes estimés", kind: "ventes" });
+    }
+    salesNote = basis === "transactions" ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${weeks} semaine(s).` : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${weeks} semaine(s) (encaissés le lendemain).`;
+  } else salesNote = "Pas assez d'historique (4 semaines d'encaissements ou de ventes de caisse) : encaissements futurs non comptés.";
+
+  /* Prévision */
+  const threshold = settings.alertThreshold ?? (altairAccounts.length ? Money.sum(altairAccounts.map((a) => Money.of(a.account.alertThreshold))).toFixed() : "0");
+  const flows: Flow[] = [...due.map((x) => ({ date: x.date, amount: x.amount, label: x.label, kind: (x.kind === "prevu" || x.kind === "tva" ? "prevu" : "facture") as Flow["kind"] })), ...salesFlows];
+  const proj = balance !== null ? projectBalance(balance, today, horizon, flows) : null;
+  const breach = proj ? proj.series.find((s) => Money.of(s.balance).compare(Money.of(threshold)) < 0) ?? null : null;
+  const sum = (xs: { amount: string }[]) => Money.sum(xs.map((x) => Money.of(x.amount))).toFixed();
+  const payables = due.filter((x) => x.kind === "fournisseur"), receivables = due.filter((x) => x.kind === "client");
+  const nextVat = vat.find((v) => v.dueDate >= today) ?? null;
+  const fig = (key: string, label: string, value: string | null, status: Figure["status"], formula: string, sources: string[], extra: Partial<Figure> = {}): Figure => ({
+    key, label, value, unit: "EUR", status: value === null ? "missing" : status, reliability: value === null ? "none" : status === "forecast" || status === "estimated" ? "low" : "medium",
+    formula, sources, period: { from: today, to: end }, lastSyncAt, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings: [], isDemo, ...extra,
+  });
+  const srcBalance = balanceSource === "pennylane" ? ["Pennylane › comptes bancaires (lecture seule)"] : balanceSource === "releves" ? ["Relevés bancaires importés (secours)"] : [];
+  const figures = {
+    balance: fig("cash.balance", "Solde bancaire", balance, "real_unvalidated", balanceSource === "pennylane" ? "Somme des soldes des comptes bancaires en euros lus dans Pennylane" : "Solde d'ouverture + opérations des relevés importés",
+      srcBalance, { period: { from: today, to: today }, warnings: balance === null ? ["Aucun compte bancaire : connectez Pennylane (droit « Comptes bancaires » en lecture)."] : balanceWarnings }),
+    end: fig("cash.forecast_end", `Solde prévu dans ${horizon} jours`, proj?.end ?? null, "forecast", "Solde actuel + factures à payer et à encaisser à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés",
+      [...srcBalance, "Factures Pennylane", "Flux prévus", ...(vat.length ? ["TVA estimée"] : []), ...(salesFlows.length ? ["Historique des encaissements"] : [])], { warnings: [salesNote, ...(settings.vatRegime ? [] : ["Régime de TVA non renseigné : la TVA à payer n'est pas dans la prévision."])] }),
+    low: fig("cash.forecast_low", "Point le plus bas", proj?.low.balance ?? null, "forecast", proj ? `Solde prévu le plus bas, le ${frDay(proj.low.date)}` : "Solde prévu le plus bas", ["Prévision de trésorerie"],
+      { warnings: breach ? [`Passage sous le seuil d'alerte le ${frDay(breach.date)}.`] : [] }),
+    payables: fig("cash.payables", "Fournisseurs à payer", synced("supplier_invoice") || altairUnpaid.length ? Money.of(sum(payables)).negate().toFixed() : null, "real_unvalidated",
+      "Reste à payer TTC des factures fournisseurs non payées dont l'échéance tombe dans la période (en retard comprises)", [synced("supplier_invoice") ? "Pennylane › factures fournisseurs" : "Achats ALTAIR (secours)"],
+      { warnings: payables.some((p) => p.overdue) ? [`${payables.filter((p) => p.overdue).length} facture(s) en retard.`] : [] }),
+    receivables: fig("cash.receivables", "Clients à encaisser", synced("customer_invoice") ? sum(receivables) : null, "real_unvalidated",
+      "Reste à encaisser TTC des factures clients non payées dont l'échéance tombe dans la période (en retard comprises)", ["Pennylane › factures clients"],
+      { warnings: receivables.some((p) => p.overdue) ? [`${receivables.filter((p) => p.overdue).length} facture(s) client en retard.`] : synced("customer_invoice") ? [] : ["Factures clients non lues dans Pennylane."] }),
+    vat: fig("cash.vat_next", nextVat ? `TVA estimée au ${frDay(nextVat.dueDate)}` : "Prochaine TVA", nextVat?.net ?? null, "estimated",
+      "TVA collectée (ventes de caisse + factures clients) − TVA déductible (factures fournisseurs) de la période, extrapolée si la période est en cours. Estimation : la déclaration officielle se fait dans Pennylane ou par l'expert-comptable",
+      ["Ventes de caisse", "Pennylane"], { period: nextVat ? nextVat.period : { from: today, to: end },
+        warnings: settings.vatRegime ? nextVat?.warnings ?? ["Aucune échéance de TVA dans la période."] : ["Renseignez le régime et le jour d'échéance de TVA (avec votre expert-comptable) dans les réglages ci-dessous."] }),
+  };
+  return {
+    establishment: est.name, today, end, horizon, connected, pennylane: pl, settings, balanceSource, accounts, figures, series: proj?.series ?? [], low: proj?.low ?? null, breach, threshold,
+    due, vat, txs, txStats, salesNote, salesTotal: salesFlows.length ? sum(salesFlows) : null, warnings,
+    totals: { payables: sum(payables), receivables: sum(receivables), planned: sum(due.filter((x) => x.kind === "prevu")), vat: sum(due.filter((x) => x.kind === "tva")) },
+  };
+}
+
+export type CashPosition = Awaited<ReturnType<typeof cashPosition>>;
+
+/* ───────── Alertes ───────── */
+
+export interface CashAlert { severity: "danger" | "warning"; title: string; detail: string; href: string; date: string | null }
+
+/** Alertes de trésorerie d'une position (fonction pure, testée). */
+export function cashAlertsOf(p: CashPosition, establishmentId: string): CashAlert[] {
+  const out: CashAlert[] = [];
+  const href = `/banque/tresorerie?e=${establishmentId}`;
+  const eur = (v: string) => `${Money.of(v).round().toFixed().replace(".", ",")} €`;
+  if (p.breach) {
+    const soon = p.breach.date <= addDays(p.today, 13);
+    out.push({ severity: soon ? "danger" : "warning", title: `${p.establishment} : trésorerie sous le seuil le ${frDay(p.breach.date)}`, detail: `${eur(p.breach.balance)} prévus pour un seuil de ${eur(p.threshold)}. Avancez un encaissement, décalez un paiement ou prévoyez un financement.`, href, date: p.breach.date });
+  }
+  const lateS = p.due.filter((d) => d.kind === "fournisseur" && d.overdue);
+  if (lateS.length) out.push({ severity: "warning", title: `${p.establishment} : ${lateS.length} facture(s) fournisseur en retard de paiement`, detail: `${eur(Money.sum(lateS.map((d) => Money.of(d.amount))).negate().toFixed())} à régler selon ${lateS[0]!.source}.`, href, date: null });
+  const lateC = p.due.filter((d) => d.kind === "client" && d.overdue);
+  if (lateC.length) out.push({ severity: "warning", title: `${p.establishment} : ${lateC.length} facture(s) client non encaissée(s) après l'échéance`, detail: `${eur(Money.sum(lateC.map((d) => Money.of(d.amount))).toFixed())} à relancer.`, href, date: null });
+  const vatSoon = p.due.find((d) => d.kind === "tva" && d.date <= addDays(p.today, 10));
+  if (vatSoon) out.push({ severity: "warning", title: `${p.establishment} : TVA à payer le ${frDay(vatSoon.date)}`, detail: `Environ ${eur(Money.of(vatSoon.amount).negate().toFixed())} (estimation ALTAIR, montant officiel dans Pennylane).`, href, date: vatSoon.date });
+  if (p.connected && p.warnings.some((w) => w.startsWith("Dernière lecture"))) out.push({ severity: "warning", title: `${p.establishment} : Pennylane non relu depuis plus de 3 jours`, detail: "Lancez une synchronisation pour mettre la trésorerie à jour.", href: `/banque/pennylane?e=${establishmentId}`, date: null });
+  const toClassify = p.txStats.total - p.txStats.classified;
+  if (toClassify >= 10) out.push({ severity: "warning", title: `${p.establishment} : ${toClassify} transaction(s) Pennylane non classée(s)`, detail: "Ajoutez une règle (mot du libellé → catégorie) : elle s'appliquera toute seule aux suivantes.", href: `/banque/comptes?e=${establishmentId}`, date: null });
+  return out;
+}
+
+/** Alertes de trésorerie des établissements où Pennylane est connecté ou un compte existe. */
+export async function treasuryAlerts(ctx: AccessContext, establishmentIds: string[], today: string, dbx: DB = defaultDb): Promise<(CashAlert & { establishmentId: string })[]> {
+  if (!hasPermission(ctx.role, "bank.view") || !establishmentIds.length) return [];
+  const [conns, accs] = await Promise.all([
+    dbx.select({ e: schema.integrationConnections.establishmentId }).from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId),
+      eq(schema.integrationConnections.provider, "pennylane"), inArray(schema.integrationConnections.establishmentId, establishmentIds), sql`${schema.integrationConnections.secretEnc} IS NOT NULL`)),
+    dbx.selectDistinct({ e: schema.bankAccounts.establishmentId }).from(schema.bankAccounts).where(and(eq(schema.bankAccounts.organizationId, ctx.organizationId), inArray(schema.bankAccounts.establishmentId, establishmentIds), isNull(schema.bankAccounts.archivedAt))),
+  ]);
+  const ids = [...new Set([...conns.map((c) => c.e), ...accs.map((a) => a.e)].filter((x): x is string => !!x))];
+  const out: (CashAlert & { establishmentId: string })[] = [];
+  for (const id of ids) out.push(...cashAlertsOf(await cashPosition(ctx, id, today, 30, dbx), id).map((a) => ({ ...a, establishmentId: id })));
+  return out;
+}
+

@@ -701,6 +701,55 @@
       "when": 1796068696540,
       "tag": "0099_actualites_google",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796116371124,
+      "tag": "0100_masse_salariale",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796116850997,
+      "tag": "0101_haccp_automatique",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796117870543,
+      "tag": "0102_dpae_un_clic",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796117930543,
+      "tag": "0103_benefice_impot",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796119007743,
+      "tag": "0104_categories_pennylane",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796121303134,
+      "tag": "0105_contexte_meteo_hotels",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796121363134,
+      "tag": "0106_tresorerie",
+      "breakpoints": true
     }
   ]
 }

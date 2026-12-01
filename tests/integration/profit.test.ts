@@ -1,0 +1,77 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createExpense } from "@/lib/services/expenses";
+import { importSalesFile } from "@/lib/services/sales";
+import { getOperatingResult } from "@/lib/services/reporting";
+import { ProfitError, corporateTaxSettings, getProfitBreakdown, resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/services/profit";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, co: string;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Benef");
+  B = await makeTenant("Autre");
+  co = (await createCompany(A.ctx, { legalName: "Benef SAS" })).id;
+  est = (await createEstablishment(A.ctx, { companyId: co, name: "Benef Paris" })).id;
+  const csv = ["type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht",
+    "vente;2025-12-02;12:15;N1;Cuisine;110,00;10;100,00",
+    "vente;2026-12-01;12:30;T1;Cuisine;220,00;10;200,00",
+    "vente;2026-12-01;20:10;T2;Cuisine;110,00;10;100,00",
+    "vente;2026-12-02;13:00;T3;Cuisine;330,00;10;300,00"].join("\n");
+  const imp = await importSalesFile(A.ctx, { establishmentId: est, fileName: "dec.csv", content: csv, today: "2026-12-03" });
+  expect(imp.ok).toBe(true);
+  await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer", periodStart: "2026-12-01", periodEnd: "2026-12-31", amountHt: "3100", vatRate: "20", dataStatus: "real_unvalidated" });
+  await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer N-1", periodStart: "2025-12-01", periodEnd: "2025-12-31", amountHt: "3100", vatRate: "20", dataStatus: "real_unvalidated" });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
+  it("par jour : même total que le résultat estimé, comparaison au même jour de semaine N-1", async () => {
+    const p = { from: "2026-12-01", to: "2026-12-02" };
+    const v = await getProfitBreakdown(A.ctx, [est], p, { granularity: "day", compare: "same_weekday" });
+    const r = await getOperatingResult(A.ctx, [est], p);
+    expect(v.total.line.profitBeforeTax.value).toBe(r.operatingResult.value);
+    expect(v.rows.map((x) => x.line.profitBeforeTax.value)).toEqual(["200.00", "200.00"]); // 300 − 100 de loyer chaque jour
+    expect(v.rows[0]!.compare).toMatchObject({ period: { from: "2025-12-02", to: "2025-12-02" } });
+    expect(v.rows[0]!.compare!.line.revenueHt.value).toBe("100.00");
+    expect(v.rows[1]!.compare!.line.revenueHt.value).toBeNull(); // 03/12/2025 : aucune vente, jamais 0
+    expect(v.taxes[0]!.current.settings.isDefault).toBe(true);
+    expect(v.total.line.tax.value).not.toBeNull();
+  });
+
+  it("à l'heure : ventes horodatées de la caisse", async () => {
+    const v = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-01", to: "2026-12-31" }, { granularity: "hour", compare: "none", hourDate: "2026-12-01" });
+    expect(v.hourly!.date).toBe("2026-12-01");
+    expect(v.hourly!.current.rows.map((x) => [x.hour, x.line.revenueHt.value])).toEqual([[12, "200.00"], [20, "100.00"]]);
+    expect(v.hourly!.current.warnings.join(" ")).toMatch(/Masse salariale du jour : Donnée manquante/);
+  });
+
+  it("trop de tranches : message clair", async () => {
+    await expect(getProfitBreakdown(A.ctx, [est], { from: "2026-01-01", to: "2026-12-31" }, { granularity: "day", compare: "none" })).rejects.toBeInstanceOf(ProfitError);
+  });
+
+  it("paramètres de l'impôt : enregistrés, audités, isolés par organisation", async () => {
+    await saveCorporateTaxSettings(A.ctx, { companyId: co, reducedRateEligible: false, reducedRatePct: "15", reducedThreshold: "42 500", normalRatePct: "25", sourceNote: "cabinet" });
+    const s = (await corporateTaxSettings(A.ctx, [co])).get(co)!;
+    expect(s).toMatchObject({ reducedRateEligible: false, reducedThreshold: "42500", isDefault: false });
+    const v = await getProfitBreakdown(A.ctx, [est], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" });
+    expect(v.taxes[0]!.current.ratePct).toBe("25");
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "company.tax_settings.save"));
+    expect(audit).toHaveLength(1);
+    await expect(saveCorporateTaxSettings(B.ctx, { companyId: co, reducedRateEligible: true, reducedRatePct: "15", reducedThreshold: "42500", normalRatePct: "25" })).rejects.toBeInstanceOf(ProfitError);
+    await expect(getProfitBreakdown(B.ctx, [est], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" })).rejects.toThrow();
+    await resetCorporateTaxSettings(A.ctx, co);
+    expect((await corporateTaxSettings(A.ctx, [co])).get(co)!.isDefault).toBe(true);
+  });
+
+  it("droits : un serveur ne voit pas le bénéfice", async () => {
+    const W = await makeTenant("Serveur", "staff");
+    await expect(getProfitBreakdown(W.ctx, [], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" })).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.134.0] — 01/12/2026 — Supprimer un relevé bancaire
+## [0.145.0] — 01/12/2026 — Supprimer un relevé bancaire
 ### Ajouté
 - **Supprimer un relevé importé** (Banque › Importer un relevé › « Relevés importés ») : ses opérations disparaissent de la trésorerie, du tableau de bord, des rapports et des exports ; une facture que ce relevé avait marquée payée par rapprochement redevient à payer (une facture marquée payée à la main n'est pas touchée) ; le fichier peut être réimporté.
 - **Supprimer un compte bancaire** avec ses relevés et ses opérations (Comptes et règles, confirmation demandée).
@@ -10,6 +10,148 @@
 - Suppressions réservées au droit « bank.manage », limitées à l'organisation et aux établissements de la personne, tracées à l'audit (`bank.import_delete`, `bank_account.delete`) avec le fichier, son empreinte et les montants retirés.
 ### Tests
 - `bank-delete.test.ts` (intégration : solde, tableau de bord, facture remise à payer, réimport, compte archivé, suppression du compte, droits).
+- e2e : le message « Relevé supprimé » est affiché par la page (la ligne supprimée emportait son message).
+
+## [0.144.0] — 01/12/2026 — Trésorerie automatique depuis Pennylane
+### Ajouté
+- **Prévision et échéances** (`/banque/tresorerie`) : tout est lu dans Pennylane, en lecture seule, sans saisie. Solde des comptes bancaires Pennylane (nouvelle liste `GET /bank_accounts`, droit « bank_accounts:readonly ») ; secours signalé : relevés importés dans ALTAIR.
+- **Classement automatique** des transactions Pennylane des 90 derniers jours : catégorie posée dans Pennylane reconnue, sinon règles ALTAIR (mot du libellé → catégorie).
+- **Rapprochement automatique** : transaction ↔ facture fournisseur ou client Pennylane (montant exact, numéro ou nom dans le libellé, échéance) et remise carte ou dépôt d'espèces ↔ journée de ventes de la caisse (exact = sûr ; carte à 3 % près = « commission ? »). Recalculé à chaque affichage, rien n'est écrit dans Pennylane.
+- **Prévision 30, 60 ou 90 jours** : solde + factures à payer et à encaisser à leur échéance (retards comptés le premier jour) + flux prévus + encaissements de ventes estimés (moyenne par jour de la semaine) + **TVA estimée** à son échéance.
+- **Échéancier** fournisseurs, clients, TVA et flux prévus ; **TVA estimée** par période (collectée : caisse + factures clients ; déductible : factures fournisseurs ; extrapolée si la période est en cours) d'après le régime et le jour d'échéance réglés une fois (à confirmer avec l'expert-comptable).
+- **Alertes « Trésorerie »** (centre d'alertes, tableau de bord, automatisations) : passage sous le seuil dans les 30 jours, factures fournisseurs ou clients en retard, TVA à payer sous 10 jours, Pennylane non relu depuis 3 jours, 10 transactions ou plus non classées.
+### Corrigé
+- Une facture client Pennylane en brouillon, annulée, en devis ou en bon de commande n'est plus comptée comme une somme à encaisser.
+### Technique
+- Migration 0106 (`treasury_settings`, colonnes `tax` et `bank_account_ref` de `pennylane_records`, sorte `bank_account`). `src/lib/bank/cash-rules.ts`, `src/lib/services/cash-position.ts`. Champs Pennylane relus le 30/11/2026 sur la référence officielle. ADR-155, K-252, K-253.
+### Tests
+- `cash-rules.test.ts` (unitaires), `cash-position.test.ts` (intégration : solde, classement, rapprochements, échéancier, TVA, prévision, alertes, droits, déconnexion).
+## [0.143.0] — 01/12/2026 — Météo et occupation hôtelière de Paris
+### Ajouté
+- **Contexte à Paris** dans Finance › Bénéfice (demande du porteur) : météo du jour (température maximale, pluie) sous chaque jour et son jour comparé ; encadré température maximale moyenne, jours de pluie (≥ 1 mm) et taux d'occupation des hôtels à Paris par mois, pour la période et la période comparée. « Donnée manquante » tant qu'une valeur n'est pas publiée.
+- Lecture automatique par le planificateur, au plus une fois par 20 heures après 6 h (nouvel essai 3 heures après un échec) : Météo-France « Données climatologiques de base - quotidiennes » (data.gouv.fr, Licence Ouverte 2.0, station Paris-Montsouris 75114001) et INSEE BDM SDMX (série 010599005). Sans clé ni compte ; Open-Meteo écarté (gratuit seulement hors usage commercial). Désactivable par `ALTAIR_CONTEXT_SYNC=off`.
+### Technique
+- Migration 0105 (`contexte_meteo_hotels`) : tables `context_observations` et `context_sources`, données publiques communes sans `organization_id` (ADR-154). `src/lib/context/parsers.ts` (pur), `src/lib/services/context-data.ts`. Registre des intégrations : deux fiches « Données publiques » (documentation lue le 01/12/2026, aucun appel réel, K-251).
+### Tests
+- Unitaires `context-parsers` (SDMX, CSV Météo-France, choix du fichier, résumé) ; intégration `context-data` (lecture simulée, cadence, erreur conservée, aucun appel réseau en test).
+
+## [0.142.0] — 01/12/2026 — Explications en langage simple et pré-bilan
+### Ajouté
+- **« En clair »** sur Bénéfice et Pré-bilan (FIN-EXPLAIN-001, demande du porteur) : phrases générées par des règles, sans clé d'IA : bénéfice après impôt et part gardée par euro vendu, causes de l'écart avec la période comparée triées par effet (CA, marchandises, masse salariale, autres charges), repères usuels de la restauration (matière 30 %, masse salariale 35 %, prime cost 65 %), meilleure et moins bonne tranche, plat qui rapporte le plus, plat à perte, écart matière > 10 %. Une donnée absente fait taire la phrase.
+- **Finance › Pré-bilan** (`/finance/pre-bilan`, FIN-PREBILAN-001) : compte de résultat estimé de l'exercice civil (à date pour l'année en cours) par rubriques du plan comptable (70, 60-603, 61-62 détaillé, 63, 64, résultat d'exploitation, 695, résultat net) avec l'année précédente à date égale et la variation ; mois par mois ; contrôles avant clôture (mois sans vente, postes essentiels vides, inventaire de clôture validé, paramètres d'IS) ; rappel de ce qui reste à l'expert-comptable (amortissements, provisions, financier, exceptionnel, bilan, liasse).
+### Technique
+- `src/lib/finance/explain.ts` (pur), `src/lib/services/pre-bilan.ts` (réutilise `getOperatingResult` et `getProfitBreakdown`). Pas de migration.
+### Tests
+- Unitaires `explain` ; intégration `pre-bilan` (rubriques cohérentes au centime, N−1 à date, contrôles, refus).
+
+## [0.141.0] — 01/12/2026 — Bénéfice par plat vendu
+### Ajouté
+- **Finance › Bénéfice › Ce que rapporte chaque plat vendu** (demande du porteur) : par plat de la carte vendu sur la période (ou le jour en vue heure), quantité, prix moyen HT, CA HT, coût matière d'après la fiche technique (version en vigueur le jour de la vente, derniers prix d'achat connus), marge matière, part de la masse salariale et des autres charges au prorata du CA HT, bénéfice avant impôt, impôt estimé au taux effectif de la période (rien sur une perte), bénéfice après impôt au total et par plat (FIN-PROFIT-005). Écart entre coût théorique des fiches et coût des marchandises réel ; produits vendus sans fiche signalés. Droits : `finance.view`, `sales.view`, `recipes.view`.
+- Le coût des fiches suit les factures Pennylane dès que la source « pennylane » des derniers prix (fil stocks et fiches techniques, PR #117) est intégrée : aucune saisie.
+### Technique
+- `src/lib/finance/dish-profit.ts` (pur), `getDishProfits` dans `src/lib/services/profit.ts` (réutilise `menuEngineering`). Pas de migration.
+### Tests
+- Unitaires `dish-profit` (entrecôte-frites, impôt nul sur une perte, écart matière, Donnée manquante) ; intégration dans `theoretical-stock`.
+
+## [0.140.0] — 01/12/2026 — Objectifs du budget calculés depuis l'historique
+### Ajouté
+- **Finance › Budget › Objectifs automatiques depuis l'historique** (demande du porteur) : base au choix (même mois de l'année précédente ou mois précédent) et évolution en % (−90 à +500) ; CA HT et couverts × facteur jours × (1 + g), food, beverage et labor cost au ratio de la base, charges = charges fixes de la base × facteur jours + charges variables × facteur jours × (1 + g) (FIN-BUDGET-002). Aperçu sans enregistrement, puis enregistrement du mois ou de chaque mois jusqu'en décembre depuis son propre mois N−1 (`budget.manage`, audit `budget.from_history`) ; une valeur sans base garde l'objectif déjà saisi.
+- **Objectif jour par jour** : CA du même jour de la semaine 364 jours plus tôt × (1 + g) ; un jour sans vente l'an dernier reste « Donnée manquante ».
+### Technique
+- `src/lib/finance/budget-growth.ts` (pur), `budgetFromHistory` et `applyBudgetFromHistory` dans `src/lib/services/budget.ts` (une lecture de l'enveloppe via `loadOperatingInputs`). Pas de migration.
+### Tests
+- Unitaires `budget-growth` ; intégration `budget-history` (aperçu N−1 + 10 %, J−364, droits, valeurs sans base conservées, jusqu'en décembre, audit).
+
+## [0.139.0] — 01/12/2026 — Catégories Pennylane rangées automatiquement
+### Ajouté
+- **Finance › Catégories Pennylane** (`/finance/categories-pennylane`, demande du porteur) : chaque catégorie lue dans Pennylane (factures fournisseurs et opérations bancaires, 12 derniers mois) avec son poste ALTAIR, rangée **automatiquement par son nom** (Food → achats alimentaires, Beverage → boissons, Loyers → loyer, Energie → énergie, Assurance, Logiciels / Abonnement / PTT → télécoms et logiciels, Maintenance / Petit Matériel / Consommable → nettoyage et maintenance, Comptable / Juridique / Prestataire externe → honoraires, Marketing, Amende → autres, rh → personnel), choix manuel en secours (`budget.manage`, audit `pennylane.category.map`) ; « Non catégorisé » et catégories sans poste signalés avec la liste des factures non comptées (FIN-PENNY-001, FIN-PENNY-003).
+- **Résultat et bénéfice alimentés par Pennylane** (FIN-PENNY-002) : HT de chaque facture fournisseur ventilé selon les poids de ses catégories ; achats alimentaires et boissons au jour de la facture, autres charges sur le mois de la facture ; jamais en double avec les factures d'achat ou les inventaires ALTAIR ; une charge saisie du même poste et de la même période est remplacée (conservée) ; personnel non ajouté (la masse salariale vient du planning et des contrats) ; avertissement chiffré pour les factures non comptées.
+### Modifié
+- Synchronisation Pennylane : lecture des catégories des factures fournisseurs (`GET /supplier_invoices/{id}/categories`, 13 mois, 150 par passage, relues tant que « Non catégorisé ») et des catégories embarquées dans les transactions. Déconnexion : correspondances effacées quand plus aucun Pennylane n'est relié dans l'organisation.
+### Technique
+- `src/lib/pennylane/categories.ts` (pur), `src/lib/services/pennylane-categories.ts`, `pennylaneChargeInputs` dans `reporting.ts`, source de charge `pennylane`. Migration 0104 (`categories_pennylane`) : colonne `pennylane_records.categories`, table `pennylane_category_mappings`. Registre des intégrations mis à jour (documentation lue le 01/12/2026, aucun appel réel). ADR-150, K-247.
+### Tests
+- Unitaires `pennylane-categories` (18 catégories du pilote, lecture tolérante, HT jamais remplacé par le TTC, poids, Non catégorisé, charges, remplacement) ; intégration `pennylane-categories` (lecture simulée, résultat, choix manuel audité, droits, remplacement d'une charge saisie, déconnexion).
+
+## [0.138.0] — 01/12/2026 — Bénéfice avant et après impôt par heure, jour, semaine et mois
+### Ajouté
+- **Finance › Bénéfice** (`/finance/benefice`, demande du porteur) : bénéfice avant impôt estimé (CA HT − coût des marchandises − masse salariale chargée − autres charges proratisées), impôt sur les sociétés estimé et bénéfice après impôt, par **heure** (un jour choisi), **jour**, **semaine ISO** ou **mois**, avec total de la période et marge nette. Aucune saisie : tout vient des ventes importées de la caisse, des achats et inventaires, du planning, des pointages et contrats, et des charges (FIN-PROFIT-001).
+- **Comparaison au choix** à chaque ligne et sur les cartes : même jour de semaine un an avant (J − 364), même date un an avant, période précédente (mois complet : mois précédent complet) ; écart en euros et en % (FIN-PROFIT-004). Une période sans vente reste « Donnée manquante ».
+- **Impôt sur les sociétés estimé** par société (FIN-PROFIT-002) : taux effectif = IS annuel du bénéfice de la période ramené à 365 jours (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI, valeurs par défaut) ÷ ce bénéfice ; paramètres modifiables (éligibilité au taux réduit, taux, plafond, origine) avec le droit « budget.manage », audités (`company.tax_settings.save` / `reset`), « à valider par l'expert-comptable ».
+- **Heure par heure** (FIN-PROFIT-003) : CA de l'heure d'après l'heure des tickets, masse salariale au prorata de la présence de l'équipe (shifts, heures réelles si validées), coût des marchandises au prorata du CA, autres charges réparties sur les heures ouvertes (5 h → 4 h, un service après minuit reste sur son jour), au centime par la méthode du plus fort reste ; ventes sans heure signalées.
+### Technique
+- `src/lib/finance/profit.ts` (moteur pur), `src/lib/services/profit.ts` ; `getOperatingResult` découpé en `loadOperatingInputs` (une lecture par fenêtre) + `operatingResultFromInputs` (calcul pur d'une sous-période), résultats inchangés ; `listSalesTotals` renvoie l'établissement. Migration 0103 (`benefice_impot`) : colonne `companies.tax_settings`. Module « Bénéfice » au registre. 120 tranches au plus par affichage.
+### Tests
+- Unitaires `profit` (IS, taux effectif, tranches, semaines ISO, comparaisons, 29 février, ligne de bénéfice, somme de sociétés, présence par heure, répartition au centime, Donnée manquante) ; intégration `profit` (égalité avec le résultat estimé, N-1, heure par heure, limite de tranches, paramètres d'impôt audités et isolés, droits).
+
+## [0.137.0] — 01/12/2026 — DPAE en un clic depuis la fiche salarié
+### Ajouté
+- **Bouton « Déclarer la DPAE »** (fiche salarié › Contrats, contrat initial, demande du porteur) : la DPAE est préparée depuis la fiche salarié, le contrat et les mentions employeur, **sans ressaisie**, en PDF (rubriques employeur, salarié, embauche, marche à suivre), puis **rangée automatiquement dans le dossier du salarié** (nouvelle catégorie de fichier « DPAE préparée par ALTAIR », confidentielle, non visible du salarié). Le document dit qu'il n'est pas un accusé de réception.
+- **Rubriques manquantes listées** avant toute préparation (SIRET, code APE, adresse, service de prévention et de santé au travail, sexe, date, commune et département de naissance, heure d'embauche, date de fin d'un CDD) ; une rubrique vide s'affiche « Donnée manquante », jamais inventée. Le NIR absent ne bloque pas (la date et le lieu de naissance suffisent, à confirmer au dépôt). Stage et dirigeant : « pas de DPAE ».
+- **« Ranger l'accusé de réception »** : l'accusé (PDF ou photo) est classé dans le dossier du salarié (catégorie DPAE, visible du salarié) et la DPAE passe à « enregistrée » sur le contrat (date de l'accusé, n° facultatif) ; le dossier numérique passe de « manquant » à « à surveiller » (DPAE préparée) puis « présent ».
+- Fiche salarié : **département de naissance** (2 chiffres, 2A/2B, outre-mer, 99 né à l'étranger) ; contrat : **heure d'embauche** (aussi saisissable au moment du clic).
+### Sécurité
+- **Aucun envoi à l'URSSAF** : branchement « API DPAE » préparé (`src/lib/integrations/dpae.ts`), toujours en mode préparation, même avec des identifiants ; l'envoi réel demandera l'habilitation URSSAF, la lecture du guide d'implémentation et l'accord explicite du porteur. Audit `dpae.prepare` (avec `sentToUrssaf: false`) et `contract.hire_time`, permissions `team.manage`, isolation par organisation et établissement.
+### Technique
+- Migration 0102 (`dpae_un_clic`) : `employees.birth_department`, `employee_contracts.hire_time` (contraintes de format). `src/lib/team/dpae.ts` (fonctions pures), `src/lib/services/dpae.ts`, `src/app/(app)/equipe/dpae-actions.ts`. Registre des intégrations : « URSSAF : API DPAE » documentée, non vérifiée (fiche data.gouv.fr lue le 01/12/2026). ADR-148, K-243 à K-245.
+### Tests
+- Unitaires `dpae` (rubriques, manquants, né à l'étranger, nature du contrat, durée d'essai, départements, document, aucun envoi, dossier) ; intégration `dpae` (refus incomplet, droits et isolation, préparation rangée dans le dossier, audit sans envoi, accusé rangé et DPAE enregistrée, avenant et stage).
+
+## [0.136.0] — 30/11/2026 — HACCP automatique
+### Ajouté
+- **Sondes de température connectées** (`/haccp/sondes`) : une sonde par équipement suivi, jeton propre montré une seule fois (empreinte SHA-256 seule en base), point d'entrée `POST /api/haccp/sondes` (`Authorization: Bearer`, JSON `{ "temperature": "3.4", "measuredAt"? }`). Chaque mesure conservée devient un relevé HACCP signé « Sonde … » (une mesure conforme par intervalle réglable, toute mesure hors plage et tout retour dans la plage gardés). Mesure de démonstration réservée à l'organisation de démonstration. Aucun fabricant intégré ni vérifié (INTEGRATION_REGISTRY).
+- **Registre des actions correctives** (`/haccp/actions-correctives`) : ouvert automatiquement par le planificateur (sonde muette depuis 2 h, relevés de température et nettoyage quotidien de la veille incomplets, lot à DLC dépassée encore ouvert sur 60 jours) et par les sondes (une action par épisode hors plage), ou signalé par l'équipe ; clos avec l'action menée (`haccp.record`, donc aussi le rôle « Cuisine »). Jamais supprimé ; repris dans les alertes HACCP (et donc les automatisations) et dans le dossier HACCP en PDF.
+- **Planning** : un jour sans personne au planning (alors que l'établissement en a un dans les 7 jours autour) n'ouvre pas d'écart ; le nettoyage dû du jour est réparti entre les personnes de cuisine ou de plonge présentes (tour de rôle, heure limite respectée), « mes postes » sur `/haccp`.
+- **Traçabilité reliée au stock** : un contrôle à réception avec produit, DLC et quantité crée le lot à date limite (Stocks › Dates limites) ; pour une commande, le lot déjà créé par la réception de la commande est repris ; ligne non conforme ou livraison refusée : aucun lot. Recherche **« Retrouver un lot »** (`/haccp/tracabilite/lot`) : livraisons, étiquettes et lots du stock par n° de lot ou produit.
+- **DLC des produits entamés et des préparations maison** : tirée des étiquettes de traçabilité « Ouverture / entame » ou « Utilisé en production » (champ « DLC après ouverture ») ; carte « Entamés et préparations à DLC » sur `/haccp` (DLC hier, aujourd'hui ou demain) et alerte HACCP (dépassée : danger, du jour : à surveiller), donc reprise par les automatisations. La durée de conservation après ouverture reste celle notée par l'équipe (K-060).
+### Technique
+- Migration 0101 : `temperature_sensors`, `haccp_corrective_actions` (`dedup_key` unique par organisation), `temperature_readings.sensor_id` (auteur facultatif pour une sonde, contraintes adaptées), `reception_control_lines.quantity` et `stock_lot_id`. ADR-147, K-240 à K-242.
+### Tests
+- `haccp-auto.test.ts` (intégration : sondes, point d'entrée HTTPS, registre, détection, planning, lots, entamés et préparations), `haccp-automation.test.ts` (règles).
+## [0.135.0] — 01/12/2026 — Masse salariale : primes et repas comptés
+### Ajouté
+- **Primes** dans Finance › Masse salariale (FIN-PAYROLL-014) : salarié, date, libellé, montant brut ; suppression avec motif. Chaque prime s'ajoute au prévu et au réel de son jour, chargée avec le coefficient en vigueur ; une prime à venir entre dans la projection.
+- **Repas pris sur place** (avantage en nature) valorisés sans saisie : repas validés au planning × valeur d'un repas, nouveau paramètre versionné « à valider par l'expert-comptable » (aucune valeur par défaut ; sans elle, avertissement avec le nombre de repas non valorisés).
+- Figure « Primes et avantages en nature » ; les primes apparaissent dans l'export RGPD du salarié (`primes.csv`).
+### Sécurité
+- Primes sous « team.sensitive » (direction, comptable) en lecture comme en écriture, audit `payroll.bonus.create` / `payroll.bonus.delete`, organisation et établissement filtrés.
+### Technique
+- Migration 0100 (`payroll_bonuses`, `payroll_parameters.meal_value`), service `src/lib/services/payroll-bonuses.ts`, `ExtraItem` dans `computePayrollTracking`. K-239.
+### Tests
+- Unitaires (`payroll-tracking.test.ts`), intégration `payroll-bonuses.test.ts` (repas, primes, projection, audit, droits, isolation), étape e2e.
+
+## [0.134.0] — 01/12/2026 — Masse salariale : prévu et réel, bandeau du planning, salaire calculé, heures majorées
+### Ajouté
+- **Bandeau du planning** (FIN-PAYROLL-009 à 011), par jour et pour la semaine, recalculé à chaque affichage (donc à chaque modification de shift) : ventes budgétées HT, heures planifiées / heures max (ventes ÷ productivité minimale), heures au-delà du contrat, productivité €/h / minimum, coût estimé des shifts (contrat de chaque salarié, majorations temps partiel +10 % / +25 % et HCR +10 % / +20 % / +50 %, coefficient de charges) et coût des heures supp., coût en % des ventes / maximum (seuil d'alerte).
+- **Ventes budgétées sans saisie** : jour saisi, sinon CA prévu de la semaine réparti selon les ventes N-1 du même jour de semaine (à parts égales à défaut), sinon prévision ALTAIR du jour (module Prévisions), sinon budget du mois ÷ jours, sinon ventes N-1 ; saisie par jour facultative dans le bandeau.
+- **Productivité minimale** (€ HT / heure) dans les paramètres versionnés de Finance › Masse salariale.
+- **Salaire mensuel ⇄ taux horaire** dans la fiche contrat (FIN-PAYROLL-012) : remplir l'un calcule l'autre ; heures payées = durée × 52 ÷ 12 avec heures au-delà de 35 h majorées HCR (35 h = 151,67 h, 39 h = 170,73 h, 42 h = 186,33 h). La conversion d'un salaire mensuel en taux horaire (masse salariale estimée) applique la même règle.
+### Sécurité
+- Bandeau sous « team.view », ventes N-1 seulement avec « sales.view », saisie des ventes du jour sous « team.manage » avec audit `planning.day_budgets` ; organisation et établissement filtrés.
+### Technique
+- Migration 0100 (`planning_day_budgets`, `payroll_parameters.min_productivity_ht`). Moteur `src/lib/finance/shift-cost.ts`, service `src/lib/services/planning-strip.ts`, `src/lib/team/salary.ts`, composant `src/components/planning/cost-strip.tsx`. ADR-146, K-237, K-238.
+### Tests
+- `shift-cost.test.ts` (majorations, temps partiel, 39 h, heures max, productivité, % des ventes, conversions), `planning-strip.test.ts` (intégration : ventes budgétées, audit, droits, isolation) et un scénario e2e.
+
+### Ajouté (suivi prévu / réel)
+- **Suivi de la masse salariale** (`/finance/masse-salariale`, §8 « masse salariale prévisionnelle et réelle », FIN-PAYROLL-005 à 008) : masse salariale chargée **prévue** (planning, semaines publiées ou non) et **réelle estimée** (heures validées, sinon pointées, jamais le planning, arrêtée à aujourd'hui), **écart** réel − prévu sur les seuls jours réalisés, **projection** fin de période (réel + planning restant, statut prévisionnel), CA HT importé, **ratio masse salariale / CA** réel et planning, seuil d'alerte, jours au-dessus du seuil. Toutes ces valeurs sont des Figures ; un jour passé sans validation ni pointage n'a pas de réel (« Non confirmé », jamais 0).
+- Détail **jour par jour**, **par équipe** (équipe du shift) et **par semaine** ; périodes rapides (cette semaine, semaine prochaine, ce mois, mois précédent) et période libre de 93 jours au plus.
+- **Coût chargé sur `/planning`** (K-038) : à côté du coût brut, avec le coefficient en vigueur « à valider par l'expert-comptable », sinon « Donnée manquante ».
+### Sécurité
+- Droit « finance.view » ; le détail par jour, semaine et équipe exige en plus « team.view » (un montant journalier pourrait révéler un salaire, K-109). Organisation et établissement filtrés (`requireEstablishment`). Lecture seule, aucune écriture.
+### Technique
+- Moteur pur `src/lib/finance/payroll-tracking.ts`, service `src/lib/services/payroll-tracking.ts`, `weekPerformance().loaded`. Aucune migration. ADR-145, K-235, K-236.
+### Tests
+- `payroll-tracking.test.ts` (unitaires : prévu, réel, écart, projection, coefficient versionné, taux manquant, brouillon, ratio, seuil, équipes, semaines ; intégration : lecture en base, droits, isolation, coût chargé du planning) et un scénario e2e.
+
+### Modifié (majorations)
+- **Majorations dans le suivi prévu / réel** (`/finance/masse-salariale`, FIN-PAYROLL-013) : le coût prévu et le coût réel appliquent désormais les majorations des heures au-delà du contrat, comme le bandeau du planning (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles 39 h et 42 h), selon la position de chaque heure dans la semaine du salarié. Avertissement avec le nombre d'heures majorées, taux à valider par l'expert-comptable. K-107 réduit.
+### Technique (majorations)
+- `premiumSegments` partagé entre `shift-cost.ts` et `payroll-tracking.ts` ; le service lit les semaines entamées en entier. Aucune migration.
+### Tests (majorations)
+- `payroll-tracking.test.ts` : 35 h avec 45 h travaillées, période commencée en milieu de semaine, temps partiel et extra.
+
+- Migration 0084 (valeurs `rh`, `controller`, `purchasing` du type `member_role` ; colonnes `memberships.permissions_added` et `permissions_removed`). Catalogue des libellés `src/lib/auth/permission-catalog.ts`. ADR-124, K-194.
 
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté

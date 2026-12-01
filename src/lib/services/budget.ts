@@ -8,9 +8,9 @@ import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, toDecimal, type Figure } from "@/lib/finance";
-import { monthOf } from "@/lib/reports/period";
-import { getOperatingResult } from "./reporting";
+import { D, dayTarget, parseGrowthPct, targetsFromBase, toDecimal, type BudgetBasis, type BudgetTargets, type Figure, type OperatingResult, type Period } from "@/lib/finance";
+import { addDaysIso, monthOf, sameYearsBack } from "@/lib/reports/period";
+import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "./reporting";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -158,4 +158,107 @@ export async function budgetVsActual(ctx: AccessContext, establishmentIds: strin
     ratio("laborCostPct", "Labor cost", r.laborCostRatio),
   ];
   return { month, period, elapsed, daysInMonth, current, budgeted: rows.length, establishments: establishmentIds.length, complete, lines };
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Objectifs calculés depuis l'historique (FIN-BUDGET-002, v0.140.0)
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+const daysOf = (p: Period) => Math.round((Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 1;
+
+/** Base d'un mois visé : même mois N−1 ou mois précédent. */
+export function basisPeriod(month: string, basis: BudgetBasis): Period {
+  const p = monthOf(first(month));
+  return basis === "last_year" ? sameYearsBack(p, 1) : monthOf(addDaysIso(p.from, -1));
+}
+
+function baseFrom(r: OperatingResult, p: Period) {
+  const cat = (c: "food" | "beverage" | "payroll") => r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+  return { revenueHt: r.revenueHt.value, covers: r.covers.value, chargesHt: r.chargesHt.value, food: cat("food"), beverage: cat("beverage"), payroll: cat("payroll"), days: daysOf(p) };
+}
+
+/** Lit une seule fois l'enveloppe des périodes demandées, puis calcule chacune sans relire la base. */
+async function resultsFor(ctx: AccessContext, establishmentId: string, periods: Period[], dbx: DB) {
+  const from = periods.map((p) => p.from).sort()[0]!;
+  const to = periods.map((p) => p.to).sort().pop()!;
+  const inputs = await loadOperatingInputs(ctx, [establishmentId], { from, to }, dbx);
+  return periods.map((p) => operatingResultFromInputs(inputs, p, [establishmentId], false));
+}
+
+function checkGrowth(raw: string) {
+  const g = parseGrowthPct(raw);
+  if (g === null) throw new BudgetError("Évolution invalide : un pourcentage entre −90 et +500 (ex. 5 ou -3,5).");
+  return g;
+}
+
+export type HistoryPreview = {
+  month: string;
+  basis: BudgetBasis;
+  growthPct: string;
+  basePeriod: Period;
+  base: ReturnType<typeof baseFrom>;
+  targets: BudgetTargets;
+  /** Objectif de chaque jour du mois : CA du même jour de la semaine 364 jours plus tôt × (1 + g). */
+  days: { date: string; baseDate: string; baseRevenueHt: string | null; targetHt: string | null }[];
+  daysTotalHt: string | null;
+  daysWithoutBase: number;
+};
+
+/** Aperçu, sans rien enregistrer : objectifs du mois et objectifs jour par jour. */
+export async function budgetFromHistory(ctx: AccessContext, establishmentId: string, month: string, basis: BudgetBasis, growthRaw: string, dbx: DB = defaultDb): Promise<HistoryPreview> {
+  assertPermission(ctx, "finance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
+  const growthPct = checkGrowth(growthRaw);
+  const target = monthOf(first(month));
+  const bp = basisPeriod(month, basis);
+  const dayWindow: Period = { from: addDaysIso(target.from, -364), to: addDaysIso(target.to, -364) };
+  const [r, rd] = await resultsFor(ctx, establishmentId, [bp, dayWindow], dbx);
+  const base = baseFrom(r!, bp);
+  // Un jour sans vente enregistrée (fermeture ou import manquant) n'a pas de base : jamais un objectif à 0.
+  const byDay = new Map(rd!.dailyRevenueHt.filter((x) => !toDecimal(x.amountHt, "CA du jour").isZero()).map((x) => [x.date, x.amountHt]));
+  const days = Array.from({ length: daysOf(target) }, (_, i) => {
+    const date = addDaysIso(target.from, i), baseDate = addDaysIso(date, -364);
+    const baseRevenueHt = byDay.get(baseDate) ?? null;
+    return { date, baseDate, baseRevenueHt, targetHt: dayTarget(baseRevenueHt, growthPct) };
+  });
+  const known = days.filter((d) => d.targetHt !== null);
+  return {
+    month, basis, growthPct, basePeriod: bp, base, targets: targetsFromBase(base, daysOf(target), growthPct), days,
+    daysTotalHt: known.length ? known.reduce<D>((a, d) => a.plus(toDecimal(d.targetHt!, "objectif")), new D(0)).toFixed(2) : null,
+    daysWithoutBase: days.length - known.length,
+  };
+}
+
+/**
+ * Enregistre les objectifs calculés pour le mois (ou pour chaque mois jusqu'en décembre, chacun depuis son propre mois
+ * N−1). Seules les valeurs calculées remplacent l'objectif existant : une base manquante laisse la valeur saisie en place.
+ */
+export async function applyBudgetFromHistory(ctx: AccessContext, input: { establishmentId: string; month: string; basis: BudgetBasis; growthPct: string; untilDecember?: boolean }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "budget.manage");
+  await requireEstablishment(ctx, input.establishmentId, dbx);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
+  const growthPct = checkGrowth(input.growthPct);
+  if (input.untilDecember && input.basis !== "last_year") throw new BudgetError("Jusqu'en décembre : seule la base « même mois de l'année précédente » est possible.");
+  const [y, m] = input.month.split("-").map(Number) as [number, number];
+  const months = input.untilDecember ? Array.from({ length: 13 - m }, (_, i) => `${y}-${String(m + i).padStart(2, "0")}`) : [input.month];
+  const bases = months.map((mo) => basisPeriod(mo, input.basis));
+  const results = await resultsFor(ctx, input.establishmentId, bases, dbx);
+  const t = schema.monthlyBudgets;
+  const written: { month: string; values: Record<string, string | number> }[] = [];
+  let skipped = 0;
+  await dbx.transaction(async (tx) => {
+    for (const [i, month] of months.entries()) {
+      const tg = targetsFromBase(baseFrom(results[i]!, bases[i]!), daysOf(monthOf(first(month))), growthPct);
+      const values = Object.fromEntries(Object.entries({ revenueHt: tg.revenueHt, covers: tg.covers, chargesHt: tg.chargesHt, foodCostPct: tg.foodCostPct, beverageCostPct: tg.beverageCostPct, laborCostPct: tg.laborCostPct })
+        .filter(([, v]) => v !== null)) as Record<string, string | number>;
+      if (!Object.keys(values).length) { skipped++; continue; }
+      await tx.insert(t).values({ organizationId: ctx.organizationId, establishmentId: input.establishmentId, month: first(month), ...values, updatedBy: ctx.userId })
+        .onConflictDoUpdate({ target: [t.establishmentId, t.month], set: { ...values, updatedBy: ctx.userId, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) });
+      written.push({ month, values });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "budget.from_history", entityType: "establishment", entityId: input.establishmentId,
+      after: { basis: input.basis, growthPct, months: written, skipped } });
+  });
+  return { written: written.length, skipped };
 }

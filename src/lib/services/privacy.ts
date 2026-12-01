@@ -162,6 +162,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   leave_adjustments: { included: true, file: "conges_reprises.csv (les compteurs eux-mêmes sont recalculés, jamais stockés)" },
   clock_events: { included: true, file: "pointages.csv" },
   sales_server_links: { included: true, file: "noms_de_caisse.csv (associations choisies ; les associations automatiques ne sont pas stockées)" },
+  payroll_bonuses: { included: true, file: "primes.csv" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
   signature_requests: { included: true, file: "signatures/ et signatures.csv (sans les empreintes de jetons et de codes)" },
@@ -259,6 +260,10 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const K = schema.clockEvents;
   const clocks = await dbx.select().from(K).where(mine(K)).orderBy(asc(K.at));
   entries.push(csvEntry("pointages.csv", ["Journée", "Heure", "Type", "Source", "Statut", "Motif", "Motif d'annulation"], clocks.map((k) => [k.day, iso(k.at), k.kind, k.source, k.status, k.reason, k.cancelReason])));
+
+  const PB = schema.payrollBonuses;
+  const bonuses = await dbx.select().from(PB).where(mine(PB)).orderBy(asc(PB.date));
+  entries.push(csvEntry("primes.csv", ["Date", "Libellé", "Montant brut", "Saisie le"], bonuses.map((x) => [x.date, x.label, x.amountGross, iso(x.createdAt)])));
 
   const NL = schema.salesServerLinks;
   const links = await dbx.select().from(NL).where(mine(NL)).orderBy(asc(NL.serverLabel));

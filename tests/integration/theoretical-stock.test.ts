@@ -10,6 +10,7 @@ import { setValuationMethod } from "@/lib/services/valuation";
 import { SalesRecipeError, deleteProductMapping, ignoreProduct, listProductMappings, listSoldProducts, setProductMapping } from "@/lib/services/sales-recipes";
 import { getRotationSettings, saveRotationSettings, stockRotation, theoreticalFor, theoreticalGap } from "@/lib/services/theoretical-stock";
 import { menuEngineering } from "@/lib/services/menu-engineering";
+import { getDishProfits, getProfitBreakdown } from "@/lib/services/profit";
 import { listAlerts } from "@/lib/services/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -218,6 +219,19 @@ describe("Menu engineering (FIN-MENU-001)", () => {
     expect(q).toEqual({ "Tarte maison": "puzzle", "Sablé": "plowhorse" });
     expect(m.coverage.reliability).toBe("high");
     expect(m.mentions[0]).toMatch(/pas un résultat comptable/);
+  });
+
+  it("bénéfice par plat vendu (FIN-PROFIT-005) : coût des fiches, total cohérent", async () => {
+    const b = await getProfitBreakdown(A.ctx, [est], NOV, { granularity: "month", compare: "none" });
+    const d = (await getDishProfits(A.ctx, [est], NOV, b.total.line))!;
+    expect(d.hasSales).toBe(true);
+    expect(d.rows.map((r) => r.label).sort()).toEqual(["Sablé", "Tarte maison"]);
+    const tarte = d.rows.find((r) => r.label === "Tarte maison")!;
+    expect(tarte).toMatchObject({ quantity: "10", revenueHt: "60.00" });
+    expect(tarte.materialCost).not.toBeNull();
+    // marge = CA − coût matière, au centime
+    expect(Number(tarte.margin)).toBeCloseTo(60 - Number(tarte.materialCost), 2);
+    expect(d.totals.revenueHt).toBe("100.00");
   });
 });
 

@@ -48,6 +48,9 @@ export const employeeSchema = z.object({
   birthPlace: optText(120),
   nationality: optText(60),
   birthCountry: optText(60),
+  /** Département de naissance (DPAE) : 2 chiffres, 2A/2B, 3 chiffres outre-mer, 99 = né à l'étranger. */
+  birthDepartment: z.string().trim().toUpperCase().optional().nullable().transform((v) => (v ? v.replace(/^(\d)$/, "0$1") : null))
+    .refine((v) => v === null || /^([0-9]{2}|2[AB]|9[78][0-9])$/.test(v), "Département de naissance invalide (ex. 75, 2A, 971, 99 si né à l'étranger)"),
   familySituation: optText(40),
   workPermitType: optText(80),
   workPermitNumber: optText(40),
@@ -88,6 +91,8 @@ export const contractSchema = z.object({
   cddReason: z.enum(CDD_REASONS.map((r) => r.code) as [string, ...string[]]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   replacedPerson: optText(120),
   mealBenefit: z.enum(["nature", "indemnite", "aucun"]).optional().nullable().or(z.literal("")).transform((v) => v || null),
+  /** Heure d'embauche (DPAE), HH:MM. */
+  hireTime: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v), "Heure d'embauche invalide (HH:MM)"),
 }).superRefine((c, ctx) => {
   const fixed = FIXED_TERM.includes(c.kind);
   if (fixed && !c.endDate) ctx.addIssue({ code: "custom", path: ["endDate"], message: "Date de fin obligatoire pour ce type de contrat" });

@@ -8,17 +8,25 @@
  * - limite : 25 requêtes toutes les 5 secondes par jeton (429 + en-tête retry-after).
  * Les chemins /supplier_invoices, /customer_invoices et /transactions et les noms de champs des pièces ne sont pas
  * confirmés par un appel réel : la lecture des champs est tolérante et la pièce brute est conservée.
+ * Relu le 30/11/2026 (pages .md de la référence : getbankaccounts, gettransactions, getsupplierinvoices, getcustomerinvoices) :
+ * - GET /bank_accounts (scope bank_accounts:readonly) : id, name, currency, balance (chaîne décimale) ;
+ * - transaction : id, date, label, amount (euros), bank_account { id }, customer / supplier { id }, categories [{ label }] ;
+ * - factures : amount (TTC en euros), currency_amount_before_tax (HT), remaining_amount_with_tax, deadline, paid ;
+ *   statut fournisseur `payment_status`, statut client `status` (upcoming, late, paid…). Le champ `tax` est décrit de façon
+ *   ambiguë (« taxable amount ») : la TVA est calculée TTC − HT, `tax` seulement à défaut.
  *
  * ALTAIR_PENNYLANE_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
+import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
 
 export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
 export const PENNYLANE_KINDS = [
   { kind: "supplier_invoice", path: "/supplier_invoices", label: "Factures fournisseurs", scope: "supplier_invoices:readonly" },
   { kind: "customer_invoice", path: "/customer_invoices", label: "Factures clients", scope: "customer_invoices:readonly" },
   { kind: "transaction", path: "/transactions", label: "Transactions bancaires", scope: "transactions:readonly" },
+  { kind: "bank_account", path: "/bank_accounts", label: "Comptes bancaires et soldes", scope: "bank_accounts:readonly" },
 ] as const;
 export type PennylaneKind = (typeof PENNYLANE_KINDS)[number]["kind"];
 export const MAX_PAGES = 50;
@@ -105,25 +113,39 @@ function day(v: unknown): string | null {
 export interface PennylaneRecord {
   kind: PennylaneKind; externalId: string; number: string | null; label: string | null; thirdParty: string | null;
   date: string | null; dueDate: string | null; amount: string | null; remaining: string | null;
-  paymentStatus: "paid" | "unpaid" | "partial" | "unknown"; currency: string | null; raw: Record<string, unknown>;
+  paymentStatus: "paid" | "unpaid" | "partial" | "unknown"; currency: string | null; tax: string | null; bankAccountRef: string | null; raw: Record<string, unknown>;
   /** Facture fournisseur : lignes incluses dans la pièce, sinon null (lues à part). */
   lines: PennylaneLine[] | null;
+  /** Transaction : catégories embarquées ; facture fournisseur : null (lues à part, GET /supplier_invoices/{id}/categories). */
+  categories: PennylaneCategoryLink[] | null;
 }
 
 export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): PennylaneRecord | null {
   const id = text(pick(o, ["id", "v2_id", "source_id"]), 100);
   if (!id) return null;
+  if (kind === "bank_account") {
+    return { kind, externalId: id, number: null, label: text(pick(o, ["name", "label"]), 150), thirdParty: null, date: null, dueDate: null,
+      amount: amount(pick(o, ["balance"])), remaining: null, paymentStatus: "unknown", currency: text(pick(o, ["currency"]), 3), tax: null, bankAccountRef: id, lines: null, categories: null, raw: o };
+  }
   const amt = amount(pick(o, ["amount", "currency_amount", "total_amount", "amount_with_tax"]));
   let remaining = amount(pick(o, ["remaining_amount_with_tax", "remaining_amount", "currency_remaining_amount"]));
   const st = String(pick(o, ["payment_status", "status"]) ?? "").toLowerCase();
   const paidFlag = pick(o, ["paid", "is_paid", "fully_paid"]);
   let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";
-  if (kind !== "transaction") {
+  // Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées.
+  const notDue = /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) || pick(o, ["draft"]) === true;
+  if (kind !== "transaction" && !notDue) {
     if (paidFlag === true || /^(paid|fully_paid|payée?)$/.test(st)) paymentStatus = "paid";
     else if (/partial/.test(st)) paymentStatus = "partial";
     else if (paidFlag === false || /(to_be_paid|unpaid|late|upcoming|not_paid|pending|à payer)/.test(st)) paymentStatus = "unpaid";
     else if (remaining) paymentStatus = Money.of(remaining).isZero() ? "paid" : "unpaid";
     if (paymentStatus === "paid" && !remaining) remaining = "0.0000";
+  }
+  let tax: string | null = null;
+  if (kind !== "transaction") {
+    const ht = amount(pick(o, ["currency_amount_before_tax", "amount_before_tax"]));
+    if (amt && ht && (!pick(o, ["currency"]) || pick(o, ["currency"]) === "EUR")) tax = Money.of(amt).sub(Money.of(ht)).toFixed();
+    else tax = amount(pick(o, ["tax", "currency_tax"]));
   }
   return {
     kind, externalId: id,
@@ -134,8 +156,10 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
     dueDate: kind === "transaction" ? null : day(pick(o, ["deadline", "due_date"])),
     amount: amt, remaining, paymentStatus,
     currency: text(pick(o, ["currency"]), 3),
+    tax, bankAccountRef: kind === "transaction" ? text(pick(o, ["bank_account.id", "bank_account_id"]), 100) : null,
     raw: o,
     lines: kind === "supplier_invoice" ? embeddedLines(o) : null,
+    categories: kind === "transaction" ? embeddedCategories(o) : null,
   };
 }
 
@@ -178,12 +202,12 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
   const iso = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10);
   if (path === "/supplier_invoices") {
     if (!params.cursor) return { status: 200, body: { has_more: true, next_cursor: "page2", items: [
-      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" } },
-      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, name: "Boucherie Démo" },
+      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" } },
+      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", currency_amount_before_tax: "1000.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, name: "Boucherie Démo" },
         invoice_lines: [{ label: "Entrecôte", quantity: "20", unit: "kg", unit_price: "28.50", amount_before_tax: "570.00" }] },
     ] } };
     return { status: 200, body: { has_more: false, next_cursor: null, items: [
-      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", supplier: { id: 3, name: "Boissons Démo" } },
+      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", supplier: { id: 3, name: "Boissons Démo" } },
     ] } };
   }
   if (path === "/supplier_invoices/9001/invoice_lines") return { status: 200, body: { has_more: false, next_cursor: null, items: [
@@ -191,10 +215,26 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
     { id: 2, label: "Salade batavia", quantity: "12", unit: "piece", raw_currency_unit_price: "0.95", currency_amount_before_tax: "11.40", vat_rate: "FR_55" },
   ] } };
   if (/^\/supplier_invoices\/\d+\/invoice_lines$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
+  // Catégories (forme documentée le 01/12/2026) : Food 100 % ; Food 70 % + Non catégorisé 30 % ; Beverage.
+  if (path === "/supplier_invoices/9001/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 501, label: "Food", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
+  if (path === "/supplier_invoices/9002/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 501, label: "Food", weight: "0.7", category_group: { id: 50 }, analytical_code: null, ledger_account: null },
+    { id: 500, label: "Non catégorisé", weight: "0.3", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
+  if (path === "/supplier_invoices/9003/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 502, label: "Beverage", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
   if (path === "/customer_invoices") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", remaining_amount: "2400.00", paid: false, currency: "EUR", customer: { id: 1 } },
+    { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", currency_amount_before_tax: "2000.00", remaining_amount_with_tax: "2400.00", status: "upcoming", paid: false, currency: "EUR", customer: { id: 1 } },
   ] } };
-  if (path === "/transactions") return { status: 403, body: { error: "forbidden" } };
+  if (path === "/transactions") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 5001, date: iso(3), label: "REMISE CARTE CB DEMO", amount: "1845.30", bank_account: { id: 31 }, categories: [] },
+    { id: 5002, date: iso(8), label: "PRLV SEPA BOUCHERIE DEMO", amount: "-1250.00", bank_account: { id: 31 }, supplier: { id: 2 }, categories: [] },
+    { id: 5003, date: iso(10), label: "PRLV URSSAF", amount: "-2310.00", bank_account: { id: 31 }, categories: [{ id: 1, label: "Charges sociales" }] },
+    { id: 5004, date: iso(12), label: "VIR LOYER SCI DEMO", amount: "-3200.00", bank_account: { id: 31 }, categories: [] },
+  ] } };
+  if (path === "/bank_accounts") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 31, name: "Compte courant démo", currency: "EUR", balance: "18450.25" },
+  ] } };
   return { status: 404, body: {} };
 }
 

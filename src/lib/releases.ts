@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.134.0",
+    version: "0.145.0",
     date: "2026-12-01",
     title: "Supprimer un relevé bancaire",
     highlights: [
@@ -25,6 +25,126 @@ export const RELEASES = [
       { text: "Un compte bancaire peut aussi être supprimé avec toutes ses opérations, depuis « Comptes et règles ».", href: "/banque/comptes" },
     ],
     fixes: ["Les opérations d'un compte archivé ne comptent plus nulle part (opérations, catégories, rapports, exports)."],
+  },
+  {
+    version: "0.144.0",
+    date: "2026-12-01",
+    title: "Votre trésorerie se calcule toute seule depuis Pennylane",
+    highlights: [
+      { text: "Nouvel onglet « Prévision et échéances » dans Banque : solde de vos comptes, prévision à 30, 60 ou 90 jours et échéancier, lus dans Pennylane sans rien saisir.", href: "/banque/tresorerie" },
+      { text: "Les transactions sont classées et rapprochées toutes seules des factures fournisseurs, des factures clients et des ventes de la caisse.", href: "/banque/tresorerie" },
+      { text: "TVA estimée avec sa date de paiement, et alertes quand la trésorerie va passer sous votre seuil ou qu'une facture est en retard.", href: "/alertes" },
+    ],
+    fixes: ["Une facture client en brouillon ou annulée dans Pennylane n'est plus comptée comme à encaisser."],
+  },
+  {
+    version: "0.143.0",
+    date: "2026-12-01",
+    title: "Météo et hôtels de Paris à côté de vos chiffres",
+    highlights: [
+      { text: "Bénéfice montre la météo de chaque jour (température maximale, pluie) à côté du jour comparé, et un encadré « Contexte à Paris » : température moyenne, jours de pluie et taux d'occupation des hôtels parisiens, pour la période et pour la période comparée.", href: "/finance/benefice" },
+      { text: "Sources publiques et gratuites, lues automatiquement chaque matin : Météo-France (station Paris-Montsouris) et INSEE. Rien à relier. L'INSEE publie l'occupation des hôtels avec environ deux mois de retard." },
+    ],
+  },
+  {
+    version: "0.142.0",
+    date: "2026-12-01",
+    title: "Vos chiffres expliqués, et le pré-bilan de l'année",
+    highlights: [
+      { text: "Bénéfice affiche un encadré « En clair » : combien vous gagnez, pourquoi c'est plus ou moins que la période comparée (ventes, achats, salaires, charges), si les marchandises et les salaires restent dans les repères de la restauration, la meilleure journée et le plat qui rapporte le plus ou fait perdre de l'argent.", href: "/finance/benefice" },
+      { text: "Nouveau Pré-bilan : le compte de résultat de l'année présenté comme chez l'expert-comptable (ventes, achats consommés, charges externes, impôts et taxes, personnel, résultat, impôt estimé, résultat net), avec l'année précédente et mois par mois.", href: "/finance/pre-bilan" },
+      { text: "Une liste « Avant la clôture » signale ce qui manque (mois sans vente, postes vides, inventaire de fin d'année, paramètres d'impôt) et rappelle ce que seul l'expert-comptable fait : amortissements, provisions, bilan et liasse fiscale." },
+    ],
+  },
+  {
+    version: "0.141.0",
+    date: "2026-12-01",
+    title: "Ce que rapporte chaque plat vendu",
+    highlights: [
+      { text: "Dans Bénéfice, chaque plat vendu montre son prix moyen, son coût d'ingrédients d'après la fiche technique, sa marge, sa part des salaires et des charges, puis ce qu'il rapporte avant et après impôt, au total et par plat. Choisissez un jour pour voir la journée.", href: "/finance/benefice" },
+      { text: "Le coût des ingrédients suit les derniers prix d'achat : dès que les factures Pennylane sont lues, une entrecôte à 5 € HT le kilo, les pommes de terre et le poivre mettent la fiche à jour toute seule." },
+      { text: "ALTAIR montre aussi l'écart entre le coût des fiches et les marchandises réellement achetées ou consommées (pertes, offerts, portions), et la liste des produits vendus sans fiche." },
+    ],
+  },
+  {
+    version: "0.140.0",
+    date: "2026-12-01",
+    title: "Objectifs du budget calculés depuis l'an dernier",
+    highlights: [
+      { text: "Dans le budget, choisissez une base (même mois de l'an dernier ou mois précédent) et un pourcentage, par exemple +5 % : ALTAIR calcule seul le chiffre d'affaires, les couverts, les charges, le food cost, le beverage cost et le labor cost visés.", href: "/finance/budget" },
+      { text: "Les achats et les salaires suivent le chiffre d'affaires ; le loyer, l'énergie et les autres charges fixes restent au niveau de la base. Le nombre de jours du mois est pris en compte." },
+      { text: "Objectif jour par jour : chaque jour est comparé au même jour de la semaine de l'an dernier (J−364), plus votre pourcentage. Un clic enregistre les objectifs du mois, ou de chaque mois jusqu'en décembre." },
+    ],
+  },
+  {
+    version: "0.139.0",
+    date: "2026-12-01",
+    title: "Vos catégories Pennylane rangées toutes seules",
+    highlights: [
+      { text: "Une fois Pennylane relié, ALTAIR lit la catégorie de chaque facture fournisseur et de chaque opération bancaire (Food, Beverage, Loyers, Énergie, Assurance, Logiciels…) et la range dans le bon poste : achats alimentaires, boissons, loyer, énergie… Le résultat et le bénéfice se remplissent tout seuls, sans double comptage avec les achats déjà dans ALTAIR.", href: "/finance/categories-pennylane" },
+      { text: "Les factures « Non catégorisé » sont signalées avec leur montant : catégorisez-les dans Pennylane, ALTAIR les relit à la synchronisation suivante. Une correspondance se change à la main seulement en secours." },
+      { text: "Une charge saisie à la main (loyer, énergie…) est remplacée par la facture Pennylane du même mois : la saisie reste un secours." },
+    ],
+  },
+  {
+    version: "0.138.0",
+    date: "2026-12-01",
+    title: "Combien vous gagnez, à l'heure, au jour, à la semaine et au mois",
+    highlights: [
+      { text: "Nouvelle page Finance › Bénéfice : votre bénéfice avant et après impôt, calculé tout seul à partir des ventes de la caisse, des achats et inventaires, de la masse salariale (planning, pointages, contrats) et des charges. Choisissez l'heure, le jour, la semaine ou le mois.", href: "/finance/benefice" },
+      { text: "Comparez en un clic avec le même jour l'an dernier (un mardi face à un mardi), la même date l'an dernier ou la période précédente : l'écart s'affiche à chaque ligne." },
+      { text: "L'impôt sur les sociétés est estimé avec 15 % jusqu'à 42 500 € de bénéfice par an puis 25 %. Ces taux se modifient société par société et restent à confirmer par votre expert-comptable. Ce n'est pas le résultat comptable : Pennylane fait foi." },
+      { text: "Le détail heure par heure se remplit avec l'heure de chaque ticket de caisse ; dès que la caisse sera reliée, il se mettra à jour sans rien saisir." },
+    ],
+  },
+  {
+    version: "0.137.0",
+    date: "2026-12-01",
+    title: "DPAE en un clic depuis la fiche salarié",
+    highlights: [
+      { text: "Sur la fiche d'un salarié, onglet Contrats : le bouton « Déclarer la DPAE » prépare la déclaration préalable à l'embauche avec tout ce que vous avez déjà saisi (employeur, salarié, contrat). Rien à ressaisir, et elle est rangée tout de suite dans le dossier du salarié.", href: "/equipe" },
+      { text: "S'il manque une information (code APE, service de santé au travail, sexe, département de naissance…), ALTAIR vous dit exactement laquelle avant de préparer quoi que ce soit. La fiche salarié a maintenant le département de naissance, et le contrat l'heure d'embauche." },
+      { text: "Vous déposez la DPAE sur net-entreprises.fr ou urssaf.fr, puis « Ranger l'accusé de réception » : l'accusé est classé dans le dossier du salarié et la DPAE passe à « enregistrée ». L'envoi direct à l'URSSAF viendra quand l'URSSAF aura habilité ALTAIR à son API DPAE : rien ne lui est envoyé d'ici là." },
+    ],
+  },
+  {
+    version: "0.136.0",
+    date: "2026-11-30",
+    title: "HACCP automatique",
+    highlights: [
+      { text: "Sondes de température : une sonde connectée envoie elle-même la température d'un frigo ; chaque mesure devient un relevé HACCP, sans saisie. Le branchement est prêt, il reste à choisir un modèle de sonde compatible.", href: "/haccp/sondes" },
+      { text: "Nouveau registre des actions correctives : ALTAIR y ouvre tout seul chaque écart (sonde hors plage ou muette, relevés ou nettoyage de la veille oubliés, produit à DLC dépassée encore en stock). L'équipe note l'action menée pour le clore.", href: "/haccp/actions-correctives" },
+      { text: "Le nettoyage du jour est réparti automatiquement entre les personnes de cuisine présentes au planning : chacun voit « mes postes » sur la page HACCP.", href: "/haccp" },
+      { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
+      { text: "Produits entamés et préparations maison : la date notée sur l'étiquette d'ouverture suffit, ALTAIR les rappelle la veille et le jour de leur DLC sur la page HACCP et dans les alertes.", href: "/haccp" },
+      { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
+    version: "0.135.0",
+    date: "2026-12-01",
+    title: "Masse salariale : primes et repas comptés",
+    highlights: [
+      { text: "Ajoutez une prime (fin d'année, objectif, exceptionnelle) dans Finance › Masse salariale : elle s'ajoute au coût du jour, charges comprises.", href: "/finance/masse-salariale" },
+      { text: "Les repas pris sur place, validés au planning, sont comptés tout seuls dès que vous renseignez la valeur d'un repas (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
+    version: "0.134.0",
+    date: "2026-12-01",
+    title: "Masse salariale : prévu et réel, bandeau du planning, salaire calculé",
+    highlights: [
+      { text: "Au-dessus du planning, un bandeau donne pour chaque jour et pour la semaine : ventes budgétées, heures planifiées face aux heures max, heures supplémentaires, productivité (€ par heure), coût des shifts selon le contrat de chaque salarié (majorations et charges comprises) et coût en % des ventes. Il se recalcule à chaque modification.", href: "/planning" },
+      { text: "Les ventes budgétées se remplissent toutes seules : CA prévu de la semaine réparti selon l'an dernier, sinon la prévision ALTAIR, sinon budget du mois, sinon ventes N-1. Vous pouvez corriger un jour si besoin." },
+      { text: "Renseignez une fois votre productivité minimale (€ HT par heure) dans Finance › Masse salariale : ALTAIR en déduit les heures max de chaque jour.", href: "/finance/masse-salariale" },
+      { text: "Dans un contrat, saisissez le taux horaire brut ou le salaire mensuel brut : l'autre se calcule aussitôt (35 h = 151,67 h ; 39 h et 42 h avec les heures majorées de la convention HCR).", href: "/equipe" },
+      { text: "La page Masse salariale compare le coût prévu par le planning au coût réel (heures validées ou pointées), charges patronales comprises, avec l'écart et une projection jusqu'à la fin de la période.", href: "/finance/masse-salariale" },
+      { text: "Le ratio masse salariale / chiffre d'affaires est calculé jour par jour : les jours au-dessus de votre seuil sont signalés.", href: "/finance/masse-salariale?p=mois" },
+      { text: "Détail par jour, par semaine et par équipe (Salle, Cuisine…), et périodes rapides : cette semaine, la semaine prochaine, ce mois, le mois précédent." },
+      { text: "Le planning affiche aussi le coût chargé de la semaine à côté du coût brut.", href: "/planning" },
+      { text: "Ce sont des estimations de gestion : le taux de charges est à valider par votre expert-comptable, la paie reste celle du cabinet." },
+      { text: "Le coût prévu et le coût réel de la masse salariale comptent maintenant les heures majorées (heures complémentaires, heures supplémentaires HCR, heures des contrats 39 h et 42 h), comme le bandeau du planning. Taux à valider par votre expert-comptable.", href: "/finance/masse-salariale" },
+    ],
   },
   {
     version: "0.133.0",

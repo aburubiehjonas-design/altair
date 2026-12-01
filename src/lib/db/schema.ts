@@ -111,6 +111,11 @@ export const companies = pgTable("companies", {
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
   hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string }>(),
+  /**
+   * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
+   * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
+   */
+  taxSettings: jsonb("tax_settings").$type<{ reducedRateEligible: boolean; reducedRatePct: string; reducedThreshold: string; normalRatePct: string; sourceNote: string | null; updatedAt: string }>(),
   createdAt: createdAt(),
 }, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
 
@@ -282,7 +287,7 @@ export const salesServicePeriods = pgTable("sales_service_periods", {
 ]);
 
 /**
- * Profils d'import des fichiers de caisse (v0.102) : association colonnes du fichier → format ALTAIR v2, reconnue par la
+ * Profils d'import des fichiers de caisse (v0.136) : association colonnes du fichier → format ALTAIR v2, reconnue par la
  * signature des en-têtes. Le même export se réimporte ensuite sans aucune saisie. Niveau organisation.
  */
 export const salesImportProfiles = pgTable("sales_import_profiles", {
@@ -986,6 +991,8 @@ export const employees = pgTable("employees", {
   birthPlace: text("birth_place"),
   nationality: text("nationality"),
   birthCountry: text("birth_country"),
+  /** Département de naissance pour la DPAE (v0.137) : 2 chiffres, 2A/2B, 3 chiffres outre-mer, 99 = étranger. */
+  birthDepartment: text("birth_department"),
   /** Célibataire, marié(e), pacsé(e)… (texte libre court). */
   familySituation: text("family_situation"),
   /** Titre de séjour / autorisation de travail (salariés étrangers hors UE) : type, numéro, échéance. */
@@ -1021,6 +1028,7 @@ export const employees = pgTable("employees", {
   index("employees_org_idx").on(t.organizationId, t.establishmentId),
   uniqueIndex("employees_registry_uq").on(t.organizationId, t.registryNumber),
   check("employees_gender_ck", sql`${t.gender} IS NULL OR ${t.gender} IN ('F', 'M', 'X')`),
+  check("employees_birth_department_ck", sql`${t.birthDepartment} IS NULL OR ${t.birthDepartment} ~ '^([0-9]{2}|2[AB]|9[78][0-9])$'`),
 ]);
 
 /** Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée au contrat d'origine). */
@@ -1048,6 +1056,8 @@ export const employeeContracts = pgTable("employee_contracts", {
   replacedPerson: text("replaced_person"),
   mealBenefit: text("meal_benefit"),
   endReason: text("end_reason"),
+  /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */
+  hireTime: text("hire_time"),
   /**
    * DPAE enregistrée par le restaurateur (ADR-094), sur le contrat initial seulement : null = non renseignée,
    * « enregistree » (date + n° d'accusé facultatif) ou « non_concernee_declaree » (motif obligatoire, déclaration du restaurateur).
@@ -1067,6 +1077,7 @@ export const employeeContracts = pgTable("employee_contracts", {
   check("employee_contracts_category_ck", sql`${t.category} IN ('employe', 'agent_maitrise', 'cadre')`),
   check("employee_contracts_hours_ck", sql`${t.weeklyHours} IS NULL OR (${t.weeklyHours} > 0 AND ${t.weeklyHours} <= 48)`),
   check("employee_contracts_rate_ck", sql`(${t.hourlyRateGross} IS NULL OR ${t.hourlyRateGross} >= 0) AND (${t.monthlyGross} IS NULL OR ${t.monthlyGross} >= 0)`),
+  check("employee_contracts_hire_time_ck", sql`${t.hireTime} IS NULL OR ${t.hireTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("employee_contracts_meal_ck", sql`${t.mealBenefit} IS NULL OR ${t.mealBenefit} IN ('nature', 'indemnite', 'aucun')`),
 ]);
 
@@ -1478,7 +1489,10 @@ export const temperatureReadings = pgTable("temperature_readings", {
   conform: boolean("conform").notNull(),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
-  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  /** Auteur du relevé manuel ; vide pour un relevé transmis par une sonde (sensor_id renseigné). */
+  recordedBy: uuid("recorded_by").references(() => users.id),
+  /** Sonde connectée à l'origine du relevé (v0.136) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
+  sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
@@ -1486,7 +1500,65 @@ export const temperatureReadings = pgTable("temperature_readings", {
 }, (t) => [
   index("temperature_readings_est_idx").on(t.organizationId, t.establishmentId, t.readAt),
   index("temperature_readings_eq_idx").on(t.equipmentId, t.readAt),
-  check("temperature_readings_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
+  index("temperature_readings_sensor_idx").on(t.sensorId, t.readAt),
+  check("temperature_readings_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL OR ${t.sensorId} IS NOT NULL`),
+  check("temperature_readings_author_ck", sql`${t.recordedBy} IS NOT NULL OR ${t.sensorId} IS NOT NULL`),
+]);
+
+/**
+ * Sondes de température connectées (v0.136) : une sonde est rattachée à un équipement et transmet ses mesures par un appel HTTPS
+ * signé d'un jeton propre (empreinte SHA-256 seule en base, jeton montré une fois). Aucun fabricant n'est intégré ni vérifié :
+ * c'est un point d'entrée générique (INTEGRATION_REGISTRY.md).
+ */
+export const temperatureSensors = pgTable("temperature_sensors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  /** 4 derniers caractères du jeton, pour le reconnaître. */
+  tokenHint: text("token_hint").notNull(),
+  /** Intervalle minimal entre deux relevés conservés (minutes) : une mesure hors plage est toujours conservée. */
+  keepEveryMinutes: integer("keep_every_minutes").notNull().default(15),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  lastTemperature: numeric("last_temperature", { precision: 5, scale: 1 }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("temperature_sensors_token_uq").on(t.tokenHash),
+  index("temperature_sensors_est_idx").on(t.organizationId, t.establishmentId),
+  check("temperature_sensors_keep_ck", sql`${t.keepEveryMinutes} BETWEEN 1 AND 240`),
+]);
+
+/**
+ * Registre des actions correctives HACCP (v0.136) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette,
+ * relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à la main ; clos avec l'action menée.
+ * `dedup_key` rend l'ouverture automatique idempotente (un écart = une ligne).
+ */
+export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** sonde_hors_plage, sonde_muette, releves_manquants, nettoyage_manquant, date_limite, manuel */
+  source: text("source").notNull(),
+  sourceId: uuid("source_id"),
+  dedupKey: text("dedup_key"),
+  title: text("title").notNull(),
+  detail: text("detail"),
+  detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+  actionTaken: text("action_taken"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  /** Vide : ouverte automatiquement par ALTAIR. */
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
+  index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel')`),
+  check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
 
 /** Contrôles à réception des livraisons : température du camion et des produits, DLC, emballage, décision. */
@@ -1529,6 +1601,9 @@ export const receptionControlLines = pgTable("reception_control_lines", {
   tempMax: numeric("temp_max", { precision: 5, scale: 1 }),
   dlc: date("dlc"),
   lotNumber: text("lot_number"),
+  /** Quantité reçue en unité de stock (v0.136, facultative) : avec un produit et une DLC, crée le lot à date limite du stock. */
+  quantity: numeric("quantity", { precision: 19, scale: 4 }),
+  stockLotId: uuid("stock_lot_id").references((): AnyPgColumn => stockExpiryLots.id, { onDelete: "set null" }),
   packagingOk: boolean("packaging_ok").notNull().default(true),
   labelOk: boolean("label_ok").notNull().default(true),
   conform: boolean("conform").notNull(),
@@ -2155,7 +2230,7 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  /** supplier_invoice, customer_invoice, transaction. */
+  /** supplier_invoice, customer_invoice, transaction, bank_account (v0.144 : compte bancaire, solde dans amount). */
   kind: text("kind").notNull(),
   externalId: text("external_id").notNull(),
   number: text("number"),
@@ -2168,15 +2243,59 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   /** paid, unpaid, partial, unknown. */
   paymentStatus: text("payment_status").notNull().default("unknown"),
   currency: text("currency"),
+  /** TVA de la facture (TTC − HT lus dans Pennylane) ; null si non fournie. */
+  tax: money("tax"),
+  /** Transaction : identifiant Pennylane du compte bancaire. */
+  bankAccountRef: text("bank_account_ref"),
   raw: jsonb("raw").notNull().default({}),
   /** Lignes d'une facture fournisseur lues dans Pennylane (libellé, quantité, unité, prix HT) ; null = pas encore lues. */
   lines: jsonb("lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
+  /**
+   * Catégories Pennylane de la pièce (v0.139) : `id`, `label`, `weight` (part de la pièce), `groupId` ; null = pas encore lues
+   * (factures fournisseurs : GET /supplier_invoices/{id}/categories ; transactions : embarquées dans la liste).
+   */
+  categories: jsonb("categories").$type<{ id: string; label: string; weight: string | null; groupId: string | null }[]>(),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
-  check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction')`),
+  check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')`),
 ]);
+
+/**
+ * Réglages de trésorerie par établissement (v0.144) : régime de TVA et jour d'échéance (à confirmer avec l'expert-comptable,
+ * ALTAIR n'invente aucune date légale), seuil d'alerte du solde lu dans Pennylane.
+ */
+export const treasurySettings = pgTable("treasury_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** monthly, quarterly ; null = non renseigné (échéance de TVA « Donnée manquante »). */
+  vatRegime: text("vat_regime"),
+  vatDueDay: smallint("vat_due_day"),
+  alertThreshold: money("alert_threshold"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("treasury_settings_est_uq").on(t.establishmentId),
+  check("treasury_settings_vat_ck", sql`(${t.vatRegime} IS NULL OR ${t.vatRegime} IN ('monthly', 'quarterly')) AND (${t.vatDueDay} IS NULL OR ${t.vatDueDay} BETWEEN 1 AND 31)`),
+]);
+
+/**
+ * Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. Sans ligne, la correspondance
+ * automatique par nom s'applique ; une ligne enregistre un choix fait à la main (secours), `target` null = « à ranger ».
+ */
+export const pennylaneCategoryMappings = pgTable("pennylane_category_mappings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Libellé normalisé (minuscules, sans accents). */
+  categoryKey: text("category_key").notNull(),
+  label: text("label").notNull(),
+  /** Code de catégorie de charges ALTAIR, ou « ignore ». */
+  target: text("target"),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("pennylane_category_mappings_uq").on(t.organizationId, t.categoryKey)]);
 
 /** Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. Prix saisis TTC, TVA ventilée par taux. */
 export const quotes = pgTable("quotes", {
@@ -3284,12 +3403,53 @@ export const payrollParameters = pgTable("payroll_parameters", {
   laborAlertPct: numeric("labor_alert_pct", { precision: 5, scale: 2 }),
   /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
   sourceNote: text("source_note"),
+  /** Productivité minimale visée (CA HT par heure planifiée, v0.134) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
+  minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
+  /** Valeur d'un repas pris sur place (avantage en nature, v0.135), à valider par l'expert-comptable. Null = repas non valorisés. */
+  mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("payroll_parameters_est_from_uq").on(t.establishmentId, t.effectiveFrom),
   index("payroll_parameters_org_idx").on(t.organizationId),
   check("payroll_parameters_pct_ck", sql`(${t.employerChargePct} IS NULL OR ${t.employerChargePct} BETWEEN 0 AND 100) AND (${t.laborAlertPct} IS NULL OR ${t.laborAlertPct} BETWEEN 0 AND 100)`),
+  check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
+  check("payroll_parameters_meal_ck", sql`${t.mealValue} IS NULL OR ${t.mealValue} >= 0`),
+]);
+
+/**
+ * Primes (v0.135, FIN-PAYROLL-014) : montant brut versé à un salarié à une date (prime de fin d'année, d'objectif,
+ * exceptionnelle…). Saisie de secours tant que la paie n'est pas importée (K-108) ; s'ajoute à la masse salariale estimée.
+ */
+export const payrollBonuses = pgTable("payroll_bonuses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  label: text("label").notNull(),
+  amountGross: money("amount_gross").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("payroll_bonuses_est_date_idx").on(t.establishmentId, t.date),
+  index("payroll_bonuses_org_idx").on(t.organizationId),
+  check("payroll_bonuses_amount_ck", sql`${t.amountGross} > 0`),
+]);
+
+/** Ventes budgétées HT d'un jour (bandeau du planning, v0.134) : saisie facultative, sinon déduites de la semaine, du budget du mois ou de N-1. */
+export const planningDayBudgets = pgTable("planning_day_budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  salesHt: money("sales_ht").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("planning_day_budgets_uq").on(t.establishmentId, t.date),
+  index("planning_day_budgets_org_idx").on(t.organizationId, t.date),
+  check("planning_day_budgets_ck", sql`${t.salesHt} >= 0`),
 ]);
 
 /* ───────────── Achats rentables (v0.85, FIN-PURCH-004 à 007, FIN-STOCK-008, ADR-090 et 091) ───────────── */
@@ -4029,7 +4189,7 @@ export const socialPosts = pgTable("social_posts", {
   check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
 ]);
 
-/* ──────────────── Actualités Google (v0.133, ADR-144) ──────────────── */
+/* ──────────────── Actualités Google (v0.136, ADR-144) ──────────────── */
 
 /**
  * Réglages des Actualités Google d'un établissement : rythme (jours précis ou N par semaine, à l'heure choisie), sources
@@ -4136,3 +4296,31 @@ export const googlePosts = pgTable("google_posts", {
   check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
   check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
 ]);
+
+/**
+ * Données publiques de contexte (v0.143.0) : météo quotidienne (Météo-France, données climatologiques de base,
+ * Licence Ouverte 2.0) et fréquentation hôtelière mensuelle (INSEE, BDM). Données publiques communes à toutes les
+ * organisations : aucune donnée d'un restaurant n'y figure, aucune colonne organization_id (ADR-154).
+ * `period` = jour (météo) ou premier jour du mois (INSEE).
+ */
+export const contextObservations = pgTable("context_observations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  source: text("source").notNull(),
+  series: text("series").notNull(),
+  period: date("period", { mode: "string" }).notNull(),
+  value: numeric("value", { precision: 12, scale: 3 }),
+  extra: jsonb("extra").$type<Record<string, string | null>>(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("context_observations_uq").on(t.source, t.series, t.period),
+  check("context_observations_source_ck", sql`${t.source} IN ('meteo_france', 'insee')`),
+]);
+
+/** Dernière lecture de chaque source publique (une ligne par source). */
+export const contextSources = pgTable("context_sources", {
+  source: text("source").primaryKey(),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  rows: integer("rows"),
+});

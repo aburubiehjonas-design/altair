@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
+import { hourlyFromMonthly, monthlyFromHourly } from "@/lib/team/salary";
 import { CATEGORIES, CDD_REASONS, CONTRACT_KINDS, FIXED_TERM, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, type ContractKind } from "@/lib/team/hr";
 
-export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit", string | null>>;
+export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime", string | null>>;
 const dec = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
 
 /** Champs d'un contrat (ou d'un avenant). `prefix` distingue le contrat initial dans le formulaire de création. */
@@ -11,6 +12,26 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
   const [kind, setKind] = useState<string>(initial?.kind ?? "cdi");
   const [reason, setReason] = useState<string>(initial?.cddReason ?? "");
   const fixed = FIXED_TERM.includes(kind as ContractKind);
+  // Salaire mensuel brut ⇄ taux horaire brut (FIN-PAYROLL-012) : remplir l'un calcule l'autre selon la durée hebdomadaire.
+  const [pay, setPay] = useState({ weeklyHours: dec(initial?.weeklyHours), hourlyRateGross: dec(initial?.hourlyRateGross), monthlyGross: dec(initial?.monthlyGross) });
+  const raw = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
+  // Taux : zéros finaux retirés (12,0000 → 12 ; 11,8800 → 11,88) ; salaire : deux décimales.
+  const fr = (v: string | null) => (v ? (v.split(".")[1]?.length === 4 ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",") : "");
+  const onPay = (k: "weeklyHours" | "hourlyRateGross" | "monthlyGross", v: string) => {
+    const next = { ...pay, [k]: v };
+    const w = raw(next.weeklyHours);
+    if (k === "monthlyGross") next.hourlyRateGross = v.trim() ? fr(hourlyFromMonthly(raw(v), w)) || next.hourlyRateGross : "";
+    else if (k === "hourlyRateGross") next.monthlyGross = v.trim() ? fr(monthlyFromHourly(raw(v), w)) || next.monthlyGross : "";
+    else if (next.hourlyRateGross) next.monthlyGross = fr(monthlyFromHourly(raw(next.hourlyRateGross), w)) || next.monthlyGross;
+    setPay(next);
+  };
+  const payField = (k: "weeklyHours" | "hourlyRateGross" | "monthlyGross", label: string, placeholder?: string) => (
+    <div>
+      <Label htmlFor={`${prefix}k-${k}`}>{label}</Label>
+      <Input id={`${prefix}k-${k}`} name={prefix + k} value={pay[k]} onChange={(e) => onPay(k, e.target.value)} inputMode="decimal" placeholder={placeholder} aria-invalid={!!err(k)} />
+      {err(k) && <p className="mt-1 text-xs text-danger">{err(k)}</p>}
+    </div>
+  );
   const err = (k: string) => errors[prefix + k] ?? errors[k];
   const f = (k: keyof ContractValues, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
@@ -27,9 +48,10 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
       </div>
       {f("position", "Poste", { placeholder: "Ex. Commis de cuisine, Serveur" }, true)}
       {f("startDate", "Date de début", { type: "date" }, true)}
+      {f("hireTime", "Heure d'embauche (DPAE)", { type: "time" })}
       {fixed ? f("endDate", "Date de fin", { type: "date" }, true) : <div />}
       {f("trialEndDate", "Fin de la période d'essai", { type: "date" })}
-      {f("weeklyHours", "Durée hebdomadaire (h)", { inputMode: "decimal", placeholder: "Ex. 39" })}
+      {payField("weeklyHours", "Durée hebdomadaire (h)", "Ex. 39")}
       <div>
         <Label htmlFor={`${prefix}k-level`}>Niveau HCR</Label>
         <Select id={`${prefix}k-level`} name={prefix + "level"} defaultValue={initial?.level ?? ""}><option value="">—</option>{HCR_LEVELS.map((l) => <option key={l}>{l}</option>)}</Select>
@@ -46,8 +68,9 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         <Label htmlFor={`${prefix}k-meal`}>Repas</Label>
         <Select id={`${prefix}k-meal`} name={prefix + "mealBenefit"} defaultValue={initial?.mealBenefit ?? "nature"}>{MEAL_BENEFITS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select>
       </div>
-      {f("hourlyRateGross", "Taux horaire brut (€)", { inputMode: "decimal" })}
-      {f("monthlyGross", "Salaire mensuel brut (€)", { inputMode: "decimal" })}
+      {payField("hourlyRateGross", "Taux horaire brut (€)")}
+      {payField("monthlyGross", "Salaire mensuel brut (€)")}
+      <p className="text-[11px] text-muted sm:col-span-2">Remplir le taux horaire calcule le salaire mensuel, et inversement : durée × 52 ÷ 12 (35 h = 151,67 h), heures au-delà de 35 h majorées selon la convention HCR (+10 % de la 36e à la 39e, +20 % de la 40e à la 43e, +50 % au-delà ; 39 h = 170,73 h payées). À valider par l&apos;expert-comptable.</p>
       {kind === "cdd" || kind === "extra" || kind === "saisonnier" ? (
         <div>
           <Label htmlFor={`${prefix}k-reason`} required={kind === "cdd"}>Motif du recours</Label>
