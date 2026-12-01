@@ -9,7 +9,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PW = process.env.DEMO_PASSWORD;
@@ -1196,15 +1196,41 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
   await p.goto(BASE + "/alertes");
   await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
+  // Devis du réparateur en PDF (lu automatiquement), validé par la direction ; étapes de la panne.
   await p.goto(issueUrl);
+  const quotePdf = await (async () => {
+    const d = await PDFDocument.create(); const pg1 = d.addPage(); const f = await d.embedFont(StandardFonts.Helvetica);
+    ["LAVAGE PRO SERVICE", "Devis N° LP-204", "Total HT 210,00 EUR", "TVA 20% 42,00", "Total TTC 252,00 EUR"].forEach((t, i) => pg1.drawText(t, { x: 50, y: 760 - i * 18, size: 11, font: f }));
+    return Buffer.from(await d.save());
+  })();
+  await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
+  await p.fill("#qf-r", "Lavage Pro Service");
+  await p.getByRole("button", { name: "Ajouter le devis" }).click();
+  await p.getByText(/Lu dans le PDF : 210,00\s€ HT, 252,00\s€ TTC/).waitFor();
+  await p.getByRole("button", { name: "Valider le devis" }).click();
+  await p.locator('[data-quote="valide"]').waitFor();
+  await p.locator('[data-stage="valide"]').waitFor();
+  await shot(p, "49b-maintenance-devis-valide");
   await p.fill("#in-desc", "Résistance de rinçage remplacée");
   await p.fill("#in-c", "245,80");
   await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();
   await p.getByText("Intervention enregistrée.").waitFor();
+  // Réparée, facture attendue ; facture déposée (montant saisi) : panne clôturée, coûts du mois.
+  await p.goto(issueUrl);
+  await p.locator('[data-stage="reparee"]').waitFor();
+  await p.getByText("Réparée : facture du réparateur attendue.").waitFor();
+  await p.getByText("Déposer ou saisir la facture").click();
+  await p.fill("#if-ht", "215,50");
+  await p.getByRole("button", { name: "Rattacher la facture" }).click();
+  await p.locator('[data-stage="cloturee"]').waitFor();
   await p.goto(BASE + "/maintenance");
   await p.getByText("Aucune panne en cours.").waitFor();
-  await p.getByText(/245,80/).first().waitFor();
+  await p.getByText(/215,50/).first().waitFor();
   await shot(p, "49-maintenance-registre");
+  await p.goto(BASE + "/maintenance/couts");
+  await p.locator("[data-year-total]").getByText(/215,50/).waitFor();
+  await p.locator("[data-repairers]").getByText("Lavage Pro Service").waitFor();
+  await shot(p, "49c-maintenance-couts");
 });
 
 await step("plan de salle sur téléphone : salle créée, tables ronde et carrée, numéro libre, glisser, enregistré", async () => {

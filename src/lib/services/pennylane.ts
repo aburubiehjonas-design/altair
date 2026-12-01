@@ -13,6 +13,7 @@ import { Money, type Figure } from "@/lib/finance";
 import { PENNYLANE_KINDS, PennylaneError, mapLines, mapRecord, parseMe, pennylaneGet, pennylaneList, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { addDays } from "@/lib/reservations/rules";
 import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
+import { autoLinkInvoices } from "./maintenance-repairs";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -154,6 +155,10 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
     }
   }
   if (result.supplier_invoice && !result.supplier_invoice.error) lineSync = await syncInvoiceLines(c.organizationId, establishmentId, token, dbx, fetcher);
+  // Factures de réparation : rattachées aux pannes dont le devis est validé (même réparateur, montant proche). Jamais bloquant.
+  if (result.supplier_invoice && !result.supplier_invoice.error) {
+    await autoLinkInvoices(c.organizationId, establishmentId, now, dbx).catch((e) => console.error("[pennylane] factures de réparation", e));
+  }
   const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
   const outcome = syncOutcome(parts);
   const okAny = outcome !== "error";
@@ -182,7 +187,8 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
  * plus de jeton (restes d'une ancienne connexion), parmi ceux auxquels la personne a accès. Les réglages affichés (société, 4 derniers caractères du jeton,
  * résultat de la dernière lecture) sont effacés aussi. Rien n'est jamais supprimé dans Pennylane.
  * La table pennylane_records est la seule à contenir des données issues de Pennylane (aucune table de rapprochement :
- * la comparaison avec les factures d'ALTAIR est recalculée à chaque affichage).
+ * la comparaison avec les factures d'ALTAIR est recalculée à chaque affichage), à une exception : les factures de réparation
+ * rattachées depuis Pennylane (maintenance_invoices, source « pennylane ») sont effacées avec elles (clé étrangère en cascade).
  */
 export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<{ recordsDeleted: number; historyDeleted: number }> {
   assertPermission(ctx, "connect.manage");

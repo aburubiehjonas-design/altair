@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.137.0] — 01/12/2026 — Cycle complet d'une panne et coûts de maintenance
+### Ajouté
+- **Panne signalée = responsables prévenus** : la direction (droit « valider les devis ») et les responsables maintenance de l'établissement reçoivent une notification (nouveau sujet « Pannes et réparations » du centre de notifications : cloche, e-mail, téléphone ; SMS désactivé par défaut). La personne qui a signalé est prévenue quand la panne est réparée.
+- **Devis du réparateur** (fiche de la panne) : PDF ou photo déposé, **PDF lu automatiquement sur le serveur** (facture électronique Factur-X intégrée, sinon texte du PDF : totaux HT, TVA, TTC, numéro, date, SIRET), la saisie l'emporte toujours ; plusieurs devis possibles. **Validation ou refus par la direction** (nouveau droit `maintenance.approve`, propriétaire, administrateur et directeur) : valider un devis refuse les autres devis en attente ; refus avec motif. Devis à valider sur `/maintenance` et dans les Alertes.
+- **Facture rattachée automatiquement** : après chaque lecture Pennylane et à la validation d'un devis, la facture fournisseur Pennylane du **même réparateur** dont le montant est **à 10 % près du devis validé** est rattachée à la panne, **seulement s'il n'y en a qu'une** (sinon proposée en un clic avec la raison). Sinon : PDF de la facture déposé et lu, ou montant saisi. Une mauvaise facture se détache avec un motif et n'est plus jamais rattachée automatiquement.
+- **Étapes de la panne** : signalée → devis reçu → devis validé → réparée → facture rattachée (clôturée) ; « réparée, facture attendue » tant qu'un devis validé n'a pas sa facture.
+- **Coûts de maintenance** (`/maintenance/couts`) : total de l'année comparé à la même période N-1, mois en cours, réparations engagées (devis validés sans facture), part du chiffre d'affaires HT ; par mois (graphique et tableau avec N-1), par type (réparations, entretien, contrôles), par réparateur, par équipement et par mois. Avec le droit « finance.view » : écart avec les charges « Nettoyage et maintenance » du résultat estimé.
+- Fiche équipement : factures de l'équipement et ajout d'une facture d'entretien ou de contrôle.
+### Modifié
+- Coût sur 12 mois (registre, fiche équipement, page Maintenance) : factures rattachées + interventions chiffrées dont la panne n'a pas de facture (**la facture fait foi**, jamais de double comptage).
+### Technique
+- Migration 0100 (`maintenance_devis_factures`) : tables `maintenance_quotes` (un seul devis validé par panne, jamais supprimé) et `maintenance_invoices` (une pièce Pennylane rattachée une seule fois à la fois ; détachement avec motif ; une facture lue dans Pennylane disparaît avec les pièces à la déconnexion). Dépendance `unpdf` (pdf.js, licence Apache 2.0) pour lire les PDF sans service externe. `src/lib/maintenance/` (lecture des montants, rapprochement, tableau des coûts), `src/lib/services/maintenance-repairs.ts`, route `/maintenance/document/[devis|facture]/[id]`. ADR-150, K-240 à K-242.
+### Tests
+- Unitaires `maintenance-repairs-rules` (montants à la française, texte de PDF, Factur-X, étapes, rapprochement, tableau des coûts) ; intégration `maintenance-repairs` (notifications, PDF généré lu, droits et isolation, validation, rattachement automatique unique et idempotent, détachement, Factur-X, gardes de suppression, coûts avec N-1, déconnexion Pennylane).
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

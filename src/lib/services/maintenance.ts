@@ -12,6 +12,7 @@ import { INTERVENTION_KINDS, ISSUE_SEVERITIES, ISSUE_STATUSES, addMonths, repair
 import { toDecimal } from "@/lib/finance";
 import { sniffMime } from "./employee-space";
 import { writeAudit } from "./audit";
+import { dispatchNotification, membersWith } from "./notification-center";
 import { requireEstablishment } from "./scope";
 
 export { MaintenanceError };
@@ -31,7 +32,7 @@ async function loadEquipment(ctx: AccessContext, id: string, dbx: DB) {
 }
 
 /** Montant HT facultatif saisi à la française (« 180,50 ») : chaîne Decimal à 2 décimales, jamais de flottant. */
-const cost = z.string().optional().nullable().transform((v, c) => {
+export const cost = z.string().optional().nullable().transform((v, c) => {
   const s = (v ?? "").replace(/[\s €]/g, "").replace(",", ".");
   if (!s) return null;
   try { const d = toDecimal(s, "Coût"); if (d.isNegative()) throw new Error(); return d.toDecimalPlaces(2).toFixed(2); }
@@ -81,9 +82,16 @@ export async function equipmentRegister(ctx: AccessContext, establishmentId: str
       .from(i).where(and(inArray(i.equipmentId, ids), isNull(i.cancelledAt))).groupBy(i.equipmentId),
     dbx.select({ equipmentId: p.equipmentId, n: sql<number>`count(*)::int`, blocking: sql<number>`count(*) filter (where ${p.severity} = 'bloquant')::int` })
       .from(p).where(and(inArray(p.equipmentId, ids), sql`${p.status} <> 'resolu'`)).groupBy(p.equipmentId),
-    dbx.select({ equipmentId: i.equipmentId, total: sql<string | null>`sum(${i.costHt})::text`, priced: sql<number>`count(${i.costHt})::int`, count: sql<number>`count(*)::int`,
-      repairs: sql<number>`count(*) filter (where ${i.kind} = 'curative')::int` })
-      .from(i).where(and(inArray(i.equipmentId, ids), isNull(i.cancelledAt), sql`${i.performedOn} BETWEEN ${from}::date AND ${today}::date`)).groupBy(i.equipmentId),
+    // Coût : factures de réparation et d'entretien rattachées (HT) + interventions chiffrées dont la panne n'a pas de facture (la facture fait foi).
+    dbx.execute<{ equipment_id: string; total: string | null; priced: number; count: number; repairs: number }>(sql`
+      SELECT equipment_id, sum(cost)::text AS total, count(cost)::int AS priced, count(*)::int AS count, count(*) FILTER (WHERE repair)::int AS repairs FROM (
+        SELECT equipment_id, cost_ht AS cost, (kind = 'curative' OR issue_id IS NOT NULL) AS repair FROM maintenance_interventions iv
+        WHERE equipment_id IN (${sql.join(ids.map((x) => sql`${x}::uuid`), sql`, `)}) AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${today}::date
+          AND (issue_id IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = iv.issue_id AND mi.cancelled_at IS NULL))
+        UNION ALL
+        SELECT equipment_id, amount_ht AS cost, kind = 'reparation' AS repair FROM maintenance_invoices
+        WHERE equipment_id IN (${sql.join(ids.map((x) => sql`${x}::uuid`), sql`, `)}) AND cancelled_at IS NULL AND invoice_date BETWEEN ${from}::date AND ${today}::date
+      ) c GROUP BY equipment_id`).then((r) => r.rows.map((x) => ({ equipmentId: x.equipment_id, total: x.total, priced: Number(x.priced), count: Number(x.count), repairs: Number(x.repairs) }))),
   ]);
   const L = new Map(last.map((x) => [x.equipmentId, x])), O = new Map(open.map((x) => [x.equipmentId, x])), S = new Map(spent.map((x) => [x.equipmentId, x]));
   return eqs.map((e) => {
@@ -135,6 +143,17 @@ export async function reportIssue(ctx: AccessContext, input: z.input<typeof issu
     const [row] = await tx.insert(schema.maintenanceIssues).values({ organizationId: ctx.organizationId, establishmentId: e.establishmentId, equipmentId: e.id, title: d.title, description: d.description,
       severity: d.severity, photo: mime ? Buffer.from(photo!) : null, photoMime: mime, reportedBy: ctx.userId }).returning({ id: schema.maintenanceIssues.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "maintenance_issue.report", entityType: "maintenance_issue", entityId: row!.id, after: { ...d, photo: !!mime } });
+    // Direction et responsables maintenance de l'établissement prévenus aussitôt (cloche, e-mail, téléphone selon leurs choix).
+    const to = [...new Set([
+      ...await membersWith(tx, ctx.organizationId, "maintenance.manage", e.establishmentId, ctx.userId),
+      ...await membersWith(tx, ctx.organizationId, "maintenance.approve", e.establishmentId, ctx.userId),
+    ])];
+    if (to.length) {
+      const [me] = await tx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, ctx.userId));
+      const sev = d.severity === "bloquant" ? "Panne bloquante" : d.severity === "genant" ? "Panne" : "Petite panne";
+      await dispatchNotification(tx, ctx.organizationId, to, { category: "maintenance", kind: "panne_signalee", title: `${sev} : ${e.name}`,
+        body: `${d.title}${me ? ` · signalée par ${me.name}` : ""}`, href: `/maintenance/pannes/${row!.id}` });
+    }
     return row!;
   });
 }
@@ -191,6 +210,10 @@ export async function setIssueStatus(ctx: AccessContext, input: { id: string; st
       : { status, resolution: null, resolvedAt: null, resolvedBy: null })
       .where(eq(schema.maintenanceIssues.id, before.id)).returning({ id: schema.maintenanceIssues.id, status: schema.maintenanceIssues.status });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "maintenance_issue.status", entityType: "maintenance_issue", entityId: before.id, before: { status: before.status }, after: { status, resolution } });
+    if (status === "resolu" && before.status !== "resolu") {
+      const [rep] = await tx.select({ by: schema.maintenanceIssues.reportedBy }).from(schema.maintenanceIssues).where(eq(schema.maintenanceIssues.id, before.id));
+      if (rep && rep.by !== ctx.userId) await dispatchNotification(tx, ctx.organizationId, [rep.by], { category: "maintenance", kind: "panne_reparee", title: `Panne réparée : ${before.equipmentName}`, body: resolution ?? "", href: `/maintenance/pannes/${before.id}` });
+    }
     return row!;
   });
 }
@@ -261,13 +284,19 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
   });
 }
 
-/** Coût HT des interventions sur une période (somme en Decimal), null si aucune intervention chiffrée (« Donnée manquante »). */
+/** Coût HT des factures de maintenance et des interventions sans facture sur une période (somme SQL exacte), null si rien n'est chiffré (« Donnée manquante »). */
 export async function maintenanceCost(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const i = schema.maintenanceInterventions;
-  const [r] = await dbx.select({ total: sql<string | null>`sum(${i.costHt})::text`, priced: sql<number>`count(${i.costHt})::int`, count: sql<number>`count(*)::int` }).from(i)
-    .where(and(eq(i.organizationId, ctx.organizationId), eq(i.establishmentId, establishmentId), isNull(i.cancelledAt), sql`${i.performedOn} BETWEEN ${from}::date AND ${to}::date`));
+  const r = (await dbx.execute<{ total: string | null; priced: number; count: number }>(sql`
+    SELECT sum(cost)::text AS total, count(cost)::int AS priced, count(*)::int AS count FROM (
+      SELECT cost_ht AS cost FROM maintenance_interventions iv
+      WHERE organization_id = ${ctx.organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${to}::date
+        AND (issue_id IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = iv.issue_id AND mi.cancelled_at IS NULL))
+      UNION ALL
+      SELECT amount_ht FROM maintenance_invoices
+      WHERE organization_id = ${ctx.organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL AND invoice_date BETWEEN ${from}::date AND ${to}::date
+    ) c`)).rows[0];
   return { totalHt: r?.total ?? null, priced: Number(r?.priced ?? 0), count: Number(r?.count ?? 0) };
 }
 

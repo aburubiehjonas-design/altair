@@ -1,0 +1,449 @@
+/**
+ * Cycle complet d'une panne (v0.137) : devis du réparateur (PDF lu automatiquement ou montant saisi) validé ou refusé par
+ * la direction, facture rattachée automatiquement (Pennylane : même réparateur et montant proche du devis validé),
+ * déposée en PDF ou saisie, et tableau des coûts de réparation et d'entretien par mois, par équipement et par réparateur.
+ * Montants en Decimal ; rien n'est jamais renvoyé vers Pennylane (comptabilité officielle).
+ */
+import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { toDecimal } from "@/lib/finance";
+import type { Figure } from "@/lib/finance/data-status";
+import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
+import type { ReadDocument } from "@/lib/maintenance/invoice-text";
+import { autoMatch, buildCostReport, issueStage, kindOfIntervention, scoreCandidates, shareOfRevenue, type CostLine, type MatchCandidate } from "@/lib/maintenance/rules";
+import { MaintenanceError, cost, getIssue } from "./maintenance";
+import { dispatchNotification, membersWith } from "./notification-center";
+import { getOperatingResult } from "./reporting";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+const Q = schema.maintenanceQuotes, I = schema.maintenanceInvoices, P = schema.maintenanceIssues, R = schema.pennylaneRecords;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const optDate = z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+const eur = (v: string | null) => (v === null ? null : `${toDecimal(v, "Montant").toFixed(2).replace(".", ",")} €`);
+const amountText = (ht: string | null, ttc: string | null) => [ht && `${eur(ht)} HT`, ttc && `${eur(ttc)} TTC`].filter(Boolean).join(" · ");
+
+export interface UploadedDocument { bytes: Uint8Array; name: string | null }
+
+/** Contrôle du fichier déposé (PDF ou photo, 4,5 Mo) et lecture automatique des montants (PDF seulement). */
+async function takeDocument(doc: UploadedDocument | null) {
+  if (!doc || !doc.bytes.length) return null;
+  if (doc.bytes.length > DOCUMENT_MAX_BYTES) throw new MaintenanceError("Document trop lourd : 4,5 Mo au maximum.");
+  const mime = sniffDocumentMime(doc.bytes);
+  if (!mime) throw new MaintenanceError("Le document doit être un PDF ou une photo (JPEG, PNG, WebP).");
+  const read = await readRepairDocument(doc.bytes, mime);
+  return { bytes: Buffer.from(doc.bytes), mime, name: (doc.name ?? "").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 120) || null, read };
+}
+
+const extractedJson = (r: ReadDocument | null | undefined) => (r ? { ...r } : null);
+
+/* ──────────────── Notifications ──────────────── */
+
+async function notifyApprovers(tx: Tx | DB, organizationId: string, establishmentId: string, except: string | null, n: { kind: string; title: string; body: string; href: string }) {
+  const to = await membersWith(tx, organizationId, "maintenance.approve", establishmentId, except);
+  if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", ...n });
+}
+
+/* ──────────────── Devis ──────────────── */
+
+export const quoteSchema = z.object({
+  issueId: z.string().uuid("Panne invalide"),
+  repairer: optText(120),
+  quoteRef: optText(80),
+  receivedOn: optDate,
+  amountHt: cost,
+  amountTtc: cost,
+  note: optText(1000),
+});
+
+/**
+ * Ajoute le devis d'un réparateur à une panne. Un PDF déposé est lu : montants, numéro et date trouvés remplissent ce qui
+ * n'a pas été saisi (la saisie l'emporte toujours). Sans montant lisible ni saisi, rien n'est enregistré.
+ */
+export async function addQuote(ctx: AccessContext, input: z.input<typeof quoteSchema>, doc: UploadedDocument | null, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.manage");
+  const d = quoteSchema.parse(input);
+  const issue = await getIssue(ctx, d.issueId, dbx);
+  if (issue.status === "resolu") throw new MaintenanceError("Cette panne est déjà réparée.");
+  const file = await takeDocument(doc);
+  const read = file?.read ?? null;
+  const [eqp] = await dbx.select({ partner: schema.equipment.servicePartner }).from(schema.equipment).where(eq(schema.equipment.id, issue.equipmentId));
+  const repairer = d.repairer ?? read?.seller ?? eqp?.partner ?? null;
+  if (!repairer) throw new MaintenanceError("Indiquez le nom du réparateur.");
+  const amountHt = d.amountHt ?? read?.totalHt ?? null;
+  const amountTtc = d.amountTtc ?? (d.amountHt ? null : read?.totalTtc ?? null);
+  if (!amountHt && !amountTtc) {
+    throw new MaintenanceError(file ? (file.mime === "application/pdf" ? "Montant introuvable dans le PDF : saisissez le montant du devis." : "Une photo n'est pas lue automatiquement : saisissez le montant du devis.") : "Indiquez le montant du devis ou déposez le PDF.");
+  }
+  const today = parisDay(now);
+  const receivedOn = d.receivedOn ?? (read?.date && read.date <= today ? read.date : today);
+  if (receivedOn > today) throw new MaintenanceError("Le devis ne peut pas être daté dans le futur.");
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(Q).values({
+      organizationId: ctx.organizationId, establishmentId: issue.establishmentId, issueId: issue.id, repairer, quoteRef: d.quoteRef ?? read?.number ?? null, receivedOn,
+      amountHt, amountTtc, note: d.note, document: file?.bytes ?? null, documentMime: file?.mime ?? null, documentName: file?.name ?? null, extracted: extractedJson(read), createdBy: ctx.userId,
+    }).returning({ id: Q.id });
+    if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, issue.id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "maintenance_quote.create", entityType: "maintenance_quote", entityId: row!.id,
+      after: { issueId: issue.id, repairer, amountHt, amountTtc, document: !!file, read: read ? { method: read.method, totalHt: read.totalHt, totalTtc: read.totalTtc } : null } });
+    await notifyApprovers(tx, ctx.organizationId, issue.establishmentId, ctx.userId, {
+      kind: "devis_a_valider", title: `Devis à valider : ${issue.equipmentName}`, body: `${repairer} · ${amountText(amountHt, amountTtc)} · ${issue.title}`, href: `/maintenance/pannes/${issue.id}`,
+    });
+    return { id: row!.id, repairer, amountHt, amountTtc, read };
+  });
+}
+
+async function loadQuote(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new MaintenanceError("Devis introuvable.");
+  const [q] = await dbx.select({ id: Q.id, establishmentId: Q.establishmentId, issueId: Q.issueId, status: Q.status, repairer: Q.repairer, amountHt: Q.amountHt, amountTtc: Q.amountTtc, createdBy: Q.createdBy })
+    .from(Q).where(and(eq(Q.id, id), eq(Q.organizationId, ctx.organizationId)));
+  if (!q) throw new MaintenanceError("Devis introuvable.");
+  await requireEstablishment(ctx, q.establishmentId, dbx);
+  return q;
+}
+
+/**
+ * Validation (ou refus) d'un devis par la direction. Valider un devis refuse les autres devis en attente de la même panne ;
+ * la facture Pennylane du réparateur est aussitôt recherchée (elle peut être déjà arrivée).
+ */
+export async function decideQuote(ctx: AccessContext, input: { id: string; decision: string; note?: string | null }, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.approve");
+  const decision = z.enum(["valide", "refuse"], { message: "Décision invalide" }).parse(input.decision);
+  const q = await loadQuote(ctx, input.id, dbx);
+  if (q.status !== "a_valider") throw new MaintenanceError("Ce devis a déjà été traité.");
+  const issue = await getIssue(ctx, q.issueId, dbx);
+  if (issue.status === "resolu") throw new MaintenanceError("Cette panne est déjà réparée.");
+  const note = input.note?.trim().slice(0, 500) || null;
+  if (decision === "refuse" && !note) throw new MaintenanceError("Indiquez pourquoi le devis est refusé (le réparateur pourra en refaire un).");
+  await dbx.transaction(async (tx) => {
+    if (decision === "valide") {
+      const [already] = await tx.select({ id: Q.id }).from(Q).where(and(eq(Q.issueId, q.issueId), eq(Q.status, "valide")));
+      if (already) throw new MaintenanceError("Un autre devis est déjà validé pour cette panne.");
+    }
+    const [row] = await tx.update(Q).set({ status: decision, decidedBy: ctx.userId, decidedAt: now, decisionNote: note })
+      .where(and(eq(Q.id, q.id), eq(Q.status, "a_valider"))).returning({ id: Q.id });
+    if (!row) throw new MaintenanceError("Ce devis a déjà été traité.");
+    if (decision === "valide") {
+      await tx.update(Q).set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: "Autre devis retenu" }).where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")));
+      if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, q.issueId));
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `maintenance_quote.${decision === "valide" ? "approve" : "reject"}`, entityType: "maintenance_quote", entityId: q.id,
+      before: { status: q.status }, after: { status: decision, note } });
+    if (q.createdBy !== ctx.userId) {
+      await dispatchNotification(tx, ctx.organizationId, [q.createdBy], { category: "maintenance", kind: "devis_decide", title: `Devis ${decision === "valide" ? "validé" : "refusé"} : ${issue.equipmentName}`,
+        body: `${q.repairer} · ${amountText(q.amountHt, q.amountTtc)}${note ? ` · ${note}` : ""}`, href: `/maintenance/pannes/${issue.id}` });
+    }
+  });
+  if (decision === "valide") await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx);
+}
+
+/* ──────────────── Factures ──────────────── */
+
+/** HT d'une facture Pennylane : montant hors taxes de la pièce, sinon somme des lignes lues ; null si inconnu (jamais déduit du TTC). */
+export function pennylaneHt(raw: unknown, lines: { lineHt: string | null }[] | null): string | null {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  for (const k of ["currency_amount_before_tax", "amount_before_tax", "total_before_tax", "currency_tax_exclusive_amount"]) {
+    const v = o[k];
+    if ((typeof v === "string" || typeof v === "number") && /^-?\d+(\.\d+)?$/.test(String(v))) return toDecimal(String(v), "Montant HT").abs().toFixed(2);
+  }
+  if (lines?.length && lines.every((l) => l.lineHt !== null)) return lines.reduce((s, l) => s.plus(toDecimal(l.lineHt!, "Ligne HT")), toDecimal("0")).toFixed(2);
+  return null;
+}
+
+const recordAmounts = (r: { amount: string | null; raw: unknown; lines: { lineHt: string | null }[] | null }) => ({
+  amountTtc: r.amount === null ? null : toDecimal(r.amount, "Montant").abs().toFixed(2),
+  amountHt: pennylaneHt(r.raw, r.lines),
+});
+
+/** Pièces Pennylane déjà rattachées une fois (même détachées) : jamais reprises automatiquement. */
+async function usedRecordIds(dbx: DB | Tx, organizationId: string, activeOnly: boolean) {
+  const rows = await dbx.select({ id: I.pennylaneRecordId }).from(I)
+    .where(and(eq(I.organizationId, organizationId), isNotNull(I.pennylaneRecordId), activeOnly ? isNull(I.cancelledAt) : undefined));
+  return rows.map((r) => r.id!).filter(Boolean);
+}
+
+async function pennylaneCandidates(dbx: DB | Tx, organizationId: string, establishmentId: string, exclude: string[]): Promise<(MatchCandidate & { raw: unknown; lines: { lineHt: string | null }[] | null; amount: string | null })[]> {
+  const rows = await dbx.select({ id: R.id, thirdParty: R.thirdParty, label: R.label, number: R.number, date: R.date, amount: R.amount, raw: R.raw, lines: R.lines }).from(R)
+    .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId), eq(R.kind, "supplier_invoice"), exclude.length ? notInArray(R.id, exclude) : undefined))
+    .orderBy(desc(R.date)).limit(2000);
+  return rows.map((r) => ({ ...r, ...recordAmounts(r) }));
+}
+
+/**
+ * Rattachement automatique (après chaque lecture Pennylane et à la validation d'un devis) : pour chaque panne de
+ * l'établissement dont un devis est validé et qui n'a pas encore de facture, la facture Pennylane du même réparateur
+ * dont le montant colle au devis (à 10 % près) est rattachée — seulement s'il n'y en a qu'une. Sans personne connectée.
+ */
+export async function autoLinkInvoices(organizationId: string, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const open = await dbx.select({ quoteId: Q.id, issueId: Q.issueId, repairer: Q.repairer, amountHt: Q.amountHt, amountTtc: Q.amountTtc, receivedOn: Q.receivedOn,
+    equipmentId: P.equipmentId, equipmentName: schema.equipment.name, title: P.title })
+    .from(Q).innerJoin(P, eq(P.id, Q.issueId)).innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
+    .where(and(eq(Q.organizationId, organizationId), eq(Q.establishmentId, establishmentId), eq(Q.status, "valide"),
+      sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${Q.issueId} AND mi.cancelled_at IS NULL)`));
+  if (!open.length) return 0;
+  let linked = 0;
+  const taken = new Set(await usedRecordIds(dbx, organizationId, false));
+  const all = await pennylaneCandidates(dbx, organizationId, establishmentId, [...taken]);
+  for (const o of open) {
+    const pool = all.filter((c) => !taken.has(c.id));
+    const best = autoMatch(scoreCandidates({ repairer: o.repairer, amountHt: o.amountHt, amountTtc: o.amountTtc, from: o.receivedOn }, pool));
+    if (!best) continue;
+    const c = all.find((x) => x.id === best.candidate.id)!;
+    const ok = await dbx.transaction(async (tx) => {
+      const [row] = await tx.insert(I).values({
+        organizationId, establishmentId, equipmentId: o.equipmentId, issueId: o.issueId, quoteId: o.quoteId, source: "pennylane", pennylaneRecordId: c.id, kind: "reparation",
+        repairer: c.thirdParty ?? o.repairer, invoiceNumber: c.number, invoiceDate: c.date ?? parisDay(now), amountHt: c.amountHt, amountTtc: c.amountTtc, auto: true, matchReason: best.reason,
+      }).onConflictDoNothing().returning({ id: I.id });
+      if (!row) return false;
+      await writeAudit(tx, { organizationId, userId: null, action: "maintenance_invoice.auto_link", entityType: "maintenance_invoice", entityId: row.id,
+        after: { issueId: o.issueId, pennylaneRecordId: c.id, reason: best.reason, amountHt: c.amountHt, amountTtc: c.amountTtc } });
+      await notifyApprovers(tx, organizationId, establishmentId, null, {
+        kind: "facture_rattachee", title: `Facture rattachée : ${o.equipmentName}`, body: `${c.thirdParty ?? o.repairer} · ${amountText(c.amountHt, c.amountTtc)} · ${best.reason}`, href: `/maintenance/pannes/${o.issueId}`,
+      });
+      return true;
+    });
+    if (ok) { linked++; taken.add(c.id); }
+  }
+  return linked;
+}
+
+export const invoiceSchema = z.object({
+  issueId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Panne invalide"),
+  equipmentId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Équipement invalide"),
+  kind: z.enum(["entretien", "reparation", "controle"]).optional().nullable(),
+  pennylaneRecordId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Facture Pennylane invalide"),
+  repairer: optText(120),
+  invoiceNumber: optText(80),
+  invoiceDate: optDate,
+  amountHt: cost,
+  amountTtc: cost,
+});
+
+/**
+ * Rattache une facture à une panne (ou à un équipement pour un entretien) : facture Pennylane choisie dans les
+ * propositions, PDF déposé (lu automatiquement) ou montant saisi. Une panne n'a qu'une facture active.
+ */
+export async function attachInvoice(ctx: AccessContext, input: z.input<typeof invoiceSchema>, doc: UploadedDocument | null, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.manage");
+  const d = invoiceSchema.parse(input);
+  const today = parisDay(now);
+  let establishmentId: string, equipmentId: string, issueId: string | null = null, quoteId: string | null = null, label: string;
+  if (d.issueId) {
+    const issue = await getIssue(ctx, d.issueId, dbx);
+    establishmentId = issue.establishmentId; equipmentId = issue.equipmentId; issueId = issue.id; label = issue.equipmentName;
+    const [active] = await dbx.select({ id: I.id }).from(I).where(and(eq(I.issueId, issue.id), isNull(I.cancelledAt)));
+    if (active) throw new MaintenanceError("Cette panne a déjà sa facture : détachez-la d'abord pour en mettre une autre.");
+    const [valid] = await dbx.select({ id: Q.id }).from(Q).where(and(eq(Q.issueId, issue.id), eq(Q.status, "valide")));
+    quoteId = valid?.id ?? null;
+  } else if (d.equipmentId) {
+    const [e] = await dbx.select({ id: schema.equipment.id, establishmentId: schema.equipment.establishmentId, name: schema.equipment.name }).from(schema.equipment)
+      .where(and(eq(schema.equipment.id, d.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
+    if (!e) throw new MaintenanceError("Équipement introuvable.");
+    await requireEstablishment(ctx, e.establishmentId, dbx);
+    establishmentId = e.establishmentId; equipmentId = e.id; label = e.name;
+  } else throw new MaintenanceError("Choisissez la panne ou l'équipement.");
+  const kind = issueId ? "reparation" : d.kind ?? "entretien";
+
+  let values: Omit<typeof I.$inferInsert, "organizationId" | "establishmentId" | "equipmentId" | "issueId" | "quoteId" | "kind">;
+  if (d.pennylaneRecordId) {
+    const [r] = await dbx.select({ id: R.id, thirdParty: R.thirdParty, number: R.number, date: R.date, amount: R.amount, raw: R.raw, lines: R.lines }).from(R)
+      .where(and(eq(R.id, d.pennylaneRecordId), eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, establishmentId), eq(R.kind, "supplier_invoice")));
+    if (!r) throw new MaintenanceError("Facture Pennylane introuvable pour cet établissement.");
+    if ((await usedRecordIds(dbx, ctx.organizationId, true)).includes(r.id)) throw new MaintenanceError("Cette facture Pennylane est déjà rattachée à une autre panne.");
+    const a = recordAmounts(r);
+    if (!a.amountHt && !a.amountTtc) throw new MaintenanceError("Cette facture Pennylane n'a pas de montant.");
+    values = { source: "pennylane", pennylaneRecordId: r.id, repairer: r.thirdParty, invoiceNumber: r.number, invoiceDate: r.date ?? today, amountHt: a.amountHt, amountTtc: a.amountTtc, linkedBy: ctx.userId, matchReason: "Choisie dans les factures Pennylane" };
+  } else {
+    const file = await takeDocument(doc);
+    const read = file?.read ?? null;
+    const amountHt = d.amountHt ?? read?.totalHt ?? null;
+    const amountTtc = d.amountTtc ?? (d.amountHt ? null : read?.totalTtc ?? null);
+    if (!amountHt && !amountTtc) {
+      throw new MaintenanceError(file ? (file.mime === "application/pdf" ? "Montant introuvable dans le PDF : saisissez le montant de la facture." : "Une photo n'est pas lue automatiquement : saisissez le montant de la facture.") : "Indiquez le montant de la facture ou déposez le PDF.");
+    }
+    const invoiceDate = d.invoiceDate ?? (read?.date && read.date <= today ? read.date : today);
+    if (invoiceDate > today) throw new MaintenanceError("La facture ne peut pas être datée dans le futur.");
+    let repairer = d.repairer ?? read?.seller ?? null;
+    if (!repairer && quoteId) repairer = (await dbx.select({ repairer: Q.repairer }).from(Q).where(eq(Q.id, quoteId)))[0]?.repairer ?? null;
+    values = { source: file ? "document" : "saisie", repairer, invoiceNumber: d.invoiceNumber ?? read?.number ?? null, invoiceDate, amountHt, amountTtc,
+      document: file?.bytes ?? null, documentMime: file?.mime ?? null, documentName: file?.name ?? null, extracted: extractedJson(read), linkedBy: ctx.userId };
+  }
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(I).values({ ...values, organizationId: ctx.organizationId, establishmentId, equipmentId, issueId, quoteId, kind }).returning({ id: I.id, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "maintenance_invoice.attach", entityType: "maintenance_invoice", entityId: row!.id,
+      after: { issueId, equipmentId, source: values.source, pennylaneRecordId: values.pennylaneRecordId ?? null, amountHt: values.amountHt, amountTtc: values.amountTtc } });
+    if (issueId) {
+      await notifyApprovers(tx, ctx.organizationId, establishmentId, ctx.userId, {
+        kind: "facture_rattachee", title: `Facture rattachée : ${label}`, body: `${values.repairer ?? "Réparateur"} · ${amountText(values.amountHt ?? null, values.amountTtc ?? null)}`, href: `/maintenance/pannes/${issueId}`,
+      });
+    }
+    return row!;
+  });
+}
+
+/** Détache une facture (mauvaise pièce) : elle reste visible avec le motif et n'est plus jamais rattachée automatiquement. */
+export async function detachInvoice(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi la facture est détachée.");
+  if (!isUuid(id)) throw new MaintenanceError("Facture introuvable.");
+  const [r] = await dbx.select({ id: I.id, establishmentId: I.establishmentId, cancelledAt: I.cancelledAt, issueId: I.issueId }).from(I).where(and(eq(I.id, id), eq(I.organizationId, ctx.organizationId)));
+  if (!r) throw new MaintenanceError("Facture introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.cancelledAt) throw new MaintenanceError("Déjà détachée.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(I).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(I.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "maintenance_invoice.detach", entityType: "maintenance_invoice", entityId: id, after: { reason: why } });
+  });
+}
+
+/* ──────────────── Lecture ──────────────── */
+
+const quoteCols = {
+  id: Q.id, repairer: Q.repairer, quoteRef: Q.quoteRef, receivedOn: Q.receivedOn, amountHt: Q.amountHt, amountTtc: Q.amountTtc, note: Q.note, status: Q.status,
+  decidedAt: Q.decidedAt, decisionNote: Q.decisionNote, extracted: Q.extracted, documentName: Q.documentName, hasDocument: sql<boolean>`${Q.document} IS NOT NULL`, createdAt: Q.createdAt,
+};
+const invoiceCols = {
+  id: I.id, issueId: I.issueId, equipmentId: I.equipmentId, source: I.source, kind: I.kind, repairer: I.repairer, invoiceNumber: I.invoiceNumber, invoiceDate: I.invoiceDate,
+  amountHt: I.amountHt, amountTtc: I.amountTtc, auto: I.auto, matchReason: I.matchReason, extracted: I.extracted, documentName: I.documentName,
+  hasDocument: sql<boolean>`${I.document} IS NOT NULL`, cancelledAt: I.cancelledAt, cancelReason: I.cancelReason, createdAt: I.createdAt,
+};
+
+/** Devis, factures, propositions de factures Pennylane et étape d'une panne. */
+export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
+  const issue = await getIssue(ctx, issueId, dbx);
+  const [quotes, invoices] = await Promise.all([
+    dbx.select({ ...quoteCols, decidedBy: schema.users.displayName }).from(Q).leftJoin(schema.users, eq(schema.users.id, Q.decidedBy)).where(eq(Q.issueId, issue.id)).orderBy(desc(Q.createdAt)),
+    dbx.select(invoiceCols).from(I).where(eq(I.issueId, issue.id)).orderBy(desc(I.createdAt)),
+  ]);
+  const active = invoices.filter((i) => !i.cancelledAt);
+  const validated = quotes.find((q) => q.status === "valide") ?? null;
+  // Propositions : factures Pennylane du réparateur (devis validé, sinon dernier devis, sinon société d'entretien de l'équipement).
+  let suggestions: { id: string; thirdParty: string | null; number: string | null; date: string | null; amountHt: string | null; amountTtc: string | null; amountOk: boolean; reason: string }[] = [];
+  if (!active.length && hasPermission(ctx, "maintenance.manage")) {
+    const [eqp] = await dbx.select({ partner: schema.equipment.servicePartner }).from(schema.equipment).where(eq(schema.equipment.id, issue.equipmentId));
+    const ref = validated ?? quotes[0] ?? null;
+    const repairer = ref?.repairer ?? eqp?.partner ?? null;
+    if (repairer) {
+      const pool = await pennylaneCandidates(dbx, ctx.organizationId, issue.establishmentId, await usedRecordIds(dbx, ctx.organizationId, true));
+      const from = ref?.receivedOn ?? parisDay(issue.reportedAt);
+      suggestions = scoreCandidates({ repairer, amountHt: ref?.amountHt ?? null, amountTtc: ref?.amountTtc ?? null, from }, pool).slice(0, 5)
+        .map((s) => ({ id: s.candidate.id, thirdParty: s.candidate.thirdParty, number: s.candidate.number, date: s.candidate.date, amountHt: s.candidate.amountHt, amountTtc: s.candidate.amountTtc, amountOk: s.amountOk, reason: s.reason }));
+    }
+  }
+  return { issue, quotes, invoices, validated, suggestions, ...issueStage({ status: issue.status, quotes, invoices: active.length }) };
+}
+
+/** Factures d'un équipement (pannes et entretiens), les plus récentes d'abord. */
+export async function equipmentInvoices(ctx: AccessContext, equipmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  if (!isUuid(equipmentId)) throw new MaintenanceError("Équipement introuvable.");
+  const [e] = await dbx.select({ establishmentId: schema.equipment.establishmentId }).from(schema.equipment).where(and(eq(schema.equipment.id, equipmentId), eq(schema.equipment.organizationId, ctx.organizationId)));
+  if (!e) throw new MaintenanceError("Équipement introuvable.");
+  await requireEstablishment(ctx, e.establishmentId, dbx);
+  return dbx.select(invoiceCols).from(I).where(and(eq(I.equipmentId, equipmentId), eq(I.organizationId, ctx.organizationId))).orderBy(desc(I.invoiceDate), desc(I.createdAt)).limit(500);
+}
+
+/** Devis à valider (page Maintenance et Alertes de la direction). */
+export async function pendingQuotes(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!scope.length) return [];
+  return dbx.select({ id: Q.id, issueId: Q.issueId, establishmentId: Q.establishmentId, repairer: Q.repairer, amountHt: Q.amountHt, amountTtc: Q.amountTtc, receivedOn: Q.receivedOn,
+    equipmentName: schema.equipment.name, title: P.title })
+    .from(Q).innerJoin(P, eq(P.id, Q.issueId)).innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
+    .where(and(eq(Q.organizationId, ctx.organizationId), inArray(Q.establishmentId, scope), eq(Q.status, "a_valider"))).orderBy(Q.receivedOn).limit(200);
+}
+
+/** Fichier d'un devis ou d'une facture, servi seulement aux personnes qui ont accès à l'établissement. */
+export async function readRepairFile(ctx: AccessContext, what: "devis" | "facture", id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  if (!isUuid(id)) throw new MaintenanceError("Document introuvable.");
+  const T = what === "devis" ? Q : I;
+  const [r] = await dbx.select({ establishmentId: T.establishmentId, document: T.document, mime: T.documentMime, name: T.documentName }).from(T).where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!r || !r.document || !r.mime) throw new MaintenanceError("Document introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  return { data: r.document, mime: r.mime, name: r.name };
+}
+
+/* ──────────────── Coûts ──────────────── */
+
+/** Lignes de coût : factures actives, puis interventions chiffrées dont la panne n'a pas de facture (la facture fait foi). */
+export async function costLines(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB = defaultDb): Promise<CostLine[]> {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const iv = schema.maintenanceInterventions, E = schema.equipment;
+  const [invoices, interventions] = await Promise.all([
+    dbx.select({ date: I.invoiceDate, equipmentId: I.equipmentId, equipmentName: E.name, repairer: I.repairer, kind: I.kind, amountHt: I.amountHt, amountTtc: I.amountTtc }).from(I)
+      .innerJoin(E, eq(E.id, I.equipmentId))
+      .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, establishmentId), isNull(I.cancelledAt), sql`${I.invoiceDate} BETWEEN ${from}::date AND ${to}::date`)),
+    dbx.select({ date: iv.performedOn, equipmentId: iv.equipmentId, equipmentName: E.name, repairer: iv.provider, kind: iv.kind, issueId: iv.issueId, amountHt: iv.costHt }).from(iv)
+      .innerJoin(E, eq(E.id, iv.equipmentId))
+      .where(and(eq(iv.organizationId, ctx.organizationId), eq(iv.establishmentId, establishmentId), isNull(iv.cancelledAt), isNotNull(iv.costHt),
+        sql`${iv.performedOn} BETWEEN ${from}::date AND ${to}::date`,
+        sql`(${iv.issueId} IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${iv.issueId} AND mi.cancelled_at IS NULL))`)),
+  ]);
+  const amt = (v: string | null) => (v === null ? null : toDecimal(v, "Montant").toFixed(2));
+  return [
+    ...invoices.map((r) => ({ date: r.date, equipmentId: r.equipmentId, equipmentName: r.equipmentName, repairer: r.repairer, kind: r.kind as CostLine["kind"], amountHt: amt(r.amountHt), amountTtc: amt(r.amountTtc), source: "facture" as const })),
+    ...interventions.map((r) => ({ date: r.date, equipmentId: r.equipmentId, equipmentName: r.equipmentName, repairer: r.repairer, kind: kindOfIntervention(r.kind, !!r.issueId), amountHt: amt(r.amountHt), amountTtc: null, source: "intervention" as const })),
+  ];
+}
+
+const figure = (key: string, label: string, value: string | null, from: string, to: string, formula: string, sources: string[], extra: Partial<Figure> = {}): Figure => ({
+  key, label, value, unit: "EUR", status: value === null ? "missing" : "real_unvalidated", reliability: value === null ? "none" : "medium", formula, sources, period: { from, to },
+  lastSyncAt: null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings: [], isDemo: false, ...extra,
+});
+
+/**
+ * Tableau des coûts d'une année : par mois, famille, équipement et réparateur, comparé à N-1 ; devis validés en attente de
+ * facture (engagés) ; et, avec le droit « finance.view », part du chiffre d'affaires et charges « Nettoyage et maintenance »
+ * du résultat (pour voir si des réparations manquent encore dans les charges).
+ */
+export async function maintenanceCostReport(ctx: AccessContext, establishmentId: string, year: number, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new MaintenanceError("Année invalide.");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const today = parisDay(now);
+  const from = `${year}-01-01`, end = `${year}-12-31`, to = end < today ? end : today;
+  const prevFrom = `${year - 1}-01-01`, prevTo = `${year - 1}${to.slice(4)}`;
+  const lines = await costLines(ctx, establishmentId, prevFrom, end, dbx);
+  const report = buildCostReport(year, lines);
+  const prevSame = buildCostReport(year - 1, lines.filter((l) => l.date <= prevTo));
+  const prevFull = buildCostReport(year - 1, lines);
+  const committed = await dbx.select({ issueId: Q.issueId, repairer: Q.repairer, amountHt: Q.amountHt, amountTtc: Q.amountTtc, equipmentName: schema.equipment.name, title: P.title })
+    .from(Q).innerJoin(P, eq(P.id, Q.issueId)).innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
+    .where(and(eq(Q.organizationId, ctx.organizationId), eq(Q.establishmentId, establishmentId), eq(Q.status, "valide"),
+      sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${Q.issueId} AND mi.cancelled_at IS NULL)`));
+  const src = ["maintenance_invoices", "maintenance_interventions"];
+  const ttcNote = (b: { ttcOnlyCount: number; ttcOnly: string }) => (b.ttcOnlyCount ? [`${b.ttcOnlyCount} facture(s) sans montant HT connu (${eur(b.ttcOnly)} TTC) : non comptée(s) dans ce total HT.`] : []);
+  const has = (b: { count: number }) => b.count > 0;
+  const totalFigure = figure("maintenance_cost_year", `Réparations et entretien ${year} (HT)`, has(report.total) ? report.total.totalHt : null, from, to,
+    "Somme HT des factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture (la facture fait foi)", src, { warnings: ttcNote(report.total) });
+  const prevFigure = figure("maintenance_cost_prev", `Même période ${year - 1}`, has(prevSame.total) ? prevSame.total.totalHt : null, prevFrom, prevTo, "Même calcul, même période un an avant", src);
+  const month = Number(to.slice(5, 7)) - 1;
+  const monthFigure = figure("maintenance_cost_month", "Mois en cours (HT)", has(report.months[month]!) ? report.months[month]!.totalHt : null, `${to.slice(0, 7)}-01`, to, "Même calcul sur le mois", src, { warnings: ttcNote(report.months[month]!) });
+
+  let finance: { revenueHt: string | null; sharePct: string | null; chargesMaintenanceHt: string | null; gapHt: string | null } | null = null;
+  if (hasPermission(ctx, "finance.view") && to >= from) {
+    try {
+      const res = await getOperatingResult(ctx, [establishmentId], { from, to }, dbx);
+      const charge = res.chargesByCategory.find((c) => c.category === "cleaning_maintenance");
+      const chargesMaintenanceHt = charge ? toDecimal(charge.amountHt, "Charges").toFixed(2) : null;
+      const gap = chargesMaintenanceHt !== null ? toDecimal(report.total.totalHt).minus(toDecimal(chargesMaintenanceHt)) : toDecimal(report.total.totalHt);
+      finance = {
+        revenueHt: res.revenueHt.value, sharePct: shareOfRevenue(report.total.totalHt, res.revenueHt.value), chargesMaintenanceHt,
+        gapHt: gap.gt(0) ? gap.toFixed(2) : null,
+      };
+    } catch (e) {
+      console.error("[maintenance] résultat", e);
+      finance = { revenueHt: null, sharePct: null, chargesMaintenanceHt: null, gapHt: null };
+    }
+  }
+  return { year, from, to, report, prevSame, prevFull, totalFigure, prevFigure, monthFigure, committed, finance };
+}

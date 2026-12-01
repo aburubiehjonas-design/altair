@@ -56,6 +56,7 @@ Filtre par famille (`family` dans `registry.ts`) : caisse, comptabilité, banque
 Le badge de connexion n'apparaît que pour une connexion enregistrée, et « Connexion testée » seulement après un test réel réussi.
 
 ## Pennylane — à vérifier avec l'abonnement réel
+- 01/12/2026 (v0.137) : les factures fournisseurs déjà lues servent à rattacher les factures de réparation aux pannes (réparateur + montant du devis validé), sans nouvel appel ; montant HT lu dans `currency_amount_before_tax` (ou somme des lignes), champ non confirmé sur un vrai compte (K-241).
 Lu le 28/11/2026 (pennylane.readme.io : generating-my-api-token, v2-scopes, using-cursor-based-pagination, rate-limiting-1, 2026-api-changes-guide) :
 jeton d'entreprise créé dans Paramètres › Connectivité › Développeurs (abonnement Essentiel ou plus, rôle administrateur), droits API V2 « Lecture seule » ou « Lecture et écriture »,
 durée 1, 6, 12 mois ou illimitée, affiché une seule fois ; `Authorization: Bearer` ; base `https://app.pennylane.com/api/external/v2` ; `GET /me` pour tout jeton valide ;

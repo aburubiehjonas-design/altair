@@ -19,6 +19,7 @@ import { routineStats } from "./haccp-routines";
 import { traceStats } from "./haccp-trace";
 import { taskStats } from "./tasks";
 import { maintenanceStats } from "./maintenance";
+import { pendingQuotes } from "./maintenance-repairs";
 import { dueDocuments, noticeToSignal } from "./business-docs";
 import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rules";
 
@@ -74,6 +75,10 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
         if (m.blockingIssues > 0) out.push({ kind: "maintenance", severity: "danger", title: `${name} : ${m.blockingIssues} panne(s) bloquante(s)`, detail: "Équipement à l'arrêt signalé par l'équipe.", href: `/maintenance?e=${id}`, date: null });
         else if (m.openIssues > 0) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${m.openIssues} panne(s) en cours`, detail: "Signalées par l'équipe, pas encore réparées.", href: `/maintenance?e=${id}`, date: null });
         if (m.overdue.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : entretien en retard`, detail: m.overdue.join(", "), href: `/maintenance?e=${id}`, date: null });
+        if (can("maintenance.approve")) {
+          const pq = await pendingQuotes(ctx, [id], dbx);
+          if (pq.length) out.push({ kind: "maintenance", severity: "warning", title: `${name} : ${pq.length} devis de réparation à valider`, detail: pq.slice(0, 3).map((x) => `${x.equipmentName} (${x.repairer})`).join(", "), href: pq.length === 1 ? `/maintenance/pannes/${pq[0]!.issueId}` : `/maintenance?e=${id}`, date: null });
+        }
       }
     }
   }
