@@ -5,7 +5,6 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEmployees, teamNames } from "@/lib/services/team";
 import { pendingRequestCount } from "@/lib/services/employee-space";
-import { pendingSwapCount } from "@/lib/services/shift-swaps";
 import { CONTRACT_KINDS, contractKindLabel } from "@/lib/team/hr";
 import { Alert, Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -20,13 +19,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const scope = await loadScope(s.ctx, sp);
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const status = (["actifs", "sortis", "tous"].includes(p("statut")) ? p("statut") : "actifs") as "actifs" | "sortis" | "tous";
-  const [rows, teams, pendingAbs, pendingSwaps] = await Promise.all([
+  const [rows, teams, pending] = await Promise.all([
     listEmployees(s.ctx, scope.establishmentIds, { status, team: p("equipe") || undefined, kind: p("contrat") || undefined, q: p("q") || undefined }),
     teamNames(s.ctx),
     pendingRequestCount(s.ctx),
-    pendingSwapCount(s.ctx),
   ]);
-  const pending = pendingAbs + pendingSwaps;
   const canManage = hasPermission(s.ctx, "team.manage");
   const byTeam = new Map<string, typeof rows>();
   for (const r of rows) byTeam.set(r.employee.team, [...(byTeam.get(r.employee.team) ?? []), r]);

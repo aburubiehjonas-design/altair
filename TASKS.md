@@ -366,7 +366,7 @@
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
 ## Rôles, planning et équipe (30/11/2026, fil parallèle)
-- [x] v0.133 : planning, notes du jour, publication par équipe, PDF publié archivé
+- [x] v0.133 : planning, notes du jour, publication par équipe, PDF publié archivé ; échanges de shift retirés (demande du porteur)
 - [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
 - [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
 - [x] v0.115 : planning rapide (glisser-déposer, shifts prédéfinis, couleurs, salle / cuisine séparées, colonne heures contrat, écart et cumul, suppression en masse, PDF, dépublier avec e-mail, heures pointées pour les responsables)
@@ -428,7 +428,7 @@
 ## Application salarié et pointeuse (v0.121, 30/11/2026, fil parallèle)
 - [x] Pointage depuis le téléphone, zone GPS facultative (distance seulement), refus tracés
 - [x] Report automatique des heures pointées dans le planning chaque matin (droits de la personne qui l'active)
-- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration
+- [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration (retirés en v0.133 à la demande du porteur)
 - [x] Barre d'onglets salarié (Planning, Pointer, Échanges, Messages, Profil), raccourcis de l'application
 - [ ] Solde de congés dans l'espace salarié (fil « congés payés », `myLeaveBalance`)
 - [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone

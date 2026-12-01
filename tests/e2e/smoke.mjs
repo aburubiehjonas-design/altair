@@ -2800,8 +2800,6 @@ await step("application salarié : onglets, pointage par téléphone avec zone G
   await spot.getByRole("button", { name: kind }).click();
   await spot.locator('[data-phone-result="ok"]').getByText(new RegExp(`« ${kind} » enregistrée`)).waitFor();
   await shot(m, "29c-salarie-pointage-telephone");
-  await m.goto(BASE + "/moi/echanges");
-  await m.getByRole("heading", { name: "Échanges de shift" }).waitFor();
   await ctx.close();
   // Le responsable voit le pointage « Téléphone » et la distance, jamais la position.
   await p.goto(BASE + "/pointeuse");

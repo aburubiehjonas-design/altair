@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { checkGeofence, distanceMeters, formatDistance, parseCoordinate, validLatLng } from "@/lib/team/geofence";
-import { shiftSnapshot, swapOverlap } from "@/lib/team/swaps";
 
 // Coordonnées fictives (centre de Paris), sans lien avec un établissement réel.
 const ZONE = { lat: 48.8566, lng: 2.3522, radiusM: 150 };
@@ -45,18 +44,5 @@ describe("zone de pointage", () => {
     expect(validLatLng({ lat: 48.8, lng: 2.3 })).toBe(true);
     expect(formatDistance(87)).toBe("87 m");
     expect(formatDistance(2350)).toBe("2,4 km");
-  });
-});
-
-describe("échanges de shift : règles", () => {
-  const s = (date: string, startTime: string, endTime: string) => ({ date, startTime, endTime });
-  it("chevauchements, passages de minuit et shifts bout à bout", () => {
-    expect(swapOverlap(s("2026-12-01", "10:00", "15:00"), s("2026-12-01", "14:00", "18:00"))).toBe(true);
-    expect(swapOverlap(s("2026-12-01", "10:00", "15:00"), s("2026-12-01", "15:00", "18:00"))).toBe(false);
-    expect(swapOverlap(s("2026-12-01", "18:00", "01:00"), s("2026-12-02", "00:30", "03:00"))).toBe(true);
-    expect(swapOverlap(s("2026-12-01", "18:00", "23:00"), s("2026-12-02", "18:00", "23:00"))).toBe(false);
-  });
-  it("empreinte : date, horaires, pause", () => {
-    expect(shiftSnapshot({ date: "2026-12-01", startTime: "10:00:00", endTime: "15:00", breakMinutes: 30 })).toBe("2026-12-01|10:00|15:00|30");
   });
 });

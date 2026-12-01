@@ -5,7 +5,6 @@ import { createEmployee } from "@/lib/services/team";
 import { createUser } from "@/lib/services/auth";
 import { createShift, setWeekPublished, updateShift } from "@/lib/services/planning";
 import { ClockError, getPhoneSettings, myPhoneClock, punchPhone, runClockAutoApply, setPhoneSettings } from "@/lib/services/clock";
-import { SwapError, answerSwap, cancelSwap, decideSwap, expireStaleSwaps, listSwaps, mySwaps, mySwapsToAnswer, pendingSwapCount, proposeSwap, swapOptions } from "@/lib/services/shift-swaps";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -110,79 +109,5 @@ describe("pointage depuis le téléphone", () => {
     } finally {
       await db.update(schema.memberships).set({ role: "owner" }).where(and(eq(schema.memberships.userId, A.userId), eq(schema.memberships.organizationId, A.org.id)));
     }
-  });
-});
-
-describe("échanges de shift", () => {
-  let evaShift: string, leoShift: string, evaShift2: string;
-  const d1 = future(8), d2 = future(9);
-
-  beforeAll(async () => {
-    evaShift = (await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: d1, startTime: "18:00", endTime: "23:00" })).id;
-    evaShift2 = (await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: d2, startTime: "11:00", endTime: "15:00" })).id;
-    leoShift = (await createShift(A.ctx, { establishmentId: est, employeeId: leo, date: d2, startTime: "18:00", endTime: "23:30" })).id;
-  });
-
-  it("seulement sur un planning publié, son propre shift, un collègue qui a un compte", async () => {
-    await expect(swapOptions(evaCtx, evaShift)).rejects.toThrow(/pas encore publié/);
-    await setWeekPublished(A.ctx, est, d1, true);
-    await setWeekPublished(A.ctx, est, d2, true);
-    await expect(swapOptions(leoCtx, evaShift)).rejects.toThrow(/pas le vôtre/);
-    const o = await swapOptions(evaCtx, evaShift);
-    expect(o.colleagues.map((c) => c.name)).toEqual(["Léo Exemple"]);
-    expect(o.colleagues[0]!.shifts.map((s) => s.id)).toEqual([leoShift]);
-    await expect(proposeSwap(evaCtx, { shiftId: evaShift, toEmployeeId: max })).rejects.toThrow(/pas encore accès/);
-    await expect(proposeSwap(evaCtx, { shiftId: evaShift, toEmployeeId: leo, counterShiftId: evaShift2 })).rejects.toThrow(/pas celui de ce collègue/);
-    await expect(proposeSwap(B.ctx, { shiftId: evaShift, toEmployeeId: leo })).rejects.toThrow();
-  });
-
-  it("échange : le collègue accepte, le responsable valide, le planning change", async () => {
-    const r = await proposeSwap(evaCtx, { shiftId: evaShift, toEmployeeId: leo, counterShiftId: leoShift, message: "Rendez-vous médical" });
-    await expect(proposeSwap(evaCtx, { shiftId: evaShift, toEmployeeId: leo })).rejects.toThrow(/déjà en cours/);
-    expect(await mySwapsToAnswer(leoCtx)).toBe(1);
-    expect((await mySwaps(evaCtx)).sent[0]).toMatchObject({ status: "attente_collegue", to: "Léo Exemple" });
-    await expect(answerSwap(evaCtx, r.id, true)).rejects.toThrow(/pas adressée/);
-    await expect(decideSwap(A.ctx, r.id, true)).rejects.toThrow(/pas encore accepté/);
-    await answerSwap(leoCtx, r.id, true);
-    expect(await pendingSwapCount(A.ctx)).toBe(1);
-    expect((await listSwaps(A.ctx, [est])).pending).toHaveLength(1);
-    expect((await listSwaps({ ...A.ctx, establishmentIds: [est2] }, [est])).pending).toHaveLength(0);
-    await expect(decideSwap(evaCtx, r.id, true)).rejects.toThrow(PermissionDeniedError);
-    await expect(decideSwap(B.ctx, r.id, true)).rejects.toThrow();
-    await decideSwap(A.ctx, r.id, true);
-    const shifts = await db.select().from(schema.shifts).where(eq(schema.shifts.establishmentId, est));
-    expect(shifts.find((s) => s.id === evaShift)).toMatchObject({ employeeId: leo, team: "Cuisine" });
-    expect(shifts.find((s) => s.id === leoShift)).toMatchObject({ employeeId: eva, team: "Salle" });
-    const weeks = await db.select().from(schema.planningWeeks).where(eq(schema.planningWeeks.establishmentId, est));
-    expect(weeks.every((w) => w.changedAt !== null)).toBe(true);
-    await expect(decideSwap(A.ctx, r.id, false)).rejects.toThrow(/déjà tranché/);
-    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "shift.swap")));
-    expect(audit).toHaveLength(1);
-  });
-
-  it("refuse un échange qui créerait un chevauchement", async () => {
-    // Eva a maintenant 11:00-15:00 et 18:00-23:30 le jour 2 ; Léo lui donne… non : Eva cède 11:00-15:00 à Léo, qui travaille 12:00-14:00.
-    await createShift(A.ctx, { establishmentId: est, employeeId: leo, date: d2, startTime: "12:00", endTime: "14:00" });
-    const r = await proposeSwap(evaCtx, { shiftId: evaShift2, toEmployeeId: leo });
-    await answerSwap(leoCtx, r.id, true);
-    await expect(decideSwap(A.ctx, r.id, true)).rejects.toThrow(/chevauchement/);
-    await decideSwap(A.ctx, r.id, false, "Léo travaille déjà");
-    expect((await mySwaps(evaCtx)).sent.find((x) => x.id === r.id)).toMatchObject({ status: "refusee", decisionNote: "Léo travaille déjà" });
-  });
-
-  it("un shift modifié après la demande : validation impossible, puis expiration automatique", async () => {
-    const r = await proposeSwap(evaCtx, { shiftId: evaShift2, toEmployeeId: leo });
-    await answerSwap(leoCtx, r.id, true);
-    await updateShift(A.ctx, evaShift2, { establishmentId: est, employeeId: eva, date: d2, startTime: "11:30", endTime: "15:00" });
-    await expect(decideSwap(A.ctx, r.id, true)).rejects.toThrow(/modifié depuis la demande/);
-    expect(await expireStaleSwaps(future(0))).toBe(1);
-    expect((await mySwaps(evaCtx)).sent.find((x) => x.id === r.id)).toMatchObject({ status: "expiree" });
-  });
-
-  it("le demandeur annule tant que rien n'est tranché", async () => {
-    const r = await proposeSwap(evaCtx, { shiftId: evaShift2, toEmployeeId: leo });
-    await expect(cancelSwap(leoCtx, r.id)).rejects.toThrow(SwapError);
-    await cancelSwap(evaCtx, r.id);
-    await expect(answerSwap(leoCtx, r.id, true)).rejects.toThrow(/n'attend plus/);
   });
 });

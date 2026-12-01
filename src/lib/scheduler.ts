@@ -9,7 +9,6 @@ import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runClockAutoApply } from "@/lib/services/clock";
-import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { runSignatureReminders } from "@/lib/services/signatures";
@@ -101,9 +100,6 @@ export async function tick(now = new Date()) {
     // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
     const ca = await runClockAutoApply(now);
     if (ca.applied) console.info(`[planificateur] heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`);
-    // Échanges de shift dont le shift est passé ou a changé : « expirée ».
-    const sw = await expireStaleSwaps(todayParis(now));
-    if (sw) console.info(`[planificateur] échanges de shift expirés : ${sw}`);
     // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
     const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
     if (r.sent || r.skipped) console.info(`[planificateur] rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);

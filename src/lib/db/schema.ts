@@ -1256,6 +1256,7 @@ export const leaveAdjustments = pgTable("leave_adjustments", {
 ]);
 
 /**
+ * RETIRÉ en v0.133 (ADR-145) : plus aucun code ne lit ni n'écrit cette table, gardée pour ne supprimer aucune donnée.
  * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
  * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
  * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
