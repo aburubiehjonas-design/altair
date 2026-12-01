@@ -23,11 +23,12 @@ import { writeAudit } from "@/lib/services/audit";
 import { purgeScope } from "@/lib/services/establishment-deletion";
 import { todayParis } from "@/lib/web/scope";
 import { populateDemoOrganization } from "./build";
+import { SHOWCASE_SLUG_PREFIX } from "./showcase-slug";
 
 export class DemoModeError extends Error {}
 
 export const DEMO_MODE_NAME = "ALTAIR Démo";
-const PREFIX = "altair-demo-u-";
+const PREFIX = SHOWCASE_SLUG_PREFIX;
 const userKey = (userId: string) => userId.replace(/-/g, "").slice(0, 12);
 /** Préfixe des adresses des démonstrations d'un utilisateur, et celui du jour. */
 export const demoSlugPrefix = (userId: string, day?: string) => `${PREFIX}${userKey(userId)}-${day ? day.replace(/-/g, "") + "-" : ""}`;

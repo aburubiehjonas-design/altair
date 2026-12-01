@@ -17,7 +17,7 @@ import {
   type Channel, type Template, type TemplateChannel, type TemplateVars,
 } from "@/lib/notify/catalog";
 import { activeSmsProvider } from "@/lib/notify/sms";
-import { generatePushKeys, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
+import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { activeMailConfig, enqueueMailId, type MailConfig } from "./mail";
@@ -71,7 +71,7 @@ export async function dispatchNotification(dbx: DB | Tx, organizationId: string,
   const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
   const cfg = needsMail ? await activeMailConfig(organizationId, dbx) : null;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
-  const pushUsers = org?.isDemo ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
+  const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
   const subs = pushUsers.length ? await dbx.select({ id: S.id, userId: S.userId }).from(S).where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers))) : [];
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };

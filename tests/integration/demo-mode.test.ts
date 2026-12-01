@@ -49,9 +49,13 @@ describe("mode démonstration du super-administrateur", () => {
     const overview = await connectOverview(ctx);
     expect(overview.demo).toBe(true);
     expect(overview.items.every((i) => i.health === "healthy" && !i.actionable && !i.syncable)).toBe(true);
-    // Envoi d'e-mails coupé même si une boîte était enregistrée.
-    expect(await activeMailConfig(organizationId)).toBeNull();
-    expect(await enqueueMail(db, organizationId, { kind: "test", to: "x@exemple.invalid", subject: "s", text: "t" })).toBe(false);
+    // Envoi d'e-mails coupé hors transport « log » des tests, même si une boîte était enregistrée.
+    const transport = process.env.ALTAIR_MAIL_TRANSPORT;
+    delete process.env.ALTAIR_MAIL_TRANSPORT;
+    try {
+      expect(await activeMailConfig(organizationId)).toBeNull();
+      expect(await enqueueMail(db, organizationId, { kind: "test", to: "x@exemple.invalid", subject: "s", text: "t" })).toBe(false);
+    } finally { process.env.ALTAIR_MAIL_TRANSPORT = transport; }
   }, 120_000);
 
   it("le même jour : réutilisée ; un autre jour : l'ancienne est effacée et suspendue", async () => {

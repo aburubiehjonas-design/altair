@@ -62,24 +62,17 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
-const FIRST_OF_MONTH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).endsWith("-01");
 const owner = await loginAs("demo.direction@altair.local");
 await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
   await owner.page.waitForURL(BASE + "/");
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
-  const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
-  // La démo s'arrête la veille : le 1er du mois (heure de Paris), le mois en cours n'a encore aucune vente.
-  assert.match(v, FIRST_OF_MONTH ? /^—$/ : /€/);
-  // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
-  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
-  // Le résultat estimé du mois n'existe qu'une fois des ventes du mois connues (pas le 1er : voir plus haut).
-  if (!FIRST_OF_MONTH) {
-    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
-    await owner.page.locator('[data-figure="operating_result"] summary').click();
-    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
-  } else {
-    assert.match(await owner.page.locator('[data-figure="operating_result"] [data-value]').innerText(), /^—$/);
-  }
+  // La démo couvre du 1er janvier N-2 au jour même : le mois en cours a des ventes, même le 1er du mois.
+  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
+  // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
+  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : [\d\s\u202f]+,\d{2}/);
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
+  await owner.page.locator('[data-figure="operating_result"] summary').click();
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
   for (const t of ["banque", "factures", "reservations", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
   assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
@@ -178,7 +171,7 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await owner.page.goto(BASE + "/finance/budget");
   const vs = owner.page.locator("[data-budget-vs-actual]");
   await vs.getByText(/Budget et réalisé/).waitFor();
-  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), FIRST_OF_MONTH ? /^—$/ : /% de l'objectif/);
+  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
   await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
   await owner.page.getByRole("button", { name: "Afficher" }).click();
   const month = new Date().toISOString().slice(0, 7);

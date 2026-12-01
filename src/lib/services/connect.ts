@@ -17,6 +17,7 @@ import { PENNYLANE_PROVIDER, disconnectPennylane, runPennylaneSync, syncPennylan
 import { MAIL_PROVIDER, disconnectMail } from "./mail";
 import { AI_PROVIDER, removeAiKey } from "./assistant";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "./google-account";
+import { isShowcaseOrganization } from "@/lib/demo/showcase-slug";
 
 export class ConnectError extends Error {}
 
@@ -80,7 +81,7 @@ const view = (r: Row | null, now: Date, est: { id: string; name: string } | null
 });
 
 /**
- * Démonstration (organisation `is_demo`) : chaque service est AFFICHÉ comme relié et synchronisé, pour voir ALTAIR
+ * Démonstration « tout relié » (bouton « Démonstration », src/lib/demo/showcase-slug.ts) : chaque service est AFFICHÉ comme relié et synchronisé, pour voir ALTAIR
  * « tout relié ». Aucune connexion n'est enregistrée (aucun jeton) : rien n'est lu ni envoyé chez l'éditeur, et aucune action
  * (synchroniser, déconnecter) n'est proposée.
  */
@@ -88,9 +89,10 @@ export const demoConnectionView = (now: Date, est: { id: string; name: string } 
   id: null, establishmentId: est?.id ?? null, establishmentName: est?.name ?? null, status: "connected", health: "healthy", hasSecret: true,
   lastSyncAt: new Date(now.getTime() - 12 * 60_000), lastError: null, autoSync: true, syncIntervalHours: 1, nextSyncAt: new Date(now.getTime() + 48 * 60_000), consecutiveFailures: 0,
 });
-export async function organizationIsDemo(organizationId: string, dbx: DB = defaultDb): Promise<boolean> {
-  const [o] = await dbx.select({ d: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
-  return !!o?.d;
+/** Démonstration « tout relié » du bouton « Démonstration » (pas la démonstration de la CI, qui garde l'état réel). */
+export async function organizationIsShowcase(organizationId: string, dbx: DB = defaultDb): Promise<boolean> {
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo, slug: schema.organizations.slug }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  return isShowcaseOrganization(o);
 }
 
 /** Gravité pour résumer plusieurs connexions d'un même service (la pire l'emporte). */
@@ -110,7 +112,7 @@ export async function connectOverview(ctx: AccessContext, now: Date = new Date()
   const rows = await visibleConnections(ctx, dbx);
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const estName = new Map(ests.map((e) => [e.id, e]));
-  const demo = await organizationIsDemo(ctx.organizationId, dbx);
+  const demo = await organizationIsShowcase(ctx.organizationId, dbx);
   const items = CONNECTORS.map((def) => {
     const mine = rows.filter((r) => r.provider === def.provider);
     const connections = demo ? [demoConnectionView(now)] : mine.map((r) => view(r, now, r.establishmentId ? estName.get(r.establishmentId) ?? null : null));
@@ -141,7 +143,7 @@ export async function connectorDetail(ctx: AccessContext, provider: string, now:
   if (!def) return null;
   const rows = await visibleConnections(ctx, dbx, provider);
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
-  const demo = await organizationIsDemo(ctx.organizationId, dbx);
+  const demo = await organizationIsShowcase(ctx.organizationId, dbx);
   const connections = demo ? (isPerEstablishment(provider) ? ests.map((e) => demoConnectionView(now, e)) : [demoConnectionView(now)])
     : isPerEstablishment(provider)
     ? ests.map((e) => view(rows.find((r) => r.establishmentId === e.id) ?? null, now, e))
