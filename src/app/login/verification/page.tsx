@@ -10,7 +10,7 @@ export default async function VerificationPage() {
   if (!(await readMfaToken())) redirect("/login");
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.18),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
       <div className="relative w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <AltairMark className="h-16 w-16" />

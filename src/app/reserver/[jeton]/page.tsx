@@ -24,7 +24,7 @@ export default async function ReservePage({ params, searchParams }: { params: Pr
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
       {ld && <script type="application/ld+json" data-jsonld dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
       <div className="relative w-full max-w-md">
         {!info ? (
           <div className="rounded-2xl border border-border bg-surface/80 p-6 text-sm" role="alert">La réservation en ligne n&apos;est pas disponible pour le moment. Appelez directement le restaurant.</div>

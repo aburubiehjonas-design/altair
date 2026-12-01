@@ -4,7 +4,7 @@
   "short_name": "ALTAIR",
   "description": "Pilotage du restaurant et application salarié : planning, pointage, échanges de shift, stock, commandes, résultat.",
   "lang": "fr",
-  "start_url": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

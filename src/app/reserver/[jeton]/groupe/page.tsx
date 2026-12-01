@@ -12,7 +12,7 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
   const info = await publicGroupPage(jeton);
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-8">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgb(47_123_255/0.14),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]" />
       <div className="relative w-full max-w-md">
         {!info ? (
           <div className="rounded-2xl border border-border bg-surface/80 p-6 text-sm" role="alert">Les demandes de groupe en ligne ne sont pas disponibles pour le moment. Appelez directement le restaurant.</div>

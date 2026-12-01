@@ -24,6 +24,9 @@ export function buildCsp(nonce: string, dev: boolean): string {
   ].join("; ");
 }
 
+/** Témoins de session (compte) et de tablette appairée, en production et en développement (cf. src/lib/auth/session.ts). */
+const SESSION_COOKIES = ["__Host-altair_session", "altair_session", "__Host-altair_tablet", "altair_tablet"];
+
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
@@ -32,7 +35,12 @@ export function proxy(request: NextRequest) {
   // Chemin demandé, lu par la garde de page (double authentification imposée : seul /profil reste ouvert).
   requestHeaders.set("x-altair-path", request.nextUrl.pathname);
   requestHeaders.set("Content-Security-Policy", csp);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Visiteur sans session ni tablette appairée sur « / » : le site public (`/decouvrir`) s'affiche à la place de la redirection vers la connexion.
+  // Simple présence du témoin : une session expirée suit le chemin habituel (garde de page, puis /login).
+  const anonymousHome = request.nextUrl.pathname === "/" && !SESSION_COOKIES.some((c) => request.cookies.has(c));
+  const response = anonymousHome
+    ? NextResponse.rewrite(new URL("/decouvrir", request.url), { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }
