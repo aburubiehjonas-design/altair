@@ -68,8 +68,9 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       <datalist id="tr-items">{items.map((i) => <option key={i} value={i} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="tr-l">N° de lot</Label><Input id="tr-l" name="lotNumber" maxLength={60} className={big} autoCapitalize="characters" /></div>
-        <div><Label htmlFor="tr-d">DLC / DDM</Label><Input id="tr-d" name="dlc" type="date" className={big} /></div>
+        <div><Label htmlFor="tr-d">{usage === "reception" ? "DLC / DDM" : "DLC après ouverture"}</Label><Input id="tr-d" name="dlc" type="date" className={big} /></div>
       </div>
+      {usage !== "reception" && <p className="text-[11px] text-muted">Avec cette date, ALTAIR rappelle le produit la veille et le jour de sa DLC sur la page HACCP.</p>}
       {usage === "production" && <div><Label htmlFor="tr-pr">Préparation concernée</Label><Input id="tr-pr" name="productionName" maxLength={120} className={big} placeholder="Ex. blanquette du jour" /></div>}
       <details className="rounded-lg border border-border p-3">
         <summary className="cursor-pointer text-sm font-medium">Fournisseur, marque, poids</summary>
