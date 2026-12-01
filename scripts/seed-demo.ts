@@ -31,6 +31,8 @@ import { addActivity, attachQuote, createLead } from "@/lib/services/commercial"
 import { createScenario } from "@/lib/services/investments";
 import { createRule } from "@/lib/services/automations";
 import { addReview, saveReply, saveSettings } from "@/lib/services/reputation";
+import { createGooglePost, saveGooglePostSettings } from "@/lib/services/google-posts";
+import { parisInstant } from "@/lib/social/rules";
 import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
 import { addDocument } from "@/lib/services/business-docs";
@@ -280,6 +282,22 @@ async function main() {
     if (r.rating === 5 && r.source === "google") await saveReply(ctx, added.id, "Merci Claire pour ce joli message, à très bientôt ! L'équipe (démo)");
   }
   await saveSettings(ctx, brasserie.id, { reviewUrl: "https://example.com/avis-demo", signature: "L'équipe de la Brasserie (démo)" });
+  // Actualités Google fictives (v0.133) : une à valider (modèle), une planifiée, une « publiée (démo) » sans identifiant Google.
+  // Rien n'est jamais envoyé à Google depuis la démonstration ; publication automatique laissée désactivée.
+  await saveGooglePostSettings(ctx, brasserie.id, { enabled: true, scheduleMode: "per_week", weekdays: [2, 5], perWeek: 2, postTime: "10:00", leadHours: 48, srcMenu: true, srcEvents: true,
+    srcHours: true, srcBestSellers: true, srcSeasonal: true, srcReviews: true, reviewMinRating: 5, defaultCtaType: null, defaultCtaUrl: null, language: "fr" });
+  await createGooglePost(ctx, brasserie.id, { topicType: "STANDARD", summary: "Notre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison. (démo)", ctaType: "CALL", scheduledFor: `${addDays(today, 3)}T10:00` });
+  const gpDemo = (status: "brouillon" | "publie", day: string, summary: string, extra: { source: string; generator: string } & Partial<typeof schema.googlePosts.$inferInsert>): typeof schema.googlePosts.$inferInsert => ({
+    organizationId: org!.id, establishmentId: brasserie.id, topicType: "STANDARD", summary, publicToken: randomBytes(24).toString("base64url"),
+    scheduledFor: parisInstant(day, "10:00"), status, ...extra,
+  });
+  await db.insert(schema.googlePosts).values([
+    gpDemo("brouillon", addDays(today, 2), "Merci à nos clients ! « Accueil chaleureux, blanquette excellente. On reviendra ! » (avis 5 étoiles). Toute l'équipe de la Brasserie vous attend. (démo)",
+      { source: "avis", sourceKey: "demo-avis", generator: "modele", rationale: "Avis récent de 5 étoiles (extrait anonyme). (Modèle ALTAIR : aucune clé d'IA active.)",
+        facts: { source: "avis", key: "demo-avis", rating: 5, excerpt: "Accueil chaleureux, blanquette excellente. On reviendra !" } }),
+    gpDemo("publie", addDays(today, -4), "Ce week-end, brunch maison de 11 h à 15 h : œufs brouillés, pancakes et jus pressés. (démo)",
+      { source: "manuel", generator: "humain", approvedBy: ctx.userId, approvedAt: parisInstant(addDays(today, -5), "09:00"), publishedAt: parisInstant(addDays(today, -4), "10:00"), attempts: 1 }),
+  ]);
   // Campagne e-mail fictive en brouillon (jamais envoyée : organisation de démonstration).
   await createCampaign(ctx, { establishmentId: brasserie.id, title: "Carte d'hiver (démo)", segment: "accord", subject: "{prénom}, notre carte d'hiver arrive",
     body: "Bonjour {prénom},\n\nNotre carte d'hiver arrive vendredi : pot-au-feu, gratin de cardons et chocolat chaud maison.\n\nRéservez votre table en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe (démo)" });

@@ -12,7 +12,8 @@ export type Block =
   | { kind: "para"; text: string; bold?: boolean; align?: "left" | "right" | "center"; size?: number }
   | { kind: "list"; items: string[] }
   | { kind: "space"; size?: number }
-  | { kind: "signatures"; left: string[]; right: string[] }
+  /** Image PNG facultative sous chaque colonne (signature tracée à l'écran, v0.101). */
+  | { kind: "signatures"; left: string[]; right: string[]; leftImage?: Uint8Array | null; rightImage?: Uint8Array | null }
   /** Tableau : largeurs relatives, cellules sur plusieurs lignes, en-tête répété après un saut de page. */
   | { kind: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: string[][]; size?: number };
 
@@ -93,14 +94,23 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         y -= 8; break;
       }
       case "signatures": {
-        ensure(110); y -= 16;
+        ensure(b.leftImage || b.rightImage ? 150 : 110); y -= 16;
         const colW = width / 2 - 10, top = y;
         const column = (items: string[], x: number) => {
           let cy = top - 10;
           items.forEach((t, i) => { for (const l of wrap(t, i === 0 ? bold : reg, 10, colW)) { page.drawText(l, { x, y: cy, size: 10, font: i === 0 ? bold : reg }); cy -= 14; } });
           return cy;
         };
-        y = Math.min(column(b.left, M.left), column(b.right, M.left + width / 2 + 10)) - 60;
+        const lb = column(b.left, M.left), rb = column(b.right, M.left + width / 2 + 10);
+        const stamp = async (png: Uint8Array | null | undefined, x: number, bottom: number) => {
+          if (!png) return;
+          const img = await doc.embedPng(png);
+          const scale = Math.min(150 / img.width, 50 / img.height, 1);
+          page.drawImage(img, { x, y: bottom - 52 + (50 - img.height * scale) / 2, width: img.width * scale, height: img.height * scale });
+        };
+        await stamp(b.leftImage, M.left, lb + 6);
+        await stamp(b.rightImage, M.left + width / 2 + 10, rb + 6);
+        y = Math.min(lb, rb) - 60;
         break;
       }
     }

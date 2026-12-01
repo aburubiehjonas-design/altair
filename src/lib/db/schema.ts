@@ -60,6 +60,8 @@ export const users = pgTable("users", {
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   /** E-mail de rappel des messages non lus (désactivable par la personne dans Messages). */
   messageEmails: boolean("message_emails").notNull().default(true),
+  /** Téléphone pour les SMS du centre de notifications (format +33…). Canal SMS simulé tant qu'aucun prestataire n'est choisi. */
+  notificationPhone: text("notification_phone"),
   /** Dernière version de la page « Nouveautés » consultée (pastille de la barre latérale, suit le compte d'un appareil à l'autre). */
   seenRelease: text("seen_release"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
@@ -1364,6 +1366,18 @@ export const emailAttachments = pgTable("email_attachments", {
   check("email_attachments_size_ck", sql`${t.size} >= 0 AND ${t.size} <= 5242880`),
 ]);
 
+/** Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), apposée sur les documents RH générés (v0.101). Une par société. */
+export const employerSignatures = pgTable("employer_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  png: bytea("png").notNull(),
+  /** Nom du signataire au moment du tracé (représentant de l'employeur). */
+  signerName: text("signer_name").notNull(),
+  updatedBy: uuid("updated_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("employer_signatures_company_uq").on(t.companyId), check("employer_signatures_size_ck", sql`octet_length(${t.png}) <= 102400`)]);
+
 /**
  * Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base),
  * code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), journal de preuve.
@@ -1398,6 +1412,11 @@ export const signatureRequests = pgTable("signature_requests", {
   /** Journal de preuve : [{ at, event, ip, ua }] */
   events: jsonb("events").$type<{ at: string; event: string; ip?: string | null; ua?: string | null }[]>().notNull().default([]),
   fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  /** Signature tracée à l'écran par le salarié (PNG, 100 Ko au plus), reproduite sur l'exemplaire scellé (v0.101). */
+  drawnSignature: bytea("drawn_signature"),
+  /** Relances automatiques envoyées (au plus 2) et date de la dernière (v0.101). */
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -2584,6 +2603,82 @@ export const notifications = pgTable("notifications", {
   createdAt: createdAt(),
 }, (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)]);
 
+/* ──────────────── Centre de notifications (v0.101.0) ──────────────── */
+
+/** Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). */
+export const notificationPreferences = pgTable("notification_preferences", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.userId, t.category, t.channel] }),
+  check("notification_preferences_channel_ck", sql`${t.channel} IN ('in_app', 'email', 'push', 'sms')`),
+]);
+
+/** Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. */
+export const notificationTemplates = pgTable("notification_templates", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  subject: text("subject").notNull().default(""),
+  body: text("body").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.organizationId, t.category, t.channel] }),
+  check("notification_templates_channel_ck", sql`${t.channel} IN ('email', 'push', 'sms')`),
+]);
+
+/** Appareils activés pour les notifications push (Web Push) : un par navigateur et par personne. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  /** Nom lisible de l'appareil (« Chrome sur Android »), tiré du navigateur. */
+  label: text("label").notNull().default("Appareil"),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.organizationId, t.userId)]);
+
+/**
+ * Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer.
+ * Le texte n'est pas conservé : seulement le titre (200 caractères). Purgé après 180 jours.
+ */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  channel: text("channel").notNull(),
+  status: text("status").notNull(),
+  title: text("title").notNull(),
+  /** Push en attente : texte et lien à envoyer (vidés après l'envoi). */
+  payload: jsonb("payload").$type<{ body: string; href: string | null } | null>(),
+  notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
+  emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
+  pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),
+  /** Destinataire SMS masqué (+33 6 •• •• •• 12) : jamais le numéro complet dans l'historique. */
+  target: text("target"),
+  provider: text("provider"),
+  attempts: integer("attempts").notNull().default(0),
+  error: text("error"),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("notification_deliveries_org_idx").on(t.organizationId, t.createdAt),
+  index("notification_deliveries_user_idx").on(t.organizationId, t.userId, t.createdAt),
+  index("notification_deliveries_pending_idx").on(t.channel, t.status),
+  check("notification_deliveries_channel_ck", sql`${t.channel} IN ('in_app', 'email', 'push', 'sms')`),
+  check("notification_deliveries_status_ck", sql`${t.status} IN ('envoye', 'en_attente', 'echec', 'simule', 'desactive', 'indisponible')`),
+]);
+
 /** Micro-question après usage (« Cela vous a fait gagner du temps ? ») : une réponse par personne, par partie et par version. */
 export const feedbackPulses = pgTable("feedback_pulses", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2837,7 +2932,7 @@ export const automationSettings = pgTable("automation_settings", {
 
 /* ───────── Réputation (avis clients) ───────── */
 
-/** Avis client saisi ou importé (Google, Tripadvisor…) ; ALTAIR ne publie rien sur les plateformes. */
+/** Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). */
 export const reviews = pgTable("reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -2862,9 +2957,17 @@ export const reviews = pgTable("reviews", {
   /** Alerte immédiate envoyée (cloche, et e-mail si la boîte est active) : jamais deux fois. */
   alertedAt: timestamp("alerted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
+  /** Avis lu par API (v0.132) : identifiant Google (`reviewId`), nom de ressource (pour `updateReply`), dernière modification chez Google. */
+  externalId: text("external_id"),
+  externalName: text("external_name"),
+  externalUpdatedAt: timestamp("external_updated_at", { withTimezone: true }),
+  /** Origine de la réponse : saisie dans ALTAIR, lue chez Google, ou publiée automatiquement par ALTAIR. */
+  replyOrigin: text("reply_origin"),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("reviews_fingerprint_uq").on(t.establishmentId, t.fingerprint),
+  uniqueIndex("reviews_external_uq").on(t.establishmentId, t.source, t.externalId).where(sql`${t.externalId} IS NOT NULL`),
+  check("reviews_reply_origin_ck", sql`${t.replyOrigin} IS NULL OR ${t.replyOrigin} IN ('manuel', 'google', 'auto')`),
   index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
   index("reviews_assigned_idx").on(t.organizationId, t.assignedTo).where(sql`${t.assignedTo} IS NOT NULL`),
   check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
@@ -2941,6 +3044,51 @@ export const bookingButtonClicks = pgTable("booking_button_clicks", {
   primaryKey({ columns: [t.establishmentId, t.day, t.placement, t.target] }),
   check("booking_button_clicks_placement_ck", sql`${t.placement} IN ('instagram', 'google', 'site')`),
   check("booking_button_clicks_target_ck", sql`${t.target} IN ('altair', 'thefork', 'opentable', 'zenchef')`),
+]);
+
+/** Réglage d'un niveau de publication automatique : activé, délai avant publication (heures). */
+export type AutopublishLevel = { enabled: boolean; delayHours: number };
+export type AutopublishLevels = Record<"1" | "2" | "3" | "4" | "5", AutopublishLevel>;
+
+/**
+ * Publication automatique des réponses aux avis Google (v0.132, ADR-141) : par établissement et par note, désactivée par défaut
+ * (sans ligne : rien n'est publié). Activation confirmée par un texte saisi ; `paused_reason` = mise en pause automatique.
+ */
+export const reviewAutopublish = pgTable("review_autopublish", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  levels: jsonb("levels").$type<AutopublishLevels>().notNull(),
+  enabledBy: uuid("enabled_by").references(() => users.id, { onDelete: "set null" }),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  confirmation: text("confirmation"),
+  pausedReason: text("paused_reason"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). */
+export const reviewPublications = pgTable("review_publications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  reviewId: uuid("review_id").notNull().references(() => reviews.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+  /** Note (1 à 5) pour laquelle la réponse a été rédigée : si l'avis change de note, la réponse n'est jamais publiée telle quelle. */
+  rating: integer("rating").notNull(),
+  text: text("text").notNull(),
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  blockedWords: jsonb("blocked_words").$type<string[]>(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  googleReplyState: text("google_reply_state"),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("review_publications_review_uq").on(t.reviewId),
+  index("review_publications_due_idx").on(t.status, t.nextAttemptAt),
+  check("review_publications_status_ck", sql`${t.status} IN ('scheduled', 'publishing', 'published', 'failed', 'blocked', 'cancelled', 'skipped')`),
 ]);
 
 /**
@@ -3059,6 +3207,9 @@ export const platformSettings = pgTable("platform_settings", {
   signupOpen: boolean("signup_open").notNull().default(true),
   /** Organisation dont la boîte Gmail connectée envoie les e-mails de la plateforme (confirmation d'inscription). */
   mailOrganizationId: uuid("mail_organization_id").references(() => organizations.id, { onDelete: "set null" }),
+  /** Clés VAPID des notifications push (créées par ALTAIR au premier besoin ; clé privée chiffrée AES-256-GCM). */
+  vapidPublicKey: text("vapid_public_key"),
+  vapidPrivateEnc: text("vapid_private_enc"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
 }, (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)]);
@@ -3876,4 +4027,112 @@ export const socialPosts = pgTable("social_posts", {
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
   check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
   check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
+]);
+
+/* ──────────────── Actualités Google (v0.133, ADR-144) ──────────────── */
+
+/**
+ * Réglages des Actualités Google d'un établissement : rythme (jours précis ou N par semaine, à l'heure choisie), sources
+ * utilisées par ALTAIR pour préparer les brouillons, bouton d'action par défaut. Publication automatique DÉSACTIVÉE par défaut :
+ * l'activer exige Google relié avec une fiche choisie, une organisation réelle et le texte « PUBLIER AUTOMATIQUEMENT ».
+ * `updated_by` : personne dont les droits sont relus pour réunir les faits (ventes, avis, Studio).
+ */
+export const googlePostSettings = pgTable("google_post_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  scheduleMode: text("schedule_mode").notNull().default("per_week"),
+  weekdays: integer("weekdays").array().notNull().default(sql`ARRAY[2,5]::integer[]`),
+  perWeek: integer("per_week").notNull().default(2),
+  postTime: text("post_time").notNull().default("10:00"),
+  leadHours: integer("lead_hours").notNull().default(48),
+  srcMenu: boolean("src_menu").notNull().default(true),
+  srcEvents: boolean("src_events").notNull().default(true),
+  srcHours: boolean("src_hours").notNull().default(true),
+  srcBestSellers: boolean("src_best_sellers").notNull().default(true),
+  srcSeasonal: boolean("src_seasonal").notNull().default(true),
+  srcReviews: boolean("src_reviews").notNull().default(true),
+  reviewMinRating: integer("review_min_rating").notNull().default(5),
+  defaultCtaType: text("default_cta_type"),
+  defaultCtaUrl: text("default_cta_url"),
+  language: text("language").notNull().default("fr"),
+  autopublish: boolean("autopublish").notNull().default(false),
+  enabledBy: uuid("enabled_by").references(() => users.id, { onDelete: "set null" }),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  confirmation: text("confirmation"),
+  pausedReason: text("paused_reason"),
+  lastGeneratedAt: timestamp("last_generated_at", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("google_post_settings_org_idx").on(t.organizationId),
+  check("google_post_settings_mode_ck", sql`${t.scheduleMode} IN ('weekdays', 'per_week')`),
+  check("google_post_settings_weekdays_ck", sql`cardinality(${t.weekdays}) BETWEEN 1 AND 7 AND ${t.weekdays} <@ ARRAY[1,2,3,4,5,6,7]::integer[]`),
+  check("google_post_settings_per_week_ck", sql`${t.perWeek} BETWEEN 1 AND 7`),
+  check("google_post_settings_time_ck", sql`${t.postTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("google_post_settings_lead_ck", sql`${t.leadHours} BETWEEN 12 AND 168`),
+  check("google_post_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
+  check("google_post_settings_cta_ck", sql`${t.defaultCtaType} IS NULL OR ${t.defaultCtaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
+  check("google_post_settings_autopublish_ck", sql`NOT ${t.autopublish} OR ${t.confirmation} IS NOT NULL`),
+]);
+
+/**
+ * Actualité Google (publication sur la fiche Google Business Profile) : préparée par ALTAIR (IA ou modèle) ou saisie à la main,
+ * validée par une personne ou publiée automatiquement (si activée). `source_key` : jamais deux actualités pour la même origine.
+ * `public_token` : adresse non devinable de l'image, lue par Google au moment de la publication.
+ */
+export const googlePosts = pgTable("google_posts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  source: text("source").notNull(),
+  sourceKey: text("source_key"),
+  generator: text("generator").notNull(),
+  rationale: text("rationale"),
+  /** Faits réels à partir desquels ALTAIR a préparé le texte (forme PostFacts de google-posts/rules) ; null pour une saisie à la main. */
+  facts: jsonb("facts").$type<Record<string, unknown>>(),
+  topicType: text("topic_type").notNull().default("STANDARD"),
+  summary: text("summary").notNull(),
+  ctaType: text("cta_type"),
+  ctaUrl: text("cta_url"),
+  eventTitle: text("event_title"),
+  eventStartDate: date("event_start_date", { mode: "string" }),
+  eventStartTime: text("event_start_time"),
+  eventEndDate: date("event_end_date", { mode: "string" }),
+  eventEndTime: text("event_end_time"),
+  offerCoupon: text("offer_coupon"),
+  offerUrl: text("offer_url"),
+  offerTerms: text("offer_terms"),
+  visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
+  image: bytea("image"),
+  imageMime: text("image_mime"),
+  publicToken: text("public_token").notNull(),
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+  status: text("status").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  blockedWords: jsonb("blocked_words").$type<string[]>(),
+  approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  googleName: text("google_name"),
+  googleState: text("google_state"),
+  searchUrl: text("search_url"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  aiCostUsd: numeric("ai_cost_usd", { precision: 12, scale: 6 }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("google_posts_due_idx").on(t.status, t.nextAttemptAt),
+  index("google_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledFor),
+  uniqueIndex("google_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
+  uniqueIndex("google_posts_token_uq").on(t.publicToken),
+  check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis')`),
+  check("google_posts_generator_ck", sql`${t.generator} IN ('ia', 'modele', 'humain')`),
+  check("google_posts_topic_ck", sql`${t.topicType} IN ('STANDARD', 'EVENT', 'OFFER')`),
+  check("google_posts_status_ck", sql`${t.status} IN ('brouillon', 'planifie', 'publishing', 'publie', 'echec', 'bloque', 'annule', 'expire', 'retire')`),
+  check("google_posts_summary_ck", sql`char_length(${t.summary}) BETWEEN 1 AND 1500`),
+  check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
+  check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
 ]);

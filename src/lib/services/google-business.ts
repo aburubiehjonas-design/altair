@@ -1,0 +1,276 @@
+/**
+ * Avis Google (v0.132, ADR-142) : avec le compte Google relié par l'unique connexion Google d'ALTAIR (google_account, bouton
+ * « Se connecter avec Google » des Comptes à relier), choix de la fiche Google pour chaque établissement, synchronisation périodique
+ * des avis (idempotente par identifiant Google) dans la table `reviews` (source google). Une application Google pour tous les
+ * restaurants ; chaque organisation relie son propre compte. Les alertes 1 ★ et transmissions 2 ★ (v0.90) s'appliquent aux nouveaux
+ * avis ; la publication automatique est programmée ici (review-autopublish). Accès à l'API non accordé à ce jour (K-221).
+ * Déconnexion : celle du compte Google (google-account.ts), qui annule les publications, efface la publication automatique et
+ * retire les avis lus chez Google dans la même transaction (google-review-cleanup, ADR-073, ADR-142).
+ */
+import { and, desc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { PermissionDeniedError, assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { GoogleError, isLocationName, listAccounts, listLocations, listReviews, mapReview, type GoogleFetcher, type GoogleLocation } from "@/lib/google/business";
+import { reviewFingerprint } from "@/lib/reputation/rules";
+import { todayParis } from "@/lib/web/scope";
+import { writeAudit } from "./audit";
+import { loadAccessContext } from "./access";
+import { automationState } from "./automations";
+import { applyReviewRules } from "./reputation";
+import { publishDueReplies, scheduleAutoReplies, type NewGoogleReview } from "./review-autopublish";
+import { requireEstablishment } from "./scope";
+import { listEstablishments } from "./structure";
+import {
+  GOOGLE_PROVIDER, accessToken, establishmentConnection, establishmentConnections, googleConfigured, hasBusinessScope, isConnected, locationOf, orgConnection, safeError,
+  type GoogleEstConfig, type GoogleOrgConfig, type GoogleSyncResult, type Tx,
+} from "./google-connection";
+import { GOOGLE_ACCOUNT_PROVIDER } from "./google-account";
+import { OPEN_PUBLICATION, forgetSyncedReviews, releaseGooglePostData } from "./google-review-cleanup";
+
+export { GoogleError, GOOGLE_PROVIDER };
+const C = schema.integrationConnections, V = schema.reviews;
+/** Bouton existant « Se connecter avec Google » (Comptes à relier) : seule façon de relier Google à ALTAIR. */
+export const GOOGLE_CONNECT_HREF = "/connect/comptes";
+/** Intervalle minimal entre deux synchronisations automatiques d'un établissement. */
+export const SYNC_INTERVAL_MS = 25 * 60_000;
+
+async function orgIsDemo(organizationId: string, dbx: DB) {
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  return !!o?.isDemo;
+}
+
+/** État affichable (jamais de secret). */
+export async function getGoogleStatus(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  const org = await orgConnection(ctx.organizationId, dbx);
+  const cfg = (org?.publicConfig ?? {}) as GoogleOrgConfig;
+  const conns = await establishmentConnections(ctx.organizationId, dbx);
+  const ests = await listEstablishments(ctx, dbx);
+  const [by] = cfg.connectedBy ? await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, cfg.connectedBy)) : [];
+  return {
+    configured: googleConfigured(), isDemo: await orgIsDemo(ctx.organizationId, dbx),
+    connected: isConnected(org), hasToken: !!org?.secretEnc, businessScope: hasBusinessScope(org), status: org?.status ?? "not_configured", lastError: org?.lastError ?? null,
+    account: cfg.account ?? null, connectedBy: by?.name ?? null, connectedAt: cfg.connectedAt ?? null, connectHref: GOOGLE_CONNECT_HREF, manageHref: `/connect/${GOOGLE_ACCOUNT_PROVIDER}`,
+    emergencyStop: (await automationState(ctx.organizationId, dbx)).paused,
+    establishments: ests.map(({ e }) => {
+      const c = conns.find((x) => x.establishmentId === e.id) ?? null;
+      const pc = (c?.publicConfig ?? {}) as GoogleEstConfig;
+      return { id: e.id, name: e.name, location: locationOf(c), title: c && c.status !== "disabled" ? pc.title ?? null : null, address: pc.address ?? null,
+        lastSyncAt: c?.lastSyncAt ?? null, lastError: c?.lastError ?? null, lastSync: pc.lastSync ?? null };
+    }),
+  };
+}
+
+async function requireConnected(ctx: AccessContext, dbx: DB) {
+  const org = await orgConnection(ctx.organizationId, dbx);
+  if (!org?.secretEnc || org.status === "disabled") throw new GoogleError("Compte Google non relié : utilisez « Se connecter avec Google » dans Comptes à relier.");
+  return org;
+}
+
+/** Établissements Google accessibles avec la connexion (comptes, puis fiches de chaque compte). */
+export async function listGoogleLocations(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher): Promise<GoogleLocation[]> {
+  assertPermission(ctx, "connect.manage");
+  await requireConnected(ctx, dbx);
+  const token = await accessToken(ctx.organizationId, dbx, f, now);
+  const out: GoogleLocation[] = [];
+  for (const a of await listAccounts(token, f)) out.push(...(await listLocations(token, a.name, f)));
+  return out;
+}
+
+/**
+ * Relie un établissement ALTAIR à un établissement Google (choisi dans la liste relue chez Google, aucune valeur libre) ou le
+ * délie (null). Changer d'établissement Google efface les avis lus de l'ancien (ils ne correspondent plus à la fiche suivie).
+ */
+export async function setEstablishmentLocation(ctx: AccessContext, establishmentId: string, locationName: string | null, now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher) {
+  assertPermission(ctx, "connect.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  let loc: GoogleLocation | null = null;
+  if (locationName !== null) {
+    if (!isLocationName(locationName)) throw new GoogleError("Établissement Google invalide.");
+    loc = (await listGoogleLocations(ctx, now, dbx, f)).find((l) => l.locationName === locationName) ?? null;
+    if (!loc) throw new GoogleError("Établissement Google introuvable avec cette connexion.");
+    const others = (await establishmentConnections(ctx.organizationId, dbx)).filter((c) => c.establishmentId !== establishmentId && locationOf(c) === locationName);
+    if (others.length) throw new GoogleError("Cet établissement Google est déjà relié à un autre établissement ALTAIR.");
+  }
+  return dbx.transaction(async (tx) => {
+    const before = await establishmentConnection(ctx.organizationId, establishmentId, tx);
+    const prev = locationOf(before);
+    const publicConfig: GoogleEstConfig = loc ? { accountName: loc.accountName, locationName: loc.locationName, title: loc.title, address: loc.address, lastSync: null } : {};
+    const values = { status: loc ? ("connected" as const) : ("disabled" as const), publicConfig, lastSyncAt: null, lastError: null, secretEnc: null };
+    if (before) await tx.update(C).set(values).where(eq(C.id, before.id));
+    else await tx.insert(C).values({ organizationId: ctx.organizationId, establishmentId, provider: GOOGLE_PROVIDER, ...values });
+    let reviewsDeleted = 0, reviewsUnlinked = 0;
+    let autopublishReset = false, publicationsCancelled = 0, postsCancelled = 0, postAutopublishReset = 0;
+    if (prev && prev !== locationName) {
+      // La publication automatique a été confirmée pour l'ancienne fiche : elle ne vaut pas pour une autre fiche (ni après
+      // un « délier puis relier »). Publications ouvertes annulées et réglage effacé AVANT d'oublier les avis, pour qu'aucun
+      // historique relu ensuite ne soit publié sans nouvelle confirmation.
+      const cancelled = await tx.update(schema.reviewPublications).set({ status: "cancelled", lastError: "Établissement Google changé.", nextAttemptAt: null, updatedAt: new Date() })
+        .where(and(eq(schema.reviewPublications.organizationId, ctx.organizationId), eq(schema.reviewPublications.establishmentId, establishmentId),
+          inArray(schema.reviewPublications.status, OPEN_PUBLICATION))).returning({ id: schema.reviewPublications.id });
+      publicationsCancelled = cancelled.length;
+      const del = await tx.delete(schema.reviewAutopublish).where(and(eq(schema.reviewAutopublish.organizationId, ctx.organizationId), eq(schema.reviewAutopublish.establishmentId, establishmentId)))
+        .returning({ id: schema.reviewAutopublish.establishmentId });
+      autopublishReset = del.length > 0;
+      const r = await forgetSyncedReviews(tx, ctx.organizationId, eq(V.establishmentId, establishmentId), new Date());
+      reviewsDeleted = r.deleted; reviewsUnlinked = r.unlinked;
+      // Actualités Google (v0.133) : préparées pour l'ancienne fiche, annulées ; publication automatique à reconfirmer.
+      const gp = await releaseGooglePostData(tx, ctx.organizationId, establishmentId, "Établissement Google changé.", new Date());
+      postsCancelled = gp.postsCancelled; postAutopublishReset = gp.postAutopublishReset;
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google.location_set", entityType: "establishment", entityId: establishmentId,
+      before: { location: prev }, after: { location: locationName, title: loc?.title ?? null, reviewsDeleted, reviewsUnlinked, autopublishReset, publicationsCancelled, postsCancelled, postAutopublishReset } });
+    return { reviewsDeleted, reviewsUnlinked };
+  });
+}
+
+/**
+ * Synchronise les avis d'un établissement depuis Google : idempotent par identifiant Google (deux passes = mêmes lignes),
+ * avis saisi à la main avec la même empreinte rattaché sans doublon, réponse Google recopiée, règles v0.90 sur les nouveaux
+ * avis, publication automatique programmée. Audit seulement si quelque chose a changé ou en cas d'erreur (K-226).
+ */
+export async function syncGoogleReviews(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher): Promise<GoogleSyncResult & { error: string | null }> {
+  assertPermission(ctx, "reviews.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (await orgIsDemo(ctx.organizationId, dbx)) throw new GoogleError("Organisation de démonstration : aucune lecture chez Google.");
+  await requireConnected(ctx, dbx);
+  const conn = await establishmentConnection(ctx.organizationId, establishmentId, dbx);
+  const location = locationOf(conn);
+  if (!conn || !location) throw new GoogleError("Choisissez d'abord l'établissement Google correspondant.");
+  const result: GoogleSyncResult = { added: 0, updated: 0, linked: 0, scheduled: 0, blocked: 0, errors: 0, truncated: false };
+  try {
+    const token = await accessToken(ctx.organizationId, dbx, f, now);
+    const [last] = await dbx.select({ at: max(V.externalUpdatedAt) }).from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), eq(V.source, "google"), isNotNull(V.externalId)));
+    const since = last?.at ? new Date(new Date(last.at).getTime() - 86_400_000) : null;
+    const { items, truncated } = await listReviews(token, location, { since }, f);
+    result.truncated = truncated;
+    const mapped = items.map(mapReview);
+    result.errors = mapped.filter((m) => !m).length;
+    await dbx.transaction(async (tx) => {
+      const inserted: { id: string; rating: number; reviewedOn: string; source: string }[] = [];
+      const fresh: NewGoogleReview[] = [];
+      for (const g of mapped) {
+        if (!g) continue;
+        const reply = g.reply ? { replyText: g.reply.text, repliedAt: g.reply.at, repliedBy: null, replyOrigin: "google" } : {};
+        const [same] = await tx.select().from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), eq(V.source, "google"), eq(V.externalId, g.externalId)));
+        if (same) {
+          const changed = same.rating !== g.rating || same.text !== g.text || same.author !== g.author || same.externalUpdatedAt?.getTime() !== g.externalUpdatedAt.getTime();
+          const copyReply = !!g.reply && !same.replyText;
+          if (!changed && !copyReply) continue;
+          await tx.update(V).set({ rating: g.rating, text: g.text, author: g.author, externalUpdatedAt: g.externalUpdatedAt, externalName: g.externalName ?? same.externalName, ...(copyReply ? reply : {}) }).where(eq(V.id, same.id));
+          if (copyReply) await cancelPending(tx, same.id, now);
+          else if (same.rating !== g.rating && !same.replyText) {
+            // Note modifiée chez Google : la réponse prévue (rédigée pour l'ancienne note) est retirée, puis refaite pour la nouvelle
+            // note (modèle, mots interdits, délai du niveau) si ce niveau est activé.
+            const gone = await tx.delete(schema.reviewPublications).where(and(eq(schema.reviewPublications.reviewId, same.id), eq(schema.reviewPublications.organizationId, ctx.organizationId),
+              inArray(schema.reviewPublications.status, ["scheduled", "failed", "blocked"]))).returning({ status: schema.reviewPublications.status, rating: schema.reviewPublications.rating });
+            if (gone.length) {
+              await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.autopublish_rating_changed", entityType: "review", entityId: same.id,
+                before: { rating: gone[0]!.rating, status: gone[0]!.status }, after: { rating: g.rating } });
+              fresh.push({ id: same.id, rating: g.rating, author: g.author, text: g.text, createdAt: g.createdAt, hasReply: false });
+            }
+          }
+          result.updated++;
+          continue;
+        }
+        // Avis saisi ou importé à la main (même contenu) : rattaché, sans doublon.
+        const fp = reviewFingerprint({ source: "google", reviewedOn: g.reviewedOn, rating: g.rating, author: g.author, text: g.text });
+        const [manual] = await tx.select().from(V).where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, establishmentId), eq(V.fingerprint, fp), isNull(V.externalId)));
+        if (manual) {
+          await tx.update(V).set({ externalId: g.externalId, externalName: g.externalName, externalUpdatedAt: g.externalUpdatedAt, ...(g.reply && !manual.replyText ? reply : {}) }).where(eq(V.id, manual.id));
+          result.linked++;
+          continue;
+        }
+        // Nouvel avis : empreinte propre à l'identifiant Google (deux avis anonymes identiques le même jour restent distincts).
+        const [r] = await tx.insert(V).values({
+          organizationId: ctx.organizationId, establishmentId, source: "google", reviewedOn: g.reviewedOn, rating: g.rating, author: g.author, text: g.text,
+          fingerprint: `google:${g.externalId}`, externalId: g.externalId, externalName: g.externalName, externalUpdatedAt: g.externalUpdatedAt, createdBy: ctx.userId, ...reply,
+        }).onConflictDoNothing().returning({ id: V.id, rating: V.rating, reviewedOn: V.reviewedOn, source: V.source });
+        if (!r) continue;
+        result.added++;
+        inserted.push(r);
+        fresh.push({ id: r.id, rating: g.rating, author: g.author, text: g.text, createdAt: g.createdAt, hasReply: !!g.reply });
+      }
+      if (inserted.length) await applyReviewRules(tx, ctx, establishmentId, inserted, todayParis(now), inserted.length === 1 ? "single" : "import", { actorId: null });
+      const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
+      result.scheduled = sch.scheduled;
+      result.blocked = sch.blocked;
+      await tx.update(C).set({ lastSyncAt: now, lastError: null, publicConfig: { ...(conn.publicConfig as GoogleEstConfig), lastSync: result } }).where(eq(C.id, conn.id));
+      if (result.added || result.updated || result.linked || result.errors || conn.lastError)
+        await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google.sync", entityType: "establishment", entityId: establishmentId, after: result });
+    });
+    return { ...result, error: null };
+  } catch (e) {
+    const error = safeError(e);
+    if (!(e instanceof GoogleError)) console.error("[google] synchronisation", establishmentId, e);
+    await dbx.update(C).set({ lastError: error, lastSyncAt: now }).where(eq(C.id, conn.id));
+    if (e instanceof GoogleError && e.code === "no_access")
+      await dbx.update(C).set({ status: "error", lastError: error }).where(and(eq(C.organizationId, ctx.organizationId), eq(C.provider, GOOGLE_ACCOUNT_PROVIDER), isNull(C.establishmentId)));
+    await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google.sync", entityType: "establishment", entityId: establishmentId, after: { ...result, error } });
+    return { ...result, error };
+  }
+}
+
+async function cancelPending(tx: Tx, reviewId: string, now: Date) {
+  await tx.update(schema.reviewPublications).set({ status: "cancelled", lastError: "Réponse déjà présente sur Google.", nextAttemptAt: null, updatedAt: now })
+    .where(and(eq(schema.reviewPublications.reviewId, reviewId), inArray(schema.reviewPublications.status, ["scheduled", "failed", "blocked"])));
+}
+
+/* ───────── Planificateur ───────── */
+
+/**
+ * Passe du planificateur : pour chaque organisation réelle (ni démonstration, ni suspendue) dont le compte Google est relié, synchronise les établissements reliés (environ toutes les
+ * 30 minutes : intervalle minimal de 25 minutes, passe du planificateur toutes les 15 minutes) avec les droits relus de la personne qui a connecté Google, puis publie les réponses dues. Organisations isolées.
+ */
+export async function runGoogleReviews(now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher) {
+  const out = { orgs: 0, synced: 0, added: 0, published: 0 };
+  if (!googleConfigured()) return out;
+  const orgs = await dbx.select({ c: C }).from(C).innerJoin(schema.organizations, eq(schema.organizations.id, C.organizationId))
+    .where(and(eq(C.provider, GOOGLE_ACCOUNT_PROVIDER), isNull(C.establishmentId), isNotNull(C.secretEnc), eq(C.status, "connected"), eq(schema.organizations.isDemo, false), isNull(schema.organizations.suspendedAt)));
+  for (const { c } of orgs) {
+    if (!hasBusinessScope(c)) continue; // compte relié sans le droit sur les fiches : rien à lire
+    try {
+      // Aucune fiche Google choisie pour la Réputation : rien à lire ni à publier, la connexion n'est jamais touchée.
+      const listings = (await establishmentConnections(c.organizationId, dbx)).filter((e) => e.establishmentId && locationOf(e));
+      if (!listings.length) continue;
+      out.orgs++;
+      // Compte relié avant la v0.132 (sans `connectedBy`) : la personne est retrouvée dans le journal de la connexion.
+      const by = ((c.publicConfig ?? {}) as GoogleOrgConfig).connectedBy ?? await connectedByFromAudit(c.organizationId, c.id, dbx);
+      const ctx = by ? await activeContext(by, c.organizationId, dbx) : null;
+      // Droits relus : gérer les avis ET accès à tous les établissements (sinon des établissements seraient ignorés en silence).
+      if (!ctx || !hasPermission(ctx.role, "reviews.manage") || ctx.establishmentIds !== null) {
+        const lastError = by
+          ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
+          : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";
+        await dbx.update(C).set({ status: "error", lastError }).where(eq(C.id, c.id));
+        await writeAudit(dbx, { organizationId: c.organizationId, userId: null, action: "google.sync_stopped", entityType: "integration", entityId: c.id, after: { reason: by ? "rights" : "unknown_user" } });
+        continue;
+      }
+      for (const e of listings) {
+        if (!e.establishmentId || !locationOf(e) || !canAccessEstablishment(ctx, e.establishmentId)) continue;
+        if (e.lastSyncAt && now.getTime() - e.lastSyncAt.getTime() < SYNC_INTERVAL_MS) continue;
+        const r = await syncGoogleReviews(ctx, e.establishmentId, now, dbx, f);
+        out.synced++; out.added += r.added;
+      }
+      out.published += (await publishDueReplies(c.organizationId, now, dbx, f)).published;
+    } catch (e) {
+      console.error("[google] organisation", c.organizationId, e instanceof PermissionDeniedError ? e.message : safeError(e));
+    }
+  }
+  return out;
+}
+
+/** Dernière personne qui a relié le compte Google d'après le journal (`connect.google_account`), pour un compte relié sans `connectedBy`. */
+async function connectedByFromAudit(organizationId: string, connectionId: string, dbx: DB): Promise<string | null> {
+  const A = schema.auditLog;
+  const [r] = await dbx.select({ userId: A.userId }).from(A)
+    .where(and(eq(A.organizationId, organizationId), eq(A.action, "connect.google_account"), eq(A.entityId, connectionId), isNotNull(A.userId)))
+    .orderBy(desc(A.createdAt)).limit(1);
+  return r?.userId ?? null;
+}
+
+async function activeContext(userId: string, organizationId: string, dbx: DB) {
+  const [u] = await dbx.select({ disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, userId));
+  if (!u || u.disabledAt) return null;
+  return loadAccessContext(userId, organizationId, dbx);
+}

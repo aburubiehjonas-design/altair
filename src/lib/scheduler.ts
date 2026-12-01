@@ -1,5 +1,6 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
+import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
 import { runAllAutomations } from "@/lib/services/automations";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
@@ -10,6 +11,9 @@ import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
+import { runSignatureReminders } from "@/lib/services/signatures";
+import { runGoogleReviews } from "@/lib/services/google-business";
+import { runGooglePosts } from "@/lib/services/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
@@ -46,6 +50,16 @@ export async function tick(now = new Date()) {
     // Automatisations d'abord : leurs e-mails partent dans la même passe.
     const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
     if (a.notified || a.drafts) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
+    // Avis Google (v0.132) : synchronisation (25 min au plus) et publication automatique des réponses dues (8 h – 22 h).
+    // Rien sans identifiant client Google configuré ; organisations de démonstration exclues ; arrêt d'urgence respecté.
+    const gr = await runGoogleReviews(now);
+    if (gr.added || gr.published) console.info(`[planificateur] avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
+    // Actualités Google (v0.133) : brouillons expirés, préparation (IA ou modèle) des créneaux à venir, publication des actualités
+    // validées (8 h – 22 h). Sans accès Google : rien n'est envoyé (« en attente d'accès »). Une erreur ici n'arrête pas la passe.
+    try {
+      const gp = await runGooglePosts(now, publicAppUrl());
+      if (gp.generated || gp.published || gp.failed || gp.expired) console.info(`[planificateur] actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
+    } catch (e) { console.error("[planificateur] actualités Google", e); }
     // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
     const xp = await expireStaleDrafts(now);
     if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);
@@ -71,8 +85,16 @@ export async function tick(now = new Date()) {
       const ss = await refreshSocialStats(now);
       if (sg || sp.published || sp.failed || ss) console.info(`[planificateur] réseaux sociaux : ${sg} préparée(s), ${sp.published} publiée(s), ${sp.failed} en échec, ${ss} statistique(s) relue(s)`);
     } catch (e) { console.error("[planificateur] réseaux sociaux", e); }
+    // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
+    const sig = await runSignatureReminders(now, parisHour(now));
+    if (sig.sent) console.info(`[planificateur] relances de signature : ${sig.sent}`);
     const m = await deliverAllPending();
     if (m.sent || m.failed) console.info(`[planificateur] e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
+    // Notifications push restées en file (nouvel essai après une erreur du service de notification).
+    const pp = await deliverPendingPush(undefined, now);
+    if (pp.sent || pp.failed) console.info(`[planificateur] notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`);
+    const pd = await purgeOldDeliveries(now);
+    if (pd) console.info(`[planificateur] historique des notifications de plus de 180 jours effacé : ${pd}`);
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
     const pu = await purgeUnverifiedSignups(now);
     if (pu) console.info(`[planificateur] inscriptions non confirmées supprimées : ${pu}`);

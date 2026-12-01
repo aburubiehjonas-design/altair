@@ -26,6 +26,7 @@ import { activeMailConfig, deliverOutbox, enqueueMail } from "./mail";
 import { listEstablishments } from "./structure";
 import { groupSummary } from "./group-dashboard";
 import { resolveEstablishmentScope } from "./scope";
+import { dispatchNotification } from "./notification-center";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { todayParis } from "@/lib/web/scope";
@@ -397,7 +398,7 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
         ? await (async () => {
           const g = await groupSummary(ctx, orgName, period, today, (cfg.appUrl || appUrl) ?? "", dbx);
           const path = `/groupe?${new URLSearchParams({ from: period.from, to: period.to, cmp: "precedente" })}`;
-          return { label: periodLabel(period), path, pdf: async () => new Uint8Array(),
+          return { label: periodLabel(period), path, sms: g.sms, pdf: async () => new Uint8Array(),
             mail: () => ({ subject: `${s.name} : ${periodLabel(period)}${catchUpSubject(catchUp)}`, text: `${catchUpLine(catchUp)}${g.summary.text}\n\n${cfg.senderName}\n— Envoyé avec ALTAIR.` }) };
         })()
         : closing
@@ -429,12 +430,14 @@ export async function runDueSchedules(today: string, appUrl: string | null, dbx:
         const [att] = pdf && pdfState === "joint" ? await tx.insert(schema.emailAttachments).values({ organizationId: s.organizationId, fileName: `${s.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-").toLowerCase() || "rapport"}-${period.from}${period.to !== period.from ? `-${period.to}` : ""}.pdf`, content: pdf, size: pdf.length }).returning({ id: schema.emailAttachments.id }) : [];
         for (const to of s.recipients) await enqueueMail(tx, s.organizationId, { kind: "rapport", to, attachmentId: att?.id ?? null, ...built.mail(link, pdfState) }, cfg);
         let notified = 0;
-        if (s.notifyInApp) {
+        // Résumé du groupe : les membres destinataires le reçoivent aussi selon leurs choix du centre de notifications (SMS, téléphone).
+        const groupe = s.kind === "groupe";
+        if (s.notifyInApp || groupe) {
           // Cloche : la personne qui a programmé l'envoi et les membres dont l'adresse figure parmi les destinataires.
           const people = await tx.select({ id: schema.users.id }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
             .where(and(eq(schema.memberships.organizationId, s.organizationId), isNull(schema.users.disabledAt),
-              sql`(${schema.users.id} = ${s.createdBy} OR lower(${schema.users.email}) IN (${sql.join(s.recipients.map((x) => sql`${x}`), sql`, `)}))`));
-          if (people.length) await tx.insert(schema.notifications).values(people.map((p) => ({ organizationId: s.organizationId, userId: p.id, kind: "rapport", title: `${s.name} : ${built.label}`.slice(0, 200), body: `${catchUp ? "Envoi rattrapé (ALTAIR était indisponible à l'heure prévue). " : ""}Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path })));
+              sql`(${s.notifyInApp ? sql`${schema.users.id} = ${s.createdBy}` : sql`false`} OR lower(${schema.users.email}) IN (${sql.join(s.recipients.map((x) => sql`${x}`), sql`, `)}))`));
+          if (people.length) await dispatchNotification(tx, s.organizationId, people.map((p) => p.id), { category: groupe ? "resume_groupe" : "rapports", kind: groupe ? "resume_groupe" : "rapport", sms: "sms" in built && typeof built.sms === "string" ? built.sms : null, title: `${s.name} : ${built.label}`, body: `${catchUp ? "Envoi rattrapé (ALTAIR était indisponible à l'heure prévue). " : ""}Envoyé par e-mail à ${s.recipients.length} destinataire(s)${pdfState === "joint" ? ", PDF joint" : ""}.`, href: built.path });
           notified = people.length;
         }
         await writeAudit(tx, { organizationId: s.organizationId, userId: null, action: "report.sent", entityType: "report", entityId: s.id, after: { kind: s.kind, period, recipients: s.recipients.length, attached: pdfState === "joint", notified, ...(catchUp ? { catchUp: true, occurrence: catchUp.occurrence } : {}) } });

@@ -1,0 +1,116 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { CTA_LABELS, CTA_TYPES, spreadWeekdays } from "@/lib/google-posts/rules";
+import { AUTOPUBLISH_CONFIRMATION, getGooglePostSettings } from "@/lib/services/google-posts";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { loadScope } from "../../../scope-data";
+import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "../../actualites-actions";
+
+export const metadata: Metadata = { title: "Rythme des actualités Google" };
+export const dynamic = "force-dynamic";
+const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const primary = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const check = "flex items-center gap-2 text-sm";
+
+export default async function GooglePostSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("reviews.view");
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
+  const st = await getGooglePostSettings(s.ctx, est.id);
+  const manage = hasPermission(s.ctx, "reviews.manage");
+  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
+  return (
+    <>
+      <PageHeader eyebrow={`Actualités Google · ${est.name}`} title="Rythme et publication"
+        description="Choisissez quand publier (jours précis ou un nombre par semaine) et à partir de quoi ALTAIR prépare les actualités. Rien n'est inventé : une source sans donnée est simplement ignorée." />
+      {scope.establishments.length > 1 && (
+        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+          {scope.establishments.map((e) => <Link key={e.id} href={`/reputation/actualites/reglages?e=${e.id}`} aria-current={e.id === est.id ? "page" : undefined} className={tab(e.id === est.id)}>{e.name}</Link>)}
+        </nav>
+      )}
+      <div className="mb-4"><Alert tone={st.readiness.ready ? "success" : st.readiness.code === "demo" ? "demo" : "warning"} title={st.readiness.text}>
+        {st.readiness.href && <Link href={st.readiness.href} className="underline">Voir</Link>}</Alert></div>
+      <p className="mb-4 text-sm text-muted" data-ai-state>{st.state.aiReady
+        ? "Textes proposés par l'IA (clé Anthropic de l'organisation, plafond mensuel commun à l'assistant). En cas de souci ou de plafond atteint, ALTAIR utilise ses modèles."
+        : "IA non activée : les textes sont préparés par les modèles d'ALTAIR. Ajoutez une clé dans Intelligence › Réglages pour des textes proposés par l'IA."}</p>
+
+      {manage ? (
+        <ActionForm action={saveGooglePostSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer le rythme et les sources" buttonClass={primary}>
+          <Card>
+            <CardTitle hint="ALTAIR prépare chaque actualité au moins le nombre d'heures choisi avant son créneau (une passe par jour, vers 6 h). Changer le rythme annule les actualités automatiques non validées qui n'en font plus partie. Une seule actualité par jour ; elle attend votre validation, sauf si la publication automatique est activée plus bas.">Rythme</CardTitle>
+            <label className={check}><input type="checkbox" name="enabled" defaultChecked={st.enabled} className="h-5 w-5" /> Préparer automatiquement les actualités de {est.name}</label>
+            <fieldset className="mt-3 space-y-2">
+              <legend className="mb-1 text-sm font-medium">Quand publier</legend>
+              <label className={check}><input type="radio" name="scheduleMode" value="weekdays" defaultChecked={st.scheduleMode === "weekdays"} className="h-5 w-5" /> Des jours précis :</label>
+              <div className="flex flex-wrap gap-3 pl-7">{DAYS.map((d, i) => (
+                <label key={d} className={check}><input type="checkbox" name="weekdays" value={i + 1} defaultChecked={st.weekdays.includes(i + 1)} className="h-5 w-5" />{d}</label>
+              ))}</div>
+              <label className={check}><input type="radio" name="scheduleMode" value="per_week" defaultChecked={st.scheduleMode === "per_week"} className="h-5 w-5" /> Un nombre par semaine (jours répartis par ALTAIR) :</label>
+              <div className="pl-7"><Select name="perWeek" defaultValue={String(st.perWeek)} aria-label="Nombre par semaine" className="w-auto">
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} par semaine ({spreadWeekdays(n).map((d) => DAYS[d - 1]).join(", ")})</option>)}
+              </Select></div>
+            </fieldset>
+            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+              <div><Label htmlFor="postTime">Heure de publication (Paris)</Label><Input id="postTime" name="postTime" type="time" defaultValue={st.postTime} /></div>
+              <div><Label htmlFor="leadHours">Préparer combien d&apos;heures avant</Label><Input id="leadHours" name="leadHours" type="number" min={12} max={168} defaultValue={st.leadHours} /></div>
+            </div>
+          </Card>
+          <Card>
+            <CardTitle hint="ALTAIR alterne les sources pour ne pas publier deux fois le même thème d'affilée. Une fermeture à venir passe en premier.">Sources</CardTitle>
+            <div className="grid gap-2 lg:grid-cols-2">
+              <label className={check}><input type="checkbox" name="srcMenu" defaultChecked={st.srcMenu} className="h-5 w-5" /> Menu du jour (Studio)</label>
+              <label className={check}><input type="checkbox" name="srcEvents" defaultChecked={st.srcEvents} className="h-5 w-5" /> Événements (Studio)</label>
+              <label className={check}><input type="checkbox" name="srcHours" defaultChecked={st.srcHours} className="h-5 w-5" /> Fermetures et horaires modifiés (Réservations)</label>
+              <label className={check}><input type="checkbox" name="srcBestSellers" defaultChecked={st.srcBestSellers} className="h-5 w-5" /> Plats les plus vendus (4 dernières semaines)</label>
+              <label className={check}><input type="checkbox" name="srcSeasonal" defaultChecked={st.srcSeasonal} className="h-5 w-5" /> Moments de l&apos;année (fêtes, saisons)</label>
+              <label className={check}><input type="checkbox" name="srcReviews" defaultChecked={st.srcReviews} className="h-5 w-5" /> Beaux avis clients (extrait sans nom)</label>
+            </div>
+            <div className="mt-3 max-w-xs"><Label htmlFor="reviewMinRating">Avis à partir de</Label>
+              <Select id="reviewMinRating" name="reviewMinRating" defaultValue={String(st.reviewMinRating)}><option value="5">5 ★</option><option value="4">4 ★</option></Select></div>
+          </Card>
+          <Card>
+            <CardTitle>Bouton et langue</CardTitle>
+            <div className="grid gap-3 lg:grid-cols-3">
+              <div><Label htmlFor="defaultCtaType">Bouton d&apos;action par défaut</Label>
+                <Select id="defaultCtaType" name="defaultCtaType" defaultValue={st.defaultCtaType ?? ""}>
+                  {[<option key="" value="">Aucun</option>, ...CTA_TYPES.map((c) => <option key={c} value={c}>{CTA_LABELS[c]}</option>)]}</Select></div>
+              <div><Label htmlFor="defaultCtaUrl">Adresse du bouton (https://…)</Label><Input id="defaultCtaUrl" name="defaultCtaUrl" type="url" defaultValue={st.defaultCtaUrl ?? ""} placeholder={st.bookingUrl ?? "https://"} />
+                {st.bookingUrl && <p className="mt-1 text-xs text-muted">Lien de réservation ALTAIR : {st.bookingUrl}</p>}</div>
+              <div><Label htmlFor="language">Langue</Label><Select id="language" name="language" defaultValue={st.language}><option value="fr">Français</option><option value="en">Anglais</option></Select></div>
+            </div>
+          </Card>
+        </ActionForm>
+      ) : (
+        <Card><p className="text-sm">{st.enabled ? `Préparation active : ${st.scheduleMode === "per_week" ? `${st.perWeek} par semaine` : st.weekdays.map((d) => DAYS[d - 1]).join(", ")} à ${st.postTime}.` : "Préparation automatique non activée."}</p></Card>
+      )}
+
+      <div className="mt-6" data-gpost-autopublish>
+        <Card>
+          <CardTitle hint="Désactivée par défaut. Une actualité avec un mot interdit n'est jamais publiée ; l'arrêt d'urgence des automatisations suspend tout.">Publication automatique sur Google</CardTitle>
+          <div className="mb-3 flex items-center gap-2">{st.autopublish ? <Badge tone="warning">Activée</Badge> : <Badge>Désactivée</Badge>}
+            {st.pausedReason && <Badge tone="danger">En pause</Badge>}</div>
+          {st.pausedReason && <div className="mb-3"><Alert tone="warning" title={st.pausedReason} /></div>}
+          {st.state.isDemo ? <Alert tone="demo" title="Organisation de démonstration : aucune publication sur Google." />
+            : !manage ? <p className="text-sm">{st.autopublish ? "Les actualités préparées partent sans validation." : "Chaque actualité préparée attend la validation d'une personne."}</p>
+            : st.autopublish ? (
+              <ActionForm action={setGooglePostAutopublishAction} hidden={{ establishmentId: est.id, on: "0" }} submit="Désactiver la publication automatique" buttonClass={primary}>
+                <p className="text-sm">Les actualités préparées par ALTAIR partent à leur heure sans validation. Désactiver : celles déjà planifiées sans validation repassent « à valider ».</p>
+              </ActionForm>
+            ) : !canAuto ? (
+              <p className="text-sm" data-autopublish-unavailable>Disponible une fois le compte Google relié et la fiche choisie. <Link href="/reputation/google" className="text-accent underline">Connexion Google</Link></p>
+            ) : (
+              <ActionForm action={setGooglePostAutopublishAction} hidden={{ establishmentId: est.id, on: "1" }} submit="Activer la publication automatique" buttonClass={primary}>
+                <p className="text-sm">Sans validation, chaque actualité préparée partira à son créneau (entre 8 h et 22 h).</p>
+                <div><Label htmlFor="confirmation">Pour activer, tapez {AUTOPUBLISH_CONFIRMATION}</Label><Input id="confirmation" name="confirmation" autoComplete="off" placeholder={AUTOPUBLISH_CONFIRMATION} /></div>
+              </ActionForm>
+            )}
+        </Card>
+      </div>
+    </>
+  );
+}

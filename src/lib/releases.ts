@@ -17,12 +17,65 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.129.0",
+    version: "0.134.0",
     date: "2026-11-30",
     title: "Plus de check-lists d'ouverture et de fermeture",
     highlights: [
       { text: "Les check-lists d'ouverture et de fermeture sont retirées : plus de rappels, plus rien à remplir dans « Mon service ». Celles déjà créées sont archivées, pas effacées.", href: "/service" },
       { text: "« Mon service » garde vos tâches du jour, le comptage de caisse, les sorties d'espèces, le cahier de liaison et les incidents.", href: "/service" },
+    ],
+  },
+  {
+    version: "0.133.0",
+    date: "2026-11-30",
+    title: "Actualités Google préparées pour vous",
+    highlights: [
+      { text: "Nouveau dans Réputation : les actualités de votre fiche Google. Choisissez les jours (ou combien par semaine) et l'heure : ALTAIR prépare chaque actualité à partir de votre menu du jour, de vos événements, de vos fermetures, de vos plats les plus vendus, des fêtes à venir ou d'un bel avis client.", href: "/reputation/actualites" },
+      { text: "Si l'IA est activée, elle propose le texte et explique pourquoi ; sinon ALTAIR utilise ses modèles. Vous relisez, modifiez, ajoutez une image du Studio, puis validez. La publication sans validation existe, mais elle est désactivée tant que vous ne l'activez pas.", href: "/reputation/actualites/reglages" },
+      { text: "Google doit d'abord ouvrir l'accès à ALTAIR : en attendant, tout se prépare et se valide, mais rien n'est publié. Un mot interdit bloque toujours la publication." },
+    ],
+  },
+  {
+    version: "0.132.0",
+    date: "2026-11-30",
+    title: "Réponses automatiques aux avis Google",
+    highlights: [
+      { text: "Une fois votre compte Google relié (bouton « Se connecter avec Google », le même pour tout ALTAIR), choisissez la fiche Google de chaque restaurant : vos avis Google arrivent tout seuls dans Réputation, sans import.", href: "/reputation/google" },
+      { text: "Pour chaque nombre d'étoiles, choisissez si la réponse préparée part automatiquement sur Google. C'est désactivé tant que vous ne l'activez pas, et une réponse avec un mot interdit n'est jamais publiée.", href: "/reputation/reponses" },
+      { text: "Google doit d'abord accorder l'accès à ALTAIR : la page indique les étapes à suivre. Tant que cet accès n'est pas accordé, rien n'est publié. Si vous déconnectez votre compte Google, les réponses prévues sont annulées et la publication automatique s'arrête." },
+    ],
+  },
+  {
+    version: "0.131.0",
+    date: "2026-11-30",
+    title: "Le résumé du groupe aussi par SMS",
+    highlights: [
+      { text: "Le résumé programmé de vos établissements peut aussi arriver par SMS ou sur votre téléphone : chiffre d'affaires, évolution et alertes urgentes en une ligne, avec le lien vers le détail. Activez-le dans Notifications, sujet « Résumé du groupe ».", href: "/groupe/resume" },
+      { text: "Les SMS restent simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé.", href: "/notifications" },
+    ],
+  },
+  {
+    version: "0.130.0",
+    date: "2026-11-30",
+    title: "Toutes vos notifications au même endroit",
+    highlights: [
+      { text: "Choisissez, sujet par sujet, où ALTAIR vous prévient : dans ALTAIR, par e-mail, sur votre téléphone ou ordinateur (notification de l'application), ou par SMS.", href: "/notifications/preferences" },
+      { text: "Activez les notifications sur votre téléphone en un bouton : planning publié, absence acceptée, réservation en ligne, avis à traiter arrivent tout de suite.", href: "/notifications/preferences" },
+      { text: "L'historique des envois montre ce qui est parti, sur quel canal, et pourquoi quelque chose n'est pas parti.", href: "/notifications/historique" },
+      { text: "La direction peut personnaliser le texte des e-mails, notifications et SMS.", href: "/notifications/modeles" },
+    ],
+    fixes: ["Les SMS sont simulés tant qu'aucun prestataire n'est choisi : rien n'est envoyé ni facturé."],
+  },
+  {
+    version: "0.129.0",
+    date: "2026-11-30",
+    title: "Documents RH sans papier",
+    highlights: [
+      { text: "Tracez une fois la signature de l'employeur dans Équipe › Mentions employeur : elle est apposée toute seule sur les contrats, avenants, attestations, certificats et courriers générés.", href: "/equipe/employeur" },
+      { text: "Vos salariés signent maintenant au doigt sur leur téléphone ou la tablette : leur signature tracée apparaît sur l'exemplaire signé, en plus du code reçu par e-mail." },
+      { text: "Nouveau : le reçu pour solde de tout compte (montants du dernier bulletin, total en lettres) et le relevé d'heures du mois (planning, pointages et absences), tous deux à faire signer en ligne." },
+      { text: "Un salarié n'a pas signé ? ALTAIR le relance tout seul par e-mail 3 puis 7 jours après l'envoi." },
+      { text: "Onglet Documents de chaque salarié : le dossier numérique montre les pièces présentes et manquantes (contrat signé, DPAE, pièce d'identité, titre de travail, visite médicale…), avec l'échéance du titre de séjour." },
     ],
   },
   {

@@ -15,6 +15,7 @@ import { sniffMime } from "./employee-space";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { writeAudit } from "./audit";
 import { isPlatformAdminInTestOrg } from "./platform";
+import { dispatchNotification, type NotificationInput } from "./notification-center";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class FeedbackError extends Error {}
@@ -367,9 +368,10 @@ export async function managerIds(dbx: DB | Tx, organizationId: string) {
   return rows.filter((r) => hasPermission(memberSubject(r), "feedback.manage")).map((r) => r.u);
 }
 
-export async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null }) {
+/** Passe par le centre de notifications (préférences de chaque personne : cloche, e-mail, push, SMS). */
+export async function notify(dbx: DB | Tx, organizationId: string, userIds: string[], n: { kind: string; title: string; body?: string | null; href?: string | null; email?: NotificationInput["email"] }) {
   if (!userIds.length) return;
-  await dbx.insert(schema.notifications).values(userIds.map((userId) => ({ organizationId, userId, kind: n.kind, title: n.title.slice(0, 200), body: n.body ?? null, href: n.href ?? null })));
+  await dispatchNotification(dbx, organizationId, userIds, { category: n.kind, ...n });
 }
 
 /** Auteur et votants (sauf la personne qui agit) : cloche, et e-mail si la boîte d'envoi est configurée. */
@@ -383,6 +385,7 @@ async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSe
     kind: delivered ? "feedback_livree" : "feedback_statut",
     title: delivered ? `C'est livré : ${it.title}` : `Idée n°${it.number} : ${st.label}`,
     body: note ?? st.promise, href: `/idees/${it.id}`,
+    email: ({ firstName, cfg }) => feedbackStatusMail({ firstName, number: it.number, title: it.title, status: st.label, note, delivered, link: `${cfg.appUrl}/idees/${it.id}`, sender: cfg.senderName }),
   });
   // Testeurs ALTAIR : invités à essayer dès qu'une idée passe en cours (s'ils ne la suivent pas déjà).
   if (it.status === "en_cours" && it.kind !== "probleme") {
@@ -393,13 +396,6 @@ async function notifyFollowers(tx: Tx, ctx: AccessContext, it: typeof F.$inferSe
       kind: "feedback_testeurs", title: `Testeurs : « ${it.title} » est en cours`,
       body: "Vous êtes parmi les premiers à pouvoir l'essayer. Dites ce que vous en pensez dans les commentaires de l'idée.", href: `/idees/${it.id}`,
     });
-  }
-  const cfg = ids.length ? await activeMailConfig(ctx.organizationId, tx) : null;
-  if (cfg) {
-    const people = await tx.select({ email: schema.users.email, name: schema.users.displayName }).from(schema.users).where(inArray(schema.users.id, ids));
-    for (const p of people) {
-      await enqueueMail(tx, ctx.organizationId, { kind: "idee_statut", to: p.email, ...feedbackStatusMail({ firstName: p.name.split(" ")[0] ?? p.name, number: it.number, title: it.title, status: st.label, note, delivered, link: `${cfg.appUrl}/idees/${it.id}`, sender: cfg.senderName }) }, cfg);
-    }
   }
   return ids.length;
 }

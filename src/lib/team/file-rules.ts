@@ -11,6 +11,9 @@ export const FILE_SENSITIVITY: Record<string, Sensitivity> = {
   identite: "confidentiel",
   bulletin: "confidentiel",
   contrat: "confidentiel",
+  dpae: "confidentiel",
+  fin_contrat: "confidentiel",
+  releve_heures: "confidentiel",
   attestation: "normal",
   autre: "normal",
 };

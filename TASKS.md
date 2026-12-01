@@ -258,8 +258,8 @@
 - [x] Pages `/reputation/reponses` (règles, aperçus, état de la boîte d'envoi) et `/reputation/analyse` (courbe mensuelle SVG, comparatif en Figures, cartes sur téléphone)
 - [x] Figures `percentFigure` et `averageDaysFigure` ; « Donnée manquante » sans avis, jamais 0
 - [x] Tests : unitaires `reputation-rules`, `automation-rules` ; intégration `reputation-rules` (nouveau)
-- [ ] Lecture automatique des avis Google après accord de l'API Business Profile (accès à demander par le porteur)
-- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-156)
+- [x] ~~Lecture automatique des avis Google~~ : connecteur livré en v0.132 (accès API à demander par le porteur, voir « Avis Google automatiques (v0.132) »)
+- [ ] Brouillons par l'assistant IA quand la clé Anthropic sera fournie (K-152)
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
 ## Suppression d'une société (v0.122)
@@ -281,6 +281,41 @@
 - [x] K-144 : pastille « brouillons à valider » sur l'entrée Automatisations du menu (comptage filtré par droits et établissements, 99+), lien vers `/automatisations/brouillons`, mise à jour après validation ou abandon
 - [x] K-135 : migration `0077_qualite` (sources `generated_report`, `generated_hr_document`, `data_export`), journal inscrit avant la remise du fichier (empreinte SHA-256) pour les rapports PDF, rapport de fermeture, exports CSV / Excel, documents RH confidentiels, export de paie, registre du personnel et export clients ; carte « Fichiers générés téléchargés » dans Administration (ADR-110) ; reste K-174
 - [x] Tests : unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`
+
+## Avis Google automatiques (v0.132)
+- [x] Migration 0098 (`avis_google_auto`) : colonnes `reviews.external_id/external_name/external_updated_at/reply_origin`, index `reviews_external_uq`, contrainte `reviews_reply_origin_ck` ; tables `review_autopublish`, `review_publications` (avec `rating` : note pour laquelle la réponse a été rédigée)
+- [x] Client Google pur (`src/lib/google/business.ts`, sans OAuth) : comptes, établissements, avis, relecture, `updateReply` (4096 octets), lecture tolérante des avis, erreurs en français ; aucun appel réseau sous Vitest
+- [x] Une seule connexion Google (ADR-142) : jetons du compte Google relié (`google_account`), renouvelés et ré-enregistrés chiffrés (`googleAccountAccessToken`) ; flux OAuth propre (`oauth_states`, `/api/google/oauth/callback`, `GOOGLE_OAUTH_REDIRECT_URI`) supprimé
+- [x] Service `google-business.ts` : état, choix de la fiche par établissement, synchronisation idempotente (rattachement des avis manuels, réponse Google recopiée, alertes v0.90), passe du planificateur (chaque organisation réelle dont le compte Google est relié)
+- [x] Déconnexion du compte Google (`disconnectGoogleAccount`) : publications annulées, publication automatique supprimée, avis lus retirés, dans la même transaction (`google-review-cleanup.ts`)
+- [x] Service `review-autopublish.ts` : réglages par note (désactivés par défaut, confirmation saisie), programmation des nouveaux avis, mots interdits bloquants, publication 8 h – 22 h avec réservation atomique, relecture chez Google, arrêt d'urgence, démonstration exclue, 5 essais, audit ; modifier, annuler, publier au prochain passage
+- [x] Planificateur : `runGoogleReviews` après les automatisations (rien sans identifiant client configuré)
+- [x] Pages : `/reputation/google` (« En attente d'accès Google », renvoi vers « Se connecter avec Google », fiches, synchronisation, lien vers la gestion du compte Google), section « Publication automatique sur Google » dans `/reputation/reponses`, badges et actions sur `/reputation` et la fiche d'un avis ; « Comptes à relier » renvoie vers `/reputation/google`
+- [x] Tests (Google toujours simulé) : unitaires `google-business-client` ; intégration `google-reviews` (compte relié par le flux unique, renouvellement du jeton, organisation sans compte ignorée, deux organisations isolées, idempotence, alertes, publication par note, historique, mots interdits, arrêt d'urgence, démonstration, aucun doublon, nouveaux essais, isolation, activation, déconnexion, audit)
+- [ ] **Porteur** : dans le projet de l'application Google d'ALTAIR, déposer le formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné) et attendre l'accord (quota 0 → 300 QPM)
+- [ ] **Porteur** : activer les API Business Profile (My Business Account Management, Business Information, Google My Business) dans ce même projet (DEPLOYMENT.md)
+- [ ] Premier appel réel : vérifier le chemin v4 (K-222), rafraîchissement du jeton (K-223), `reviewReplyState` (K-227)
+- [ ] Publier sur Google une réponse saisie à la main (K-224)
+- [ ] Étape e2e de `/reputation/google` (état « En attente d'accès Google »)
+- [x] Revue : note modifiée chez Google → réponse prévue retirée et refaite pour la nouvelle note (jamais publiée telle quelle, relecture de la note chez Google avant `updateReply`)
+- [x] Revue : déconnexion du compte Google réservée à une personne ayant accès à tous les établissements, synchronisation seulement avec ses droits relus (ADR-143) ; déconnexion : publications ouvertes annulées pour toute l'organisation ; avis saisis à la main rattachés à Google détachés, jamais supprimés
+- [x] Revue : relier un autre compte Google sans déconnecter : réservé à l'accès à tous les établissements, réglages, fiches et avis de l'ancien compte effacés dans la même transaction (même compte : réglages gardés)
+- [x] Revue : compte Google relié avant la v0.132 (sans `connectedBy`) : jamais mis en erreur sans fiche choisie, personne relue dans le journal de connexion
+- [x] Revue : réponse saisie dans ALTAIR pendant une publication jamais écrasée ; saisie refusée pendant l'appel à Google
+- [x] Revue : avis des règles de réponse selon la connexion de l'organisation ; badge « Bloquée » avec le vrai motif ; intervalle affiché « environ toutes les 30 minutes » ; test démonstration avec publication due
+
+## Actualités Google (v0.133)
+- [x] Migration 0099 (`actualites_google`) : `google_post_settings` (rythme, sources, bouton par défaut, publication automatique désactivée par défaut), `google_posts` (origine unique, IA / modèle / humain, contenu LocalPost, image, statuts, essais, coût IA)
+- [x] Client Google `localPosts` (création, liste, lecture, suppression), méthodes PATCH / DELETE ; règles communes `src/lib/google/publishing.ts`
+- [x] Règles pures `src/lib/google-posts/rules.ts` : créneaux (jours précis ou N par semaine, heure de Paris), contrôles, modèles déterministes, extrait d'avis anonyme, rotation des sources, moments de l'année
+- [x] Service `google-posts.ts` : réglages, activation confirmée, actualités (saisie, modification, validation, annulation, nouvel essai, publier maintenant, régénérer, image du Studio, retirer de Google), préparation (IA ou modèle, coût compté, plafond), publication (fenêtre, arrêt d'urgence, mots interdits, en attente d'accès sans essai, quota 0, 5 essais, rapprochement), expiration ; planificateur `runGooglePosts`
+- [x] Fin d'accès Google : actualités ouvertes annulées et publication automatique coupée (déconnexion, autre compte, autre fiche)
+- [x] Pages `/reputation/actualites`, `[id]`, `nouvelle`, `reglages`, onglet « Actualités Google », cloche `google_post_a_valider`, image publique `/api/google-posts/image/[token]`
+- [x] Tests : unitaires `google-posts-rules`, `google-business-client` ; intégration `google-posts` ; étape e2e
+- [x] Revue : préparation coupée ou réglages changés → actualités automatiques non validées remises à valider (et `enabled` exigé à l'envoi) ; rythme changé → hors rythme annulées ; une actualité par jour ; délai de préparation respecté (passe suivante) ; annulation pendant l'envoi respectée ; expiration au-delà de 24 h de retard ou jour des faits passé ; 403 « droits insuffisants » en échec avec alerte
+- [ ] **Porteur** : accès aux API Business Profile (voir « Avis Google automatiques (v0.132) ») ; premier appel réel des actualités (K-230)
+- [ ] Relire l'état `PROCESSING` → `LIVE` / `REJECTED` et les statistiques des actualités (K-231)
+- [ ] Saisonnalité des fiches techniques pour la source « saison » (K-232)
 
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
@@ -392,7 +427,7 @@
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
 - [x] v0.127 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
-- [x] v0.128 : check-lists d'ouverture et de fermeture retirées (demande du porteur), modèles existants archivés, rappels retirés
+- [x] v0.134 : check-lists d'ouverture et de fermeture retirées (demande du porteur), modèles existants archivés, rappels retirés
 - [x] Sorties d'espèces dans le comptage de caisse ; fond de caisse retiré (le restaurant n'en a pas)
 
 ## Tableau de bord groupe
@@ -419,6 +454,28 @@
 ## Bloqué
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
+
+## Terminé (v0.131, 30/11/2026, résumé du groupe par SMS)
+- [x] Sujet « Résumé du groupe » du centre de notifications (cloche, push, SMS par défaut) ; SMS court (CA HT, évolution, alertes urgentes, lien) aux membres destinataires de l'envoi programmé ; modèle de SMS fourni par le module.
+
+## Terminé (v0.130, 30/11/2026, centre de notifications)
+- [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)
+- [x] Préférences par sujet et par canal, appareils push, numéro SMS, notification d'essai (`/notifications/preferences`)
+- [x] Modèles de l'organisation (e-mail, push, SMS) et historique des envois (`/notifications/modeles`, `/notifications/historique`)
+- [x] Modules branchés : idées, entraide, réservations en ligne, avis, automatisations, rapports, planning publié, absences
+- [ ] Choisir un prestataire SMS si le porteur le décide (K-218)
+- [ ] Vérifier le push sur un vrai téléphone après la mise en ligne (K-219)
+- [ ] Ranger le rappel des messages non lus dans le centre (K-220)
+
+## Terminé (v0.129, 30/11/2026, documents RH sans papier)
+- [x] Signature de l'employeur tracée une fois et apposée sur les documents générés
+- [x] Signature tracée du salarié sur `/signer`, reproduite sur l'exemplaire scellé
+- [x] Reçu pour solde de tout compte (signable)
+- [x] Relevé d'heures mensuel par salarié (signable)
+- [x] Relances automatiques des signatures en attente
+- [x] Dossier salarié numérique (pièces présentes, manquantes, titre de travail)
+- [ ] Envoi automatique du relevé d'heures pour signature en fin de mois (K-217)
+- [ ] Faire valider le modèle de solde de tout compte par l'expert-comptable
 
 ## Terminé (v0.101, 30/11/2026, centre des connexions)
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique

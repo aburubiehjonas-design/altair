@@ -5,6 +5,7 @@
  */
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
+import { timesheetBlocks, monthLabel, type TimesheetDay } from "./timesheet";
 import { frDate, monthlyPay, type ContractData, type Employer, type Person } from "./documents";
 
 /* ── Accords et identités ──────────────────────────────────────────────── */
@@ -557,5 +558,59 @@ export function advanceRequestDoc(em: Employer, p: Person, info: { position: str
     { kind: "para", text: "La présente demande est soumise à l'accord de la Direction et ne constitue pas un droit acquis." },
     { kind: "space", size: 12 },
     { kind: "signatures", left: [Salarie(p), displayName(p), "", "Signature :"], right: ["Pour la Société (pour accord)", representative(em), `Agissant en qualité de ${em.representativeTitle ?? "représentant légal"}`, "", "Signature et cachet :"] },
+  ];
+}
+
+/* ── Reçu pour solde de tout compte (v0.101) ───────────────────────────── */
+
+/** Lignes du reçu : montants repris du dernier bulletin de paie (logiciel de paie), jamais calculés ni inventés par ALTAIR. */
+export const SETTLEMENT_LINES = [
+  { code: "salaire", label: "Salaire et accessoires du dernier mois travaillé" },
+  { code: "conges", label: "Indemnité compensatrice de congés payés" },
+  { code: "fin_contrat", label: "Indemnité de fin de contrat (CDD)" },
+  { code: "rupture", label: "Indemnité de licenciement ou de rupture" },
+  { code: "autres", label: "Autres sommes (primes, heures, frais)" },
+] as const;
+export type SettlementCode = (typeof SETTLEMENT_LINES)[number]["code"];
+export interface SettlementInput { hiredOn: string; endDate: string; position: string; contractKind: string; amounts: Partial<Record<SettlementCode, D>> }
+
+/** Total des montants saisis, en décimal (null si aucun montant : le reçu reste un projet à compléter). */
+export function settlementTotal(amounts: SettlementInput["amounts"]): D | null {
+  const vals = Object.values(amounts).filter((v): v is D => !!v);
+  return vals.length ? vals.reduce((a, b) => a.plus(b), new D(0)) : null;
+}
+
+export function finalSettlementDoc(em: Employer, p: Person, info: SettlementInput, now: Date): Block[] {
+  const total = settlementTotal(info.amounts);
+  const blank = "……………… €";
+  const rows = SETTLEMENT_LINES.filter((l) => total === null ? true : !!info.amounts[l.code]).map((l) => [l.label, info.amounts[l.code] ? eur(info.amounts[l.code]!) : blank]);
+  const contract = info.contractKind === "cdi" ? "à durée indéterminée" : info.contractKind === "extra" ? "à durée déterminée d'usage" : "à durée déterminée";
+  return [
+    { kind: "title", text: "REÇU POUR SOLDE DE TOUT COMPTE" },
+    ...(total === null ? [{ kind: "subtitle" as const, text: "Projet : montants à reporter du dernier bulletin de paie" }] : []),
+    { kind: "para", text: placeAndTime(em, now), align: "right" },
+    ...employerBlock(em, false).filter((x) => !(x.kind === "para" && x.text.startsWith("Ci-après"))),
+    ...employeeBlock(p, { since: info.hiredOn }),
+    { kind: "space", size: 6 },
+    { kind: "para", text: `Je ${g(p, "soussigné", "soussignée")} ${displayName(p)}, ${g(p, "employé", "employée")} par la Société ${em.companyName} du ${frDate(info.hiredOn)} au ${frDate(info.endDate)} en qualité de ${info.position}, au titre d'un contrat de travail ${contract}, reconnais avoir reçu de la Société, pour solde de tout compte, la somme de ${total ? `${eur(total)} (${amountInWords(total)})` : "……………… €"}, en paiement des salaires, accessoires du salaire et indemnités de toute nature dus au titre de l'exécution et de la cessation de mon contrat de travail.` },
+    { kind: "heading", text: "DÉTAIL DES SOMMES VERSÉES (MONTANTS BRUTS DU DERNIER BULLETIN)" },
+    { kind: "table", columns: [{ label: "Nature", width: 3 }, { label: "Montant", width: 1, align: "right" }], rows: [...rows, ["Total", total ? eur(total) : blank]], size: 9 },
+    { kind: "para", text: "Le présent reçu est établi en double exemplaire, dont un est remis au salarié. Il peut être dénoncé dans les six mois qui suivent sa signature, délai au-delà duquel il devient libératoire pour l'employeur pour les sommes qui y sont mentionnées (article L1234-20 du Code du travail)." },
+    { kind: "para", text: `Le certificat de travail et l'attestation destinée à France Travail sont remis à ${g(p, "l'intéressé", "l'intéressée", "l'intéressé(e)")} avec le présent reçu (l'attestation France Travail est transmise par la déclaration sociale nominative du logiciel de paie).` },
+    ...signatures(em, p, { mention: "(précédé de la mention « Pour solde de tout compte »)", esign: esignNote(p, "reçu") }),
+    { kind: "para", text: "Modèle ALTAIR à faire valider par un professionnel (expert-comptable ou conseil) avant usage.", size: 8 },
+  ];
+}
+
+/* ── Relevé d'heures mensuel (v0.101) ──────────────────────────────────── */
+
+export function timesheetDoc(em: Employer, p: Person, month: string, days: readonly TimesheetDay[], info: { contractLabel: string | null; position: string | null }, now: Date): Block[] {
+  return [
+    { kind: "title", text: "RELEVÉ D'HEURES MENSUEL" },
+    { kind: "subtitle", text: `${monthLabel(month)} · ${displayName(p)}${info.position ? ` · ${info.position}` : ""}` },
+    { kind: "para", text: placeAndTime(em, now), align: "right" },
+    { kind: "para", text: `${em.companyName} · ${em.establishmentName}${em.address ? `, ${em.address}` : ""}`, size: 9 },
+    ...timesheetBlocks(month, days, { contractLabel: info.contractLabel }),
+    ...signatures(em, p, { hr: true, mention: "(« Relevé conforme »)", esign: esignNote(p, "relevé") }),
   ];
 }
