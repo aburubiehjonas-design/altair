@@ -1,0 +1,78 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createExpense } from "@/lib/services/expenses";
+import { disconnectPennylane, savePennylaneToken } from "@/lib/services/pennylane";
+import { getOperatingResult } from "@/lib/services/reporting";
+import { PennylaneCategoryError, pennylaneCategoriesOverview, setPennylaneCategoryTarget } from "@/lib/services/pennylane-categories";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/finance";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement (transport Pennylane simulé, aucune requête réseau).
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const window = { from: addDays(today, -60), to: today };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Cats");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Cats SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Cats Paris" })).id;
+  const r = await savePennylaneToken(A.ctx, est, "pl_mock_0123456789abcdefCATS");
+  expect(r.ok).toBe(true);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
+  it("catégories lues par facture, rangées automatiquement, « Non catégorisé » signalé", async () => {
+    const recs = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est));
+    expect(recs.filter((x) => x.kind === "supplier_invoice").every((x) => Array.isArray(x.categories))).toBe(true);
+    const o = await pennylaneCategoriesOverview(A.ctx, [est], today);
+    const by = Object.fromEntries(o.rows.map((x) => [x.label, [x.target, x.origin, x.invoicesHt]]));
+    expect(by).toEqual({ "Non catégorisé": [null, "none", "300.00"], Food: ["food", "auto", "1110.05"], Beverage: ["beverage", "auto", "265.33"] });
+    expect(o.unsorted).toHaveLength(1);
+    expect(o.unsortedHt).toBe("300.00");
+  });
+
+  it("le résultat compte les factures rangées et signale le non catégorisé", async () => {
+    const r = await getOperatingResult(A.ctx, [est], window);
+    expect(r.chargesByCategory.find((c) => c.category === "food")?.amountHt).toBe("1110.05"); // 410,05 + 70 % de 1 000
+    expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
+    expect(r.chargesHt.sources.join(" ")).toMatch(/Pennylane/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 facture\(s\) Pennylane non catégorisée\(s\).*300,00/);
+  });
+
+  it("choix manuel en secours, audité ; « Non catégorisé » ne se range pas ; droits", async () => {
+    await setPennylaneCategoryTarget(A.ctx, { label: "Beverage", target: "other" });
+    let r = await getOperatingResult(A.ctx, [est], window);
+    expect(r.chargesByCategory.find((c) => c.category === "other")?.amountHt).toBe("265.33");
+    await setPennylaneCategoryTarget(A.ctx, { label: "Beverage", target: "auto" });
+    r = await getOperatingResult(A.ctx, [est], window);
+    expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
+    await expect(setPennylaneCategoryTarget(A.ctx, { label: "Non catégorisé", target: "food" })).rejects.toBeInstanceOf(PennylaneCategoryError);
+    await expect(setPennylaneCategoryTarget({ ...A.ctx, role: "manager" }, { label: "Food", target: "other" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(pennylaneCategoriesOverview(B.ctx, [est], today)).rejects.toThrow();
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "pennylane.category.map"));
+    expect(audit).toHaveLength(2);
+  });
+
+  it("une charge saisie du même poste est remplacée par Pennylane (conservée)", async () => {
+    await createExpense(A.ctx, { establishmentId: est, category: "beverage", label: "Boissons estimées", periodStart: window.from, periodEnd: today, amountHt: "999", vatRate: "20", dataStatus: "estimated" });
+    const r = await getOperatingResult(A.ctx, [est], window);
+    expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge\(s\) saisie\(s\) remplacée\(s\)/);
+  });
+
+  it("déconnexion : correspondances effacées avec les pièces", async () => {
+    await setPennylaneCategoryTarget(A.ctx, { label: "Food", target: "food" });
+    await disconnectPennylane(A.ctx, est);
+    expect(await db.select().from(schema.pennylaneCategoryMappings).where(eq(schema.pennylaneCategoryMappings.organizationId, A.ctx.organizationId))).toHaveLength(0);
+    const r = await getOperatingResult(A.ctx, [est], window);
+    // Plus de pièces Pennylane : la charge saisie reprend sa place (secours).
+    expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("999.00");
+  });
+});

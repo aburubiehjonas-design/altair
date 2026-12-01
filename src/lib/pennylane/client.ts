@@ -13,6 +13,7 @@
  */
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
+import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
 
 export const PENNYLANE_BASE = process.env.PENNYLANE_API_BASE || "https://app.pennylane.com/api/external/v2";
 export const PENNYLANE_KINDS = [
@@ -108,6 +109,8 @@ export interface PennylaneRecord {
   paymentStatus: "paid" | "unpaid" | "partial" | "unknown"; currency: string | null; raw: Record<string, unknown>;
   /** Facture fournisseur : lignes incluses dans la pièce, sinon null (lues à part). */
   lines: PennylaneLine[] | null;
+  /** Transaction : catégories embarquées ; facture fournisseur : null (lues à part, GET /supplier_invoices/{id}/categories). */
+  categories: PennylaneCategoryLink[] | null;
 }
 
 export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): PennylaneRecord | null {
@@ -136,6 +139,7 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
     currency: text(pick(o, ["currency"]), 3),
     raw: o,
     lines: kind === "supplier_invoice" ? embeddedLines(o) : null,
+    categories: kind === "transaction" ? embeddedCategories(o) : null,
   };
 }
 
@@ -178,12 +182,12 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
   const iso = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10);
   if (path === "/supplier_invoices") {
     if (!params.cursor) return { status: 200, body: { has_more: true, next_cursor: "page2", items: [
-      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" } },
-      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, name: "Boucherie Démo" },
+      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" } },
+      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", currency_amount_before_tax: "1000.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, name: "Boucherie Démo" },
         invoice_lines: [{ label: "Entrecôte", quantity: "20", unit: "kg", unit_price: "28.50", amount_before_tax: "570.00" }] },
     ] } };
     return { status: 200, body: { has_more: false, next_cursor: null, items: [
-      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", supplier: { id: 3, name: "Boissons Démo" } },
+      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", supplier: { id: 3, name: "Boissons Démo" } },
     ] } };
   }
   if (path === "/supplier_invoices/9001/invoice_lines") return { status: 200, body: { has_more: false, next_cursor: null, items: [
@@ -191,6 +195,14 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
     { id: 2, label: "Salade batavia", quantity: "12", unit: "piece", raw_currency_unit_price: "0.95", currency_amount_before_tax: "11.40", vat_rate: "FR_55" },
   ] } };
   if (/^\/supplier_invoices\/\d+\/invoice_lines$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
+  // Catégories (forme documentée le 01/12/2026) : Food 100 % ; Food 70 % + Non catégorisé 30 % ; Beverage.
+  if (path === "/supplier_invoices/9001/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 501, label: "Food", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
+  if (path === "/supplier_invoices/9002/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 501, label: "Food", weight: "0.7", category_group: { id: 50 }, analytical_code: null, ledger_account: null },
+    { id: 500, label: "Non catégorisé", weight: "0.3", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
+  if (path === "/supplier_invoices/9003/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { id: 502, label: "Beverage", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
   if (path === "/customer_invoices") return { status: 200, body: { has_more: false, next_cursor: null, items: [
     { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", remaining_amount: "2400.00", paid: false, currency: "EUR", customer: { id: 1 } },
   ] } };

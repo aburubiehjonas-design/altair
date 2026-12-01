@@ -1,0 +1,255 @@
+/**
+ * Vue Bénéfice (v0.138, FINANCIAL_RULES.md §7 sexies, FIN-PROFIT-001 à 004) : bénéfice avant et après impôt estimé par
+ * heure, jour, semaine ou mois, avec comparaison au choix (même jour l'an dernier, même date, période précédente).
+ * Tout est calculé à partir des données déjà reliées (ventes de caisse importées, achats et inventaires, planning,
+ * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par
+ * l'expert-comptable). Ce n'est ni le résultat comptable (Pennylane) ni l'impôt déclaré.
+ */
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  D, DEFAULT_CORPORATE_TAX, Money, comparisonPeriod, computeHourlyProfit, daysInPeriod, effectiveTaxRate, profitBuckets, profitLineFromResult,
+  dishProfits, staffMinutesByHour, sumProfitLines, type DishInput,
+  type CorporateTaxSettings, type EffectiveTaxRate, type HourlyProfit, type Period, type ProfitBucket, type ProfitCompareMode, type ProfitGranularity, type ProfitLine, type ProfitRow,
+} from "@/lib/finance";
+import { listSales } from "./sales";
+import { menuEngineering } from "./menu-engineering";
+import { loadOperatingInputs, operatingResultFromInputs, type OperatingInputs } from "./reporting";
+import { requireEstablishment } from "./scope";
+import { writeAudit } from "./audit";
+
+export class ProfitError extends Error {}
+
+/** Nombre maximal de tranches affichées (au-delà : choisir une maille plus large). */
+export const MAX_PROFIT_BUCKETS = 120;
+
+/* ───────────── Paramètres de l'impôt (par société) ───────────── */
+
+export async function corporateTaxSettings(ctx: AccessContext, companyIds: string[], dbx: DB = defaultDb): Promise<Map<string, CorporateTaxSettings>> {
+  assertPermission(ctx, "finance.view");
+  const out = new Map<string, CorporateTaxSettings>();
+  if (!companyIds.length) return out;
+  const rows = await dbx.select({ id: schema.companies.id, tax: schema.companies.taxSettings }).from(schema.companies)
+    .where(and(eq(schema.companies.organizationId, ctx.organizationId), inArray(schema.companies.id, companyIds)));
+  for (const r of rows) {
+    out.set(r.id, r.tax
+      ? { reducedRateEligible: r.tax.reducedRateEligible, reducedRatePct: r.tax.reducedRatePct, reducedThreshold: r.tax.reducedThreshold, normalRatePct: r.tax.normalRatePct, sourceNote: r.tax.sourceNote, isDefault: false }
+      : DEFAULT_CORPORATE_TAX);
+  }
+  return out;
+}
+
+const decimal = (label: string, max: string) => z.string().trim()
+  .transform((v) => v.replace(/[\s %€]/g, "").replace(",", "."))
+  .refine((v) => /^\d{1,9}(\.\d{1,2})?$/.test(v) && new D(v).lte(max), `${label} : nombre positif (au plus ${max})`);
+
+export const corporateTaxSchema = z.object({
+  companyId: z.string().uuid("Société obligatoire"),
+  reducedRateEligible: z.boolean(),
+  reducedRatePct: decimal("Taux réduit", "100"),
+  reducedThreshold: decimal("Plafond du taux réduit", "100000000"),
+  normalRatePct: decimal("Taux normal", "100"),
+  sourceNote: z.string().trim().max(300, "Note : 300 caractères au plus").optional().nullable().transform((v) => v || null),
+});
+
+/**
+ * Enregistre les paramètres de l'impôt d'une société (droit « budget.manage », comme le coefficient de charges
+ * patronales). Audit `company.tax_settings.save`. Les taux restent à valider par l'expert-comptable.
+ */
+export async function saveCorporateTaxSettings(ctx: AccessContext, input: z.input<typeof corporateTaxSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "budget.manage");
+  const data = corporateTaxSchema.parse(input);
+  const c = schema.companies;
+  const [before] = await dbx.select({ id: c.id, tax: c.taxSettings }).from(c).where(and(eq(c.id, data.companyId), eq(c.organizationId, ctx.organizationId)));
+  if (!before) throw new ProfitError("Société introuvable.");
+  // Périmètre : il faut au moins un établissement de la société dans son périmètre.
+  const ests = await dbx.select({ id: schema.establishments.id }).from(schema.establishments)
+    .where(and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.companyId, data.companyId)));
+  let allowed = false;
+  for (const e of ests) {
+    try { await requireEstablishment(ctx, e.id, dbx); allowed = true; break; } catch { /* hors périmètre */ }
+  }
+  if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
+  const tax = { reducedRateEligible: data.reducedRateEligible, reducedRatePct: data.reducedRatePct, reducedThreshold: data.reducedThreshold, normalRatePct: data.normalRatePct, sourceNote: data.sourceNote, updatedAt: new Date().toISOString() };
+  await dbx.transaction(async (tx) => {
+    await tx.update(c).set({ taxSettings: tax }).where(and(eq(c.id, data.companyId), eq(c.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "company.tax_settings.save", entityType: "companies", entityId: data.companyId, before: before.tax ?? null, after: tax });
+  });
+  return tax;
+}
+
+/** Revient aux valeurs par défaut (audit `company.tax_settings.reset`). */
+export async function resetCorporateTaxSettings(ctx: AccessContext, companyId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "budget.manage");
+  if (!z.string().uuid().safeParse(companyId).success) throw new ProfitError("Société introuvable.");
+  const c = schema.companies;
+  const [before] = await dbx.select({ id: c.id, tax: c.taxSettings }).from(c).where(and(eq(c.id, companyId), eq(c.organizationId, ctx.organizationId)));
+  if (!before) throw new ProfitError("Société introuvable.");
+  const ests = await dbx.select({ id: schema.establishments.id }).from(schema.establishments)
+    .where(and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.companyId, companyId)));
+  let allowed = false;
+  for (const e of ests) {
+    try { await requireEstablishment(ctx, e.id, dbx); allowed = true; break; } catch { /* hors périmètre */ }
+  }
+  if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(c).set({ taxSettings: null }).where(and(eq(c.id, companyId), eq(c.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "company.tax_settings.reset", entityType: "companies", entityId: companyId, before: before.tax ?? null, after: null });
+  });
+}
+
+/* ───────────── Vue Bénéfice ───────────── */
+
+export interface CompanyTax { companyId: string; companyName: string; establishmentIds: string[]; current: EffectiveTaxRate; previous: EffectiveTaxRate | null }
+
+export interface HourlyView {
+  date: string;
+  current: HourlyProfit;
+  compareDate: string | null;
+  previous: HourlyProfit | null;
+}
+
+export interface ProfitBreakdown {
+  period: Period;
+  granularity: ProfitGranularity;
+  compare: ProfitCompareMode;
+  comparePeriod: Period | null;
+  rows: ProfitRow[];
+  total: ProfitRow;
+  taxes: CompanyTax[];
+  hourly: HourlyView | null;
+  canEditTax: boolean;
+}
+
+interface Group { companyId: string; companyName: string; establishmentIds: string[]; settings: CorporateTaxSettings }
+
+async function companyGroups(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<Group[]> {
+  if (!establishmentIds.length) return [];
+  const rows = await dbx.select({ id: schema.establishments.id, companyId: schema.establishments.companyId, companyName: schema.companies.legalName })
+    .from(schema.establishments).innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, establishmentIds)));
+  const settings = await corporateTaxSettings(ctx, [...new Set(rows.map((r) => r.companyId))], dbx);
+  const groups = new Map<string, Group>();
+  for (const r of rows) {
+    const g = groups.get(r.companyId) ?? { companyId: r.companyId, companyName: r.companyName, establishmentIds: [], settings: settings.get(r.companyId) ?? DEFAULT_CORPORATE_TAX };
+    g.establishmentIds.push(r.id);
+    groups.set(r.companyId, g);
+  }
+  return [...groups.values()].sort((a, b) => a.companyName.localeCompare(b.companyName, "fr"));
+}
+
+const envelope = (ps: Period[]): Period => ({ from: ps.map((p) => p.from).sort()[0]!, to: ps.map((p) => p.to).sort().pop()! });
+
+/**
+ * Bénéfice avant et après impôt estimé par tranche. Droits « finance.view » et « sales.view » (comme le résultat estimé),
+ * chaque établissement vérifié. Les données sont lues une fois pour la fenêtre (et une fois pour la fenêtre de
+ * comparaison), puis chaque tranche est calculée par le moteur pur du résultat estimé.
+ */
+export async function getProfitBreakdown(
+  ctx: AccessContext, establishmentIds: string[], period: Period,
+  opts: { granularity: ProfitGranularity; compare: ProfitCompareMode; hourDate?: string | null },
+  dbx: DB = defaultDb,
+): Promise<ProfitBreakdown> {
+  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const { granularity, compare } = opts;
+  const hourDate = granularity === "hour" ? (opts.hourDate && opts.hourDate >= period.from && opts.hourDate <= period.to ? opts.hourDate : period.to) : null;
+  const buckets: ProfitBucket[] = granularity === "hour" ? profitBuckets({ from: hourDate!, to: hourDate! }, "day") : profitBuckets(period, granularity);
+  if (buckets.length > MAX_PROFIT_BUCKETS) throw new ProfitError(`Trop de tranches (${buckets.length}) : choisissez une maille plus large ou une période plus courte (${MAX_PROFIT_BUCKETS} au plus).`);
+  const viewPeriod = granularity === "hour" ? buckets[0]!.period : period;
+  const comparePeriod = comparisonPeriod(viewPeriod, compare);
+  const bucketComps = buckets.map((b) => comparisonPeriod(b.period, compare));
+  const compWindow = comparePeriod ? envelope([comparePeriod, ...bucketComps.filter((p): p is Period => !!p)]) : null;
+
+  const groups = await companyGroups(ctx, establishmentIds, dbx);
+  const [cur, prev] = await Promise.all([
+    loadOperatingInputs(ctx, establishmentIds, viewPeriod, dbx),
+    compWindow ? loadOperatingInputs(ctx, establishmentIds, compWindow, dbx) : null,
+  ]);
+  const withDetail = hasPermission(ctx, "team.view");
+
+  // Taux effectif par société, sur la période affichée (et sur sa période de comparaison).
+  const rateOf = (inp: OperatingInputs, p: Period, g: Group) => {
+    const r = operatingResultFromInputs(inp, p, g.establishmentIds, withDetail);
+    return effectiveTaxRate(Money.of(r.operatingResult.value ?? "0"), daysInPeriod(p), g.settings);
+  };
+  const taxes: CompanyTax[] = groups.map((g) => ({
+    companyId: g.companyId, companyName: g.companyName, establishmentIds: g.establishmentIds,
+    current: rateOf(cur, viewPeriod, g),
+    previous: prev && comparePeriod ? rateOf(prev, comparePeriod, g) : null,
+  }));
+
+  const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine =>
+    sumProfitLines(groups.map((g, i) => profitLineFromResult(operatingResultFromInputs(inp, p, g.establishmentIds, withDetail), taxes[i]![which] ?? taxes[i]!.current)));
+
+  const rows: ProfitRow[] = buckets.map((b, i) => ({
+    ...b,
+    line: lineFor(cur, b.period, "current"),
+    compare: prev && bucketComps[i] ? { period: bucketComps[i]!, line: lineFor(prev, bucketComps[i]!, "previous") } : null,
+  }));
+  const total: ProfitRow = granularity === "hour" ? rows[0]! : {
+    key: "total", label: "Total de la période", period,
+    line: lineFor(cur, period, "current"),
+    compare: prev && comparePeriod ? { period: comparePeriod, line: lineFor(prev, comparePeriod, "previous") } : null,
+  };
+
+  let hourly: HourlyView | null = null;
+  if (granularity === "hour") {
+    const day = hourDate!;
+    const compDay = bucketComps[0]?.from ?? null;
+    const blended = (which: "current" | "previous") => {
+      // Plusieurs sociétés : taux moyen pondéré = impôt total ÷ bénéfice total de la journée (0 si négatif).
+      const line = which === "current" ? rows[0]!.line : rows[0]!.compare?.line;
+      if (!line || line.tax.value === null || line.profitBeforeTax.value === null) return "0";
+      const before = Money.of(line.profitBeforeTax.value);
+      return before.isNegative() || before.isZero() ? "0" : Money.of(line.tax.value).amount.div(before.amount).times(100).toString();
+    };
+    const [current, previous] = await Promise.all([
+      hourlyFor(ctx, establishmentIds, day, rows[0]!.line, blended("current"), dbx),
+      compDay && rows[0]!.compare ? hourlyFor(ctx, establishmentIds, compDay, rows[0]!.compare.line, blended("previous"), dbx) : null,
+    ]);
+    hourly = { date: day, current, compareDate: compDay, previous };
+  }
+
+  return { period: viewPeriod, granularity, compare, comparePeriod, rows, total, taxes, hourly, canEditTax: hasPermission(ctx, "budget.manage") };
+}
+
+/** Détail à l'heure d'un jour : ventes horodatées (caisse) et présence de l'équipe (shifts, heures réelles si validés). */
+async function hourlyFor(ctx: AccessContext, establishmentIds: string[], date: string, day: ProfitLine, taxRatePct: string, dbx: DB): Promise<HourlyProfit> {
+  const s = schema.shifts;
+  const [sales, shifts] = await Promise.all([
+    listSales(ctx, establishmentIds, { from: date, to: date }, dbx),
+    dbx.select({ startTime: s.startTime, endTime: s.endTime, actualStart: s.actualStart, actualEnd: s.actualEnd, validatedAt: s.validatedAt, noShow: s.noShow, employeeId: s.employeeId })
+      .from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), eq(s.date, date))),
+  ]);
+  const byHour: Money[] = Array.from({ length: 24 }, () => Money.zero());
+  let untimed = Money.zero();
+  for (const x of sales) {
+    const h = x.soldTime ? Number(x.soldTime.slice(0, 2)) : NaN;
+    if (Number.isInteger(h) && h >= 0 && h < 24) byHour[h] = byHour[h]!.add(Money.of(x.amountHt));
+    else untimed = untimed.add(Money.of(x.amountHt));
+  }
+  const intervals = shifts.filter((x) => x.employeeId && !x.noShow).map((x) => (x.validatedAt && x.actualStart && x.actualEnd ? { start: x.actualStart, end: x.actualEnd } : { start: x.startTime, end: x.endTime }));
+  return computeHourlyProfit({
+    date, day, taxRatePct,
+    salesHtByHour: byHour.map((m) => m.toFixed()),
+    untimedHt: untimed.toFixed(),
+    staffMinutes: staffMinutesByHour(intervals),
+  });
+}
+
+/**
+ * Bénéfice par plat vendu (FIN-PROFIT-005) : marges du menu engineering (fiches techniques au prix d'achat connu,
+ * versions en vigueur le jour de la vente) + charges et impôt de la période au prorata du CA HT de chaque plat.
+ * Droits : « finance.view », « sales.view » et « recipes.view ». null si l'utilisateur ne voit pas les fiches.
+ */
+export async function getDishProfits(ctx: AccessContext, establishmentIds: string[], period: Period, line: ProfitLine, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  if (!hasPermission(ctx, "recipes.view") || !hasPermission(ctx, "sales.view")) return null;
+  const me = await menuEngineering(ctx, establishmentIds, period, dbx);
+  const dishes: DishInput[] = me.groups.flatMap((g) => g.items.map((i) => ({ key: i.key, label: i.label, group: g.label, quantity: i.quantity, revenueHt: i.revenueHt, unitCost: i.unitCost })));
+  return { ...dishProfits(dishes, line), notAnalysed: me.notAnalysed, coverage: me.coverage, hasSales: me.hasSales };
+}

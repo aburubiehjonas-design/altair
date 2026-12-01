@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { budgetVsActual, budgetYear, type BudgetLine } from "@/lib/services/budget";
-import { Money, formatEUR } from "@/lib/finance";
+import { budgetFromHistory, budgetVsActual, budgetYear, BudgetError, type BudgetLine, type HistoryPreview } from "@/lib/services/budget";
+import { BUDGET_BASES, BUDGET_BASIS_LABEL, Money, formatEUR, isBudgetBasis, type BudgetBasis } from "@/lib/finance";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusBadge, formatFigure } from "@/components/finance/figure";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
-import { saveBudgetAction } from "./actions";
+import { applyHistoryAction, saveBudgetAction } from "./actions";
 
 export const metadata: Metadata = { title: "Budget mensuel" };
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -23,6 +23,18 @@ const eur = (v: string) => formatEUR(Money.of(v));
 const fmtTarget = (l: BudgetLine, v: string | null) => (v === null ? "—" : l.unit === "EUR" ? eur(v) : l.unit === "percent" ? pctFr(v) : Number(v).toLocaleString("fr-FR"));
 const input = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v).replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1").replace(".", ","));
 
+const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const frDay = (iso: string) => `${DAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${frDate(iso)}`;
+const signed = (v: string) => `${v.startsWith("-") ? "" : "+"}${v.replace(/\.00$/, "").replace(".", ",")}`;
+function HistRow({ k, label, base, target }: { k: string; label: string; base: string | null; target: string | null }) {
+  return (
+    <tr data-history-line={k}><td>{label}</td>
+      <td className="num text-right text-muted">{base ?? "Donnée manquante"}</td>
+      <td className="num text-right font-medium">{target ?? <span className="text-muted">Donnée manquante</span>}</td></tr>
+  );
+}
+
 export default async function BudgetPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
   const sp = await searchParams;
@@ -34,6 +46,13 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
   const b = await budgetVsActual(s.ctx, scope.establishmentIds, month, today);
   const single = scope.selection !== "all" ? scope.establishments.find((e) => e.id === scope.selection) : scope.establishments.length === 1 ? scope.establishments[0] : undefined;
   const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;
+  const hb: BudgetBasis = isBudgetBasis(sp.hb) ? sp.hb : "last_year";
+  const hg = typeof sp.hg === "string" ? sp.hg : "";
+  let preview: HistoryPreview | null = null;
+  let previewError: string | null = null;
+  if (single && hg) {
+    try { preview = await budgetFromHistory(s.ctx, single.id, month, hb, hg); } catch (e) { if (e instanceof BudgetError) previewError = e.message; else throw e; }
+  }
   const q = (m: string) => `/finance/budget?m=${m}${scope.selection !== "all" ? `&e=${scope.selection}` : ""}`;
 
   return (
@@ -84,6 +103,62 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
         </div>
         <p className="mt-2 text-[11px] text-muted">Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Ratios en % du CA HT ; écart en points.</p>
       </Card>
+
+      {single && (
+        <Card className="mt-6" data-budget-history>
+          <CardTitle hint="ALTAIR part de votre historique (ventes, achats, charges, masse salariale) et applique le pourcentage choisi. Les charges variables (food, beverage, salaires) suivent le chiffre d'affaires ; les autres charges restent au niveau de la base.">
+            Objectifs automatiques depuis l&apos;historique — {monthLabel(month)}
+          </CardTitle>
+          <form method="get" action="/finance/budget" className="flex flex-wrap items-end gap-2" aria-label="Calculer les objectifs depuis l'historique">
+            <input type="hidden" name="m" value={month} /><input type="hidden" name="e" value={single.id} />
+            <div><label htmlFor="h-b" className="mb-1 block text-[11px] text-muted">Comparer à</label>
+              <Select id="h-b" name="hb" defaultValue={hb} className="h-9 min-w-56 text-[13px]">{BUDGET_BASES.map((x) => <option key={x} value={x}>{BUDGET_BASIS_LABEL[x]}</option>)}</Select></div>
+            <div><label htmlFor="h-g" className="mb-1 block text-[11px] text-muted">Évolution visée (%)</label><Input id="h-g" name="hg" inputMode="decimal" defaultValue={hg} placeholder="ex. 5 ou -3" className="h-9 w-32 text-[13px]" /></div>
+            <button type="submit" className="h-9 rounded-lg border border-border px-3 text-sm hover:border-accent">Calculer</button>
+          </form>
+          {previewError && <div className="mt-3"><Alert tone="warning" title={previewError} /></div>}
+          {preview && (
+            <div className="mt-4 space-y-3" data-history-preview>
+              <p className="text-sm text-muted">Base : {BUDGET_BASIS_LABEL[preview.basis].toLowerCase()} (du {frDate(preview.basePeriod.from)} au {frDate(preview.basePeriod.to)}), évolution {signed(preview.growthPct)} %{preview.targets.dayFactor !== "1.0000" ? `, ajustée au nombre de jours (× ${preview.targets.dayFactor.replace(".", ",")})` : ""}.</p>
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Indicateur</th><th className="text-right">Base</th><th className="text-right">Objectif calculé</th></tr></thead>
+                  <tbody>
+                    <HistRow k="revenueHt" label="Chiffre d'affaires HT" base={preview.base.revenueHt && eur(preview.base.revenueHt)} target={preview.targets.revenueHt && eur(preview.targets.revenueHt)} />
+                    <HistRow k="covers" label="Couverts" base={preview.base.covers && Number(preview.base.covers).toLocaleString("fr-FR")} target={preview.targets.covers === null ? null : preview.targets.covers.toLocaleString("fr-FR")} />
+                    <HistRow k="chargesHt" label="Charges d'exploitation HT" base={preview.base.chargesHt && eur(preview.base.chargesHt)} target={preview.targets.chargesHt && eur(preview.targets.chargesHt)} />
+                    <HistRow k="foodCostPct" label="Food cost" base={preview.base.food && `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA)` : ""}`} target={preview.targets.foodCostPct && pctFr(preview.targets.foodCostPct)} />
+                    <HistRow k="beverageCostPct" label="Beverage cost" base={preview.base.beverage && `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA)` : ""}`} target={preview.targets.beverageCostPct && pctFr(preview.targets.beverageCostPct)} />
+                    <HistRow k="laborCostPct" label="Labor cost" base={preview.base.payroll && `${eur(preview.base.payroll)}${preview.targets.laborCostPct ? ` (${pctFr(preview.targets.laborCostPct)} du CA)` : ""}`} target={preview.targets.laborCostPct && pctFr(preview.targets.laborCostPct)} />
+                  </tbody>
+                </table>
+              </div>
+              {preview.targets.chargesHt && <p className="text-[11px] text-muted">Charges visées = charges fixes {eur(preview.targets.fixedChargesHt!)} + charges variables {eur(preview.targets.variableChargesHt!)} (food, beverage et salaires au même ratio que la base).</p>}
+              {preview.targets.missing.length > 0 && <Alert tone="info" title="Certaines valeurs n'ont pas de base : Donnée manquante.">Sans ventes, couverts ou charges sur la période de base, ALTAIR ne calcule pas d&apos;objectif pour cette ligne et garde la valeur déjà saisie.</Alert>}
+              {canEdit && (
+                <ActionForm action={applyHistoryAction} hidden={{ establishmentId: single.id, month, basis: preview.basis, growthPct: preview.growthPct }} submit="Enregistrer ces objectifs" className="space-y-2">
+                  {preview.basis === "last_year" && month.slice(5) !== "12" && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="untilDecember" value="1" className="h-4 w-4" />Calculer aussi chaque mois suivant jusqu&apos;en décembre (chacun depuis son mois de l&apos;année précédente)</label>}
+                </ActionForm>
+              )}
+              <details className="rounded-xl border border-border px-3 py-2" data-history-days>
+                <summary className="cursor-pointer text-sm font-medium">Objectif jour par jour ({preview.daysTotalHt ? `total ${eur(preview.daysTotalHt)}` : "Donnée manquante"}) — même jour de la semaine il y a 364 jours, {signed(preview.growthPct)} %</summary>
+                {preview.daysWithoutBase > 0 && <p className="mt-2 text-[11px] text-muted">{preview.daysWithoutBase} jour(s) sans vente l&apos;an dernier : Donnée manquante.</p>}
+                <div className="mt-2 overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead><tr><th>Jour</th><th>Comparé au</th><th className="text-right">CA HT l&apos;an dernier</th><th className="text-right">Objectif CA HT</th></tr></thead>
+                    <tbody>{preview.days.map((d) => (
+                      <tr key={d.date}><td>{frDay(d.date)}</td><td className="text-muted">{frDay(d.baseDate)}</td>
+                        <td className="num text-right">{d.baseRevenueHt ? eur(d.baseRevenueHt) : <span className="text-muted">Donnée manquante</span>}</td>
+                        <td className="num text-right font-medium">{d.targetHt ? eur(d.targetHt) : <span className="text-muted">Donnée manquante</span>}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </details>
+              <p className="text-[11px] text-muted">Un objectif n&apos;est pas un résultat. La base est le réalisé estimé d&apos;ALTAIR ; la comptabilité officielle reste Pennylane.</p>
+            </div>
+          )}
+        </Card>
+      )}
 
       {single && year ? (
         <Card className="mt-6" data-budget-year>
