@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.134.0] — 01/12/2026 — Supprimer un relevé bancaire
+### Ajouté
+- **Supprimer un relevé importé** (Banque › Importer un relevé › « Relevés importés ») : ses opérations disparaissent de la trésorerie, du tableau de bord, des rapports et des exports ; une facture que ce relevé avait marquée payée par rapprochement redevient à payer (une facture marquée payée à la main n'est pas touchée) ; le fichier peut être réimporté.
+- **Supprimer un compte bancaire** avec ses relevés et ses opérations (Comptes et règles, confirmation demandée).
+### Corrigé
+- Signalé par le porteur : des chiffres d'un relevé « supprimé » restaient visibles. Les opérations d'un compte archivé ne comptent plus dans la liste des opérations, la répartition par catégorie, l'estimation des encaissements, le rapport de gestion ni l'export bancaire.
+### Sécurité
+- Suppressions réservées au droit « bank.manage », limitées à l'organisation et aux établissements de la personne, tracées à l'audit (`bank.import_delete`, `bank_account.delete`) avec le fichier, son empreinte et les montants retirés.
+### Tests
+- `bank-delete.test.ts` (intégration : solde, tableau de bord, facture remise à payer, réimport, compte archivé, suppression du compte, droits).
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).

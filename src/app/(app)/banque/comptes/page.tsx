@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { archiveAccountAction, defaultRulesAction, removeRuleAction, ruleAction, saveAccountAction } from "../actions";
+import { archiveAccountAction, deleteAccountAction, defaultRulesAction, removeRuleAction, ruleAction, saveAccountAction } from "../actions";
 
 export const metadata: Metadata = { title: "Comptes et règles" };
 const sel = "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-sm lg:h-9";
@@ -55,6 +55,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <ActionForm action={saveAccountAction} hidden={{ id: a.account.id, establishmentId: est.id }} submit="Enregistrer" buttonClass={`${btn} border border-border`}><AccountFields a={a.account} today={today} /></ActionForm>
               ) : <p className="text-sm text-muted">Solde de départ {formatEUR(Money.of(a.account.openingBalance))} au {a.account.openingDate.split("-").reverse().join("/")}.</p>}
               {manage && <ActionForm action={archiveAccountAction} hidden={{ id: a.account.id, archived: a.account.archivedAt ? "0" : "1" }} submit={a.account.archivedAt ? "Réactiver" : "Archiver le compte"} className="mt-2 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-muted hover:text-fg" />}
+              {manage && <ActionForm action={deleteAccountAction} hidden={{ id: a.account.id }} submit="Supprimer le compte et ses opérations" confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${a.transactions} opération(s) ?`} className="mt-1 space-y-1" buttonClass="h-9 rounded-lg px-2 text-xs text-danger hover:underline" />}
             </Card>
           ))}
           {manage && (

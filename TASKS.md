@@ -502,3 +502,7 @@
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
+
+## Terminé (v0.134, 01/12/2026, suppression d'un relevé bancaire)
+- [x] Supprimer un relevé importé ou un compte (opérations retirées partout, facture rapprochée remise à payer, audit)
+- [x] Opérations des comptes archivés exclues des listes, catégories, rapports et exports

@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  BankError, addRule, archivePlanItem, createDefaultRules, importStatement, matchInvoice, removeRule, saveAccount, savePlanItem, setAccountArchived, setCategory, setInvoicePaid, unmatchInvoice,
+  BankError, addRule, deleteAccount, deleteImport, archivePlanItem, createDefaultRules, importStatement, matchInvoice, removeRule, saveAccount, savePlanItem, setAccountArchived, setCategory, setInvoicePaid, unmatchInvoice,
 } from "@/lib/services/bank";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import type { FormState } from "@/components/ui/action-form";
@@ -118,4 +118,20 @@ export async function archivePlanAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("bank.manage");
   try { await archivePlanItem(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   return done("Flux retiré de la prévision.");
+}
+
+export async function deleteImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("bank.manage");
+  try {
+    const r = await deleteImport(s.ctx, str(f, "id"));
+    return done(`Relevé supprimé : ${r.removed} opération(s) retirée(s)${r.invoicesReopened ? `, ${r.invoicesReopened} facture(s) remise(s) à payer` : ""}.`);
+  } catch (e) { return fail(e); }
+}
+
+export async function deleteAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("bank.manage");
+  try {
+    const r = await deleteAccount(s.ctx, str(f, "id"));
+    return done(`Compte supprimé avec ${r.removed} opération(s)${r.invoicesReopened ? ` ; ${r.invoicesReopened} facture(s) remise(s) à payer` : ""}.`);
+  } catch (e) { return fail(e); }
 }
