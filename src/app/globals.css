@@ -170,6 +170,8 @@
 
 /* Un conteneur défilant retient aussi ses éléments absolus (textes pour lecteurs d'écran des tableaux larges) : sans cela ils élargissent la page sur téléphone. */
 @layer base { .overflow-x-auto, .overflow-auto { position: relative; } }
+/* Un champ ne dépasse jamais son conteneur (liste à libellé long, sélecteur de fichier), un groupe de champs non plus. */
+@layer base { select, input, textarea { max-width: 100%; } fieldset { min-width: 0; } }
 
 /* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens ;
    `--accent-fill` reste disponible pour le code qui le nomme. Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
