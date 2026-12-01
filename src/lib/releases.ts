@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.158.0",
+    date: "2026-12-01",
+    title: "Pannes suivies de bout en bout, coûts de maintenance",
+    highlights: [
+      { text: "Une panne signalée prévient aussitôt la direction et les responsables maintenance (cloche, e-mail, téléphone selon vos réglages). La fiche de la panne montre où elle en est : signalée, devis reçu, devis validé, réparée, facture rattachée.", href: "/maintenance" },
+      { text: "Ajoutez le devis du réparateur en déposant son PDF : ALTAIR lit tout seul le montant HT et TTC, le numéro et la date (sans IA payante). Vous le validez ou le refusez d'un clic ; les devis à valider apparaissent dans Maintenance et dans les Alertes." },
+      { text: "Une fois le devis validé, la facture du réparateur se rattache toute seule à la panne dès qu'elle arrive dans Pennylane (même réparateur, montant proche du devis). Sinon, déposez le PDF de la facture : il est lu automatiquement." },
+      { text: "Nouvelle page Coûts : ce que vos réparations et entretiens coûtent par mois et par année (comparé à l'an dernier), par équipement et par réparateur, la part de votre chiffre d'affaires, et ce qui manque encore dans les charges de votre résultat.", href: "/maintenance/couts" },
+    ],
+  },
+  {
     version: "0.157.0",
     date: "2026-12-01",
     title: "Bouton « Démonstration » : ALTAIR tout relié",

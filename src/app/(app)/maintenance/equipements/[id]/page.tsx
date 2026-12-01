@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { MaintenanceError, equipmentCard, listInterventions, listIssues } from "@/lib/services/maintenance";
+import { equipmentInvoices } from "@/lib/services/maintenance-repairs";
+import { INVOICE_SOURCES, costKindLabel } from "@/lib/maintenance/rules";
 import { equipmentKindLabel, formatRange } from "@/lib/haccp/rules";
 import { INTERVENTION_KINDS, interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
@@ -12,7 +14,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/co
 import { CancelForm } from "../../../haccp/cancel-form";
 import { fmtDateTime } from "../../../haccp/ui";
 import { cancelInterventionAction } from "../../actions";
-import { DetailsForm, InterventionForm } from "../../forms";
+import { DetailsForm, InterventionForm, InvoiceForm } from "../../forms";
 
 export const metadata: Metadata = { title: "Fiche équipement" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : null);
@@ -24,7 +26,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   try { r = await equipmentCard(s.ctx, id); } catch (e) { if (e instanceof MaintenanceError) notFound(); throw e; }
   const e = r.equipment;
   const canManage = hasPermission(s.ctx, "maintenance.manage"), canReport = hasPermission(s.ctx, "maintenance.report");
-  const [issues, interventions] = await Promise.all([listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }), listInterventions(s.ctx, e.establishmentId, { equipmentId: e.id })]);
+  const [issues, interventions, invoices] = await Promise.all([listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }), listInterventions(s.ctx, e.establishmentId, { equipmentId: e.id }), equipmentInvoices(s.ctx, e.id)]);
   const info: [string, string | null][] = [["Type", equipmentKindLabel(e.kind)], ["Emplacement", e.location], ["Marque", e.brand], ["Modèle", e.model], ["N° de série", e.serialNumber], ["Mise en service", fr(e.installedOn)],
     ["Garantie jusqu'au", fr(e.warrantyUntil)], ["Société d'entretien", e.servicePartner], ["Téléphone", e.servicePhone], ["Entretien", e.serviceEveryMonths ? `tous les ${e.serviceEveryMonths} mois` : null],
     ["Prochain entretien", fr(r.nextDue)], ["Température suivie", e.tempTracked ? formatRange(e.tempMin, e.tempMax) : null], ["Prix d'achat HT", e.purchasePriceHt ? formatEUR(Money.of(e.purchasePriceHt)) : null]];
@@ -42,7 +44,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           {canManage && <p className="mt-3 text-xs text-muted">Prochain entretien : {fr(r.nextDue) ?? "non planifié"}{r.due === "overdue" && " (en retard)"}.</p>}
         </Card>
         <Card className="min-w-0 xl:col-span-2" data-equipment-cost>
-          <CardTitle hint="Interventions non annulées des 12 derniers mois, saisies dans ALTAIR. Les factures restent dans Achats/Charges.">Coût sur 12 mois</CardTitle>
+          <CardTitle hint="12 derniers mois : factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture.">Coût sur 12 mois</CardTitle>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div><p className="text-xs text-muted">Coût HT</p><p className="num text-lg font-semibold" data-figure="maintenance.cost12">{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : "Donnée manquante"}</p>
               {r.interventions12 > r.priced12 && <p className="text-[11px] text-muted">{r.interventions12 - r.priced12} intervention(s) sans coût</p>}</div>
@@ -56,6 +58,22 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
         <Card className="min-w-0">
           <CardTitle>Nouvelle intervention</CardTitle>
           {canManage ? <InterventionForm equipment={[{ id: e.id, name: e.name }]} kinds={INTERVENTION_KINDS} today={todayParis()} /> : <p className="text-sm text-muted">Réservé à la direction.</p>}
+        </Card>
+        <Card className="min-w-0 xl:col-span-2" data-equipment-invoices>
+          <CardTitle hint="Les factures des pannes se rattachent depuis la fiche de la panne">Factures</CardTitle>
+          {invoices.length > 0 ? <div className="mb-4 overflow-x-auto"><table className={tableClass}>
+            <thead><tr><th>Date</th><th>Type</th><th>Réparateur</th><th>Origine</th><th className="text-right">HT</th><th className="text-right">TTC</th></tr></thead>
+            <tbody>{invoices.map((i) => (
+              <tr key={i.id} className={i.cancelledAt ? "opacity-50" : undefined}>
+                <td className="num whitespace-nowrap">{fr(i.invoiceDate)}</td><td className="text-xs">{costKindLabel(i.kind === "reparation" ? "reparation" : i.kind)}{i.issueId && <> · <Link href={`/maintenance/pannes/${i.issueId}`} className="text-accent hover:underline">panne</Link></>}</td>
+                <td className="text-xs">{i.repairer ?? "—"}{i.invoiceNumber && ` · n° ${i.invoiceNumber}`}{i.cancelledAt && <> · <Badge>détachée</Badge> {i.cancelReason}</>}</td>
+                <td className="text-xs">{INVOICE_SOURCES[i.source] ?? i.source}{i.auto ? " (auto)" : ""}{i.hasDocument && <> · <a href={`/maintenance/document/facture/${i.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">voir</a></>}</td>
+                <td className="num text-right">{i.amountHt ? formatEUR(Money.of(i.amountHt)) : "Donnée manquante"}</td>
+                <td className="num text-right">{i.amountTtc ? formatEUR(Money.of(i.amountTtc)) : "—"}</td>
+              </tr>
+            ))}</tbody></table></div> : <p className="mb-4 text-sm text-muted">Aucune facture rattachée.</p>}
+          {canManage && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium text-accent">Ajouter une facture d&apos;entretien ou de contrôle</summary>
+            <div className="mt-3 max-w-xl"><InvoiceForm equipmentId={e.id} today={todayParis()} withKind /></div></details>}
         </Card>
         <Card className="min-w-0 xl:col-span-2">
           <CardTitle>Historique</CardTitle>

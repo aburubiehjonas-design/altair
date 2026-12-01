@@ -1931,6 +1931,85 @@ export const maintenanceInterventions = pgTable("maintenance_interventions", {
   check("maintenance_interventions_cost_ck", sql`${t.costHt} IS NULL OR ${t.costHt} >= 0`),
 ]);
 
+/**
+ * Devis de réparation d'une panne (v0.158) : ajouté par la maintenance (PDF lu automatiquement ou montant saisi), puis
+ * validé ou refusé par la direction (droit « maintenance.approve »). Un seul devis validé par panne ; jamais supprimé.
+ */
+export const maintenanceQuotes = pgTable("maintenance_quotes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  issueId: uuid("issue_id").notNull().references(() => maintenanceIssues.id, { onDelete: "restrict" }),
+  repairer: text("repairer").notNull(),
+  quoteRef: text("quote_ref"),
+  receivedOn: date("received_on", { mode: "string" }).notNull(),
+  amountHt: money("amount_ht"),
+  amountTtc: money("amount_ttc"),
+  note: text("note"),
+  document: bytea("document"),
+  documentMime: text("document_mime"),
+  documentName: text("document_name"),
+  /** Ce que la lecture du PDF a trouvé (montants, numéro, date) : trace de l'origine des montants. */
+  extracted: jsonb("extracted"),
+  /** a_valider, valide, refuse. */
+  status: text("status").notNull().default("a_valider"),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("maintenance_quotes_issue_idx").on(t.issueId),
+  index("maintenance_quotes_est_idx").on(t.organizationId, t.establishmentId, t.status),
+  uniqueIndex("maintenance_quotes_one_valid_uq").on(t.issueId).where(sql`${t.status} = 'valide'`),
+  check("maintenance_quotes_status_ck", sql`${t.status} IN ('a_valider', 'valide', 'refuse')`),
+  check("maintenance_quotes_amount_ck", sql`(${t.amountHt} IS NOT NULL OR ${t.amountTtc} IS NOT NULL) AND (${t.amountHt} IS NULL OR ${t.amountHt} >= 0) AND (${t.amountTtc} IS NULL OR ${t.amountTtc} >= 0)`),
+]);
+
+/**
+ * Factures de réparation et d'entretien (v0.158), rattachées à une panne ou à un équipement : lues dans Pennylane
+ * (rapprochement automatique par réparateur et montant), déposées en PDF (lu automatiquement) ou saisies.
+ * Une facture Pennylane disparaît avec les pièces Pennylane (déconnexion). Détachée = annulée avec un motif, jamais effacée.
+ */
+export const maintenanceInvoices = pgTable("maintenance_invoices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  issueId: uuid("issue_id").references(() => maintenanceIssues.id, { onDelete: "restrict" }),
+  quoteId: uuid("quote_id").references(() => maintenanceQuotes.id, { onDelete: "restrict" }),
+  /** pennylane, document, saisie. */
+  source: text("source").notNull(),
+  pennylaneRecordId: uuid("pennylane_record_id").references(() => pennylaneRecords.id, { onDelete: "cascade" }),
+  /** entretien (préventif), reparation, controle (réglementaire). */
+  kind: text("kind").notNull().default("reparation"),
+  repairer: text("repairer"),
+  invoiceNumber: text("invoice_number"),
+  invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
+  amountHt: money("amount_ht"),
+  amountTtc: money("amount_ttc"),
+  document: bytea("document"),
+  documentMime: text("document_mime"),
+  documentName: text("document_name"),
+  extracted: jsonb("extracted"),
+  /** Rattachée par ALTAIR sans action de quelqu'un, et pourquoi (réparateur, montant, date). */
+  auto: boolean("auto").notNull().default(false),
+  matchReason: text("match_reason"),
+  linkedBy: uuid("linked_by").references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("maintenance_invoices_est_idx").on(t.organizationId, t.establishmentId, t.invoiceDate),
+  index("maintenance_invoices_issue_idx").on(t.issueId),
+  /** Une pièce Pennylane n'est rattachée qu'une fois à la fois (détachée, elle n'est plus jamais rattachée automatiquement). */
+  uniqueIndex("maintenance_invoices_pennylane_uq").on(t.pennylaneRecordId).where(sql`${t.pennylaneRecordId} IS NOT NULL AND ${t.cancelledAt} IS NULL`),
+  check("maintenance_invoices_source_ck", sql`${t.source} IN ('pennylane', 'document', 'saisie')`),
+  check("maintenance_invoices_kind_ck", sql`${t.kind} IN ('entretien', 'reparation', 'controle')`),
+  check("maintenance_invoices_amount_ck", sql`(${t.amountHt} IS NOT NULL OR ${t.amountTtc} IS NOT NULL) AND (${t.amountHt} IS NULL OR ${t.amountHt} >= 0) AND (${t.amountTtc} IS NULL OR ${t.amountTtc} >= 0)`),
+]);
+
 /* ──────────────── Plan de salle (lot 6, étape 1) ──────────────── */
 
 /** Salle d'un établissement (salle principale, terrasse, étage…). Dimensions en centimètres. */

@@ -15,6 +15,7 @@ import { addDays } from "@/lib/reservations/rules";
 import { parseCategoryLinks } from "@/lib/pennylane/categories";
 import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "./pennylane-prices";
+import { autoLinkInvoices } from "./maintenance-repairs";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -193,6 +194,8 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
     // Prix des articles (et donc coût des fiches techniques) recalculés depuis les lignes lues.
     try { await refreshPennylanePricesUnchecked(c.organizationId, establishmentId, dbx, { userId: by.userId }); }
     catch (e) { console.error("[pennylane] prix des articles", e); }
+    // Factures de réparation : rattachées aux pannes dont le devis est validé (même réparateur, montant proche). Jamais bloquant.
+    await autoLinkInvoices(c.organizationId, establishmentId, now, dbx).catch((e) => console.error("[pennylane] factures de réparation", e));
   }
   const parts = PENNYLANE_KINDS.map((k) => result[k.kind] ?? { count: 0, error: fatal ?? "Non lu.", truncated: false });
   const outcome = syncOutcome(parts);
@@ -222,7 +225,8 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
  * plus de jeton (restes d'une ancienne connexion), parmi ceux auxquels la personne a accès. Les réglages affichés (société, 4 derniers caractères du jeton,
  * résultat de la dernière lecture) sont effacés aussi. Rien n'est jamais supprimé dans Pennylane.
  * La table pennylane_records est la seule à contenir des données issues de Pennylane (aucune table de rapprochement :
- * la comparaison avec les factures d'ALTAIR est recalculée à chaque affichage).
+ * la comparaison avec les factures d'ALTAIR est recalculée à chaque affichage), à une exception : les factures de réparation
+ * rattachées depuis Pennylane (maintenance_invoices, source « pennylane ») sont effacées avec elles (clé étrangère en cascade).
  */
 export async function disconnectPennylane(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<{ recordsDeleted: number; historyDeleted: number }> {
   assertPermission(ctx, "connect.manage");

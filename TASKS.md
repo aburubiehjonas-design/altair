@@ -46,6 +46,8 @@
 - [x] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture (v0.21.0)
 - [x] Étape 3 : traçabilité (étiquettes en photo, lots, DLC, allergènes), températures produit (refroidissement, remise en température, cœur), dossier HACCP en PDF (v0.22.0)
 - [x] Étape 4 : tâches planifiées, maintenance (registre, pannes, interventions), compte Cuisine HACCP seulement (v0.23.0)
+- [x] Cycle d'une panne (v0.158) : notification des responsables, devis (PDF lu) validé par la direction, facture Pennylane rattachée automatiquement ou PDF déposé, étapes jusqu'à la clôture, page Coûts (mois, année, N-1, équipement, réparateur, part du CA, écart avec le résultat)
+- [ ] Maintenance : lire les photos et PDF scannés de devis et factures avec l'OCR local (K-265) ; contrats de maintenance
 
 ## Terminé (28/11/2026, lot 1 « sécurité du compte »)
 - [x] Page Profil : changement de mot de passe, sessions ouvertes, fermeture des autres sessions
