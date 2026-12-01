@@ -1069,7 +1069,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await ctx.close();
 });
 
-await step("HACCP sur téléphone : nettoyage, check-list d'ouverture avec un « Non », contrôle d'huile non conforme", async () => {
+await step("HACCP sur téléphone : nettoyage, check-list avec un « Non », contrôle d'huile non conforme", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
@@ -2765,7 +2765,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
   await p.goto(BASE + "/service"); await pick();
   await p.getByRole("heading", { name: "Mon service" }).waitFor();
-  await p.getByText("Check-lists du jour").waitFor();
+  await p.getByText("À faire pour vous").waitFor();
   await p.getByRole("link", { name: /Cahier de liaison/ }).first().click();
   await p.waitForURL(/\/service\/liaison/);
   await p.fill("#lb-body", "Livraison du boucher reportée à demain 8 h (e2e)");
@@ -2787,6 +2787,15 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.click("button:has-text('Enregistrer le comptage')");
   await p.getByText("Comptage enregistré : 152,00 €.").waitFor();
   await p.getByText("Comptage de fermeture du jour").waitFor();
+  await p.getByText("Clôture des caisses serveurs").waitFor();
+  await p.click("summary:has-text('Saisir une caisse à la main')");
+  await p.fill("#wc-waiter", "Nina (e2e)");
+  await p.fill("#wc-groupe", "40");
+  await p.fill("#wc-cb", "25,50");
+  await p.click("button:has-text('Ajouter à la clôture')");
+  await p.getByText("Caisse de Nina (e2e) notée : 65,50 €.", { exact: false }).waitFor();
+  await p.locator("tr", { hasText: "Nina (e2e)" }).getByText("65,50", { exact: false }).first().waitFor();
+  await p.locator("tfoot", { hasText: "Total clôture caisse" }).waitFor();
   const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(scrollW <= 392, `caisse : pas de défilement horizontal (${scrollW}px)`);
   await shot(p, "61-service-caisse-mobile");
@@ -2801,7 +2810,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByText("Verres recommandés", { exact: false }).waitFor();
   await p.goto(BASE + "/rapports/fermeture");
   if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
-  await p.getByText("Service : ouverture, fermeture, caisse et registres").first().waitFor();
+  await p.getByText("Service : caisse et registres").first().waitFor();
   await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
   await ctx.close();
 });

@@ -1,20 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, BookOpen, Camera, ClipboardCheck, Coins, Wrench } from "lucide-react";
+import { AlertTriangle, BookOpen, Camera, Coins, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { myServiceDay } from "@/lib/services/service-day";
-import { dutyLabel, momentLabel } from "@/lib/ops/service";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { dutyLabel } from "@/lib/ops/service";
+import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
-import { EstablishmentPicker, fmtTime } from "../haccp/ui";
+import { EstablishmentPicker } from "../haccp/ui";
 import { DoneButton } from "../taches/done-button";
 
 export const metadata: Metadata = { title: "Mon service" };
-
-const STATE: Record<string, { tone: "success" | "danger" | "warning" | "neutral"; label: string }> = {
-  faite: { tone: "success", label: "Faite" }, en_retard: { tone: "danger", label: "En retard" }, a_faire: { tone: "warning", label: "À faire" },
-};
 
 export default async function MyServicePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("tasks.view");
@@ -23,21 +19,20 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(s.ctx, p);
   const d = est ? await myServiceDay(s.ctx, est.id) : null;
   const dateLabel = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" }).format(new Date());
-  const myChecklists = d?.checklists?.filter((c) => c.mine && !c.run) ?? [];
   const myTasks = d?.tasks.filter((t) => t.mine && !t.completion) ?? [];
   const otherTasks = d?.tasks.filter((t) => !t.mine && !t.completion) ?? [];
   const cashTodo = d?.cash && !d.cash.counted && (d.cash.closer || can("finance.view"));
   return (
     <>
       <PageHeader eyebrow="ALTAIR Service du jour" title="Mon service"
-        description={`${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} : ce qui vous revient d'après le planning (ouverture, fermeture, tâches), sans papier. Chaque geste garde l'heure, votre nom et la photo si besoin.`}
+        description={`${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} : ce qui vous revient d'après le planning (tâches, caisse), sans papier. Chaque geste garde l'heure, votre nom et la photo si besoin.`}
         actions={<EstablishmentPicker action="/service" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !d ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="max-w-4xl space-y-6">
           {d.me.length ? (
             <Alert tone="info" title={`Vous êtes au planning : ${d.me.map((m) => `${m.startTime}–${m.endTime} (${m.team})`).join(", ")}`} />
           ) : (
-            <Alert tone="info" title="Vous n'êtes pas au planning aujourd'hui">Les check-lists et tâches s'attribuent selon le planning du jour ; vous voyez ci-dessous celles de toute l&apos;équipe.</Alert>
+            <Alert tone="info" title="Vous n'êtes pas au planning aujourd'hui">Les tâches s'attribuent selon le planning du jour ; vous voyez ci-dessous celles de toute l&apos;équipe.</Alert>
           )}
 
           <nav aria-label="Raccourcis du service" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -58,18 +53,8 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
 
           <Card className="min-w-0">
             <CardTitle hint="attribué automatiquement depuis le planning">À faire pour vous</CardTitle>
-            {!myChecklists.length && !myTasks.length && !cashTodo ? <p className="text-sm text-success">Rien en attente pour vous pour l&apos;instant.</p> : (
+            {!myTasks.length && !cashTodo ? <p className="text-sm text-success">Rien en attente pour vous pour l&apos;instant.</p> : (
               <ul className="space-y-3">
-                {myChecklists.map((c) => (
-                  <li key={c.template.id} className={`flex items-center gap-3 rounded-xl border p-3 ${c.state === "en_retard" ? "border-danger/50 bg-danger/5" : "border-border"}`}>
-                    <ClipboardCheck className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">{c.template.name}</p>
-                      <p className="text-xs text-muted">{momentLabel(c.moment)}{c.template.dueBy ? ` · avant ${c.template.dueBy}` : ""} · {c.template.items.length} point(s){c.template.photoItems?.length ? ` · ${c.template.photoItems.length} photo(s)` : ""}</p>
-                    </div>
-                    {can("haccp.record") && <Link href={`/haccp/checklists/${c.template.id}`} className={buttonClass("primary")}>Remplir</Link>}
-                  </li>
-                ))}
                 {cashTodo && (
                   <li className="flex items-center gap-3 rounded-xl border border-border p-3">
                     <Coins className="h-5 w-5 shrink-0 text-accent" aria-hidden />
@@ -89,28 +74,6 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
               </ul>
             )}
           </Card>
-
-          {d.checklists && (
-            <Card className="min-w-0">
-              <CardTitle hint="ouverture, service, fermeture">Check-lists du jour</CardTitle>
-              {!d.checklists.length ? (
-                <EmptyState title="Aucune check-list">{can("haccp.manage") ? <Link href={`/haccp/checklists?e=${est.id}`} className="text-accent hover:underline">Créer les check-lists d&apos;ouverture et de fermeture</Link> : "Demandez à votre responsable de créer les check-lists."}</EmptyState>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {d.checklists.map((c) => (
-                    <li key={c.template.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium">{c.template.name} <span className="text-xs font-normal text-muted">· {momentLabel(c.moment)}{c.template.team ? ` · ${c.template.team}` : ""}</span></p>
-                        <p className="text-xs text-muted">Pour : {dutyLabel(c.people, c.template.team)}{c.run && <> · faite à {fmtTime(c.run.doneAt)} par {c.run.by}{c.run.noCount ? ` · ${c.run.noCount} non` : ""}{c.run.photoCount ? ` · ${c.run.photoCount} photo(s)` : ""}</>}</p>
-                      </div>
-                      {c.run ? <Link href={`/haccp/checklists/resultats/${c.run.id}`}><Badge tone={c.run.noCount ? "warning" : "success"}>Faite</Badge></Link> : <Badge tone={STATE[c.state]?.tone ?? "neutral"}>{STATE[c.state]?.label ?? c.state}</Badge>}
-                      {!c.run && !c.mine && can("haccp.record") && <Link href={`/haccp/checklists/${c.template.id}`} className="text-xs text-accent hover:underline">Remplir</Link>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
 
           {otherTasks.length > 0 && (
             <Card className="min-w-0">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
-import { CHECKLIST_ESCALATION_MINUTES, cashGap, checklistReminderStage, cashTotal, dutyFor, dutyLabel, isCashMethod, parseEuro, shiftSpan, type DutyShift } from "@/lib/ops/service";
+import { cashGap, cashTotal, dutyFor, dutyLabel, isCashMethod, parseEuro, shiftSpan, tillBucket, tillRecap, tillTotal, tillsByWaiter, type DutyShift } from "@/lib/ops/service";
 
 const s = (name: string, team: string, startTime: string, endTime: string, userId: string | null = null): DutyShift => ({ employeeId: name, userId, name, team, startTime, endTime, tag: null });
 const day = [
@@ -58,24 +58,31 @@ describe("comptage de caisse en décimal", () => {
   });
 });
 
-describe("rappel des check-lists en retard", () => {
-  it("rien avant l'heure limite ni si faite, rappel dès l'heure limite, relance 30 minutes après", () => {
-    expect(checklistReminderStage("10:00", false, "09:59")).toBeNull();
-    expect(checklistReminderStage("10:00", false, "10:00")).toBe("rappel");
-    expect(checklistReminderStage("10:00", false, "10:29")).toBe("rappel");
-    expect(checklistReminderStage("10:00", false, "10:30")).toBe("relance");
-    expect(CHECKLIST_ESCALATION_MINUTES).toBe(30);
-    expect(checklistReminderStage("10:00", true, "12:00")).toBeNull();
-    expect(checklistReminderStage(null, false, "12:00")).toBeNull();
-    expect(checklistReminderStage("1000", false, "12:00")).toBeNull();
-  });
-});
-
 describe("sorties d'espèces", () => {
   it("déduites de l'attendu ; sans ventes connues, l'attendu reste inconnu", () => {
     const g = cashGap(Money.of("50"), Money.of("100"), Money.of("45.50"));
     expect([g.expected!.toFixed(), g.gap!.toFixed()]).toEqual(["54.50", "-4.50"]);
     expect(cashGap(Money.of("200"), null, Money.of("10")).expected).toBeNull();
     expect(cashGap(Money.of("100"), Money.of("100")).gap!.toFixed()).toBe("0.00");
+  });
+});
+
+describe("caisses des serveurs", () => {
+  it("range les modes de paiement de la caisse dans groupe, CB, espèces, autres", () => {
+    expect(["Carte bancaire", "CB", "Visa", "American Express", "TPE sans contact"].map(tillBucket)).toEqual(["cb", "cb", "cb", "cb", "cb"]);
+    expect(["Espèces", "cash", "Numéraire"].map(tillBucket)).toEqual(["especes", "especes", "especes"]);
+    expect(["Groupe", "Paiement groupe"].map(tillBucket)).toEqual(["groupe", "groupe"]);
+    expect(["Ticket restaurant", "", null].map(tillBucket)).toEqual(["autre", "autre", "autre"]);
+  });
+  it("additionne par serveur puis le total clôture caisse, en décimal exact", () => {
+    const t = tillsByWaiter([
+      { waiter: "Léa", method: "CB", amount: Money.of("0.10") }, { waiter: "Léa", method: "CB", amount: Money.of("0.20") },
+      { waiter: "Léa", method: "Espèces", amount: Money.of("12.50") }, { waiter: "Omar", method: "Groupe", amount: Money.of("100") },
+    ]);
+    expect(tillTotal(t.get("Léa")!).toFixed()).toBe("12.80");
+    expect(t.get("Léa")!.cb.toFixed()).toBe("0.30");
+    const r = tillRecap([...t.values()]);
+    expect([r.groupe.toFixed(), r.cb.toFixed(), r.especes.toFixed(), r.total.toFixed()]).toEqual(["100.00", "0.30", "12.50", "112.80"]);
+    expect(tillRecap([]).total.toFixed()).toBe("0.00");
   });
 });

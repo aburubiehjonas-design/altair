@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { cancelCashCount, cancelCashWithdrawal, recordCashCount, recordCashWithdrawal } from "@/lib/services/cash-counts";
+import { cancelWaiterClosing, recordWaiterClosing } from "@/lib/services/waiter-closings";
 import { markLogbookDone, postLogbookEntry } from "@/lib/services/logbook";
 import { closeIncident, reportIncident } from "@/lib/services/incidents";
 import { CASH_DENOMINATIONS } from "@/lib/ops/service";
@@ -57,6 +58,15 @@ export async function cashWithdrawalAction(_p: FormState, f: FormData): Promise<
 }
 export async function cancelCashWithdrawalAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("cash.count", async (ctx) => { await cancelCashWithdrawal(ctx, str(f, "id"), str(f, "reason")); return "Sortie annulée (elle reste visible avec le motif)."; });
+}
+export async function waiterClosingAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("cash.count", async (ctx) => {
+    const r = await recordWaiterClosing(ctx, { establishmentId: str(f, "establishmentId"), waiter: str(f, "waiter"), groupe: str(f, "groupe"), cb: str(f, "cb"), especes: str(f, "especes"), autre: str(f, "autre") });
+    return `Caisse de ${str(f, "waiter").trim()} notée : ${r.total.replace(".", ",")} €. Elle est ajoutée au total clôture caisse.`;
+  });
+}
+export async function cancelWaiterClosingAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("cash.count", async (ctx) => { await cancelWaiterClosing(ctx, str(f, "id"), str(f, "reason")); return "Saisie annulée (elle reste dans l'historique avec le motif)."; });
 }
 export async function reportIncidentAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("maintenance.report", async (ctx) => {

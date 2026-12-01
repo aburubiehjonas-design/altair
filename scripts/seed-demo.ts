@@ -13,7 +13,7 @@ import { createCompany, createEstablishment, createHolding } from "@/lib/service
 import { importSalesFile } from "@/lib/services/sales";
 import { createExpense } from "@/lib/services/expenses";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
-import { createChecklistPresets, createCleaningPreset } from "@/lib/services/haccp-routines";
+import { createCleaningPreset, saveChecklistTemplate } from "@/lib/services/haccp-routines";
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { saveTask } from "@/lib/services/tasks";
 import { saveEquipmentDetails } from "@/lib/services/maintenance";
@@ -191,7 +191,7 @@ async function main() {
   await recordTemperatures(ctx, { establishmentId: brasserie.id, entries });
   await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: "Friteuse (démo)", kind: "friteuse", tempTracked: false, location: "Cuisine" });
   await createCleaningPreset(ctx, brasserie.id);
-  await createChecklistPresets(ctx, brasserie.id);
+  await saveChecklistTemplate(ctx, null, { establishmentId: brasserie.id, name: "Contrôles cuisine (démo)", items: ["Températures des frigos relevées", "Plans de travail désinfectés", "Dates limites vérifiées", "Poubelles vidées"] });
   const lv = await saveEquipment(ctx, null, { establishmentId: brasserie.id, name: "Lave-vaisselle (démo)", kind: "lave_vaisselle", tempTracked: false, location: "Plonge" });
   await saveEquipmentDetails(ctx, lv.id, { installedOn: addDays(today, -400), serviceEveryMonths: "6", servicePartner: "Plonge Service (démo)" });
   // Plan de salle de démonstration : salle de 14 × 9 m avec bar, entrée, fenêtres et tables des trois formes.

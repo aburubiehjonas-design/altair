@@ -771,6 +771,20 @@
       "when": 1796121543134,
       "tag": "0109_planning_notes_equipes",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796121603134,
+      "tag": "0110_retrait_checklists_ouverture_fermeture",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796121663134,
+      "tag": "0111_caisses_serveurs",
+      "breakpoints": true
     }
   ]
 }

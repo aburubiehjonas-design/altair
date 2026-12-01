@@ -1,5 +1,24 @@
 # Journal des modifications
 
+## [0.150.0] — 01/12/2026 — Clôture de caisse par serveur ; plus de check-lists d'ouverture et de fermeture
+### Ajouté (demande du porteur : « comptage de caisse juste chaque soir »)
+- **Clôture des caisses serveurs** (Service › Caisse) : un serveur par ligne avec sa caisse par catégorie **Groupe, CB, Espèces** (et « Autres » s'il y en a) et son **total**, puis la ligne **« Total clôture caisse »** qui additionne automatiquement tout le monde. Montants en décimal exact ; un serveur sans caisse connue affiche « Donnée manquante », jamais 0. Pas de fond de caisse.
+- **Rempli tout seul depuis la caisse** : chaque ticket des ventes importées est rangé sous son serveur et son mode de paiement (lignes de paiement v2 si présentes, sinon mode de paiement de chaque ligne). Quand Cashpad sera relié, ses ventes arriveront par le même chemin : plus rien à noter à la clôture. Cashpad n'est jamais appelé ni modifié.
+- **Saisie de secours** par serveur (droit « Compter la caisse ») tant que la caisse n'est pas reliée : une ressaisie remplace la précédente ; si la caisse a aussi les ventes du serveur, l'écart saisie − caisse s'affiche. Annulation par la direction avec motif, jamais de modification ni de suppression (triggers).
+- Les serveurs de salle au planning du jour apparaissent même sans vente, pour ne pas oublier une caisse.
+- **Rapport de fermeture** : nouvelle ligne « Total clôture caisse (tous les serveurs) ».
+### Retiré (demande du porteur : « ça ne sert à rien »)
+- **Check-lists d'ouverture et de fermeture** : plus de check-lists types (cuisine et salle), plus d'attribution par le planning dans « Mon service », plus de rappels dans la cloche, plus de lignes « ouverture / fermeture non faites » dans le rapport de fermeture. Les modèles existants d'ouverture ou de fermeture sont **archivés** (jamais supprimés, restaurables depuis HACCP › Check-lists ; l'historique des passages reste consultable).
+- Champs « Moment du service » et « Équipe du planning » retirés du formulaire des check-lists ; le moteur de check-lists HACCP (check-lists libres, photo de preuve sur un point) reste disponible.
+### Inchangé
+- « Mon service » garde les tâches attribuées par le planning, le comptage de caisse (sans fond de caisse), les sorties d'espèces, le cahier de liaison et les incidents.
+### Technique
+- Migration 0111 : table `waiter_closings` (saisie de secours, triggers annulation seule et sans suppression). Service `src/lib/services/waiter-closings.ts`, règles pures `tillBucket`, `tillsByWaiter`, `tillRecap` dans `src/lib/ops/service.ts`. Montants issus des ventes visibles avec « ventes » et « équipe » (détail par serveur, comme le reporting). ADR-163.
+- Migration 0110 (archivage des modèles d'ouverture et de fermeture). Colonnes `moment` / `team` des check-lists conservées sans usage (pas de migration destructive). Démo : une check-list « Contrôles cuisine (démo) » remplace les check-lists types. ADR-162.
+### Tests
+- Clôture des caisses serveurs : `service-day.test.ts` (caisses depuis les ventes, saisie de secours, récapitulatif, droits, triggers, rapport) et `service-rules.test.ts` (catégories, sommes exactes).
+- `service-day.test.ts`, `haccp-routines.test.ts` mis à jour ; `service-reminders.test.ts` supprimé avec le service.
+
 ## [0.149.0] — 01/12/2026 — Planning : notes du jour, publication par équipe, échanges de shift retirés
 ### Ajouté
 - **Notes et événements** (table `planning_day_notes`) : une note par jour (livraison, privatisation, événement…) sur une ligne en haut du planning, saisie directement dans la case ; reprise dans le PDF et, une fois la semaine publiée, dans l'espace salarié.

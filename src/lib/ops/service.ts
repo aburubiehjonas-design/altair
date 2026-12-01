@@ -72,20 +72,6 @@ export function dutyLabel(people: readonly Pick<DutyShift, "name">[], team: stri
   return team ? `${team} : personne au planning` : "Personne au planning";
 }
 
-/** Délai après l'heure limite au-delà duquel une check-list non faite est signalée aux responsables (minutes). */
-export const CHECKLIST_ESCALATION_MINUTES = 30;
-
-/**
- * Rappel d'une check-list du jour : null tant que l'heure limite n'est pas passée (ou si elle est faite),
- * « rappel » à la personne désignée dès l'heure limite, « relance » aux responsables 30 minutes plus tard.
- */
-export function checklistReminderStage(dueBy: string | null, done: boolean, nowHHMM: string): "rappel" | "relance" | null {
-  if (done || !dueBy || !/^\d{2}:\d{2}$/.test(dueBy) || !/^\d{2}:\d{2}$/.test(nowHHMM)) return null;
-  const late = minutes(nowHHMM) - minutes(dueBy);
-  if (late < 0) return null;
-  return late >= CHECKLIST_ESCALATION_MINUTES ? "relance" : "rappel";
-}
-
 /* ──────────────── Caisse ──────────────── */
 
 /** Billets et pièces en euros, du plus grand au plus petit. Les valeurs sont des chaînes décimales. */
@@ -139,6 +125,50 @@ export function cashGap(counted: Money, cashSales: Money | null, withdrawals: Mo
   if (cashSales === null) return { expected: null, gap: null };
   const expected = cashSales.sub(withdrawals);
   return { expected, gap: counted.sub(expected) };
+}
+
+/* ──────────────── Caisses des serveurs (fermeture) ──────────────── */
+
+/** Catégories de la caisse d'un serveur à la fermeture (demande du porteur : groupe, CB, espèces, total). */
+export const TILL_BUCKETS = [
+  { code: "groupe", label: "Groupe" },
+  { code: "cb", label: "CB" },
+  { code: "especes", label: "Espèces" },
+  { code: "autre", label: "Autres" },
+] as const;
+export type TillBucket = (typeof TILL_BUCKETS)[number]["code"];
+
+/** Range un mode de paiement de la caisse (libellé libre) dans une catégorie. */
+export function tillBucket(method: string | null | undefined): TillBucket {
+  const m = (method ?? "").trim();
+  if (!m) return "autre";
+  if (/groupe|group/i.test(m)) return "groupe";
+  if (isCashMethod(m)) return "especes";
+  if (/\b(cb|carte|card|visa|master ?card|mastercard|amex|american express|tpe|sans contact|contactless|cbsc|cb sc)\b/i.test(m)) return "cb";
+  return "autre";
+}
+
+export type TillAmounts = Record<TillBucket, Money>;
+export const emptyTill = (): TillAmounts => ({ groupe: Money.zero(), cb: Money.zero(), especes: Money.zero(), autre: Money.zero() });
+export const tillTotal = (a: TillAmounts) => Money.sum(TILL_BUCKETS.map((b) => a[b.code]));
+
+/** Additionne des paiements { serveur, mode, montant } par serveur et par catégorie (montants en décimal exact). */
+export function tillsByWaiter(payments: readonly { waiter: string; method: string | null; amount: Money }[]) {
+  const out = new Map<string, TillAmounts>();
+  for (const p of payments) {
+    const a = out.get(p.waiter) ?? emptyTill();
+    const b = tillBucket(p.method);
+    a[b] = a[b].add(p.amount);
+    out.set(p.waiter, a);
+  }
+  return out;
+}
+
+/** Récapitulatif de la clôture : somme de toutes les caisses des serveurs, catégorie par catégorie, et total. */
+export function tillRecap(tills: readonly TillAmounts[]) {
+  const sum = emptyTill();
+  for (const t of tills) for (const b of TILL_BUCKETS) sum[b.code] = sum[b.code].add(t[b.code]);
+  return { ...sum, total: tillTotal(sum) };
 }
 
 /* ──────────────── Cahier de liaison et incidents ──────────────── */

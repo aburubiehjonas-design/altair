@@ -12,7 +12,6 @@ import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
-import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
@@ -78,9 +77,6 @@ export async function tick(now = new Date()) {
     // Messages d'équipe non lus depuis plus de 30 minutes (7 h – 22 h).
     const mr = await runMessageReminders(now, parisHour(now));
     if (mr.sent) console.info(`[planificateur] rappels de messages non lus : ${mr.sent}`);
-    // Check-lists du jour en retard : rappel aux personnes désignées par le planning, relance aux responsables 30 minutes après.
-    const cl = await runChecklistReminders(now);
-    if (cl.reminded || cl.escalated) console.info(`[planificateur] check-lists en retard : ${cl.reminded} rappel(s), ${cl.escalated} relance(s)`);
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
     // Données publiques (v0.143) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
     try {

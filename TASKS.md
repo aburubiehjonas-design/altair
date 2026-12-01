@@ -450,7 +450,9 @@
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
 - [x] v0.127 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
-- [ ] Rappel par e-mail d'une check-list en retard (K-212)
+- [x] v0.150 : check-lists d'ouverture et de fermeture retirées (demande du porteur), modèles existants archivés, rappels retirés
+- [x] v0.150 : clôture de caisse par serveur (groupe, CB, espèces, total) et « Total clôture caisse », rempli depuis les ventes importées, saisie de secours
+- [ ] Cashpad : brancher la lecture des clôtures quand le restaurant aura sa caisse (même chemin que l'import de ventes)
 - [x] Sorties d'espèces dans le comptage de caisse ; fond de caisse retiré (le restaurant n'en a pas)
 
 ## Tableau de bord groupe

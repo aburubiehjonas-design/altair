@@ -4017,6 +4017,36 @@ export const cashWithdrawals = pgTable("cash_withdrawals", {
   check("cash_withdrawals_amount_ck", sql`${t.amount} > 0`),
 ]);
 
+/**
+ * Caisse d'un serveur à la fermeture, saisie à la main quand la caisse officielle n'est pas encore reliée (v0.150).
+ * Par défaut les montants viennent tout seuls des ventes importées (serveur de chaque ticket × mode de paiement).
+ * Une ressaisie annule la précédente. Jamais modifiée ni supprimée, annulable avec motif.
+ */
+export const waiterClosings = pgTable("waiter_closings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  /** Journée de service (Paris). */
+  businessDay: date("business_day", { mode: "string" }).notNull(),
+  /** Nom du serveur tel qu'affiché, et sa clé normalisée (même clé que les ventes importées). */
+  waiterLabel: text("waiter_label").notNull(),
+  waiterKey: text("waiter_key").notNull(),
+  groupe: numeric("groupe", { precision: 12, scale: 2 }).notNull(),
+  cb: numeric("cb", { precision: 12, scale: 2 }).notNull(),
+  especes: numeric("especes", { precision: 12, scale: 2 }).notNull(),
+  autre: numeric("autre", { precision: 12, scale: 2 }).notNull(),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("waiter_closings_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
+  check("waiter_closings_amounts_ck", sql`${t.groupe} >= 0 AND ${t.cb} >= 0 AND ${t.especes} >= 0 AND ${t.autre} >= 0`),
+  check("waiter_closings_key_ck", sql`length(${t.waiterKey}) BETWEEN 1 AND 120`),
+]);
+
 /** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
 export const logbookEntries = pgTable("logbook_entries", {
   id: uuid("id").primaryKey().defaultRandom(),
