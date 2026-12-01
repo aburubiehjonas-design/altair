@@ -7,7 +7,7 @@ import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAc
 
 type Est = { id: string; name: string };
 type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean };
-const small = "inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent disabled:opacity-50";
+const small = "inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /** `restricted` : l'administrateur n'a lui-même accès qu'à certains établissements, il ne peut donc pas donner « tous ». */
@@ -38,7 +38,7 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
       <ul className="divide-y divide-border">{members.map((m) => (
         <li key={m.id} className="py-3" data-member={m.email}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
+            <span className="font-semibold text-fg">{m.name}</span><Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
             {m.self && <span className="text-xs text-muted">(vous)</span>}
             {(m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
             {m.hidden ? <Badge tone="neutral">compte d&apos;une autre organisation</Badge>
@@ -49,8 +49,8 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
           {m.customizable && <Link href={`/administration/membres/${m.id}`} className="mt-1 inline-block text-xs text-accent hover:underline" data-custom-access>Ajouter ou retirer des accès</Link>}
           {m.editable && (
             <details className="mt-2">
-              <summary className="cursor-pointer text-xs text-accent hover:underline">Modifier l&apos;accès</summary>
-              <div className="mt-2 space-y-3 rounded-lg border border-border p-3">
+              <summary className="cursor-pointer text-xs font-medium text-accent hover:underline">Modifier l&apos;accès</summary>
+              <div className="mt-2 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4">
                 <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
                   <RoleScope prefix={`m-${m.id}`} ests={ests} role={m.role} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />
                 </ActionForm>
@@ -65,8 +65,8 @@ export function MembersCard({ members, ests, isOwner, restricted }: { members: M
           )}
         </li>
       ))}</ul>
-      <div className="rounded-lg border border-border p-3" data-invite>
-        <p className="mb-2 text-sm font-medium">Inviter un membre</p>
+      <div className="rounded-xl border border-border bg-surface-2/60 p-4" data-invite>
+        <p className="mb-3 text-[15px] font-semibold text-fg">Inviter un membre</p>
         <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><Label htmlFor="inv-name" required>Nom</Label><Input id="inv-name" name="name" required autoComplete="off" /></div>

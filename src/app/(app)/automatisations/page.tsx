@@ -12,7 +12,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Se
 import { deleteRuleAction, pauseAction, previewAction, saveRuleAction, toggleRuleAction } from "./actions";
 
 export const metadata: Metadata = { title: "Automatisations" };
-const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 function RuleFields({ prefix, v, establishments, people, mail }: {
@@ -36,8 +36,8 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
       <div className="sm:col-span-2"><Label htmlFor={`${prefix}-action`}>ALORS</Label>
         <Select id={`${prefix}-action`} name="action" defaultValue={v.action}>{ACTIONS.map((a) => <option key={a.code} value={a.code}>{a.label}{a.triggers ? ` (si : ${a.triggers.map((t) => triggerLabel(t).toLowerCase()).join(", ")})` : ""}</option>)}</Select>
         <p className="mt-1 text-xs text-muted">Un brouillon n&apos;est jamais commandé, envoyé ni payé : il attend qu&apos;une personne qui en a le droit le valide.</p></div>
-      <details className="sm:col-span-2 rounded-lg border border-border px-3 py-2" open={!!(v.params.thresholdPct || v.params.minAmountEur || v.params.minutes)}>
-        <summary className="cursor-pointer text-sm">Seuils (réglages ALTAIR, modifiables : ce ne sont pas des seuils légaux)</summary>
+      <details className="sm:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" open={!!(v.params.thresholdPct || v.params.minAmountEur || v.params.minutes)}>
+        <summary className="cursor-pointer text-[13px] font-medium">Seuils (réglages ALTAIR, modifiables : ce ne sont pas des seuils légaux)</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <div className="min-w-0"><Label htmlFor={`${prefix}-pct`}>Seuil en %</Label><Input id={`${prefix}-pct`} name="thresholdPct" inputMode="decimal" defaultValue={v.params.thresholdPct?.replace(".", ",") ?? ""} placeholder="Ex. 32,5" />
             <p className="mt-1 text-xs text-muted">Masse salariale (sinon le seuil de la paie ou du budget) ; food cost (sinon l&apos;objectif du budget).</p></div>
@@ -52,7 +52,7 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
       <fieldset className="sm:col-span-2">
         <legend className="mb-1.5 text-xs font-medium text-muted">{isDraftAction(v.action) ? "Prévenir qu'un brouillon attend (seules les personnes qui ont le droit de le valider le voient)" : "ALORS prévenir (chacun ne reçoit que ce qu'il a le droit de voir)"}</legend>
         <div className="grid gap-1 sm:grid-cols-2">{people.map((p) => (
-          <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+          <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
             <input type="checkbox" name="recipientIds" value={p.id} defaultChecked={v.recipientIds.includes(p.id)} className="h-4 w-4" />
             <span className="truncate">{p.name}</span><span className="text-xs text-muted">{ROLE_LABEL[p.role as Role] ?? p.role}</span>
           </label>
@@ -62,13 +62,13 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
         <input type="checkbox" name="byEmail" defaultChecked={v.byEmail} className="h-4 w-4" />
         Aussi par e-mail{mail ? "" : " (la boîte d'envoi n'est pas configurée : seule la cloche sera utilisée)"}
       </label>
-      <details className="sm:col-span-2 rounded-lg border border-border px-3 py-2" data-advanced open={!!(c.weekdays?.length || c.hourFrom || c.keyword || v.delayMinutes || v.approverId)}>
-        <summary className="cursor-pointer text-sm">Conditions, délai et validation (facultatif)</summary>
+      <details className="sm:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" data-advanced open={!!(c.weekdays?.length || c.hourFrom || c.keyword || v.delayMinutes || v.approverId)}>
+        <summary className="cursor-pointer text-[13px] font-medium">Conditions, délai et validation (facultatif)</summary>
         <div className="mt-3 space-y-3">
           <fieldset className="min-w-0">
             <legend className="mb-1.5 text-xs font-medium text-muted">Seulement ces jours (aucun coché = tous les jours)</legend>
             <div className="flex flex-wrap gap-1">{RULE_WEEKDAYS.map((w) => (
-              <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+              <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
                 <input type="checkbox" name="condWeekdays" value={w.n} defaultChecked={!!c.weekdays?.includes(w.n)} className="h-4 w-4" />{w.short}
               </label>
             ))}</div>
@@ -115,7 +115,7 @@ export default async function AutomationsPage() {
         ) : (
           <Card>
             <CardTitle hint="Coupe immédiatement toutes les règles (signalements, brouillons) et les rapports programmés, sans les supprimer. Utile si une règle prévient trop ou à tort.">Arrêt d&apos;urgence</CardTitle>
-            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-xl bg-danger px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0">
+            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50 lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0">
               <div className="min-w-0 flex-1"><Label htmlFor="stop-reason" required>Motif</Label><Input id="stop-reason" name="reason" required minLength={3} placeholder="Ex. trop de messages pendant l'inventaire" /></div>
             </ActionForm>
           </Card>
@@ -124,12 +124,12 @@ export default async function AutomationsPage() {
 
       <Card className="mb-6" data-drafts-card>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0"><p className="font-medium">Brouillons à valider ({o.pendingDrafts})</p>
+          <div className="min-w-0"><p className="text-[15px] font-semibold text-fg">Brouillons à valider ({o.pendingDrafts})</p>
             <p className="text-xs text-muted">Bons de commande, demandes d&apos;avoir et demandes d&apos;intervention préparés par les règles : rien n&apos;existe dans les modules avant validation.</p></div>
           <Link href="/automatisations/brouillons" className={btn}>Voir les brouillons</Link>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3" data-approvals-card>
-          <div className="min-w-0"><p className="font-medium">Situations à valider ({toApprove})</p>
+          <div className="min-w-0"><p className="text-[15px] font-semibold text-fg">Situations à valider ({toApprove})</p>
             <p className="text-xs text-muted">Règles avec validation : les destinataires ne sont prévenus qu&apos;après votre accord.</p></div>
           <Link href="/automatisations/validations" className={btn}>Voir mes validations</Link>
         </div>
@@ -143,7 +143,7 @@ export default async function AutomationsPage() {
             <Card key={r.id} data-rule={r.name}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-medium">{r.name}</p>
+                  <p className="text-[15px] font-semibold text-fg">{r.name}</p>
                   <p className="text-xs text-muted">SI {triggerLabel(r.trigger).toLowerCase()}{r.minSeverity === "danger" ? " (urgent seulement)" : ""} · {r.establishmentName ?? "tous les établissements"}</p>
                   <p className="text-xs text-muted">{isDraftAction(r.action) ? `ALORS ${actionCardLabel(r.action)} · prévenir ${r.recipientIds.map(nameOf).join(", ")}` : `ALORS prévenir ${r.recipientIds.map(nameOf).join(", ")}`}{r.byEmail ? " · cloche et e-mail" : " · cloche"}{r.lastTriggeredAt ? ` · dernier déclenchement le ${stamp(r.lastTriggeredAt)}` : ""}</p>
                   {advancedSummary(r, r.approverId ? nameOf(r.approverId) : null).length > 0 && <p className="text-xs text-muted" data-rule-advanced>{advancedSummary(r, r.approverId ? nameOf(r.approverId) : null).join(" · ")}</p>}
@@ -167,7 +167,7 @@ export default async function AutomationsPage() {
         <div className="min-w-0 space-y-6">
           <Card>
             <CardTitle>Nouvelle règle</CardTitle>
-            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
               <RuleFields prefix="new" v={{ name: "", trigger: "stock", minSeverity: "warning", establishmentId: null, recipientIds: [s.ctx.userId], byEmail: false, action: "notify", params: {} }} establishments={ests} people={people} mail={mail} />
             </ActionForm>
           </Card>

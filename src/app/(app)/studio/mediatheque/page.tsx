@@ -12,7 +12,7 @@ import { archiveMediaAction, updateMediaAction } from "./actions";
 export const metadata: Metadata = { title: "Médiathèque" };
 const frDay = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Paris" });
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-xs hover:border-accent";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function MediathequePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
@@ -44,9 +44,9 @@ export default async function MediathequePage({ searchParams }: { searchParams: 
           Posez la photo d&apos;un plat sur sa <Link href="/menus" className="text-accent underline">fiche technique</Link> ou une photo dans un visuel du <Link href="/studio" className="text-accent underline">Studio</Link> : elle arrive ici automatiquement.
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-media-count={items.length}>
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5" data-media-count={items.length}>
           {items.map((m) => (
-            <li key={m.id} className="overflow-hidden rounded-2xl border border-border bg-surface" data-media={m.title}>
+            <li key={m.id} className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs" data-media={m.title}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/media/${m.id}`} alt={m.title} loading="lazy" className="aspect-square w-full bg-surface-2 object-cover" />
               <div className="space-y-1 p-3 text-xs">

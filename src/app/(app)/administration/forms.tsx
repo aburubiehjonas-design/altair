@@ -88,8 +88,8 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
   const known = IDCC_OPTIONS.some((o) => o.code === values.idcc);
   const [choice, setChoice] = useState(values.idcc ? (known ? values.idcc : "autre") : "");
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-3" data-identity-fields>
-      <legend className="px-1 text-xs font-semibold">Identité de l&apos;établissement</legend>
+    <fieldset className="space-y-3 rounded-xl border border-border p-4" data-identity-fields>
+      <legend className="px-1 text-[13px] font-semibold text-fg">Identité de l&apos;établissement</legend>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor={`${prefix}-siret`}>SIRET</Label>

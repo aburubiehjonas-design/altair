@@ -16,22 +16,22 @@ export default async function TemplatesPage() {
   return (
     <>
       <PageHeader eyebrow="Organisation" title="Modèles de notification" description="Le texte des e-mails, push et SMS envoyés par le centre de notifications. Sans personnalisation, chaque module envoie son propre texte (e-mail) ou le modèle par défaut." />
-      <Card className="mb-4 p-3 text-sm">
-        <p className="mb-1 font-medium text-fg">Variables disponibles</p>
+      <Card className="mb-6 text-sm">
+        <p className="mb-1.5 text-[15px] font-semibold text-fg">Variables disponibles</p>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted">{TEMPLATE_VARS.map((v) => <li key={v.code}><code className="text-fg">{`{{${v.code}}}`}</code> {v.label.toLowerCase()}</li>)}</ul>
       </Card>
       <div className="space-y-4">{list.map((c) => (
-        <Card key={c.code} className="p-4">
+        <Card key={c.code}>
           <CardTitle>{c.label}</CardTitle>
           <div className="grid gap-4 lg:grid-cols-3">{c.channels.map((t) => {
             const preview = renderFor(t.channel, t, SAMPLE);
             return (
-              <div key={t.channel} className="space-y-2 rounded-lg border border-border p-3">
-                <p className="flex items-center gap-2 text-sm font-medium text-fg">{channelLabel(t.channel)} {t.custom ? <Badge tone="accent">Personnalisé</Badge> : <Badge>Par défaut</Badge>}</p>
+              <div key={t.channel} className="space-y-3 rounded-xl border border-border bg-surface-2/60 p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-fg">{channelLabel(t.channel)} {t.custom ? <Badge tone="accent">Personnalisé</Badge> : <Badge>Par défaut</Badge>}</p>
                 <ActionForm action={saveTemplateAction} hidden={{ category: c.code, channel: t.channel }} submit="Enregistrer" className="space-y-2">
                   {t.limits.subject > 0 && <div><Label htmlFor={`s-${c.code}-${t.channel}`}>{t.channel === "email" ? "Objet" : "Titre"}</Label><Input id={`s-${c.code}-${t.channel}`} name="subject" defaultValue={t.subject} maxLength={t.limits.subject} /></div>}
                   <div><Label htmlFor={`b-${c.code}-${t.channel}`}>Texte ({t.limits.body} caractères au plus)</Label>
-                    <textarea id={`b-${c.code}-${t.channel}`} name="body" defaultValue={t.body} maxLength={t.limits.body} rows={t.channel === "email" ? 6 : 3} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm" /></div>
+                    <textarea id={`b-${c.code}-${t.channel}`} name="body" defaultValue={t.body} maxLength={t.limits.body} rows={t.channel === "email" ? 6 : 3} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs" /></div>
                 </ActionForm>
                 {t.custom && <ActionForm action={resetTemplateAction} hidden={{ category: c.code, channel: t.channel }} submit="Revenir au texte par défaut" pending="…" buttonClass="text-xs text-muted underline hover:text-fg" className="space-y-1" />}
                 <details className="text-xs text-muted"><summary className="cursor-pointer">Aperçu</summary>

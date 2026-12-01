@@ -23,18 +23,18 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     const x = p.toString();
     return `/notifications/historique${x ? `?${x}` : ""}`;
   };
-  const chip = (active: boolean) => `rounded-full border px-3 py-1 text-xs ${active ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:text-fg"}`;
+  const chip = (active: boolean) => `rounded-full border px-3 py-1.5 text-xs font-medium ${active ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`;
   return (
     <>
       <PageHeader eyebrow="Mon espace" title="Historique des envois" description="Chaque notification, canal par canal : envoyée, en attente, en échec, simulée ou coupée par une préférence. Le texte complet n'est pas conservé ; l'historique est effacé après 180 jours." />
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-6 flex flex-wrap gap-2">
         <Link href={href({ equipe: all })} className={chip(!channel)}>Tous les canaux</Link>
         {CHANNELS.map((c) => <Link key={c.code} href={href({ canal: c.code, equipe: all })} className={chip(channel === c.code)}>{c.label}</Link>)}
         {canSeeAllHistory(s.ctx) && <Link href={href({ canal: channel, equipe: !all })} className={`${chip(all)} ml-auto`}>{all ? "Toute l'équipe" : "Seulement moi"} · changer</Link>}
       </div>
       {all && stats.length > 0 && (
-        <Card className="mb-4 p-3 text-sm">
-          <p className="mb-1 font-medium text-fg">30 derniers jours</p>
+        <Card className="mb-4 text-sm">
+          <p className="mb-1.5 text-[15px] font-semibold text-fg">30 derniers jours</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted">{CHANNELS.map((c) => {
             const mine = stats.filter((x) => x.channel === c.code);
             if (!mine.length) return null;

@@ -10,7 +10,7 @@ import { Badge, Card, EmptyState, Input, Label, PageHeader, Select } from "@/com
 import { discardDraftAction } from "./actions";
 
 export const metadata: Metadata = { title: "Brouillons à valider" };
-const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const TABS = [["pending", "À valider"], ["validated", "Validés"], ["discarded", "Écartés"], ["expired", "Expirés"]] as const;
 
@@ -29,7 +29,7 @@ export default async function DraftsPage({ searchParams }: { searchParams: Promi
         actions={hasPermission(s.ctx, "automations.manage") ? <Link href="/automatisations" className={btn}>Règles</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <nav aria-label="Statut" className="flex flex-wrap gap-1">{TABS.map(([k, label]) => (
-          <Link key={k} href={q(k)} aria-current={k === status ? "page" : undefined} className={`${btn} ${k === status ? "border-accent bg-accent-soft" : ""}`}>{label}</Link>
+          <Link key={k} href={q(k)} aria-current={k === status ? "page" : undefined} className={`${btn} ${k === status ? "aria-[current=page]:border-accent aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent" : ""}`}>{label}</Link>
         ))}</nav>
         {ests.length > 1 && (
           <form method="get" className="flex flex-wrap items-end gap-2">

@@ -14,7 +14,7 @@ export default function WelcomePage() {
           <h1 className="mt-4 text-xl font-semibold tracking-[0.4em] text-fg">ALTAIR</h1>
           <p className="mt-2 text-sm text-muted">Votre espace salarié : planning, documents, messages.</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><WelcomeForm /></div>
+        <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur"><WelcomeForm /></div>
       </div>
     </main>
   );

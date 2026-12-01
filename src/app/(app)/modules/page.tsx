@@ -18,7 +18,7 @@ export default async function ModulesPage() {
   return (
     <>
       <PageHeader eyebrow="Suivi du développement" title="État des modules" description="Chaque module affiche son statut réel, issu du registre d'ALTAIR. Un module « Non développée » n'a qu'une page d'information." />
-      <Card className="mb-4">
+      <Card className="mb-6">
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           {MODULE_STATUSES.map((s) => (
             <li key={s} className="flex items-start gap-2"><Badge tone={TONE[s]}>{MODULE_STATUS_LABEL[s]}</Badge><span className="text-muted">{MODULE_STATUS_HELP[s]}</span></li>
@@ -29,7 +29,7 @@ export default async function ModulesPage() {
       <Card>
         <ul className="divide-y divide-border">
           {visibleModules().map((m) => (
-            <li key={m.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+            <li key={m.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <Link href={m.href} className="min-w-40 font-medium text-fg hover:text-accent">{m.label}</Link>
               <Badge tone={TONE[m.status]} title={MODULE_STATUS_HELP[m.status]}>{MODULE_STATUS_LABEL[m.status]}</Badge>
               <span className="text-xs text-muted">{m.group} · phase {m.phase} · §{m.specSection}</span>

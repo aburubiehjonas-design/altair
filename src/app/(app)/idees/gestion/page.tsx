@@ -25,7 +25,7 @@ export default async function TriagePage({ searchParams }: { searchParams: Promi
       {deleted && <div className="mb-4"><Alert tone="success" title="Idée supprimée, avec ses votes, ses commentaires et sa capture." /></div>}
       {!rows.length ? <EmptyState title="Tout est trié">Chaque retour a reçu une réponse. Bravo !</EmptyState> : (
         <Card className="overflow-x-auto p-0">
-          {late > 0 && <p className="border-b border-border px-4 py-2 text-sm text-warning">{late} retour(s) dépassent le délai de {RESPONSE_DAYS} jours.</p>}
+          {late > 0 && <p className="mb-3 rounded-lg bg-warning/8 px-3 py-2 text-sm font-medium text-warning">{late} retour(s) dépassent le délai de {RESPONSE_DAYS} jours.</p>}
           <table className={tableClass}>
             <thead><tr><th>Retour</th><th>Type</th><th>Partie</th><th>Par</th><th>Reçu le</th><th className="text-right">Voix</th><th><span className="sr-only">Supprimer</span></th></tr></thead>
             <tbody>{rows.map((r) => (

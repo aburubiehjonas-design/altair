@@ -21,21 +21,21 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const tag = typeof sp.tag === "string" ? sp.tag.trim().slice(0, 30) : "";
   const [list, tags] = await Promise.all([listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }), customerTags(s.ctx)]);
   const link = (o: Record<string, string>) => `/clients?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(tag ? { tag } : {}), ...o })}`;
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Clientèle" title="Fiches clients"
         description={`${list.total} client(s)${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={canManage ? <div className="flex flex-wrap gap-2">
-          <Link href="/clients/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau client</Link>
-          <a href="/clients/export" className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-4 text-sm lg:h-10" download><Download className="h-4 w-4" aria-hidden />Exporter (Excel)</a>
+          <Link href="/clients/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau client</Link>
+          <a href="/clients/export" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10" download><Download className="h-4 w-4" aria-hidden />Exporter (Excel)</a>
         </div> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche enregistrée." /></div>}
-      <form method="get" action="/clients" className="mb-3 flex gap-2">
+      <form method="get" action="/clients" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />
         {tag && <input type="hidden" name="tag" value={tag} />}
-        <input name="q" defaultValue={q} placeholder="Nom, téléphone ou e-mail…" aria-label="Rechercher un client" className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-surface-2 px-3 text-base lg:h-10 lg:text-sm sm:max-w-sm" />
-        <button type="submit" className="h-11 rounded-xl border border-border px-4 text-sm lg:h-10">Rechercher</button>
+        <input name="q" defaultValue={q} placeholder="Nom, téléphone ou e-mail…" aria-label="Rechercher un client" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg shadow-xs lg:h-10 lg:text-sm sm:max-w-sm" />
+        <button type="submit" className="h-11 rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10">Rechercher</button>
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {CUSTOMER_FILTERS.map((f) => <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}</Link>)}
@@ -54,7 +54,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <Card className="p-0">
           <ul className="divide-y divide-border">{list.rows.map((c) => (
             <li key={c.id}>
-              <Link href={`/clients/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2">
+              <Link href={`/clients/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2/50">
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{[c.firstName, c.lastName].filter(Boolean).join(" ")}</span>
@@ -76,9 +76,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       )}
       {list.pages > 1 && (
         <nav aria-label="Pages" className="mt-4 flex items-center justify-center gap-3 text-sm">
-          {page > 1 && <Link href={link({ p: String(page - 1) })} className="rounded-xl border border-border px-3 py-2">Précédente</Link>}
+          {page > 1 && <Link href={link({ p: String(page - 1) })} className="rounded-[10px] border border-border px-3 py-2 font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2">Précédente</Link>}
           <span className="text-muted">Page {page} sur {list.pages}</span>
-          {page < list.pages && <Link href={link({ p: String(page + 1) })} className="rounded-xl border border-border px-3 py-2">Suivante</Link>}
+          {page < list.pages && <Link href={link({ p: String(page + 1) })} className="rounded-[10px] border border-border px-3 py-2 font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2">Suivante</Link>}
         </nav>
       )}
     </>

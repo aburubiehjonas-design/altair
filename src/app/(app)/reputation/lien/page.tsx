@@ -25,7 +25,7 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
         {manage && (
           <Card>
             <CardTitle>Réglages</CardTitle>
-            <ActionForm action={settingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+            <ActionForm action={settingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
               <div><Label htmlFor="rs-url">Lien pour laisser un avis</Label><Input id="rs-url" name="reviewUrl" type="url" defaultValue={cfg.reviewUrl ?? ""} placeholder="https://g.page/r/…/review" />
                 <p className="mt-1 text-xs text-muted">Dans Google : votre fiche d&apos;établissement, « Demander des avis », puis copier le lien.</p></div>
               <div><Label htmlFor="rs-sig">Signature des réponses</Label><Input id="rs-sig" name="signature" defaultValue={cfg.signature ?? ""} placeholder={`L'équipe de ${est.name}`} /></div>

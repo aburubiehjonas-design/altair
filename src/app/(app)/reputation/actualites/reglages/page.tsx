@@ -12,7 +12,7 @@ import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "..
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
 const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-const primary = "inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const check = "flex items-center gap-2 text-sm";
 
 export default async function GooglePostSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -22,7 +22,7 @@ export default async function GooglePostSettingsPage({ searchParams }: { searchP
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const st = await getGooglePostSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
-  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
   return (
     <>

@@ -14,7 +14,7 @@ export default function ForgotPage() {
           <h1 className="mt-4 text-xl font-semibold tracking-[0.4em] text-fg">ALTAIR</h1>
           <p className="mt-2 text-sm text-muted">Mot de passe oublié</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur"><ForgotForm /></div>
+        <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur"><ForgotForm /></div>
       </div>
     </main>
   );

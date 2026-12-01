@@ -16,7 +16,7 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Cellule : la Figure, ou « Donnée manquante » avec son motif. */
 function Cell({ f, suffix = "" }: { f: Figure; suffix?: string }) {
-  if (f.value === null) return <span className="text-xs text-muted" data-figure={f.key} title={f.warnings.join(" · ")}>Donnée manquante<span className="block text-[10px]">{f.warnings[0]}</span></span>;
+  if (f.value === null) return <span className="text-xs text-muted" data-figure={f.key} title={f.warnings.join(" · ")}>Donnée manquante<span className="block text-[11px]">{f.warnings[0]}</span></span>;
   return <><FigureInline figure={f} />{suffix}</>;
 }
 
@@ -32,7 +32,7 @@ export default async function ReputationAnalysisPage({ searchParams }: { searchP
     reputationMonthly(s.ctx, { selection: scope.selection }, today),
   ]);
   const rows = cmp.total ? [...cmp.rows, cmp.total] : cmp.rows;
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const link = (p: string) => `/reputation/analyse?${new URLSearchParams({ p, ...(typeof sp.e === "string" ? { e: sp.e } : {}) })}`;
   const scopeName = scope.selection === "all" ? "tous les établissements" : scope.establishments.find((e) => e.id === scope.selection)?.name ?? "";
   return (
@@ -60,7 +60,7 @@ export default async function ReputationAnalysisPage({ searchParams }: { searchP
           </table>
         </div>
         <ul className="space-y-3 lg:hidden">{rows.map((r) => (
-          <li key={r.establishmentId ?? "total"} className="rounded-xl border border-border p-3" data-establishment={r.establishmentId ?? "ensemble"}>
+          <li key={r.establishmentId ?? "total"} className="rounded-xl border border-border bg-surface-2/60 p-4" data-establishment={r.establishmentId ?? "ensemble"}>
             <p className="mb-2 text-sm font-semibold">{r.name}</p>
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <div><dt className="text-xs text-muted">Note moyenne</dt><dd><Cell f={r.average} suffix=" / 5" /></dd></div>

@@ -34,19 +34,19 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
           {rooms.length === 0 && <EmptyState title="Aucune salle pour l'instant">{canManage ? "Créez votre première salle ci-dessous (salle principale, terrasse, étage…), puis dessinez-la." : "La direction n'a pas encore dessiné le plan de salle."}</EmptyState>}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {rooms.map((r) => (
-              <Link key={r.room.id} href={`/salle/${r.room.id}`} className="group block min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 transition-colors hover:border-accent">
+              <Link key={r.room.id} href={`/salle/${r.room.id}`} className="lift group block min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
                 <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <h2 className="truncate font-semibold">{r.room.name}</h2>
+                  <h2 className="truncate text-[15px] font-semibold text-fg">{r.room.name}</h2>
                   <span className="shrink-0 text-xs text-muted">{r.tables} table(s) · {r.seats} couv.</span>
                 </div>
-                <FloorCanvas width={r.room.widthCm} height={r.room.heightCm} items={toCanvas(r.items)} className="block h-auto w-full rounded-lg" title={`Aperçu : ${r.room.name}`} />
-                <p className="mt-2 text-xs text-accent group-hover:underline">{canManage ? "Ouvrir et modifier" : "Ouvrir"}</p>
+                <FloorCanvas width={r.room.widthCm} height={r.room.heightCm} items={toCanvas(r.items)} className="block h-auto w-full rounded-xl" title={`Aperçu : ${r.room.name}`} />
+                <p className="mt-3 text-[13px] font-medium text-accent group-hover:underline">{canManage ? "Ouvrir et modifier" : "Ouvrir"}</p>
               </Link>
             ))}
           </div>
           {canManage && (
             <Card className="max-w-xl">
-              <h2 className="mb-3 font-semibold">Nouvelle salle</h2>
+              <h2 className="mb-3 text-[15px] font-semibold text-fg">Nouvelle salle</h2>
               <ActionForm action={createRoomAction} hidden={{ establishmentId: est.id }} submit="Créer et dessiner">
                 <div><Label htmlFor="n-name" required>Nom</Label><Input id="n-name" name="name" required maxLength={60} placeholder="Ex. Salle, Terrasse, Étage" /></div>
                 <div className="grid grid-cols-2 gap-3">
@@ -59,11 +59,11 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
           )}
           {canManage && archived.length > 0 && (
             <Card className="max-w-xl">
-              <h2 className="mb-3 font-semibold">Salles archivées</h2>
+              <h2 className="mb-3 text-[15px] font-semibold text-fg">Salles archivées</h2>
               <ul className="divide-y divide-border">{archived.map((r) => (
-                <li key={r.room.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li key={r.room.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span>{r.room.name}</span>
-                  <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "0" }} submit="Réactiver" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-3 text-xs hover:border-accent" />
+                  <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "0" }} submit="Réactiver" className="space-y-1" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border px-3 text-xs font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />
                 </li>
               ))}</ul>
             </Card>

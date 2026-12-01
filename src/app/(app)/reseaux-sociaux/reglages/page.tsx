@@ -11,8 +11,8 @@ import { connectMetaAction, disconnectMetaAction, saveSettingsAction } from "../
 
 export const metadata: Metadata = { title: "Publication automatique" };
 const box = "h-5 w-5";
-const row = "flex flex-wrap items-center gap-3 rounded-xl border border-border p-3";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm text-danger hover:border-danger disabled:opacity-50 lg:h-9";
+const row = "flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-3";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 
 export default async function SocialSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
@@ -44,7 +44,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
                 <Select aria-label="Note minimale" name="reviewMinRating" defaultValue={String(st.reviewMinRating)} className="w-24"><option value="5">5 ★</option><option value="4">4 ★</option></Select>
                 <span className="text-sm">au plus un par jour, à</span>
                 <Input aria-label="Heure des avis" type="time" name="reviewTime" defaultValue={st.reviewTime} className="w-32" /></label>
-              <fieldset><legend className="mb-1 text-sm font-medium">Réseaux</legend>
+              <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
                 <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
                   <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={st.networks.includes(n.code)} className={box} />{n.label}</label>
                 ))}</div>

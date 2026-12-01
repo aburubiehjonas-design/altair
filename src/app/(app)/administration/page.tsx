@@ -50,8 +50,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {companies.length === 0 ? <EmptyState title="Aucune société" /> : (
             <ul className="space-y-2">
               {companies.map((c) => (
-                <li key={c.id} className="rounded-lg border border-border px-3 py-2">
-                  <div className="flex items-center gap-2"><span className="font-medium">{c.legalName}</span>{c.legalForm && <span className="text-xs text-muted">{c.legalForm}</span>}{c.isHolding && <Badge tone="accent">Holding</Badge>}</div>
+                <li key={c.id} className="rounded-xl border border-border bg-surface-2/60 px-4 py-3">
+                  <div className="flex items-center gap-2"><span className="font-semibold text-fg">{c.legalName}</span>{c.legalForm && <span className="text-xs text-muted">{c.legalForm}</span>}{c.isHolding && <Badge tone="accent">Holding</Badge>}</div>
                   <p className="text-xs text-muted">SIREN {c.siren ?? "non renseigné"}</p>
                   {holdings.filter((h) => h.parentCompanyId === c.id).map((h) => {
                     const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
@@ -72,8 +72,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {ests.length === 0 ? <EmptyState title="Aucun établissement" /> : (
             <ul className="space-y-2">
               {ests.map(({ e, companyName }) => (
-                <li key={e.id} className="rounded-lg border border-border px-3 py-2">
-                  <p className="font-medium">{e.name} <span className="text-xs font-normal capitalize text-muted">· {e.kind}</span></p>
+                <li key={e.id} className="rounded-xl border border-border bg-surface-2/60 px-4 py-3">
+                  <p className="font-semibold text-fg">{e.name} <span className="text-xs font-normal capitalize text-muted">· {e.kind}</span></p>
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
                   <p className="text-xs text-muted">SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} · {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}</p>
                   {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-3 mt-1 inline-block text-xs text-accent underline-offset-2 hover:underline" data-edit-establishment={e.name}>Modifier la fiche</Link>}

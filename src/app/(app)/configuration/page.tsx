@@ -24,8 +24,8 @@ function StepRow({ step, next }: { step: GuideStep; next: boolean }) {
   const st = STATUS[step.status];
   const finished = step.status === "done" || step.status === "skipped";
   return (
-    <li data-step={step.key} data-status={step.status} className={`flex flex-wrap items-start gap-3 rounded-lg border px-3 py-2.5 ${next ? "border-accent bg-accent-soft/40" : "border-border"}`}>
-      <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${step.status === "done" ? "border-success bg-success/15 text-success" : "border-border text-muted"}`}>{st.mark}</span>
+    <li data-step={step.key} data-status={step.status} className={`flex flex-wrap items-start gap-3 rounded-xl border px-4 py-3 ${next ? "border-accent bg-accent-soft/40" : "border-border"}`}>
+      <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${step.status === "done" ? "border-success bg-success/12 text-success" : "border-border text-muted"}`}>{st.mark}</span>
       <div className="min-w-0 flex-1">
         <p className={`text-sm ${finished ? "text-muted" : "text-fg"}`}>
           {step.spec !== null && <span className="mr-1 text-[11px] text-muted">{step.spec}.</span>}
@@ -69,19 +69,19 @@ export default async function ConfigurationPage() {
         description="Les étapes pour que vos tableaux de bord affichent vos vrais chiffres. Chacune se coche toute seule une fois les informations saisies ; rien n'est coché à la main." />
       <Card className="mb-6" data-setup-progress>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold"><span className="num text-2xl">{g.percent} %</span> <span className="text-muted">configuré</span></p>
+          <p className="text-sm font-semibold"><span className="num text-[26px] font-bold leading-none tracking-[-0.035em]">{g.percent} %</span> <span className="text-muted">configuré</span></p>
           <p className="text-xs text-muted">{g.done} étape(s) sur {g.total}</p>
         </div>
-        <div className="mb-4 h-2 overflow-hidden rounded-full bg-border" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={g.percent} aria-label="Progression de la configuration">
-          <div className="h-full bg-accent" style={{ width: `${g.percent}%` }} />
+        <div className="mb-4 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={g.percent} aria-label="Progression de la configuration">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${g.percent}%` }} />
         </div>
         {all || !g.next ? (
           <Alert tone="success" title="Configuration terminée.">Vos indicateurs se rempliront au fil de vos saisies et imports. Les connexions en attente d&apos;accès s&apos;activeront dès qu&apos;elles seront disponibles.</Alert>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/40 bg-accent-soft/40 p-3" data-next-step={g.next.key}>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft/40 p-4" data-next-step={g.next.key}>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Prochaine étape</p>
-              <p className="text-sm font-medium">{g.next.label}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">Prochaine étape</p>
+              <p className="text-[15px] font-semibold text-fg">{g.next.label}</p>
               {g.next.missing.length > 0 && <p className="text-xs text-muted">{g.next.missing.slice(0, 3).join(" · ")}</p>}
             </div>
             {g.next.href ? <Link href={g.next.href} className={buttonClass()}>Commencer</Link> : <a href="#reglage-express" className={buttonClass()}>Régler ci-dessous</a>}
@@ -115,10 +115,10 @@ export default async function ConfigurationPage() {
                 </div>
                 {!e.hasHours && canHours && (
                   <fieldset className="space-y-3">
-                    <legend className="mb-1.5 text-xs font-medium text-muted">Jours d&apos;ouverture</legend>
+                    <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Jours d&apos;ouverture</legend>
                     <div className="flex flex-wrap gap-2">
                       {DAYS.map(([n, l]) => (
-                        <label key={n} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs">
+                        <label key={n} className="flex items-center gap-1.5 rounded-[10px] border border-border bg-surface px-2.5 py-1.5 text-xs font-medium">
                           <input type="checkbox" name="weekdays" value={n} defaultChecked={n <= 6} />{l}
                         </label>
                       ))}

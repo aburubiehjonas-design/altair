@@ -13,8 +13,8 @@ import { approvePostAction, cancelPostAction, retryPostAction, updatePostAction 
 import { ImageRenderer } from "../image-renderer";
 
 export const metadata: Metadata = { title: "Publication" };
-const area = "min-h-48 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
+const area = "min-h-48 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,7 +58,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           <CardTitle>Légende, réseaux et heure</CardTitle>
           {editable ? (
             <ActionForm action={updatePostAction} hidden={{ id: p.id }} submit="Enregistrer">
-              <fieldset><legend className="mb-1 text-sm font-medium">Réseaux</legend>
+              <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
                 <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
                   <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={p.networks.includes(n.code)} className="h-5 w-5" />{n.label}</label>
                 ))}</div>

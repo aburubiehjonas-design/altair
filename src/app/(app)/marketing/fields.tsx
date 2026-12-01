@@ -3,7 +3,7 @@ import { segmentTag } from "@/lib/customers/tags";
 import { Input, Label, Select } from "@/components/ui/primitives";
 
 type C = { establishmentId: string; title: string; segment: string; subject: string; body: string; smsText?: string | null };
-const area = "min-h-56 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const area = "min-h-56 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const EXAMPLE = "Bonjour {prénom},\n\nNotre nouvelle carte d'hiver arrive ce vendredi : ...\n\nRéservez votre table au 01 23 45 67 89 ou en répondant à cet e-mail.\n\nÀ très vite,\nL'équipe";
 
 /** Champs d'une campagne (création et modification). Les nombres de destinataires sont ceux de l'établissement affiché. */
@@ -22,9 +22,9 @@ export function CampaignFields({ c, establishments, counts }: { c?: C; establish
           : <input type="hidden" name="establishmentId" value={c?.establishmentId ?? establishments[0]?.id ?? ""} />}
       </div>
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Destinataires <span className="text-xs font-normal text-muted">(uniquement les clients qui ont donné leur accord e-mail)</span></legend>
+        <legend className="mb-2 text-[13px] font-medium text-fg/90">Destinataires <span className="text-xs font-normal text-muted">(uniquement les clients qui ont donné leur accord e-mail)</span></legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{options.map((s) => (
-          <label key={s.code} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+          <label key={s.code} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
             <input type="radio" name="segment" value={s.code} defaultChecked={s.code === seg} className="mt-1 h-5 w-5" required />
             <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{s.label}{counts ? <span className="num ml-1 text-muted" data-segment-count={s.code}>· {counts[s.code] ?? 0}</span> : null}</span><span className="block text-xs text-muted">{s.hint}</span></span>
           </label>
@@ -35,7 +35,7 @@ export function CampaignFields({ c, establishments, counts }: { c?: C; establish
         <textarea id="m-body" name="body" required minLength={10} maxLength={5000} defaultValue={c?.body ?? ""} placeholder={EXAMPLE} className={area} />
         <p className="mt-1 text-xs text-muted">Écrivez {"{prénom}"} pour le prénom du client. Le nom du restaurant et un lien de désabonnement sont ajoutés automatiquement en bas.</p></div>
       <div><Label htmlFor="m-sms">Version SMS (facultative)</Label>
-        <textarea id="m-sms" name="smsText" maxLength={MAX_SMS_LENGTH} defaultValue={c?.smsText ?? ""} placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ?" className="min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm" />
+        <textarea id="m-sms" name="smsText" maxLength={MAX_SMS_LENGTH} defaultValue={c?.smsText ?? ""} placeholder="Ex. {prénom}, soirée jazz jeudi 20 h : on vous garde une table ?" className="min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm" />
         <p className="mt-1 text-xs text-muted">ALTAIR n&apos;envoie pas de SMS : vous exportez les numéros des clients d&apos;accord SMS avec le message personnalisé, pour votre outil d&apos;envoi. 160 caractères = 1 SMS. Ajoutez la mention de désabonnement fournie par votre prestataire.</p></div>
     </div>
   );

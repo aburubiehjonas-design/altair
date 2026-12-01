@@ -37,7 +37,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
 
       <ol className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Étapes de la panne" data-stage={stage}>
         {ISSUE_STAGES.map((st, i) => (
-          <li key={st.code} className={`rounded-lg border px-3 py-2 text-xs ${i < stageIndex || (i === stageIndex && closed) ? "border-success/40 bg-success/10 text-success" : i === stageIndex ? "border-accent bg-accent-soft font-semibold" : "border-border text-muted"}`}
+          <li key={st.code} className={`rounded-xl border px-3 py-2.5 text-xs ${i < stageIndex || (i === stageIndex && closed) ? "border-success/25 bg-success/8 font-medium text-success" : i === stageIndex ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface font-medium text-muted"}`}
             aria-current={i === stageIndex ? "step" : undefined}>{i + 1}. {st.label}</li>
         ))}
       </ol>
@@ -50,7 +50,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
           <p className="mb-2 flex flex-wrap gap-2"><Badge tone={issue.severity === "bloquant" ? "danger" : issue.severity === "genant" ? "warning" : "neutral"}>{issueSeverityLabel(issue.severity)}</Badge><Badge tone={issue.status === "resolu" ? "success" : "neutral"}>{issueStatusLabel(issue.status)}</Badge></p>
           {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-lg border border-border" /></a>}
+          {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-xl border border-border" /></a>}
           {issue.status === "resolu" && <p className="text-sm text-success">Réparée le {fmtDateTime(issue.resolvedAt!)} : {issue.resolution}</p>}
           {canManage && <div className="mt-4"><IssueStatusForm id={issue.id} status={issue.status} /></div>}
           <p className="mt-4 text-sm"><Link href={`/maintenance/equipements/${issue.equipmentId}`} className="text-accent hover:underline">Fiche de l&apos;équipement</Link></p>
@@ -74,8 +74,8 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
               {q.status === "a_valider" && !canApprove && <p className="mt-1 text-xs text-muted">En attente de la direction.</p>}
             </li>
           ))}</ul>}
-          {canManage && issue.status !== "resolu" && !validated && <div className="rounded-lg border border-border p-3">
-            <p className="mb-3 text-sm font-medium">{quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}</p>
+          {canManage && issue.status !== "resolu" && !validated && <div className="rounded-xl border border-border bg-surface-2/60 p-4">
+            <p className="mb-3 text-sm font-semibold text-fg">{quotes.length ? "Ajouter un autre devis" : "Ajouter le devis du réparateur"}</p>
             <QuoteForm issueId={issue.id} today={today} defaultRepairer={quotes[0]?.repairer ?? null} />
           </div>}
         </Card>
@@ -96,7 +96,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
             <>
               <p className="mb-3 text-sm text-muted">{validated ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)." : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}</p>
               {suggestions.length > 0 && <div className="mb-4" data-suggestions>
-                <p className="mb-1 text-xs font-medium text-muted">Factures Pennylane qui pourraient correspondre</p>
+                <p className="mb-1.5 text-[13px] font-medium text-fg/90">Factures Pennylane qui pourraient correspondre</p>
                 <ul className="divide-y divide-border text-sm">{suggestions.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="min-w-0"><span className="font-medium">{x.thirdParty ?? "?"}</span> <span className="num">{amounts(x.amountHt, x.amountTtc)}</span>{x.number && <span className="text-xs text-muted"> · n° {x.number}</span>}
@@ -105,7 +105,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
                   </li>
                 ))}</ul>
               </div>}
-              {canManage && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium text-accent">Déposer ou saisir la facture</summary>
+              {canManage && <details className="rounded-xl border border-border bg-surface-2/60 p-4"><summary className="cursor-pointer text-sm font-semibold text-accent">Déposer ou saisir la facture</summary>
                 <div className="mt-3"><InvoiceForm issueId={issue.id} today={today} /></div></details>}
             </>
           )}
@@ -117,12 +117,12 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
         <Card className="min-w-0">
           <CardTitle>Interventions</CardTitle>
           {interventions.length > 0 && <ul className="mb-4 divide-y divide-border text-sm">{interventions.map(({ i, by }) => (
-            <li key={i.id} className={`py-2 ${i.cancelledAt ? "opacity-50" : ""}`}>
+            <li key={i.id} className={`py-3 ${i.cancelledAt ? "opacity-50" : ""}`}>
               <p className="font-medium">{i.performedOn.split("-").reverse().join("/")} · {interventionKindLabel(i.kind)}{i.costHt && ` · ${formatEUR(Money.of(i.costHt))} HT`}</p>
               <p className="text-xs text-muted">{i.description}{i.provider && ` · ${i.provider}`} · saisi par {by}</p>
             </li>
           ))}</ul>}
-          {active && interventions.some((x) => x.i.costHt && !x.i.cancelledAt) && <p className="mb-3 text-[11px] text-muted">Le coût de ces interventions n&apos;est pas compté : la facture rattachée fait foi.</p>}
+          {active && interventions.some((x) => x.i.costHt && !x.i.cancelledAt) && <p className="mb-3 text-xs text-muted">Le coût de ces interventions n&apos;est pas compté : la facture rattachée fait foi.</p>}
           {canManage ? <InterventionForm equipment={[{ id: issue.equipmentId, name: issue.equipmentName }]} kinds={INTERVENTION_KINDS} issueId={issue.status !== "resolu" ? issue.id : undefined} today={today} defaultKind="curative" />
             : !interventions.length && <p className="text-sm text-muted">Aucune intervention enregistrée.</p>}
         </Card>

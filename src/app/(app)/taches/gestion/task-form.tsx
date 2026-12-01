@@ -25,14 +25,14 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
       <input type="hidden" name="frequency" value={freq} />
       {days.map((d) => <input key={d} type="hidden" name="weekday" value={d} />)}
       <div><Label htmlFor="t-title" required>Tâche</Label><Input id="t-title" name="title" required maxLength={120} defaultValue={initial.title} placeholder="Ex. Commande boucher, sortir les poubelles" /></div>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">Quand</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Quand</legend>
         <div className="grid grid-cols-2 gap-2">{frequencies.map((f) => (
-          <button key={f.code} type="button" aria-pressed={freq === f.code} onClick={() => setFreq(f.code)} className={`min-h-11 rounded-lg border px-2 text-xs font-medium ${freq === f.code ? "border-accent bg-accent-soft" : "border-border"}`}>{f.label}</button>
+          <button key={f.code} type="button" aria-pressed={freq === f.code} onClick={() => setFreq(f.code)} className={`min-h-11 rounded-[10px] border px-2 text-xs font-semibold text-fg ${freq === f.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{f.label}</button>
         ))}</div>
       </fieldset>
       {freq === "weekly" && <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de la semaine">{weekdays.map((w) => {
         const on = days.includes(w.n);
-        return <button key={w.n} type="button" aria-pressed={on} onClick={() => setDays((d) => (on ? d.filter((x) => x !== w.n) : [...d, w.n]))} className={`h-11 w-12 rounded-lg border text-sm font-medium ${on ? "border-accent bg-accent-soft" : "border-border"}`}>{w.short}</button>;
+        return <button key={w.n} type="button" aria-pressed={on} onClick={() => setDays((d) => (on ? d.filter((x) => x !== w.n) : [...d, w.n]))} className={`h-11 w-12 rounded-[10px] border text-sm font-semibold text-fg ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{w.short}</button>;
       })}</div>}
       {freq === "monthly" && <div><Label htmlFor="t-md" required>Jour du mois</Label><Input id="t-md" name="monthDay" type="number" min={1} max={31} defaultValue={initial.monthDay} placeholder="1 à 31 (31 = dernier jour)" /></div>}
       {freq === "once" && <div><Label htmlFor="t-od" required>Date</Label><Input id="t-od" name="onceDate" type="date" defaultValue={initial.onceDate} /></div>}
@@ -50,7 +50,7 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
         <p className="mt-1 text-xs text-muted">Une équipe : la tâche revient chaque jour à qui y travaille au planning (à l&apos;heure limite si elle est fixée).</p>
       </div>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="photoRequired" defaultChecked={initial.photoRequired} className="h-5 w-5" />Photo de preuve exigée pour cocher la tâche</label>
-      <div><Label htmlFor="t-ins">Consignes (procédure)</Label><textarea id="t-ins" name="instructions" maxLength={2000} rows={3} defaultValue={initial.instructions} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm" /></div>
+      <div><Label htmlFor="t-ins">Consignes (procédure)</Label><textarea id="t-ins" name="instructions" maxLength={2000} rows={3} defaultValue={initial.instructions} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs" /></div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : initial.id ? "Enregistrer" : "Ajouter la tâche"}</Button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>

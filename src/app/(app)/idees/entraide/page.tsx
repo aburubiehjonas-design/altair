@@ -29,13 +29,13 @@ export default async function ForumPage({ searchParams }: { searchParams: Promis
         description="Posez vos questions, partagez vos astuces : l'équipe et les ambassadeurs vous répondent. Une bonne idée née d'un échange peut devenir une idée de la boîte à idées en un clic."
         actions={<Link href="/idees/entraide/nouveau" className={buttonClass()}>Nouveau sujet</Link>} />
       <IdeasNav current="/idees/entraide" manage={hasPermission(s.ctx, "feedback.manage")} />
-      <nav aria-label="Filtres" className="mb-4 flex flex-wrap gap-1.5">
+      <nav aria-label="Filtres" className="mb-4 flex flex-wrap gap-2">
         {views.map((v) => (
           <Link key={v.label} href={qs({ voir: v.code })} aria-current={filters.filter === v.code ? "page" : undefined}
-            className={`rounded-full border px-3 py-1 text-xs ${filters.filter === v.code ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:text-fg"}`}>{v.label}</Link>
+            className={`rounded-full border px-3 py-1.5 text-xs font-medium ${filters.filter === v.code ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{v.label}</Link>
         ))}
       </nav>
-      <form action="/idees/entraide" className="mb-5 flex flex-wrap items-end gap-2">
+      <form action="/idees/entraide" className="mb-6 flex flex-wrap items-end gap-2">
         {filters.filter && <input type="hidden" name="voir" value={filters.filter} />}
         <div className="min-w-48 flex-1"><label htmlFor="fq" className="sr-only">Rechercher</label><Input id="fq" name="q" defaultValue={filters.q ?? ""} placeholder="Rechercher un sujet ou un n°" /></div>
         <Select name="categorie" defaultValue={filters.category ?? ""} aria-label="Catégorie"><option value="">Toutes les catégories</option>{FORUM_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
@@ -46,17 +46,17 @@ export default async function ForumPage({ searchParams }: { searchParams: Promis
           Une question sur un écran, une astuce pour aller plus vite : lancez l&apos;échange.
         </EmptyState>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {topics.map((t) => (
             <li key={t.id}>
-              <Card className="p-3">
+              <Card>
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/idees/entraide/${t.id}`} className="font-medium text-fg hover:text-accent">
+                    <Link href={`/idees/entraide/${t.id}`} className="font-semibold text-fg hover:text-accent">
                       {t.pinned && <Pin className="mr-1 inline h-3.5 w-3.5 text-accent" aria-label="Épinglé" />}
-                      <span className="text-muted">n°{t.number}</span> {t.title}
+                      <span className="font-medium text-muted">n°{t.number}</span> {t.title}
                     </Link>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       <Badge tone={t.category === "astuce" ? "success" : t.category === "question" ? "info" : "neutral"}>{forumCategoryDef(t.category).label}</Badge>
                       {t.solved && <Badge tone="success"><CheckCircle2 className="mr-0.5 inline h-3 w-3" aria-hidden />Résolu</Badge>}
                       {t.locked && <Badge tone="neutral"><Lock className="mr-0.5 inline h-3 w-3" aria-hidden />Fermé</Badge>}
@@ -66,7 +66,7 @@ export default async function ForumPage({ searchParams }: { searchParams: Promis
                       <span>·</span><span>{t.authorName}, le {frDay(t.createdAt)}</span>
                     </div>
                   </div>
-                  <div className="shrink-0 text-right text-xs text-muted"><span className="block text-base font-semibold text-fg">{t.replies}</span>réponse{t.replies > 1 ? "s" : ""}</div>
+                  <div className="shrink-0 text-right text-xs text-muted"><span className="num block text-[17px] font-bold leading-tight text-fg">{t.replies}</span>réponse{t.replies > 1 ? "s" : ""}</div>
                 </div>
               </Card>
             </li>

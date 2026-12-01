@@ -24,21 +24,21 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Marketing" title="Campagnes e-mail" description="Écrivez à vos clients qui ont donné leur accord : nouvelle carte, soirée, anniversaire, clients à faire revenir. Chaque e-mail contient un lien de désabonnement."
-        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle campagne</Link> : undefined} />
+        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle campagne</Link> : undefined} />
       {counts && (
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num text-xl font-semibold" data-consenting>{counts.accord}</p></Card>
-          <Card><p className="text-xs text-muted">À faire revenir</p><p className="num text-xl font-semibold">{counts.inactifs}</p><p className="text-xs text-muted">pas venus depuis 90 jours</p></Card>
-          <Card><p className="text-xs text-muted">Anniversaires à venir</p><p className="num text-xl font-semibold">{counts.anniversaire}</p><p className="text-xs text-muted">30 prochains jours</p></Card>
-          <Card><p className="text-xs text-muted">Habitués</p><p className="num text-xl font-semibold">{counts.habitues}</p><p className="text-xs text-muted">3 visites et plus</p></Card>
+        <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg" data-consenting>{counts.accord}</p></Card>
+          <Card><p className="text-xs text-muted">À faire revenir</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{counts.inactifs}</p><p className="text-xs text-muted">pas venus depuis 90 jours</p></Card>
+          <Card><p className="text-xs text-muted">Anniversaires à venir</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{counts.anniversaire}</p><p className="text-xs text-muted">30 prochains jours</p></Card>
+          <Card><p className="text-xs text-muted">Habitués</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{counts.habitues}</p><p className="text-xs text-muted">3 visites et plus</p></Card>
         </div>
       )}
       {manage && counts && suggestCampaigns(counts).length > 0 && (
         <Card className="mb-4" data-suggestions>
-          <h2 className="mb-1 font-semibold">Campagnes suggérées aujourd&apos;hui</h2>
+          <h2 className="mb-1 text-[15px] font-semibold text-fg">Campagnes suggérées aujourd&apos;hui</h2>
           <p className="mb-3 text-xs text-muted">Calculées automatiquement sur vos réservations, la fidélité et les anniversaires. Le message est pré-rempli : relisez-le, rien ne part sans vous.</p>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestCampaigns(counts).map(({ template: t, count }) => (
-            <li key={t.code}><Link href={`/marketing/nouvelle?modele=${t.code}${scope.selection !== "all" ? `&e=${scope.selection}` : ""}`} className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm hover:border-accent" data-suggestion={t.code}>
+            <li key={t.code}><Link href={`/marketing/nouvelle?modele=${t.code}${scope.selection !== "all" ? `&e=${scope.selection}` : ""}`} className="lift flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm" data-suggestion={t.code}>
               <span className="min-w-0"><span className="block font-medium">{t.title}</span><span className="block text-xs text-muted">{segmentLabel(t.segment)}</span></span>
               <span className="num shrink-0 text-right"><span className="block font-semibold">{count}</span><span className="block text-xs text-muted">client(s)</span></span>
             </Link></li>

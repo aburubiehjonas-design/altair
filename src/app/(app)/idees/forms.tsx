@@ -41,10 +41,10 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
     <form action={submit} onSubmit={keptSubmit} className="space-y-4">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="pagePath" value={pagePath ?? ""} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-xs font-medium text-muted">C&apos;est…</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">C&apos;est…</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-lg border px-3 py-2 text-left ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>
-            <span className="block text-sm font-medium">{k.label}</span><span className="block text-[11px] text-muted">{k.hint}</span>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-xl border px-3 py-2 text-left ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block text-sm font-semibold text-fg">{k.label}</span><span className="block text-xs text-muted">{k.hint}</span>
           </button>
         ))}</div>
       </fieldset>
@@ -54,7 +54,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
           placeholder={kind === "probleme" ? "Ex. le total des ventes du lundi est faux" : kind === "question" ? "Ex. comment dupliquer une semaine de planning ?" : "Ex. pouvoir commander chez le fournisseur depuis la fiche produit"} />
       </div>
       {similar.length > 0 && kind !== "probleme" && (
-        <div className="rounded-lg border border-info/40 bg-info/5 p-3 text-sm" aria-live="polite">
+        <div className="rounded-[14px] border border-info/25 bg-info/8 px-4 py-3 text-sm" aria-live="polite">
           <p className="font-medium text-fg">Ces idées ressemblent à la vôtre : votez plutôt, elles avanceront plus vite.</p>
           <ul className="mt-2 space-y-1">{similar.map((x) => (
             <li key={x.id}><Link href={`/idees/${x.id}`} className="text-accent hover:underline">n°{x.number} · {x.title}</Link> <span className="text-xs text-muted">({statusLabels[x.status] ?? x.status}, {x.votes} voix)</span></li>
@@ -63,7 +63,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       )}
       <div>
         <Label htmlFor="fb-body">Détails</Label>
-        <textarea id="fb-body" name="body" maxLength={4000} rows={4} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-base"
+        <textarea id="fb-body" name="body" maxLength={4000} rows={4} className="w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs"
           placeholder={kind === "probleme" ? "Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé." : "Comment vous l'utiliseriez au quotidien, ce que cela vous ferait gagner."} />
       </div>
       <div>
@@ -76,13 +76,13 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       <div>
         <input id="fb-shot" name="screenshotInput" type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Capture jointe" className="h-20 w-20 rounded-lg border border-border object-cover" /><label htmlFor="fb-shot" className="cursor-pointer text-sm text-accent">Changer la capture</label><button type="button" className="text-sm text-muted hover:text-danger" onClick={() => { setShot(null); setPreview(null); }}>Retirer</button></div>
-          : <label htmlFor="fb-shot" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border text-sm font-medium text-muted touch-manipulation">Joindre une capture d&apos;écran ou une photo (facultatif)</label>}
-        {kind === "probleme" && <p className="mt-1 text-[11px] text-muted">Un problème n&apos;est visible que par vous et la direction.</p>}
+        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Capture jointe" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="fb-shot" className="cursor-pointer text-sm text-accent">Changer la capture</label><button type="button" className="text-sm text-muted hover:text-danger" onClick={() => { setShot(null); setPreview(null); }}>Retirer</button></div>
+          : <label htmlFor="fb-shot" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation">Joindre une capture d&apos;écran ou une photo (facultatif)</label>}
+        {kind === "probleme" && <p className="mt-1.5 text-xs text-muted">Un problème n&apos;est visible que par vous et la direction.</p>}
       </div>
-      {pagePath && <p className="text-[11px] text-muted">Envoyé depuis la page <code>{pagePath}</code> : la page, votre rôle et la version d&apos;ALTAIR sont joints automatiquement.</p>}
+      {pagePath && <p className="text-xs text-muted">Envoyé depuis la page <code>{pagePath}</code> : la page, votre rôle et la version d&apos;ALTAIR sont joints automatiquement.</p>}
       <Msg s={s} />
-      <button type="submit" disabled={pending} className="h-12 w-full rounded-xl bg-accent shadow-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 sm:w-auto sm:px-8">{pending ? "Envoi…" : "Envoyer"}</button>
+      <button type="submit" disabled={pending} className="h-12 w-full rounded-[10px] bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:w-auto sm:px-8">{pending ? "Envoi…" : "Envoyer"}</button>
     </form>
   );
 }
@@ -96,7 +96,7 @@ export function CommentForm({ id, official }: { id: string; official: boolean })
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="fb-c">{official ? "Répondre au nom de la direction" : "Ajouter un commentaire"}</Label>
-      <textarea id="fb-c" name="body" required minLength={2} maxLength={2000} rows={3} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+      <textarea id="fb-c" name="body" required minLength={2} maxLength={2000} rows={3} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs"
         placeholder={official ? "Merci, voici ce qu'on en pense…" : "Comment vous l'utiliseriez, un exemple, une précision…"} />
       <Button type="submit" disabled={pending}>{pending ? "Envoi…" : "Publier"}</Button>
       <Msg s={s} />
@@ -118,7 +118,7 @@ export function StatusForm({ id, status, statuses, version }: { id: string; stat
         <Select key={round} id="fb-st" name="status" value={st} onChange={(e) => setSt(e.target.value)}>{statuses.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
       {st === "livree" && <div><Label htmlFor="fb-v">Livrée dans la version</Label><Input id="fb-v" name="releaseVersion" defaultValue={version} pattern="\d+\.\d+\.\d+" /></div>}
       <div><Label htmlFor="fb-n" required={st === "pas_maintenant"}>Le mot pour l&apos;équipe</Label>
-        <textarea id="fb-n" name="note" maxLength={1000} rows={2} required={st === "pas_maintenant"} className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+        <textarea id="fb-n" name="note" maxLength={1000} rows={2} required={st === "pas_maintenant"} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs"
           placeholder={st === "pas_maintenant" ? "Pourquoi, en une phrase" : "Facultatif : ce qui va se passer"} /></div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer et prévenir"}</Button>
       <Msg s={s} />
@@ -163,7 +163,7 @@ export function DeleteIdeaForm({ id, number, back, compact }: { id: string; numb
       {back && <input type="hidden" name="back" value={back} />}
       <button type="submit" disabled={pending} className={compact
         ? "text-xs text-danger underline-offset-2 hover:underline disabled:opacity-50"
-        : "inline-flex h-9 items-center justify-center rounded-lg border border-danger/50 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-50"}>
+        : "inline-flex h-9 items-center justify-center rounded-[10px] border border-danger/40 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"}>
         {pending ? "Suppression…" : "Supprimer l'idée"}
       </button>
       <Msg s={s} />

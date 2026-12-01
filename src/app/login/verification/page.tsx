@@ -17,10 +17,10 @@ export default async function VerificationPage() {
           <h1 className="mt-4 text-lg font-semibold text-fg">Double authentification</h1>
           <p className="mt-2 text-sm text-muted">Saisissez le code à 6 chiffres affiché par votre application d&apos;authentification.</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface/80 p-6 backdrop-blur">
+        <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur">
           <MfaForm />
         </div>
-        <p className="mt-4 text-center text-[11px] text-muted">Téléphone perdu ? Saisissez l&apos;un de vos codes de secours (format ABCDE-FGHJK). Chaque code ne sert qu&apos;une fois.</p>
+        <p className="mt-4 text-center text-xs text-muted">Téléphone perdu ? Saisissez l&apos;un de vos codes de secours (format ABCDE-FGHJK). Chaque code ne sert qu&apos;une fois.</p>
       </div>
     </main>
   );

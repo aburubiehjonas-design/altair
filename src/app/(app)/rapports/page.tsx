@@ -34,7 +34,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const exports = EXPORTS.filter((x) => hasPermission(s.ctx, x.permission));
   const manage = hasPermission(s.ctx, "reports.manage");
   const [schedules, mail] = manage ? await Promise.all([listSchedules(s.ctx), activeMailConfig(s.ctx.organizationId)]) : [[], null];
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs lg:h-8 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
   const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset, ...q.customQs })}`;
   const many = q.scope.establishments.length > 1;
   // Lien « Programmer l'envoi quotidien » depuis le rapport de fermeture : type et établissement présélectionnés.

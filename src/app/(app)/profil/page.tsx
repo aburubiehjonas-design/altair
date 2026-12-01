@@ -63,7 +63,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                 {p.canChoose ? (
                   <ActionForm action={ownPinAction} hidden={{ employeeId: p.employeeId }} submit={p.hasPin ? "Changer mon code" : "Choisir mon code"} reset className="mt-2 flex flex-wrap items-center gap-2 space-y-0">
                     <input name="pin" data-secret type="password" inputMode="numeric" pattern="\d{4,6}" required minLength={4} maxLength={6} autoComplete="off" placeholder="4 à 6 chiffres" aria-label="Mon nouveau code"
-                      className="h-9 w-44 rounded-lg border border-border bg-surface-2 px-2 font-mono text-sm tracking-widest" />
+                      className="h-9 w-44 rounded-[10px] border border-border px-3 font-mono text-sm tracking-widest text-fg placeholder:text-muted" />
                   </ActionForm>
                 ) : <p className="mt-1 text-xs text-muted">Votre responsable fixe les codes : demandez-lui pour le créer ou le changer.</p>}
               </li>
@@ -84,11 +84,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <div className="space-y-5">
               <p className="text-sm text-muted">Activée le {fmt(st.totpEnabledAt)}. Chaque connexion demande un code de votre application d&apos;authentification.</p>
               <div>
-                <p className="mb-2 text-sm font-medium">Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10</p>
+                <p className="mb-2 text-[13px] font-medium text-fg">Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10</p>
                 <RegenerateCodes />
               </div>
               <div className="border-t border-border pt-4">
-                <p className="mb-2 text-sm font-medium">Désactiver la double authentification</p>
+                <p className="mb-2 text-[13px] font-medium text-fg">Désactiver la double authentification</p>
                 <DisableMfa />
               </div>
             </div>

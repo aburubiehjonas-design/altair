@@ -48,7 +48,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       </ActionForm>
       {(m.added.length > 0 || m.removed.length > 0) && (
         <div className="mt-4">
-          <ActionForm action={resetMemberPermissionsAction} hidden={{ id: m.id }} submit="Revenir aux accès du rôle" buttonClass="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm hover:border-accent" confirm="Retirer tous les accès personnalisés de cette personne ?" />
+          <ActionForm action={resetMemberPermissionsAction} hidden={{ id: m.id }} submit="Revenir aux accès du rôle" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 text-fg" confirm="Retirer tous les accès personnalisés de cette personne ?" />
         </div>
       )}
     </>

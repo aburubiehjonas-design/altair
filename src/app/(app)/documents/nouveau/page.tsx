@@ -19,7 +19,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
     <>
       <PageHeader eyebrow="ALTAIR Documents" title="Ajouter un document" description="Photographiez le document ou joignez le PDF, indiquez son échéance : ALTAIR vous prévient avant qu'elle n'arrive." />
       <Card className="max-w-3xl">
-        <ActionForm action={addDocumentAction} submit="Enregistrer le document" pending="Envoi…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
+        <ActionForm action={addDocumentAction} submit="Enregistrer le document" pending="Envoi…" buttonClass="inline-flex h-11 items-center justify-center rounded-[10px] bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
           <DocFields establishments={ests} category={typeof sp.c === "string" ? sp.c : undefined} canRestricted={hasPermission(s.ctx, "documents.sensitive")} />
         </ActionForm>
       </Card>

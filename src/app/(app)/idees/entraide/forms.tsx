@@ -3,18 +3,18 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { createTopicAction, replyAction } from "./actions";
 
-const area = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-base sm:text-sm";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs sm:text-sm";
 
 export function TopicForm({ categories, modules, defaultCategory }: { categories: readonly { code: string; label: string; hint: string }[]; modules: { slug: string; label: string }[]; defaultCategory: string }) {
   return (
     <ActionForm action={createTopicAction} submit="Publier le sujet" pending="Publication…" className="space-y-4">
       <fieldset>
-        <legend className="mb-1.5 text-xs font-medium text-muted">Catégorie</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Catégorie</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {categories.map((c) => (
-            <label key={c.code} className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+            <label key={c.code} className="flex cursor-pointer items-start gap-2 rounded-xl border border-border bg-surface p-3 text-sm hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
               <input type="radio" name="category" value={c.code} defaultChecked={c.code === defaultCategory} className="mt-0.5" />
-              <span><span className="font-medium">{c.label}</span><span className="block text-xs text-muted">{c.hint}</span></span>
+              <span><span className="font-semibold text-fg">{c.label}</span><span className="block text-xs text-muted">{c.hint}</span></span>
             </label>
           ))}
         </div>

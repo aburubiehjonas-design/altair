@@ -13,7 +13,7 @@ import { ReplyForm } from "../forms";
 import { hideReplyAction, moderateAction, solutionAction, toIdeaAction } from "../actions";
 
 export const metadata: Metadata = { title: "Sujet d'entraide" };
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs text-fg hover:border-accent disabled:opacity-50";
+const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none";
 const Amb = () => <Badge tone="info">Ambassadeur</Badge>;
 
 export default async function TopicPage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,7 +40,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
             {!d.replies.length ? <p className="text-sm text-muted">Pas encore de réponse. Si vous connaissez la solution, partagez-la !</p> : (
               <ol className="space-y-3">
                 {d.replies.map((r) => (
-                  <li key={r.id} className={`rounded-lg border px-3 py-2 text-sm ${r.solution ? "border-success/50 bg-success/5" : "border-border"} ${r.hidden ? "opacity-60" : ""}`}>
+                  <li key={r.id} className={`rounded-xl border px-4 py-3 text-sm ${r.solution ? "border-success/25 bg-success/8" : "border-border bg-surface-2/60"} ${r.hidden ? "opacity-60" : ""}`}>
                     <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       <span className="font-medium text-fg">{r.authorName}</span>{r.ambassador && <Amb />}<span>· {frDateTime(r.createdAt)}</span>
                       {r.solution && <Badge tone="success"><CheckCircle2 className="mr-0.5 inline h-3 w-3" aria-hidden />Solution</Badge>}
@@ -48,7 +48,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
                     </p>
                     <p className="mt-1 whitespace-pre-line text-fg/90">{r.body}</p>
                     {(d.can.solve || d.can.moderate) && (
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {d.can.solve && !r.hidden && (
                           <ActionForm action={solutionAction} hidden={{ id: t.id, replyId: r.solution ? "" : r.id }} submit={r.solution ? "Retirer la solution" : "C'est la solution"} buttonClass={small} className="space-y-1" />
                         )}

@@ -49,7 +49,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
       {tables.length > 0 && <div className="mb-4 max-w-3xl"><Alert tone="info" title={`Votre plan de salle compte ${tables.length} table(s) et ${seats} place(s) assises.`}>Servez-vous-en pour fixer les couverts par service (en comptant la rotation des tables).</Alert></div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          <h2 className="text-base font-semibold">Services</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Services</h2>
           {!services.length && (canEdit
             ? <Card><p className="mb-3 text-sm text-muted">Commencez avec un service du midi (12 h–14 h) et du soir (19 h–22 h) tous les jours, puis ajustez.</p>
                 <ActionForm action={defaultServicesAction} hidden={{ establishmentId: est.id }} submit="Créer Midi et Soir" /></Card>
@@ -61,11 +61,11 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 : <p className="text-sm"><b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} · {x.serviceCapacity ?? "sans limite"} couv.</p>}
             </Card>
           ))}
-          {canEdit && services.length > 0 && <Card><h3 className="mb-3 font-semibold">Ajouter un service</h3>
+          {canEdit && services.length > 0 && <Card><h3 className="mb-3 text-[15px] font-semibold text-fg">Ajouter un service</h3>
             <ServiceForm establishmentId={est.id} initial={{ name: "", weekdays: [1, 2, 3, 4, 5, 6, 7], firstTime: "", lastTime: "", slotMinutes: 30, slotCapacity: "", serviceCapacity: "", durationMinutes: 120, active: true }} /></Card>}
         </div>
         <div className="min-w-0 space-y-4">
-          <h2 className="text-base font-semibold">Exceptions du calendrier</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Exceptions du calendrier</h2>
           {canEdit && services.length > 0 && <Card>
             <ActionForm action={addExceptionAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset>
               <div className="grid grid-cols-2 gap-3">
@@ -79,13 +79,13 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
           </Card>}
           <Card>
             {exceptions.length ? <ul className="divide-y divide-border">{exceptions.map(({ x, service }) => (
-              <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <li key={x.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span><span className="first-letter:uppercase">{fmt(x.day)}</span> · {service ?? "toute la journée"} · {x.closed ? <b className="text-warning">fermé</b> : <b>{x.serviceCapacity} couverts</b>}{x.note ? ` · ${x.note}` : ""}</span>
-                {canEdit && <ActionForm action={removeExceptionAction} hidden={{ id: x.id }} submit="Retirer" className="space-y-1" buttonClass="h-9 rounded-lg border border-border px-3 text-xs hover:border-danger" />}
+                {canEdit && <ActionForm action={removeExceptionAction} hidden={{ id: x.id }} submit="Retirer" className="space-y-1" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" />}
               </li>
             ))}</ul> : <p className="text-sm text-muted">Aucune exception à venir.</p>}
           </Card>
-          <h2 className="text-base font-semibold">Rappel la veille</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Rappel la veille</h2>
           <Card data-reminder>
             <p className="mb-3 text-sm text-muted">Un e-mail part la veille à chaque client dont la réservation est confirmée et qui a laissé son e-mail. Il l&apos;invite à prévenir s&apos;il ne vient pas : moins de tables vides.</p>
             {!reminder.mailReady && <div className="mb-3"><Alert tone="warning" title="Aucune boîte d'envoi configurée">Le rappel ne partira qu&apos;une fois la boîte Gmail réglée dans Équipe › E-mails et signature.</Alert></div>}
@@ -97,11 +97,11 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
               </ActionForm>
             ) : <p className="text-sm">{reminder.reminderEmail ? `Activé, à partir de ${reminder.reminderHour} h.` : "Désactivé."}</p>}
           </Card>
-          <h2 className="text-base font-semibold">Réservation en ligne</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Réservation en ligne</h2>
           <Card data-online>
             <p className="mb-3 text-sm text-muted">Une page à mettre sur votre site, Google, Instagram ou un QR code : vos clients voient les heures libres (selon vos services, capacités et tables) et réservent eux-mêmes. Rien n&apos;est ouvert tant que vous ne l&apos;activez pas.</p>
             {online.enabled && publicUrl && (
-              <div className="mb-4 flex flex-wrap items-start gap-4 rounded-lg border border-accent/40 bg-accent-soft p-3">
+              <div className="mb-4 flex flex-wrap items-start gap-4 rounded-xl border border-accent/40 bg-accent-soft p-4">
                 {qr && <div className="h-28 w-28 shrink-0 rounded bg-white p-1" dangerouslySetInnerHTML={{ __html: qr }} />}
                 <div className="min-w-0 flex-1 text-sm"><p className="font-medium">Page ouverte</p>
                   <a href={publicUrl} target="_blank" rel="noreferrer" className="break-all text-accent underline" data-online-link>{publicUrl}</a>
@@ -124,7 +124,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
               </ActionForm>
             ) : <p className="text-sm">{online.enabled ? "Ouverte." : "Fermée."}</p>}
           </Card>
-          <h2 className="text-base font-semibold">Bouton « Réserver » (Instagram, Google, site)</h2>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Bouton « Réserver » (Instagram, Google, site)</h2>
           <BookingButtonCard data={channels} establishmentId={est.id} origin={origin} canEdit={canEdit} />
         </div>
       </div>

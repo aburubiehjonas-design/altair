@@ -17,8 +17,8 @@ const SUGGESTIONS: { q: string; perm?: Permission }[] = [
   { q: "Combien ai-je acheté ce mois-ci, et quelles commandes sont en retard ?", perm: "purchases.view" },
   { q: "Comment puis-je améliorer mon bénéfice ce mois-ci ?" }, { q: "Où en suis-je par rapport à mon objectif du mois ?", perm: "finance.view" },
 ];
-const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
-const send = "inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50";
+const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const send = "inline-flex h-11 items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("ai.use");
@@ -41,8 +41,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       )}
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <nav aria-label="Conversations" className="order-2 space-y-1 lg:order-1">
-          <Link href="/intelligence" className="mb-2 block rounded-xl border border-border px-3 py-2 text-sm hover:border-accent">Nouvelle conversation</Link>
-          {convs.map((c) => <Link key={c.id} href={`/intelligence?c=${c.id}`} aria-current={c.id === conv?.id ? "page" : undefined} className={`block truncate rounded-lg px-3 py-2 text-sm hover:bg-surface-2 ${c.id === conv?.id ? "bg-accent-soft" : ""}`}>{c.title}</Link>)}
+          <Link href="/intelligence" className="mb-2 block rounded-[10px] border border-border bg-surface px-3 py-2 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Nouvelle conversation</Link>
+          {convs.map((c) => <Link key={c.id} href={`/intelligence?c=${c.id}`} aria-current={c.id === conv?.id ? "page" : undefined} className={`block truncate rounded-[10px] px-3 py-2 text-sm hover:bg-surface-2 ${c.id === conv?.id ? "bg-accent-soft" : ""}`}>{c.title}</Link>)}
         </nav>
         <div className="order-1 min-w-0 space-y-4 lg:order-2">
           {conv ? (
@@ -59,7 +59,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </div>
           ) : ready && (
             <div className="grid gap-2 sm:grid-cols-2">{SUGGESTIONS.filter((x) => !x.perm || hasPermission(s.ctx, x.perm)).map(({ q }) => (
-              <ActionForm key={q} action={askAction} hidden={{ q }} submit={q} pending="L'assistant réfléchit…" className="space-y-1" buttonClass="h-auto min-h-11 w-full rounded-xl border border-border px-3 py-2 text-left text-sm hover:border-accent disabled:opacity-50" />
+              <ActionForm key={q} action={askAction} hidden={{ q }} submit={q} pending="L'assistant réfléchit…" className="space-y-1" buttonClass="h-auto min-h-11 w-full rounded-xl border border-border bg-surface px-3 py-2 text-left text-sm shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
             ))}</div>
           )}
           {ready && (

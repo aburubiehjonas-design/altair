@@ -35,18 +35,18 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
             <Alert tone="info" title="Vous n'êtes pas au planning aujourd'hui">Les tâches s'attribuent selon le planning du jour ; vous voyez ci-dessous celles de toute l&apos;équipe.</Alert>
           )}
 
-          <nav aria-label="Raccourcis du service" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {can("logbook.use") && <Link href={`/service/liaison?e=${est.id}`} className="relative flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface p-3 text-center text-sm font-medium hover:border-accent touch-manipulation">
+          <nav aria-label="Raccourcis du service" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {can("logbook.use") && <Link href={`/service/liaison?e=${est.id}`} className="relative lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <BookOpen className="h-5 w-5 text-accent" aria-hidden />Cahier de liaison
               {!!d.logbookUnread && <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white" aria-label={`${d.logbookUnread} message(s) non lu(s)`}>{d.logbookUnread}</span>}
             </Link>}
-            {can("cash.count") && <Link href={`/service/caisse?e=${est.id}`} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface p-3 text-center text-sm font-medium hover:border-accent touch-manipulation">
+            {can("cash.count") && <Link href={`/service/caisse?e=${est.id}`} className="lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <Coins className="h-5 w-5 text-accent" aria-hidden />Comptage de caisse
             </Link>}
-            {can("maintenance.report") && <Link href={`/service/incidents?e=${est.id}#signaler`} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface p-3 text-center text-sm font-medium hover:border-accent touch-manipulation">
+            {can("maintenance.report") && <Link href={`/service/incidents?e=${est.id}#signaler`} className="lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <AlertTriangle className="h-5 w-5 text-accent" aria-hidden />Signaler un incident
             </Link>}
-            {can("maintenance.report") && <Link href={`/maintenance/panne?e=${est.id}`} className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface p-3 text-center text-sm font-medium hover:border-accent touch-manipulation">
+            {can("maintenance.report") && <Link href={`/maintenance/panne?e=${est.id}`} className="lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <Wrench className="h-5 w-5 text-accent" aria-hidden />Signaler une panne
             </Link>}
           </nav>
@@ -56,16 +56,16 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
             {!myTasks.length && !cashTodo ? <p className="text-sm text-success">Rien en attente pour vous pour l&apos;instant.</p> : (
               <ul className="space-y-3">
                 {cashTodo && (
-                  <li className="flex items-center gap-3 rounded-xl border border-border p-3">
+                  <li className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-4">
                     <Coins className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-                    <div className="min-w-0 flex-1"><p className="font-medium">Comptage de caisse de fermeture</p><p className="text-xs text-muted">Billets et pièces, le total se fait tout seul.</p></div>
+                    <div className="min-w-0 flex-1"><p className="font-semibold text-fg">Comptage de caisse de fermeture</p><p className="text-xs text-muted">Billets et pièces, le total se fait tout seul.</p></div>
                     <Link href={`/service/caisse?e=${est.id}`} className={buttonClass("primary")}>Compter</Link>
                   </li>
                 )}
                 {myTasks.map(({ task: t, late }) => (
-                  <li key={t.id} className={`flex items-start gap-3 rounded-xl border p-3 ${late ? "border-danger/50 bg-danger/5" : "border-border"}`}>
+                  <li key={t.id} className={`flex items-start gap-3 rounded-xl border p-4 ${late ? "border-danger/30 bg-danger/8" : "border-border bg-surface-2/60"}`}>
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">{t.title}</p>
+                      <p className="font-semibold text-fg">{t.title}</p>
                       <p className="text-xs text-muted">{t.dueTime ? <span className={late ? "font-semibold text-danger" : ""}>Avant {t.dueTime}{late ? " : en retard" : ""}</span> : "Dans la journée"}{t.photoRequired && <> · <Camera className="inline h-3 w-3" aria-hidden /> photo exigée</>}</p>
                     </div>
                     {can("tasks.do") && <DoneButton taskId={t.id} title={t.title} photoRequired={t.photoRequired} />}
@@ -79,7 +79,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
             <Card className="min-w-0">
               <CardTitle hint={`${otherTasks.length} à faire`}>Tâches du reste de l&apos;équipe</CardTitle>
               <ul className="divide-y divide-border">{otherTasks.map(({ task: t, assignee, people, late }) => (
-                <li key={t.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                <li key={t.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
                   <div className="min-w-0 flex-1"><p className={late ? "font-medium text-danger" : "font-medium"}>{t.title}</p>
                     <p className="text-xs text-muted">{t.dueTime ? `Avant ${t.dueTime}` : "Dans la journée"} · {assignee ?? (t.team ? dutyLabel(people, t.team) : "Toute l'équipe")}</p></div>
                   {can("tasks.do") && <DoneButton taskId={t.id} title={t.title} photoRequired={t.photoRequired} />}
@@ -99,7 +99,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
           <Card className="min-w-0">
             <CardTitle hint="planning du jour">Qui est de service</CardTitle>
             {!d.roster.length ? <p className="text-sm text-muted">Donnée manquante : aucun shift au planning aujourd&apos;hui. Sans planning, rien ne peut être attribué automatiquement.</p> : (
-              <ul className="grid gap-1 text-sm sm:grid-cols-2">{[...d.roster].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((r, i) => (
+              <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{[...d.roster].sort((a, b) => a.startTime.localeCompare(b.startTime)).map((r, i) => (
                 <li key={`${r.employeeId}-${i}`}><span className="font-medium">{r.name}</span> <span className="text-muted">· {r.team} · {r.startTime}–{r.endTime}</span></li>
               ))}</ul>
             )}

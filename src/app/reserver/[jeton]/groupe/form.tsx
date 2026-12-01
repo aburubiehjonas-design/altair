@@ -49,10 +49,10 @@ export function GroupRequest({ token, info }: { token: string; info: { restauran
       <p className="text-[11px] text-muted">Un téléphone ou un e-mail suffit.</p>
       {info.menus.length > 0 && (
         <fieldset className="space-y-2" data-group-menus>
-          <legend className="mb-1 text-sm font-medium">Menu souhaité</legend>
-          <label className="flex items-start gap-2 rounded-xl border border-border p-2 text-sm"><input type="radio" name="menuId" value="" defaultChecked className="mt-1" />Sans préférence : le restaurant vous propose un menu</label>
+          <legend className="mb-1.5 text-[13px] font-medium text-fg">Menu souhaité</legend>
+          <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm"><input type="radio" name="menuId" value="" defaultChecked className="mt-1" />Sans préférence : le restaurant vous propose un menu</label>
           {info.menus.map((m) => (
-            <label key={m.id} className="flex items-start gap-2 rounded-xl border border-border p-2 text-sm">
+            <label key={m.id} className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
               <input type="radio" name="menuId" value={m.id} className="mt-1" />
               <span><span className="font-medium">{m.name}</span><span className="block text-xs text-muted">{menuHint(m)}</span>{m.description && <span className="block whitespace-pre-line text-xs">{m.description}</span>}</span>
             </label>
@@ -62,7 +62,7 @@ export function GroupRequest({ token, info }: { token: string; info: { restauran
       <div><Label htmlFor="gr-msg">Votre projet</Label>
         <textarea id="gr-msg" name="message" maxLength={2000} rows={4} placeholder="Horaire, budget par personne, menu, besoins particuliers…" className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm" /></div>
       <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à répondre à cette demande avec {info.restaurant}. Aucune publicité sans votre accord.</p>
-      {state.status === "error" && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.message}</p>}
+      {state.status === "error" && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : "Envoyer ma demande"}</Button>
     </form>
   );

@@ -28,17 +28,17 @@ export default async function LogbookPage({ searchParams }: { searchParams: Prom
   if (entries.length) await markLogbookRead(s.ctx, entries.filter((e) => !e.readByMe).map((e) => e.id));
   const olderOpen = open.filter((o) => !entries.some((e) => e.id === o.id));
   const row = (e: (typeof entries)[number]) => (
-    <li key={e.id} className={`rounded-xl border p-3 ${e.important ? "border-warning/60 bg-warning/5" : "border-border"}`}>
+    <li key={e.id} className={`rounded-xl border p-4 ${e.important ? "border-warning/30 bg-warning/8" : "border-border bg-surface-2/60"}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="font-medium text-fg">{e.author}</span><span>{fmtDateTime(e.createdAt)}</span>
+        <span className="font-semibold text-fg">{e.author}</span><span>{fmtDateTime(e.createdAt)}</span>
         <Badge tone={e.category === "a_traiter" ? (e.doneAt ? "success" : "warning") : "neutral"}>{logbookCategoryLabel(e.category)}{e.category === "a_traiter" && e.doneAt ? " : traité" : ""}</Badge>
         {e.team && <Badge>Pour {e.team}</Badge>}{e.important && <Badge tone="warning">Important</Badge>}{!e.readByMe && <Badge tone="accent">Nouveau</Badge>}
       </div>
-      <p className="mt-1.5 whitespace-pre-line text-sm">{e.body}</p>
+      <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-fg">{e.body}</p>
       {e.hasPhoto && (
         <a href={`/service/photo?type=liaison&id=${e.id}`} target="_blank" rel="noreferrer">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/service/photo?type=liaison&id=${e.id}`} alt="Photo jointe au message" className="mt-2 h-28 w-40 rounded-lg border border-border object-cover" />
+          <img src={`/service/photo?type=liaison&id=${e.id}`} alt="Photo jointe au message" className="mt-2 h-28 w-40 rounded-xl border border-border object-cover" />
         </a>
       )}
       {e.doneAt && <p className="mt-1 text-xs text-success">Traité par {e.doneBy} le {fmtDateTime(e.doneAt)} : {e.doneNote}</p>}

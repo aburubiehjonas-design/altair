@@ -12,7 +12,7 @@ import { addWaitlistAction, convertWaitlistAction, offerWaitlistAction, removeWa
 
 export const metadata: Metadata = { title: "Liste d'attente" };
 const frDay = (iso: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
+const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border px-3 text-[13px] font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const h = (t: string) => t.replace(":", " h ");
 
 export default async function AttentePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

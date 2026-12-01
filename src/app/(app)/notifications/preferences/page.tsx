@@ -23,7 +23,7 @@ export default async function PreferencesPage() {
           <thead><tr><th>Sujet</th>{CHANNELS.map((c) => <th key={c.code} title={c.hint}>{c.label}</th>)}</tr></thead>
           <tbody>{p.categories.map((c) => (
             <tr key={c.code}>
-              <td><p className="font-medium text-fg">{c.label}</p><p className="text-xs text-muted">{c.description}</p></td>
+              <td><p className="font-semibold text-fg">{c.label}</p><p className="text-xs text-muted">{c.description}</p></td>
               {c.channels.map((ch) => (
                 <td key={ch.channel} className="align-middle">
                   {ch.mode === "choice" ? <PrefToggle category={c.code} channel={ch.channel} enabled={ch.enabled} label={`${c.label} : ${CHANNELS.find((x) => x.code === ch.channel)?.label}`} />
@@ -38,19 +38,19 @@ export default async function PreferencesPage() {
       </Card>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card className="p-4">
+        <Card>
           <CardTitle hint="Gratuit : passe par le service de notification de votre navigateur.">Téléphone et ordinateur (push)</CardTitle>
           {p.pushAvailable ? <PushActivate /> : <p className="text-sm text-muted">Indisponible : la clé de chiffrement du serveur n&apos;est pas configurée.</p>}
           {p.devices.length > 0 && (
             <ul className="mt-3 space-y-2">{p.devices.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-2 text-sm">
+              <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5 text-sm">
                 <span><span className="font-medium text-fg">{d.label}</span><span className="block text-xs text-muted">Activé le {frDateTime(d.createdAt)}{d.lastSuccessAt ? ` · dernier envoi ${frDateTime(d.lastSuccessAt)}` : ""}</span></span>
-                <ActionForm action={removePushAction} hidden={{ id: d.id }} submit="Retirer" pending="…" className="space-y-1" buttonClass="h-8 rounded-md border border-border px-2 text-xs hover:border-danger" />
+                <ActionForm action={removePushAction} hidden={{ id: d.id }} submit="Retirer" pending="…" className="space-y-1" buttonClass="inline-flex h-8 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" />
               </li>
             ))}</ul>
           )}
         </Card>
-        <Card className="p-4">
+        <Card>
           <CardTitle hint={p.sms.real ? undefined : "Aucun prestataire SMS n'est choisi : les SMS sont simulés, rien n'est envoyé ni facturé. L'historique montre ce qui serait parti."}>SMS</CardTitle>
           <p className="mb-2 text-sm text-muted">Prestataire : <Badge tone="warning">{p.sms.provider}</Badge></p>
           <ActionForm action={phoneAction} submit="Enregistrer le numéro">
@@ -59,7 +59,7 @@ export default async function PreferencesPage() {
         </Card>
       </div>
 
-      <Card className="mt-4 p-4">
+      <Card className="mt-4">
         <CardTitle hint="Une notification d'essai part sur tous vos canaux activés pour « Tests et messages d'ALTAIR ».">Essayer</CardTitle>
         <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
       </Card>

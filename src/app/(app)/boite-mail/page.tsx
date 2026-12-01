@@ -30,9 +30,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       ) : (
         <Card>
           <form method="get" action="/boite-mail" className="mb-4 flex flex-wrap items-end gap-2">
-            {accounts.length > 1 && <label className="text-xs text-muted">Boîte<select name="boite" defaultValue={accountId ?? ""} className="mt-1 block h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-fg"><option value="">Toutes</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.email}</option>)}</select></label>}
-            <label className="text-xs text-muted">Type<select name="c" defaultValue={category ?? ""} className="mt-1 block h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-fg"><option value="">Tous</option>{MAIL_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
-            <button type="submit" className="h-10 rounded-lg border border-border px-3 text-sm hover:border-accent">Filtrer</button>
+            {accounts.length > 1 && <label className="text-xs text-muted">Boîte<select name="boite" defaultValue={accountId ?? ""} className="mt-1 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs"><option value="">Toutes</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.email}</option>)}</select></label>}
+            <label className="text-xs text-muted">Type<select name="c" defaultValue={category ?? ""} className="mt-1 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs"><option value="">Tous</option>{MAIL_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
+            <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Filtrer</button>
             <span className="ml-auto text-xs text-muted">{inbox.total} e-mail(s) · {inbox.unread} non lu(s) dans ALTAIR</span>
           </form>
           {!inbox.rows.length ? <p className="text-sm text-muted">Aucun e-mail pour ce filtre. La première lecture couvre les 30 derniers jours, puis toutes les 30 minutes.</p> : (
@@ -56,7 +56,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           {inbox.pages > 1 && (
             <nav aria-label="Pages" className="mt-4 flex flex-wrap gap-1">
               {Array.from({ length: inbox.pages }, (_, i) => i + 1).map((p) => (
-                <Link key={p} href={qs(p)} aria-current={p === inbox.page ? "page" : undefined} className={`rounded-md border px-3 py-1 text-sm ${p === inbox.page ? "border-accent font-semibold" : "border-border hover:border-accent"}`}>{p}</Link>
+                <Link key={p} href={qs(p)} aria-current={p === inbox.page ? "page" : undefined} className={`rounded-[10px] border px-3 py-1 text-sm ${p === inbox.page ? "border-accent bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{p}</Link>
               ))}
             </nav>
           )}

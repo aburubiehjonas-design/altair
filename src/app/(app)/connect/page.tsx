@@ -24,7 +24,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader eyebrow="ALTAIR Connect" title="Centre des intégrations"
         description={o.demo ? "Démonstration : tous les services sont affichés reliés et synchronisés, avec des données fictives. Aucun accès n'est enregistré, rien n'est lu ni envoyé chez les éditeurs." : "État réel de chaque connecteur. Aucune connexion n'est simulée : un connecteur non vérifié reste affiché comme tel, avec son mode de secours lorsqu'il existe."} />
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-connect-summary>
+      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4" data-connect-summary>
         {[
           { label: "Services au catalogue", value: o.summary.catalogue },
           { label: "Services connectés", value: o.summary.connected },
@@ -32,8 +32,8 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
           { label: "À surveiller", value: o.summary.attention },
         ].map((k) => (
           <Card key={k.label} className="p-4">
-            <p className="text-[11px] uppercase tracking-wider text-muted">{k.label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{k.value}</p>
+            <p className="text-xs font-medium text-muted">{k.label}</p>
+            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] tabular-nums">{k.value}</p>
           </Card>
         ))}
       </div>
@@ -56,7 +56,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
             <Card key={c.provider} className="flex flex-col" data-connector={c.provider} data-availability={avail} data-health={item.health}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="font-semibold"><Link href={`/connect/${c.provider}`} className="hover:underline">{c.name}</Link></h2>
+                  <h2 className="text-[15px] font-semibold text-fg"><Link href={`/connect/${c.provider}`} className="hover:underline">{c.name}</Link></h2>
                   <p className="text-xs text-muted">{c.category} · {priority(c.priority)} · Phase {c.phase}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">

@@ -14,14 +14,14 @@ import { approveGooglePostAction, cancelGooglePostAction } from "../actualites-a
 
 export const metadata: Metadata = { title: "Actualités Google" };
 export const dynamic = "force-dynamic";
-const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-8 lg:text-xs";
+const small = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-8 lg:text-xs";
 
 type Post = Awaited<ReturnType<typeof listGooglePosts>>[number];
 
 function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; showEst: boolean; today: string }) {
   const st = statusInfo(p.status);
   return (
-    <div className="rounded-xl border border-border bg-surface p-2" data-gpost={p.id} data-gpost-status={p.status}>
+    <div className="rounded-xl border border-border bg-surface p-3 shadow-xs" data-gpost={p.id} data-gpost-status={p.status}>
       <Link href={`/reputation/actualites/${p.id}`} className="block hover:text-accent">
         <span className="block text-xs font-semibold">{frLongDay(p.day, today)} · {p.time}{showEst ? ` · ${p.establishmentName}` : ""}</span>
         <span className="line-clamp-3 block text-sm">{p.summary}</span>
@@ -68,8 +68,8 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
         description="Des actualités publiées sur votre fiche Google aux jours choisis : ALTAIR les prépare à partir de vos vraies données (menu du jour, événements, fermetures, plats les plus vendus, moments de l'année, beaux avis), vous relisez et validez, ou vous laissez partir automatiquement."
         actions={manage ? (
           <div className="flex flex-wrap gap-2">
-            <Link href="/reputation/actualites/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Écrire une actualité</Link>
-            <Link href="/reputation/actualites/reglages" className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-4 text-sm lg:h-10"><Settings className="h-4 w-4" aria-hidden />Rythme et publication</Link>
+            <Link href="/reputation/actualites/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Écrire une actualité</Link>
+            <Link href="/reputation/actualites/reglages" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10"><Settings className="h-4 w-4" aria-hidden />Rythme et publication</Link>
           </div>
         ) : undefined} />
       <div className="mb-4 space-y-2" data-gpost-access>
@@ -93,7 +93,7 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{problems.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />)}</div>
         </Card>
       )}
-      <h2 className="mb-2 text-sm font-semibold">Les 14 prochains jours</h2>
+      <h2 className="mb-3 text-[17px] font-bold tracking-[-0.02em] text-fg">Les 14 prochains jours</h2>
       {posts.length === 0 ? (
         <EmptyState title="Aucune actualité prévue"
           action={manage ? <Link href="/reputation/actualites/reglages" className="text-sm text-accent hover:underline">Choisir le rythme des actualités</Link> : undefined}>
@@ -104,7 +104,7 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
           {days.map((d) => {
             const list = posts.filter((p) => p.day === d);
             return (
-              <section key={d} className={`rounded-2xl border p-2 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
+              <section key={d} className={`min-w-0 rounded-2xl border bg-surface-2/60 p-2 ${d === today ? "border-accent" : "border-border"}`} aria-label={frLongDay(d, today)}>
                 <h3 className="mb-2 text-xs font-semibold capitalize text-muted">{frLongDay(d, today)}</h3>
                 {list.length ? <div className="space-y-2">{list.map((p) => <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />)}</div> : <p className="text-xs text-muted">—</p>}
               </section>
@@ -113,7 +113,7 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
         </div>
       )}
       {published.length > 0 && (
-        <Card className="mt-4">
+        <Card className="mt-6">
           <CardTitle>Publiées ces 30 derniers jours ({published.length})</CardTitle>
           <ul className="space-y-1 text-sm">{published.map((p) => (
             <li key={p.id}><Link href={`/reputation/actualites/${p.id}`} className="hover:text-accent">{frLongDay(p.day, today)} · {p.summary.slice(0, 90)}{p.summary.length > 90 ? "…" : ""}</Link></li>

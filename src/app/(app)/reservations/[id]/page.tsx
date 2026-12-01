@@ -24,7 +24,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   try { g = await getReservation(s.ctx, id); } catch (e) { if (e instanceof ReservationError) notFound(); throw e; }
   const r = g.reservation;
   const canManage = hasPermission(s.ctx, "reservations.manage");
-  const btn = "inline-flex h-11 items-center rounded-xl border px-4 text-sm font-medium lg:h-9";
+  const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
   const moves: [string, string, string][] = ([
     ["confirmee", "Confirmer", "border-accent text-accent"], ["arrivee", "Arrivée", "border-success/60 text-success"], ["terminee", "Partie", "border-border"],
     ["no_show", "Non venue", "border-danger/50 text-danger"], ["en_attente", "À confirmer", "border-border"],
@@ -60,17 +60,17 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         {canManage && (
           <div className="space-y-4">
             {moves.length > 0 && <Card>
-              <h2 className="mb-3 font-semibold">Statut</h2>
+              <h2 className="mb-3 text-[15px] font-semibold text-fg">Statut</h2>
               <div className="flex flex-wrap gap-2">{moves.map(([code, label, cls]) => (
                 <ActionForm key={code} action={statusAction} hidden={{ id: r.id, status: code }} submit={label} className="space-y-1" buttonClass={`${btn} ${cls}`} />
               ))}</div>
             </Card>}
             {r.email && isActive(r.status) && <Card>
-              <h2 className="mb-3 font-semibold">E-mail au client</h2>
+              <h2 className="mb-3 text-[15px] font-semibold text-fg">E-mail au client</h2>
               <ActionForm action={resendAction} hidden={{ id: r.id }} submit={r.confirmationSentAt ? "Renvoyer la confirmation" : "Envoyer la confirmation"} pending="Envoi…" buttonClass={`${btn} border-border`} />
             </Card>}
             {canTransition(r.status, "annulee") && <Card>
-              <h2 className="mb-3 font-semibold">Annuler</h2>
+              <h2 className="mb-3 text-[15px] font-semibold text-fg">Annuler</h2>
               <ActionForm action={statusAction} hidden={{ id: r.id, status: "annulee" }} submit="Annuler la réservation" buttonClass={`${btn} border-danger/50 text-danger`}>
                 <div><Label htmlFor="c-reason" required>Motif</Label><Input id="c-reason" name="reason" required minLength={3} maxLength={300} placeholder="Ex. le client a appelé" /></div>
                 {r.email && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify" value="1" className="h-5 w-5" />Prévenir le client par e-mail</label>}
@@ -80,7 +80,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         )}
       </div>
       <Card className="mt-6">
-        <h2 className="mb-2 font-semibold">Historique</h2>
+        <h2 className="mb-2 text-[15px] font-semibold text-fg">Historique</h2>
         <ul className="space-y-1 text-sm">{g.history.map((h, i) => {
           const a = h.after as { status?: string; reason?: string } | null;
           return <li key={i} className="text-muted"><span className="text-fg">{fmtDateTime(h.at)}</span> · {ACTION_LABEL[h.action] ?? h.action}{h.action === "reservation.status" && a?.status ? ` : ${statusLabel(a.status)}${a.reason ? ` (${a.reason})` : ""}` : ""} · {h.who ?? ""}</li>;

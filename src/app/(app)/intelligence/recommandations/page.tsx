@@ -44,15 +44,15 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
           </form>) : undefined} />
 
       {r.items.length > 0 && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <div className="mb-6 grid gap-4 sm:grid-cols-2">
           <Card data-reco-count>
             <p className="text-xs text-muted">Recommandations</p>
-            <p className="num mt-1 text-2xl font-semibold">{r.items.length}</p>
+            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{r.items.length}</p>
             <p className="mt-1 text-xs text-muted">{urgent} importante(s) ou urgente(s)</p>
           </Card>
           <Card data-reco-total>
             <p className="text-xs text-muted">Gains estimés sur 12 mois (achats et carte)</p>
-            <p className="num mt-1 text-2xl font-semibold">{r.total ? formatEUR(r.total) : <span className="text-base text-muted">Donnée manquante</span>}</p>
+            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{r.total ? formatEUR(r.total) : <span className="text-base font-medium tracking-normal text-muted">Donnée manquante</span>}</p>
             <p className="mt-1 text-xs text-muted">Somme des impacts chiffrés, à volume constant. Estimation, pas un résultat comptable.</p>
           </Card>
         </div>

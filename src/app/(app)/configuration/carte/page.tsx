@@ -35,7 +35,7 @@ export default async function MenuFromSalesPage() {
                   <tr key={c.key} data-candidate={c.label}>
                     <td><input type="checkbox" name="key" value={c.key} defaultChecked aria-label={`Créer la fiche ${c.label}`} /></td>
                     <td>{c.label}{c.category && <span className="block text-[11px] text-muted">{c.category}</span>}</td>
-                    <td><select name={`course:${c.key}`} defaultValue={c.course} className="h-8 rounded-md border border-border bg-surface-2 px-2 text-xs" aria-label={`Type de ${c.label}`}>
+                    <td><select name={`course:${c.key}`} defaultValue={c.course} className="h-8 rounded-[10px] border border-border px-2 text-xs text-fg" aria-label={`Type de ${c.label}`}>
                       {COURSES.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</select></td>
                     <td className="num text-right">{c.priceTtc ? formatEUR(Money.of(c.priceTtc)) : <span className="text-muted">Donnée manquante</span>}</td>
                     <td className="num">{pct(c.vatRate)}</td>

@@ -32,7 +32,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         actions={<EstablishmentPicker action="/maintenance" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {canReport && <BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} />}
             <BigLink href={`/maintenance/couts${q}`} title="Coûts de maintenance" hint="Par mois, année, équipement et réparateur" icon={<Receipt className="h-6 w-6" aria-hidden />} />
           </div>
@@ -40,9 +40,9 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <Card className="min-w-0 border-warning/40" data-pending-quotes>
               <CardTitle hint={canApprove ? "à valider par vous" : "en attente de la direction"}>Devis à valider ({quotes.length})</CardTitle>
               <ul className="divide-y divide-border">{quotes.map((x) => (
-                <li key={x.id} className="py-2">
+                <li key={x.id} className="py-3">
                   <Link href={`/maintenance/pannes/${x.issueId}`} className="flex flex-wrap items-center gap-2 text-sm hover:text-accent">
-                    <span className="font-medium">{x.equipmentName}</span><span className="min-w-0 flex-1 truncate">{x.title}</span>
+                    <span className="font-semibold">{x.equipmentName}</span><span className="min-w-0 flex-1 truncate">{x.title}</span>
                     <span className="text-xs text-muted">{x.repairer} · {x.amountHt ? `${formatEUR(Money.of(x.amountHt))} HT` : `${formatEUR(Money.of(x.amountTtc!))} TTC`}</span>
                   </Link>
                 </li>
@@ -53,10 +53,10 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <CardTitle hint="non réparées">Pannes en cours ({issues.length})</CardTitle>
             {!issues.length ? <p className="text-sm text-muted">Aucune panne en cours.</p> : (
               <ul className="divide-y divide-border">{issues.map((i) => (
-                <li key={i.id} className="py-2">
+                <li key={i.id} className="py-3">
                   <Link href={`/maintenance/pannes/${i.id}`} className="flex flex-wrap items-center gap-2 text-sm hover:text-accent">
                     <Badge tone={i.severity === "bloquant" ? "danger" : i.severity === "genant" ? "warning" : "neutral"}>{issueSeverityLabel(i.severity).split(" (")[0]}</Badge>
-                    <span className="font-medium">{i.equipmentName}</span><span className="min-w-0 flex-1 truncate">{i.title}</span>
+                    <span className="font-semibold">{i.equipmentName}</span><span className="min-w-0 flex-1 truncate">{i.title}</span>
                     <span className="text-xs text-muted">{issueStatusLabel(i.status)} · {fmtDateTime(i.reportedAt)}</span>
                   </Link>
                 </li>

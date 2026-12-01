@@ -15,8 +15,8 @@ import { discardDraftAction, validateDraftAction } from "../actions";
 import { CopyText } from "../copy-text";
 
 export const metadata: Metadata = { title: "Brouillon" };
-const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const MISSING = "Donnée manquante";
 const qty = (v: string | null | undefined) => (v === null || v === undefined ? MISSING : new D(v).toDecimalPlaces(4).toString().replace(".", ","));
@@ -146,7 +146,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
         {decided}
         <Card className="min-w-0">
           <CardTitle hint="Texte préparé : ALTAIR ne l'envoie pas, copiez-le ou ouvrez votre messagerie.">Demande d&apos;intervention</CardTitle>
-          <pre className="whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-3 text-sm">{p.text}</pre>
+          <pre className="whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/60 p-4 text-sm">{p.text}</pre>
           <div className="mt-3 flex flex-wrap gap-2">
             <CopyText text={p.text} />
             <a href={mailto} className={btn}>Ouvrir dans ma messagerie</a>

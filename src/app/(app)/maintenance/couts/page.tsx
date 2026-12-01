@@ -31,27 +31,27 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
       <PageHeader eyebrow="ALTAIR Maintenance" title="Coûts de réparation et d'entretien" description="Ce que vos pannes, réparations et entretiens vous coûtent, par mois, par année, par équipement et par réparateur. Montants HT, factures rattachées en priorité."
         actions={
           <form method="get" action="/maintenance/couts" className="flex flex-wrap items-end gap-2">
-            {scope.establishments.length > 1 && <label className="text-xs text-muted">Établissement<select name="e" defaultValue={est?.id} className="mt-1 block h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-fg">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
-            <label className="text-xs text-muted">Année<select name="y" defaultValue={String(year)} className="mt-1 block h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-fg">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
-            <button type="submit" className="h-10 rounded-lg border border-border px-3 text-sm hover:border-accent">Afficher</button>
+            {scope.establishments.length > 1 && <label className="text-[13px] font-medium text-fg/90">Établissement<select name="e" defaultValue={est?.id} className="mt-1.5 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
+            <label className="text-[13px] font-medium text-fg/90">Année<select name="y" defaultValue={String(year)} className="mt-1.5 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
+            <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
       {!est || !r ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <FigureCard figure={r.totalFigure} emphasis previous={r.prevFigure} lowerIsBetter previousLabel={`${year - 1}`} />
             {year === thisYear ? <FigureCard figure={r.monthFigure} /> : <FigureCard figure={{ ...r.totalFigure, key: "maintenance_cost_prev_full", label: `Toute l'année ${year - 1}`, value: r.prevFull.total.count ? r.prevFull.total.totalHt : null, status: r.prevFull.total.count ? "real_unvalidated" : "missing", reliability: r.prevFull.total.count ? "medium" : "none", period: { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` }, warnings: [] }} />}
-            <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface p-4" data-committed>
-              <h3 className="text-xs font-medium text-muted">Devis validés, facture pas encore reçue</h3>
-              <p className="num mt-2 text-2xl font-semibold">{r.committed.length ? formatEUR(Money.of(committed.toFixed(2))) : "—"}</p>
-              <p className="mt-2 text-[11px] text-muted">{r.committed.length ? `${r.committed.length} réparation(s) engagée(s), comptée(s) à l'arrivée de la facture.` : "Aucune réparation engagée en attente de facture."}</p>
+            <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-committed>
+              <h3 className="text-[13px] font-medium leading-snug text-muted">Devis validés, facture pas encore reçue</h3>
+              <p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{r.committed.length ? formatEUR(Money.of(committed.toFixed(2))) : "—"}</p>
+              <p className="mt-3 text-xs leading-snug text-muted">{r.committed.length ? `${r.committed.length} réparation(s) engagée(s), comptée(s) à l'arrivée de la facture.` : "Aucune réparation engagée en attente de facture."}</p>
             </article>
             {r.finance ? (
               r.finance.sharePct !== null ? (
-                <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface p-4" data-share>
-                  <h3 className="text-xs font-medium text-muted">Part du chiffre d&apos;affaires HT</h3>
-                  <p className="num mt-2 text-2xl font-semibold">{r.finance.sharePct.replace(".", ",")} %</p>
-                  <p className="mt-2 text-[11px] text-muted">{r.report.total.count ? eur(r.report.total.totalHt) : "0 €"} sur {eur(r.finance.revenueHt!)} de CA HT ({r.from.split("-").reverse().join("/")} → {r.to.split("-").reverse().join("/")}).</p>
+                <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-share>
+                  <h3 className="text-[13px] font-medium leading-snug text-muted">Part du chiffre d&apos;affaires HT</h3>
+                  <p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{r.finance.sharePct.replace(".", ",")} %</p>
+                  <p className="mt-3 text-xs leading-snug text-muted">{r.report.total.count ? eur(r.report.total.totalHt) : "0 €"} sur {eur(r.finance.revenueHt!)} de CA HT ({r.from.split("-").reverse().join("/")} → {r.to.split("-").reverse().join("/")}).</p>
                 </article>
               ) : <MissingFigureCard label="Part du chiffre d'affaires HT" reason="Chiffre d'affaires de la période non importé." href="/ventes" />
             ) : null}
@@ -83,7 +83,7 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
                 </tbody>
               </table>
             </div>
-            {r.report.total.ttcOnlyCount > 0 && <p className="mt-2 text-[11px] text-warning">{r.report.total.ttcOnlyCount} facture(s) sans montant HT ({eur(r.report.total.ttcOnly)} TTC) ne sont pas dans ces totaux HT.</p>}
+            {r.report.total.ttcOnlyCount > 0 && <p className="mt-3 text-xs text-warning">{r.report.total.ttcOnlyCount} facture(s) sans montant HT ({eur(r.report.total.ttcOnly)} TTC) ne sont pas dans ces totaux HT.</p>}
           </Card>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -120,10 +120,10 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
           {r.committed.length > 0 && <Card className="min-w-0">
             <CardTitle>Réparations engagées (devis validé, facture attendue)</CardTitle>
             <ul className="divide-y divide-border text-sm">{r.committed.map((q) => (
-              <li key={q.issueId} className="py-2"><Link href={`/maintenance/pannes/${q.issueId}`} className="hover:text-accent"><span className="font-medium">{q.equipmentName}</span> · {q.title} · {q.repairer} · <span className="num">{q.amountHt ? `${eur(q.amountHt)} HT` : `${eur(q.amountTtc!)} TTC`}</span></Link></li>
+              <li key={q.issueId} className="py-3"><Link href={`/maintenance/pannes/${q.issueId}`} className="hover:text-accent"><span className="font-medium">{q.equipmentName}</span> · {q.title} · {q.repairer} · <span className="num">{q.amountHt ? `${eur(q.amountHt)} HT` : `${eur(q.amountTtc!)} TTC`}</span></Link></li>
             ))}</ul>
           </Card>}
-          <p className="text-[11px] text-muted">Calcul : factures de réparation et d&apos;entretien rattachées (Pennylane, PDF déposé ou saisie), à leur date de facture ; plus les interventions chiffrées dont la panne n&apos;a pas de facture. Une facture détachée n&apos;est plus comptée. Estimation de gestion : Pennylane reste la comptabilité officielle.</p>
+          <p className="text-xs leading-relaxed text-muted">Calcul : factures de réparation et d&apos;entretien rattachées (Pennylane, PDF déposé ou saisie), à leur date de facture ; plus les interventions chiffrées dont la panne n&apos;a pas de facture. Une facture détachée n&apos;est plus comptée. Estimation de gestion : Pennylane reste la comptabilité officielle.</p>
         </div>
       )}
     </>

@@ -18,9 +18,9 @@ export type EditorProps = {
   photoUrl: string | null; logoUrl: string | null; brand: Brand; recipes: Recipe[]; reviews: Review[]; media?: Media[]; canManage: boolean; today: string;
 };
 
-const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
-const small = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 lg:h-9";
+const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9";
 const fr = (v: string | null) => (v ? v.replace(".", ",") : "");
 const COURSE: Record<string, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert", boisson: "Boisson", preparation: "Préparation" };
 const idle: StudioState = { status: "idle", message: null };
@@ -128,13 +128,13 @@ export function StudioEditor(p: EditorProps) {
         <div className="flex flex-wrap gap-2" role="group" aria-label="Format">
           {STUDIO_FORMATS.map((f) => (
             <button key={f.code} type="button" onClick={() => setFormat(f.code)} aria-pressed={format === f.code} data-format={f.code}
-              className={`inline-flex h-10 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${format === f.code ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`}>
+              className={`inline-flex h-10 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${format === f.code ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`}>
               {f.label} <span className="ml-1 text-muted">{f.w}×{f.h}</span>
             </button>
           ))}
         </div>
-        <div className="flex justify-center rounded-2xl border border-border bg-surface-2 p-3">
-          <canvas ref={canvas} data-studio-canvas aria-label="Aperçu du visuel" role="img" className="h-auto max-h-[70vh] w-auto max-w-full rounded-lg shadow-lg" style={{ aspectRatio: `${layout.width} / ${layout.height}` }} />
+        <div className="flex justify-center rounded-[var(--radius-card)] border border-border bg-surface-2 p-3 sm:p-4">
+          <canvas ref={canvas} data-studio-canvas aria-label="Aperçu du visuel" role="img" className="h-auto max-h-[70vh] w-auto max-w-full rounded-lg shadow-pop" style={{ aspectRatio: `${layout.width} / ${layout.height}` }} />
         </div>
         {missing.length > 0 && <Alert tone="warning" title={`À compléter avant l'export : ${missing.join(", ")}.`}>Les textes pâles de l&apos;aperçu sont des exemples : ils n&apos;apparaissent jamais sur l&apos;image exportée.</Alert>}
         {parseError && <Alert tone="danger" title={parseError} />}
@@ -147,8 +147,8 @@ export function StudioEditor(p: EditorProps) {
       </div>
 
       <div className="min-w-0 space-y-5">
-        <section className="space-y-3 rounded-2xl border border-border p-4">
-          <h2 className="text-sm font-semibold">Contenu</h2>
+        <section className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
+          <h2 className="text-[15px] font-semibold text-fg">Contenu</h2>
           {p.template === "menu_du_jour" && <MenuFields d={data as MenuContent} set={set} recipes={p.recipes} />}
           {p.template === "plat" && <PlatFields d={data as PlatContent} set={set} recipes={p.recipes} onRecipePhoto={(url) => { if (!images.photo) void photoFromUrl(url); }} />}
           {p.template === "evenement" && <EventFields d={data as EventContent} set={set} />}
@@ -173,8 +173,8 @@ export function StudioEditor(p: EditorProps) {
           )}
         </section>
 
-        <section className="space-y-2 rounded-2xl border border-border p-4">
-          <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Légende de la publication</h2>
+        <section className="space-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2"><h2 className="text-[15px] font-semibold text-fg">Légende de la publication</h2>
             <button type="button" className="inline-flex items-center gap-1 text-xs text-accent underline" onClick={() => void navigator.clipboard?.writeText(finalCaption).then(() => setNotice("Légende copiée."))}><Copy size={14} aria-hidden /> Copier</button></div>
           <textarea aria-label="Légende" className={`${area} min-h-40`} value={finalCaption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} />
           <p className="text-xs text-muted">Proposée à partir du contenu, modifiable. {caption !== null && caption !== autoCaption && <button type="button" className="text-accent underline" onClick={() => setCaption(null)}>Revenir à la proposition</button>}</p>
@@ -216,10 +216,10 @@ function MenuFields({ d, set, recipes }: { d: MenuContent; set: SetFn; recipes: 
         <div><Label htmlFor="st-date">Date</Label><Input id="st-date" value={d.date ?? ""} placeholder="Mardi 2 décembre" onChange={(e) => set({ date: e.target.value })} maxLength={60} /></div>
       </div>
       <ul className="space-y-3">{items.map((it, i) => (
-        <li key={i} className="space-y-2 rounded-xl bg-surface-2 p-3" data-menu-line={i}>
+        <li key={i} className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-3" data-menu-line={i}>
           <div className="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-2">
             <Input aria-label={`Plat ligne ${i + 1}`} list="st-recipes" value={it.name ?? ""} placeholder="Nom du plat" onChange={(e) => pickName(i, e.target.value)} maxLength={80} />
-            <button type="button" aria-label={`Retirer la ligne ${i + 1}`} className="inline-flex items-center justify-center rounded-lg text-muted hover:text-danger" onClick={() => set({ items: items.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
+            <button type="button" aria-label={`Retirer la ligne ${i + 1}`} className="inline-flex items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-danger" onClick={() => set({ items: items.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
             <Input aria-label={`Catégorie ligne ${i + 1}`} value={it.label ?? ""} placeholder="Catégorie (Plat)" onChange={(e) => upd(i, { label: e.target.value })} maxLength={30} />
@@ -235,7 +235,7 @@ function MenuFields({ d, set, recipes }: { d: MenuContent; set: SetFn; recipes: 
           <div key={i} className="grid grid-cols-[minmax(0,1fr)_5.5rem_2.25rem] gap-2">
             <Input aria-label={`Formule ${i + 1}`} value={o.label ?? ""} placeholder="Entrée + plat" onChange={(e) => updO(i, { label: e.target.value })} maxLength={50} />
             <Input aria-label={`Prix formule ${i + 1}`} inputMode="decimal" value={fr(o.price)} placeholder="Prix" onChange={(e) => updO(i, { price: e.target.value })} />
-            <button type="button" aria-label={`Retirer la formule ${i + 1}`} className="inline-flex items-center justify-center rounded-lg text-muted hover:text-danger" onClick={() => set({ offers: offers.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
+            <button type="button" aria-label={`Retirer la formule ${i + 1}`} className="inline-flex items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-danger" onClick={() => set({ offers: offers.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
           </div>
         ))}
         {offers.length < 3 && <button type="button" className={small} onClick={() => set({ offers: [...offers, { label: null, price: null }] })}><Plus size={16} aria-hidden /> Ajouter une formule</button>}
