@@ -304,6 +304,19 @@
 - [x] Revue : réponse saisie dans ALTAIR pendant une publication jamais écrasée ; saisie refusée pendant l'appel à Google
 - [x] Revue : avis des règles de réponse selon la connexion de l'organisation ; badge « Bloquée » avec le vrai motif ; intervalle affiché « environ toutes les 30 minutes » ; test démonstration avec publication due
 
+## Actualités Google (v0.133)
+- [x] Migration 0099 (`actualites_google`) : `google_post_settings` (rythme, sources, bouton par défaut, publication automatique désactivée par défaut), `google_posts` (origine unique, IA / modèle / humain, contenu LocalPost, image, statuts, essais, coût IA)
+- [x] Client Google `localPosts` (création, liste, lecture, suppression), méthodes PATCH / DELETE ; règles communes `src/lib/google/publishing.ts`
+- [x] Règles pures `src/lib/google-posts/rules.ts` : créneaux (jours précis ou N par semaine, heure de Paris), contrôles, modèles déterministes, extrait d'avis anonyme, rotation des sources, moments de l'année
+- [x] Service `google-posts.ts` : réglages, activation confirmée, actualités (saisie, modification, validation, annulation, nouvel essai, publier maintenant, régénérer, image du Studio, retirer de Google), préparation (IA ou modèle, coût compté, plafond), publication (fenêtre, arrêt d'urgence, mots interdits, en attente d'accès sans essai, quota 0, 5 essais, rapprochement), expiration ; planificateur `runGooglePosts`
+- [x] Fin d'accès Google : actualités ouvertes annulées et publication automatique coupée (déconnexion, autre compte, autre fiche)
+- [x] Pages `/reputation/actualites`, `[id]`, `nouvelle`, `reglages`, onglet « Actualités Google », cloche `google_post_a_valider`, image publique `/api/google-posts/image/[token]`
+- [x] Tests : unitaires `google-posts-rules`, `google-business-client` ; intégration `google-posts` ; étape e2e
+- [x] Revue : préparation coupée ou réglages changés → actualités automatiques non validées remises à valider (et `enabled` exigé à l'envoi) ; rythme changé → hors rythme annulées ; une actualité par jour ; délai de préparation respecté (passe suivante) ; annulation pendant l'envoi respectée ; expiration au-delà de 24 h de retard ou jour des faits passé ; 403 « droits insuffisants » en échec avec alerte
+- [ ] **Porteur** : accès aux API Business Profile (voir « Avis Google automatiques (v0.132) ») ; premier appel réel des actualités (K-230)
+- [ ] Relire l'état `PROCESSING` → `LIVE` / `REJECTED` et les statistiques des actualités (K-231)
+- [ ] Saisonnalité des fiches techniques pour la source « saison » (K-232)
+
 ## En cours / prochain
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version

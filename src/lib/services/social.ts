@@ -372,7 +372,7 @@ export async function socialStats(ctx: AccessContext, establishmentIds: string[]
 
 /* ──────────────── Génération automatique ──────────────── */
 
-async function loadBrand(organizationId: string, establishmentId: string, dbx: DB): Promise<Brand> {
+export async function loadBrand(organizationId: string, establishmentId: string, dbx: DB): Promise<Brand> {
   const B = schema.studioBrands;
   const [e] = await dbx.select({ name: schema.establishments.name, addressLine: schema.establishments.addressLine, city: schema.establishments.city }).from(schema.establishments)
     .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)));
