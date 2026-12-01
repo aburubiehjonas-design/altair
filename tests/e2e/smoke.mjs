@@ -608,6 +608,9 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
   // Glisser le shift prédéfini sur le jeudi 26/11.
   const cell = row.locator("td[data-drop$='|2026-11-26']");
+  // Le bandeau de coût (v0.134) repousse la grille : palette et case doivent être à l'écran ensemble, un glisser-déposer
+  // HTML5 ne fait pas défiler la page en cours de route.
+  await p.locator("[data-template-palette]").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
   await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
   // Puis déplacer ce shift au vendredi 27/11.
