@@ -24,10 +24,19 @@ describe("seed de démonstration : refus en production", () => {
     const src = readFileSync("scripts/seed-demo.ts", "utf8");
     const guard = src.indexOf("await assertDemoSeedAllowed(process.env, db)");
     expect(guard).toBeGreaterThan(0);
-    for (const write of [".insert(", "createUser(", "createCompany("]) {
+    for (const write of [".insert(", "createUser(", "populateDemoOrganization("]) {
       const first = src.indexOf(write, src.indexOf("async function main"));
       expect(first, write).toBeGreaterThan(guard);
     }
     expect(src).toContain("isDemo: true");
+  });
+
+  it("bouton « Démonstration » : super-administrateur vérifié avant toute écriture, organisation is_demo", () => {
+    const src = readFileSync("src/lib/demo/demo-mode.ts", "utf8");
+    const body = src.slice(src.indexOf("export async function ensureDemoOrganization"));
+    const guard = body.indexOf("if (!user.platformAdmin) throw");
+    expect(guard).toBeGreaterThan(0);
+    for (const write of [".insert(", "retireDemoOrganization(", "populateDemoOrganization("]) expect(body.indexOf(write), write).toBeGreaterThan(guard);
+    expect(body).toContain("isDemo: true");
   });
 });

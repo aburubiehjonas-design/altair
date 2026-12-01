@@ -17,6 +17,7 @@ import { PENNYLANE_PROVIDER, disconnectPennylane, runPennylaneSync, syncPennylan
 import { MAIL_PROVIDER, disconnectMail } from "./mail";
 import { AI_PROVIDER, removeAiKey } from "./assistant";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "./google-account";
+import { isShowcaseOrganization } from "@/lib/demo/showcase-slug";
 
 export class ConnectError extends Error {}
 
@@ -79,6 +80,21 @@ const view = (r: Row | null, now: Date, est: { id: string; name: string } | null
   autoSync: r?.autoSync ?? false, syncIntervalHours: r?.syncIntervalHours ?? 24, nextSyncAt: r?.nextSyncAt ?? null, consecutiveFailures: r?.consecutiveFailures ?? 0,
 });
 
+/**
+ * Démonstration « tout relié » (bouton « Démonstration », src/lib/demo/showcase-slug.ts) : chaque service est AFFICHÉ comme relié et synchronisé, pour voir ALTAIR
+ * « tout relié ». Aucune connexion n'est enregistrée (aucun jeton) : rien n'est lu ni envoyé chez l'éditeur, et aucune action
+ * (synchroniser, déconnecter) n'est proposée.
+ */
+export const demoConnectionView = (now: Date, est: { id: string; name: string } | null = null): ConnectionView => ({
+  id: null, establishmentId: est?.id ?? null, establishmentName: est?.name ?? null, status: "connected", health: "healthy", hasSecret: true,
+  lastSyncAt: new Date(now.getTime() - 12 * 60_000), lastError: null, autoSync: true, syncIntervalHours: 1, nextSyncAt: new Date(now.getTime() + 48 * 60_000), consecutiveFailures: 0,
+});
+/** Démonstration « tout relié » du bouton « Démonstration » (pas la démonstration de la CI, qui garde l'état réel). */
+export async function organizationIsShowcase(organizationId: string, dbx: DB = defaultDb): Promise<boolean> {
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo, slug: schema.organizations.slug }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  return isShowcaseOrganization(o);
+}
+
 /** Gravité pour résumer plusieurs connexions d'un même service (la pire l'emporte). */
 const SEVERITY: Record<Health, number> = { suspended: 6, failing: 5, stale: 4, never_synced: 3, healthy: 2, disabled: 1, not_configured: 0 };
 export const worstHealth = (hs: readonly Health[]): Health => hs.reduce<Health>((w, h) => (SEVERITY[h] > SEVERITY[w] ? h : w), "not_configured");
@@ -96,19 +112,20 @@ export async function connectOverview(ctx: AccessContext, now: Date = new Date()
   const rows = await visibleConnections(ctx, dbx);
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const estName = new Map(ests.map((e) => [e.id, e]));
+  const demo = await organizationIsShowcase(ctx.organizationId, dbx);
   const items = CONNECTORS.map((def) => {
     const mine = rows.filter((r) => r.provider === def.provider);
-    const connections = mine.map((r) => view(r, now, r.establishmentId ? estName.get(r.establishmentId) ?? null : null));
+    const connections = demo ? [demoConnectionView(now)] : mine.map((r) => view(r, now, r.establishmentId ? estName.get(r.establishmentId) ?? null : null));
     const health = worstHealth(connections.map((c) => c.health));
     const lastSyncAt = connections.map((c) => c.lastSyncAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     const nextSyncAt = connections.map((c) => c.nextSyncAt).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
     const errors = connections.filter((c) => c.lastError).map((c) => ({ establishmentName: c.establishmentName, message: c.lastError! }));
     return { def, availability: connectorAvailability(def), connections, health, lastSyncAt, nextSyncAt, errors,
-      actionable: (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(def.provider), syncable: isSyncable(def.provider) };
+      actionable: !demo && (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(def.provider), syncable: !demo && isSyncable(def.provider) };
   });
   const active = items.filter((i) => i.connections.some((c) => c.hasSecret));
   return {
-    items,
+    items, demo,
     summary: {
       catalogue: items.length,
       connected: active.length,
@@ -126,7 +143,9 @@ export async function connectorDetail(ctx: AccessContext, provider: string, now:
   if (!def) return null;
   const rows = await visibleConnections(ctx, dbx, provider);
   const ests = (await listEstablishments(ctx, dbx)).map((r) => ({ id: r.e.id, name: r.e.name }));
-  const connections = isPerEstablishment(provider)
+  const demo = await organizationIsShowcase(ctx.organizationId, dbx);
+  const connections = demo ? (isPerEstablishment(provider) ? ests.map((e) => demoConnectionView(now, e)) : [demoConnectionView(now)])
+    : isPerEstablishment(provider)
     ? ests.map((e) => view(rows.find((r) => r.establishmentId === e.id) ?? null, now, e))
     : [view(rows.find((r) => r.establishmentId === null) ?? null, now, null)];
   const estIds = ests.map((e) => e.id);
@@ -135,7 +154,7 @@ export async function connectorDetail(ctx: AccessContext, provider: string, now:
     .where(and(eq(RUNS.organizationId, ctx.organizationId), eq(RUNS.provider, provider), runScope)).orderBy(desc(RUNS.startedAt)).limit(50);
   return { def, availability: connectorAvailability(def), connections, history: history.map((h) => ({ ...h.r, establishmentName: h.est })),
     held: await dataHeld(ctx, provider, estIds, dbx), missing: await missingData(def, connections, dbx, ctx),
-    mapping: MAPPINGS[provider] ?? [], syncable: isSyncable(provider), actionable: (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(provider),
+    mapping: MAPPINGS[provider] ?? [], syncable: !demo && isSyncable(provider), actionable: !demo && (DISCONNECTABLE_PROVIDERS as readonly string[]).includes(provider), demo,
     setupHref: SETUP_HREF[provider] ?? null, perEstablishment: isPerEstablishment(provider) };
 }
 

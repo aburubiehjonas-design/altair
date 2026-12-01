@@ -74,8 +74,11 @@ export async function mailboxSummary(organizationId: string, dbx: DB | Tx = defa
  * Organisation suspendue par la plateforme : aucun e-mail ne part de sa boîte, ni mis en file (campagnes, automatisations,
  * rappels, réservations…), ni envoyé depuis la file. Les e-mails déjà en file restent en attente jusqu'à la réactivation.
  */
+/** Organisation suspendue, ou de démonstration (aucun e-mail ne part jamais d'une démonstration). */
 async function isSuspended(organizationId: string, dbx: DB | Tx) {
-  const [o] = await dbx.select({ suspendedAt: schema.organizations.suspendedAt }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+  const [o] = await dbx.select({ suspendedAt: schema.organizations.suspendedAt, isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+  // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
+  if (o?.isDemo && !logTransport()) return true;
   return !!o?.suspendedAt;
 }
 

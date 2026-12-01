@@ -4,6 +4,10 @@
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
 
+## Terminé (01/12/2026, v0.157 « Bouton Démonstration »)
+- [x] Bouton « Démonstration » / « Quitter » du super-administrateur, organisation de démonstration du jour, tout affiché relié, contenu complet (ventes au ticket, achats, Pennylane, fiches, équipe, avis, réseaux sociaux), historique N-2 → jour, e-mails et push coupés
+- [ ] Éventuel : préparer la démonstration du jour en tâche de nuit (clic instantané même le premier de la journée)
+
 ## Terminé (session du 27/11/2026)
 - [x] Inspection de l'environnement et vérification des versions
 - [x] Projet Next.js 16 / TypeScript strict / Tailwind 4 / Drizzle / PostgreSQL 16

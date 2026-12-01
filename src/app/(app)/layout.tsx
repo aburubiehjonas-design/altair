@@ -14,7 +14,8 @@ import { Badge } from "@/components/ui/primitives";
 import { InstallHint } from "@/components/shell/install-hint";
 import { ActiveSidebar } from "./active-sidebar";
 import { seenRelease } from "@/lib/services/account";
-import { switchOrganizationAction } from "./actions";
+import { enterDemoAction, leaveDemoAction, switchOrganizationAction } from "./actions";
+import { DemoToggle } from "@/components/shell/demo-toggle";
 import { logoutAction } from "../login/actions";
 import { OperatorBar } from "../tablette/operator-bar";
 
@@ -45,7 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="min-w-0">
         {s.org.isDemo && (
           <div role="status" className="print:hidden border-b border-demo/40 bg-demo/10 px-4 py-2 text-center text-xs font-medium text-demo">
-            ENVIRONNEMENT DE DÉMONSTRATION — toutes les données de cette organisation sont fictives et isolées des données réelles.
+            ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.
           </div>
         )}
         {!s.org.isDemo && !s.user.mfaEnabled && (
@@ -63,6 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </select>
             {s.orgs.length > 1 && <button className="h-9 rounded-lg border border-border px-3 text-xs text-muted hover:text-fg" type="submit">Changer</button>}
           </form>
+          {s.user.platformAdmin && <DemoToggle inDemo={s.org.isDemo} action={s.org.isDemo ? leaveDemoAction : enterDemoAction} />}
           {s.org.isTest && <Badge tone="info" className="hidden sm:inline-flex" title="Société interne servant aux essais : ce n'est pas un vrai restaurant.">Société de test</Badge>}
           {!limited && (
             <form method="get" action="/recherche" role="search" className="ml-auto hidden md:block" data-global-search>
