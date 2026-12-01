@@ -22,10 +22,10 @@ function toError(e: unknown): ActionState {
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
 
-const EMPLOYEE_FIELDS = ["establishmentId", "team", "gender", "firstName", "birthName", "lastName", "birthDate", "birthPlace", "birthCountry", "nationality", "familySituation",
+const EMPLOYEE_FIELDS = ["establishmentId", "team", "gender", "firstName", "birthName", "lastName", "birthDate", "birthPlace", "birthCountry", "birthDepartment", "nationality", "familySituation",
   "workPermitType", "workPermitNumber", "workPermitExpiry", "email", "phone", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone",
   "bic", "accountHolder", "disability", "medicalVisitDate", "reinforcedMedical", "notes"] as const;
-const CONTRACT_FIELDS = ["kind", "startDate", "endDate", "trialEndDate", "position", "level", "step", "category", "weeklyHours", "hourlyRateGross", "monthlyGross", "cddReason", "replacedPerson", "mealBenefit"] as const;
+const CONTRACT_FIELDS = ["kind", "startDate", "endDate", "trialEndDate", "position", "level", "step", "category", "weeklyHours", "hourlyRateGross", "monthlyGross", "cddReason", "replacedPerson", "mealBenefit", "hireTime"] as const;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function employeeValues(f: FormData, prefix = "", sensitive = false) {

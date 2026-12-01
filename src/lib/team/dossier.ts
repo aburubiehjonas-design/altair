@@ -37,8 +37,10 @@ export function dossierItems(i: DossierInput): DossierItem[] {
       : { code: "contrat", label: "Contrat de travail signé", status: pending("contrat") ? "alerte" : "manquant", detail: pending("contrat") ? "En attente de la signature du salarié" : "À générer et envoyer pour signature", action: "document" });
   }
   out.push(has("dpae")
-    ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Déposé" }
-    : { code: "dpae", label: "Accusé de réception de la DPAE", status: "manquant", detail: "À déposer (reçu de l'URSSAF ou du logiciel de paie)", action: "fichier" });
+    ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "ok", detail: "Rangé dans les fichiers" }
+    : has("dpae_preparee")
+      ? { code: "dpae", label: "Accusé de réception de la DPAE", status: "alerte", detail: "DPAE préparée : à déposer en ligne, puis ranger l'accusé (onglet Contrats)", action: "fichier" }
+      : { code: "dpae", label: "Accusé de réception de la DPAE", status: "manquant", detail: "« Déclarer la DPAE » dans l'onglet Contrats, ou déposer l'accusé reçu", action: "fichier" });
   out.push(has("identite")
     ? { code: "identite", label: "Pièce d'identité", status: "ok", detail: "Déposée" }
     : { code: "identite", label: "Pièce d'identité", status: "manquant", detail: "À déposer (photo ou PDF)", action: "fichier" });
