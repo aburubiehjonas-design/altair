@@ -1,0 +1,121 @@
+/**
+ * Planning proposé automatiquement (TEAM-AUTO-001, src/lib/team/auto-planning.ts) : lecture « team.view » pour la proposition,
+ * « team.manage » pour l'ajouter. Les shifts ajoutés restent en brouillon (la semaine n'est jamais publiée ici) ; chaque
+ * shift créé est audité. Ventes du jour : ventes budgétées saisies au planning, sinon prévision corrigée du calendrier
+ * (droit « finance.view »), sinon heures habituelles.
+ */
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { D } from "@/lib/finance";
+import { isActiveOn } from "@/lib/team/hr";
+import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
+import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
+import { calendarForecast } from "./forecast-calendar";
+import { requireEstablishment } from "./scope";
+import { writeAudit } from "./audit";
+
+export class AutoPlanningError extends Error {}
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+
+export type AutoPlanningProposal = AutoPlanningResult & { monday: string; source: Record<string, "budget" | "prevision" | "aucune"> };
+
+export async function autoPlanningProposal(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb): Promise<AutoPlanningProposal> {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6), days = weekDates(monday);
+  const histFrom = addDays(monday, -7 * AUTO_HISTORY_WEEKS), histTo = addDays(monday, -1);
+  const org = ctx.organizationId;
+  const S = schema.shifts;
+  const [history, existing, previousDay, employees, dayBudgets, params] = await Promise.all([
+    dbx.select().from(S).where(and(eq(S.organizationId, org), eq(S.establishmentId, establishmentId), gte(S.date, histFrom), lte(S.date, histTo))),
+    dbx.select().from(S).where(and(eq(S.organizationId, org), eq(S.establishmentId, establishmentId), gte(S.date, monday), lte(S.date, sunday))).orderBy(asc(S.date), asc(S.startTime)),
+    dbx.select().from(S).where(and(eq(S.organizationId, org), eq(S.date, addDays(monday, -1)))),
+    dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, org), eq(schema.employees.establishmentId, establishmentId), sql`${schema.employees.archivedAt} is null`)),
+    dbx.select().from(schema.planningDayBudgets).where(and(eq(schema.planningDayBudgets.organizationId, org), eq(schema.planningDayBudgets.establishmentId, establishmentId),
+      gte(schema.planningDayBudgets.date, monday), lte(schema.planningDayBudgets.date, sunday))),
+    dbx.select().from(schema.payrollParameters).where(and(eq(schema.payrollParameters.organizationId, org), eq(schema.payrollParameters.establishmentId, establishmentId),
+      lte(schema.payrollParameters.effectiveFrom, sunday))).orderBy(sql`${schema.payrollParameters.effectiveFrom} desc`),
+  ]);
+  const empIds = employees.map((e) => e.id);
+  const [contracts, absences, otherShifts] = empIds.length ? await Promise.all([
+    dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, empIds))),
+    dbx.select().from(schema.planningAbsences).where(and(inArray(schema.planningAbsences.employeeId, empIds), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    // Shifts des mêmes salariés dans un autre établissement (aucun chevauchement possible).
+    dbx.select().from(S).where(and(eq(S.organizationId, org), inArray(S.employeeId, empIds), gte(S.date, addDays(monday, -1)), lte(S.date, sunday), sql`${S.establishmentId} <> ${establishmentId}`)),
+  ]) : [[], [], []];
+
+  // Ventes prévues : budget saisi > prévision corrigée du calendrier > rien.
+  const source: Record<string, "budget" | "prevision" | "aucune"> = {};
+  const sales = new Map<string, string>();
+  for (const b of dayBudgets) { sales.set(b.date, new D(b.salesHt).toFixed(2)); source[b.date] = "budget"; }
+  const labels = new Map<string, string[]>();
+  const closed = new Set<string>();
+  const canForecast = hasPermission(ctx, "finance.view");
+  let historyRevenueHt: string | null = null;
+  if (canForecast) {
+    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    for (const d of f.days) {
+      labels.set(d.date, d.labels);
+      if (d.closed) closed.add(d.date);
+      if (!sales.has(d.date) && d.revenue.value !== null) { sales.set(d.date, d.revenue.value); source[d.date] = "prevision"; }
+    }
+  }
+  if (hasPermission(ctx, "sales.view")) {
+    const se = schema.salesEntries;
+    const [r] = await dbx.select({ ht: sql<string | null>`sum(${se.amountHt})::text` }).from(se)
+      .where(and(eq(se.organizationId, org), eq(se.establishmentId, establishmentId), gte(se.businessDate, histFrom), lte(se.businessDate, histTo)));
+    historyRevenueHt = r?.ht ?? null;
+  }
+  for (const d of days) source[d] ??= "aucune";
+  const weeksWithShifts = new Set(history.map((s) => mondayOf(s.date))).size;
+  const minProd = params.find((p) => p.minProductivityHt !== null)?.minProductivityHt ?? null;
+
+  const result = proposePlanning({
+    monday,
+    days: days.map((d) => ({ date: d, forecastHt: sales.get(d) ?? null, closed: closed.has(d), labels: labels.get(d) ?? [] })),
+    targetProductivityHt: minProd,
+    // Productivité habituelle : seulement sur les semaines où un planning existe (sinon elle serait surestimée).
+    historyRevenueHt: weeksWithShifts >= AUTO_HISTORY_WEEKS / 2 ? historyRevenueHt : null,
+    history: history.map((s) => ({ employeeId: s.employeeId, team: s.team, date: s.date, startTime: s.startTime, endTime: s.endTime, breakMinutes: s.breakMinutes, tag: s.tag })),
+    historyWeeks: weeksWithShifts,
+    employees: employees.filter((e) => !e.planningHidden).map((e) => {
+      const own = contracts.filter((c) => c.employeeId === e.id);
+      const activeDays = days.filter((d) => own.some((c) => isActiveOn(c, d)));
+      const c = own.filter((k) => activeDays.some((d) => isActiveOn(k, d))).sort((a, b) => (a.startDate < b.startDate ? -1 : 1)).at(-1);
+      return { id: e.id, name: `${e.firstName} ${e.lastName}`.trim(), team: e.team, activeDays, contractMinutes: c?.weeklyHours ? Number(new D(c.weeklyHours).times(60).toFixed(0)) : null };
+    }),
+    existing: [...existing, ...otherShifts.filter((s) => s.date >= monday)],
+    previousDay: [...previousDay, ...otherShifts.filter((s) => s.date < monday)],
+    absences: absences.map((a) => ({ employeeId: a.employeeId, date: a.date, kind: a.kind, part: a.part })),
+  });
+  if (!canForecast) result.warnings.unshift("Votre rôle ne voit pas les prévisions de CA : la proposition suit les ventes budgétées saisies au planning, sinon les heures habituelles.");
+  return { ...result, monday, source };
+}
+
+/**
+ * Ajoute au planning (en brouillon) les shifts proposés choisis, recalculés au moment de l'ajout : une proposition périmée
+ * (planning modifié entre-temps) ne peut pas créer de chevauchement. Retourne le nombre de shifts créés.
+ */
+export async function applyAutoPlanning(ctx: AccessContext, establishmentId: string, anyDate: string, keys: string[] | "all", dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const p = await autoPlanningProposal(ctx, establishmentId, anyDate, dbx);
+  const chosen = keys === "all" ? p.shifts : p.shifts.filter((s) => keys.includes(s.key));
+  if (!chosen.length) throw new AutoPlanningError(keys === "all" ? "Aucun shift à ajouter : le planning couvre déjà le besoin." : "Proposition périmée : rechargez la page.");
+  return dbx.transaction(async (tx) => {
+    let n = 0;
+    for (const s of chosen) {
+      const [row] = await tx.insert(schema.shifts).values({
+        organizationId: ctx.organizationId, establishmentId, employeeId: s.employeeId, team: s.team, date: s.date, startTime: s.startTime, endTime: s.endTime,
+        breakMinutes: s.breakMinutes, tag: s.tag, note: "Proposé par ALTAIR d'après les prévisions", createdBy: ctx.userId,
+      }).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "shift.create", entityType: "shift", entityId: row!.id, after: { ...row, origin: "planning_auto" } });
+      n++;
+    }
+    await tx.update(schema.planningWeeks).set({ changedAt: new Date() })
+      .where(and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, p.monday), sql`${schema.planningWeeks.publishedAt} is not null`));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.auto_apply", entityType: "establishment", entityId: establishmentId, after: { monday: p.monday, shifts: n } });
+    return { created: n, unassigned: chosen.filter((s) => !s.employeeId).length };
+  });
+}

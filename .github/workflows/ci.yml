@@ -146,6 +146,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/e2e-captures"
           SCREENSHOTS="$RUNNER_TEMP/e2e-captures" pnpm test:e2e
+      - name: Contrôle d'accessibilité (axe-core, WCAG 2.1 AA)
+        if: success() || failure()
+        run: pnpm test:a11y
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -218,7 +221,7 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh \
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/backup-public.pem \
             "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:

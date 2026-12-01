@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
+import { forgetKnownDevice } from "@/lib/services/login-devices";
 import {
   AccountError, beginTotpEnrollment, cancelTotpEnrollment, changePassword, confirmTotpEnrollment, disableTotp, regenerateRecoveryCodes, revokeOtherSessions,
 } from "@/lib/services/account";
@@ -90,5 +91,12 @@ export async function disableMfaAction(_p: FormState, f: FormData): Promise<Form
 export async function revokeSessionsAction(): Promise<void> {
   const s = await requirePage();
   await revokeOtherSessions(s.user.id, s.sessionId, await requestMeta());
+  revalidatePath("/profil");
+}
+
+/** Profil › Appareils connus : oublie un appareil (l'alerte repartira à sa prochaine connexion). */
+export async function forgetDeviceAction(form: FormData): Promise<void> {
+  const s = await requirePage();
+  await forgetKnownDevice(s.user.id, String(form.get("deviceId") ?? ""), await requestMeta());
   revalidatePath("/profil");
 }

@@ -30,7 +30,7 @@ export function WhatsNewLink({ version, seen, active }: { version: string; seen?
     >
       <Sparkles className={`h-4 w-4 shrink-0 ${active ? "text-accent" : ""}`} aria-hidden />
       <span className="flex-1 truncate">Nouveautés</span>
-      {unseen ? <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-white" aria-label="Nouvelle mise à jour">v{version}</span> : <span className="text-[9px] text-muted/60">v{version}</span>}
+      {unseen ? <span className="rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-white" aria-label="Nouvelle mise à jour">v{version}</span> : <span className="text-[9px] text-muted">v{version}</span>}
     </Link>
   );
 }

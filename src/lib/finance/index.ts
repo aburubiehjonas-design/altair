@@ -34,3 +34,4 @@ export * from "./budget-growth";
 export * from "./dish-profit";
 export * from "./explain";
 export * from "./price-request";
+export * from "./strategy";

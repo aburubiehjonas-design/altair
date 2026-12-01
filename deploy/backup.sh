@@ -1,15 +1,65 @@
 #!/usr/bin/env bash
 # Sauvegarde PostgreSQL compressée, conservation 14 jours (quotidiennes) — cron : 0 3 * * * /opt/altair/backup.sh daily
-# Copie hors serveur recommandée (OVH Object Storage) : voir DEPLOYMENT.md.
+#
+# Copie hors serveur (K-012, ADR-184), activée seulement si .env contient BACKUP_REMOTE_* (aucun stockage n'est acheté
+# sans l'accord du porteur) :
+#   - chiffrement hybride AVANT l'envoi : clé AES-256 aléatoire par sauvegarde, elle-même chiffrée (RSA-OAEP) avec la clé
+#     publique backup-public.pem. La clé privée n'est PAS sur le serveur : un vol du stockage ou du serveur ne livre rien ;
+#   - le fichier .env (clé de chiffrement des secrets d'ALTAIR, mots de passe) part aussi, chiffré de la même façon :
+#     un serveur perdu se reconstruit entièrement (RUNBOOK.md, « Reprise après sinistre ») ;
+#   - envoi par rclone (image Docker officielle, version figée) vers tout stockage compatible S3 ; 30 jours gardés là-bas.
+# Signal de vie facultatif : BACKUP_HEARTBEAT_URL (ex. Healthchecks.io), appelé en cas de succès, /fail en cas d'échec.
 set -euo pipefail
 # Docker sans droits root (mode partagé) : socket propre à l'utilisateur altair.
 [ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 cd "$(dirname "$(readlink -f "$0")")"
 LABEL="${1:-manual}"
+env_get() { grep "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
+HEARTBEAT=$(env_get BACKUP_HEARTBEAT_URL)
+ping_hb() { [[ "$HEARTBEAT" =~ ^https:// ]] && curl -fsS -m 10 --retry 3 -o /dev/null "$HEARTBEAT$1" || true; }
+fail() { echo "$1" >&2; [ "$LABEL" = daily ] && ping_hb /fail; exit 1; }
+
 mkdir -p backups && chmod 700 backups
-FILE="backups/altair-$(date -u +%Y%m%dT%H%M%SZ)-$LABEL.sql.gz"
-docker compose -f docker-compose.prod.yml --env-file .env exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip -9 > "$FILE"
-[ -s "$FILE" ] || { echo "Sauvegarde vide : échec" >&2; rm -f "$FILE"; exit 1; }
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+FILE="backups/altair-$STAMP-$LABEL.sql.gz"
+docker compose -f docker-compose.prod.yml --env-file .env exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip -9 > "$FILE" || { rm -f "$FILE"; fail "pg_dump en échec"; }
+[ -s "$FILE" ] || { rm -f "$FILE"; fail "Sauvegarde vide : échec"; }
+gzip -t "$FILE" || { rm -f "$FILE"; fail "Sauvegarde corrompue : échec"; }
 chmod 600 "$FILE"
 find backups -name '*.sql.gz' -mtime +14 -delete
 echo "Sauvegarde : $FILE"
+
+# ── Copie chiffrée hors serveur (seulement les sauvegardes quotidiennes et manuelles, pas celles d'avant déploiement) ──
+REMOTE_TYPE=$(env_get BACKUP_REMOTE_TYPE)
+if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
+  [ -s backup-public.pem ] || fail "backup-public.pem absent : copie hors serveur impossible"
+  WORK=$(mktemp -d backups/.offsite.XXXXXX); trap 'rm -rf "$WORK"' EXIT
+  encrypt() { # $1 fichier source, $2 nom dans l'archive
+    local key; key=$(openssl rand -hex 32)
+    printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey backup-public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out "$WORK/$2.key.enc"
+    openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt -pass "pass:$key" -in "$1" -out "$WORK/$2.enc"
+    unset key
+  }
+  encrypt "$FILE" "base.sql.gz"
+  encrypt .env "env"
+  sha256sum "$FILE" | awk '{print $1"  base.sql.gz"}' > "$WORK/SHA256SUMS"
+  ARCHIVE="altair-$STAMP-$LABEL.tar"
+  tar -C "$WORK" -cf "backups/$ARCHIVE" base.sql.gz.enc base.sql.gz.key.enc env.enc env.key.enc SHA256SUMS
+  chmod 600 "backups/$ARCHIVE"
+  BUCKET=$(env_get BACKUP_REMOTE_BUCKET)
+  [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9._/-]{1,200}$ ]] || fail "BACKUP_REMOTE_BUCKET invalide"
+  RCLONE_IMAGE="rclone/rclone:1.68.2"
+  rclone() {
+    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/backups:/data" \
+      -e RCLONE_CONFIG_OFFSITE_TYPE=s3 -e RCLONE_CONFIG_OFFSITE_PROVIDER="$REMOTE_TYPE" \
+      -e RCLONE_CONFIG_OFFSITE_ENDPOINT="$(env_get BACKUP_REMOTE_ENDPOINT)" -e RCLONE_CONFIG_OFFSITE_REGION="$(env_get BACKUP_REMOTE_REGION)" \
+      -e RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID="$(env_get BACKUP_REMOTE_ACCESS_KEY)" -e RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY="$(env_get BACKUP_REMOTE_SECRET_KEY)" \
+      -e RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true "$RCLONE_IMAGE" "$@"
+  }
+  rclone copyto "/data/$ARCHIVE" "offsite:$BUCKET/$ARCHIVE" --retries 3 || { rm -f "backups/$ARCHIVE"; fail "Copie hors serveur en échec"; }
+  rclone delete "offsite:$BUCKET" --min-age 30d --include 'altair-*.tar' || echo "Nettoyage distant : échec (non bloquant)" >&2
+  rm -f "backups/$ARCHIVE"
+  echo "Copie chiffrée hors serveur : $BUCKET/$ARCHIVE"
+fi
+[ "$LABEL" = daily ] && ping_hb ""
+exit 0

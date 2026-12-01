@@ -4,7 +4,8 @@ import { Download, FileDown, Moon, Sheet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { PRESETS, periodLabel } from "@/lib/reports/period";
-import { EXPORTS, FREQUENCIES, REPORT_KINDS, ReportError, SEND_TIMES, WEEKDAYS, listSchedules, managementReport, scheduleLabel } from "@/lib/services/reports";
+import { EXPORTS, FREQUENCIES, REPORT_KINDS, ReportError, SEND_TIMES, WEEKDAYS, customizeReport, listSchedules, managementReport, scheduleLabel } from "@/lib/services/reports";
+import { REPORT_AUDIENCES, REPORT_INDICATORS, conditionLabel, effectiveIndicators } from "@/lib/reports/custom";
 import { activeMailConfig } from "@/lib/services/mail";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -22,12 +23,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const q = await reportQuery(s.ctx, sp);
   let empty: string | null = null;
-  const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today).catch((e) => { if (e instanceof ReportError) { empty = e.message; return null; } throw e; });
+  const customized = !!(q.custom.indicators || q.custom.audience);
+  // Aperçu du rapport personnalisé (REPORT-CUSTOM-001 et 002) : la page affiche exactement ce que recevront les destinataires.
+  const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today)
+    .then((full) => (customized ? customizeReport(full, q.custom.indicators, q.custom.audience) : full))
+    .catch((e) => { if (e instanceof ReportError) { empty = e.message; return null; } throw e; });
+  const chosen = q.custom.indicators ?? [];
+  const effective = customized ? effectiveIndicators(q.custom.indicators, q.custom.audience) : null;
+  const audienceLabel = REPORT_AUDIENCES.find((a) => a.code === q.custom.audience)?.label ?? null;
   const exports = EXPORTS.filter((x) => hasPermission(s.ctx, x.permission));
   const manage = hasPermission(s.ctx, "reports.manage");
   const [schedules, mail] = manage ? await Promise.all([listSchedules(s.ctx), activeMailConfig(s.ctx.organizationId)]) : [[], null];
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
-  const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset })}`;
+  const href = (preset: string) => `/rapports?${new URLSearchParams({ e: q.scope.selection, p: preset, ...q.customQs })}`;
   const many = q.scope.establishments.length > 1;
   // Lien « Programmer l'envoi quotidien » depuis le rapport de fermeture : type et établissement présélectionnés.
   const preKind = (Array.isArray(sp.type) ? sp.type[0] : sp.type) === "fermeture" ? "fermeture" : "gestion";
@@ -50,6 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </nav>
       <form method="get" action="/rapports" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir la période et l'établissement">
         <input type="hidden" name="p" value="perso" />
+        {Object.entries(q.customQs).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {many && <div>
           <label htmlFor="r-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
           <Select id="r-e" name="e" defaultValue={q.scope.selection} className="h-11 min-w-48 text-[13px] lg:h-9">
@@ -67,6 +76,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <div className="min-w-0 space-y-6">
             <div>
               <h2 className="text-lg font-semibold first-letter:uppercase" data-report-label>{r.label}</h2>
+              {customized && <p className="mb-1 text-xs font-medium text-accent" data-report-custom>Aperçu du rapport personnalisé{audienceLabel ? ` · public : ${audienceLabel}` : ""} · {effective?.length ?? 0} indicateur(s)</p>}
               <p className="text-xs text-muted">{r.establishments.join(", ")} · période précédente : {periodLabel(r.previous)} · un an avant (N-1) : {periodLabel(r.lastYear)}. Chiffres estimés à partir des données d&apos;ALTAIR : la comptabilité officielle reste Pennylane.</p>
             </div>
                         {r.sections.map((sec) => {
@@ -94,6 +104,40 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </div>
 
           <div className="min-w-0 space-y-6">
+            <Card className="min-w-0 space-y-3" id="personnaliser" data-report-customize>
+              <h2 className="font-semibold">Personnaliser le rapport</h2>
+              <p className="text-xs text-muted">Cochez les indicateurs voulus et donnez-leur un rang (1 = en premier). Le public retire en plus les données confidentielles : les serveurs et la cuisine ne voient jamais le résultat, les charges ni la trésorerie. Aucun indicateur coché = rapport complet.</p>
+              <form method="get" action="/rapports" className="space-y-3">
+                <input type="hidden" name="e" value={q.scope.selection} />
+                <input type="hidden" name="p" value={q.preset} />
+                {q.preset === "perso" && <><input type="hidden" name="du" value={q.period.from} /><input type="hidden" name="au" value={q.period.to} /></>}
+                <div><Label htmlFor="rc-pub">Public</Label>
+                  <Select id="rc-pub" name="public" defaultValue={q.custom.audience ?? ""} className="h-11 w-full lg:h-9">
+                    <option value="">Sans filtre (vos droits)</option>
+                    {REPORT_AUDIENCES.map((a) => <option key={a.code} value={a.code}>{a.label}</option>)}
+                  </Select></div>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 text-xs font-medium text-muted">Indicateurs et ordre</legend>
+                  <ul className="space-y-1">{REPORT_INDICATORS.map((i) => {
+                    const at = chosen.indexOf(i.key);
+                    return (
+                      <li key={i.key} className="flex items-center gap-2" data-indicator={i.key}>
+                        <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm lg:min-h-9">
+                          <input type="checkbox" name="ind" value={i.key} defaultChecked={at >= 0} className="h-4 w-4" />
+                          <span className="min-w-0">{i.label}{i.sensitive && <span className="ml-1 text-[11px] text-muted">(confidentiel)</span>}</span>
+                        </label>
+                        <Input type="number" name={`rang_${i.key}`} min={1} max={REPORT_INDICATORS.length} defaultValue={at >= 0 ? at + 1 : ""} aria-label={`Rang : ${i.label}`} className="h-11 w-16 text-[13px] lg:h-9" />
+                      </li>
+                    );
+                  })}</ul>
+                </fieldset>
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" className={small}>Voir l&apos;aperçu</button>
+                  {customized && <Link href={`/rapports?${new URLSearchParams({ e: q.scope.selection, p: q.preset, ...(q.preset === "perso" ? { du: q.period.from, au: q.period.to } : {}) })}`} className={`${small} inline-flex items-center`}>Rapport complet</Link>}
+                </div>
+              </form>
+            </Card>
+
             {exports.length > 0 && (
               <Card className="min-w-0 space-y-3">
                 <h2 className="font-semibold">Exports pour Excel</h2>
@@ -119,7 +163,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <li key={x.id} className="flex flex-wrap items-center gap-2 py-2" data-schedule>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{scheduleLabel(x)}</span>
-                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : x.kind === "groupe" ? "Résumé du groupe" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
+                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : x.kind === "groupe" ? "Résumé du groupe" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.indicators?.length ? ` · ${x.indicators.length} indicateur(s)` : ""}{x.audience ? ` · public : ${REPORT_AUDIENCES.find((a) => a.code === x.audience)?.label ?? x.audience}` : ""}{x.sendCondition ? ` · envoyé seulement si ${conditionLabel(x.sendCondition)}` : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
                       </span>
                       <ActionForm action={removeScheduleAction} hidden={{ id: x.id }} submit="Supprimer" pending="…" className="space-y-1" buttonClass={`${small} text-danger hover:border-danger`} confirm="Supprimer cet envoi automatique ?" />
                     </li>
@@ -151,6 +195,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   {many && <div><Label htmlFor="sc-e">Établissement</Label>
                     <Select id="sc-e" name="establishmentId" defaultValue={preEst} className="h-11 w-full lg:h-9"><option value="">Tous les établissements</option>{q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
                   {!many && q.scope.establishments[0] && <input type="hidden" name="establishmentId" value={q.scope.establishments[0].id} />}
+                  {chosen.length > 0 && <input type="hidden" name="indicators" value={chosen.join(",")} />}
+                  {q.custom.audience && <input type="hidden" name="audience" value={q.custom.audience} />}
+                  {customized && <p className="text-xs text-muted" data-schedule-custom>Rapport de gestion : l&apos;envoi reprend la personnalisation affichée ({effective?.length ?? 0} indicateur(s){audienceLabel ? `, public ${audienceLabel}` : ""}).</p>}
+                  <fieldset className="min-w-0">
+                    <legend className="mb-1.5 text-xs font-medium text-muted">Envoyer seulement si (facultatif, rapport de gestion)</legend>
+                    <div className="grid grid-cols-[1fr_7rem] gap-2">
+                      <Select name="conditionIndicator" aria-label="Indicateur de la condition" defaultValue="" className="col-span-2 h-11 w-full min-w-0 lg:h-9">
+                        <option value="">Toujours envoyer</option>
+                        {REPORT_INDICATORS.filter((i) => i.numeric).map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
+                      </Select>
+                      <Select name="conditionOp" aria-label="Sens de la condition" defaultValue="lt" className="h-11 w-full min-w-0 lg:h-9"><option value="lt">est sous</option><option value="gt">est au-dessus de</option></Select>
+                      <Input name="conditionValue" inputMode="decimal" placeholder="ex. 30" aria-label="Valeur de la condition" className="h-11 lg:h-9" maxLength={14} />
+                    </div>
+                    <p className="mt-1 text-xs text-muted">Exemple : « Food cost (%) est au-dessus de 32 ». Pourcentages en points, montants en euros HT. Donnée manquante = pas d&apos;envoi (noté au journal).</p>
+                  </fieldset>
                   <div><Label htmlFor="sc-r" required>Destinataires</Label><Input id="sc-r" name="recipients" placeholder="vous@exemple.fr, comptable@exemple.fr" required maxLength={800} />
                     <p className="mt-1 text-xs text-muted">Jusqu&apos;à 10 adresses, séparées par des virgules. Le rapport part à l&apos;heure choisie (à 15 minutes près), avec vos droits d&apos;accès. L&apos;arrêt d&apos;urgence des automatisations le suspend aussi.</p></div>
                 </ActionForm>

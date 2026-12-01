@@ -13,9 +13,10 @@
   --text: #e8edf5;          /* blanc */
   --text-muted: #8a9ab5;
   --silver: #a9b8cc;        /* argent métallique */
-  --accent: #2f7bff;        /* bleu électrique */
+  --accent: #4b8dff;        /* bleu électrique (texte et liens : contraste AA sur fond sombre) */
   --accent-strong: #1a5cf0;
-  --accent-soft: rgb(47 123 255 / 0.14);
+  --accent-fill: #1d5fe8;   /* fond plein des boutons et pastilles : texte blanc contrasté AA (ADR-186) */
+  --accent-soft: rgb(75 141 255 / 0.14);
   --success: #2bb673;
   --warning: #f0a92e;
   --danger: #f04d4d;
@@ -37,14 +38,15 @@
   --border-strong: #c3cddc;
   --text: #0a1022;
   --text-muted: #56637d;
-  --silver: #6e7f99;
+  --silver: #5f6f88;
   --accent: #1f5fe0;
   --accent-strong: #1748b8;
+  --accent-fill: #1f5fe0;
   --accent-soft: rgb(31 95 224 / 0.1);
-  --success: #12804f;
-  --warning: #a86500;
-  --danger: #c62828;
-  --info: #1f6fc4;
+  --success: #0e6e43;
+  --warning: #8f5600;
+  --danger: #ad2219;
+  --info: #1b64b3;
   --demo: #7b2fd0;
   --logo-wing-1: #8fa3c0;
   --logo-wing-2: #3c557c;
@@ -101,3 +103,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 /* iOS agrandit la page quand un champ a une police < 16 px : on l'évite sur téléphone. */
 @media (max-width: 1023px) { input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; } }
 .touch-manipulation { touch-action: manipulation; }
+
+/* Accessibilité (WCAG 2.1 AA, ADR-186) : les fonds pleins « accent » portent du texte blanc, ils utilisent une teinte plus
+   sombre que le texte « accent » (règle hors couche : elle l'emporte sur l'utilitaire Tailwind). */
+.bg-accent { background-color: var(--accent-fill); }
+/* Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
+:where(p, li, span, td, dd, label) > a.text-accent:not(.inline-flex):not(.flex):not(.block):not(.grid) { text-decoration: underline; text-underline-offset: 2px; }

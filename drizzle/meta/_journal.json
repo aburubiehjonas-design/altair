@@ -848,6 +848,27 @@
       "when": 1796132256678,
       "tag": "0120_rentabilite_marketing",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796132316678,
+      "tag": "0121_isolation_appareils",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796132376678,
+      "tag": "0122_evenements_previsions",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796132436678,
+      "tag": "0123_automatisations_avancees",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { requireMfaAction } from "./member-actions";
 import { MembersCard } from "./members";
 import { GENERATED_SOURCE_LABEL, recentGeneratedDownloads, type GeneratedSource } from "@/lib/services/file-downloads";
+import { listSensitiveViews } from "@/lib/services/sensitive-views";
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -34,6 +35,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : null;
   // Fichiers générés téléchargés (ADR-110) : rapports PDF, documents RH, exports confidentiels.
   const generated = audit ? await recentGeneratedDownloads(s.ctx, 30) : null;
+  // Consultations des pages sensibles (finances, banque, salaires…), une par personne et par page et par heure (ADR-182).
+  const views = audit ? await listSensitiveViews(s.ctx, 30) : null;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Groupe" title="Structure et administration" description="Organisation → sociétés (et participations) → établissements. Toutes les données métier sont isolées par organisation." />
@@ -112,6 +115,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <tbody>{audit.map(({ a, who }) => <tr key={a.id}><td className="num whitespace-nowrap text-xs">{a.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{who ?? "—"}</td><td><code className="text-xs">{a.action}</code></td><td className="text-xs text-muted">{a.entityType}</td></tr>)}</tbody>
             </table>
           </div>
+        </Card>
+      )}
+      {views && (
+        <Card className="mt-6" data-sensitive-views>
+          <CardTitle hint="Pages de finances, banque, salaires, investissements, documents confidentiels et données personnelles ouvertes (au plus une ligne par personne et par page toutes les heures).">Consultations sensibles — 30 dernières</CardTitle>
+          {views.length === 0 ? <EmptyState title="Aucune consultation sensible pour l'instant." /> : (
+            <div className="overflow-x-auto">
+              <table className={tableClass}><thead><tr><th scope="col">Date</th><th scope="col">Personne</th><th scope="col">Domaine</th><th scope="col">Page</th></tr></thead>
+                <tbody>{views.map((v) => <tr key={v.id}><td className="num whitespace-nowrap text-xs">{v.viewedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{v.who}</td><td className="text-xs">{v.area}</td><td><code className="text-xs">{v.path}</code></td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
       {generated && (

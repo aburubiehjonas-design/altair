@@ -40,6 +40,7 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
         description="Chaque nom de serveur de la caisse est relié à sa fiche salarié, automatiquement quand le prénom ou le nom suffit. Le CA par heure travaillée utilise les heures validées, pointées, sinon le planning publié : aucune saisie en plus. Estimation de gestion, jamais une évaluation individuelle officielle."
         actions={<span className="flex flex-wrap gap-2">
           <Link href={`/ventes/analyse?e=${scope.selection}&from=${scope.period.from}&to=${scope.period.to}`} className={buttonClass("secondary", "sm")}>Ventes détaillées</Link>
+          {hasPermission(s.ctx, "team.view") && <Link href="/ventes/challenges" className={buttonClass("secondary", "sm")} data-challenges-link>Challenges</Link>}
           <ScopeFilter action="/ventes/serveurs" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />
         </span>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
