@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.136.0] — 01/12/2026 — Référencement : catalogue de 36 sites, paginé
+### Ajouté
+- **Référencement › Où inscrire le restaurant** (`/referencement#sites`, demande du porteur) : catalogue de 36 sites vérifiés sur le web le 01/12/2026 (`src/lib/seo/directories.ts`), en 7 catégories (moteurs et cartes, avis et guides, réservation, livraison et anti-gaspi, réseaux sociaux, annuaires, presse et sorties à Paris). Liste au format existant, **paginée par 10** (page 1, 2, 3, 4), filtres par catégorie et par état.
+- Par site : utilité, coût (gratuit, gratuit + options, abonnement, commission, sélection par la rédaction), étapes d'inscription, lien officiel, état de l'API, et **informations de la fiche prêtes à copier** (champs demandés par le site ; « Donnée manquante » si absente).
+- **État suivi automatiquement** : « Inscrit (détecté) » quand un autre module le prouve (lien enregistré dans la fiche, lien TheFork/OpenTable/Zenchef du bouton Réserver, avis reçus de ce site, fiche Google reliée, page Facebook reliée) ; « Fiche à mettre à jour » dès que nom, adresse, téléphone ou site changent après une confirmation ; nouvel état « Non concerné ». Les présences détectées comptent dans le score de visibilité.
+### Technique
+- Migration 0100 (`referencement_non_concerne`) : statut `non_concerne` sur `seo_listings`. `DIRECTORIES` (rules.ts) = catalogue complet. Composant `CopyButton`. ADR-145, K-235, K-236.
+### Tests
+- Unitaires `seo-directories` (catalogue, pagination, états, détection) ; intégration `seo` (détection, non concerné, droits) ; e2e : libellés, page 2, filtre « Livraison ».
+
 ## [0.133.0] — 30/11/2026 — Actualités Google programmées et suggérées par l'IA
 ### Ajouté
 - **Réputation › Actualités Google** (`/reputation/actualites`, demande du porteur) : actualités publiées sur la fiche Google Business Profile de chaque établissement **aux jours choisis** (jours précis de la semaine) **ou N fois par semaine** (jours répartis par ALTAIR), à l'heure choisie. Calendrier des 14 prochains jours, file « à valider », « en échec ou bloquées », publiées des 30 derniers jours ; bandeau d'état honnête (en attente de l'accès API Google, compte Google non relié, fiche non choisie, démonstration, arrêt d'urgence).
