@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## [À numéroter] — 01/12/2026 — Refonte graphique, suite : écrans arrivés en v0.169 à v0.172
+### Modifié
+- Alignement sur le design system v2 (classes uniquement, aucune fonction touchée) des écrans livrés pendant la refonte : étiquettes de cuisine et durées de conservation, nuisibles et rappels HACCP, allergènes, repas du personnel, commandes du jour, réponses automatiques aux e-mails, pages publiques (annulation de réservation, allergènes, passage du prestataire nuisibles, vérification d'un document), et les blocs fusionnés à la main (file hors ligne des relevés, dossier scellé, jours de livraison, annulation par le client, composition de formule).
+
 ## [0.173.0] — 01/12/2026 — Refonte graphique complète : design system v2, site public, tous les écrans
 ### Ajouté
 - **Page de présentation publique** (`/decouvrir`, servie sur `/` pour un visiteur non connecté par `src/proxy.ts`) : en-tête, accroche, aperçu du produit, fonctionnalités, bénéfices, appels à l'action, pied de page. À la place des témoignages : trois cas d'usage signalés « exemples fictifs » (aucun avis inventé, aucun nom de restaurant réel) ; de vrais avis les remplaceront. Page encore en `noindex`.

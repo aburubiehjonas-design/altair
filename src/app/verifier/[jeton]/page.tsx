@@ -13,22 +13,22 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
   const seal = await publicSeal(jeton);
   return (
     <main className="mx-auto min-h-dvh w-full max-w-xl px-4 py-8">
-      <p className="text-xs uppercase tracking-wide text-muted">Vérification d&apos;un dossier HACCP</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Vérification d&apos;un dossier HACCP</p>
       {!seal ? (
-        <div className="mt-4 rounded-2xl border border-danger/50 bg-surface p-6 text-sm" role="alert">
+        <div className="mt-4 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
           Numéro de vérification inconnu. Ce document n&apos;a pas été édité par ALTAIR, ou le numéro a été mal recopié.
         </div>
       ) : (
         <>
-          <h1 className="mt-1 text-2xl font-semibold text-fg">{seal.establishmentName}</h1>
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-2xl border border-border bg-surface p-4 text-sm">
+          <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{seal.establishmentName}</h1>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-5 text-sm text-fg shadow-xs sm:p-6">
             <dt className="text-muted">Période</dt><dd>du {fr(seal.periodFrom)} au {fr(seal.periodTo)}</dd>
             <dt className="text-muted">Édité le</dt><dd>{seal.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}</dd>
             <dt className="text-muted">Numéro</dt><dd className="font-mono text-xs break-all">{jeton}</dd>
             <dt className="text-muted">Empreinte</dt><dd className="font-mono text-xs break-all">{seal.sha256}</dd>
           </dl>
           <FileCheck sha256={seal.sha256} />
-          <p className="mt-6 text-xs text-muted">Le fichier est vérifié dans votre navigateur : il n&apos;est pas envoyé. Seule l&apos;empreinte du document d&apos;origine est conservée par ALTAIR ; aucun enregistrement du restaurant n&apos;est affiché ici.</p>
+          <p className="mt-6 text-xs leading-relaxed text-muted">Le fichier est vérifié dans votre navigateur : il n&apos;est pas envoyé. Seule l&apos;empreinte du document d&apos;origine est conservée par ALTAIR ; aucun enregistrement du restaurant n&apos;est affiché ici.</p>
         </>
       )}
       <p className="mt-6 flex items-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" /> Registre HACCP tenu avec ALTAIR.</p>

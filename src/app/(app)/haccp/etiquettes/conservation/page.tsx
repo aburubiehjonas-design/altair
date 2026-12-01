@@ -22,11 +22,11 @@ export default async function ShelfLifePage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Durées de conservation"
         description="Décidées par votre équipe (analyse des dangers, tests de vieillissement) : ALTAIR les reprend sur chaque étiquette et calcule la DLC. Laissez vide pour la saisir à chaque impression."
-        actions={<Link href={back} className="text-sm text-muted hover:text-fg">← Étiquettes</Link>} />
+        actions={<Link href={back} className="text-sm font-medium text-muted hover:text-fg">← Étiquettes</Link>} />
       <form method="get" className="mb-4 flex max-w-xl gap-2" role="search">
         {typeof sp.e === "string" && <input type="hidden" name="e" value={sp.e} />}
-        <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher une fiche ou un produit" placeholder="Fiche ou produit…" className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 text-sm" />
-        <button type="submit" className="h-11 rounded-lg border border-border px-4 text-sm hover:border-accent">Rechercher</button>
+        <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher une fiche ou un produit" placeholder="Fiche ou produit…" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-sm text-fg" />
+        <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
       </form>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
@@ -38,7 +38,7 @@ export default async function ShelfLifePage({ searchParams }: { searchParams: Pr
           <CardTitle hint={`${data.items.filter((i) => i.openedShelfLifeDays).length} / ${data.items.length} renseignés`}>Produits entamés (après ouverture)</CardTitle>
           {!items.length ? <EmptyState title="Aucun produit">Les produits viennent de vos factures d&apos;achat.</EmptyState>
             : <ul className="divide-y divide-border">{items.map((i) => <ShelfRow key={i.id} target="item" id={i.id} name={i.name} days={i.openedShelfLifeDays} canManage={canManage} />)}</ul>}
-          <p className="mt-3 text-[11px] text-muted">La DLC secondaire n&apos;est jamais imprimée au-delà de la DLC d&apos;origine indiquée à l&apos;ouverture. Respectez aussi la mention du fabricant (« à consommer dans les X jours après ouverture »).</p>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted">La DLC secondaire n&apos;est jamais imprimée au-delà de la DLC d&apos;origine indiquée à l&apos;ouverture. Respectez aussi la mention du fabricant (« à consommer dans les X jours après ouverture »).</p>
         </Card>
       </div>
     </>

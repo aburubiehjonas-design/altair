@@ -48,7 +48,7 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Type d'étiquette">
         {KITCHEN_LABEL_KINDS.map((k) => (
           <button key={k.code} type="button" onClick={() => setKind(k.code)} aria-pressed={kind === k.code}
-            className={`min-h-14 rounded-xl border px-2 text-sm font-medium touch-manipulation ${kind === k.code ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:border-accent"}`}>
+            className={`min-h-14 rounded-xl border px-2 text-sm font-semibold touch-manipulation ${kind === k.code ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>
             {k.short}
           </button>
         ))}
@@ -110,14 +110,14 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
         <div><Label htmlFor="lb-qty">Quantité</Label><Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="ex. 2 L, 4 portions (facultatif)" /></div>
       )}
 
-      <div className="rounded-xl border border-border bg-surface-2 p-3 text-sm" aria-live="polite">
+      <div className="rounded-xl border border-border bg-surface-2/60 p-4 text-sm text-fg" aria-live="polite">
         {preview ? (
           <p><span className="text-muted">{kind === "temoin" ? "À garder jusqu'au" : kind === "ouverture" ? "DLC secondaire" : "DLC"}</span>{" "}
-            <strong className="text-lg">{frDay(preview.dlc)}</strong>{preview.capped && <span className="ml-2 text-xs text-warning">plafonnée à la DLC d&apos;origine</span>}</p>
+            <strong className="num text-lg font-bold tracking-tight">{frDay(preview.dlc)}</strong>{preview.capped && <span className="ml-2 text-xs text-warning">plafonnée à la DLC d&apos;origine</span>}</p>
         ) : <p className="text-muted">Indiquez la durée de conservation décidée par l&apos;équipe : ALTAIR ne l&apos;invente pas.</p>}
         <p className="mt-1">
           <span className="text-muted">Allergènes </span>
-          {allergens.length ? allergens.map((a) => <strong key={a} className="mr-1 inline-block rounded bg-danger/10 px-1.5 text-danger">{allergenLabel(a)}</strong>)
+          {allergens.length ? allergens.map((a) => <strong key={a} className="mr-1 inline-block rounded-full bg-danger/8 px-2 text-[13px] font-semibold text-danger">{allergenLabel(a)}</strong>)
             : <span className="text-muted">{kind === "ouverture" ? (item ? "aucun déclaré sur la fiche produit" : "—") : recipe ? "aucun déclaré" : "—"}</span>}
           {traces.length > 0 && <span className="ml-1 text-xs text-muted">· traces : {traces.map(allergenLabel).join(", ")}</span>}
         </p>
@@ -137,9 +137,9 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
         </div>
       </div>
       {canManage && kind !== "temoin" && days !== "" && Number(days) > 0 && Number(days) !== saved && (recipe || item) && (
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" className="h-5 w-5" /> Mémoriser J+{days} pour « {kind === "ouverture" ? item?.name : recipe?.name} »</label>
+        <label className="flex items-center gap-2 text-[13px] font-medium text-fg/90"><input type="checkbox" name="remember" className="h-5 w-5" /> Mémoriser J+{days} pour « {kind === "ouverture" ? item?.name : recipe?.name} »</label>
       )}
-      <button type="submit" disabled={pending} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 touch-manipulation">
+      <button type="submit" disabled={pending} className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none touch-manipulation">
         <Printer className="h-5 w-5" aria-hidden /> {pending ? "Préparation…" : "Imprimer l'étiquette"}
       </button>
       <div aria-live="polite">
@@ -147,7 +147,7 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
         {s.status === "success" && s.link && (
           <div className="space-y-2">
             <Alert tone="success" title="Étiquette enregistrée">{s.message}</Alert>
-            <a href={s.link} target="_blank" rel="noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-accent px-4 font-medium text-accent hover:bg-accent-soft">
+            <a href={s.link} target="_blank" rel="noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-accent shadow-xs hover:border-border-strong hover:bg-surface-2">
               <Printer className="h-4 w-4" aria-hidden /> Ouvrir le PDF et imprimer
             </a>
           </div>

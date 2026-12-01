@@ -11,15 +11,15 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
   const toggle = (c: string) => setAvoid((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
   const status = (d: Dish) => d.contains.some((c) => avoid.has(c)) ? "non" : d.traces.some((c) => avoid.has(c)) ? "traces" : "ok";
   const courses = [...new Set(dishes.map((d) => d.courseLabel))];
-  if (!dishes.length) return <p className="rounded-xl border border-border bg-surface p-4 text-sm">La carte n&apos;est pas encore renseignée : demandez au personnel.</p>;
+  if (!dishes.length) return <p className="rounded-[var(--radius-card)] border border-border bg-surface p-5 text-sm text-muted shadow-xs">La carte n&apos;est pas encore renseignée : demandez au personnel.</p>;
   return (
     <>
-      <fieldset className="mb-6 rounded-2xl border border-border bg-surface p-4">
-        <legend className="px-1 text-sm font-medium text-fg">Je ne mange pas :</legend>
+      <fieldset className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
+        <legend className="px-1 text-[15px] font-semibold text-fg">Je ne mange pas :</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {ALLERGENS.map((a) => (
             <button key={a.code} type="button" aria-pressed={avoid.has(a.code)} onClick={() => toggle(a.code)}
-              className={`min-h-10 rounded-full border px-3 text-sm ${avoid.has(a.code) ? "border-accent bg-accent-soft font-medium text-fg" : "border-border text-muted"}`}>{a.label}</button>
+              className={`min-h-10 rounded-full border px-3.5 text-sm ${avoid.has(a.code) ? "border-accent bg-accent-soft font-semibold text-accent" : "border-border font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{a.label}</button>
           ))}
         </div>
       </fieldset>
@@ -27,17 +27,17 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
         const list = dishes.filter((d) => d.courseLabel === c).sort((a, b) => ["ok", "traces", "non"].indexOf(status(a)) - ["ok", "traces", "non"].indexOf(status(b)));
         return (
           <section key={c} className="mb-6">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{c}</h2>
+            <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{c}</h2>
             <ul className="space-y-2">
               {list.map((d) => {
                 const st = avoid.size ? status(d) : null;
                 return (
-                  <li key={d.id} className={`rounded-xl border bg-surface p-3 ${st === "non" ? "border-danger/40 opacity-60" : st === "traces" ? "border-warning/50" : "border-border"}`}>
+                  <li key={d.id} className={`rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs ${st === "non" ? "border-danger/40 opacity-60" : st === "traces" ? "border-warning/40" : "border-border"}`}>
                     <div className="flex items-start justify-between gap-2">
-                      <p className={`font-medium text-fg ${st === "non" ? "line-through" : ""}`}>{d.name}</p>
-                      {st === "ok" && <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">Convient</span>}
-                      {st === "traces" && <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">Traces possibles</span>}
-                      {st === "non" && <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-medium text-danger">Contient</span>}
+                      <p className={`text-[15px] font-semibold leading-snug text-fg ${st === "non" ? "line-through" : ""}`}>{d.name}</p>
+                      {st === "ok" && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-success">Convient</span>}
+                      {st === "traces" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-warning">Traces possibles</span>}
+                      {st === "non" && <span className="whitespace-nowrap rounded-full bg-danger/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-danger">Contient</span>}
                     </div>
                     <p className="mt-1 text-sm text-muted">{d.contains.length ? <>Contient : <span className="text-fg">{d.contains.map(label).join(", ")}</span></> : "Aucun des 14 allergènes déclaré"}</p>
                     {d.traces.length > 0 && <p className="text-sm text-muted">Traces : {d.traces.map(label).join(", ")}</p>}

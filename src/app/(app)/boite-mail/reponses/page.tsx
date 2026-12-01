@@ -11,9 +11,10 @@ import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader, Select } from
 import { deleteTemplateAction, discardReplyAction, presetTemplateAction, saveTemplateAction, sendReplyAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réponses à relire" };
-const btn = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-9";
-const area = "w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
+const btn = "inline-flex h-11 select-none items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const tab = "inline-flex h-11 items-center rounded-[10px] border px-3 text-[13px] lg:h-9";
+const primary = "inline-flex h-11 select-none items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none lg:h-9";
+const area = "w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs placeholder:text-muted lg:text-sm";
 const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
 const TABS = [["a_valider", "À relire"], ["envoye", "Envoyées"], ["ecarte", "Écartées"]] as const;
 type Status = (typeof TABS)[number][0];
@@ -46,7 +47,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
         description="Pour chaque e-mail reçu qui correspond à un de vos modèles (demande de réservation, facture, devis…), ALTAIR prépare un brouillon de réponse personnalisé. Rien ne part tant que vous n'avez pas relu et cliqué « Envoyer ». Les adresses automatiques (no-reply, newsletters) ne reçoivent jamais de réponse." />
       {!cfg && <div className="mb-4"><Alert tone="warning" title="Boîte d'envoi non configurée">Les brouillons sont préparés, mais l&apos;envoi demande la boîte d&apos;envoi d&apos;ALTAIR (Équipe › E-mails). Votre Gmail relié reste en lecture seule.</Alert></div>}
       <nav aria-label="Statut" className="mb-4 flex flex-wrap gap-1">{TABS.map(([k, label]) => (
-        <Link key={k} href={`/boite-mail/reponses?statut=${k}`} aria-current={k === status ? "page" : undefined} className={`${btn} ${k === status ? "border-accent bg-accent-soft" : ""}`}>{label}</Link>
+        <Link key={k} href={`/boite-mail/reponses?statut=${k}`} aria-current={k === status ? "page" : undefined} className={`${tab} ${k === status ? "border-accent bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"}`}>{label}</Link>
       ))}</nav>
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
         <div className="min-w-0 space-y-4">
@@ -56,7 +57,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
             <Card key={x.d.id} data-reply-draft>
               <div className="mb-3 min-w-0">
                 <p className="text-xs text-muted">{when(x.receivedAt)} · {x.mailbox} · <Badge tone="neutral">{mailCategoryLabel(x.category)}</Badge>{x.template ? ` · modèle « ${x.template} »` : ""}</p>
-                <p className="font-medium"><Link href={`/boite-mail/${x.d.messageId}`} className="hover:underline">{x.originalSubject ?? "(sans objet)"}</Link></p>
+                <p className="mt-0.5 text-[15px] font-semibold leading-snug text-fg"><Link href={`/boite-mail/${x.d.messageId}`} className="hover:underline">{x.originalSubject ?? "(sans objet)"}</Link></p>
                 <p className="text-sm text-muted">De {x.fromName ? `${x.fromName} <${x.fromEmail}>` : x.fromEmail} · {x.snippet}</p>
               </div>
               {status === "a_valider" && manage ? (
@@ -68,8 +69,8 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
                   <ActionForm action={discardReplyAction} hidden={{ id: x.d.id }} submit="Écarter" pending="…" buttonClass={`${btn} text-danger`} className="space-y-0" />
                 </div>
               ) : (
-                <div className="rounded-lg border border-border p-3 text-sm">
-                  <p className="font-medium">{x.d.subject}</p>
+                <div className="rounded-xl bg-surface-2/60 p-4 text-sm">
+                  <p className="font-medium text-fg">{x.d.subject}</p>
                   <p className="mt-1 whitespace-pre-line text-muted">{x.d.body}</p>
                   {x.d.decidedAt && <p className="mt-2 text-xs text-muted">{x.d.status === "envoye" ? `Envoyée à ${x.d.toEmail}` : "Écartée"} le {when(x.d.decidedAt)}</p>}
                 </div>
@@ -79,11 +80,11 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="min-w-0 space-y-6" id="modeles">
           <Card className="space-y-3">
-            <h2 className="font-semibold">Modèles de réponse ({templates.length})</h2>
+            <h2 className="text-[15px] font-semibold leading-snug text-fg">Modèles de réponse ({templates.length})</h2>
             <p className="text-xs text-muted">Champs remplis tout seuls : {REPLY_FIELDS.map((f) => `{${f.key}}`).join(", ")}. Un seul brouillon par conversation ; seulement pour les e-mails des 7 derniers jours.</p>
             {templates.map((t) => (
-              <details key={t.id} className="rounded-lg border border-border px-3 py-2" data-reply-template={t.name}>
-                <summary className="cursor-pointer text-sm"><span className="font-medium">{t.name}</span> <span className="text-xs text-muted">· {mailCategoryLabel(t.category)}{t.keyword ? ` · « ${t.keyword} »` : ""}{t.active ? "" : " · en pause"}</span></summary>
+              <details key={t.id} className="rounded-xl bg-surface-2/60 px-3 py-2.5" data-reply-template={t.name}>
+                <summary className="cursor-pointer text-sm"><span className="font-medium text-fg">{t.name}</span> <span className="text-xs text-muted">· {mailCategoryLabel(t.category)}{t.keyword ? ` · « ${t.keyword} »` : ""}{t.active ? "" : " · en pause"}</span></summary>
                 {manage ? (
                   <div className="mt-3 space-y-2">
                     <ActionForm action={saveTemplateAction} hidden={{ id: t.id }} submit="Enregistrer" buttonClass={btn}><TemplateFields prefix={`t-${t.id.slice(0, 8)}`} t={t} /></ActionForm>
@@ -94,7 +95,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
             ))}
             {manage && missingPresets.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-muted">Modèles proposés (modifiables ensuite)</p>
+                <p className="text-[13px] font-medium text-fg/90">Modèles proposés (modifiables ensuite)</p>
                 <div className="flex flex-wrap gap-2">{missingPresets.map((p) => (
                   <ActionForm key={p.code} action={presetTemplateAction} hidden={{ code: p.code }} submit={`+ ${p.name}`} buttonClass={btn} className="space-y-0" />
                 ))}</div>
@@ -103,7 +104,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
           </Card>
           {manage && (
             <Card>
-              <h2 className="mb-3 font-semibold">Nouveau modèle</h2>
+              <h2 className="mb-4 text-[15px] font-semibold leading-snug text-fg">Nouveau modèle</h2>
               <ActionForm action={saveTemplateAction} submit="Créer le modèle" reset buttonClass={primary}><TemplateFields prefix="new" /></ActionForm>
             </Card>
           )}

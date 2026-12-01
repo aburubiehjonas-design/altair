@@ -99,7 +99,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
           </Card>
           <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Annulation par le client</h2>
           <Card data-self-cancel>
-            <p className="mb-3 text-sm text-muted">Les e-mails de confirmation, d&apos;accusé de réception et de rappel contiennent un lien personnel : le client voit sa réservation et l&apos;annule en un clic. Les tables se libèrent, vous êtes prévenu dans la cloche et la place est proposée à la liste d&apos;attente.</p>
+            <p className="mb-3 text-sm leading-relaxed text-muted">Les e-mails de confirmation, d&apos;accusé de réception et de rappel contiennent un lien personnel : le client voit sa réservation et l&apos;annule en un clic. Les tables se libèrent, vous êtes prévenu dans la cloche et la place est proposée à la liste d&apos;attente.</p>
             {!reminder.linkReady && <div className="mb-3"><Alert tone="warning" title="Adresse publique du site non configurée">Le lien n&apos;apparaît dans les e-mails qu&apos;une fois l&apos;adresse du site connue du serveur (APP_URL).</Alert></div>}
             {canEdit ? (
               <ActionForm action={selfCancelSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
@@ -107,7 +107,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 <div className="max-w-64"><Label htmlFor="sc-min">Jusqu&apos;à</Label>
                   <Select id="sc-min" name="selfCancelMinutes" defaultValue={String(reminder.selfCancelMinutes)}>{SELF_CANCEL_CHOICES.map((m) => <option key={m} value={m}>{m === 0 ? "l'heure de la réservation" : m < 1440 ? `${m / 60} h avant` : `${m / 1440} jour${m > 1440 ? "s" : ""} avant`}</option>)}</Select></div>
               </ActionForm>
-            ) : <p className="text-sm">{reminder.selfCancelEnabled ? `Activée, jusqu'à ${reminder.selfCancelMinutes / 60} h avant.` : "Désactivée : le client appelle le restaurant."}</p>}
+            ) : <p className="text-sm text-fg">{reminder.selfCancelEnabled ? `Activée, jusqu'à ${reminder.selfCancelMinutes / 60} h avant.` : "Désactivée : le client appelle le restaurant."}</p>}
           </Card>
           <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Réservation en ligne</h2>
           <Card data-online>

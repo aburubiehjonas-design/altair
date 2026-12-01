@@ -40,7 +40,7 @@ export default async function OrdersOfTheDayPage({ searchParams }: { searchParam
         ) : undefined} />
       {!p.forecastBasis.hasConsumption && (
         <Alert tone="info" title="Pas encore de consommation prévue">
-          Aucune vente des {ORDER_FORECAST_WINDOW_DAYS} derniers jours n&apos;est reliée à une fiche technique : les quantités suivent seulement vos stocks cibles. Reliez vos produits vendus à vos fiches dans <Link className="underline" href="/menus/correspondances">Menus › Correspondances</Link>.
+          Aucune vente des {ORDER_FORECAST_WINDOW_DAYS} derniers jours n&apos;est reliée à une fiche technique : les quantités suivent seulement vos stocks cibles. Reliez vos produits vendus à vos fiches dans <Link className="font-medium text-accent underline" href="/menus/correspondances">Menus › Correspondances</Link>.
         </Alert>
       )}
       {!p.suppliers.length ? (
@@ -53,17 +53,17 @@ export default async function OrdersOfTheDayPage({ searchParams }: { searchParam
           {due.map((x) => <SupplierBlock key={x.supplier.id} x={x} establishmentId={est} canManage={canManage} />)}
           {later.length > 0 && (
             <Card>
-              <h2 className="mb-2 font-semibold">Les prochains jours</h2>
+              <h2 className="mb-2 text-[15px] font-semibold leading-snug text-fg">Les prochains jours</h2>
               <ul className="divide-y divide-border text-sm">{later.map((x) => (
-                <li key={x.supplier.id} className="flex flex-wrap items-center gap-3 py-2" data-supplier-later>
-                  <Link href={`/fournisseurs/${x.supplier.id}`} className="min-w-0 flex-1 font-medium hover:underline">{x.supplier.name}</Link>
+                <li key={x.supplier.id} className="flex flex-wrap items-center gap-3 py-2.5" data-supplier-later>
+                  <Link href={`/fournisseurs/${x.supplier.id}`} className="min-w-0 flex-1 font-medium text-fg hover:underline">{x.supplier.name}</Link>
                   <span className="text-xs text-muted">{x.plan.nextOrderDay ? `commander ${fr(x.plan.nextOrderDay)}${x.plan.cutoff ? ` avant ${x.plan.cutoff}` : ""} · livré ${fr(x.plan.delivery)}` : "aucune livraison prévue dans les 3 semaines"}</span>
                   {x.rhythmMissing && <Badge tone="warning">jours de livraison à renseigner</Badge>}
                 </li>
               ))}</ul>
             </Card>
           )}
-          <p className="text-[11px] text-muted">Estimation de gestion (règle FIN-PURCH-010) : quantité = consommation prévue d&apos;aujourd&apos;hui jusqu&apos;à la livraison suivante + stock minimum − stock − déjà commandé, arrondie au colis supérieur ; sans prévision, stock cible − stock − déjà commandé. Rien n&apos;est envoyé au fournisseur sans vous : « Préparer le bon » crée un brouillon à relire. Jours fermés (Réservations › Horaires) comptés à zéro.</p>
+          <p className="text-xs leading-relaxed text-muted">Estimation de gestion (règle FIN-PURCH-010) : quantité = consommation prévue d&apos;aujourd&apos;hui jusqu&apos;à la livraison suivante + stock minimum − stock − déjà commandé, arrondie au colis supérieur ; sans prévision, stock cible − stock − déjà commandé. Rien n&apos;est envoyé au fournisseur sans vous : « Préparer le bon » crée un brouillon à relire. Jours fermés (Réservations › Horaires) comptés à zéro.</p>
         </div>
       )}
     </>
@@ -75,10 +75,10 @@ function SupplierBlock({ x, establishmentId, canManage }: { x: SupplierPlan; est
   const toOrder = x.lines.filter((l) => l.need.packs);
   return (
     <Card data-supplier-plan={x.supplier.id}>
-      <div className="mb-3 flex flex-wrap items-start gap-3">
+      <div className="mb-4 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold"><Link href={`/fournisseurs/${x.supplier.id}`} className="hover:underline">{x.supplier.name}</Link> <Badge tone={st.tone}>{st.label}</Badge></h2>
-          <p className="mt-1 text-xs text-muted">
+          <h2 className="text-[15px] font-semibold leading-snug text-fg"><Link href={`/fournisseurs/${x.supplier.id}`} className="hover:underline">{x.supplier.name}</Link> <Badge tone={st.tone}>{st.label}</Badge></h2>
+          <p className="mt-1 text-[13px] leading-snug text-muted">
             {[x.plan.cutoff ? `heure limite ${x.plan.cutoff}` : "pas d'heure limite renseignée",
               x.plan.status === "heure_passee" ? `prochaine commande ${fr(x.plan.nextOrderDay)}, livrée ${fr(x.plan.delivery)}` : `livré ${fr(x.plan.delivery)}`,
               x.plan.nextDelivery ? `couvre jusqu'au ${fr(x.plan.nextDelivery)} (exclu, ${x.coverage.length} j)` : null,
@@ -88,7 +88,7 @@ function SupplierBlock({ x, establishmentId, canManage }: { x: SupplierPlan; est
           {x.rhythmMissing && <p className="mt-1 text-xs text-warning">Jours de livraison non renseignés : ALTAIR suppose une livraison tous les jours. <Link className="underline" href={`/fournisseurs/${x.supplier.id}`}>Les renseigner</Link></p>}
         </div>
         <div className="text-right">
-          <p className="num text-lg font-semibold">{x.totalHt ? formatEUR(x.totalHt) : "Donnée manquante"} <span className="text-xs font-normal text-muted">HT estimé</span></p>
+          <p className="num text-xl font-bold tracking-tight text-fg">{x.totalHt ? formatEUR(x.totalHt) : "Donnée manquante"} <span className="text-xs font-normal tracking-normal text-muted">HT estimé</span></p>
           {x.belowMinimum && x.supplier.minOrderHt && <p className="text-xs text-warning">Sous le minimum de commande ({formatEUR(Money.of(x.supplier.minOrderHt))} HT)</p>}
         </div>
       </div>
@@ -114,7 +114,7 @@ function SupplierBlock({ x, establishmentId, canManage }: { x: SupplierPlan; est
           {x.draftId
             ? <Link href={`/achats/commandes/${x.draftId}`} className={buttonClass("secondary", "sm")}>Ouvrir le brouillon déjà préparé</Link>
             : <ActionForm action={prepareFromPlanAction} hidden={{ establishmentId, supplierId: x.supplier.id }} submit="Préparer le bon de commande" pending="Préparation…" className="space-y-1" />}
-          <span className="text-[11px] text-muted">Brouillon à relire : vous l&apos;envoyez vous-même.</span>
+          <span className="text-xs text-muted">Brouillon à relire : vous l&apos;envoyez vous-même.</span>
         </div>
       )}
     </Card>
