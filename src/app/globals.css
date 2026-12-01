@@ -170,7 +170,9 @@
 
 /* ── Base ──────────────────────────────────────────────────────────────────────────────────────────────── */
 html, body { background: var(--bg); color: var(--text); }
-html { scroll-behavior: smooth; scrollbar-color: var(--border-strong) transparent; }
+/* Défilement doux réservé au site public (ancres) : dans l'application il fausserait les glisser-déposer et les défilements programmés. */
+html:has(.site-smooth) { scroll-behavior: smooth; }
+html { scrollbar-color: var(--border-strong) transparent; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; }
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
 ::selection { background: var(--accent-soft); }
@@ -213,20 +215,21 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .fade-in { animation: fade-in 280ms ease-out both; }
   /* Entrée de page : le contenu monte de quelques pixels à chaque changement d'écran. */
-  .page-enter { animation: rise 360ms var(--ease-out-soft) both; }
+  /* « backwards » et non « both » : une fois l'animation finie, plus aucun contexte d'empilement ne retient les barres fixes et les menus de la page. */
+  .page-enter { animation: rise 360ms var(--ease-out-soft) backwards; }
   /* Apparition en cascade des cartes d'une grille (au plus 12 crans). */
-  .stagger > * { animation: rise 460ms var(--ease-out-soft) both; }
+  .stagger > * { animation: rise 460ms var(--ease-out-soft) backwards; }
   .stagger > :nth-child(1) { animation-delay: 20ms; } .stagger > :nth-child(2) { animation-delay: 60ms; }
   .stagger > :nth-child(3) { animation-delay: 100ms; } .stagger > :nth-child(4) { animation-delay: 140ms; }
   .stagger > :nth-child(5) { animation-delay: 180ms; } .stagger > :nth-child(6) { animation-delay: 220ms; }
   .stagger > :nth-child(7) { animation-delay: 260ms; } .stagger > :nth-child(8) { animation-delay: 300ms; }
   .stagger > :nth-child(9) { animation-delay: 340ms; } .stagger > :nth-child(n + 10) { animation-delay: 380ms; }
-  .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 620ms var(--ease-out-soft) both; }
-  details[open] > summary ~ * { animation: pop 180ms var(--ease-out-soft) both; }
+  .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 620ms var(--ease-out-soft) backwards; }
+  details[open] > summary ~ * { animation: pop 180ms var(--ease-out-soft) backwards; }
   .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.6s linear infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  html:has(.site-smooth) { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 .skeleton { background-color: var(--surface-2); border-radius: 8px; }

@@ -39,7 +39,7 @@ export default async function SitePage() {
   const signupOpen = (await signupAvailability()).open;
   const primary = signupOpen ? { href: "/inscription", label: "Créer mon compte" } : { href: "/login", label: "Se connecter" };
   return (
-    <div className="min-h-dvh overflow-x-clip bg-bg text-fg">
+    <div className="site-smooth min-h-dvh overflow-x-clip bg-bg text-fg">
       {/* En-tête et accroche sur l'encre marine */}
       <div className="ink relative bg-side">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_78%_8%,rgb(74_99_245/0.5),transparent_70%),radial-gradient(40%_50%_at_8%_70%,rgb(242_179_76/0.13),transparent_70%)]" />
