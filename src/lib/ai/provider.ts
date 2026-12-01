@@ -156,3 +156,60 @@ export async function readDeliveryNote(apiKey: string, file: { bytes: Uint8Array
   if (!call) throw new AiProviderError("Le bon de livraison n'a pas pu être lu : reprenez une photo plus nette.", "other");
   return { note: parseDeliveryNote(call.input), costUsd: cost };
 }
+
+/* ───────── Actualités Google : suggestion de texte (v0.133) ───────── */
+
+export interface GooglePostAiInput {
+  establishment: string; city: string | null; source: string; facts: string[]; language: string;
+  ctaLabel: string | null; forbiddenWords: string[]; recentSummaries: string[];
+}
+
+const POST_TOOL: AiTool = {
+  name: "actualite_google",
+  description: "Enregistre le texte proposé pour l'actualité Google de l'établissement.",
+  input_schema: {
+    type: "object",
+    properties: {
+      texte: { type: "string", description: "Texte de l'actualité, 1 500 caractères au plus (idéalement 300 à 700), sans hashtag ni lien." },
+      raison: { type: "string", description: "Une phrase : pourquoi ce texte, à partir de quels faits." },
+    },
+    required: ["texte", "raison"],
+  },
+};
+
+const POST_SYSTEM = "Tu rédiges les actualités Google (Google Business Profile) d'un restaurant. Règles : n'utilise QUE les faits fournis, "
+  + "n'invente aucun prix, aucune date, aucun plat, aucune promotion ; aucun nom de client ; aucun lien ni numéro de téléphone (le bouton d'action est géré à part) ; "
+  + "pas de hashtag ; ton chaleureux et professionnel ; 1 500 caractères au plus ; n'emploie aucun des mots interdits donnés ; "
+  + "ne reprends pas les tournures des dernières actualités. Appelle l'outil actualite_google.";
+
+/** Texte d'une actualité Google proposé par le modèle à partir des faits réunis par ALTAIR. Transport simulé : texte déterministe. */
+export async function suggestGooglePost(apiKey: string, input: GooglePostAiInput): Promise<{ suggestion: unknown; costUsd: string }> {
+  if (mock()) {
+    const all = input.facts.join(" ");
+    if (all.includes("IA-ERREUR")) throw new AiProviderError("Erreur simulée du service d'IA.", "other");
+    if (all.includes("IA-INVALIDE")) return { suggestion: { texte: "" }, costUsd: costUsd({ input_tokens: 800, output_tokens: 20 }) };
+    return {
+      suggestion: { texte: `Bonne nouvelle chez ${input.establishment} ! ${input.facts.join(". ")}. Au plaisir de vous accueillir.`.slice(0, 1500), raison: `Simulation : ${input.facts[0] ?? input.source}.` },
+      costUsd: costUsd({ input_tokens: 900, output_tokens: 250 }),
+    };
+  }
+  const user = [
+    `Établissement : ${input.establishment}${input.city ? ` (${input.city})` : ""}`, `Langue : ${input.language}`, `Source : ${input.source}`,
+    `Faits :\n- ${input.facts.join("\n- ")}`,
+    input.ctaLabel ? `Bouton d'action affiché sous le texte : « ${input.ctaLabel} »` : "Aucun bouton d'action.",
+    input.forbiddenWords.length ? `Mots interdits : ${input.forbiddenWords.join(", ")}` : "Aucun mot interdit.",
+    input.recentSummaries.length ? `Dernières actualités (à ne pas répéter) :\n- ${input.recentSummaries.map((s) => s.slice(0, 200)).join("\n- ")}` : "",
+  ].filter(Boolean).join("\n\n");
+  let r: AiMessage;
+  try {
+    r = await new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000 }).beta.messages.create({
+      model: AI_MODEL, max_tokens: 2000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      system: [{ type: "text", text: POST_SYSTEM }], tools: [POST_TOOL], tool_choice: { type: "tool", name: POST_TOOL.name },
+      messages: [{ role: "user", content: user }],
+    });
+  } catch (e) { throw explain(e); }
+  const cost = costUsd(r.usage);
+  if (r.stop_reason === "refusal") throw new AiProviderError("Le service d'IA a refusé de proposer un texte.", "refusal");
+  const call = r.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+  return { suggestion: call?.input ?? null, costUsd: cost };
+}

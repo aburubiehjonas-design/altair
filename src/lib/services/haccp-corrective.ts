@@ -1,5 +1,5 @@
 /**
- * Registre des actions correctives HACCP (v0.133).
+ * Registre des actions correctives HACCP (v0.134).
  * - Ouverture automatique (planificateur, sondes) : un écart = une ligne grâce à `dedup_key` (ON CONFLICT DO NOTHING).
  * - Clôture par l'équipe (haccp.record) avec l'action menée ; jamais supprimée ; tracée au journal d'audit.
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.

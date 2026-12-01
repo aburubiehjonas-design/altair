@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.133.0",
+    version: "0.134.0",
     date: "2026-11-30",
     title: "HACCP automatique",
     highlights: [
@@ -27,6 +27,16 @@ export const RELEASES = [
       { text: "Un contrôle à réception avec produit, DLC et quantité ajoute le lot dans Stocks › Dates limites (plus de double saisie), et « Retrouver un lot » rassemble livraison, étiquettes et stock en cas de rappel produit.", href: "/haccp/tracabilite/lot" },
       { text: "Produits entamés et préparations maison : la date notée sur l'étiquette d'ouverture suffit, ALTAIR les rappelle la veille et le jour de leur DLC sur la page HACCP et dans les alertes.", href: "/haccp" },
       { text: "Les jours sans personne au planning ne comptent pas comme des oublis. Les plages de température et les actions à mener restent à valider par un professionnel." },
+    ],
+  },
+  {
+    version: "0.133.0",
+    date: "2026-11-30",
+    title: "Actualités Google préparées pour vous",
+    highlights: [
+      { text: "Nouveau dans Réputation : les actualités de votre fiche Google. Choisissez les jours (ou combien par semaine) et l'heure : ALTAIR prépare chaque actualité à partir de votre menu du jour, de vos événements, de vos fermetures, de vos plats les plus vendus, des fêtes à venir ou d'un bel avis client.", href: "/reputation/actualites" },
+      { text: "Si l'IA est activée, elle propose le texte et explique pourquoi ; sinon ALTAIR utilise ses modèles. Vous relisez, modifiez, ajoutez une image du Studio, puis validez. La publication sans validation existe, mais elle est désactivée tant que vous ne l'activez pas.", href: "/reputation/actualites/reglages" },
+      { text: "Google doit d'abord ouvrir l'accès à ALTAIR : en attendant, tout se prépare et se valide, mais rien n'est publié. Un mot interdit bloque toujours la publication." },
     ],
   },
   {

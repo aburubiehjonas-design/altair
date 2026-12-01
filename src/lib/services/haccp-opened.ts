@@ -1,5 +1,5 @@
 /**
- * DLC des produits entamés et des préparations maison (v0.133) : tirées des étiquettes de traçabilité déjà prises
+ * DLC des produits entamés et des préparations maison (v0.134) : tirées des étiquettes de traçabilité déjà prises
  * (utilisation « ouverture » ou « production » avec une DLC), sans autre saisie. Les produits dont la DLC tombe hier,
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).

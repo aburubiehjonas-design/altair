@@ -1906,6 +1906,33 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await ro.ctx.close();
 });
 
+await step("actualités Google : bandeau honnête (démonstration), brouillon à valider, éditeur, publication désactivée avec la raison", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/reputation/actualites");
+  await p.locator("[data-gpost-access]", { hasText: "Démonstration : rien n'est publié sur Google." }).first().waitFor();
+  const card = p.locator("[data-gpost-to-approve] [data-gpost-status='brouillon']").first();
+  await card.getByText(/Merci à nos clients/).waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "57b-actualites-google");
+  await card.getByRole("link").first().click();
+  await p.waitForURL(/\/reputation\/actualites\/[0-9a-f-]{36}$/);
+  await p.locator("[data-summary-count]", { hasText: "/ 1500 caractères" }).waitFor();
+  const publishNow = p.getByRole("button", { name: "Publier maintenant" });
+  assert.equal(await publishNow.isDisabled(), true, "publication impossible en démonstration : bouton désactivé");
+  await p.getByRole("button", { name: "Valider", exact: true }).click();
+  // Après validation, le bouton « Valider » disparaît (statut « Planifiée ») : on vérifie le nouvel état.
+  await p.getByText("Planifiée", { exact: true }).first().waitFor();
+  assert.equal(await p.getByRole("button", { name: "Valider", exact: true }).count(), 0, "plus de bouton Valider une fois planifiée");
+  await p.goto(BASE + "/reputation/actualites/reglages");
+  await p.locator("[data-gpost-autopublish]", { hasText: "Organisation de démonstration : aucune publication sur Google." }).waitFor();
+  await ctx.close();
+});
+
 await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
   const p = await ctx.newPage();
