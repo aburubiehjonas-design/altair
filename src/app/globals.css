@@ -1,84 +1,85 @@
 @import "tailwindcss";
 
 /*
- * ALTAIR Design System v2 — « Ciel d'encre, papier clair » (DESIGN_SYSTEM.md).
+ * ALTAIR Design System v3 — « Ivoire et bordeaux » (DESIGN_SYSTEM.md).
  * Toutes les couleurs, rayons, ombres et mouvements passent par ces jetons : aucun écran ne fixe sa propre couleur.
  */
-/* Un seul thème : le clair (décision du porteur, 01/12/2026). Le menu latéral et les bandeaux « encre » (.ink) restent marine par dessin. */
+/* Un seul thème : le clair (décision du porteur, 01/12/2026). Seuls les bandeaux « encre » (.ink) sont sombres, par dessin. */
 
-/* ── Thème clair : papier chaud, cartes blanches, encre marine ─────────────────────────────────────────── */
+/* ── Thème unique : ivoire, cartes blanches, anthracite, bordeaux ─────────────────────────────────────────── */
 :root, :root[data-theme="light"] {
-  --bg: #f6f4ef;
+  --bg: #faf7f2;              /* ivoire */
   --surface: #ffffff;
-  --surface-2: #f4f2ec;
-  --surface-3: #eae7df;
-  --border: #e4e0d6;
-  --border-strong: #cfc9bc;
-  --text: #0d1230;
-  --text-muted: #5a5f78;
-  --silver: #5f6584;
-  --accent: #3550f0;
-  --accent-strong: #2338c8;
-  --accent-text: #2e46e0;
-  --accent-soft: rgb(53 80 240 / 0.09);
-  --aube: #e39a1c;
+  --surface-2: #f6f2eb;
+  --surface-3: #eee8de;
+  --border: #ebe5da;
+  --border-strong: #d6cdbe;
+  --text: #1d1a1b;            /* anthracite chaud */
+  --text-muted: #675f5c;
+  --silver: #7a716d;
+  --accent: #9b1c31;          /* bordeaux ALTAIR (aplats, bordures, focus) */
+  --accent-strong: #7d1426;
+  --accent-text: #9b1c31;
+  --accent-soft: rgb(155 28 49 / 0.08);
+  --aube: #b8862f;            /* or : rares mises en avant */
   --success: #0a633c;
   --warning: #8a5200;
-  --danger: #ad2219;
+  --danger: #b5390c;          /* rouge orangé : se distingue du bordeaux de la marque */
   --info: #1b64b3;
   --demo: #7429c9;
   --success-solid: #0a633c;
   --warning-solid: #8a5200;
-  --danger-solid: #ad2219;
+  --danger-solid: #b5390c;
   --info-solid: #1b64b3;
   --field: #ffffff;
-  --ring: rgb(53 80 240 / 0.5);
-  --ring-soft: rgb(53 80 240 / 0.16);
-  --elev-xs: 0 1px 2px rgb(13 18 48 / 0.05);
-  --elev-sm: 0 1px 2px rgb(13 18 48 / 0.05), 0 2px 6px -2px rgb(13 18 48 / 0.06);
-  --elev-md: 0 2px 4px rgb(13 18 48 / 0.04), 0 14px 32px -14px rgb(13 18 48 / 0.18);
-  --elev-lg: 0 4px 8px rgb(13 18 48 / 0.04), 0 32px 64px -28px rgb(13 18 48 / 0.3);
-  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 6px 16px -6px rgb(53 80 240 / 0.55);
-  --side-bg: #0b1024;
-  --side-border: transparent;
-  --logo-wing-1: #8fa3c0;
-  --logo-wing-2: #3c557c;
-  --logo-wing-3: #0e1b38;
-  --logo-head: #0e1b38;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235a5f78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ring: rgb(155 28 49 / 0.45);
+  --ring-soft: rgb(155 28 49 / 0.14);
+  --elev-xs: 0 1px 2px rgb(45 30 22 / 0.05);
+  --elev-sm: 0 1px 2px rgb(45 30 22 / 0.05), 0 2px 6px -2px rgb(45 30 22 / 0.06);
+  --elev-md: 0 2px 4px rgb(45 30 22 / 0.04), 0 14px 32px -14px rgb(45 30 22 / 0.18);
+  --elev-lg: 0 4px 8px rgb(45 30 22 / 0.04), 0 32px 64px -28px rgb(45 30 22 / 0.28);
+  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 16px -6px rgb(155 28 49 / 0.5);
+  --side-bg: #1f1a1b;         /* fond des bandeaux « encre » (anthracite) */
+  --side-border: var(--border);
+  --ink-glow: rgb(178 34 58 / 0.55);
+  --logo-wing: #1d1a1b;
+  --logo-body: #9b1c31;
+  --logo-star: #b8862f;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236a6260' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
 /*
- * Zone « encre » : la barre latérale et les bandeaux sombres gardent l'encre marine dans les deux thèmes.
+ * Zone « encre » : les bandeaux d'accueil (centre de commande, page publique, connexion) sont en anthracite.
  * Les jetons y sont redéfinis : les classes habituelles (text-fg, text-muted, hover:bg-surface-2…) s'adaptent seules.
+ * Le menu latéral, lui, est clair (esprit Combo) : il n'utilise plus cette zone.
  */
 .ink, :root[data-theme="light"] .ink {
-  --surface: #0e1327;
+  --surface: #2a2425;
   --surface-2: rgb(255 255 255 / 0.06);
   --surface-3: rgb(255 255 255 / 0.1);
-  --border: rgb(255 255 255 / 0.09);
-  --border-strong: rgb(255 255 255 / 0.18);
-  --text: #eceef8;
-  --text-muted: #98a1c0;
-  --silver: #a9b3d1;
-  --accent: #4a63f5;
-  --accent-text: #93a5ff;
-  --accent-soft: rgb(110 134 255 / 0.16);
-  --info: #6cb6ff;
-  --success: #3dcb8a;
+  --border: rgb(255 255 255 / 0.1);
+  --border-strong: rgb(255 255 255 / 0.2);
+  --text: #f7f2ea;
+  --text-muted: #bdb2ab;
+  --silver: #cfc5bd;
+  --accent: #b82a41;
+  --accent-text: #f2aab4;
+  --accent-soft: rgb(214 70 92 / 0.2);
+  --aube: #dcae5a;
+  --info: #8cc4ff;
+  --success: #5fd6a0;
   --warning: #f2b34c;
-  --danger: #ff6b6b;
-  --demo: #c690ff;
+  --danger: #ff9a7a;
+  --demo: #d3a6ff;
   --field: rgb(255 255 255 / 0.06);
   --elev-xs: none;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398a1c0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b9aea8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
-  --ring: rgb(147 165 255 / 0.7);
-  --logo-wing-1: #f2f5fa;
-  --logo-wing-2: #a9b8cc;
-  --logo-wing-3: #6e86a8;
-  --logo-head: #f2f5fa;
+  --ring: rgb(242 170 180 / 0.7);
+  --logo-wing: #f7f2ea;
+  --logo-body: #d6465c;
+  --logo-star: #dcae5a;
   color: var(--text);
 }
 
@@ -113,8 +114,8 @@
   --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-instrument), "Iowan Old Style", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --radius-card: 16px;
-  --radius-control: 10px;
+  --radius-card: 20px;
+  --radius-control: 12px;
   --shadow-xs: var(--elev-xs);
   --shadow-card: var(--elev-sm);
   --shadow-pop: var(--elev-md);

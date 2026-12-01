@@ -41,7 +41,7 @@ export default async function SitePage() {
     <div className="site-smooth min-h-dvh overflow-x-clip bg-bg text-fg">
       {/* En-tête et accroche sur l'encre marine */}
       <div className="ink relative bg-side">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_78%_8%,rgb(74_99_245/0.5),transparent_70%),radial-gradient(40%_50%_at_8%_70%,rgb(242_179_76/0.13),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_78%_8%,var(--ink-glow),transparent_70%),radial-gradient(40%_50%_at_8%_70%,rgb(242_179_76/0.13),transparent_70%)]" />
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-50" />
         <header className="relative mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 sm:px-8">
           <Link href="/decouvrir" aria-label="ALTAIR, accueil"><AltairWordmark /></Link>
@@ -52,7 +52,7 @@ export default async function SitePage() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {signupOpen && <Link href="/login" className="hidden h-9 items-center rounded-full px-3.5 text-sm font-semibold text-fg/85 hover:bg-surface-2 hover:text-fg sm:inline-flex">Se connecter</Link>}
-            <Link href={primary.href} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#0b1024] shadow-xs hover:bg-white/90">{primary.label}</Link>
+            <Link href={primary.href} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#1d1a1b] shadow-xs hover:bg-white/90">{primary.label}</Link>
           </div>
         </header>
         <section className="relative mx-auto max-w-[1200px] px-5 pb-40 pt-14 text-center sm:px-8 sm:pb-56 sm:pt-20">
@@ -153,7 +153,7 @@ export default async function SitePage() {
 
         <section className="mx-auto max-w-[1200px] px-5 pb-20 sm:px-8 sm:pb-28">
           <div className="ink relative overflow-hidden rounded-[28px] bg-side px-6 py-14 text-center shadow-float sm:px-12 sm:py-20">
-            <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_90%_at_50%_0%,rgb(74_99_245/0.55),transparent_70%)]" />
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_90%_at_50%_0%,var(--ink-glow),transparent_70%)]" />
             <h2 className="relative mx-auto max-w-2xl text-3xl font-extrabold tracking-[-0.03em] sm:text-[44px] sm:leading-[1.05]">Prêt à piloter votre restaurant <span className="font-serif font-normal italic text-aube">autrement ?</span></h2>
             <p className="relative mx-auto mt-4 max-w-xl text-base leading-relaxed text-muted">{signupOpen ? "Créez votre compte, reliez vos outils et retrouvez tout votre établissement dans un seul écran." : "Connectez-vous pour retrouver tout votre établissement dans un seul écran."}</p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">

@@ -21,7 +21,7 @@ export function ProductPreview() {
           <span className="ml-3 hidden h-5 flex-1 max-w-64 items-center rounded-full bg-surface px-3 text-[10px] text-muted sm:flex">altair · centre de commande</span>
         </div>
         <div className="grid grid-cols-[52px_1fr] sm:grid-cols-[168px_1fr]">
-          <div className="ink bg-side px-2.5 py-4 sm:px-3">
+          <div className="border-r border-border bg-surface px-2.5 py-4 sm:px-3">
             <div className="mb-5 flex items-center gap-2 px-1"><AltairMark className="h-6 w-6" title="" /><span className="hidden font-display text-[11px] font-bold tracking-[0.3em] sm:block">ALTAIR</span></div>
             {[[LayoutDashboard, "Accueil", true], [LineChart, "Bénéfice", false], [CalendarRange, "Planning", false], [ChefHat, "Fiches techniques", false], [ShieldCheck, "HACCP", false], [Users, "Équipe", false], [Bell, "Alertes", false]].map(([I, l, on]) => {
               const Icon = I as typeof Bell;
@@ -34,7 +34,7 @@ export function ProductPreview() {
           </div>
           <div className="min-w-0 bg-bg p-3 sm:p-5">
             <div className="ink relative overflow-hidden rounded-xl bg-side px-4 py-4">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_90%_0%,rgb(74_99_245/0.55),transparent_70%)]" />
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_90%_0%,var(--ink-glow),transparent_70%)]" />
               <p className="relative font-serif text-xl italic sm:text-2xl">Bonjour, Camille.</p>
               <p className="relative mt-0.5 text-[10px] text-muted">Service du midi · 86 couverts réservés</p>
             </div>

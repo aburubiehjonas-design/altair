@@ -43,10 +43,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app-grid min-h-dvh lg:grid">
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
-      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-[var(--side-border)] bg-side transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
+      <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(280px,86vw)] -translate-x-full overflow-hidden border-r border-border bg-surface transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar limited={limited} haccpOnly={haccpOnly} unread={unread} drafts={drafts} seenRelease={seen} platformAdmin={s.user.platformAdmin} testOrganization={s.org.isTest} />
       </aside>
-      <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#070a18]/55 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
+      <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#1d1a1b]/45 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="min-w-0">
         {s.org.isDemo && (
           <div role="status" className="print:hidden flex items-center justify-center gap-2 border-b border-demo/25 bg-demo/10 px-4 py-1.5 text-center text-xs font-medium text-demo">
@@ -82,7 +82,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className={`${limited ? "ml-auto " : "md:ml-0 ml-auto "}flex shrink-0 items-center gap-0.5`}>
             <FeedbackHeaderButtons unread={notes} />
             <Link href="/profil" className="ml-1 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1 hover:bg-surface-2 sm:pr-3" title="Mon profil et sécurité du compte">
-              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,var(--accent),#7b5cff)] text-[11px] font-bold text-white shadow-xs">{initials(s.user.displayName)}</span>
+              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,var(--accent),var(--aube))] text-[11px] font-bold text-white shadow-xs">{initials(s.user.displayName)}</span>
               <span className="hidden text-left sm:block">
                 <span className="block max-w-36 truncate text-[13px] font-semibold leading-tight text-fg">{s.user.displayName}</span>
                 <span className="block text-[11px] leading-tight text-muted">{ROLE_LABEL[s.ctx.role]}</span>
