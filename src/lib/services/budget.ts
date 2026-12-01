@@ -161,7 +161,7 @@ export async function budgetVsActual(ctx: AccessContext, establishmentIds: strin
 }
 
 /* ------------------------------------------------------------------------------------------------------------------
- * Objectifs calculés depuis l'historique (FIN-BUDGET-002, v0.137.0)
+ * Objectifs calculés depuis l'historique (FIN-BUDGET-002, v0.139.0)
  * ---------------------------------------------------------------------------------------------------------------- */
 
 const daysOf = (p: Period) => Math.round((Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000) + 1;

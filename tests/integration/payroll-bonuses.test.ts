@@ -1,0 +1,75 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift, validateShift } from "@/lib/services/planning";
+import { savePayrollParameters } from "@/lib/services/payroll-cost";
+import { createPayrollBonus, deletePayrollBonus, listPayrollBonuses, PayrollBonusError } from "@/lib/services/payroll-bonuses";
+import { getPayrollTracking } from "@/lib/services/payroll-tracking";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, eva: string;
+const week = { from: "2026-11-02", to: "2026-11-08" };
+const today = "2026-11-04";
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role, establishmentIds: null });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Primes");
+  B = await makeTenant("PrimesAutre");
+  const co = await createCompany(A.ctx, { legalName: "Primes SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Primes" })).id;
+  eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+  // Lundi : 7 h planifiées et validées avec 2 repas.
+  const s1 = await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-02", startTime: "10:00", endTime: "17:00" });
+  await validateShift(A.ctx, s1.id, { actualStart: "10:00", actualEnd: "17:00", meals: 2 });
+  await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", employerChargePct: "40", sourceNote: "Taux fictif" });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
+  it("repas validés non valorisés tant que la valeur du repas manque, puis valorisés et chargés", async () => {
+    const t0 = await getPayrollTracking(A.ctx, est, week, today);
+    expect(t0.actualLoaded.value).toBe("117.60"); // 7 h × 12 × 1,4
+    expect(t0.extras.value).toBeNull();
+    expect(t0.warnings.join(" ")).toMatch(/2 repas validé\(s\) non valorisé\(s\)/);
+    await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", mealValue: "4,50" });
+    const t = await getPayrollTracking(A.ctx, est, week, today);
+    // Repas : 2 × 4,50 = 9 brut ; × 1,4 = 12,60. Ajoutés au prévu et au réel : l'écart ne bouge pas.
+    expect(t.extras.value).toBe("12.60");
+    expect(t.actualLoaded.value).toBe("130.20");
+    expect(t.plannedLoaded.value).toBe("130.20");
+    expect(t.variance.value).toBe("0.00");
+  });
+
+  it("prime saisie : comptée au prévu et au réel de son jour ; future : dans la projection seulement", async () => {
+    await createPayrollBonus(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-03", label: "Prime d'objectif", amountGross: "100" });
+    await createPayrollBonus(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-06", label: "Prime exceptionnelle", amountGross: "50,00" });
+    const t = await getPayrollTracking(A.ctx, est, week, today);
+    // Mardi : 100 × 1,4 = 140 réel ; vendredi : 50 × 1,4 = 70 prévu.
+    expect(t.actualLoaded.value).toBe("270.20");
+    expect(t.projection.value).toBe("340.20");
+    expect(t.extras.value).toBe("222.60");
+    expect(t.days.find((d) => d.date === "2026-11-03")!.actual!.loaded).toBe("140.00");
+    expect(t.teams.find((x) => x.key === "Salle")!.actual.loaded).toBe("270.20");
+    const list = await listPayrollBonuses(A.ctx, est, week);
+    expect(list.map((x) => x.label)).toEqual(["Prime exceptionnelle", "Prime d'objectif"]);
+  });
+
+  it("suppression avec motif et audit ; droits « team.sensitive » ; isolation des organisations", async () => {
+    const [p] = await listPayrollBonuses(A.ctx, est, week);
+    await expect(deletePayrollBonus(A.ctx, { id: p!.id, reason: "" })).rejects.toThrow(PayrollBonusError);
+    await deletePayrollBonus(A.ctx, { id: p!.id, reason: "Saisie en double" });
+    expect((await listPayrollBonuses(A.ctx, est, week)).length).toBe(1);
+    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.entityType, "payroll_bonus")));
+    expect(logs.map((l) => l.action).sort()).toEqual(["payroll.bonus.create", "payroll.bonus.create", "payroll.bonus.delete"]);
+    await expect(listPayrollBonuses(as("manager"), est, week)).rejects.toThrow(PermissionDeniedError);
+    await expect(createPayrollBonus(as("manager"), { establishmentId: est, employeeId: eva, date: "2026-11-03", label: "Prime", amountGross: "10" })).rejects.toThrow(PermissionDeniedError);
+    await expect(listPayrollBonuses(B.ctx, est, week)).rejects.toThrow(PermissionDeniedError);
+    await expect(createPayrollBonus(A.ctx, { establishmentId: est, employeeId: eva, date: "2026-11-03", label: "Prime", amountGross: "0" })).rejects.toThrow();
+  });
+});

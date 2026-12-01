@@ -397,6 +397,14 @@
 - [x] v0.96 : affiches prix et allergènes depuis les fiches techniques, champs automatiques, justificatif proposé
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
+## Masse salariale (30/11/2026, fil parallèle)
+- [x] v0.134 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
+- [x] v0.134 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
+- [x] Majorations dans la masse salariale prévue et réelle (Finance › Masse salariale, v0.134, FIN-PAYROLL-013)
+- [x] Primes saisies et repas (avantage en nature) dans la masse salariale prévue et réelle (v0.135, FIN-PAYROLL-014)
+- [ ] Provision de congés payés, primes et avantages en nature (K-107), avec taux à valider par l'expert-comptable
+- [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
+
 ## Configuration guidée §20 (30/11/2026, fil parallèle)
 - [x] v0.108 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
 - [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
@@ -409,6 +417,11 @@
 - [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
 - [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
+## HACCP automatique (30/11/2026, fil parallèle)
+- [x] v0.136 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
+- [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
+- [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
+- [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
@@ -503,12 +516,12 @@
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
 
-## Terminé (v0.135, 01/12/2026, bénéfice avant et après impôt)
+## Terminé (v0.137, 01/12/2026, bénéfice avant et après impôt)
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente
-- [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.136
-- [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.137
-- [x] Bénéfice par plat vendu avant et après impôt (fiches techniques, charges au prorata du CA, écart matière) — v0.138
-- [x] Explications des chiffres en langage simple (« En clair ») et pré-bilan de l'exercice — v0.139
-- [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-239)
-- [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.140
-- [ ] Vérifier la première lecture Météo-France et INSEE en production (K-240) ; station et zone selon la ville de l'établissement
+- [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.138
+- [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.139
+- [x] Bénéfice par plat vendu avant et après impôt (fiches techniques, charges au prorata du CA, écart matière) — v0.140
+- [x] Explications des chiffres en langage simple (« En clair ») et pré-bilan de l'exercice — v0.141
+- [ ] Pré-bilan : date de clôture par société, immobilisations et amortissements, bilan actif/passif depuis le grand livre Pennylane (K-247)
+- [x] Météo (Météo-France, Paris-Montsouris) et occupation des hôtels à Paris (INSEE) à côté des comparaisons — v0.142
+- [ ] Vérifier la première lecture Météo-France et INSEE en production (K-248) ; station et zone selon la ville de l'établissement

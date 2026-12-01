@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
@@ -19,6 +19,10 @@ const base = (): QuoteInput => ({
 const tokenOf = (link: string) => decodeURIComponent(link.split("#jeton=")[1]!);
 
 beforeAll(async () => {
+  // Horloge fixée au jour du test : les dates d'acceptation (new Date()) tombent dans le mois de TODAY,
+  // quel que soit le jour où la suite tourne (le 1er décembre, elle échouait).
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(`${TODAY}T11:00:00Z`));
   await resetTestDatabase();
   A = await makeTenant("Devis");
   B = await makeTenant("Autre");
@@ -27,7 +31,7 @@ beforeAll(async () => {
   await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
     publicConfig: { address: "resto.test@example.com", senderName: "Le Bistrot", appUrl: "http://localhost:3000" } });
 });
-afterAll(async () => { await pool.end(); });
+afterAll(async () => { vi.useRealTimers(); await pool.end(); });
 
 /** Attend que `n` requêtes de la base de test soient bloquées sur un verrou (ordonnancement déterministe des courses). */
 async function waitForLockWaiters(n: number) {
@@ -112,7 +116,7 @@ describe("devis", () => {
     try {
       // Un premier onglet accepte ; sa transaction n'est pas encore validée quand le second refuse.
       await other.query("begin");
-      await other.query("update quotes set status = 'accepte', accepted_at = now(), accepted_name = 'Jeanne Test', accepted_via = 'lien' where id = $1", [q.id]);
+      await other.query("update quotes set status = 'accepte', accepted_at = $2, accepted_name = 'Jeanne Test', accepted_via = 'lien' where id = $1", [q.id, new Date()]);
       await other.query("insert into audit_log (organization_id, action, entity_type, entity_id) values ($1, 'quote.accept_online', 'quote', $2)", [A.ctx.organizationId, q.id]);
       const refuse = answerQuote(token, { accept: false, note: "Finalement non" }, meta, TODAY);
       refuse.catch(() => {});

@@ -1,5 +1,5 @@
 /**
- * Lecture des données publiques de contexte (v0.140.0), fonctions pures et tolérantes :
+ * Lecture des données publiques de contexte (v0.142.0), fonctions pures et tolérantes :
  *  - INSEE BDM (SDMX-ML) : observations `<Obs TIME_PERIOD="2026-09" OBS_VALUE="81.2" …/>` d'une série identifiée par son idbank ;
  *  - Météo-France, données climatologiques de base quotidiennes (CSV « ; », un fichier compressé par département) :
  *    colonnes NUM_POSTE, AAAAMMJJ, RR (pluie, mm), TN (min, °C), TX (max, °C).

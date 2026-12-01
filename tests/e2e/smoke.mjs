@@ -62,17 +62,24 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
+const FIRST_OF_MONTH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).endsWith("-01");
 const owner = await loginAs("demo.direction@altair.local");
 await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
   await owner.page.waitForURL(BASE + "/");
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
   const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
-  assert.match(v, /€/);
+  // La démo s'arrête la veille : le 1er du mois (heure de Paris), le mois en cours n'a encore aucune vente.
+  assert.match(v, FIRST_OF_MONTH ? /^—$/ : /€/);
   // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
-  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
-  await owner.page.locator('[data-figure="operating_result"] summary').click();
-  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+  // Le résultat estimé du mois n'existe qu'une fois des ventes du mois connues (pas le 1er : voir plus haut).
+  if (!FIRST_OF_MONTH) {
+    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
+    await owner.page.locator('[data-figure="operating_result"] summary').click();
+    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+  } else {
+    assert.match(await owner.page.locator('[data-figure="operating_result"] [data-value]').innerText(), /^—$/);
+  }
   for (const t of ["banque", "factures", "reservations", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
   assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
@@ -171,7 +178,7 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await owner.page.goto(BASE + "/finance/budget");
   const vs = owner.page.locator("[data-budget-vs-actual]");
   await vs.getByText(/Budget et réalisé/).waitFor();
-  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), FIRST_OF_MONTH ? /^—$/ : /% de l'objectif/);
   await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
   await owner.page.getByRole("button", { name: "Afficher" }).click();
   const month = new Date().toISOString().slice(0, 7);
@@ -514,6 +521,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   await p.fill("#c_k-startDate", "2026-01-05");
   await p.fill("#c_k-weeklyHours", "39");
   await p.fill("#c_k-hourlyRateGross", "12,50");
+  assert.equal(await p.inputValue("#c_k-monthlyGross"), "2134,17", "salaire mensuel calculé (39 h, heures majorées HCR)");
   await p.click("button:has-text('Créer le salarié')");
   await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
   await p.getByText("Fiche salarié créée.").waitFor();
@@ -600,6 +608,9 @@ await step("planning rapide : shift prédéfini, glisser-déposer, suppression e
   const row = p.locator("tr", { has: p.getByRole("link", { name: `${first} Testeur` }) });
   // Glisser le shift prédéfini sur le jeudi 26/11.
   const cell = row.locator("td[data-drop$='|2026-11-26']");
+  // Le bandeau de coût (v0.134) repousse la grille : palette et case doivent être à l'écran ensemble, un glisser-déposer
+  // HTML5 ne fait pas défiler la page en cours de route.
+  await p.locator("[data-template-palette]").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await p.locator("[data-template-palette] [data-template-id]").first().dragTo(cell);
   await cell.getByText("7h00 - 15h00 (30mn)").waitFor();
   // Puis déplacer ce shift au vendredi 27/11.
@@ -1119,6 +1130,41 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   await ctx.close();
 });
 
+await step("HACCP automatique : sonde de démonstration hors plage, action corrective ouverte puis close, recherche d'un lot", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  await p.goto(BASE + "/haccp/sondes"); await pick();
+  await p.fill("#sn-name", "Sonde e2e");
+  await p.click("button:has-text('Créer la sonde et son jeton')");
+  await p.getByText("Sonde « Sonde e2e » ajoutée.").waitFor();
+  assert.match(await p.getByLabel("Lien à copier").inputValue(), /^alts_/);
+  await p.reload();
+  const row = p.locator("tr", { hasText: "Sonde e2e" });
+  await row.getByLabel("Température de démonstration").fill("9");
+  await row.locator("button:has-text('Envoyer une mesure de démonstration')").click();
+  await row.getByText("Mesure hors plage enregistrée : action corrective ouverte au registre.").waitFor();
+  let scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `sondes : pas de défilement horizontal (${scrollW}px)`);
+  await p.goto(BASE + "/haccp/actions-correctives"); await pick();
+  const card = p.locator("section", { hasText: "Mesure de la sonde « Sonde e2e »" });
+  await card.getByLabel("Action menée").fill("Porte refermée, produits contrôlés à cœur (e2e)");
+  await card.locator("button:has-text('Clore avec cette action')").click();
+  // Close : elle quitte la liste « À traiter » et apparaît dans « Closes » avec l'action menée.
+  await card.waitFor({ state: "detached" });
+  await p.goto(p.url().replace(/#.*$/, "") + (p.url().includes("?") ? "&" : "?") + "vue=closes");
+  await p.getByText("Porte refermée, produits contrôlés à cœur (e2e)").first().waitFor();
+  scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(scrollW <= 392, `actions correctives : pas de défilement horizontal (${scrollW}px)`);
+  await shot(p, "47-haccp-actions-correctives-mobile");
+  await p.goto(BASE + "/haccp/tracabilite/lot?q=E2E-LOT");
+  await p.getByText("Lardons fumés (e2e)").waitFor();
+  await ctx.close();
+});
+
 await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, panne avec photo, réparée par la direction", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
@@ -1179,7 +1225,9 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.goto(BASE + "/pointeuse/codes");
   await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
   // Préparation de la paie du mois et export pour le cabinet.
-  await p.goto(BASE + `/pointeuse/paie?m=${new Date().toISOString().slice(0, 7)}`);
+  // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
+  const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);
+  await p.goto(BASE + `/pointeuse/paie?m=${monday.toISOString().slice(0, 7)}`);
   await p.locator("[data-payroll]").waitFor();
   const href = await p.locator("[data-payroll-export]").getAttribute("href");
   const csv = await p.request.get(BASE + href);
@@ -2428,6 +2476,33 @@ await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de l
   await g.ctx.close();
 });
 
+await step("masse salariale : prévu, réel, ratio et détail par jour", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/finance/masse-salariale?p=mois");
+  await g.page.locator("[data-section=payroll-tracking]").waitFor();
+  for (const k of ["payroll_planned_loaded", "payroll_actual_loaded", "payroll_variance", "payroll_projection", "labor_ratio_actual"]) await g.page.locator(`[data-figure=${k}]`).waitFor();
+  await g.page.locator("[data-section=payroll-days]").waitFor();
+  await g.page.getByText("Semaine prochaine").click();
+  await g.page.waitForURL(/p=semaine-suivante/);
+  await g.page.locator("[data-section=payroll-tracking]").waitFor();
+  await shot(g.page, "masse-salariale");
+  // Primes (FIN-PAYROLL-014) : ajout puis suppression avec motif.
+  await g.page.locator("[data-section=payroll-bonuses]").waitFor();
+  await g.page.selectOption("#pb-emp", { index: 1 });
+  await g.page.fill("#pb-label", "Prime e2e");
+  await g.page.fill("#pb-amount", "120");
+  await g.page.click("button:has-text('Ajouter la prime')");
+  await g.page.getByText("Prime ajoutée.").waitFor();
+  const row = g.page.locator("[data-bonus='Prime e2e']");
+  await row.waitFor();
+  await row.locator("input[name=reason]").fill("Test e2e");
+  g.page.once("dialog", (d) => d.accept());
+  await row.locator("button:has-text('Supprimer')").click();
+  await row.waitFor({ state: "detached" });
+  await g.ctx.close();
+});
+
 await step("configuration guidée : 5 phases, prochaine étape, « pas concerné » puis annulation", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
@@ -2614,6 +2689,23 @@ await step("lien contrôleur : création, consultation sans compte sur télépho
   await p.reload();
   await p.getByText("Ce lien n'est plus valable").waitFor();
   await ctx.close();
+  await g.ctx.close();
+});
+
+await step("planning : bandeau de coût par jour et semaine, ventes budgétées", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/planning");
+  const strip = g.page.locator("[data-section=planning-strip]");
+  await strip.waitFor();
+  await strip.getByText("Coût estimé des shifts").waitFor();
+  await strip.getByText("Ventes budgétées par jour (facultatif)").click();
+  const first = strip.locator("input[name^=d_]").first();
+  await first.fill("1234");
+  await strip.getByRole("button", { name: "Enregistrer" }).click();
+  await strip.getByText("Ventes budgétées enregistrées.").waitFor();
+  await strip.getByText(/1\D?234,00/).first().waitFor();
+  await shot(g.page, "planning-bandeau");
   await g.ctx.close();
 });
 

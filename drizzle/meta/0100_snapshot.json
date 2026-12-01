@@ -1,5 +1,5 @@
 {
-  "id": "864ab27d-0a38-42f4-9c30-f55a2aa4ffb1",
+  "id": "d2fb5a18-8dea-42a4-9cac-1b4404fb8798",
   "prevId": "b11bd325-95e7-4a5f-886d-7aaf22d4e76f",
   "version": "7",
   "dialect": "postgresql",
@@ -5647,12 +5647,6 @@
         },
         "hr_settings": {
           "name": "hr_settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tax_settings": {
-          "name": "tax_settings",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -17060,6 +17054,170 @@
       },
       "isRLSEnabled": false
     },
+    "public.payroll_bonuses": {
+      "name": "payroll_bonuses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_gross": {
+          "name": "amount_gross",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payroll_bonuses_est_date_idx": {
+          "name": "payroll_bonuses_est_date_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payroll_bonuses_org_idx": {
+          "name": "payroll_bonuses_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payroll_bonuses_organization_id_organizations_id_fk": {
+          "name": "payroll_bonuses_organization_id_organizations_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_establishment_id_establishments_id_fk": {
+          "name": "payroll_bonuses_establishment_id_establishments_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_employee_id_employees_id_fk": {
+          "name": "payroll_bonuses_employee_id_employees_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_created_by_users_id_fk": {
+          "name": "payroll_bonuses_created_by_users_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "payroll_bonuses_amount_ck": {
+          "name": "payroll_bonuses_amount_ck",
+          "value": "\"payroll_bonuses\".\"amount_gross\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.payroll_parameters": {
       "name": "payroll_parameters",
       "schema": "",
@@ -17104,6 +17262,18 @@
         "source_note": {
           "name": "source_note",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_productivity_ht": {
+          "name": "min_productivity_ht",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meal_value": {
+          "name": "meal_value",
+          "type": "numeric(8, 4)",
           "primaryKey": false,
           "notNull": false
         },
@@ -17207,6 +17377,14 @@
         "payroll_parameters_pct_ck": {
           "name": "payroll_parameters_pct_ck",
           "value": "(\"payroll_parameters\".\"employer_charge_pct\" IS NULL OR \"payroll_parameters\".\"employer_charge_pct\" BETWEEN 0 AND 100) AND (\"payroll_parameters\".\"labor_alert_pct\" IS NULL OR \"payroll_parameters\".\"labor_alert_pct\" BETWEEN 0 AND 100)"
+        },
+        "payroll_parameters_prod_ck": {
+          "name": "payroll_parameters_prod_ck",
+          "value": "\"payroll_parameters\".\"min_productivity_ht\" IS NULL OR \"payroll_parameters\".\"min_productivity_ht\" > 0"
+        },
+        "payroll_parameters_meal_ck": {
+          "name": "payroll_parameters_meal_ck",
+          "value": "\"payroll_parameters\".\"meal_value\" IS NULL OR \"payroll_parameters\".\"meal_value\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -17562,6 +17740,151 @@
         "planning_absences_part_ck": {
           "name": "planning_absences_part_ck",
           "value": "\"planning_absences\".\"part\" IN ('journee', 'matin', 'apres_midi')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.planning_day_budgets": {
+      "name": "planning_day_budgets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_ht": {
+          "name": "sales_ht",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "planning_day_budgets_uq": {
+          "name": "planning_day_budgets_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planning_day_budgets_org_idx": {
+          "name": "planning_day_budgets_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planning_day_budgets_organization_id_organizations_id_fk": {
+          "name": "planning_day_budgets_organization_id_organizations_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_day_budgets_establishment_id_establishments_id_fk": {
+          "name": "planning_day_budgets_establishment_id_establishments_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_day_budgets_updated_by_users_id_fk": {
+          "name": "planning_day_budgets_updated_by_users_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "planning_day_budgets_ck": {
+          "name": "planning_day_budgets_ck",
+          "value": "\"planning_day_budgets\".\"sales_ht\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -25861,7 +26184,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -29374,7 +29697,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

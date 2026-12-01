@@ -1,6 +1,6 @@
 {
-  "id": "839b083f-d167-44f0-84ce-61b9aaff3c47",
-  "prevId": "952a50dd-07ca-4067-94e4-71c581f3dae8",
+  "id": "22745bd7-852e-4dd0-b544-d165d5d9669e",
+  "prevId": "839b083f-d167-44f0-84ce-61b9aaff3c47",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12247,6 +12247,218 @@
       },
       "isRLSEnabled": false
     },
+    "public.haccp_corrective_actions": {
+      "name": "haccp_corrective_actions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dedup_key": {
+          "name": "dedup_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detected_at": {
+          "name": "detected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "action_taken": {
+          "name": "action_taken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "haccp_corrective_actions_dedup_uq": {
+          "name": "haccp_corrective_actions_dedup_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dedup_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "haccp_corrective_actions_open_idx": {
+          "name": "haccp_corrective_actions_open_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "detected_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"haccp_corrective_actions\".\"closed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "haccp_corrective_actions_organization_id_organizations_id_fk": {
+          "name": "haccp_corrective_actions_organization_id_organizations_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "haccp_corrective_actions_establishment_id_establishments_id_fk": {
+          "name": "haccp_corrective_actions_establishment_id_establishments_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "haccp_corrective_actions_closed_by_users_id_fk": {
+          "name": "haccp_corrective_actions_closed_by_users_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "closed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "haccp_corrective_actions_created_by_users_id_fk": {
+          "name": "haccp_corrective_actions_created_by_users_id_fk",
+          "tableFrom": "haccp_corrective_actions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "haccp_corrective_actions_source_ck": {
+          "name": "haccp_corrective_actions_source_ck",
+          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel')"
+        },
+        "haccp_corrective_actions_close_ck": {
+          "name": "haccp_corrective_actions_close_ck",
+          "value": "(\"haccp_corrective_actions\".\"closed_at\" IS NULL) = (\"haccp_corrective_actions\".\"action_taken\" IS NULL) AND (\"haccp_corrective_actions\".\"closed_at\" IS NULL) = (\"haccp_corrective_actions\".\"closed_by\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.incidents": {
       "name": "incidents",
       "schema": "",
@@ -17193,6 +17405,170 @@
       },
       "isRLSEnabled": false
     },
+    "public.payroll_bonuses": {
+      "name": "payroll_bonuses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_gross": {
+          "name": "amount_gross",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payroll_bonuses_est_date_idx": {
+          "name": "payroll_bonuses_est_date_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payroll_bonuses_org_idx": {
+          "name": "payroll_bonuses_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payroll_bonuses_organization_id_organizations_id_fk": {
+          "name": "payroll_bonuses_organization_id_organizations_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_establishment_id_establishments_id_fk": {
+          "name": "payroll_bonuses_establishment_id_establishments_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_employee_id_employees_id_fk": {
+          "name": "payroll_bonuses_employee_id_employees_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payroll_bonuses_created_by_users_id_fk": {
+          "name": "payroll_bonuses_created_by_users_id_fk",
+          "tableFrom": "payroll_bonuses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "payroll_bonuses_amount_ck": {
+          "name": "payroll_bonuses_amount_ck",
+          "value": "\"payroll_bonuses\".\"amount_gross\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.payroll_parameters": {
       "name": "payroll_parameters",
       "schema": "",
@@ -17237,6 +17613,18 @@
         "source_note": {
           "name": "source_note",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_productivity_ht": {
+          "name": "min_productivity_ht",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meal_value": {
+          "name": "meal_value",
+          "type": "numeric(8, 4)",
           "primaryKey": false,
           "notNull": false
         },
@@ -17340,6 +17728,14 @@
         "payroll_parameters_pct_ck": {
           "name": "payroll_parameters_pct_ck",
           "value": "(\"payroll_parameters\".\"employer_charge_pct\" IS NULL OR \"payroll_parameters\".\"employer_charge_pct\" BETWEEN 0 AND 100) AND (\"payroll_parameters\".\"labor_alert_pct\" IS NULL OR \"payroll_parameters\".\"labor_alert_pct\" BETWEEN 0 AND 100)"
+        },
+        "payroll_parameters_prod_ck": {
+          "name": "payroll_parameters_prod_ck",
+          "value": "\"payroll_parameters\".\"min_productivity_ht\" IS NULL OR \"payroll_parameters\".\"min_productivity_ht\" > 0"
+        },
+        "payroll_parameters_meal_ck": {
+          "name": "payroll_parameters_meal_ck",
+          "value": "\"payroll_parameters\".\"meal_value\" IS NULL OR \"payroll_parameters\".\"meal_value\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -17807,6 +18203,151 @@
         "planning_absences_part_ck": {
           "name": "planning_absences_part_ck",
           "value": "\"planning_absences\".\"part\" IN ('journee', 'matin', 'apres_midi')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.planning_day_budgets": {
+      "name": "planning_day_budgets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sales_ht": {
+          "name": "sales_ht",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "planning_day_budgets_uq": {
+          "name": "planning_day_budgets_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planning_day_budgets_org_idx": {
+          "name": "planning_day_budgets_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planning_day_budgets_organization_id_organizations_id_fk": {
+          "name": "planning_day_budgets_organization_id_organizations_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_day_budgets_establishment_id_establishments_id_fk": {
+          "name": "planning_day_budgets_establishment_id_establishments_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planning_day_budgets_updated_by_users_id_fk": {
+          "name": "planning_day_budgets_updated_by_users_id_fk",
+          "tableFrom": "planning_day_budgets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "planning_day_budgets_ck": {
+          "name": "planning_day_budgets_ck",
+          "value": "\"planning_day_budgets\".\"sales_ht\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -20775,6 +21316,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "quantity": {
+          "name": "quantity",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stock_lot_id": {
+          "name": "stock_lot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "packaging_ok": {
           "name": "packaging_ok",
           "type": "boolean",
@@ -20852,6 +21405,19 @@
           "tableTo": "purchase_items",
           "columnsFrom": [
             "item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "reception_control_lines_stock_lot_id_stock_expiry_lots_id_fk": {
+          "name": "reception_control_lines_stock_lot_id_stock_expiry_lots_id_fk",
+          "tableFrom": "reception_control_lines",
+          "tableTo": "stock_expiry_lots",
+          "columnsFrom": [
+            "stock_lot_id"
           ],
           "columnsTo": [
             "id"
@@ -30375,7 +30941,13 @@
           "name": "recorded_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "sensor_id": {
+          "name": "sensor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "cancelled_at": {
           "name": "cancelled_at",
@@ -30451,6 +31023,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "temperature_readings_sensor_idx": {
+          "name": "temperature_readings_sensor_idx",
+          "columns": [
+            {
+              "expression": "sensor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "read_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -30506,6 +31099,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "temperature_readings_sensor_id_temperature_sensors_id_fk": {
+          "name": "temperature_readings_sensor_id_temperature_sensors_id_fk",
+          "tableFrom": "temperature_readings",
+          "tableTo": "temperature_sensors",
+          "columnsFrom": [
+            "sensor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "temperature_readings_cancelled_by_users_id_fk": {
           "name": "temperature_readings_cancelled_by_users_id_fk",
           "tableFrom": "temperature_readings",
@@ -30526,7 +31132,200 @@
       "checkConstraints": {
         "temperature_readings_action_ck": {
           "name": "temperature_readings_action_ck",
-          "value": "\"temperature_readings\".\"conform\" OR \"temperature_readings\".\"corrective_action\" IS NOT NULL"
+          "value": "\"temperature_readings\".\"conform\" OR \"temperature_readings\".\"corrective_action\" IS NOT NULL OR \"temperature_readings\".\"sensor_id\" IS NOT NULL"
+        },
+        "temperature_readings_author_ck": {
+          "name": "temperature_readings_author_ck",
+          "value": "\"temperature_readings\".\"recorded_by\" IS NOT NULL OR \"temperature_readings\".\"sensor_id\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.temperature_sensors": {
+      "name": "temperature_sensors",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "equipment_id": {
+          "name": "equipment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hint": {
+          "name": "token_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keep_every_minutes": {
+          "name": "keep_every_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 15
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_temperature": {
+          "name": "last_temperature",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "temperature_sensors_token_uq": {
+          "name": "temperature_sensors_token_uq",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "temperature_sensors_est_idx": {
+          "name": "temperature_sensors_est_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "temperature_sensors_organization_id_organizations_id_fk": {
+          "name": "temperature_sensors_organization_id_organizations_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "temperature_sensors_establishment_id_establishments_id_fk": {
+          "name": "temperature_sensors_establishment_id_establishments_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "temperature_sensors_equipment_id_equipment_id_fk": {
+          "name": "temperature_sensors_equipment_id_equipment_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "equipment",
+          "columnsFrom": [
+            "equipment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "temperature_sensors_created_by_users_id_fk": {
+          "name": "temperature_sensors_created_by_users_id_fk",
+          "tableFrom": "temperature_sensors",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "temperature_sensors_keep_ck": {
+          "name": "temperature_sensors_keep_ck",
+          "value": "\"temperature_sensors\".\"keep_every_minutes\" BETWEEN 1 AND 240"
         }
       },
       "isRLSEnabled": false

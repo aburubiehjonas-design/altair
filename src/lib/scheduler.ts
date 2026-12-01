@@ -8,6 +8,7 @@ import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { runMessageReminders } from "@/lib/services/messaging";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
+import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { expireStaleSwaps } from "@/lib/services/shift-swaps";
 import { runAutoSyncs } from "@/lib/services/connect";
@@ -49,6 +50,10 @@ export async function tick(now = new Date()) {
   if (running) return;
   running = true;
   try {
+    // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
+    // avant les automatisations pour qu'elles les signalent dans la même passe.
+    const h = await runHaccpAutomation(now);
+    if (h.opened) console.info(`[planificateur] HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`);
     // Automatisations d'abord : leurs e-mails partent dans la même passe.
     const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
     if (a.notified || a.drafts) console.info(`[planificateur] automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
@@ -56,7 +61,7 @@ export async function tick(now = new Date()) {
     // Rien sans identifiant client Google configuré ; organisations de démonstration exclues ; arrêt d'urgence respecté.
     const gr = await runGoogleReviews(now);
     if (gr.added || gr.published) console.info(`[planificateur] avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
-    // Actualités Google (v0.133) : brouillons expirés, préparation (IA ou modèle) des créneaux à venir, publication des actualités
+    // Actualités Google (v0.136) : brouillons expirés, préparation (IA ou modèle) des créneaux à venir, publication des actualités
     // validées (8 h – 22 h). Sans accès Google : rien n'est envoyé (« en attente d'accès »). Une erreur ici n'arrête pas la passe.
     try {
       const gp = await runGooglePosts(now, publicAppUrl());
@@ -78,7 +83,7 @@ export async function tick(now = new Date()) {
     const cl = await runChecklistReminders(now);
     if (cl.reminded || cl.escalated) console.info(`[planificateur] check-lists en retard : ${cl.reminded} rappel(s), ${cl.escalated} relance(s)`);
     // Connecteurs en synchronisation automatique (ALTAIR Connect) : lecture due, reprise progressive après une erreur.
-    // Données publiques (v0.140) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
+    // Données publiques (v0.142) : météo de Paris (Météo-France) et occupation des hôtels (INSEE), au plus une fois par jour.
     try {
       const cx = await runContextSync(now, { hour: parisHour(now) });
       if (cx.insee !== null || cx.meteo !== null) console.info(`[planificateur] données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);

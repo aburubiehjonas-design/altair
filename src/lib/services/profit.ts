@@ -1,5 +1,5 @@
 /**
- * Vue Bénéfice (v0.135, FINANCIAL_RULES.md §7 sexies, FIN-PROFIT-001 à 004) : bénéfice avant et après impôt estimé par
+ * Vue Bénéfice (v0.137, FINANCIAL_RULES.md §7 sexies, FIN-PROFIT-001 à 004) : bénéfice avant et après impôt estimé par
  * heure, jour, semaine ou mois, avec comparaison au choix (même jour l'an dernier, même date, période précédente).
  * Tout est calculé à partir des données déjà reliées (ventes de caisse importées, achats et inventaires, planning,
  * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par

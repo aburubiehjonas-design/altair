@@ -1,5 +1,5 @@
 /**
- * Catégories Pennylane → postes ALTAIR (v0.136, FINANCIAL_RULES.md §22, FIN-PENNY-001 à 003). Fonctions pures.
+ * Catégories Pennylane → postes ALTAIR (v0.138, FINANCIAL_RULES.md §22, FIN-PENNY-001 à 003). Fonctions pures.
  *
  * Documentation lue le 01/12/2026 (pennylane.readme.io, API v2) :
  * - GET /supplier_invoices/{id}/categories et GET /transactions/{id}/categories → `items` : `id`, `label`, `weight`

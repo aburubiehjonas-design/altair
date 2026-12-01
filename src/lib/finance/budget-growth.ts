@@ -1,5 +1,5 @@
 /**
- * Objectifs calculés depuis l'historique (FIN-BUDGET-002, v0.137.0) : la direction choisit une base (même mois de
+ * Objectifs calculés depuis l'historique (FIN-BUDGET-002, v0.139.0) : la direction choisit une base (même mois de
  * l'année précédente, mois précédent, ou chaque jour J−364) et un pourcentage d'évolution ; ALTAIR en déduit le CA,
  * les couverts, les charges, le food cost, le beverage cost et le labor cost visés.
  *

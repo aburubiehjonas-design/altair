@@ -6,6 +6,7 @@
  * deux jours de repos par semaine. Ce sont des alertes d'aide : la décision reste à l'employeur.
  */
 import { D } from "@/lib/finance";
+import { paidMonthlyHours } from "./salary";
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -128,12 +129,14 @@ export function hourlyRate(c: { hourlyRateGross: string | null; monthlyGross: st
 export type RateMethod = "hourly" | "monthly_converted";
 /**
  * Même règle que {@link hourlyRate}, avec la méthode utilisée (FIN-PAYROLL-001) : « hourly » = taux horaire brut du contrat ;
- * « monthly_converted » = salaire mensuel brut ÷ (durée hebdomadaire du contrat × 52 ÷ 12), sans arrondi (40 chiffres).
+ * « monthly_converted » = salaire mensuel brut ÷ heures payées par mois (`paidMonthlyHours` : durée × 52 ÷ 12, heures au-delà de 35 h majorées HCR), sans arrondi.
  */
 export function hourlyRateWithMethod(c: { hourlyRateGross: string | null; monthlyGross: string | null; weeklyHours: string | null } | null): { rate: D; method: RateMethod } | null {
   if (!c) return null;
   if (c.hourlyRateGross) return { rate: new D(c.hourlyRateGross), method: "hourly" };
-  if (c.monthlyGross && c.weeklyHours && new D(c.weeklyHours).gt(0)) return { rate: new D(c.monthlyGross).div(new D(c.weeklyHours).times(52).div(12)), method: "monthly_converted" };
+  // Heures payées par mois (v0.134, FIN-PAYROLL-012) : au-delà de 35 h, heures majorées HCR comprises dans le salaire.
+  const paid = c.monthlyGross && c.weeklyHours ? paidMonthlyHours(new D(c.weeklyHours).toFixed()) : null;
+  if (c.monthlyGross && paid) return { rate: new D(c.monthlyGross).div(paid), method: "monthly_converted" };
   return null;
 }
 /** Coût brut estimé (hors charges patronales) d'un nombre de minutes. */
