@@ -2353,16 +2353,15 @@ await step("assistant IA : désactivé sans clé, jamais relié en démonstratio
   }
 });
 
-await step("thème clair", async () => {
+await step("thème clair unique : plus de mode sombre ni de bouton de bascule", async () => {
   const p = owner.page;
+  // Un ancien choix « sombre » mémorisé et un appareil réglé en sombre (colorScheme du contexte) ne changent rien.
+  await p.evaluate(() => { try { localStorage.setItem("altair-theme", "dark"); } catch { /* stockage indisponible */ } });
   await p.goto(BASE + "/");
-  const initial = await p.evaluate(() => document.documentElement.dataset.theme);
-  await p.click('button[aria-label^="Passer en mode"]');
-  const next = await p.evaluate(() => document.documentElement.dataset.theme);
-  assert.notEqual(next, initial);
-  await shot(p, next === "light" ? "08-dashboard-clair" : "08-dashboard-sombre");
-  await p.reload();
-  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), next, "thème mémorisé");
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), "light");
+  assert.equal(await p.locator('button[aria-label^="Passer en mode"]').count(), 0, "bouton de thème retiré");
+  assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "light");
+  await shot(p, "08-dashboard-clair");
 });
 await owner.ctx.close();
 

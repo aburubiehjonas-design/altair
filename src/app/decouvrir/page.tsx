@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, Banknote, CalendarRange, ChefHat, CircleCheck, FileSearch, Link2, LineChart, Lock, MessageSquareQuote, PackageSearch, ShieldCheck, Sparkles, Star, Users, type LucideIcon } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ProductPreview } from "@/components/site/product-preview";
-import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { buttonClass } from "@/components/ui/primitives";
 import { signupAvailability } from "@/lib/services/signup";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -52,7 +51,6 @@ export default async function SitePage() {
             <a href="#confiance" className="rounded-full px-3 py-1.5 hover:bg-surface-2 hover:text-fg">Confiance</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
             {signupOpen && <Link href="/login" className="hidden h-9 items-center rounded-full px-3.5 text-sm font-semibold text-fg/85 hover:bg-surface-2 hover:text-fg sm:inline-flex">Se connecter</Link>}
             <Link href={primary.href} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#0b1024] shadow-xs hover:bg-white/90">{primary.label}</Link>
           </div>
@@ -72,7 +70,7 @@ export default async function SitePage() {
             <a href="#fonctionnalites" className="inline-flex h-12 items-center rounded-full border border-border-strong px-6 text-[15px] font-semibold text-fg hover:bg-surface-2">Découvrir ALTAIR</a>
           </div>
           <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px] text-muted">
-            {["Fonctionne sur ordinateur, tablette et téléphone", "S'installe comme une application", "Thème clair ou sombre"].map((t) => (
+            {["Fonctionne sur ordinateur, tablette et téléphone", "S'installe comme une application", "Rien à installer sur vos postes"].map((t) => (
               <li key={t} className="inline-flex items-center gap-1.5"><BadgeCheck className="h-4 w-4 text-accent" aria-hidden />{t}</li>
             ))}
           </ul>
