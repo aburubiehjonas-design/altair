@@ -25,7 +25,7 @@ import {
   type GoogleEstConfig, type GoogleOrgConfig, type GoogleSyncResult, type Tx,
 } from "./google-connection";
 import { GOOGLE_ACCOUNT_PROVIDER } from "./google-account";
-import { OPEN_PUBLICATION, forgetSyncedReviews } from "./google-review-cleanup";
+import { OPEN_PUBLICATION, forgetSyncedReviews, releaseGooglePostData } from "./google-review-cleanup";
 
 export { GoogleError, GOOGLE_PROVIDER };
 const C = schema.integrationConnections, V = schema.reviews;
@@ -100,7 +100,7 @@ export async function setEstablishmentLocation(ctx: AccessContext, establishment
     if (before) await tx.update(C).set(values).where(eq(C.id, before.id));
     else await tx.insert(C).values({ organizationId: ctx.organizationId, establishmentId, provider: GOOGLE_PROVIDER, ...values });
     let reviewsDeleted = 0, reviewsUnlinked = 0;
-    let autopublishReset = false, publicationsCancelled = 0;
+    let autopublishReset = false, publicationsCancelled = 0, postsCancelled = 0, postAutopublishReset = 0;
     if (prev && prev !== locationName) {
       // La publication automatique a été confirmée pour l'ancienne fiche : elle ne vaut pas pour une autre fiche (ni après
       // un « délier puis relier »). Publications ouvertes annulées et réglage effacé AVANT d'oublier les avis, pour qu'aucun
@@ -114,9 +114,12 @@ export async function setEstablishmentLocation(ctx: AccessContext, establishment
       autopublishReset = del.length > 0;
       const r = await forgetSyncedReviews(tx, ctx.organizationId, eq(V.establishmentId, establishmentId), new Date());
       reviewsDeleted = r.deleted; reviewsUnlinked = r.unlinked;
+      // Actualités Google (v0.133) : préparées pour l'ancienne fiche, annulées ; publication automatique à reconfirmer.
+      const gp = await releaseGooglePostData(tx, ctx.organizationId, establishmentId, "Établissement Google changé.", new Date());
+      postsCancelled = gp.postsCancelled; postAutopublishReset = gp.postAutopublishReset;
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google.location_set", entityType: "establishment", entityId: establishmentId,
-      before: { location: prev }, after: { location: locationName, title: loc?.title ?? null, reviewsDeleted, reviewsUnlinked, autopublishReset, publicationsCancelled } });
+      before: { location: prev }, after: { location: locationName, title: loc?.title ?? null, reviewsDeleted, reviewsUnlinked, autopublishReset, publicationsCancelled, postsCancelled, postAutopublishReset } });
     return { reviewsDeleted, reviewsUnlinked };
   });
 }

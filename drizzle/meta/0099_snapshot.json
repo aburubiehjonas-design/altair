@@ -1,5 +1,5 @@
 {
-  "id": "cf954e4f-d4b4-4e5a-be6e-6d58f9ccea0d",
+  "id": "b11bd325-95e7-4a5f-886d-7aaf22d4e76f",
   "prevId": "ac464bec-19a6-4528-8ed6-7f7983fbb0e2",
   "version": "7",
   "dialect": "postgresql",
@@ -11376,6 +11376,738 @@
       },
       "isRLSEnabled": false
     },
+    "public.google_post_settings": {
+      "name": "google_post_settings",
+      "schema": "",
+      "columns": {
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "schedule_mode": {
+          "name": "schedule_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'per_week'"
+        },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[2,5]::integer[]"
+        },
+        "per_week": {
+          "name": "per_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
+        "post_time": {
+          "name": "post_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'10:00'"
+        },
+        "lead_hours": {
+          "name": "lead_hours",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 48
+        },
+        "src_menu": {
+          "name": "src_menu",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "src_events": {
+          "name": "src_events",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "src_hours": {
+          "name": "src_hours",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "src_best_sellers": {
+          "name": "src_best_sellers",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "src_seasonal": {
+          "name": "src_seasonal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "src_reviews": {
+          "name": "src_reviews",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "review_min_rating": {
+          "name": "review_min_rating",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "default_cta_type": {
+          "name": "default_cta_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_cta_url": {
+          "name": "default_cta_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'fr'"
+        },
+        "autopublish": {
+          "name": "autopublish",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "enabled_by": {
+          "name": "enabled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enabled_at": {
+          "name": "enabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmation": {
+          "name": "confirmation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_reason": {
+          "name": "paused_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_generated_at": {
+          "name": "last_generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "google_post_settings_org_idx": {
+          "name": "google_post_settings_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "google_post_settings_establishment_id_establishments_id_fk": {
+          "name": "google_post_settings_establishment_id_establishments_id_fk",
+          "tableFrom": "google_post_settings",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_post_settings_organization_id_organizations_id_fk": {
+          "name": "google_post_settings_organization_id_organizations_id_fk",
+          "tableFrom": "google_post_settings",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_post_settings_enabled_by_users_id_fk": {
+          "name": "google_post_settings_enabled_by_users_id_fk",
+          "tableFrom": "google_post_settings",
+          "tableTo": "users",
+          "columnsFrom": [
+            "enabled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "google_post_settings_updated_by_users_id_fk": {
+          "name": "google_post_settings_updated_by_users_id_fk",
+          "tableFrom": "google_post_settings",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "google_post_settings_mode_ck": {
+          "name": "google_post_settings_mode_ck",
+          "value": "\"google_post_settings\".\"schedule_mode\" IN ('weekdays', 'per_week')"
+        },
+        "google_post_settings_weekdays_ck": {
+          "name": "google_post_settings_weekdays_ck",
+          "value": "cardinality(\"google_post_settings\".\"weekdays\") BETWEEN 1 AND 7 AND \"google_post_settings\".\"weekdays\" <@ ARRAY[1,2,3,4,5,6,7]::integer[]"
+        },
+        "google_post_settings_per_week_ck": {
+          "name": "google_post_settings_per_week_ck",
+          "value": "\"google_post_settings\".\"per_week\" BETWEEN 1 AND 7"
+        },
+        "google_post_settings_time_ck": {
+          "name": "google_post_settings_time_ck",
+          "value": "\"google_post_settings\".\"post_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        },
+        "google_post_settings_lead_ck": {
+          "name": "google_post_settings_lead_ck",
+          "value": "\"google_post_settings\".\"lead_hours\" BETWEEN 12 AND 168"
+        },
+        "google_post_settings_rating_ck": {
+          "name": "google_post_settings_rating_ck",
+          "value": "\"google_post_settings\".\"review_min_rating\" BETWEEN 4 AND 5"
+        },
+        "google_post_settings_cta_ck": {
+          "name": "google_post_settings_cta_ck",
+          "value": "\"google_post_settings\".\"default_cta_type\" IS NULL OR \"google_post_settings\".\"default_cta_type\" IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')"
+        },
+        "google_post_settings_autopublish_ck": {
+          "name": "google_post_settings_autopublish_ck",
+          "value": "NOT \"google_post_settings\".\"autopublish\" OR \"google_post_settings\".\"confirmation\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.google_posts": {
+      "name": "google_posts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generator": {
+          "name": "generator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rationale": {
+          "name": "rationale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "facts": {
+          "name": "facts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "topic_type": {
+          "name": "topic_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'STANDARD'"
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cta_type": {
+          "name": "cta_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cta_url": {
+          "name": "cta_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_title": {
+          "name": "event_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_start_date": {
+          "name": "event_start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_start_time": {
+          "name": "event_start_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_end_date": {
+          "name": "event_end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_end_time": {
+          "name": "event_end_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_coupon": {
+          "name": "offer_coupon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_url": {
+          "name": "offer_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_terms": {
+          "name": "offer_terms",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visual_id": {
+          "name": "visual_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image": {
+          "name": "image",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_mime": {
+          "name": "image_mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "public_token": {
+          "name": "public_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scheduled_for": {
+          "name": "scheduled_for",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "blocked_words": {
+          "name": "blocked_words",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_name": {
+          "name": "google_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_state": {
+          "name": "google_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_url": {
+          "name": "search_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_cost_usd": {
+          "name": "ai_cost_usd",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "google_posts_due_idx": {
+          "name": "google_posts_due_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_posts_cal_idx": {
+          "name": "google_posts_cal_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scheduled_for",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_posts_source_uq": {
+          "name": "google_posts_source_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"google_posts\".\"source_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_posts_token_uq": {
+          "name": "google_posts_token_uq",
+          "columns": [
+            {
+              "expression": "public_token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "google_posts_organization_id_organizations_id_fk": {
+          "name": "google_posts_organization_id_organizations_id_fk",
+          "tableFrom": "google_posts",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_posts_establishment_id_establishments_id_fk": {
+          "name": "google_posts_establishment_id_establishments_id_fk",
+          "tableFrom": "google_posts",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_posts_visual_id_studio_visuals_id_fk": {
+          "name": "google_posts_visual_id_studio_visuals_id_fk",
+          "tableFrom": "google_posts",
+          "tableTo": "studio_visuals",
+          "columnsFrom": [
+            "visual_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "google_posts_approved_by_users_id_fk": {
+          "name": "google_posts_approved_by_users_id_fk",
+          "tableFrom": "google_posts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "approved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "google_posts_created_by_users_id_fk": {
+          "name": "google_posts_created_by_users_id_fk",
+          "tableFrom": "google_posts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "google_posts_source_ck": {
+          "name": "google_posts_source_ck",
+          "value": "\"google_posts\".\"source\" IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis')"
+        },
+        "google_posts_generator_ck": {
+          "name": "google_posts_generator_ck",
+          "value": "\"google_posts\".\"generator\" IN ('ia', 'modele', 'humain')"
+        },
+        "google_posts_topic_ck": {
+          "name": "google_posts_topic_ck",
+          "value": "\"google_posts\".\"topic_type\" IN ('STANDARD', 'EVENT', 'OFFER')"
+        },
+        "google_posts_status_ck": {
+          "name": "google_posts_status_ck",
+          "value": "\"google_posts\".\"status\" IN ('brouillon', 'planifie', 'publishing', 'publie', 'echec', 'bloque', 'annule', 'expire', 'retire')"
+        },
+        "google_posts_summary_ck": {
+          "name": "google_posts_summary_ck",
+          "value": "char_length(\"google_posts\".\"summary\") BETWEEN 1 AND 1500"
+        },
+        "google_posts_cta_ck": {
+          "name": "google_posts_cta_ck",
+          "value": "\"google_posts\".\"cta_type\" IS NULL OR \"google_posts\".\"cta_type\" IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')"
+        },
+        "google_posts_image_ck": {
+          "name": "google_posts_image_ck",
+          "value": "(\"google_posts\".\"image\" IS NULL) = (\"google_posts\".\"image_mime\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.incidents": {
       "name": "incidents",
       "schema": "",
@@ -16828,130 +17560,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.planning_day_notes": {
-      "name": "planning_day_notes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "planning_day_notes_uq": {
-          "name": "planning_day_notes_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "planning_day_notes_organization_id_organizations_id_fk": {
-          "name": "planning_day_notes_organization_id_organizations_id_fk",
-          "tableFrom": "planning_day_notes",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_notes_establishment_id_establishments_id_fk": {
-          "name": "planning_day_notes_establishment_id_establishments_id_fk",
-          "tableFrom": "planning_day_notes",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "planning_day_notes_updated_by_users_id_fk": {
-          "name": "planning_day_notes_updated_by_users_id_fk",
-          "tableFrom": "planning_day_notes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "planning_day_notes_len_ck": {
-          "name": "planning_day_notes_len_ck",
-          "value": "char_length(\"planning_day_notes\".\"text\") BETWEEN 1 AND 500"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.planning_weeks": {
       "name": "planning_weeks",
       "schema": "",
@@ -17008,18 +17616,6 @@
         "hours_budget": {
           "name": "hours_budget",
           "type": "numeric(8, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_teams": {
-          "name": "published_teams",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_pdf": {
-          "name": "published_pdf",
-          "type": "bytea",
           "primaryKey": false,
           "notNull": false
         },

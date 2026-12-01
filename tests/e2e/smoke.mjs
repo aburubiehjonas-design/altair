@@ -62,17 +62,24 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
+const FIRST_OF_MONTH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).endsWith("-01");
 const owner = await loginAs("demo.direction@altair.local");
 await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
   await owner.page.waitForURL(BASE + "/");
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
   const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
-  assert.match(v, /€/);
+  // La démo s'arrête la veille : le 1er du mois (heure de Paris), le mois en cours n'a encore aucune vente.
+  assert.match(v, FIRST_OF_MONTH ? /^—$/ : /€/);
   // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
-  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
-  await owner.page.locator('[data-figure="operating_result"] summary').click();
-  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+  // Le résultat estimé du mois n'existe qu'une fois des ventes du mois connues (pas le 1er : voir plus haut).
+  if (!FIRST_OF_MONTH) {
+    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
+    await owner.page.locator('[data-figure="operating_result"] summary').click();
+    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+  } else {
+    assert.match(await owner.page.locator('[data-figure="operating_result"] [data-value]').innerText(), /^—$/);
+  }
   for (const t of ["banque", "factures", "reservations", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
   assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
@@ -171,7 +178,7 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await owner.page.goto(BASE + "/finance/budget");
   const vs = owner.page.locator("[data-budget-vs-actual]");
   await vs.getByText(/Budget et réalisé/).waitFor();
-  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), FIRST_OF_MONTH ? /^—$/ : /% de l'objectif/);
   await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
   await owner.page.getByRole("button", { name: "Afficher" }).click();
   const month = new Date().toISOString().slice(0, 7);
@@ -1211,7 +1218,9 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await p.goto(BASE + "/pointeuse/codes");
   await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
   // Préparation de la paie du mois et export pour le cabinet.
-  await p.goto(BASE + `/pointeuse/paie?m=${new Date().toISOString().slice(0, 7)}`);
+  // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
+  const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);
+  await p.goto(BASE + `/pointeuse/paie?m=${monday.toISOString().slice(0, 7)}`);
   await p.locator("[data-payroll]").waitFor();
   const href = await p.locator("[data-payroll-export]").getAttribute("href");
   const csv = await p.request.get(BASE + href);
@@ -1901,6 +1910,33 @@ await step("réputation sur téléphone : note moyenne, avis négatif en alerte,
   await ro.page.getByText("Avis E2E").first().waitFor();
   assert.equal(await ro.page.getByRole("button", { name: "Ajouter", exact: true }).count(), 0, "lecture seule : pas de saisie");
   await ro.ctx.close();
+});
+
+await step("actualités Google : bandeau honnête (démonstration), brouillon à valider, éditeur, publication désactivée avec la raison", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", colorScheme: "dark" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  await p.goto(BASE + "/reputation/actualites");
+  await p.locator("[data-gpost-access]", { hasText: "Démonstration : rien n'est publié sur Google." }).first().waitFor();
+  const card = p.locator("[data-gpost-to-approve] [data-gpost-status='brouillon']").first();
+  await card.getByText(/Merci à nos clients/).waitFor();
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
+  await shot(p, "57b-actualites-google");
+  await card.getByRole("link").first().click();
+  await p.waitForURL(/\/reputation\/actualites\/[0-9a-f-]{36}$/);
+  await p.locator("[data-summary-count]", { hasText: "/ 1500 caractères" }).waitFor();
+  const publishNow = p.getByRole("button", { name: "Publier maintenant" });
+  assert.equal(await publishNow.isDisabled(), true, "publication impossible en démonstration : bouton désactivé");
+  await p.getByRole("button", { name: "Valider", exact: true }).click();
+  // Après validation, le bouton « Valider » disparaît (statut « Planifiée ») : on vérifie le nouvel état.
+  await p.getByText("Planifiée", { exact: true }).first().waitFor();
+  assert.equal(await p.getByRole("button", { name: "Valider", exact: true }).count(), 0, "plus de bouton Valider une fois planifiée");
+  await p.goto(BASE + "/reputation/actualites/reglages");
+  await p.locator("[data-gpost-autopublish]", { hasText: "Organisation de démonstration : aucune publication sur Google." }).waitFor();
+  await ctx.close();
 });
 
 await step("documents sur téléphone : ajout avec photo ou PDF, échéance dans les alertes, renouvellement", async () => {

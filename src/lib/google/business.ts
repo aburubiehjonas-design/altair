@@ -11,6 +11,11 @@
  *   `name` = « locations/{id} » sans le compte : le chemin v4 est reconstitué « {compte}/locations/{id} » (à vérifier au premier appel réel, K-222) ;
  * - accès : jeton du compte Google relié par l'unique connexion Google d'ALTAIR (google-account.ts, droit business.manage) ;
  *   aucune connexion OAuth propre à ce client (ADR-142).
+ * - Actualités Google (v0.133, ADR-144), d'après la référence v4 accounts.locations.localPosts (NON relue depuis le conteneur :
+ *   réseau bloqué le 30/11/2026, à relire au premier appel réel, K-230) : création POST {accounts/*\/locations/*}/localPosts (corps
+ *   LocalPost : languageCode, summary ≤ 1 500 caractères, topicType STANDARD | EVENT | OFFER, callToAction {actionType, url},
+ *   event {title, schedule}, offer {couponCode, redeemOnlineUrl, termsConditions}, media [{mediaFormat, sourceUrl}]) → name, state,
+ *   searchUrl ; liste GET …/localPosts (pageSize ≤ 100) ; lecture GET {name} ; suppression DELETE {name}.
  * L'accès aux API n'est PAS accordé à ce jour (K-221) : aucun appel réel n'a jamais été fait. Les tests n'appellent jamais Google.
  */
 export const GBP_V4 = "https://mybusiness.googleapis.com/v4";
@@ -19,12 +24,13 @@ export const GBP_INFO = "https://mybusinessbusinessinformation.googleapis.com/v1
 /** Taille maximale d'une réponse acceptée par Google (octets). */
 export const REPLY_MAX_BYTES = 4096;
 
-export type GoogleFetcher = (url: string, init: { method: "GET" | "POST" | "PUT"; headers: Record<string, string>; body?: string }) =>
+export type GoogleMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type GoogleFetcher = (url: string, init: { method: GoogleMethod; headers: Record<string, string>; body?: string }) =>
   Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 /** Erreur à montrer telle quelle (français, jamais de jeton). `retryable` : un nouvel essai plus tard a un sens. */
 export class GoogleError extends Error {
-  constructor(message: string, readonly status: number | null = null, readonly retryable = false, readonly code: "revoked" | "no_access" | null = null) { super(message); }
+  constructor(message: string, readonly status: number | null = null, readonly retryable = false, readonly code: "revoked" | "no_access" | null = null, readonly detail: "quota" | "rights" | null = null) { super(message); }
 }
 
 /** Transport réel ; refusé pendant les tests (aucune requête vers Google depuis Vitest ou la CI). */
@@ -49,8 +55,8 @@ export function classifyError(status: number, body: string): GoogleError {
   if (status === 401) return new GoogleError("Jeton d'accès Google refusé.", 401, true);
   if (status === 403) {
     if (/quota|RATE_LIMIT|RESOURCE_EXHAUSTED|SERVICE_DISABLED/i.test(`${reason} ${message}`))
-      return new GoogleError("Accès API non accordé par Google (quota 0 ou API non activée) : demande d'accès Business Profile à faire ou en attente.", 403, false, "no_access");
-    return new GoogleError("Accès refusé par Google : droits insuffisants sur cette fiche.", 403, false, "no_access");
+      return new GoogleError("Accès API non accordé par Google (quota 0 ou API non activée) : demande d'accès Business Profile à faire ou en attente.", 403, false, "no_access", "quota");
+    return new GoogleError("Accès refusé par Google : droits insuffisants sur cette fiche.", 403, false, "no_access", "rights");
   }
   if (status === 404) return new GoogleError("Établissement introuvable chez Google ou fiche non vérifiée.", 404);
   if (status === 429) return new GoogleError("Trop de requêtes vers Google : nouvel essai plus tard.", 429, true);
@@ -59,7 +65,7 @@ export function classifyError(status: number, body: string): GoogleError {
   return new GoogleError(`Réponse inattendue de Google (code ${status}).`, status);
 }
 
-async function call(token: string, method: "GET" | "PUT", url: string, f: GoogleFetcher, body?: unknown): Promise<Record<string, unknown>> {
+async function call(token: string, method: GoogleMethod, url: string, f: GoogleFetcher, body?: unknown): Promise<Record<string, unknown>> {
   let res;
   try {
     res = await f(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -177,4 +183,92 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
     externalId, externalName: name && REVIEW_RE.test(name) ? name : null, rating, author, text, reviewedOn: parisDay(created), createdAt: created, externalUpdatedAt: updated,
     reply: replyText ? { text: replyText.slice(0, 5000), at: replyAt && !Number.isNaN(replyAt.getTime()) ? replyAt : updated } : null,
   };
+}
+
+/* ───────── Actualités Google (localPosts, v0.133) ───────── */
+
+/** Longueur maximale du texte d'une actualité (caractères). */
+export const LOCAL_POST_SUMMARY_MAX = 1500;
+export const LOCAL_POST_TOPICS = ["STANDARD", "EVENT", "OFFER"] as const;
+export type LocalPostTopic = (typeof LOCAL_POST_TOPICS)[number];
+export const LOCAL_POST_ACTIONS = ["BOOK", "ORDER", "SHOP", "LEARN_MORE", "SIGN_UP", "CALL"] as const;
+export type LocalPostAction = (typeof LOCAL_POST_ACTIONS)[number];
+const POST_RE = /^accounts\/[\w-]+\/locations\/[\w-]+\/localPosts\/[\w-]+$/;
+export const isLocalPostName = (s: string) => POST_RE.test(s);
+
+/** Actualité à envoyer (forme ALTAIR, déjà vérifiée par les règles). Dates AAAA-MM-JJ, heures HH:MM (heure locale de la fiche). */
+export interface LocalPostInput {
+  topicType: LocalPostTopic; summary: string; languageCode?: string;
+  cta?: { type: LocalPostAction; url: string | null } | null;
+  event?: { title: string; startDate: string; startTime?: string | null; endDate: string; endTime?: string | null } | null;
+  offer?: { couponCode?: string | null; redeemOnlineUrl?: string | null; termsConditions?: string | null } | null;
+  imageUrl?: string | null;
+}
+
+const gDate = (d: string) => { const [year, month, day] = d.split("-").map(Number); return { year, month, day }; };
+const gTime = (t: string) => { const [hours, minutes] = t.split(":").map(Number); return { hours, minutes, seconds: 0, nanos: 0 }; };
+
+/** Corps LocalPost (fonction pure) : pas d'adresse pour l'action CALL, événement obligatoire pour EVENT et OFFER. */
+export function buildLocalPostBody(p: LocalPostInput): Record<string, unknown> {
+  const body: Record<string, unknown> = { languageCode: p.languageCode ?? "fr", summary: p.summary, topicType: p.topicType };
+  if (p.cta) body.callToAction = p.cta.type === "CALL" || !p.cta.url ? { actionType: p.cta.type } : { actionType: p.cta.type, url: p.cta.url };
+  if ((p.topicType === "EVENT" || p.topicType === "OFFER") && p.event) {
+    body.event = {
+      title: p.event.title,
+      schedule: {
+        startDate: gDate(p.event.startDate), endDate: gDate(p.event.endDate),
+        ...(p.event.startTime ? { startTime: gTime(p.event.startTime) } : {}), ...(p.event.endTime ? { endTime: gTime(p.event.endTime) } : {}),
+      },
+    };
+  }
+  if (p.topicType === "OFFER" && p.offer) {
+    const o: Record<string, string> = {};
+    if (p.offer.couponCode) o.couponCode = p.offer.couponCode;
+    if (p.offer.redeemOnlineUrl) o.redeemOnlineUrl = p.offer.redeemOnlineUrl;
+    if (p.offer.termsConditions) o.termsConditions = p.offer.termsConditions;
+    body.offer = o;
+  }
+  if (p.imageUrl) body.media = [{ mediaFormat: "PHOTO", sourceUrl: p.imageUrl }];
+  return body;
+}
+
+export interface MappedLocalPost { name: string | null; state: string | null; searchUrl: string | null; summary: string | null; createTime: Date | null }
+/** Actualité renvoyée par Google → forme ALTAIR (lecture tolérante). */
+export function mapLocalPost(o: Record<string, unknown>): MappedLocalPost {
+  const name = str(o.name);
+  const c = new Date(str(o.createTime) ?? "");
+  return { name: name && POST_RE.test(name) ? name : null, state: str(o.state), searchUrl: str(o.searchUrl), summary: str(o.summary), createTime: Number.isNaN(c.getTime()) ? null : c };
+}
+
+/** Publie une actualité sur la fiche (POST …/localPosts). Refus local au-delà de 1 500 caractères. */
+export async function createLocalPost(token: string, locationName: string, post: LocalPostInput, f: GoogleFetcher = defaultFetcher()): Promise<MappedLocalPost> {
+  if (!LOCATION_RE.test(locationName)) throw new GoogleError("Établissement Google invalide.");
+  if (!post.summary.trim() || post.summary.length > LOCAL_POST_SUMMARY_MAX) throw new GoogleError(`Texte de l'actualité vide ou trop long (1 500 caractères au plus).`);
+  return mapLocalPost(await call(token, "POST", `${GBP_V4}/${locationName}/localPosts`, f, buildLocalPostBody(post)));
+}
+
+/** Actualités de la fiche (au plus 5 pages de 100), pour retrouver une publication interrompue. */
+export async function listLocalPosts(token: string, locationName: string, f: GoogleFetcher = defaultFetcher()): Promise<MappedLocalPost[]> {
+  if (!LOCATION_RE.test(locationName)) throw new GoogleError("Établissement Google invalide.");
+  const out: MappedLocalPost[] = [];
+  let pageToken: string | null = null;
+  for (let i = 0; i < 5; i++) {
+    const q = new URLSearchParams({ pageSize: "100", ...(pageToken ? { pageToken } : {}) });
+    const o = await call(token, "GET", `${GBP_V4}/${locationName}/localPosts?${q}`, f);
+    out.push(...arr(o.localPosts).map(mapLocalPost));
+    pageToken = str(o.nextPageToken);
+    if (!pageToken) break;
+  }
+  return out;
+}
+
+export async function getLocalPost(token: string, postName: string, f: GoogleFetcher = defaultFetcher()): Promise<MappedLocalPost> {
+  if (!POST_RE.test(postName)) throw new GoogleError("Actualité Google invalide.");
+  return mapLocalPost(await call(token, "GET", `${GBP_V4}/${postName}`, f));
+}
+
+/** Retire une actualité de la fiche (DELETE {name}). */
+export async function deleteLocalPost(token: string, postName: string, f: GoogleFetcher = defaultFetcher()): Promise<void> {
+  if (!POST_RE.test(postName)) throw new GoogleError("Actualité Google invalide.");
+  await call(token, "DELETE", `${GBP_V4}/${postName}`, f);
 }

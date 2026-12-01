@@ -1256,7 +1256,7 @@ export const leaveAdjustments = pgTable("leave_adjustments", {
 ]);
 
 /**
- * RETIRÉ en v0.133 (ADR-145) : plus aucun code ne lit ni n'écrit cette table, gardée pour ne supprimer aucune donnée.
+ * RETIRÉ en v0.134 (ADR-146) : plus aucun code ne lit ni n'écrit cette table, gardée pour ne supprimer aucune donnée.
  * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
  * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
  * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
@@ -4047,4 +4047,112 @@ export const socialPosts = pgTable("social_posts", {
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
   check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
   check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
+]);
+
+/* ──────────────── Actualités Google (v0.133, ADR-144) ──────────────── */
+
+/**
+ * Réglages des Actualités Google d'un établissement : rythme (jours précis ou N par semaine, à l'heure choisie), sources
+ * utilisées par ALTAIR pour préparer les brouillons, bouton d'action par défaut. Publication automatique DÉSACTIVÉE par défaut :
+ * l'activer exige Google relié avec une fiche choisie, une organisation réelle et le texte « PUBLIER AUTOMATIQUEMENT ».
+ * `updated_by` : personne dont les droits sont relus pour réunir les faits (ventes, avis, Studio).
+ */
+export const googlePostSettings = pgTable("google_post_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  scheduleMode: text("schedule_mode").notNull().default("per_week"),
+  weekdays: integer("weekdays").array().notNull().default(sql`ARRAY[2,5]::integer[]`),
+  perWeek: integer("per_week").notNull().default(2),
+  postTime: text("post_time").notNull().default("10:00"),
+  leadHours: integer("lead_hours").notNull().default(48),
+  srcMenu: boolean("src_menu").notNull().default(true),
+  srcEvents: boolean("src_events").notNull().default(true),
+  srcHours: boolean("src_hours").notNull().default(true),
+  srcBestSellers: boolean("src_best_sellers").notNull().default(true),
+  srcSeasonal: boolean("src_seasonal").notNull().default(true),
+  srcReviews: boolean("src_reviews").notNull().default(true),
+  reviewMinRating: integer("review_min_rating").notNull().default(5),
+  defaultCtaType: text("default_cta_type"),
+  defaultCtaUrl: text("default_cta_url"),
+  language: text("language").notNull().default("fr"),
+  autopublish: boolean("autopublish").notNull().default(false),
+  enabledBy: uuid("enabled_by").references(() => users.id, { onDelete: "set null" }),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  confirmation: text("confirmation"),
+  pausedReason: text("paused_reason"),
+  lastGeneratedAt: timestamp("last_generated_at", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("google_post_settings_org_idx").on(t.organizationId),
+  check("google_post_settings_mode_ck", sql`${t.scheduleMode} IN ('weekdays', 'per_week')`),
+  check("google_post_settings_weekdays_ck", sql`cardinality(${t.weekdays}) BETWEEN 1 AND 7 AND ${t.weekdays} <@ ARRAY[1,2,3,4,5,6,7]::integer[]`),
+  check("google_post_settings_per_week_ck", sql`${t.perWeek} BETWEEN 1 AND 7`),
+  check("google_post_settings_time_ck", sql`${t.postTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("google_post_settings_lead_ck", sql`${t.leadHours} BETWEEN 12 AND 168`),
+  check("google_post_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
+  check("google_post_settings_cta_ck", sql`${t.defaultCtaType} IS NULL OR ${t.defaultCtaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
+  check("google_post_settings_autopublish_ck", sql`NOT ${t.autopublish} OR ${t.confirmation} IS NOT NULL`),
+]);
+
+/**
+ * Actualité Google (publication sur la fiche Google Business Profile) : préparée par ALTAIR (IA ou modèle) ou saisie à la main,
+ * validée par une personne ou publiée automatiquement (si activée). `source_key` : jamais deux actualités pour la même origine.
+ * `public_token` : adresse non devinable de l'image, lue par Google au moment de la publication.
+ */
+export const googlePosts = pgTable("google_posts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  source: text("source").notNull(),
+  sourceKey: text("source_key"),
+  generator: text("generator").notNull(),
+  rationale: text("rationale"),
+  /** Faits réels à partir desquels ALTAIR a préparé le texte (forme PostFacts de google-posts/rules) ; null pour une saisie à la main. */
+  facts: jsonb("facts").$type<Record<string, unknown>>(),
+  topicType: text("topic_type").notNull().default("STANDARD"),
+  summary: text("summary").notNull(),
+  ctaType: text("cta_type"),
+  ctaUrl: text("cta_url"),
+  eventTitle: text("event_title"),
+  eventStartDate: date("event_start_date", { mode: "string" }),
+  eventStartTime: text("event_start_time"),
+  eventEndDate: date("event_end_date", { mode: "string" }),
+  eventEndTime: text("event_end_time"),
+  offerCoupon: text("offer_coupon"),
+  offerUrl: text("offer_url"),
+  offerTerms: text("offer_terms"),
+  visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
+  image: bytea("image"),
+  imageMime: text("image_mime"),
+  publicToken: text("public_token").notNull(),
+  scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+  status: text("status").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  blockedWords: jsonb("blocked_words").$type<string[]>(),
+  approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  googleName: text("google_name"),
+  googleState: text("google_state"),
+  searchUrl: text("search_url"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  aiCostUsd: numeric("ai_cost_usd", { precision: 12, scale: 6 }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("google_posts_due_idx").on(t.status, t.nextAttemptAt),
+  index("google_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledFor),
+  uniqueIndex("google_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
+  uniqueIndex("google_posts_token_uq").on(t.publicToken),
+  check("google_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'horaires', 'meilleures_ventes', 'saison', 'avis')`),
+  check("google_posts_generator_ck", sql`${t.generator} IN ('ia', 'modele', 'humain')`),
+  check("google_posts_topic_ck", sql`${t.topicType} IN ('STANDARD', 'EVENT', 'OFFER')`),
+  check("google_posts_status_ck", sql`${t.status} IN ('brouillon', 'planifie', 'publishing', 'publie', 'echec', 'bloque', 'annule', 'expire', 'retire')`),
+  check("google_posts_summary_ck", sql`char_length(${t.summary}) BETWEEN 1 AND 1500`),
+  check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
+  check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
 ]);

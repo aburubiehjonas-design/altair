@@ -13,6 +13,7 @@ import { runAutoSyncs } from "@/lib/services/connect";
 import { runChecklistReminders } from "@/lib/services/service-reminders";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { runGoogleReviews } from "@/lib/services/google-business";
+import { runGooglePosts } from "@/lib/services/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
@@ -53,6 +54,12 @@ export async function tick(now = new Date()) {
     // Rien sans identifiant client Google configuré ; organisations de démonstration exclues ; arrêt d'urgence respecté.
     const gr = await runGoogleReviews(now);
     if (gr.added || gr.published) console.info(`[planificateur] avis Google : ${gr.added} nouvel(s) avis, ${gr.published} réponse(s) publiée(s)`);
+    // Actualités Google (v0.133) : brouillons expirés, préparation (IA ou modèle) des créneaux à venir, publication des actualités
+    // validées (8 h – 22 h). Sans accès Google : rien n'est envoyé (« en attente d'accès »). Une erreur ici n'arrête pas la passe.
+    try {
+      const gp = await runGooglePosts(now, publicAppUrl());
+      if (gp.generated || gp.published || gp.failed || gp.expired) console.info(`[planificateur] actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
+    } catch (e) { console.error("[planificateur] actualités Google", e); }
     // Brouillons en attente depuis plus de 14 jours : « expiré » (rangement, tourne aussi pendant l'arrêt d'urgence).
     const xp = await expireStaleDrafts(now);
     if (xp) console.info(`[planificateur] brouillons expirés : ${xp}`);

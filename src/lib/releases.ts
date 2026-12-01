@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.133.0",
+    version: "0.134.0",
     date: "2026-12-01",
     title: "Planning : notes du jour, publication par équipe",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Publiez la cuisine sans attendre la salle (ou l'inverse) depuis le bandeau de chaque équipe. Seuls les salariés de l'équipe publiée sont prévenus." },
       { text: "À chaque publication, le PDF de ce qui a été envoyé aux salariés est gardé : bouton « PDF publié »." },
       { text: "Les échanges de shift entre salariés sont retirés : seul le responsable modifie le planning." },
+    ],
+  },
+  {
+    version: "0.133.0",
+    date: "2026-11-30",
+    title: "Actualités Google préparées pour vous",
+    highlights: [
+      { text: "Nouveau dans Réputation : les actualités de votre fiche Google. Choisissez les jours (ou combien par semaine) et l'heure : ALTAIR prépare chaque actualité à partir de votre menu du jour, de vos événements, de vos fermetures, de vos plats les plus vendus, des fêtes à venir ou d'un bel avis client.", href: "/reputation/actualites" },
+      { text: "Si l'IA est activée, elle propose le texte et explique pourquoi ; sinon ALTAIR utilise ses modèles. Vous relisez, modifiez, ajoutez une image du Studio, puis validez. La publication sans validation existe, mais elle est désactivée tant que vous ne l'activez pas.", href: "/reputation/actualites/reglages" },
+      { text: "Google doit d'abord ouvrir l'accès à ALTAIR : en attendant, tout se prépare et se valide, mais rien n'est publié. Un mot interdit bloque toujours la publication." },
     ],
   },
   {
