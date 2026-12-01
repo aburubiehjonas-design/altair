@@ -125,10 +125,21 @@ export default async function SitePage() {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Confiance</p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] sm:text-[40px] sm:leading-[1.08]">Des chiffres que vous pouvez <span className="font-serif font-normal italic">vérifier.</span></h2>
               <p className="mt-4 text-base leading-relaxed text-muted">Un tableau de bord n&apos;a de valeur que si l&apos;on peut s&apos;y fier. ALTAIR montre toujours d&apos;où vient un chiffre et à quel point il est fiable.</p>
-              <div className="mt-8 rounded-[20px] border border-dashed border-border-strong p-6" data-placeholder="temoignages">
-                <MessageSquareQuote className="h-6 w-6 text-muted" aria-hidden />
-                <p className="mt-3 text-sm font-semibold">Témoignages à venir</p>
-                <p className="mt-1 text-sm leading-relaxed text-muted">ALTAIR est en cours de déploiement dans ses premiers restaurants. Leurs retours seront publiés ici.</p>
+              {/* Pas de témoignage inventé : des cas d'usage présentés comme des exemples fictifs. De vrais avis de clients les remplaceront (même emplacement). */}
+              <div className="mt-8" data-placeholder="temoignages">
+                <p className="flex items-center gap-2 text-sm font-semibold"><MessageSquareQuote className="h-4 w-4 text-accent" aria-hidden />Exemples d&apos;usage <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted">exemples fictifs</span></p>
+                <ul className="mt-4 space-y-3">
+                  {[
+                    ["Une brasserie de 80 couverts", "Le matin, le gérant ouvre un seul écran : ventes de la veille, coût des marchandises, heures planifiées et alertes du jour."],
+                    ["Un bistrot de quartier", "Les relevés de température, le nettoyage et les réceptions se font sur une tablette en cuisine, sans classeur papier."],
+                    ["Un groupe de trois établissements", "Le dirigeant compare ses restaurants sur les mêmes indicateurs et voit d'où vient chaque chiffre."],
+                  ].map(([who, what]) => (
+                    <li key={who} className="rounded-[16px] border border-border bg-surface p-4 shadow-xs">
+                      <p className="font-display text-[15px] font-bold tracking-[-0.01em]">{who}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">{what}</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
             <ul className="space-y-4">

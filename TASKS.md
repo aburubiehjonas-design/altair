@@ -4,7 +4,7 @@
 - [x] Design system v2 « Ciel d'encre, papier clair » (`DESIGN_SYSTEM.md`), composants de base, menu repliable, en-tête, centre de commande
 - [x] Page de présentation publique, connexion, inscription, 404
 - [x] Les 198 pages alignées et relues une par une en clair, sombre et téléphone (594 captures), accessibilité axe sans violation sérieuse
-- [ ] Porteur : fournir de vrais témoignages et logos de clients (emplacement vide en attendant), dire quand ouvrir la page publique aux moteurs de recherche (`noindex` aujourd'hui)
+- [ ] Porteur : fournir de vrais témoignages et logos de clients quand il y en aura (cas d'usage « exemples fictifs » en attendant). Décision du 01/12 : la page publique reste hors de Google (`noindex`), Le Soleil d'Or n'y est pas cité
 - [ ] Éventuel : vraie zone de dépôt de fichier (le bouton natif affiche le texte du navigateur), disposition en cartes empilées des très grands tableaux sur téléphone, `tailwind-merge` dans `cn()`
 
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)

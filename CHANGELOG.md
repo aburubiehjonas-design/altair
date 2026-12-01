@@ -2,7 +2,7 @@
 
 ## [À numéroter] — 01/12/2026 — Refonte graphique complète : design system v2, site public, tous les écrans
 ### Ajouté
-- **Page de présentation publique** (`/decouvrir`, servie sur `/` pour un visiteur non connecté par `src/proxy.ts`) : en-tête, accroche, aperçu du produit, fonctionnalités, bénéfices, appels à l'action, pied de page. Témoignages : emplacement prévu, vide tant que le porteur n'en fournit pas de vrais. Page encore en `noindex`.
+- **Page de présentation publique** (`/decouvrir`, servie sur `/` pour un visiteur non connecté par `src/proxy.ts`) : en-tête, accroche, aperçu du produit, fonctionnalités, bénéfices, appels à l'action, pied de page. À la place des témoignages : trois cas d'usage signalés « exemples fictifs » (aucun avis inventé, aucun nom de restaurant réel) ; de vrais avis les remplaceront. Page encore en `noindex`.
 - Connexion et inscription en deux volets (`AuthShell`), page 404 redessinée.
 ### Modifié
 - **Tous les écrans** (198 pages) alignés sur le design system, par familles (achats, stocks, équipe, HACCP, finance, ventes, réservations, clients, réglages, pages publiques) : boutons, champs, cartes d'indicateurs, filtres, tableaux, panneaux. Classes uniquement : aucune route, action, API, formulaire ni donnée modifiés. Les bornes tablette gardent leur organisation.
