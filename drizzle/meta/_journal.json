@@ -827,6 +827,13 @@
       "when": 1796129862162,
       "tag": "0117_developpement_equipe_flux_groupe",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796129976048,
+      "tag": "0118_registres_administration",
+      "breakpoints": true
     }
   ]
 }

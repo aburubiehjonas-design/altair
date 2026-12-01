@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.162.0",
+    date: "2026-12-01",
+    title: "Registres sans papier, calendrier fiscal, qualité des plats, liste d'attente",
+    highlights: [
+      { text: "Registres : EPI remis à chaque salarié, exercices incendie, contrôles réglementaires, attestations de vigilance. Les contrôles se remplissent tout seuls avec les rapports rangés dans Documents, et ALTAIR repère dans vos achats les fournisseurs qui dépassent 5 000 € HT sur 12 mois. Prochaine échéance proposée, alerte quand c'est échu.", href: "/conformite/registres" },
+      { text: "Immobilisations et crédit-bail : les factures d'équipement de 500 € HT et plus (Achats ou Pennylane) vous sont proposées, un clic suffit pour les inscrire. Valeur nette et amortissement estimés, loyers restants des contrats ; le tableau officiel reste celui de votre expert-comptable.", href: "/conformite/registres?r=immobilisations" },
+      { text: "Calendrier fiscal et social : TVA, DSN et URSSAF, impôt sur les sociétés, CFE et comptes annuels pour 12 mois, calculés depuis vos réglages et l'effectif de l'équipe ; à ajouter à votre agenda en un clic. Obligations selon l'effectif (CSE, règlement intérieur…) et durées de conservation des documents. Règles à faire valider par l'expert-comptable.", href: "/conformite/calendrier" },
+      { text: "Qualité des plats : au passe, pesez l'assiette et jugez le dressage avec une photo ; ALTAIR compare au poids de la fiche technique et suit la régularité de chaque plat.", href: "/haccp/qualite" },
+      { text: "Liste d'attente des réservations : dès qu'une réservation est annulée, la place est proposée par e-mail à la première personne qui convient ; un clic transforme l'inscription en réservation.", href: "/reservations/attente" },
+    ],
+  },
+  {
     version: "0.161.0",
     date: "2026-12-01",
     title: "Recrutement, intégration, formations, entretiens, compétences ; flux entre sociétés ; accueil par fonction",

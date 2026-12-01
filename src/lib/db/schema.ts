@@ -115,6 +115,11 @@ export const companies = pgTable("companies", {
    * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
    * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
    */
+  /**
+   * Calendrier fiscal et social (v0.162, /conformite/calendrier) : mois de clôture de l'exercice (1 à 12), impôt sur les sociétés,
+   * jour de dépôt de la DSN choisi (5 ou 15). Null : « Donnée manquante » ; règles à faire valider par l'expert-comptable.
+   */
+  calendarSettings: jsonb("calendar_settings").$type<{ fiscalYearEndMonth: number | null; corporateTax: boolean | null; dsnDay: 5 | 15 | null }>(),
   taxSettings: jsonb("tax_settings").$type<{ reducedRateEligible: boolean; reducedRatePct: string; reducedThreshold: string; normalRatePct: string; sourceNote: string | null; updatedAt: string }>(),
   createdAt: createdAt(),
 }, (t) => [index("companies_org_idx").on(t.organizationId), check("companies_siren_ck", sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`)]);
@@ -649,6 +654,10 @@ export const recipes = pgTable("recipes", {
   /** Allergènes ajoutés à la main (en plus de ceux des ingrédients), ex. contamination en cuisine. */
   allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
   allergenTraces: text("allergen_traces").array().notNull().default(sql`'{}'::text[]`),
+  /** Contrôle qualité par plat (v0.162) : poids d'une portion servie en grammes, tolérance en %, dressage attendu. Null = pas de cible. */
+  portionWeightG: integer("portion_weight_g"),
+  qualityTolerancePct: smallint("quality_tolerance_pct"),
+  platingStandard: text("plating_standard"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -659,6 +668,7 @@ export const recipes = pgTable("recipes", {
   check("recipes_portions_ck", sql`${t.portions} > 0`),
   check("recipes_yield_ck", sql`(${t.yieldQuantity} IS NULL AND ${t.yieldUnit} IS NULL) OR (${t.yieldQuantity} > 0 AND ${t.yieldUnit} IS NOT NULL)`),
   check("recipes_margin_ck", sql`${t.targetMarginPct} IS NULL OR (${t.targetMarginPct} >= 0 AND ${t.targetMarginPct} < 100)`),
+  check("recipes_quality_ck", sql`(${t.portionWeightG} IS NULL OR ${t.portionWeightG} BETWEEN 1 AND 20000) AND (${t.qualityTolerancePct} IS NULL OR ${t.qualityTolerancePct} BETWEEN 1 AND 50)`),
 ]);
 
 export const recipeLines = pgTable("recipe_lines", {
@@ -3566,6 +3576,8 @@ export const reservationSettings = pgTable("reservation_settings", {
   /** Compte qui a ouvert la réservation en ligne : auteur technique des réservations reçues par la page. */
   onlineBy: uuid("online_by").references(() => users.id),
   onlineMaxCovers: integer("online_max_covers").notNull().default(8),
+  /** Liste d'attente (v0.162) : une place libérée par une annulation est proposée par e-mail à la première personne qui convient. */
+  waitlistAutoOffer: boolean("waitlist_auto_offer").notNull().default(true),
   /** true : confirmée tout de suite (si une place et une table sont libres) ; false : « à confirmer » par l'équipe. */
   onlineAutoConfirm: boolean("online_auto_confirm").notNull().default(false),
   /** Délai minimal avant l'arrivée, en minutes. */
@@ -4883,4 +4895,152 @@ export const mailDocuments = pgTable("mail_documents", {
   check("mail_documents_kind_ck", sql`${t.kind} IN ('facture', 'devis', 'attestation', 'autre')`),
   check("mail_documents_status_ck", sql`${t.status} IN ('a_verifier', 'verifiee', 'classee', 'ignoree')`),
   check("mail_documents_size_ck", sql`${t.size} <= 4718592`),
+]);
+
+/* ──────────────── Registres et administration (v0.162) ──────────────── */
+
+/**
+ * Registres de conformité sans papier : EPI remis, exercices d'évacuation incendie, contrôles réglementaires réels,
+ * attestations de vigilance des fournisseurs. Jamais supprimés : une ligne erronée est annulée avec un motif.
+ * Les formations par salarié sont tenues par le module Équipe (employee_trainings).
+ */
+export const registerEntries = pgTable("register_entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  /** Type précis dans le registre (code de src/lib/admin/registers.ts) : type d'EPI, type de contrôle… */
+  topic: text("topic").notNull(),
+  title: text("title").notNull(),
+  employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  /** Organisme de contrôle, prestataire, formateur, fournisseur de l'attestation… */
+  organism: text("organism"),
+  performedOn: date("performed_on", { mode: "string" }).notNull(),
+  /** Prochaine échéance (proposée par ALTAIR selon la périodicité à valider, modifiable). */
+  nextDueOn: date("next_due_on", { mode: "string" }),
+  quantity: integer("quantity"),
+  size: text("size"),
+  /** Contrôle ou exercice : conforme, avec réserves, non conforme. */
+  result: text("result"),
+  participants: integer("participants"),
+  durationMinutes: integer("duration_minutes"),
+  observations: text("observations"),
+  documentId: uuid("document_id").references(() => businessDocuments.id, { onDelete: "set null" }),
+  /** saisie : à la main ; document : créé tout seul depuis un document rangé (source_ref = id du document). */
+  source: text("source").notNull().default("saisie"),
+  sourceRef: text("source_ref"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+}, (t) => [
+  index("register_entries_est_idx").on(t.organizationId, t.establishmentId, t.kind, t.performedOn),
+  uniqueIndex("register_entries_source_uq").on(t.organizationId, t.kind, t.sourceRef).where(sql`${t.sourceRef} IS NOT NULL`),
+  check("register_entries_kind_ck", sql`${t.kind} IN ('epi', 'exercice_incendie', 'controle', 'vigilance')`),
+  check("register_entries_result_ck", sql`${t.result} IS NULL OR ${t.result} IN ('conforme', 'reserves', 'non_conforme')`),
+  check("register_entries_source_ck", sql`${t.source} IN ('saisie', 'document')`),
+  check("register_entries_due_ck", sql`${t.nextDueOn} IS NULL OR ${t.nextDueOn} >= ${t.performedOn}`),
+  check("register_entries_counts_ck", sql`(${t.quantity} IS NULL OR ${t.quantity} BETWEEN 1 AND 1000) AND (${t.participants} IS NULL OR ${t.participants} BETWEEN 0 AND 10000) AND (${t.durationMinutes} IS NULL OR ${t.durationMinutes} BETWEEN 1 AND 1440)`),
+  check("register_entries_cancel_ck", sql`${t.cancelledAt} IS NULL OR (${t.cancelledBy} IS NOT NULL AND ${t.cancelReason} IS NOT NULL)`),
+]);
+
+/**
+ * Registre des immobilisations et contrats de crédit-bail ou de location financière (v0.162).
+ * Amortissement linéaire indicatif calculé par ALTAIR (src/lib/admin/assets.ts) : le tableau officiel reste celui de l'expert-comptable.
+ */
+export const fixedAssets = pgTable("fixed_assets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  category: text("category").notNull(),
+  financing: text("financing").notNull(),
+  acquiredOn: date("acquired_on", { mode: "string" }).notNull(),
+  /** Achat : coût d'acquisition HT ; crédit-bail : valeur d'origine du bien si connue. */
+  amountHt: money("amount_ht"),
+  usefulLifeMonths: integer("useful_life_months"),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  purchaseInvoiceId: uuid("purchase_invoice_id").references(() => purchaseInvoices.id, { onDelete: "set null" }),
+  /** Facture fournisseur lue dans Pennylane d'où vient l'immobilisation (proposée automatiquement). */
+  pennylaneRecordId: uuid("pennylane_record_id").references(() => pennylaneRecords.id, { onDelete: "set null" }),
+  documentId: uuid("document_id").references(() => businessDocuments.id, { onDelete: "set null" }),
+  leaseMonthlyHt: money("lease_monthly_ht"),
+  leaseEndOn: date("lease_end_on", { mode: "string" }),
+  /** Option d'achat en fin de crédit-bail (HT). */
+  leaseResidualHt: money("lease_residual_ht"),
+  disposedOn: date("disposed_on", { mode: "string" }),
+  disposalReason: text("disposal_reason"),
+  notes: text("notes"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+}, (t) => [
+  index("fixed_assets_est_idx").on(t.organizationId, t.establishmentId),
+  uniqueIndex("fixed_assets_invoice_uq").on(t.purchaseInvoiceId).where(sql`${t.purchaseInvoiceId} IS NOT NULL`),
+  uniqueIndex("fixed_assets_pennylane_uq").on(t.pennylaneRecordId).where(sql`${t.pennylaneRecordId} IS NOT NULL`),
+  check("fixed_assets_category_ck", sql`${t.category} IN ('materiel_cuisine', 'mobilier', 'informatique', 'agencement', 'vehicule', 'autre')`),
+  check("fixed_assets_financing_ck", sql`${t.financing} IN ('achat', 'credit_bail', 'location_financiere')`),
+  check("fixed_assets_purchase_ck", sql`${t.financing} <> 'achat' OR (${t.amountHt} IS NOT NULL AND ${t.amountHt} > 0 AND ${t.usefulLifeMonths} IS NOT NULL)`),
+  check("fixed_assets_lease_ck", sql`${t.financing} = 'achat' OR (${t.leaseMonthlyHt} IS NOT NULL AND ${t.leaseMonthlyHt} > 0 AND ${t.leaseEndOn} IS NOT NULL AND ${t.leaseEndOn} > ${t.acquiredOn})`),
+  check("fixed_assets_life_ck", sql`${t.usefulLifeMonths} IS NULL OR ${t.usefulLifeMonths} BETWEEN 1 AND 600`),
+  check("fixed_assets_amounts_ck", sql`(${t.amountHt} IS NULL OR ${t.amountHt} >= 0) AND (${t.leaseResidualHt} IS NULL OR ${t.leaseResidualHt} >= 0)`),
+  check("fixed_assets_disposal_ck", sql`${t.disposedOn} IS NULL OR (${t.disposedOn} >= ${t.acquiredOn} AND ${t.disposalReason} IS NOT NULL)`),
+]);
+
+/** Contrôle qualité d'un plat au passe (v0.162) : grammage pesé, dressage, photo. Jamais modifié ni supprimé. */
+export const dishQualityChecks = pgTable("dish_quality_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  recipeId: uuid("recipe_id").notNull().references(() => recipes.id, { onDelete: "cascade" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  checkedBy: uuid("checked_by").notNull().references(() => users.id),
+  weightG: integer("weight_g"),
+  /** Cible et tolérance au moment du contrôle (la fiche peut changer ensuite). */
+  targetWeightG: integer("target_weight_g"),
+  tolerancePct: smallint("tolerance_pct"),
+  platingOk: boolean("plating_ok").notNull(),
+  temperatureOk: boolean("temperature_ok"),
+  conform: boolean("conform").notNull(),
+  comment: text("comment"),
+  photo: bytea("photo"),
+  photoMime: text("photo_mime"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("dish_quality_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
+  index("dish_quality_checks_recipe_idx").on(t.recipeId, t.checkedAt),
+  check("dish_quality_checks_weight_ck", sql`(${t.weightG} IS NULL OR ${t.weightG} BETWEEN 1 AND 20000) AND (${t.targetWeightG} IS NULL OR ${t.targetWeightG} BETWEEN 1 AND 20000)`),
+]);
+
+/** Liste d'attente des réservations (v0.162) : une place libérée est proposée automatiquement. */
+export const reservationWaitlist = pgTable("reservation_waitlist", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  timeFrom: text("time_from").notNull(),
+  timeTo: text("time_to").notNull(),
+  covers: integer("covers").notNull(),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  note: text("note"),
+  status: text("status").notNull().default("en_attente"),
+  /** Place proposée : quand, et quelle annulation l'a libérée. */
+  offeredAt: timestamp("offered_at", { withTimezone: true }),
+  offeredFromReservationId: uuid("offered_from_reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+  offeredTime: text("offered_time"),
+  reservationId: uuid("reservation_id").references(() => reservations.id, { onDelete: "set null" }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closeReason: text("close_reason"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("reservation_waitlist_day_idx").on(t.organizationId, t.establishmentId, t.day),
+  check("reservation_waitlist_status_ck", sql`${t.status} IN ('en_attente', 'proposee', 'convertie', 'annulee')`),
+  check("reservation_waitlist_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
+  check("reservation_waitlist_time_ck", sql`${t.timeFrom} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.timeTo} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.timeTo} >= ${t.timeFrom}`),
+  check("reservation_waitlist_contact_ck", sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`),
 ]);

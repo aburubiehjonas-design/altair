@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { DEFAULT_TOLERANCE_PCT, VERDICT_LABEL, deltaText, weightVerdict } from "@/lib/quality/dish";
+import { dishStats, dishTargets, listDishChecks } from "@/lib/services/dish-quality";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { recordDishCheckAction, setDishTargetAction } from "./actions";
+
+export const metadata: Metadata = { title: "Contrôle qualité des plats" };
+const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const area = "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm";
+const radio = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
+const small = "inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs hover:border-accent";
+
+export default async function QualitePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("haccp.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const canRecord = hasPermission(s.ctx, "haccp.record"), canTarget = hasPermission(s.ctx, "recipes.manage");
+  const today = todayParis();
+  const from = minus(today, 29);
+  const [dishes, checks] = est ? await Promise.all([dishTargets(s.ctx), listDishChecks(s.ctx, est.id, from, today)]) : [[], []];
+  const stats = dishStats(checks);
+  const todayChecks = checks.filter((c) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(c.checkedAt) === today);
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR HACCP" title="Contrôle qualité des plats"
+        description={`Au passe : pesez l'assiette, jugez le dressage, prenez une photo. ALTAIR compare au poids de la fiche technique (tolérance de ${DEFAULT_TOLERANCE_PCT} % par défaut) et suit chaque plat sur 30 jours.`}
+        actions={<EstablishmentPicker action="/haccp/qualite" establishments={scope.establishments} selected={est?.id ?? ""} />} />
+      {!est ? <EmptyState title="Aucun établissement accessible" /> : !dishes.length ? (
+        <EmptyState title="Aucune fiche technique" action={canTarget ? <Link href="/menus" className="text-sm text-accent hover:underline">Créer les fiches techniques</Link> : undefined}>Les plats contrôlés viennent des fiches techniques (Menus).</EmptyState>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
+            {canRecord && (
+              <Card className="min-w-0" id="controler">
+                <CardTitle hint={`${todayChecks.length} contrôle(s) aujourd'hui`}>Contrôler une assiette</CardTitle>
+                <ActionForm action={recordDishCheckAction} hidden={{ establishmentId: est.id }} submit="Enregistrer le contrôle" reset>
+                  <div><Label htmlFor="q-r" required>Plat</Label><Select id="q-r" name="recipeId" required className="h-12 text-base"><option value="">Choisir…</option>
+                    {dishes.map((d) => <option key={d.id} value={d.id}>{d.name}{d.portionWeightG ? ` (${d.portionWeightG} g)` : ""}</option>)}</Select></div>
+                  <div><Label htmlFor="q-w">Poids pesé (g)</Label><Input id="q-w" name="weightG" type="number" inputMode="numeric" min={1} max={20000} className="h-12 text-lg" placeholder="Ex. 320" /></div>
+                  <fieldset><legend className="mb-1 text-sm font-medium">Dressage conforme ? <span className="text-danger">*</span></legend>
+                    <div className="flex gap-2"><label className={radio}><input type="radio" name="platingOk" value="oui" required defaultChecked /> Oui</label><label className={radio}><input type="radio" name="platingOk" value="non" /> Non</label></div></fieldset>
+                  <fieldset><legend className="mb-1 text-sm font-medium">Température de service conforme ?</legend>
+                    <div className="flex gap-2"><label className={radio}><input type="radio" name="temperatureOk" value="oui" /> Oui</label><label className={radio}><input type="radio" name="temperatureOk" value="non" /> Non</label><label className={radio}><input type="radio" name="temperatureOk" value="" defaultChecked /> Non contrôlée</label></div></fieldset>
+                  <div><Label htmlFor="q-c">Remarque (obligatoire si le dressage ne va pas)</Label><textarea id="q-c" name="comment" rows={2} maxLength={1000} className={area} placeholder="Ex. sauce débordante, garniture manquante" /></div>
+                  <div><Label htmlFor="q-p">Photo de l&apos;assiette</Label><input id="q-p" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm" /></div>
+                </ActionForm>
+              </Card>
+            )}
+            {canTarget && (
+              <Card className="min-w-0">
+                <CardTitle hint="poids d'une portion servie, tolérance et dressage attendu">Cibles par plat</CardTitle>
+                <ul className="divide-y divide-border text-sm">{dishes.map((d) => (
+                  <li key={d.id} className="py-2">
+                    <details><summary className="flex cursor-pointer flex-wrap justify-between gap-2"><span className="font-medium">{d.name}</span>
+                      <span className="text-xs text-muted">{d.portionWeightG ? `${d.portionWeightG} g ± ${d.tolerancePct ?? DEFAULT_TOLERANCE_PCT} %` : "Pas de poids cible"}</span></summary>
+                      <ActionForm action={setDishTargetAction} hidden={{ recipeId: d.id }} submit="Enregistrer" buttonClass={small} className="mt-2 space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div><Label htmlFor={`t-w-${d.id}`}>Poids (g)</Label><Input id={`t-w-${d.id}`} name="portionWeightG" type="number" min={1} max={20000} defaultValue={d.portionWeightG ?? ""} /></div>
+                          <div><Label htmlFor={`t-t-${d.id}`}>Tolérance (%)</Label><Input id={`t-t-${d.id}`} name="tolerancePct" type="number" min={1} max={50} placeholder={String(DEFAULT_TOLERANCE_PCT)} defaultValue={d.tolerancePct ?? ""} /></div>
+                        </div>
+                        <div><Label htmlFor={`t-p-${d.id}`}>Dressage attendu</Label><Input id={`t-p-${d.id}`} name="platingStandard" maxLength={500} defaultValue={d.platingStandard ?? ""} placeholder="Ex. assiette creuse, viande à gauche, sauce à part" /></div>
+                      </ActionForm></details>
+                  </li>
+                ))}</ul>
+              </Card>
+            )}
+          </div>
+          <div className="min-w-0 space-y-6">
+            <Card>
+              <CardTitle hint="30 derniers jours, les plats les moins réguliers d'abord">Régularité par plat</CardTitle>
+              {!stats.length ? <EmptyState title="Aucun contrôle sur 30 jours">Donnée manquante.</EmptyState> : (
+                <div className="overflow-x-auto"><table className={tableClass} data-testid="dish-stats">
+                  <thead><tr><th>Plat</th><th className="text-right">Contrôles</th><th className="text-right">Conformes</th><th className="text-right">Trop légères</th><th className="text-right">Trop lourdes</th><th className="text-right">Dressage KO</th><th className="text-right">Écart moyen</th></tr></thead>
+                  <tbody>{stats.map((r) => (
+                    <tr key={r.recipeId}><td>{r.recipeName}</td><td className="num text-right">{r.count}</td>
+                      <td className="num text-right"><Badge tone={r.conform === r.count ? "success" : r.conform * 10 >= r.count * 8 ? "warning" : "danger"}>{r.conform} / {r.count}</Badge></td>
+                      <td className="num text-right">{r.light}</td><td className="num text-right">{r.heavy}</td><td className="num text-right">{r.platingKo}</td>
+                      <td className="num text-right">{r.avgDeltaG === null ? "—" : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}</td></tr>
+                  ))}</tbody>
+                </table></div>
+              )}
+            </Card>
+            <Card>
+              <CardTitle hint="30 derniers jours">Derniers contrôles</CardTitle>
+              {!checks.length ? <EmptyState title="Aucun contrôle">Donnée manquante.</EmptyState> : (
+                <ul className="divide-y divide-border text-sm" data-testid="dish-checks">{checks.slice(0, 100).map((c) => {
+                  const w = weightVerdict(c.weightG, c.targetWeightG, c.tolerancePct);
+                  return (
+                    <li key={c.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                      <div className="min-w-0"><p className="font-medium">{c.recipeName} <span className="text-xs font-normal text-muted">· {fmtDateTime(c.checkedAt)} · {c.by}</span></p>
+                        <p className="text-xs">{c.weightG ? `${c.weightG} g${c.targetWeightG ? ` pour ${c.targetWeightG} g` : ""} · ` : ""}{VERDICT_LABEL[w.verdict]}{w.deltaG !== null && w.verdict !== "conforme" ? ` (${deltaText(w.deltaG, w.deltaPermille)})` : ""}
+                          {" · "}dressage {c.platingOk ? "conforme" : "non conforme"}{c.temperatureOk === false ? " · température non conforme" : ""}</p>
+                        {c.comment && <p className="text-xs text-muted">{c.comment}</p>}</div>
+                      <div className="flex items-center gap-2">
+                        {c.hasPhoto && <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/haccp/qualite/photo?id=${c.id}`} alt={`Assiette ${c.recipeName}`} className="h-14 w-20 rounded-lg border border-border object-cover" /></a>}
+                        <Badge tone={c.conform ? "success" : "danger"}>{c.conform ? "Conforme" : "Non conforme"}</Badge>
+                      </div>
+                    </li>
+                  );
+                })}</ul>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

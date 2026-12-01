@@ -1,0 +1,174 @@
+/**
+ * Registre des immobilisations et du crédit-bail (v0.162).
+ * - Proposé automatiquement : factures d'achat d'au moins 500 € HT sans denrées ni boissons (module Achats) et factures
+ *   Pennylane rangées dans une catégorie d'immobilisation ; un clic suffit pour les inscrire (aucune ressaisie du montant).
+ * - Amortissement linéaire et valeur nette indicatifs (src/lib/admin/assets.ts) ; le plan officiel reste celui de
+ *   l'expert-comptable (Pennylane), jamais remplacé.
+ * Droits : lecture finance.view ; écriture purchases.manage (personne qui tient les achats et les factures).
+ */
+import { and, desc, eq, gte, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { Money, toDecimal } from "@/lib/finance";
+import { addMonthsClamped } from "@/lib/finance/recurrence";
+import {
+  ASSET_CATEGORIES, FINANCINGS, defaultLifeMonths, depreciationSchedule, dotationForYear, leaseRemaining, netBookValueAt, reachesAssetThreshold, type AssetCategory, type Financing,
+} from "@/lib/admin/assets";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+export class AssetError extends Error {}
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const optDate = z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide (AAAA-MM-JJ)");
+/** Montant saisi « 1 234,56 » → « 1234.56 » (chaîne décimale, jamais de flottant). */
+const optMoney = (label: string) => z.string().optional().nullable().transform((v) => (v ? v.replace(/\s/g, "").replace(",", ".") : null))
+  .refine((v) => v === null || /^\d{1,13}(\.\d{1,4})?$/.test(v), `${label} : montant invalide`);
+const optUuid = (msg: string) => z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), msg);
+
+export const assetSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  label: z.string().trim().min(2, "Nom du bien obligatoire").max(160),
+  category: z.enum(ASSET_CATEGORIES.map((c) => c.code) as [AssetCategory, ...AssetCategory[]], { message: "Catégorie invalide" }),
+  financing: z.enum(FINANCINGS.map((c) => c.code) as [Financing, ...Financing[]], { message: "Mode de financement invalide" }),
+  acquiredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'acquisition invalide"),
+  amountHt: optMoney("Coût HT"),
+  usefulLifeMonths: z.union([z.literal(""), z.null(), z.coerce.number().int().min(1, "Durée entre 1 et 600 mois").max(600, "Durée entre 1 et 600 mois")]).optional()
+    .transform((v) => (v === "" || v === undefined || v === null ? null : v)),
+  supplierId: optUuid("Fournisseur invalide"),
+  purchaseInvoiceId: optUuid("Facture invalide"),
+  pennylaneRecordId: optUuid("Facture Pennylane invalide"),
+  leaseMonthlyHt: optMoney("Loyer mensuel HT"),
+  leaseEndOn: optDate,
+  leaseResidualHt: optMoney("Option d'achat HT"),
+  notes: optText(1000),
+});
+export type AssetInput = z.input<typeof assetSchema>;
+
+export async function createAsset(ctx: AccessContext, input: AssetInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const d = assetSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  if (d.financing === "achat") {
+    if (!d.amountHt || toDecimal(d.amountHt).lte(0)) throw new AssetError("Indiquez le coût d'acquisition HT.");
+  } else {
+    if (!d.leaseMonthlyHt || toDecimal(d.leaseMonthlyHt).lte(0)) throw new AssetError("Indiquez le loyer mensuel HT du contrat.");
+    if (!d.leaseEndOn || d.leaseEndOn <= d.acquiredOn) throw new AssetError("Indiquez la date de fin du contrat (après le début).");
+  }
+  const life = d.financing === "achat" ? d.usefulLifeMonths ?? defaultLifeMonths(d.category) : d.usefulLifeMonths;
+  if (d.supplierId) {
+    const [s] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers).where(and(eq(schema.suppliers.id, d.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    if (!s) throw new AssetError("Fournisseur introuvable.");
+  }
+  if (d.purchaseInvoiceId) {
+    const [i] = await dbx.select({ id: schema.purchaseInvoices.id }).from(schema.purchaseInvoices)
+      .where(and(eq(schema.purchaseInvoices.id, d.purchaseInvoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.establishmentId, d.establishmentId)));
+    if (!i) throw new AssetError("Facture introuvable dans cet établissement.");
+  }
+  if (d.pennylaneRecordId) {
+    const [p] = await dbx.select({ id: schema.pennylaneRecords.id }).from(schema.pennylaneRecords)
+      .where(and(eq(schema.pennylaneRecords.id, d.pennylaneRecordId), eq(schema.pennylaneRecords.organizationId, ctx.organizationId), eq(schema.pennylaneRecords.establishmentId, d.establishmentId)));
+    if (!p) throw new AssetError("Facture Pennylane introuvable dans cet établissement.");
+  }
+  try {
+    return await dbx.transaction(async (tx) => {
+      const [row] = await tx.insert(schema.fixedAssets).values({
+        organizationId: ctx.organizationId, establishmentId: d.establishmentId, label: d.label, category: d.category, financing: d.financing, acquiredOn: d.acquiredOn,
+        amountHt: d.amountHt ? Money.of(d.amountHt).toStorage() : null, usefulLifeMonths: life, supplierId: d.supplierId, purchaseInvoiceId: d.purchaseInvoiceId, pennylaneRecordId: d.pennylaneRecordId,
+        leaseMonthlyHt: d.financing === "achat" ? null : Money.of(d.leaseMonthlyHt!).toStorage(), leaseEndOn: d.financing === "achat" ? null : d.leaseEndOn,
+        leaseResidualHt: d.financing === "achat" || !d.leaseResidualHt ? null : Money.of(d.leaseResidualHt).toStorage(), notes: d.notes, createdBy: ctx.userId,
+      }).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.create", entityType: "fixed_asset", entityId: row!.id, after: { ...d, usefulLifeMonths: life } });
+      return row!;
+    });
+  } catch (e) {
+    if (((e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code) === "23505") throw new AssetError("Cette facture est déjà inscrite au registre.");
+    throw e;
+  }
+}
+
+/** Sortie du registre (vente, mise au rebut, fin de contrat) : jamais supprimée. */
+export async function disposeAsset(ctx: AccessContext, id: string, input: { disposedOn: string; reason: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(id)) throw new AssetError("Bien introuvable.");
+  const reason = input.reason.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.disposedOn)) throw new AssetError("Date de sortie invalide.");
+  if (reason.length < 3) throw new AssetError("Indiquez le motif de la sortie (vente, rebut, fin de contrat…).");
+  const fa = schema.fixedAssets;
+  const [a] = await dbx.select().from(fa).where(and(eq(fa.id, id), eq(fa.organizationId, ctx.organizationId)));
+  if (!a) throw new AssetError("Bien introuvable.");
+  await requireEstablishment(ctx, a.establishmentId, dbx);
+  if (a.disposedOn) throw new AssetError("Ce bien est déjà sorti du registre.");
+  if (input.disposedOn < a.acquiredOn) throw new AssetError("La sortie ne peut pas précéder l'acquisition.");
+  await dbx.transaction(async (tx) => {
+    await tx.update(fa).set({ disposedOn: input.disposedOn, disposalReason: reason.slice(0, 300), updatedAt: new Date() }).where(eq(fa.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "asset.dispose", entityType: "fixed_asset", entityId: id, before: { disposedOn: null }, after: { disposedOn: input.disposedOn, reason } });
+  });
+}
+
+async function fiscalEndMonth(establishmentId: string, dbx: DB) {
+  const [c] = await dbx.select({ s: schema.companies.calendarSettings }).from(schema.establishments).innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+    .where(eq(schema.establishments.id, establishmentId));
+  return c?.s?.fiscalYearEndMonth ?? null;
+}
+
+/** Registre avec valeurs indicatives à la date du jour (valeur nette, dotation de l'exercice, loyers restants). */
+export async function listAssets(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const fa = schema.fixedAssets, s = schema.suppliers;
+  const rows = await dbx.select({ a: fa, supplierName: s.name }).from(fa).leftJoin(s, eq(s.id, fa.supplierId))
+    .where(and(eq(fa.organizationId, ctx.organizationId), eq(fa.establishmentId, establishmentId))).orderBy(sql`${fa.disposedOn} IS NOT NULL`, desc(fa.acquiredOn));
+  const endMonth = await fiscalEndMonth(establishmentId, dbx);
+  const fyEnd = endMonth ?? 12;
+  const items = rows.map(({ a, supplierName }) => {
+    const depreciable = a.financing === "achat" && a.amountHt && a.usefulLifeMonths ? { acquiredOn: a.acquiredOn, amountHt: a.amountHt, usefulLifeMonths: a.usefulLifeMonths, disposedOn: a.disposedOn } : null;
+    return {
+      ...a, supplierName,
+      netBookValue: depreciable ? netBookValueAt(depreciable, a.disposedOn && a.disposedOn < today ? a.disposedOn : today) : null,
+      dotationThisYear: depreciable && !a.disposedOn ? dotationForYear(depreciable, today, fyEnd) : null,
+      schedule: depreciable ? depreciationSchedule(depreciable, fyEnd) : [],
+      lease: a.financing !== "achat" && a.leaseMonthlyHt && a.leaseEndOn ? leaseRemaining({ acquiredOn: a.acquiredOn, leaseMonthlyHt: a.leaseMonthlyHt, leaseEndOn: a.leaseEndOn, leaseResidualHt: a.leaseResidualHt }, today) : null,
+    };
+  });
+  const live = items.filter((i) => !i.disposedOn);
+  const sum = (xs: (string | null)[]) => Money.sum(xs.filter((x): x is string => x !== null).map((x) => Money.of(x))).toFixed();
+  return {
+    items, fiscalYearEndMonth: endMonth,
+    totals: {
+      grossHt: sum(live.filter((i) => i.financing === "achat").map((i) => i.amountHt)),
+      netBookValue: sum(live.map((i) => i.netBookValue)),
+      dotationThisYear: sum(live.map((i) => i.dotationThisYear)),
+      leaseCommitments: sum(live.map((i) => i.lease?.remainingHt ?? null)),
+      leaseMonthly: sum(live.filter((i) => i.lease && !i.lease.ended).map((i) => i.leaseMonthlyHt)),
+    },
+  };
+}
+
+/**
+ * Factures à immobiliser, proposées automatiquement (24 derniers mois, pas encore inscrites) :
+ * - module Achats : facture d'au moins 500 € HT dont aucune ligne n'est une denrée ou une boisson ;
+ * - Pennylane : facture fournisseur rangée dans une catégorie dont le libellé parle d'immobilisation.
+ */
+export async function assetSuggestions(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const since = addMonthsClamped(today, -24);
+  const pi = schema.purchaseInvoices, pl = schema.purchaseInvoiceLines, s = schema.suppliers, fa = schema.fixedAssets;
+  const linked = dbx.select({ id: fa.purchaseInvoiceId }).from(fa).where(and(eq(fa.organizationId, ctx.organizationId), sql`${fa.purchaseInvoiceId} IS NOT NULL`));
+  const foodInvoices = dbx.select({ id: pl.invoiceId }).from(pl).where(inArray(pl.category, ["food", "beverage"]));
+  const purchases = (await dbx.select({ id: pi.id, number: pi.invoiceNumber, date: pi.invoiceDate, totalHt: pi.totalHt, supplierId: pi.supplierId, supplierName: s.name })
+    .from(pi).innerJoin(s, eq(s.id, pi.supplierId))
+    .where(and(eq(pi.organizationId, ctx.organizationId), eq(pi.establishmentId, establishmentId), eq(pi.kind, "invoice"), isNull(pi.cancelledAt), gte(pi.invoiceDate, since),
+      notInArray(pi.id, linked as never), notInArray(pi.id, foodInvoices as never)))
+    .orderBy(desc(pi.invoiceDate)).limit(200)).filter((x) => reachesAssetThreshold(x.totalHt));
+  const pr = schema.pennylaneRecords;
+  const linkedPl = new Set((await dbx.select({ id: fa.pennylaneRecordId }).from(fa).where(and(eq(fa.organizationId, ctx.organizationId), sql`${fa.pennylaneRecordId} IS NOT NULL`))).map((x) => x.id));
+  const pennylane = (await dbx.select({ id: pr.id, number: pr.number, label: pr.label, thirdParty: pr.thirdParty, date: pr.date, amount: pr.amount, tax: pr.tax, categories: pr.categories })
+    .from(pr).where(and(eq(pr.organizationId, ctx.organizationId), eq(pr.establishmentId, establishmentId), eq(pr.kind, "supplier_invoice"), gte(pr.date, since)))
+    .orderBy(desc(pr.date)).limit(1000))
+    .filter((x) => !linkedPl.has(x.id) && (x.categories ?? []).some((c) => /immobilis/i.test(c.label)))
+    .map((x) => ({ ...x, totalHt: x.amount ? (x.tax ? Money.of(x.amount).sub(Money.of(x.tax)) : Money.of(x.amount)).toFixed() : null }));
+  return { purchases, pennylane };
+}

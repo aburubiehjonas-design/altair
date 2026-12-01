@@ -18,6 +18,7 @@ import {
 } from "@/lib/reservations/rules";
 import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
 import { writeAudit } from "./audit";
+import { offerFreedPlace } from "./waitlist";
 import { requireEstablishment } from "./scope";
 
 export class ReservationError extends Error {}
@@ -455,7 +456,7 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
 export async function setReservationStatus(ctx: AccessContext, id: string, status: ReservationStatus, opts: { reason?: string | null; notify?: boolean } = {}, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.manage");
   const r = await loadReservation(ctx, id, dbx);
-  if (r.status === status) return { reservation: r, emailed: false };
+  if (r.status === status) return { reservation: r, emailed: false, waitlistOffered: null as string | null };
   if (!canTransition(r.status, status)) throw new ReservationError(`Passage impossible de « ${statusLabel(r.status)} » à « ${statusLabel(status)} ».`);
   const reason = opts.reason?.trim() || null;
   if (status === "annulee" && (!reason || reason.length < 3)) throw new ReservationError("Indiquez le motif de l'annulation.");
@@ -484,7 +485,10 @@ export async function setReservationStatus(ctx: AccessContext, id: string, statu
         if (m) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "reservation_annulation", to: r.email, ...reservationCancelledMail({ name: r.name, restaurant: m.restaurant, day: r.day, time: r.time, sender: m.cfg.senderName }) }, m.cfg);
       }
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `reservation.status`, entityType: "reservation", entityId: id, before: { status: r.status }, after: { status, reason } });
-      return { reservation: row!, emailed };
+      // Place libérée : proposée tout de suite à la liste d'attente (v0.162), si une inscription convient.
+      const offered = status === "annulee" && isActive(r.status) && r.day >= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now)
+        ? await offerFreedPlace(tx, ctx, { id, establishmentId: r.establishmentId, day: r.day, time: r.time, covers: r.covers }, now) : null;
+      return { reservation: row!, emailed, waitlistOffered: offered ? offered.name : null };
     });
   } catch (e) {
     if (isExclusion(e)) throw new ReservationError("Ses tables ont été données à une autre réservation : remettez-la en « Confirmée » puis choisissez une table.");

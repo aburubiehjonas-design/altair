@@ -15,6 +15,14 @@
 - [ ] Éventuel : notifications d'échéance (formation expirée, entretien en retard) dans le centre de notifications
 - [ ] Éventuel : dépôt du CV en fichier, entretien au retour d'absence longue
 
+## Terminé (01/12/2026, v0.162 « Registres sans papier, calendrier fiscal, qualité des plats, liste d'attente »)
+- [x] Registres EPI, exercices incendie, contrôles (remplis depuis Documents), attestations de vigilance (fournisseurs repérés dans les achats)
+- [x] Immobilisations et crédit-bail proposés depuis les factures (Achats, Pennylane), amortissement indicatif
+- [x] Calendrier fiscal et social (TVA, DSN, IS, CFE, liasse), seuils d'effectif, durées de conservation, export .ics, alertes à 7 jours
+- [x] Contrôle qualité des plats au passe ; liste d'attente avec place proposée automatiquement à l'annulation
+- [ ] Faire valider les périodicités, seuils et échéances (préventeur, expert-comptable, cabinet de paie) : K-275, K-277
+- [ ] Régime simplifié de TVA, effectif moyen sur 12 mois ; poids de portion calculé depuis la fiche technique
+
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
