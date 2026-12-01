@@ -225,7 +225,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Seuil = `labor_alert_pct` de la version la plus récente en vigueur aujourd'hui qui en renseigne un ; sinon l'objectif `labor_cost_pct` du budget du mois. Ni l'un ni l'autre : **aucune alerte** (aucun seuil inventé).
 - Alerte (gravité « attention », type `masse_salariale`) si le ratio dépasse strictement le seuil. Aucune alerte si le CA ou le ratio est « Donnée manquante », ou si la fiabilité est « aucune ». Droit « finance.view » ; le texte ne contient que des agrégats (aucun salaire individuel), mention « estimation, pas la paie » ; montant en format français (`formatEUR`) ; sans « team.view » et avec moins de deux salariés valorisés, montant et heures « non communiqués ».
 
-### FIN-PAYROLL-005 — suivi prévu / réel (v0.117, `src/lib/finance/payroll-tracking.ts`)
+### FIN-PAYROLL-005 — suivi prévu / réel (v0.133, `src/lib/finance/payroll-tracking.ts`)
 - **Prévu** : chaque shift affecté du planning (semaine publiée ou non ; minutes des semaines non publiées signalées) × taux horaire brut du contrat en vigueur le jour planifié.
 - **Réel** : par salarié et par jour, heures validées sinon pointées (`chooseDayMinutes`, jamais le planning), jusqu'à aujourd'hui inclus. Un « non venu » validé vaut 0 minute (réel connu). Un jour passé planifié sans validation ni pointage n'a pas de réel : « Non confirmé », heures listées, jamais 0.
 - **Chargé** : × (1 + coefficient ÷ 100), version en vigueur le jour (`chargeRateAt`). Une tranche dont une minute valorisée n'a pas de coefficient : chargé « Donnée manquante », brut affiché. Minutes sans taux : non valorisées, signalées.
@@ -244,7 +244,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Par équipe : équipe du shift ; un réel sans shift (pointage seul) prend l'équipe de la fiche salarié. Par semaine : lundi → dimanche, tronquée à la période.
 - « finance.view » pour les totaux ; détail par jour, semaine et équipe seulement avec « team.view » (K-109). Période de 93 jours au plus.
 
-### FIN-PAYROLL-009 — coût des shifts du planning (v0.117, `src/lib/finance/shift-cost.ts`)
+### FIN-PAYROLL-009 — coût des shifts du planning (v0.133, `src/lib/finance/shift-cost.ts`)
 - Par salarié, shifts de la semaine (lundi → dimanche, cet établissement) triés par date et heure de début ; chaque minute a une position dans la semaine.
 - Taux : contrat en vigueur le dernier jour planifié du salarié dans la semaine. Majoration selon la position : temps partiel, de la durée du contrat au dixième au-delà +10 %, puis +25 % jusqu'à 35 h ; au-delà de 35 h +10 % (36e à 39e), +20 % (40e à 43e), +50 % (44e et suivantes), y compris pour les heures prévues au contrat (39 h, 42 h). Heures « supp. » = minutes au-delà de la durée du contrat (35 h pour un extra).
 - Coût = minutes × taux × (1 + majoration) × (1 + coefficient du jour) ; sans coefficient : brut, signalé. Sans taux : non valorisé, signalé.
@@ -258,16 +258,16 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 ### FIN-PAYROLL-012 — salaire mensuel ⇄ taux horaire (`src/lib/team/salary.ts`)
 - Heures payées par mois = (min(durée, 35) + heures 36-39 × 1,10 + heures 40-43 × 1,20 + heures au-delà × 1,50) × 52 ÷ 12. Mensuel = taux × heures payées (au centime) ; taux = mensuel ÷ heures payées (4 décimales). Aussi utilisé par `hourlyRateWithMethod` (masse salariale estimée).
 
-### FIN-PAYROLL-013 — majorations dans le suivi prévu / réel (v0.117)
+### FIN-PAYROLL-013 — majorations dans le suivi prévu / réel (v0.133)
 - Le prévu et le réel de Finance › Masse salariale appliquent les mêmes majorations que le bandeau du planning (`premiumSegments`) : temps partiel +10 % jusqu'au dixième du contrat puis +25 % ; au-delà de 35 h, HCR +10 % (36e-39e), +20 % (40e-43e), +50 % (44e et suivantes), y compris les heures structurelles des contrats 39 h et 42 h ; un extra est majoré seulement au-delà de 35 h. Taux à valider par l'expert-comptable.
 - Position d'une heure : semaine du salarié (lundi → dimanche), ordre date puis heure de début, calculée séparément pour le prévu (shifts) et le réel (heures validées, sinon pointées). Le service lit les semaines entamées en entier : une période qui commence un mercredi situe bien les heures du mercredi après celles du lundi et du mardi.
 - Durée du contrat : contrat en vigueur le jour travaillé (`weeklyHours`, null pour un extra). Avertissement : heures réalisées avec majoration.
 
-### FIN-PAYROLL-014 — primes et repas (avantage en nature) (v0.118)
+### FIN-PAYROLL-014 — primes et repas (avantage en nature) (v0.134)
 - **Primes** : saisie de secours (salarié, date, libellé, montant brut ; table `payroll_bonuses`, droit « team.sensitive », audit), tant que la paie n'est pas importée (K-108).
 - **Repas** : repas validés au planning (`shifts.meals`, shift validé, hors absence) × valeur d'un repas saisie dans les paramètres versionnés (`meal_value`, à valider par l'expert-comptable, aucune valeur par défaut). Sans valeur : non valorisés, avertissement avec le nombre de repas.
 - Chaque élément est chargé avec le coefficient du jour, ajouté au **prévu et au réel** de son jour (l'écart réel − prévu n'en dépend pas) ; daté après aujourd'hui, il entre seulement dans le prévu et la projection. Équipe : celle de la fiche (prime) ou du shift (repas). Figure « Primes et avantages en nature » (Donnée manquante s'il n'y en a aucun).
-- Non inclus : indemnités de congés payés et absences rémunérées (compteurs tenus par le module Congés), intérimaires. La masse salariale du résultat (FIN-PAYROLL-001) ne reprend pas encore primes et repas (K-201).
+- Non inclus : indemnités de congés payés et absences rémunérées (compteurs tenus par le module Congés), intérimaires. La masse salariale du résultat (FIN-PAYROLL-001) ne reprend pas encore primes et repas (K-234).
 
 ## 17. Stock théorique et menu engineering (v0.84, `src/lib/finance/{theoretical-stock,menu-engineering}.ts`, `src/lib/services/{sales-recipes,theoretical-stock,menu-engineering}.ts`)
 Tout est calculé à la lecture (aucune valeur théorique stockée) : changer une correspondance ou une fiche requalifie aussi le passé, ce qui est tracé au journal d'audit. Statut `estimated` partout, avec la mention « estimation de gestion, pas une écriture de stock ». Calcul exact en décimal (`D`), sans arrondi intermédiaire ; quantités affichées par `formatQuantity`, montants arrondis au centime (`Money.round`). Cashpad n'est jamais appelé.

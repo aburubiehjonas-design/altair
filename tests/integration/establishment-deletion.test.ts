@@ -18,6 +18,7 @@ import { seal } from "@/lib/auth/secret-box";
 import { savePayrollParameters } from "@/lib/services/payroll-cost";
 import { addDocument } from "@/lib/services/business-docs";
 import { saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance";
+import { canDeleteStructure } from "@/lib/services/structure-deletion-rights";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -168,5 +169,47 @@ describe("Suppression d'un établissement", () => {
     expect(p.isLast).toBe(true);
     await expect(deleteEstablishment(A.ctx, { establishmentId: lyon, confirmName: "Bistrot Lyon" })).rejects.toThrow(/dernier établissement/);
     expect((await countFor(lyon)).employees).toBe(1);
+  });
+
+  it("propriétaire limité à certains établissements : refusé", async () => {
+    await expect(previewEstablishmentDeletion({ ...A.ctx, establishmentIds: [lyon] }, lyon)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("super-administrateur de la plateforme : supprime dans SON organisation de test (quel que soit son rôle), jamais dans une organisation cliente, une autre organisation ni le dernier", async () => {
+    const userId = await createUser({ email: "fondateur@test.local", displayName: "Fondateur", password: "MotDePasseTest-123" });
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, userId));
+    const [m] = await db.insert(schema.memberships).values({ userId, organizationId: A.ctx.organizationId, role: "staff", allEstablishments: false }).returning();
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: lyon });
+    const admin = (await loadAccessContext(userId, A.ctx.organizationId))!;
+    expect(admin).toMatchObject({ role: "staff", establishmentIds: [lyon] });
+    const [co] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.ctx.organizationId));
+    const extra = (await createEstablishment(A.ctx, { companyId: co!.id, name: "Bistrot Fondateur" })).id;
+    // Organisation cliente (production) qui l'invite comme employé pour l'assistance : aucun droit de suppression.
+    expect(await canDeleteStructure(admin)).toBe(false);
+    await expect(previewEstablishmentDeletion(admin, extra)).rejects.toThrow(PermissionDeniedError);
+    await expect(previewEstablishmentDeletion(admin, lyon)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteEstablishment(admin, { establishmentId: extra, confirmName: "Bistrot Fondateur" })).rejects.toThrow(PermissionDeniedError);
+    expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, extra))).toHaveLength(1);
+    // Organisation de démonstration : pas davantage.
+    await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, A.ctx.organizationId));
+    expect(await canDeleteStructure(admin)).toBe(false);
+    // Organisation de test (la société « TEST » qui exploite ALTAIR) : droits de propriétaire.
+    await db.update(schema.organizations).set({ isDemo: false, isTest: true }).where(eq(schema.organizations.id, A.ctx.organizationId));
+    expect(await canDeleteStructure(admin)).toBe(true);
+    // Hors de son périmètre d'accès, mais dans son organisation : autorisé.
+    expect((await previewEstablishmentDeletion(admin, extra)).isLast).toBe(false);
+    // Autre organisation : refusé.
+    await expect(previewEstablishmentDeletion(admin, estB)).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteEstablishment(admin, { establishmentId: estB, confirmName: "Voisin Nice" })).rejects.toThrow(PermissionDeniedError);
+    await expect(deleteEstablishment(admin, { establishmentId: extra, confirmName: "bistrot fondateur" })).rejects.toThrow(/retapez exactement/);
+    await deleteEstablishment(admin, { establishmentId: extra, confirmName: "Bistrot Fondateur" });
+    expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, extra))).toHaveLength(0);
+    const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "establishment.delete"), eq(schema.auditLog.entityId, extra)));
+    expect(a).toMatchObject({ organizationId: A.ctx.organizationId, userId });
+    // Le dernier établissement reste protégé, avec une explication.
+    expect((await previewEstablishmentDeletion(admin, lyon)).isLast).toBe(true);
+    await expect(deleteEstablishment(admin, { establishmentId: lyon, confirmName: "Bistrot Lyon" })).rejects.toThrow(/dernier établissement/);
+    expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, estB))).toHaveLength(1);
+    await db.update(schema.organizations).set({ isTest: false }).where(eq(schema.organizations.id, A.ctx.organizationId));
   });
 });

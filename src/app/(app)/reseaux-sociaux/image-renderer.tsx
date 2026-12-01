@@ -1,0 +1,57 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { layoutVisual, parseContent, type Brand, type StudioTemplate } from "@/lib/studio/rules";
+import { canvasMeasure, paint } from "@/lib/studio/paint";
+import { attachImageAction } from "./actions";
+
+export type PendingImage = { id: string; format: "carre" | "portrait" | "facebook"; template: StudioTemplate; content: unknown; brand: Brand; photoUrl: string | null; logoUrl: string | null };
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+
+/**
+ * Dessine dans le navigateur les images des publications qui n'en ont pas encore (publications automatiques,
+ * visuels programmés), avec le même moteur que le Studio, puis les enregistre. Aucun service externe.
+ */
+export function ImageRenderer({ items }: { items: PendingImage[] }) {
+  const router = useRouter();
+  const started = useRef(false);
+  const [state, setState] = useState<{ done: number; errors: string[] }>({ done: 0, errors: [] });
+  useEffect(() => {
+    if (started.current || !items.length) return;
+    started.current = true;
+    void (async () => {
+      await document.fonts?.ready;
+      let done = 0;
+      const errors: string[] = [];
+      for (const it of items) {
+        try {
+          const canvas = document.createElement("canvas");
+          const c = canvas.getContext("2d");
+          if (!c) throw new Error("Dessin impossible sur cet appareil.");
+          const [photo, logo] = await Promise.all([it.photoUrl ? loadImage(it.photoUrl).catch(() => null) : null, it.logoUrl ? loadImage(it.logoUrl).catch(() => null) : null]);
+          const content = parseContent(it.template, it.content);
+          const layout = layoutVisual({ content, format: it.format, brand: { ...it.brand, hasLogo: it.brand.hasLogo && !!logo }, hasPhoto: !!photo, measure: canvasMeasure(c) });
+          canvas.width = layout.width; canvas.height = layout.height;
+          paint(c, layout, { photo, logo });
+          const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+          if (!blob) throw new Error("Export PNG impossible.");
+          const f = new FormData(); f.set("image", new File([blob], "publication.png", { type: "image/png" }));
+          const r = await attachImageAction(it.id, f);
+          if (!r.ok) throw new Error(r.message ?? "Enregistrement refusé.");
+          done++;
+          setState({ done, errors: [...errors] });
+        } catch (e) { errors.push(e instanceof Error ? e.message : "Erreur"); setState({ done, errors: [...errors] }); }
+      }
+      if (done) router.refresh();
+    })();
+  }, [items, router]);
+  if (!items.length) return null;
+  return (
+    <p className="mb-3 text-xs text-muted" aria-live="polite" data-image-renderer>
+      Préparation des images : {state.done} sur {items.length}{state.errors.length ? ` · ${state.errors.length} erreur(s) : ${state.errors[0]}` : ""}
+    </p>
+  );
+}

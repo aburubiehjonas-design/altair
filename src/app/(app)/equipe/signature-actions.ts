@@ -4,14 +4,14 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { HrDocumentError } from "@/lib/services/hr-documents";
+import { DOC_OPTION_KEYS, HrDocumentError } from "@/lib/services/hr-documents";
 import { SignatureError, cancelSignature, requestSignature, resendSignature } from "@/lib/services/signatures";
 import type { HrDocKind } from "@/lib/team/documents";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
-const OPTION_KEYS = ["warningKind", "rank", "date", "detail", "endDate", "vacationHours"] as const;
+const OPTION_KEYS = DOC_OPTION_KEYS;
 const known = (e: unknown) => e instanceof SignatureError || e instanceof HrDocumentError || e instanceof PermissionDeniedError ? e.message
   : e instanceof ZodError ? e.issues.map((i) => i.message).join(" · ") : null;
 

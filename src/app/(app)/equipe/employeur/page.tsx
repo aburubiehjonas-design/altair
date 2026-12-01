@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { getEmployer } from "@/lib/services/hr-documents";
-import { Card, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { employerSignatureInfo, getEmployer } from "@/lib/services/hr-documents";
+import { ActionForm } from "@/components/ui/action-form";
+import { SignaturePad } from "@/components/ui/signature-pad";
+import { deleteEmployerSignatureAction, saveEmployerSignatureAction } from "./actions";
+import { Card, CardTitle, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EmployerForm } from "./employer-form";
 
@@ -14,6 +17,7 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <PageHeader eyebrow="ALTAIR Équipe" title="Mentions employeur" description="Créez d'abord un établissement dans Administration." />;
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
+  const sig = await employerSignatureInfo(s.ctx, est.id);
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Mentions employeur"
@@ -28,6 +32,15 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
       <Card className="max-w-3xl">
         <p className="mb-4 text-sm text-muted">Société : <span className="text-fg">{employer.companyName}</span>{employer.siren ? ` · SIREN ${employer.siren}` : ""} · Établissement : <span className="text-fg">{employer.establishmentName}</span></p>
         <EmployerForm key={est.id} establishmentId={est.id} values={{ ...employer, addressLine: establishment.addressLine, postalCode: establishment.postalCode, city: establishment.city }} />
+      </Card>
+      <Card className="mt-6 max-w-3xl" id="signature">
+        <CardTitle hint="Tracée une fois, apposée automatiquement sur tous les documents RH générés de la société">Signature de l&apos;employeur</CardTitle>
+        {sig && <p className="mb-3 text-xs text-muted">Signature de {sig.signerName}, enregistrée le {sig.updatedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.</p>}
+        <ActionForm key={`sig-${est.id}`} action={saveEmployerSignatureAction} hidden={{ establishmentId: est.id }} submit={sig ? "Remplacer la signature" : "Enregistrer la signature"}>
+          <SignaturePad name="drawing" label={`Signature de ${employer.representativeName ?? "votre représentant"}`} initial={sig?.dataUrl ?? null} />
+        </ActionForm>
+        {sig && <div className="mt-3"><ActionForm action={deleteEmployerSignatureAction} hidden={{ establishmentId: est.id }} submit="Supprimer la signature" confirm="Supprimer la signature de l'employeur ? Les prochains documents sortiront sans signature." className="space-y-1" buttonClass="rounded-md border border-border px-2.5 py-1 text-xs text-muted hover:border-danger hover:text-danger" /></div>}
+        <p className="mt-3 text-[11px] text-muted">Seul le représentant de l&apos;employeur doit tracer cette signature. Les documents envoyés au salarié restent signés par lui avec son code reçu par e-mail.</p>
       </Card>
     </>
   );

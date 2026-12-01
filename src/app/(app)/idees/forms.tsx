@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { commentAction, mergeAction, similarAction, statusAction, submitFeedbackAction, testerAction } from "./actions";
+import { commentAction, deleteFeedbackAction, mergeAction, similarAction, statusAction, submitFeedbackAction, testerAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
@@ -147,6 +147,25 @@ export function TesterForm({ on }: { on: boolean }) {
     <form action={dispatch} onSubmit={dispatchSubmit} className="space-y-2">
       <input type="hidden" name="on" value={on ? "0" : "1"} />
       <Button type="submit" variant={on ? "secondary" : "primary"} disabled={pending}>{on ? "Quitter les testeurs" : "Devenir testeur"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** Suppression définitive d'une idée, après confirmation (votes, commentaires et capture partent avec elle). */
+export function DeleteIdeaForm({ id, number, back, compact }: { id: string; number: number; back?: string; compact?: boolean }) {
+  const [s, action, pending] = useActionState(deleteFeedbackAction, idle);
+  const actionSubmit = useKeptSubmit(s, action);
+  return (
+    <form action={action} className="space-y-2" data-delete-idea={number}
+      onSubmit={(e) => { if (!window.confirm(`Supprimer définitivement l'idée n°${number} ? Ses votes, ses commentaires et sa capture seront effacés.`)) { e.preventDefault(); return; } actionSubmit(e); }}>
+      <input type="hidden" name="id" value={id} />
+      {back && <input type="hidden" name="back" value={back} />}
+      <button type="submit" disabled={pending} className={compact
+        ? "text-xs text-danger underline-offset-2 hover:underline disabled:opacity-50"
+        : "inline-flex h-9 items-center justify-center rounded-lg border border-danger/50 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-50"}>
+        {pending ? "Suppression…" : "Supprimer l'idée"}
+      </button>
       <Msg s={s} />
     </form>
   );

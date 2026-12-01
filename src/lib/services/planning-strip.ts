@@ -1,5 +1,5 @@
 /**
- * Bandeau du planning (v0.117, FIN-PAYROLL-009 à 011) : lecture des shifts de la semaine, des contrats, des paramètres
+ * Bandeau du planning (v0.133, FIN-PAYROLL-009 à 011) : lecture des shifts de la semaine, des contrats, des paramètres
  * de masse salariale et des ventes budgétées, puis calcul par `computeShiftCostStrip`. Recalculé à chaque affichage :
  * toute modification d'un shift (qui rafraîchit la page) met le bandeau à jour.
  *

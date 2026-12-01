@@ -2,7 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -15,6 +15,7 @@ import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/ma
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { writeAudit } from "./audit";
+import { dispatchNotification } from "./notification-center";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 
@@ -284,7 +285,6 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
 
 async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean) {
   const cfg = await activeMailConfig(organizationId, tx);
-  if (!cfg) return 0;
   const sunday = addDays(monday, 6);
   const [ss, abs, emps] = await Promise.all([
     tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
@@ -293,15 +293,30 @@ async function notifyWeek(tx: Tx, organizationId: string, establishmentId: strin
   ]);
   let n = 0;
   for (const e of emps) {
-    if (!e.email || e.archivedAt) continue;
+    if (e.archivedAt || (!e.email && !e.userId)) continue;
     const mine = ss.filter((x) => x.employeeId === e.id), off = abs.filter((a) => a.employeeId === e.id);
     if (!mine.length && !off.length) continue;
     const lines: PlanningLine[] = weekDates(monday).flatMap((d) => {
       const parts = [...mine.filter((x) => x.date === d).map((x) => `${x.startTime} – ${x.endTime}${x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""}`), ...off.filter((a) => a.date === d).map((a) => absenceLabel(a.kind))];
       return parts.length ? [{ date: d, text: parts.join(", ") }] : [];
     });
-    const m = planningMail({ firstName: e.firstName, monday, sunday, changed, lines, total: fmtHours(mine.reduce((t, x) => t + workedMinutes(x), 0)), link: `${cfg.appUrl}/moi?date=${monday}`, sender: cfg.senderName });
-    if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
+    const total = fmtHours(mine.reduce((t, x) => t + workedMinutes(x), 0));
+    const mail = (link: string, sender: string) => planningMail({ firstName: e.firstName, monday, sunday, changed, lines, total, link, sender });
+    if (e.userId) {
+      // Salarié avec un accès ALTAIR : centre de notifications (cloche, push, e-mail selon ses préférences).
+      const week = `${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
+      const r = await dispatchNotification(tx, organizationId, [e.userId], {
+        category: "planning", title: changed ? `Planning modifié : semaine du ${week}` : `Planning publié : semaine du ${week}`,
+        body: `${total} prévues.`, href: `/moi?date=${monday}`,
+        email: ({ cfg: c }) => mail(`${c.appUrl}/moi?date=${monday}`, c.senderName),
+      });
+      if (r.email) { n++; continue; }
+      // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
+      const [acc] = await tx.select({ id: schema.memberships.userId }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+        .where(and(eq(schema.memberships.organizationId, organizationId), eq(schema.memberships.userId, e.userId), isNull(schema.users.disabledAt)));
+      if (acc) continue;
+    }
+    if (cfg && e.email && await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...mail(`${cfg.appUrl}/moi?date=${monday}`, cfg.senderName) }, cfg)) n++;
   }
   return n;
 }

@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { computeCp, computeRc, cpDayValue, fmtDays, fmtRestHours, overtimeRestMinutes, periodStartOf } from "@/lib/team/leave";
+
+const cdi = (startDate: string, weeklyHours = "35", endDate: string | null = null) => ({ kind: "cdi", startDate, endDate, weeklyHours });
+const days = (from: string, n: number, kind = "conge_paye", part = "journee") =>
+  Array.from({ length: n }, (_, i) => ({ date: new Date(Date.parse(`${from}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10), kind, part }));
+
+describe("période d'acquisition", () => {
+  it("du 1er juin au 31 mai", () => {
+    expect(periodStartOf("2026-11-30")).toBe("2026-06-01");
+    expect(periodStartOf("2026-05-31")).toBe("2025-06-01");
+    expect(periodStartOf("2026-06-01")).toBe("2026-06-01");
+  });
+});
+
+describe("congés payés", () => {
+  it("2,5 jours ouvrables par mois terminé ; 25/12 en jours ouvrés", () => {
+    const o = computeCp({ contracts: [cdi("2025-01-01")], absences: [], adjustments: [], unit: "ouvrables", today: "2026-11-30" });
+    expect(o).toMatchObject({ eligible: true, periodStart: "2026-06-01", countedThrough: "2026-10-31", acquiredCur: "12.50", balanceCur: "12.50" });
+    // Période juin 2025-mai 2026 : 12 mois sur 12 → 30 j (reportés) ; janvier-mai 2025 : 12,5 → arrondi 13.
+    expect(o.periods[0]).toMatchObject({ start: "2024-06-01", acquiredRaw: "12.50", acquired: "13.00", rounded: true });
+    expect(o.acquiredPrev).toBe("43.00");
+    const w = computeCp({ contracts: [cdi("2026-06-01")], absences: [], adjustments: [], unit: "ouvres", today: "2026-11-30" });
+    // Comme l'écran d'origine : 10,4 j au 30/11 (5 mois × 25/12).
+    expect(w.acquiredCur).toBe("10.42");
+    expect(fmtDays(w.acquiredCur)).toBe("10,42 j");
+  });
+
+  it("prorata à l'embauche, extras exclus, contrat futur sans droit", () => {
+    const r = computeCp({ contracts: [cdi("2026-10-17")], absences: [], adjustments: [], unit: "ouvrables", today: "2026-11-30" });
+    // 15 jours sur 31 en octobre.
+    expect(r.acquiredCur).toBe("1.21");
+    expect(computeCp({ contracts: [{ kind: "extra", startDate: "2026-01-01", endDate: null, weeklyHours: null }], absences: [], adjustments: [], unit: "ouvrables", today: "2026-11-30" }).eligible).toBe(false);
+    expect(computeCp({ contracts: [], absences: [], adjustments: [], unit: "ouvrables", today: "2026-11-30" }).eligible).toBe(false);
+  });
+
+  it("CP pris : N-1 d'abord, puis N ; dimanche non décompté ; à venir et prévisionnel", () => {
+    // Lundi 6 juillet 2026 → dimanche 12 : 6 jours ouvrables.
+    const r = computeCp({ contracts: [cdi("2025-06-01")], absences: [...days("2026-07-06", 7), ...days("2026-12-14", 2)], adjustments: [], unit: "ouvrables", today: "2026-11-30" });
+    expect(r).toMatchObject({ acquiredPrev: "30.00", takenPrev: "6.00", balancePrev: "24.00", acquiredCur: "12.50", takenCur: "0.00", total: "36.50", upcoming: "2.00", projected: "34.50" });
+    expect(cpDayValue({ date: "2026-07-11", kind: "conge_paye", part: "journee" }, "ouvres").toFixed(0)).toBe("0");
+    expect(cpDayValue({ date: "2026-07-11", kind: "conge_paye", part: "journee" }, "ouvrables").toFixed(0)).toBe("1");
+  });
+
+  it("solde N négatif quand le salarié prend plus qu'acquis", () => {
+    const r = computeCp({ contracts: [cdi("2026-10-01")], absences: [...days("2026-11-02", 3), { date: "2026-11-05", kind: "conge_paye", part: "matin" }], adjustments: [], unit: "ouvrables", today: "2026-11-30" });
+    expect(r).toMatchObject({ acquiredPrev: "0.00", acquiredCur: "2.50", takenCur: "3.50", balanceCur: "-1.00", total: "-1.00" });
+    expect(fmtDays(r.total)).toBe("-1 j");
+  });
+
+  it("sans solde et maladie réduisent l'acquisition", () => {
+    const sans = computeCp({ contracts: [cdi("2026-01-01")], absences: days("2026-09-01", 30, "sans_solde"), adjustments: [], unit: "ouvrables", today: "2026-11-30" });
+    expect(sans.periods.at(-1)!.months.find((m) => m.month === "2026-09")).toBeUndefined();
+    expect(sans.acquiredCur).toBe("10.00");
+    const sick = computeCp({ contracts: [cdi("2026-01-01")], absences: days("2026-09-01", 30, "maladie"), adjustments: [], unit: "ouvrables", today: "2026-11-30" });
+    // Septembre en arrêt : 2 jours au lieu de 2,5.
+    expect(sick.periods.at(-1)!.months.find((m) => m.month === "2026-09")).toMatchObject({ acquired: "2.00", reducedDays: "6.00" });
+    expect(sick.acquiredCur).toBe("12.00");
+  });
+
+  it("plafond de 30 jours et reprise de solde", () => {
+    const r = computeCp({ contracts: [cdi("2026-06-01")], absences: [], adjustments: [{ date: "2026-06-01", counter: "cp_n1", amount: "18.5" }, { date: "2026-12-01", counter: "cp_n1", amount: "5" }], unit: "ouvrables", today: "2026-11-30" });
+    // La reprise datée après aujourd'hui n'est pas encore comptée.
+    expect(r).toMatchObject({ acquiredPrev: "18.50", balancePrev: "18.50", total: "31.00" });
+  });
+});
+
+describe("repos compensateur", () => {
+  it("heures supplémentaires majorées converties en repos", () => {
+    expect(overtimeRestMinutes(40 * 60)).toEqual({ overtimeMin: 300, creditMin: 4 * 66 + 72 });
+    expect(overtimeRestMinutes(35 * 60)).toEqual({ overtimeMin: 0, creditMin: 0 });
+  });
+
+  it("acquis par semaine terminée, pris au planning (1/5 du contrat), désactivé par défaut", () => {
+    const input = { contracts: [cdi("2026-01-01", "39")], weeks: [{ monday: "2026-11-02", workedMin: 40 * 60 }, { monday: "2026-11-30", workedMin: 45 * 60 }],
+      absences: [{ date: "2026-11-20", kind: "recuperation", part: "journee" }, { date: "2026-12-04", kind: "recuperation", part: "matin" }], adjustments: [{ date: "2026-11-01", counter: "rc", amount: "2.5" }], today: "2026-11-30" };
+    const on = computeRc({ ...input, overtimeAsRest: true });
+    // 336 min acquis + 150 de reprise − 468 (39 h / 5) pris ; la semaine en cours ne compte pas.
+    expect(on).toMatchObject({ enabled: true, acquiredMin: 336, adjustmentsMin: 150, takenMin: 468, balanceMin: 18, upcomingMin: 234 });
+    const off = computeRc({ ...input, overtimeAsRest: false });
+    expect(off).toMatchObject({ enabled: false, acquiredMin: 0, balanceMin: 150 - 468 });
+    expect(fmtRestHours(-318)).toBe("-5 h 18");
+  });
+});

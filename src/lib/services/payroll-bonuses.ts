@@ -1,5 +1,5 @@
 /**
- * Primes (v0.118, FIN-PAYROLL-014) : saisie de secours d'un montant brut versé à un salarié, tant que la paie n'est pas
+ * Primes (v0.134, FIN-PAYROLL-014) : saisie de secours d'un montant brut versé à un salarié, tant que la paie n'est pas
  * importée (K-108). Elles s'ajoutent à la masse salariale prévue et réelle (`getPayrollTracking`), chargées avec le
  * coefficient du jour. Montants individuels : droit « team.sensitive » (direction, comptable) en lecture comme en
  * écriture ; audit `payroll.bonus.create` et `payroll.bonus.delete`.

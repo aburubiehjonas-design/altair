@@ -11,6 +11,7 @@ export default async function ReputationLayout({ children }: { children: ReactNo
         { href: "/reputation/analyse", label: "Analyse" },
         { href: "/reputation/reponses", label: "Règles de réponse" },
         { href: "/reputation/lien", label: "Lien et QR code" },
+        { href: "/reputation/google", label: "Google" },
       ]} />
       {children}
     </>

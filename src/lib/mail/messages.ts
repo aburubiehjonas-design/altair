@@ -87,6 +87,14 @@ export function signatureRequestMail(o: { firstName: string; title: string; orga
   };
 }
 
+/** Relance automatique d'un document en attente de signature (v0.101) : nouveau lien, même échéance. */
+export function signatureReminderMail(o: { firstName: string; title: string; organization: string; link: string; expiresAt: Date; sender: string }) {
+  return {
+    subject: `Rappel : document à signer, ${o.title}`,
+    text: `Bonjour ${o.firstName},\n\n${o.organization} attend toujours votre signature électronique pour : ${o.title}.\n\nVoici votre lien personnel (le lien précédent ne fonctionne plus), valable jusqu'au ${frDateTime(o.expiresAt)} :\n${o.link}\n\nVous pouvez aussi signer depuis votre espace salarié ALTAIR (Mon profil). Si vous ne souhaitez pas signer, indiquez-le depuis le lien : votre responsable sera prévenu.\n\nNe transférez pas cet e-mail : le lien vous est personnel.${sign(o.sender)}`,
+  };
+}
+
 export function signatureCodeMail(o: { code: string; title: string; sender: string }) {
   return {
     subject: `Votre code de signature : ${o.code}`,
@@ -180,3 +188,17 @@ export const listHeaders = (url: string, address: string) => ({
   "List-Unsubscribe": `<${url}>, <mailto:${address}?subject=${encodeURIComponent("Désabonnement")}>`,
   "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 });
+
+/** Échanges de shift (v0.101) : demande au collègue, transmission au responsable, réponses. */
+export function shiftSwapMail(o: { step: "ask" | "manager" | "refused" | "accepted" | "refused_manager"; firstName: string; from: string; to?: string; give: string; take: string | null; message: string | null; link: string; sender: string }) {
+  const what = o.take ? `échanger son shift du ${o.give} contre votre shift du ${o.take}` : `vous donner son shift du ${o.give}`;
+  const deal = o.take ? `${o.from} ⇄ ${o.to ?? ""} : ${o.give} contre ${o.take}` : `${o.from} → ${o.to ?? ""} : ${o.give}`;
+  const note = o.message ? `\nMessage : « ${o.message} »` : "";
+  switch (o.step) {
+    case "ask": return { subject: `Échange de shift proposé par ${o.from}`, text: `Bonjour ${o.firstName},\n\n${o.from} vous propose d'${what}.${note}\n\nAcceptez ou refusez dans votre espace : ${o.link}\nSi vous acceptez, votre responsable valide ensuite l'échange.${sign(o.sender)}` };
+    case "manager": return { subject: "Échange de shift à valider", text: `Bonjour,\n\nDeux salariés se sont mis d'accord sur un échange de shift :\n${deal}.${note}\n\nValidez ou refusez dans ALTAIR : ${o.link}\nLe planning ne change qu'après votre validation.${sign(o.sender)}` };
+    case "refused": return { subject: "Échange de shift refusé", text: `Bonjour ${o.firstName},\n\n${o.from} a refusé votre proposition pour le shift du ${o.give}. Votre planning ne change pas.\n\nVotre espace : ${o.link}${sign(o.sender)}` };
+    case "accepted": return { subject: "Échange de shift validé", text: `Bonjour ${o.firstName},\n\nVotre responsable a validé l'échange : ${deal}. Le planning est à jour.${note ? `\nRéponse : « ${o.message} »` : ""}\n\nVotre planning : ${o.link}${sign(o.sender)}` };
+    case "refused_manager": return { subject: "Échange de shift refusé", text: `Bonjour ${o.firstName},\n\nVotre responsable a refusé l'échange : ${deal}. Le planning ne change pas.${o.message ? `\nRéponse : « ${o.message} »` : ""}\n\nVotre planning : ${o.link}${sign(o.sender)}` };
+  }
+}
