@@ -7,7 +7,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
+import { D, Money, allocate, convertQuantity, deliveryFee, packsFor, receptionLineControl, type DeliveryFeeMode, type ReceptionLineControl } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { insertReceptionLotsUnchecked, receptionExpirySchema } from "./stock-expiry";
 import { requireEstablishment } from "./scope";
@@ -107,22 +107,46 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   });
   const [sup] = await dbx.select().from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
   const linesHt = Money.sum(lines.map((l) => Money.of(l.lineHt)));
-  const fee = lines.length ? deliveryFee(feeRule(sup!), linesHt) : Money.zero();
+  let fee = lines.length ? deliveryFee(feeRule(sup!), linesHt) : Money.zero();
   await dbx.transaction(async (tx) => {
     await lockOrder(tx, ctx, id, ["draft"]);
     await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
     if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
-    await tx.update(schema.purchaseOrders).set({ expectedDate: data.expectedDate, comment: data.comment, linesHt: linesHt.toFixed(), deliveryFeeHt: fee.toFixed(), totalHt: linesHt.add(fee).toFixed(), updatedAt: new Date() })
+    // Commande groupée : la date de livraison est celle du groupe, les frais sont répartis ensuite sur tous ses bons.
+    await tx.update(schema.purchaseOrders).set({ expectedDate: o.groupId ? o.expectedDate : data.expectedDate, comment: data.comment, linesHt: linesHt.toFixed(), deliveryFeeHt: fee.toFixed(), totalHt: linesHt.add(fee).toFixed(), updatedAt: new Date() })
       .where(eq(schema.purchaseOrders.id, id));
+    if (o.groupId) fee = (await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, o.groupId)).get(id) ?? Money.zero();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.save", entityType: "purchase_order", entityId: id, after: { lines: lines.length, totalHt: linesHt.add(fee).toFixed() } });
   });
   return { lines: lines.length, linesHt, fee };
 }
 
+/**
+ * Commande groupée (v0.166) : frais de livraison de la commande unique (règle du fournisseur sur le total des bons en
+ * brouillon), répartis au centime près au prorata du montant de chaque bon. Appelée dans la transaction de l'écriture.
+ */
+export async function rebalanceGroupFeesUnchecked(tx: Tx | DB, organizationId: string, groupId: string): Promise<Map<string, Money>> {
+  const [g] = await tx.select({ supplierId: schema.purchaseOrderGroups.supplierId }).from(schema.purchaseOrderGroups).where(and(eq(schema.purchaseOrderGroups.id, groupId), eq(schema.purchaseOrderGroups.organizationId, organizationId)));
+  const out = new Map<string, Money>();
+  if (!g) return out;
+  const [sup] = await tx.select().from(schema.suppliers).where(eq(schema.suppliers.id, g.supplierId));
+  const children = await tx.select({ id: schema.purchaseOrders.id, linesHt: schema.purchaseOrders.linesHt }).from(schema.purchaseOrders)
+    .where(and(eq(schema.purchaseOrders.groupId, groupId), eq(schema.purchaseOrders.status, "draft"))).orderBy(asc(schema.purchaseOrders.createdAt));
+  const total = Money.sum(children.map((c) => Money.of(c.linesHt)));
+  const fee = total.isZero() ? Money.zero() : deliveryFee(feeRule(sup!), total);
+  const shares = total.isZero() ? children.map(() => Money.zero()) : allocate(fee, children.map((c) => c.linesHt));
+  for (const [i, c] of children.entries()) {
+    out.set(c.id, shares[i]!);
+    await tx.update(schema.purchaseOrders).set({ deliveryFeeHt: shares[i]!.toFixed(), totalHt: Money.of(c.linesHt).add(shares[i]!).toFixed() }).where(eq(schema.purchaseOrders.id, c.id));
+  }
+  return out;
+}
+
 /** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
-export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb, opts: { fromGroup?: boolean } = {}) {
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  if (o.groupId && !opts.fromGroup) throw new OrderError("Ce bon fait partie d'une commande groupée : envoyez-la depuis la commande groupée (un seul envoi au fournisseur).");
   const [{ n }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id)) as [{ n: number }];
   if (!n) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
   const year = today().slice(0, 4);
@@ -221,6 +245,7 @@ export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB =
   await dbx.transaction(async (tx) => {
     await lockOrder(tx, ctx, id, ["draft"]);
     await tx.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id));
+    if (o.groupId) await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, o.groupId);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.delete_draft", entityType: "purchase_order", entityId: id, before: o });
   });
 }

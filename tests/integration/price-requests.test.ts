@@ -4,7 +4,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createSupplier } from "@/lib/services/purchases";
 import { createProduct } from "@/lib/services/products";
-import { getOrder } from "@/lib/services/orders";
+import { getOrder, saveOrderDraft, sendOrder } from "@/lib/services/orders";
+import { addGroupEstablishment, cancelOrderGroup, createOrderGroup, getOrderGroup, groupEmailText, listOrderGroups, sendOrderGroup } from "@/lib/services/order-groups";
+import { createInvoice } from "@/lib/services/purchases";
+import { saveStockSettings } from "@/lib/services/products";
+import { D } from "@/lib/finance";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/stock";
 import {
   PriceRequestError, addPriceRequestSupplier, answerPriceRequest, awardPriceRequest, cancelPriceRequest, createPriceRequest, getPriceRequest, listPriceRequests,
   priceRequestCatalog, publicPriceRequest, recordPriceAnswer, sendPriceRequest, supplierLink,
@@ -130,5 +135,67 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     await expect(publicPriceRequest(token(l!.link))).rejects.toThrow(/plus valable/);
     await expect(awardPriceRequest(A.ctx, id2, { plan: "un_fournisseur", expectedDate: "2026-12-05" }, TODAY)).rejects.toThrow(/envoyée/);
     expect((await getPriceRequest(A.ctx, id2)).request.number).toBe("DP-2026-0002");
+  });
+});
+
+describe("Commandes groupées réparties par établissement", () => {
+  let est2: string, gid: string;
+  beforeAll(async () => {
+    const [co] = await db.select({ id: schema.companies.id }).from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    est2 = (await createEstablishment(A.ctx, { companyId: co!.id, name: "Brasserie Achats" })).id;
+    await createInvoice(A.ctx, { establishmentId: est, supplierId: s1, invoiceNumber: "G-1", invoiceDate: "2026-11-20", lines: [{ label: "Carotte", category: "food", quantity: "2", unit: "kg", unitPriceHt: "2.00", vatRate: "5,5", trackPrice: true }] });
+    const inv = (await createInventory(A.ctx, { establishmentId: est, countDate: "2026-11-25" })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: carotte, quantity: "2" }]);
+    await validateInventory(A.ctx, inv);
+    await saveStockSettings(A.ctx, est, [{ itemId: carotte, targetStock: "10" }]);
+  });
+
+  it("un bon par établissement, prérempli ; frais répartis au prorata, au centime", async () => {
+    await expect(createOrderGroup(A.ctx, { supplierId: s1, expectedDate: "2026-12-08", establishmentIds: [est] })).rejects.toThrow(/au moins deux établissements/);
+    await expect(createOrderGroup({ ...A.ctx, role: "viewer" }, { supplierId: s1, expectedDate: "2026-12-08", establishmentIds: [est, est2] })).rejects.toBeInstanceOf(PermissionDeniedError);
+    const r = await createOrderGroup(A.ctx, { supplierId: s1, expectedDate: "2026-12-08", establishmentIds: [est, est2] });
+    gid = r.id;
+    let g = await getOrderGroup(A.ctx, gid);
+    expect(g.orders).toHaveLength(2);
+    const mine = g.orders.find((o) => o.establishment.id === est)!;
+    expect(r.prefilled).toBeGreaterThan(0);
+    expect(mine.lines.map((l) => [l.name, l.line.quantity])).toContainEqual(["Carotte", "8.0000"]);
+    const other = g.orders.find((o) => o.establishment.id === est2)!;
+    // Saisie d'un bon de chaque établissement : 10 € de livraison répartis 1/3 – 2/3.
+    await saveOrderDraft(A.ctx, mine.order.id, { expectedDate: "2026-12-20", lines: [{ itemId: carotte, amount: "10", unitPriceHt: "2" }] });
+    await saveOrderDraft(A.ctx, other.order.id, { expectedDate: "2026-12-08", lines: [{ itemId: carotte, amount: "20", unitPriceHt: "2" }] });
+    g = await getOrderGroup(A.ctx, gid);
+    expect(g.orders.map((o) => [o.establishment.name, o.order.linesHt, o.order.deliveryFeeHt, o.order.expectedDate])).toEqual([
+      ["Bistrot Achats", "20.0000", "3.3300", "2026-12-08"], ["Brasserie Achats", "40.0000", "6.6700", "2026-12-08"]]);
+    expect(g.totals.feeHt.toFixed()).toBe("10.00");
+    expect(g.items).toEqual([expect.objectContaining({ name: "Carotte", quantity: new D("30") })]);
+    await expect(sendOrder(A.ctx, mine.order.id)).rejects.toThrow(/commande groupée/);
+  });
+
+  it("envoi consolidé : numéros BC et GC, un seul e-mail avec une liste par établissement", async () => {
+    const extra = await addGroupEstablishment(A.ctx, gid, (await createEstablishment(A.ctx, { companyId: (await db.select({ id: schema.companies.id }).from(schema.companies).where(eq(schema.companies.organizationId, A.org.id)))[0]!.id, name: "Café Vide" })).id);
+    const number = await sendOrderGroup(A.ctx, gid, TODAY);
+    expect(number).toBe("GC-2026-0001");
+    const g = await getOrderGroup(A.ctx, gid);
+    expect(g.group.status).toBe("sent");
+    expect(g.orders.every((o) => o.order.status === "sent" && /^BC-/.test(o.order.number!))).toBe(true);
+    expect(g.orders.map((o) => o.order.id)).not.toContain(extra); // bon vide retiré
+    const mail = groupEmailText(g, "Achats SAS");
+    expect(mail.subject).toMatch(/Commande groupée GC-2026-0001 — Achats SAS — 2 établissements — livraison le 08\/12\/2026/);
+    expect(mail.body).toMatch(/Bistrot Achats \(commande BC-/);
+    expect(mail.body).toMatch(/Total par produit :\n- Carotte : 30 kg/);
+    expect(mail.body).toMatch(/Montant estimé : 70,00 € HT/);
+    await expect(sendOrderGroup(A.ctx, gid, TODAY)).rejects.toThrow(/déjà envoyée/);
+    expect((await listOrderGroups(A.ctx, [est, est2]))[0]).toMatchObject({ orders: 2, totalHt: "70.0000" });
+    expect(await listOrderGroups(A.ctx, [est])).toEqual([]); // groupe pas entièrement visible
+    await expect(getOrderGroup(B.ctx, gid)).rejects.toThrow(/introuvable/);
+  });
+
+  it("annulation d'un brouillon : bons supprimés", async () => {
+    const { id } = await createOrderGroup(A.ctx, { supplierId: s2, expectedDate: "2026-12-09", establishmentIds: [est, est2], prefill: false });
+    await cancelOrderGroup(A.ctx, id);
+    const g = await getOrderGroup(A.ctx, id);
+    expect(g.group.status).toBe("cancelled");
+    expect(g.orders).toEqual([]);
   });
 });
