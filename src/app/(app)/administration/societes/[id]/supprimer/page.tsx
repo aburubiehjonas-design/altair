@@ -88,7 +88,8 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
         </Card>
         <Card className="xl:col-span-2">
           <CardTitle>Confirmer la suppression</CardTitle>
-          {p.isLast ? <Alert tone="info" title={LAST_COMPANY_MESSAGE} /> : p.blockers.length > 0 ? (
+          {p.isLast && <div className="mb-3" data-deletion-last><Alert tone="warning" title={LAST_COMPANY_MESSAGE} /></div>}
+          {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.</Alert>
           ) : <DeleteCompanyForm id={p.company.id} name={p.company.legalName} establishments={p.establishments.length} />}
           <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à l&apos;administration</Link></p>

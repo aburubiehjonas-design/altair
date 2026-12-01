@@ -17,7 +17,7 @@ import {
   type Channel, type Template, type TemplateChannel, type TemplateVars,
 } from "@/lib/notify/catalog";
 import { activeSmsProvider } from "@/lib/notify/sms";
-import { generatePushKeys, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
+import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { activeMailConfig, enqueueMailId, type MailConfig } from "./mail";
@@ -66,11 +66,12 @@ export async function dispatchNotification(dbx: DB | Tx, organizationId: string,
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   const templates = await dbx.select().from(T).where(and(eq(T.organizationId, organizationId), eq(T.category, cat.code)));
   const tpl = (c: TemplateChannel): Template | null => { const t = templates.find((x) => x.channel === c); return t ? { subject: t.subject, body: t.body } : null; };
-  const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
+  const [org] = await dbx.select({ name: schema.organizations.name, isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
   const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
   const cfg = needsMail ? await activeMailConfig(organizationId, dbx) : null;
-  const pushUsers = people.filter((p) => want(p.id, "push")).map((p) => p.id);
+  // Démonstration : rien ne part vers un téléphone (cloche seulement).
+  const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
   const subs = pushUsers.length ? await dbx.select({ id: S.id, userId: S.userId }).from(S).where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers))) : [];
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };

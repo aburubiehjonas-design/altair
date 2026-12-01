@@ -38,3 +38,27 @@ export function InstallHint() {
     </div>
   );
 }
+
+type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+/** Bouton « Installer l'application » (Chrome et Edge sur Android, ordinateur) ; rien sur iPhone/iPad, ni si ALTAIR est déjà installé. */
+export function InstallButton() {
+  const [evt, setEvt] = useState<InstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    setInstalled(window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+    const on = (e: Event) => { e.preventDefault(); setEvt(e as InstallPromptEvent); };
+    const done = () => { setInstalled(true); setEvt(null); };
+    window.addEventListener("beforeinstallprompt", on);
+    window.addEventListener("appinstalled", done);
+    return () => { window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", done); };
+  }, []);
+  if (installed) return <p className="text-sm text-success" role="status">ALTAIR est déjà installé sur cet appareil.</p>;
+  if (!evt) return null;
+  return (
+    <button type="button" onClick={() => { void evt.prompt(); void evt.userChoice.finally(() => setEvt(null)); }}
+      className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white">
+      <SquarePlus className="h-4 w-4" aria-hidden />Installer l&apos;application sur cet appareil
+    </button>
+  );
+}

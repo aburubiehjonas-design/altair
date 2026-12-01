@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { recordInterventionAction, reportIssueAction, saveDetailsAction, setIssueStatusAction } from "./actions";
+import { addQuoteAction, attachInvoiceAction, decideQuoteAction, detachInvoiceAction, recordInterventionAction, reportIssueAction, saveDetailsAction, setIssueStatusAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
@@ -119,6 +119,113 @@ export function DetailsForm({ initial }: { initial: DetailsInitial }) {
         {f("purchasePriceHt", "Prix d'achat HT (€)", { inputMode: "decimal", placeholder: "ex. 2 400" })}
       </div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer la fiche"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+const fileBox = "block w-full cursor-pointer rounded-xl border-2 border-dashed border-border px-3 py-3 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-accent";
+
+/** Devis du réparateur : PDF lu automatiquement (montants, numéro, date) ; la saisie l'emporte toujours sur la lecture. */
+export function QuoteForm({ issueId, today, defaultRepairer }: { issueId: string; today: string; defaultRepairer?: string | null }) {
+  const [s, action, pending] = useActionState(addQuoteAction, idle);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (s.status === "success") ref.current?.reset(); }, [s]);
+  return (
+    <form ref={ref} action={action} className="space-y-3" data-quote-form>
+      <input type="hidden" name="issueId" value={issueId} />
+      <div>
+        <Label htmlFor="qf-doc">Devis (PDF ou photo)</Label>
+        <input id="qf-doc" name="document" type="file" accept="application/pdf,image/*" className={fileBox} />
+        <p className="mt-1 text-[11px] text-muted">Un PDF est lu automatiquement : montants, numéro et date. Laissez les champs vides pour les reprendre du PDF.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="qf-r">Réparateur</Label><Input id="qf-r" name="repairer" maxLength={120} defaultValue={defaultRepairer ?? ""} placeholder="Ex. Froid Service 75" /></div>
+        <div><Label htmlFor="qf-d">Reçu le</Label><Input id="qf-d" name="receivedOn" type="date" max={today} /></div>
+        <div><Label htmlFor="qf-ht">Montant HT (€)</Label><Input id="qf-ht" name="amountHt" inputMode="decimal" maxLength={20} placeholder="lu dans le PDF" /></div>
+        <div><Label htmlFor="qf-ttc">Montant TTC (€)</Label><Input id="qf-ttc" name="amountTtc" inputMode="decimal" maxLength={20} placeholder="lu dans le PDF" /></div>
+        <div><Label htmlFor="qf-n">N° du devis</Label><Input id="qf-n" name="quoteRef" maxLength={80} /></div>
+        <div><Label htmlFor="qf-note">Remarque</Label><Input id="qf-note" name="note" maxLength={1000} placeholder="Ex. pièce sous 48 h" /></div>
+      </div>
+      <Button type="submit" disabled={pending}>{pending ? "Lecture et envoi…" : "Ajouter le devis"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** Valider ou refuser un devis (direction). */
+export function DecideQuoteForm({ id }: { id: string }) {
+  const [s, action, pending] = useActionState(decideQuoteAction, idle);
+  const [refusing, setRefusing] = useState(false);
+  return (
+    <div className="space-y-2" data-decide-quote>
+      {!refusing ? (
+        <div className="flex flex-wrap gap-2">
+          <form action={action}><input type="hidden" name="id" value={id} /><input type="hidden" name="decision" value="valide" /><Button type="submit" disabled={pending}>Valider le devis</Button></form>
+          <Button type="button" variant="secondary" onClick={() => setRefusing(true)}>Refuser</Button>
+        </div>
+      ) : (
+        <form action={action} className="space-y-2">
+          <input type="hidden" name="id" value={id} /><input type="hidden" name="decision" value="refuse" />
+          <Label htmlFor={`dq-${id}`} required>Pourquoi ?</Label>
+          <Input id={`dq-${id}`} name="note" required minLength={3} maxLength={500} placeholder="Ex. trop cher, demander un autre devis" />
+          <div className="flex gap-2"><Button type="submit" variant="danger" disabled={pending}>Refuser le devis</Button><Button type="button" variant="ghost" onClick={() => setRefusing(false)}>Annuler</Button></div>
+        </form>
+      )}
+      <Msg s={s} />
+    </div>
+  );
+}
+
+/** Rattacher une facture Pennylane proposée (un clic). */
+export function PickPennylaneInvoice({ issueId, recordId, label }: { issueId: string; recordId: string; label: string }) {
+  const [s, action, pending] = useActionState(attachInvoiceAction, idle);
+  return (
+    <form action={action} className="inline">
+      <input type="hidden" name="issueId" value={issueId} /><input type="hidden" name="pennylaneRecordId" value={recordId} />
+      <Button type="submit" size="sm" disabled={pending || s.status === "success"} aria-label={`Rattacher ${label}`}>{s.status === "success" ? "Rattachée" : "Rattacher"}</Button>
+      {s.status === "error" && <span className="ml-2 text-xs text-danger">{s.message}</span>}
+    </form>
+  );
+}
+
+/** Facture déposée (PDF lu automatiquement) ou saisie, pour une panne ou pour l'entretien d'un équipement. */
+export function InvoiceForm({ issueId, equipmentId, today, withKind = false }: { issueId?: string; equipmentId?: string; today: string; withKind?: boolean }) {
+  const [s, action, pending] = useActionState(attachInvoiceAction, idle);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (s.status === "success") ref.current?.reset(); }, [s]);
+  return (
+    <form ref={ref} action={action} className="space-y-3" data-invoice-form>
+      {issueId && <input type="hidden" name="issueId" value={issueId} />}
+      {equipmentId && <input type="hidden" name="equipmentId" value={equipmentId} />}
+      <div>
+        <Label htmlFor={`if-doc-${issueId ?? equipmentId}`}>Facture (PDF ou photo)</Label>
+        <input id={`if-doc-${issueId ?? equipmentId}`} name="document" type="file" accept="application/pdf,image/*" className={fileBox} />
+        <p className="mt-1 text-[11px] text-muted">Un PDF est lu automatiquement (facture électronique ou texte). Laissez les champs vides pour les reprendre du PDF.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {withKind && <div><Label htmlFor="if-k">Type</Label><Select id="if-k" name="kind" defaultValue="entretien"><option value="entretien">Entretien</option><option value="reparation">Réparation</option><option value="controle">Contrôle réglementaire</option></Select></div>}
+        <div><Label htmlFor="if-r">Réparateur</Label><Input id="if-r" name="repairer" maxLength={120} /></div>
+        <div><Label htmlFor="if-d">Date de facture</Label><Input id="if-d" name="invoiceDate" type="date" max={today} /></div>
+        <div><Label htmlFor="if-n">N° de facture</Label><Input id="if-n" name="invoiceNumber" maxLength={80} /></div>
+        <div><Label htmlFor="if-ht">Montant HT (€)</Label><Input id="if-ht" name="amountHt" inputMode="decimal" maxLength={20} placeholder="lu dans le PDF" /></div>
+        <div><Label htmlFor="if-ttc">Montant TTC (€)</Label><Input id="if-ttc" name="amountTtc" inputMode="decimal" maxLength={20} placeholder="lu dans le PDF" /></div>
+      </div>
+      <Button type="submit" disabled={pending}>{pending ? "Lecture et enregistrement…" : "Rattacher la facture"}</Button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+export function DetachInvoiceForm({ id }: { id: string }) {
+  const [s, action, pending] = useActionState(detachInvoiceAction, idle);
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs text-muted hover:text-danger">Ce n&apos;est pas la bonne facture</button>;
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="id" value={id} />
+      <div className="min-w-0 flex-1"><Label htmlFor={`di-${id}`} required>Motif</Label><Input id={`di-${id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. facture d'un autre équipement" /></div>
+      <Button type="submit" variant="danger" size="sm" disabled={pending}>Détacher</Button>
       <Msg s={s} />
     </form>
   );

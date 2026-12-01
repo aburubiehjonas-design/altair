@@ -1,7 +1,8 @@
 /**
  * Suppression définitive d'un établissement (Administration : propriétaire avec accès complet, ou super-administrateur de la plateforme dans son organisation ; voir structure-deletion-rights.ts).
  *
- * - Refusée s'il s'agit du dernier établissement de l'organisation.
+ * - Le dernier établissement de l'organisation peut être supprimé (v0.156, demande du porteur) : le compte reste, sans
+ *   établissement, et l'accueil propose d'en créer un. L'écran de confirmation le signale (isLast).
  * - Confirmation forte : le nom exact de l'établissement doit être retapé.
  * - Tout ce qui dépend de l'établissement est effacé dans UNE transaction. Les dépendances sont lues dans le catalogue
  *   PostgreSQL (clés étrangères) : une table ajoutée plus tard est donc prise en compte sans modifier ce fichier.
@@ -42,7 +43,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
   { key: "customers", label: "Salle, réservations et clients", tables: { floor_rooms: "salles", floor_items: "tables et éléments du plan", reservations: "réservations", reservation_tables: "tables réservées", reservation_services: "services de réservation", reservation_exceptions: "fermetures et exceptions", reservation_settings: "réglages de réservation", reviews: "avis clients", reputation_settings: "réglages des avis", reputation_policies: "règles de réponse aux avis", review_autopublish: "réglages de publication automatique sur Google", review_publications: "réponses publiées ou prévues sur Google", google_post_settings: "réglages des actualités Google", google_posts: "actualités Google prévues ou publiées", leads: "contacts commerciaux", lead_activities: "suivis commerciaux", marketing_campaigns: "campagnes", campaign_recipients: "destinataires de campagnes", loyalty_programs: "programmes de fidélité", loyalty_events: "mouvements de fidélité", set_menus: "menus prédéfinis", seo_profiles: "fiches de référencement", seo_listings: "suivi des annuaires" } },
   { key: "studio", label: "Studio et réseaux sociaux", tables: { studio_brands: "charte graphique", studio_visuals: "visuels", social_settings: "réglages des réseaux sociaux", social_posts: "publications Instagram et Facebook" } },
   { key: "compliance", label: "Conformité", tables: { establishment_regulatory_profiles: "profil réglementaire", compliance_items: "suivi des obligations", privacy_requests: "demandes RGPD de l'établissement", duerp_units: "unités de travail du DUERP", duerp_risks: "risques du DUERP", duerp_versions: "versions publiées du DUERP", posting_records: "affichages", inspection_shares: "liens temporaires pour le contrôleur" } },
-  { key: "tasks", label: "Tâches, service et maintenance", tables: { task_definitions: "tâches", task_completions: "tâches faites", maintenance_issues: "pannes signalées", maintenance_interventions: "interventions", cash_counts: "comptages de caisse", cash_withdrawals: "sorties d'espèces", logbook_entries: "messages du cahier de liaison", incidents: "incidents" } },
+  { key: "tasks", label: "Tâches, service et maintenance", tables: { task_definitions: "tâches", task_completions: "tâches faites", maintenance_issues: "pannes signalées", maintenance_interventions: "interventions", maintenance_quotes: "devis de réparation", maintenance_invoices: "factures de réparation et d'entretien", cash_counts: "comptages de caisse", cash_withdrawals: "sorties d'espèces", logbook_entries: "messages du cahier de liaison", incidents: "incidents" } },
 ];
 const TABLE_GROUP = new Map(GROUPS.flatMap((g) => Object.entries(g.tables).map(([t, label]) => [t, { group: g.key, label }] as const)));
 /** Hors résumé : la fiche de l'établissement (évidente) et les accès des membres (comptés à part). */
@@ -179,13 +180,10 @@ export async function previewEstablishmentDeletion(ctx: AccessContext, establish
 /** Efface l'établissement et tout ce qui en dépend, dans une seule transaction. */
 export async function deleteEstablishment(ctx: AccessContext, input: { establishmentId: string; confirmName: string }, dbx: DB = defaultDb) {
   return dbx.transaction(async (tx) => {
-    const { e, isLast } = await guard(ctx, input.establishmentId, tx);
-    if (isLast) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
+    const { e } = await guard(ctx, input.establishmentId, tx);
     if (input.confirmName.trim() !== e.name.trim()) throw new EstablishmentDeletionError(`Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`);
-    // Verrou : deux suppressions en même temps ne peuvent pas laisser l'organisation sans établissement.
+    // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
-    const [left] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.establishments).where(eq(schema.establishments.organizationId, ctx.organizationId));
-    if ((left?.n ?? 0) <= 1) throw new EstablishmentDeletionError("C'est le dernier établissement de votre compte : il ne peut pas être supprimé.");
     const { counts, blockers } = await purgeScope(tx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);
     if (blockers.length) throw new EstablishmentDeletionError(`Suppression impossible : des données d'un autre établissement en dépendent (${blockers.join(", ")}). Rien n'a été effacé.`);
     const [still] = await tx.select({ id: schema.establishments.id }).from(schema.establishments)

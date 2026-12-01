@@ -17,6 +17,68 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.159.0",
+    date: "2026-12-01",
+    title: "HACCP : suivi par jour, étiquettes en rafale, historique",
+    highlights: [
+      { text: "Suivi par jour : pour chaque jour de la semaine, ce qui est fait sur ce qui était prévu (relevés, nettoyage, check-lists), calculé tout seul. Les jours fermés sont marqués.", href: "/haccp/suivi" },
+      { text: "Traçabilité en rafale : photographiez les étiquettes à la suite, chacune est enregistrée aussitôt. Le produit peut être précisé plus tard avec « Compléter ».", href: "/haccp/tracabilite?mode=rafale" },
+      { text: "Historique : chaque module HACCP avec une recherche et un export Excel sur la période choisie.", href: "/haccp/historique" },
+      { text: "Relevés de température : filtre par zone (Cuisine, Sous-sol…), d'après l'emplacement de chaque équipement.", href: "/haccp/releves" },
+    ],
+  },
+  {
+    version: "0.158.0",
+    date: "2026-12-01",
+    title: "Pannes suivies de bout en bout, coûts de maintenance",
+    highlights: [
+      { text: "Une panne signalée prévient aussitôt la direction et les responsables maintenance (cloche, e-mail, téléphone selon vos réglages). La fiche de la panne montre où elle en est : signalée, devis reçu, devis validé, réparée, facture rattachée.", href: "/maintenance" },
+      { text: "Ajoutez le devis du réparateur en déposant son PDF : ALTAIR lit tout seul le montant HT et TTC, le numéro et la date (sans IA payante). Vous le validez ou le refusez d'un clic ; les devis à valider apparaissent dans Maintenance et dans les Alertes." },
+      { text: "Une fois le devis validé, la facture du réparateur se rattache toute seule à la panne dès qu'elle arrive dans Pennylane (même réparateur, montant proche du devis). Sinon, déposez le PDF de la facture : il est lu automatiquement." },
+      { text: "Nouvelle page Coûts : ce que vos réparations et entretiens coûtent par mois et par année (comparé à l'an dernier), par équipement et par réparateur, la part de votre chiffre d'affaires, et ce qui manque encore dans les charges de votre résultat.", href: "/maintenance/couts" },
+    ],
+  },
+  {
+    version: "0.157.0",
+    date: "2026-12-01",
+    title: "Bouton « Démonstration » : ALTAIR tout relié",
+    highlights: [
+      { text: "Super-administrateur : un bouton « Démonstration » en haut de l'écran ouvre ALTAIR comme si tous vos comptes étaient reliés (caisse, Pennylane, banque, Google, Instagram et Facebook, plateformes de réservation), avec des chiffres sur chaque écran : ventes au ticket, achats, marges, fiches techniques, équipe et plannings, masse salariale, banque, avis, publications." },
+      { text: "Les données sont fictives, rangées dans une organisation de démonstration à part : elles ne se mélangent jamais avec vos vraies données, et rien n'est envoyé à l'extérieur (ni e-mail, ni SMS, ni publication). L'historique couvre les deux années précédentes et le mois en cours, pour voir les comparaisons N-1." },
+      { text: "Un clic sur « Quitter la démonstration » vous ramène à votre société. La démonstration se prépare en une vingtaine de secondes au premier clic de la journée, puis s'ouvre tout de suite." },
+    ],
+  },
+  {
+    version: "0.156.0",
+    date: "2026-12-01",
+    title: "Supprimer aussi sa dernière société et son dernier établissement",
+    highlights: [
+      { text: "Dans Administration, le lien « Supprimer » apparaît désormais aussi pour la dernière société et le dernier établissement du compte. L'écran de confirmation prévient que le compte n'aura plus d'établissement, liste tout ce qui sera effacé, et demande de retaper le nom exact.", href: "/administration" },
+      { text: "Après la suppression, votre compte et vos accès restent : ALTAIR vous ramène à l'administration pour créer une nouvelle société et un nouvel établissement." },
+    ],
+  },
+  {
+    version: "0.155.0",
+    date: "2026-12-01",
+    title: "Documents : la liste des pièces est prête",
+    highlights: [
+      { text: "En ouvrant Documents, vous trouvez la liste des pièces d'un restaurant-brasserie, rangée par rubrique : Kbis, licence, assurances, extincteurs, électricité, gaz, hotte, plan de maîtrise sanitaire, Sacem…", href: "/documents" },
+      { text: "Glissez le fichier sur sa ligne (ou touchez pour le choisir) : il est rangé tout seul, et l'échéance est lue dans le PDF quand elle y est écrite. ALTAIR vous prévient avant qu'elle expire." },
+      { text: "Chaque pièce déposée sert aussitôt de justificatif dans Conformité et dans le dossier S.O.S. contrôle, et la page Conformité affiche combien de pièces sont fournies.", href: "/conformite" },
+    ],
+  },
+  {
+    version: "0.154.0",
+    date: "2026-12-01",
+    title: "Borne de pointage et tablette HACCP, sans compte ouvert",
+    highlights: [
+      { text: "Nouveau menu Tablettes : ajoutez la borne de pointage (entrée du personnel) et la tablette HACCP (cuisine). Un code de 8 caractères ou un QR code suffit pour appairer la tablette : aucun compte de gérant ne reste ouvert dessus, et « Retirer » coupe son accès à tout moment.", href: "/tablettes" },
+      { text: "Borne : plein écran, chacun touche son nom et tape son code PIN ; photo au pointage en option (visible du responsable, effacée après 31 jours). Le QR code pour pointer avec son téléphone reste proposé." },
+      { text: "Tablette HACCP : elle n'ouvre que l'HACCP. Le salarié touche son nom, tape son code PIN (le même que pour pointer) et chaque relevé porte son nom ; la tablette se referme seule après 3 minutes sans toucher l'écran." },
+      { text: "Guide pas à pas pour installer ALTAIR sur le téléphone de chaque salarié (planning, documents, messages de l'équipe) et sur les tablettes, avec un bouton « Installer l'application » sur Android.", href: "/aide/applications" },
+    ],
+  },
+  {
     version: "0.153.0",
     date: "2026-12-01",
     title: "Référencement : 36 sites où inscrire votre restaurant",

@@ -164,10 +164,10 @@ describe("Suppression d'un établissement", () => {
     expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, estB))).toHaveLength(1);
   });
 
-  it("refuse de supprimer le dernier établissement", async () => {
+  it("signale le dernier établissement à l'écran de confirmation (la suppression reste possible)", async () => {
     const p = await previewEstablishmentDeletion(A.ctx, lyon);
-    expect(p.isLast).toBe(true);
-    await expect(deleteEstablishment(A.ctx, { establishmentId: lyon, confirmName: "Bistrot Lyon" })).rejects.toThrow(/dernier établissement/);
+    expect(p).toMatchObject({ isLast: true, blockers: [] });
+    await expect(deleteEstablishment(A.ctx, { establishmentId: lyon, confirmName: "bistrot lyon" })).rejects.toThrow(/retapez exactement/);
     expect((await countFor(lyon)).employees).toBe(1);
   });
 
@@ -206,9 +206,12 @@ describe("Suppression d'un établissement", () => {
     expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, extra))).toHaveLength(0);
     const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "establishment.delete"), eq(schema.auditLog.entityId, extra)));
     expect(a).toMatchObject({ organizationId: A.ctx.organizationId, userId });
-    // Le dernier établissement reste protégé, avec une explication.
+    // Le dernier établissement peut aussi être supprimé (v0.156) : le compte reste, sans établissement.
     expect((await previewEstablishmentDeletion(admin, lyon)).isLast).toBe(true);
-    await expect(deleteEstablishment(admin, { establishmentId: lyon, confirmName: "Bistrot Lyon" })).rejects.toThrow(/dernier établissement/);
+    await deleteEstablishment(admin, { establishmentId: lyon, confirmName: "Bistrot Lyon" });
+    expect(await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.ctx.organizationId))).toHaveLength(0);
+    expect(Object.values(await countFor(lyon)).every((n) => n === 0)).toBe(true);
+    expect(await db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, A.ctx.organizationId))).not.toHaveLength(0);
     expect(await db.select().from(schema.establishments).where(eq(schema.establishments.id, estB))).toHaveLength(1);
     await db.update(schema.organizations).set({ isTest: false }).where(eq(schema.organizations.id, A.ctx.organizationId));
   });

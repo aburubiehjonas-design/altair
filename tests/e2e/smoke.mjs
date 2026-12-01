@@ -9,7 +9,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PW = process.env.DEMO_PASSWORD;
@@ -62,24 +62,17 @@ await step("mot de passe erroné refusé avec message", async () => {
   await ctx.close();
 });
 
-const FIRST_OF_MONTH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()).endsWith("-01");
 const owner = await loginAs("demo.direction@altair.local");
 await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
   await owner.page.waitForURL(BASE + "/");
   await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
-  const v = await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText();
-  // La démo s'arrête la veille : le 1er du mois (heure de Paris), le mois en cours n'a encore aucune vente.
-  assert.match(v, FIRST_OF_MONTH ? /^—$/ : /€/);
-  // Comparaison N-1 : la démo ne couvre pas l'an dernier, donc « Donnée manquante », jamais 0.
-  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : Donnée manquante/);
-  // Le résultat estimé du mois n'existe qu'une fois des ventes du mois connues (pas le 1er : voir plus haut).
-  if (!FIRST_OF_MONTH) {
-    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
-    await owner.page.locator('[data-figure="operating_result"] summary').click();
-    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
-  } else {
-    assert.match(await owner.page.locator('[data-figure="operating_result"] [data-value]').innerText(), /^—$/);
-  }
+  // La démo couvre du 1er janvier N-2 au jour même : le mois en cours a des ventes, même le 1er du mois.
+  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
+  // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
+  assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : [\d\s\u202f]+,\d{2}/);
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
+  await owner.page.locator('[data-figure="operating_result"] summary').click();
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
   for (const t of ["banque", "factures", "reservations", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
   assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
   await shot(owner.page, "02-dashboard");
@@ -178,7 +171,7 @@ await step("budget mensuel : objectifs de l'année, budget contre réalisé, tui
   await owner.page.goto(BASE + "/finance/budget");
   const vs = owner.page.locator("[data-budget-vs-actual]");
   await vs.getByText(/Budget et réalisé/).waitFor();
-  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), FIRST_OF_MONTH ? /^—$/ : /% de l'objectif/);
+  assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
   await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
   await owner.page.getByRole("button", { name: "Afficher" }).click();
   const month = new Date().toISOString().slice(0, 7);
@@ -1202,6 +1195,42 @@ await step("HACCP automatique : sonde de démonstration hors plage, action corre
   await ctx.close();
 });
 
+await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi jour par jour, historique et export Excel", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL(BASE + "/");
+  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  await p.goto(BASE + "/haccp/tracabilite"); await pick();
+  await p.click("a:has-text('Rafale')");
+  await p.waitForURL(/mode=rafale/);
+  await p.waitForLoadState("networkidle");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
+  await p.setInputFiles("#tr-burst", [{ name: "a.png", mimeType: "image/png", buffer: png }, { name: "b.png", mimeType: "image/png", buffer: png }]);
+  await p.getByText("2 étiquette(s) enregistrée(s) dans cette série.").waitFor();
+  await p.reload();
+  await p.locator("a:has-text('Compléter')").first().click();
+  await p.waitForURL(/completer=/);
+  await p.getByText("Compléter l'étiquette").waitFor();
+  await p.waitForLoadState("networkidle");
+  await p.fill("#tr-p", "Beurre doux (e2e rafale)");
+  await p.fill("#tr-l", "E2E-RAFALE");
+  await p.click("button:has-text(\"Enregistrer l'étiquette complétée\")");
+  await p.getByText("Étiquette complétée.").waitFor();
+  await p.goto(BASE + "/haccp/suivi"); await pick();
+  await p.getByRole("rowheader", { name: "Relevés de température" }).waitFor();
+  await p.goto(BASE + "/haccp/historique?m=tracabilite"); await pick();
+  await p.fill("#h-q", "e2e-rafale");
+  await p.click("button:has-text('Rechercher')");
+  await p.getByText("Beurre doux (e2e rafale)").first().waitFor();
+  const href = await p.locator("a:has-text('Export Excel')").getAttribute("href");
+  const res = await p.request.get(BASE + href);
+  assert.equal(res.status(), 200);
+  assert.match(await res.text(), /Beurre doux \(e2e rafale\)/);
+  await ctx.close();
+});
+
 await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, panne avec photo, réparée par la direction", async () => {
   const p = owner.page;
   await p.goto(BASE + "/equipe?q=Sacha");
@@ -1272,15 +1301,41 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
   await p.goto(BASE + "/alertes");
   await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
+  // Devis du réparateur en PDF (lu automatiquement), validé par la direction ; étapes de la panne.
   await p.goto(issueUrl);
+  const quotePdf = await (async () => {
+    const d = await PDFDocument.create(); const pg1 = d.addPage(); const f = await d.embedFont(StandardFonts.Helvetica);
+    ["LAVAGE PRO SERVICE", "Devis N° LP-204", "Total HT 210,00 EUR", "TVA 20% 42,00", "Total TTC 252,00 EUR"].forEach((t, i) => pg1.drawText(t, { x: 50, y: 760 - i * 18, size: 11, font: f }));
+    return Buffer.from(await d.save());
+  })();
+  await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
+  await p.fill("#qf-r", "Lavage Pro Service");
+  await p.getByRole("button", { name: "Ajouter le devis" }).click();
+  await p.getByText(/Lu dans le PDF : 210,00\s€ HT, 252,00\s€ TTC/).waitFor();
+  await p.getByRole("button", { name: "Valider le devis" }).click();
+  await p.locator('[data-quote="valide"]').waitFor();
+  await p.locator('[data-stage="valide"]').waitFor();
+  await shot(p, "49b-maintenance-devis-valide");
   await p.fill("#in-desc", "Résistance de rinçage remplacée");
   await p.fill("#in-c", "245,80");
   await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();
   await p.getByText("Intervention enregistrée.").waitFor();
+  // Réparée, facture attendue ; facture déposée (montant saisi) : panne clôturée, coûts du mois.
+  await p.goto(issueUrl);
+  await p.locator('[data-stage="reparee"]').waitFor();
+  await p.getByText("Réparée : facture du réparateur attendue.").waitFor();
+  await p.getByText("Déposer ou saisir la facture").click();
+  await p.fill("#if-ht", "215,50");
+  await p.getByRole("button", { name: "Rattacher la facture" }).click();
+  await p.locator('[data-stage="cloturee"]').waitFor();
   await p.goto(BASE + "/maintenance");
   await p.getByText("Aucune panne en cours.").waitFor();
-  await p.getByText(/245,80/).first().waitFor();
+  await p.getByText(/215,50/).first().waitFor();
   await shot(p, "49-maintenance-registre");
+  await p.goto(BASE + "/maintenance/couts");
+  await p.locator("[data-year-total]").getByText(/215,50/).waitFor();
+  await p.locator("[data-repairers]").getByText("Lavage Pro Service").waitFor();
+  await shot(p, "49c-maintenance-couts");
 });
 
 await step("plan de salle sur téléphone : salle créée, tables ronde et carrée, numéro libre, glisser, enregistré", async () => {
@@ -1306,11 +1361,31 @@ await step("plan de salle sur téléphone : salle créée, tables ronde et carr�
   // Glisser la table 7 vers la gauche.
   const t7 = p.locator('g[data-label="7"]');
   await t7.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  const b = await t7.boundingBox();
-  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down();
-  await p.mouse.move(b.x + b.width / 2 - 60, b.y + b.height / 2 + 20, { steps: 6 }); await p.mouse.up();
-  const b2 = await t7.boundingBox();
-  assert.ok(b2.x < b.x - 30, "la table a été déplacée");
+  // Position stabilisée (défilement et rendu terminés) avant de glisser : sur un runner lent, la mesure prise
+  // pendant le défilement visait à côté de la table et le geste ne la saisissait pas.
+  let b = await t7.boundingBox();
+  for (let i = 0; i < 10; i++) {
+    await p.waitForTimeout(100);
+    const again = await t7.boundingBox();
+    if (Math.abs(again.x - b.x) < 0.5 && Math.abs(again.y - b.y) < 0.5) break;
+    b = again;
+  }
+  const drag = async (from) => {
+    await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await p.mouse.down();
+    await p.mouse.move(from.x + from.width / 2 - 60, from.y + from.height / 2 + 20, { steps: 6 }); await p.mouse.up();
+  };
+  await drag(b);
+  const moved = async () => (await t7.boundingBox()).x < b.x - 30;
+  for (let i = 0; i < 20 && !(await moved()); i++) await p.waitForTimeout(100);
+  if (!(await moved())) {
+    // Diagnostic pour la CI (élément sous le doigt, positions), puis un second geste depuis la position mesurée à nouveau.
+    const under = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160) ?? null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    console.error(`  plan de salle : premier geste sans effet, avant ${JSON.stringify(b)}, après ${JSON.stringify(await t7.boundingBox())}, sous le doigt ${under}`);
+    b = await t7.boundingBox();
+    await drag(b);
+    for (let i = 0; i < 20 && !(await moved()); i++) await p.waitForTimeout(100);
+  }
+  assert.ok(await moved(), `la table a été déplacée (${JSON.stringify(b)} → ${JSON.stringify(await t7.boundingBox())})`);
   // Doublon signalé avant l'enregistrement.
   await t7.click();
   await p.fill("#it-label", "T20");
@@ -2988,6 +3063,33 @@ await step("centre de notifications : préférence, essai, historique, modèles"
   await g.page.goto(BASE + "/notifications/modeles");
   await g.page.getByRole("heading", { name: "Modèles de notification" }).waitFor();
   await shot(g.page, "74-notifications-modeles");
+  await g.ctx.close();
+});
+
+await step("pièces de l'établissement : liste prête, dépôt d'un PDF, échéance lue, visible dans Conformité", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/documents");
+  await g.page.waitForLoadState("networkidle");
+  if (await g.page.locator("[data-testid=pieces-choose]").isVisible()) {
+    await g.page.locator("[data-testid=pieces-choose] button", { hasText: "Afficher" }).click();
+    await g.page.waitForLoadState("networkidle");
+  }
+  const slot = g.page.locator("[data-testid=pieces] li[data-slot=extincteurs]");
+  await slot.waitFor();
+  const { StandardFonts } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage().drawText("Prochaine vérification avant le 15/06/2031", { x: 40, y: 700, font, size: 12 });
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-pieces-")), "extincteurs.pdf");
+  writeFileSync(file, await doc.save());
+  await slot.locator("input[type=file]").setInputFiles(file);
+  await slot.getByText(/échéance le 15\/06\/2031 \(lue dans le document, à vérifier\)/).waitFor();
+  await shot(g.page, "73-pieces-etablissement");
+  await g.page.reload();
+  await g.page.locator("[data-testid=pieces] li[data-slot=extincteurs][data-state=fourni]").getByText("Échéance le 15/06/2031").waitFor();
+  await g.page.goto(BASE + "/conformite");
+  await g.page.locator("[data-testid=pieces-summary]").first().getByText(/Pièces de l'établissement : [1-9]\d* \/ \d+ fournies/).waitFor();
   await g.ctx.close();
 });
 

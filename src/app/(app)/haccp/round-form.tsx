@@ -27,11 +27,24 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
   const actionSubmit = useKeptSubmit(s, action);
   const [round, setRound] = useState(0);
   useEffect(() => { if (s.status === "success") setRound((r) => r + 1); }, [s]);
+  // Filtre par zone (emplacement de l'équipement) : les lignes masquées gardent leur saisie et partent avec le formulaire.
+  const zones = [...new Set(rows.map((r) => r.location?.trim()).filter((z): z is string => !!z))].sort((a, b) => a.localeCompare(b, "fr"));
+  const [zone, setZone] = useState<string | null>(null);
+  const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3" key={round}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <datalist id="haccp-actions">{CORRECTIVE_ACTIONS.map((a) => <option key={a} value={a} />)}</datalist>
-      <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} />)}</ul>
+      {zones.length > 0 && (
+        <div role="group" aria-label="Zone" className="flex flex-wrap gap-2">
+          {[{ k: null, l: "Toutes les zones" }, ...zones.map((z) => ({ k: z, l: z })), ...(rows.some((r) => !r.location?.trim()) ? [{ k: "", l: "Sans zone" }] : [])].map((z) => {
+            const n = z.k === null ? rows.length : rows.filter((r) => (z.k === "" ? !r.location?.trim() : r.location?.trim() === z.k)).length;
+            return <button key={z.k ?? "*"} type="button" aria-pressed={zone === z.k} onClick={() => setZone(z.k)}
+              className={`min-h-11 rounded-full border px-4 text-sm font-medium ${zone === z.k ? "border-accent bg-accent-soft text-fg" : "border-border text-muted"}`}>{z.l} ({n})</button>;
+          })}
+        </div>
+      )}
+      <ul className="space-y-3">{rows.map((r) => <Row key={r.id} r={r} hidden={!visible(r)} />)}</ul>
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
         <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-lg hover:bg-accent-strong disabled:opacity-50">
@@ -42,7 +55,7 @@ export function RoundForm({ establishmentId, rows }: { establishmentId: string; 
   );
 }
 
-function Row({ r }: { r: RoundRow }) {
+function Row({ r, hidden }: { r: RoundRow; hidden?: boolean }) {
   const negative = r.max !== null && num(r.max) <= 0;
   const [neg, setNeg] = useState(negative);
   const [digits, setDigits] = useState("");
@@ -52,7 +65,7 @@ function Row({ r }: { r: RoundRow }) {
   const out = !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
   const done = r.todayCount >= r.expected;
   return (
-    <li className={`rounded-xl border bg-surface p-4 ${out ? "border-danger" : "border-border"}`}>
+    <li hidden={hidden && !out} className={`rounded-xl border bg-surface p-4 ${out ? "border-danger" : "border-border"}`}>
       <input type="hidden" name="equipmentId" value={r.id} />
       <input type="hidden" name={`t:${r.id}`} value={value} />
       <div className="flex flex-wrap items-start justify-between gap-2">

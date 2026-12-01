@@ -1,0 +1,2 @@
+ALTER TABLE "business_documents" ADD COLUMN "checklist_code" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "business_documents_checklist_uq" ON "business_documents" USING btree ("organization_id","establishment_id","checklist_code") WHERE "business_documents"."checklist_code" IS NOT NULL AND "business_documents"."archived_at" IS NULL;

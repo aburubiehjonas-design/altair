@@ -5,6 +5,8 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MaintenanceError, cancelIntervention, recordIntervention, reportIssue, saveEquipmentDetails, setIssueStatus } from "@/lib/services/maintenance";
+import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/maintenance-repairs";
+import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -14,7 +16,7 @@ function toError(e: unknown): FormState {
   console.error("[maintenance]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
-async function run(perm: "maintenance.report" | "maintenance.manage", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
+async function run(perm: "maintenance.report" | "maintenance.manage" | "maintenance.approve", fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
   const s = await requirePage(perm);
   let message: string;
   try { message = await fn(s.ctx); } catch (e) { return toError(e); }
@@ -55,4 +57,36 @@ export async function saveDetailsAction(_p: FormState, f: FormData): Promise<For
       servicePartner: str(f, "servicePartner"), servicePhone: str(f, "servicePhone"), serviceEveryMonths: str(f, "serviceEveryMonths"), purchasePriceHt: str(f, "purchasePriceHt") });
     return "Fiche enregistrée.";
   });
+}
+
+async function fileOf(f: FormData, key: string) {
+  const v = f.get(key);
+  return v instanceof File && v.size > 0 ? { bytes: new Uint8Array(await v.arrayBuffer()), name: v.name || null } : null;
+}
+const euros = (v: string | null) => (v ? formatEUR(Money.of(v)) : null);
+
+export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => {
+    const r = await addQuote(ctx, { issueId: str(f, "issueId"), repairer: str(f, "repairer"), quoteRef: str(f, "quoteRef"), receivedOn: str(f, "receivedOn"),
+      amountHt: str(f, "amountHt"), amountTtc: str(f, "amountTtc"), note: str(f, "note") }, await fileOf(f, "document"));
+    const read = r.read ? ` Lu dans le PDF${r.read.method === "facturx" ? " (facture électronique)" : ""} : ${[r.read.totalHt && `${euros(r.read.totalHt)} HT`, r.read.totalTtc && `${euros(r.read.totalTtc)} TTC`].filter(Boolean).join(", ") || "aucun montant"}.` : "";
+    return `Devis de ${r.repairer} ajouté : la direction est prévenue pour le valider.${read}`;
+  });
+}
+export async function decideQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.approve", async (ctx) => {
+    const decision = str(f, "decision");
+    await decideQuote(ctx, { id: str(f, "id"), decision, note: str(f, "note") });
+    return decision === "valide" ? "Devis validé. Sa facture sera rattachée automatiquement dès qu'elle arrive dans Pennylane." : "Devis refusé.";
+  });
+}
+export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => {
+    const r = await attachInvoice(ctx, { issueId: str(f, "issueId"), equipmentId: str(f, "equipmentId"), kind: (str(f, "kind") || null) as "entretien" | null, pennylaneRecordId: str(f, "pennylaneRecordId"),
+      repairer: str(f, "repairer"), invoiceNumber: str(f, "invoiceNumber"), invoiceDate: str(f, "invoiceDate"), amountHt: str(f, "amountHt"), amountTtc: str(f, "amountTtc") }, await fileOf(f, "document"));
+    return `Facture rattachée (${[r.amountHt && `${euros(r.amountHt)} HT`, r.amountTtc && `${euros(r.amountTtc)} TTC`].filter(Boolean).join(", ")}).`;
+  });
+}
+export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("maintenance.manage", async (ctx) => { await detachInvoice(ctx, str(f, "id"), str(f, "reason")); return "Facture détachée (reste visible avec le motif)."; });
 }

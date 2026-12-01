@@ -1,5 +1,13 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
+- [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
+- [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
+
+## Terminé (01/12/2026, v0.157 « Bouton Démonstration »)
+- [x] Bouton « Démonstration » / « Quitter » du super-administrateur, organisation de démonstration du jour, tout affiché relié, contenu complet (ventes au ticket, achats, Pennylane, fiches, équipe, avis, réseaux sociaux), historique N-2 → jour, e-mails et push coupés
+- [ ] Éventuel : préparer la démonstration du jour en tâche de nuit (clic instantané même le premier de la journée)
+
 ## Terminé (session du 27/11/2026)
 - [x] Inspection de l'environnement et vérification des versions
 - [x] Projet Next.js 16 / TypeScript strict / Tailwind 4 / Drizzle / PostgreSQL 16
@@ -38,6 +46,8 @@
 - [x] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture (v0.21.0)
 - [x] Étape 3 : traçabilité (étiquettes en photo, lots, DLC, allergènes), températures produit (refroidissement, remise en température, cœur), dossier HACCP en PDF (v0.22.0)
 - [x] Étape 4 : tâches planifiées, maintenance (registre, pannes, interventions), compte Cuisine HACCP seulement (v0.23.0)
+- [x] Cycle d'une panne (v0.158) : notification des responsables, devis (PDF lu) validé par la direction, facture Pennylane rattachée automatiquement ou PDF déposé, étapes jusqu'à la clôture, page Coûts (mois, année, N-1, équipement, réparateur, part du CA, écart avec le résultat)
+- [ ] Maintenance : lire les photos et PDF scannés de devis et factures avec l'OCR local (K-265) ; contrats de maintenance
 
 ## Terminé (28/11/2026, lot 1 « sécurité du compte »)
 - [x] Page Profil : changement de mot de passe, sessions ouvertes, fermeture des autres sessions
@@ -426,6 +436,8 @@
 - [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
 - [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
 - [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
+- [x] v0.159 : suivi par jour (fait / prévu), traçabilité en rafale complétée plus tard, historique avec recherche et export Excel, filtre par zone (d'après l'appli tablette utilisée au Soleil d'Or)
+- [ ] Objectif de contrôles d'huile par friteuse et de traçabilité par jour (aujourd'hui : nombre seulement)
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
@@ -553,3 +565,10 @@
 - [x] Catalogue de 36 sites vérifiés (coût, étapes, lien officiel, API), paginé par 10, filtres catégorie et état
 - [x] Informations à copier reprises de la fiche, état détecté automatiquement, « Non concerné »
 - [ ] Synchronisation Google Business Profile (fiche) dès l'accès API accordé ; page Facebook et Instagram dès l'application Meta
+
+## Terminé (v0.154, 01/12/2026, tablettes de l'établissement)
+- [x] Menu Tablettes : borne de pointage et tablette HACCP appairées par code ou QR, réappairer, retirer
+- [x] Écran `/tablette` sans compte : borne plein écran (photo facultative), tablette HACCP avec code PIN du salarié et fermeture automatique
+- [x] Guide `/aide/applications` (téléphones des salariés, borne, tablette HACCP) et bouton « Installer l'application »
+- [ ] Relevés HACCP hors ligne sur la tablette (K-259) ; badge QR personnel (K-261)
+- [x] v0.155 : pièces de l'établissement prêtes à remplir dans Documents (dépôt glisser-déposer, échéance lue, lien Conformité)

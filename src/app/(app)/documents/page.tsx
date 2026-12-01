@@ -7,7 +7,10 @@ import { Money, formatEUR } from "@/lib/finance";
 import { DOC_CATEGORIES, docCategoryLabel, dueLabel, noticeLabel, sensitivityLabel } from "@/lib/business-docs/rules";
 import { listDocuments } from "@/lib/services/business-docs";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { CHECKLIST_DISCLAIMER, SLOT_STATE_LABEL, SLOT_STATE_TONE } from "@/lib/business-docs/checklist";
+import { checklistBoard } from "@/lib/services/document-checklist";
+import { SlotDrop } from "./slot-drop";
 import { loadScope } from "../scope-data";
 
 export const metadata: Metadata = { title: "Documents et échéances" };
@@ -23,6 +26,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const today = todayParis();
   const manage = hasPermission(s.ctx, "documents.manage");
   const list = await listDocuments(s.ctx, { selection: scope.selection, category: cat, archived }, today);
+  const singleId = scope.selection !== "all" ? scope.selection : scope.establishments.length === 1 ? scope.establishments[0]!.id : null;
+  const board = singleId && !archived && !cat ? await checklistBoard(s.ctx, singleId, today) : null;
   const annual = Money.sum(list.rows.filter((r) => r.annualCost).map((r) => Money.of(r.annualCost!)));
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border hover:border-accent"}`;
   const link = (o: Record<string, string | null>) => {
@@ -40,6 +45,50 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           Renouvelez le document (nouvelle échéance et nouveau fichier) depuis sa fiche : l&apos;ancienne version reste dans l&apos;historique.
         </Alert></div>
       )}
+      {!archived && !cat && (board ? (
+        <section className="mb-8" data-testid="pieces">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">Pièces de l&apos;établissement{scope.establishments.length > 1 ? ` · ${board.establishment.name}` : ""}</h2>
+              <p className="text-sm text-muted">Déposez chaque fichier sur sa ligne : il est rangé, son échéance est lue quand elle est écrite dans le PDF, et il apparaît dans Conformité.</p>
+            </div>
+            <div className="min-w-48 text-right">
+              <p className="text-sm font-semibold" data-testid="pieces-count">{board.counts.fourni} / {board.counts.total} pièces fournies</p>
+              <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${board.counts.total ? Math.round((board.counts.fourni * 100) / board.counts.total) : 0}%` }} /></div>
+              {(board.counts.echu > 0 || board.counts.bientot > 0) && <p className="mt-1 text-xs text-warning">{[board.counts.echu ? `${board.counts.echu} échue(s)` : null, board.counts.bientot ? `${board.counts.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</p>}
+            </div>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {board.groups.map((g) => (
+              <Card key={g.code} className="p-0">
+                <h3 className="border-b border-border px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">{g.label}</h3>
+                <ul className="divide-y divide-border">{g.slots.map(({ slot, doc, state, readable }) => (
+                  <li key={slot.code} className="flex flex-wrap items-center gap-3 px-4 py-3" data-slot={slot.code} data-state={state}>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium">{slot.label}</p>
+                      <p className="text-xs text-muted">{doc ? <>{doc.expiresOn ? `Échéance le ${fr(doc.expiresOn)}` : "Sans échéance"} · <Link href={`/documents/${doc.id}`} className="text-accent hover:underline">Voir ou corriger</Link></> : slot.hint}</p>
+                      <span className="mt-1 inline-flex"><Badge tone={SLOT_STATE_TONE[state]}>{SLOT_STATE_LABEL[state]}</Badge></span>
+                    </div>
+                    {slot.generated ? <Link href={slot.generated.href} className="inline-flex h-11 items-center rounded-xl border border-border px-3 text-xs font-medium hover:border-accent sm:h-9">{slot.generated.label}</Link>
+                      : !readable ? <span className="text-xs text-muted">Réservé à la direction et au comptable</span>
+                      : manage ? <SlotDrop establishmentId={board.establishment.id} slot={slot.code} label={slot.label} filled={!!doc} /> : null}
+                  </li>
+                ))}</ul>
+              </Card>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted">{CHECKLIST_DISCLAIMER}</p>
+        </section>
+      ) : scope.establishments.length > 1 && (
+        <Card className="mb-6" data-testid="pieces-choose">
+          <form method="get" className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Pièces de l&apos;établissement</h2><p className="text-xs text-muted">Choisissez un établissement pour voir sa liste de pièces à déposer.</p></div>
+            <Select name="e" aria-label="Établissement" className="h-10 min-w-48">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+            <button className={buttonClass("secondary", "md")}>Afficher</button>
+          </form>
+        </Card>
+      ))}
+      <h2 className="mb-2 text-lg font-semibold">Tous les documents</h2>
       <nav aria-label="Catégories" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         <Link href={link({ c: null })} className={pill(!cat)}>Toutes</Link>
         {DOC_CATEGORIES.map((c) => <Link key={c.code} href={link({ c: c.code })} className={pill(cat === c.code)}>{c.label}</Link>)}

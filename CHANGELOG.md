@@ -1,5 +1,77 @@
 # Journal des modifications
 
+## [0.159.0] — 01/12/2026 — HACCP : suivi par jour, rafale, historique
+### Ajouté
+- **Suivi par jour** (`/haccp/suivi`) : sur 7 jours (navigation semaine par semaine), fait / prévu par module, calculé sans saisie : relevés de température (comptés jusqu'au nombre prévu par équipement), nettoyage quotidien (« chaque jour » et « après chaque service »), check-lists ; contrôles d'huile et étiquettes en nombre (aucun objectif paramétré). Jour sans personne au planning (alors que l'établissement en a un) marqué fermé.
+- **Traçabilité en rafale** : mode « Rafale » sur `/haccp/tracabilite`, chaque photo d'étiquette est enregistrée aussitôt sans choisir le produit (« Étiquette à identifier ») ; bouton « Compléter » : un enregistrement détaillé reprend la photo d'origine et l'étiquette en rafale est annulée avec le motif « Complétée » (aucune modification d'un enregistrement HACCP). Ouvert au rôle Cuisine (`haccp.record`).
+- **Historique** (`/haccp/historique`) : un module à la fois (relevés, traçabilité, nettoyage, check-lists, huiles, températures produit), période, recherche sans accents, export Excel (CSV « ; », UTF-8).
+- **Filtre par zone** sur la tournée des relevés (zone = emplacement de l'équipement, ex. Cuisine, Sous-sol) ; une saisie hors plage reste affichée tant que l'action corrective n'est pas notée.
+### Non repris
+- Modifier l'historique ou les dates de saisie : un enregistrement HACCP ALTAIR ne se modifie jamais, il s'annule avec un motif (preuve en cas de contrôle).
+### Tests
+- `haccp-tablet.test.ts` (historique, suivi par jour, rafale complétée) ; scénario e2e « HACCP comme sur tablette ».
+## [0.158.0] — 01/12/2026 — Cycle complet d'une panne et coûts de maintenance
+### Ajouté
+- **Panne signalée = responsables prévenus** : la direction (droit « valider les devis ») et les responsables maintenance de l'établissement reçoivent une notification (nouveau sujet « Pannes et réparations » du centre de notifications : cloche, e-mail, téléphone ; SMS désactivé par défaut). La personne qui a signalé est prévenue quand la panne est réparée.
+- **Devis du réparateur** (fiche de la panne) : PDF ou photo déposé, **PDF lu automatiquement sur le serveur** (facture électronique Factur-X intégrée, sinon texte du PDF : totaux HT, TVA, TTC, numéro, date, SIRET), la saisie l'emporte toujours ; plusieurs devis possibles. **Validation ou refus par la direction** (nouveau droit `maintenance.approve`, propriétaire, administrateur et directeur) : valider un devis refuse les autres devis en attente ; refus avec motif. Devis à valider sur `/maintenance` et dans les Alertes.
+- **Facture rattachée automatiquement** : après chaque lecture Pennylane et à la validation d'un devis, la facture fournisseur Pennylane du **même réparateur** dont le montant est **à 10 % près du devis validé** est rattachée à la panne, **seulement s'il n'y en a qu'une** (sinon proposée en un clic avec la raison). Sinon : PDF de la facture déposé et lu, ou montant saisi. Une mauvaise facture se détache avec un motif et n'est plus jamais rattachée automatiquement.
+- **Étapes de la panne** : signalée → devis reçu → devis validé → réparée → facture rattachée (clôturée) ; « réparée, facture attendue » tant qu'un devis validé n'a pas sa facture.
+- **Coûts de maintenance** (`/maintenance/couts`) : total de l'année comparé à la même période N-1, mois en cours, réparations engagées (devis validés sans facture), part du chiffre d'affaires HT ; par mois (graphique et tableau avec N-1), par type (réparations, entretien, contrôles), par réparateur, par équipement et par mois. Avec le droit « finance.view » : écart avec les charges « Nettoyage et maintenance » du résultat estimé.
+- Fiche équipement : factures de l'équipement et ajout d'une facture d'entretien ou de contrôle.
+### Modifié
+- Coût sur 12 mois (registre, fiche équipement, page Maintenance) : factures rattachées + interventions chiffrées dont la panne n'a pas de facture (**la facture fait foi**, jamais de double comptage).
+### Technique
+- Migration 0115 (`maintenance_devis_factures`) : tables `maintenance_quotes` (un seul devis validé par panne, jamais supprimé) et `maintenance_invoices` (une pièce Pennylane rattachée une seule fois à la fois ; détachement avec motif ; une facture lue dans Pennylane disparaît avec les pièces à la déconnexion). Dépendance `unpdf` (pdf.js, licence Apache 2.0) pour lire les PDF sans service externe. `src/lib/maintenance/` (lecture des montants, rapprochement, tableau des coûts), `src/lib/services/maintenance-repairs.ts`, route `/maintenance/document/[devis|facture]/[id]`. ADR-150, K-265 à K-267.
+### Tests
+- Unitaires `maintenance-repairs-rules` (montants à la française, texte de PDF, Factur-X, étapes, rapprochement, tableau des coûts) ; intégration `maintenance-repairs` (notifications, PDF généré lu, droits et isolation, validation, rattachement automatique unique et idempotent, détachement, Factur-X, gardes de suppression, coûts avec N-1, déconnexion Pennylane).
+## [0.157.0] — 01/12/2026 — Bouton « Démonstration » : ALTAIR tout relié
+### Ajouté
+- **Bouton « Démonstration » / « Quitter la démonstration »** dans le bandeau (demande du porteur), réservé au super-administrateur (`users.platform_admin`) : ouvre une organisation de démonstration personnelle (`is_demo = true`, adresse `altair-demo-u-<utilisateur>-<jour>-…`), créée et remplie au premier clic du jour (environ 20 s), réutilisée ensuite ; « Quitter » revient à la société de test (sinon la première organisation réelle). Bandeau « Environnement de démonstration » mis à jour.
+- **Tout affiché relié** en démonstration : « Comptes à relier » (8 comptes « Relié ») et centre des intégrations (chaque service relié et synchronisé, sans action de synchronisation ni de déconnexion). Affichage seulement : aucune connexion n'est enregistrée, aucun jeton.
+- **Contenu de démonstration complet** (`src/lib/demo/showcase.ts`) : ventes au ticket format v2 (produits, serveurs, services, moyens de paiement, remises, offerts) sur les 45 derniers jours et la même période N-1, une ligne par catégorie et par service ailleurs, du 1er janvier N-2 à aujourd'hui inclus ; 9 salariés de plus, plannings validés depuis janvier N-2 et semaines publiées, pointages des 14 derniers jours, coefficient de charges ; factures fournisseurs mensuelles sur 14 mois (6 fournisseurs, 21 produits, hausse de prix), réglées à l'échéance, et leurs copies « Pennylane » ; factures clients ; 20 fiches techniques reliées aux produits vendus ; pertes ; environ 130 avis sur deux ans avec réponses ; publications Instagram et Facebook publiées (statistiques fictives) et planifiées ; tâches cochées ; demandes commerciales gagnées et perdues ; toutes les familles de charges ; relevé bancaire jusqu'au jour même.
+### Modifié
+- **Démonstration de la CI et du poste local** (`pnpm db:seed-demo`) : même contenu de base déplacé dans `src/lib/demo/build.ts` ; historique des ventes, charges, budgets et banque étendu du 1er janvier N-2 au jour même (les ventes ne couvraient que 95 jours : les comparaisons N-1 et le mois en cours étaient vides le 1er du mois).
+### Sécurité
+- Aucun e-mail ne part d'une organisation de démonstration (`mail.ts`, comme une organisation suspendue) et aucune notification push (`notification-center.ts`), en plus des refus existants (publications Google, Meta, avis, campagnes).
+- Démonstration du jour précédent effacée par le parcours de suppression des sociétés (`purgeScope`), accès retirés et organisation suspendue ; journal d'audit conservé. Démonstration incomplète (erreur pendant le remplissage) : suspendue, jamais ouverte.
+### Tests
+- Intégration `demo-mode` (refus hors super-administrateur, isolement, historique N-2 → jour, données de chaque module, aucun accès enregistré, tout affiché relié, e-mails coupés, réutilisation le même jour, effacement de la veille, entrée et sortie de session).
+
+## [0.156.0] — 01/12/2026 — Suppression de la dernière société et du dernier établissement
+### Modifié
+- **Administration** (demande du porteur, qui ne pouvait pas supprimer sa seule société et son seul établissement) : la dernière société d'une organisation, la société qui porte tous ses établissements et le dernier établissement peuvent être supprimés. La règle « jamais le dernier » (v0.122) devient un **avertissement** sur l'écran de confirmation (`data-deletion-last`) ; la confirmation forte (nom exact retapé, puis boîte de confirmation), la liste de ce qui sera effacé, l'effacement en une transaction et l'audit sont inchangés. Droits inchangés : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
+- **Compte sans établissement** : l'organisation, les comptes et les accès restent. `loadScope` conduit la direction (`structure.manage`) vers `/administration?vide=1` (bandeau « Votre compte n'a plus aucun établissement ») et les autres vers leur profil ; l'accueil garde son état vide « Créer une société et un établissement ».
+### Tests
+- Intégration `establishment-deletion` et `company-deletion` : le dernier établissement et la dernière société sont signalés (`isLast`) puis effacés avec toutes leurs données, l'organisation, les membres et l'organisation voisine restent, une nouvelle société peut être créée.
+
+
+## [0.155.0] — 01/12/2026 — Documents : la liste des pièces est prête
+### Ajouté
+- **Pièces de l'établissement** en tête de `/documents` : 31 lignes en 6 rubriques (société, licences, sécurité et contrôles, hygiène, personnel, caisse et impôts), reprises du cahier des charges et des rubriques de contrôle, **à valider par un professionnel** (ni officielles ni exhaustives, aucune déclarée obligatoire, aucune périodicité inventée). Barre « N / M pièces fournies », état par ligne (à fournir, fourni, échéance proche, échu, fichier manquant).
+- **Dépôt par glisser-déposer** (ou choix du fichier, appareil photo sur téléphone) : le document est créé avec sa catégorie et son intitulé, ou mis à jour (nouvelle version du fichier), ou renouvelé si l'échéance est plus lointaine (l'ancien est archivé).
+- **Échéance lue dans le PDF** (`date-detect.ts`) quand un mot l'annonce (« valable jusqu'au », « prochaine vérification », « échéance »…), notée « à vérifier » ; date du document lue de même. Une date isolée n'est jamais prise pour une échéance ; photos et scans non lus (pas d'OCR). Les rappels existants s'appliquent.
+- **Lien avec la conformité** : une ligne qui correspond au référentiel (licence, terrasse, Sacem, registre de sécurité, vérifications, accessibilité, PMS, formation hygiène, déclaration sanitaire, biodéchets, caisse, CFE, vidéoprotection) range le fichier comme justificatif quand l'utilisateur gère la conformité ; résumé « Pièces de l'établissement » sur `/conformite` ; les pièces sont dans le dossier S.O.S. contrôle par leur catégorie. Pièces produites par ALTAIR (DUERP, registre du personnel, affichages, HACCP) : lien vers leur module.
+### Sécurité
+- `documents.view` / `documents.manage`, catégories à accès restreint réservées (banque, impôts) ; écritures auditées par les services Documents et Conformité. Un seul document en cours par ligne et par établissement (index unique partiel).
+### Technique
+- Migration 0114 (`business_documents.checklist_code`). ADR-166, K-262.
+### Tests
+- `document-checklist.test.ts`, `document-checklist-rules.test.ts`, scénario e2e « pièces de l'établissement ».
+
+## [0.154.0] — 01/12/2026 — Tablettes de l'établissement : borne de pointage et tablette HACCP
+### Ajouté
+- **Tablettes** (`/tablettes`, demande du porteur : une tablette de pointage, une tablette HACCP, pour chaque restaurant inscrit) : création par un responsable (`clock.manage` pour la borne, `haccp.manage` pour la tablette HACCP), code d'appairage de 8 caractères à usage unique valable 15 minutes, avec lien et QR code ; liste des tablettes (appairée, vue le…, code en attente ou expiré), « Réappairer » (l'ancienne tablette est déconnectée), « Retirer » (accès coupé aussitôt). Liens depuis la Pointeuse et l'HACCP.
+- **Écran `/tablette`** (sans compte connecté) : appairage par code ; **borne de pointage** plein écran (code PIN, file hors ligne et QR code de la v0.101 inchangés) ; **tablette HACCP** : choix du nom, code PIN, puis l'HACCP seul avec un bandeau « Terminer » et fermeture automatique après 3 minutes sans toucher l'écran.
+- **Photo au pointage** (facultative, par borne) : caméra frontale pendant la saisie du code, JPEG réduit à 320 px (300 Ko au plus, type vérifié sur le contenu), visible du responsable depuis la pointeuse du jour (`/pointeuse/photo/[id]`), effacée après 31 jours. Aucune reconnaissance faciale. Sans caméra, le pointage se fait sans photo.
+- **Guide d'installation** (`/aide/applications`) : application salarié sur chaque téléphone (accès salarié, icône sur l'écran d'accueil, notifications), borne et tablette HACCP pas à pas (appairage, plein écran, Accès guidé sur iPad, épinglage sur Android). Bouton « Installer l'application » quand le navigateur le propose (Chrome, Edge).
+### Sécurité
+- La tablette garde un jeton dans un cookie `HttpOnly` (seule son empreinte est en base) ; l'appairage ferme le compte éventuellement ouvert sur le navigateur. Une session de tablette n'existe que sur ses pages (`/tablette`, et `/haccp` une fois un salarié identifié) : partout ailleurs, aucune session.
+- Borne : droits de la personne qui l'a créée **réduits au seul pointage** dans son établissement. Tablette HACCP : aucun droit sans salarié identifié ; ensuite les droits **du compte du salarié**, réduits à `haccp.view` et `haccp.record` dans l'établissement de la tablette, pendant 10 minutes glissantes. Un salarié sans accès ALTAIR (compte relié à sa fiche) ne peut pas s'identifier : ses relevés ne porteraient pas son nom.
+- Si la personne qui a créé la tablette perd le droit de la gérer (départ, rôle changé, établissement retiré), la tablette cesse de fonctionner. Code PIN : même blocage après 5 erreurs que la borne (vérification extraite dans `verifyEmployeePin`).
+### Technique
+- Migration 0113 (`tablettes`) : tables `tablet_devices` et `clock_event_photos`. `src/lib/services/tablets.ts`, `currentTablet` / `tabletAsSession` dans `src/lib/auth/session.ts`. ADR-165, K-259 à K-261.
+### Tests
+- Intégration `tablets` : droits et isolation, code à usage unique et expiré, réappairage et retrait, créateur privé de ses droits, droits réduits de la borne, photo (type, taille, lecture réservée au responsable), tablette HACCP (aucun droit sans salarié, salarié sans compte refusé, droits du salarié réduits, fenêtre de 10 minutes glissante, « Terminer »), pages ouvertes.
 ## [0.153.0] — 01/12/2026 — Référencement : catalogue de 36 sites, paginé
 ### Ajouté
 - **Référencement › Où inscrire le restaurant** (`/referencement#sites`, demande du porteur) : catalogue de 36 sites vérifiés sur le web le 01/12/2026 (`src/lib/seo/directories.ts`), en 7 catégories (moteurs et cartes, avis et guides, réservation, livraison et anti-gaspi, réseaux sociaux, annuaires, presse et sorties à Paris). Liste au format existant, **paginée par 10** (page 1, 2, 3, 4), filtres par catégorie et par état.

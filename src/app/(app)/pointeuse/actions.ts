@@ -59,10 +59,12 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
 /* Borne : réponses structurées pour l'écran tactile. */
 export type KioskResult = { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
 
-export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; pin: string }): Promise<KioskResult> {
+export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; pin: string; photo?: string | null }): Promise<KioskResult> {
   const s = await requirePage("clock.kiosk");
   try {
-    const r = await punch(s.ctx, input);
+    // Photo seulement depuis une borne appairée qui la demande (jamais depuis un compte connecté).
+    const raw = s.tablet?.device.photoOnPunch && typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
+    const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind, pin: input.pin }, new Date(), undefined, raw);
     revalidatePath("/pointeuse");
     return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };
   } catch (e) { return { ok: false, message: errorMessage(e, "borne") }; }

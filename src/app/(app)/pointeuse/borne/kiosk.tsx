@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize, WifiOff } from "lucide-react";
+import { Camera, Maximize, WifiOff } from "lucide-react";
 import { CLOCK_KIND_LABEL, CLOCK_STATE_LABEL, allowedNext, stateAfter, type ClockKind, type ClockState } from "@/lib/team/clock";
 import { kioskOfflineAction, kioskPunchAction, kioskRosterAction } from "../actions";
 
@@ -26,7 +26,7 @@ function writeQueue(q: Queued[]) {
 }
 
 /** Borne de pointage : écran tactile partagé, gros boutons, code PIN, file d'attente hors ligne. */
-export function Kiosk({ establishmentId, establishmentName, initial }: { establishmentId: string; establishmentName: string; initial: Person[] }) {
+export function Kiosk({ establishmentId, establishmentName, initial, photo = false }: { establishmentId: string; establishmentName: string; initial: Person[]; photo?: boolean }) {
   const [people, setPeople] = useState(initial);
   const [step, setStep] = useState<Step>(null);
   const [pin, setPin] = useState("");
@@ -37,6 +37,31 @@ export function Kiosk({ establishmentId, establishmentName, initial }: { establi
   const [online, setOnline] = useState(true);
   const [canFull, setCanFull] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const video = useRef<HTMLVideoElement | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const [camOn, setCamOn] = useState(false);
+
+  // Photo facultative (tablette appairée) : caméra frontale ouverte seulement pendant la saisie du code.
+  useEffect(() => {
+    if (!photo || !step?.kind) return;
+    let alive = true;
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } }, audio: false })
+      .then((m) => { if (!alive) { m.getTracks().forEach((t) => t.stop()); return; } stream.current = m; if (video.current) { video.current.srcObject = m; void video.current.play().catch(() => undefined); } setCamOn(true); })
+      .catch(() => setCamOn(false));
+    return () => { alive = false; stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setCamOn(false); };
+  }, [photo, step]);
+
+  /** Image JPEG réduite (320 px) de la caméra, en base64 ; null si pas de caméra. */
+  const snapshot = (): string | null => {
+    const v = video.current;
+    if (!camOn || !v || !v.videoWidth) return null;
+    const c = document.createElement("canvas");
+    const w = 320, h = Math.round((v.videoHeight / v.videoWidth) * w);
+    c.width = w; c.height = h;
+    c.getContext("2d")?.drawImage(v, 0, 0, w, h);
+    const url = c.toDataURL("image/jpeg", 0.7);
+    return url.startsWith("data:image/jpeg;base64,") ? url.slice("data:image/jpeg;base64,".length) : null;
+  };
 
   const refresh = useCallback(async () => {
     try { const r = await kioskRosterAction(establishmentId); setPeople(r.people); setOnline(true); } catch { setOnline(false); }
@@ -94,7 +119,7 @@ export function Kiosk({ establishmentId, establishmentName, initial }: { establi
     setBusy(true);
     const { p, kind } = step;
     try {
-      const r = await kioskPunchAction({ establishmentId, employeeId: p.id, kind, pin });
+      const r = await kioskPunchAction({ establishmentId, employeeId: p.id, kind, pin, photo: photo ? snapshot() : null });
       if (r.ok) {
         done({ tone: "ok", text: `${kind === "out" ? "Au revoir" : kind === "in" ? "Bonjour" : "C'est noté"} ${r.firstName} : ${CLOCK_KIND_LABEL[r.kind].toLowerCase()} à ${r.time.replace(":", " h ")}.` });
         void refresh();
@@ -143,6 +168,13 @@ export function Kiosk({ establishmentId, establishmentName, initial }: { establi
         <div className="mx-auto max-w-sm rounded-2xl border border-border bg-surface p-5">
           <p className="text-center text-lg font-semibold">{step.p.label}</p>
           <p className="mb-4 text-center text-sm text-muted">{step.kind ? CLOCK_KIND_LABEL[step.kind] : ""} : tapez votre code</p>
+          {photo && (
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-2 text-xs text-muted">
+              <video ref={video} muted playsInline className={`h-16 w-20 rounded-lg bg-black object-cover ${camOn ? "" : "hidden"}`} aria-label="Aperçu de la caméra" />
+              {!camOn && <Camera className="h-6 w-6 shrink-0" aria-hidden />}
+              <span>{camOn ? "Une photo est prise quand vous validez. Elle est effacée après 31 jours." : "Caméra indisponible : le pointage se fait sans photo."}</span>
+            </div>
+          )}
           <p className="mb-4 text-center font-mono text-3xl tracking-[0.5em]" aria-label={`${pin.length} chiffre(s) saisi(s)`}>{pin.replace(/./g, "•") || " "}</p>
           <div className="grid grid-cols-3 gap-3">
             {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => (

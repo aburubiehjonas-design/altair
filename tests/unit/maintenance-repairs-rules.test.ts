@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { parseFacturX, parseFrenchAmount, parseInvoiceText } from "@/lib/maintenance/invoice-text";
+import { amountGap, autoMatch, buildCostReport, issueStage, scoreCandidates, shareOfRevenue, type CostLine } from "@/lib/maintenance/rules";
+
+describe("montants à la française", () => {
+  it("lit les écritures courantes sans flottant", () => {
+    expect(parseFrenchAmount("1 234,56")).toBe("1234.56");
+    expect(parseFrenchAmount("1 234,5")).toBe("1234.50");
+    expect(parseFrenchAmount("1.234,56")).toBe("1234.56");
+    expect(parseFrenchAmount("1,234.56")).toBe("1234.56");
+    expect(parseFrenchAmount("450")).toBe("450.00");
+    expect(parseFrenchAmount("450,00 €")).toBe("450.00");
+    expect(parseFrenchAmount("abc")).toBeNull();
+  });
+});
+
+describe("lecture d'une facture de réparation", () => {
+  it("texte d'un PDF : totaux, numéro, date, SIRET, cohérence", () => {
+    const r = parseInvoiceText("FROID SERVICE 75\nSIRET 123 456 789 00012\nFacture N° FS-2026-118\nDate : 03/12/2026\nRemplacement compresseur 1 x 450,00\nTotal HT 450,00 €\nTVA 20 % 90,00 €\nTotal TTC 540,00 €\n");
+    expect(r).toMatchObject({ method: "texte", number: "FS-2026-118", date: "2026-12-03", siret: "12345678900012", totalHt: "450.00", totalVat: "90.00", totalTtc: "540.00", consistent: true, ttcComputed: false, seller: "FROID SERVICE 75" });
+  });
+  it("texte sur une seule ligne et « Net à payer »", () => {
+    const r = parseInvoiceText("Devis n° D-42 du 01/12/2026 Montant HT : 1 200,00 Montant TVA : 240,00 Net à payer : 1 440,00");
+    expect(r).toMatchObject({ number: "D-42", date: "2026-12-01", totalHt: "1200.00", totalVat: "240.00", totalTtc: "1440.00", consistent: true });
+  });
+  it("TTC calculé seulement si HT et TVA sont lus ; rien d'inventé sinon", () => {
+    expect(parseInvoiceText("Total HT 100,00\nTotal TVA 20,00")).toMatchObject({ totalTtc: "120.00", ttcComputed: true });
+    expect(parseInvoiceText("Bonjour, intervention prévue mardi")).toMatchObject({ totalHt: null, totalTtc: null, number: null, consistent: null });
+  });
+  it("facture électronique Factur-X", () => {
+    const xml = `<rsm:CrossIndustryInvoice xmlns:rsm="x" xmlns:ram="y" xmlns:udt="z"><rsm:ExchangedDocument><ram:ID>F-900</ram:ID><ram:IssueDateTime><udt:DateTimeString format="102">20261205</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
+      <ram:SellerTradeParty><ram:Name>Cuisines Pro &amp; Co</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">98765432100011</ram:ID></ram:SpecifiedLegalOrganization></ram:SellerTradeParty>
+      <ram:TaxBasisTotalAmount>300.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">60.00</ram:TaxTotalAmount><ram:GrandTotalAmount>360.00</ram:GrandTotalAmount></rsm:CrossIndustryInvoice>`;
+    expect(parseFacturX(xml)).toMatchObject({ method: "facturx", number: "F-900", date: "2026-12-05", seller: "Cuisines Pro & Co", siret: "98765432100011", totalHt: "300.00", totalVat: "60.00", totalTtc: "360.00", consistent: true });
+    expect(parseFacturX("<Invoice/>")).toBeNull();
+  });
+});
+
+describe("étapes d'une panne", () => {
+  it("signalée → devis → validé → réparée (facture attendue) → clôturée", () => {
+    expect(issueStage({ status: "ouvert", quotes: [], invoices: 0 }).stage).toBe("signalee");
+    expect(issueStage({ status: "en_cours", quotes: [{ status: "a_valider" }], invoices: 0 }).stage).toBe("devis");
+    expect(issueStage({ status: "en_cours", quotes: [{ status: "refuse" }, { status: "valide" }], invoices: 0 }).stage).toBe("valide");
+    expect(issueStage({ status: "resolu", quotes: [{ status: "valide" }], invoices: 0 })).toEqual({ stage: "reparee", closed: false, waitingInvoice: true });
+    expect(issueStage({ status: "resolu", quotes: [{ status: "valide" }], invoices: 1 })).toEqual({ stage: "cloturee", closed: true, waitingInvoice: false });
+    expect(issueStage({ status: "resolu", quotes: [], invoices: 0 })).toEqual({ stage: "reparee", closed: true, waitingInvoice: false });
+  });
+});
+
+describe("rapprochement Pennylane", () => {
+  const c = (id: string, thirdParty: string, amountTtc: string | null, date: string, amountHt: string | null = null) => ({ id, thirdParty, label: null, number: id, date, amountTtc, amountHt });
+  it("écart de montant sur la base comparable", () => {
+    expect(amountGap({ amountHt: "450.00", amountTtc: null }, { amountHt: "450.00", amountTtc: "540.00" })).toBe(0);
+    expect(amountGap({ amountHt: "450.00", amountTtc: null }, { amountHt: null, amountTtc: "540.00" })).toBe(0);
+    expect(amountGap({ amountHt: null, amountTtc: "540.00" }, { amountHt: null, amountTtc: "594.00" })).toBeCloseTo(10);
+    expect(amountGap({ amountHt: "450.00", amountTtc: null }, { amountHt: null, amountTtc: null })).toBeNull();
+  });
+  it("seul le bon réparateur, à partir de 15 jours avant le devis, montant proche d'abord", () => {
+    const t = { repairer: "Froid Service 75", amountHt: "450.00", amountTtc: "540.00", from: "2026-12-02" };
+    const s = scoreCandidates(t, [c("a", "FROID SERVICE 75", "540.00", "2026-12-10"), c("b", "Boucherie Démo", "540.00", "2026-12-10"), c("c", "Froid Service 75", "1200.00", "2026-12-12"), c("d", "Froid Service 75", "540.00", "2026-10-01")]);
+    expect(s.map((x) => x.candidate.id)).toEqual(["a", "c"]);
+    expect(s[0]!.amountOk).toBe(true);
+    expect(s[1]!.amountOk).toBe(false);
+    expect(autoMatch(s)?.candidate.id).toBe("a");
+  });
+  it("deux factures possibles : aucune n'est rattachée sans quelqu'un", () => {
+    const t = { repairer: "Froid Service 75", amountHt: null, amountTtc: "540.00", from: "2026-12-02" };
+    expect(autoMatch(scoreCandidates(t, [c("a", "Froid Service 75", "540.00", "2026-12-10"), c("b", "Froid Service 75", "545.00", "2026-12-20")]))).toBeNull();
+  });
+});
+
+describe("tableau des coûts", () => {
+  const l = (date: string, eq: string, kind: CostLine["kind"], ht: string | null, repairer: string | null, ttc: string | null = null): CostLine => ({ date, equipmentId: eq, equipmentName: eq.toUpperCase(), repairer, kind, amountHt: ht, amountTtc: ttc, source: "facture" });
+  it("par mois, type, équipement et réparateur ; TTC seul compté à part", () => {
+    const r = buildCostReport(2026, [
+      l("2026-01-10", "frigo", "reparation", "450.00", "Froid Service"), l("2026-01-20", "four", "entretien", "120.10", "Four Pro"),
+      l("2026-03-05", "frigo", "reparation", "80.00", "froid service"), l("2026-03-06", "hotte", "controle", null, null, "240.00"),
+      l("2025-12-31", "frigo", "reparation", "999.00", "Froid Service"),
+    ]);
+    expect(r.total).toEqual({ totalHt: "650.10", count: 4, ttcOnly: "240.00", ttcOnlyCount: 1 });
+    expect(r.months[0]!.totalHt).toBe("570.10");
+    expect(r.months[2]!.totalHt).toBe("80.00");
+    expect(r.byKind.find((k) => k.kind === "reparation")!.bucket.totalHt).toBe("530.00");
+    expect(r.byEquipment[0]).toMatchObject({ id: "frigo", bucket: { totalHt: "530.00", count: 2 } });
+    expect(r.byEquipment[0]!.months[2]).toBe("80.00");
+    expect(r.byRepairer.map((x) => [x.name, x.bucket.totalHt])).toEqual([["Froid Service", "530.00"], ["Four Pro", "120.10"], ["Réparateur non renseigné", "0.00"]]);
+  });
+  it("part du chiffre d'affaires", () => {
+    expect(shareOfRevenue("650.10", "100000.00")).toBe("0.7");
+    expect(shareOfRevenue("650.10", null)).toBeNull();
+    expect(shareOfRevenue("650.10", "0")).toBeNull();
+  });
+});

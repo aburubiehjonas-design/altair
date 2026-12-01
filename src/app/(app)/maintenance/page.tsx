@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Wrench } from "lucide-react";
+import { Receipt, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { equipmentRegister, listIssues, maintenanceCost } from "@/lib/services/maintenance";
+import { pendingQuotes } from "@/lib/services/maintenance-repairs";
 import { equipmentKindLabel } from "@/lib/haccp/rules";
 import { issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
 import { Money, formatEUR } from "@/lib/finance";
@@ -22,7 +23,8 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canReport = hasPermission(s.ctx, "maintenance.report"), canManage = hasPermission(s.ctx, "maintenance.manage");
   const today = todayParis();
-  const [reg, issues, cost] = est ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true }), maintenanceCost(s.ctx, est.id, minus(today, 364), today)]) : [[], [], null];
+  const [reg, issues, cost, quotes] = est ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true }), maintenanceCost(s.ctx, est.id, minus(today, 364), today), pendingQuotes(s.ctx, [est.id])]) : [[], [], null, []];
+  const canApprove = hasPermission(s.ctx, "maintenance.approve");
   const q = est ? `?e=${est.id}` : "";
   return (
     <>
@@ -30,7 +32,23 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         actions={<EstablishmentPicker action="/maintenance" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
-          {canReport && <div className="grid gap-3 sm:grid-cols-2"><BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} /></div>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {canReport && <BigLink href={`/maintenance/panne${q}`} title="Signaler une panne" hint="Équipement, gravité, photo" icon={<Wrench className="h-6 w-6" aria-hidden />} />}
+            <BigLink href={`/maintenance/couts${q}`} title="Coûts de maintenance" hint="Par mois, année, équipement et réparateur" icon={<Receipt className="h-6 w-6" aria-hidden />} />
+          </div>
+          {quotes.length > 0 && (
+            <Card className="min-w-0 border-warning/40" data-pending-quotes>
+              <CardTitle hint={canApprove ? "à valider par vous" : "en attente de la direction"}>Devis à valider ({quotes.length})</CardTitle>
+              <ul className="divide-y divide-border">{quotes.map((x) => (
+                <li key={x.id} className="py-2">
+                  <Link href={`/maintenance/pannes/${x.issueId}`} className="flex flex-wrap items-center gap-2 text-sm hover:text-accent">
+                    <span className="font-medium">{x.equipmentName}</span><span className="min-w-0 flex-1 truncate">{x.title}</span>
+                    <span className="text-xs text-muted">{x.repairer} · {x.amountHt ? `${formatEUR(Money.of(x.amountHt))} HT` : `${formatEUR(Money.of(x.amountTtc!))} TTC`}</span>
+                  </Link>
+                </li>
+              ))}</ul>
+            </Card>
+          )}
           <Card className="min-w-0">
             <CardTitle hint="non réparées">Pannes en cours ({issues.length})</CardTitle>
             {!issues.length ? <p className="text-sm text-muted">Aucune panne en cours.</p> : (

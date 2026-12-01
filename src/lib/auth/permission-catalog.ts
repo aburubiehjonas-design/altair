@@ -51,6 +51,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "maintenance.view", label: "Voir la maintenance" },
     { code: "maintenance.report", label: "Signaler une panne" },
     { code: "maintenance.manage", label: "Gérer les équipements et interventions" },
+    { code: "maintenance.approve", label: "Valider les devis de réparation" },
     { code: "logbook.use", label: "Lire et écrire le cahier de liaison" },
     { code: "cash.count", label: "Compter la caisse (à l'aveugle sans les finances)", sensitive: true },
   ] },

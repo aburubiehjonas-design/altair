@@ -10,7 +10,7 @@ Langue de travail avec le porteur du projet : **français**.
 - Chaque service métier : `assertPermission` + filtrage `organization_id` + `requireEstablishment`, et `writeAudit` pour toute écriture.
 - Pas de bouton inutilisable : un module non commencé passe par `/modules/[slug]` (statut issu de `src/lib/modules/registry.ts`).
 - Secrets : uniquement dans `.env.local` (jamais commité, jamais demandés en conversation).
-- Données de démonstration : uniquement dans une organisation `is_demo = true` créée par `scripts/seed-demo.ts`.
+- Données de démonstration : uniquement dans une organisation `is_demo = true` créée par `scripts/seed-demo.ts` ou par le bouton « Démonstration » du super-administrateur (même code : `src/lib/demo/build.ts`).
 - Aucun achat, envoi réel, déploiement public ou création de dépôt distant sans accord explicite du porteur.
 
 ## Commandes

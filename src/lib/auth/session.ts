@@ -5,8 +5,9 @@ import { cache } from "react";
 import { getSession } from "@/lib/services/auth";
 import { loadAccessContext, listUserOrganizations } from "@/lib/services/access";
 import { getOrganization } from "@/lib/services/structure";
-import { hasPermission, mfaSetupRequired, type Permission } from "./permissions";
+import { hasPermission, mfaSetupRequired, type AccessContext, type Permission } from "./permissions";
 import { encryptionAvailable } from "./secret-box";
+import { loadTabletSession, tabletAllowedPath, type TabletSession } from "@/lib/services/tablets";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -35,23 +36,62 @@ export async function requestMeta() {
   return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null, userAgent: h.get("user-agent") };
 }
 
-/** Session courante (mémoïsée par requête). */
+/* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
+export const TABLET_COOKIE = PROD ? "__Host-altair_tablet" : "altair_tablet";
+export const TABLET_OPERATOR_COOKIE = PROD ? "__Host-altair_tablet_op" : "altair_tablet_op";
+export async function setTabletCookie(token: string) {
+  // 400 jours : durée maximale acceptée par les navigateurs ; la tablette est retirée depuis l'administration.
+  (await cookies()).set(TABLET_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
+}
+export async function setTabletOperatorCookie(token: string) {
+  (await cookies()).set(TABLET_OPERATOR_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "strict", path: "/" });
+}
+export async function clearTabletOperatorCookie() {
+  (await cookies()).delete(TABLET_OPERATOR_COOKIE);
+}
+export async function clearTabletCookies() {
+  const c = await cookies();
+  c.delete(TABLET_COOKIE);
+  c.delete(TABLET_OPERATOR_COOKIE);
+}
+
+/** Tablette appairée à ce navigateur (mémoïsée par requête) ; null sinon. */
+export const currentTablet = cache(async (): Promise<TabletSession | null> => {
+  const c = await cookies();
+  return loadTabletSession(c.get(TABLET_COOKIE)?.value ?? null, c.get(TABLET_OPERATOR_COOKIE)?.value ?? null);
+});
+
+/** Session courante (mémoïsée par requête). Sans compte connecté, une tablette appairée tient lieu de session, avec ses droits réduits. */
 export const currentSession = cache(async () => {
   const token = await readSessionToken();
-  if (!token) return null;
-  const s = await getSession(token);
-  if (!s) return null;
+  const s = token ? await getSession(token) : null;
+  if (!s) return tabletAsSession();
   const orgs = await listUserOrganizations(s.user.id);
   const orgId = s.session.organizationId && orgs.some((o) => o.id === s.session.organizationId) ? s.session.organizationId : orgs[0]?.id ?? null;
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   const org = ctx ? await getOrganization(ctx) : null;
-  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin }, sessionId: s.session.id, orgs, ctx, org };
+  return { user: { id: s.user.id, email: s.user.email, displayName: s.user.displayName, mfaEnabled: !!s.user.totpEnabledAt, platformAdmin: s.user.platformAdmin }, sessionId: s.session.id, orgs, ctx, org, tablet: null as TabletSession | null };
 });
+
+async function tabletAsSession() {
+  const t = await currentTablet();
+  if (!t) return null;
+  // Seules les pages de la tablette s'ouvrent (pointage, ou HACCP une fois le salarié identifié) : ailleurs, pas de session.
+  if (!tabletAllowedPath(t.device.mode, !!t.operator, (await headers()).get("x-altair-path") ?? "")) return null;
+  const org = await getOrganization(t.ctx);
+  if (!org) return null;
+  return {
+    // La tablette elle-même est le second facteur : pas de double authentification à imposer.
+    user: { id: t.user.id, email: t.user.email, displayName: t.user.displayName, mfaEnabled: true, platformAdmin: false },
+    sessionId: `tablet:${t.device.id}`, orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }], ctx: t.ctx as AccessContext | null, org, tablet: t,
+  };
+}
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
 export async function requirePage(permission?: Permission) {
   const s = await currentSession();
-  if (!s) redirect("/login");
+  // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
+  if (!s) redirect((await currentTablet()) ? "/tablette" : "/login");
   if (!s.ctx || !s.org) redirect("/sans-organisation");
   // Sans clé de chiffrement, la double authentification ne peut pas s'activer : on n'enferme personne.
   if (mfaSetupRequired(s.org, s.ctx.role, s.user.mfaEnabled) && encryptionAvailable()) {

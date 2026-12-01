@@ -1931,6 +1931,85 @@ export const maintenanceInterventions = pgTable("maintenance_interventions", {
   check("maintenance_interventions_cost_ck", sql`${t.costHt} IS NULL OR ${t.costHt} >= 0`),
 ]);
 
+/**
+ * Devis de réparation d'une panne (v0.158) : ajouté par la maintenance (PDF lu automatiquement ou montant saisi), puis
+ * validé ou refusé par la direction (droit « maintenance.approve »). Un seul devis validé par panne ; jamais supprimé.
+ */
+export const maintenanceQuotes = pgTable("maintenance_quotes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  issueId: uuid("issue_id").notNull().references(() => maintenanceIssues.id, { onDelete: "restrict" }),
+  repairer: text("repairer").notNull(),
+  quoteRef: text("quote_ref"),
+  receivedOn: date("received_on", { mode: "string" }).notNull(),
+  amountHt: money("amount_ht"),
+  amountTtc: money("amount_ttc"),
+  note: text("note"),
+  document: bytea("document"),
+  documentMime: text("document_mime"),
+  documentName: text("document_name"),
+  /** Ce que la lecture du PDF a trouvé (montants, numéro, date) : trace de l'origine des montants. */
+  extracted: jsonb("extracted"),
+  /** a_valider, valide, refuse. */
+  status: text("status").notNull().default("a_valider"),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("maintenance_quotes_issue_idx").on(t.issueId),
+  index("maintenance_quotes_est_idx").on(t.organizationId, t.establishmentId, t.status),
+  uniqueIndex("maintenance_quotes_one_valid_uq").on(t.issueId).where(sql`${t.status} = 'valide'`),
+  check("maintenance_quotes_status_ck", sql`${t.status} IN ('a_valider', 'valide', 'refuse')`),
+  check("maintenance_quotes_amount_ck", sql`(${t.amountHt} IS NOT NULL OR ${t.amountTtc} IS NOT NULL) AND (${t.amountHt} IS NULL OR ${t.amountHt} >= 0) AND (${t.amountTtc} IS NULL OR ${t.amountTtc} >= 0)`),
+]);
+
+/**
+ * Factures de réparation et d'entretien (v0.158), rattachées à une panne ou à un équipement : lues dans Pennylane
+ * (rapprochement automatique par réparateur et montant), déposées en PDF (lu automatiquement) ou saisies.
+ * Une facture Pennylane disparaît avec les pièces Pennylane (déconnexion). Détachée = annulée avec un motif, jamais effacée.
+ */
+export const maintenanceInvoices = pgTable("maintenance_invoices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  equipmentId: uuid("equipment_id").notNull().references(() => equipment.id, { onDelete: "restrict" }),
+  issueId: uuid("issue_id").references(() => maintenanceIssues.id, { onDelete: "restrict" }),
+  quoteId: uuid("quote_id").references(() => maintenanceQuotes.id, { onDelete: "restrict" }),
+  /** pennylane, document, saisie. */
+  source: text("source").notNull(),
+  pennylaneRecordId: uuid("pennylane_record_id").references(() => pennylaneRecords.id, { onDelete: "cascade" }),
+  /** entretien (préventif), reparation, controle (réglementaire). */
+  kind: text("kind").notNull().default("reparation"),
+  repairer: text("repairer"),
+  invoiceNumber: text("invoice_number"),
+  invoiceDate: date("invoice_date", { mode: "string" }).notNull(),
+  amountHt: money("amount_ht"),
+  amountTtc: money("amount_ttc"),
+  document: bytea("document"),
+  documentMime: text("document_mime"),
+  documentName: text("document_name"),
+  extracted: jsonb("extracted"),
+  /** Rattachée par ALTAIR sans action de quelqu'un, et pourquoi (réparateur, montant, date). */
+  auto: boolean("auto").notNull().default(false),
+  matchReason: text("match_reason"),
+  linkedBy: uuid("linked_by").references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("maintenance_invoices_est_idx").on(t.organizationId, t.establishmentId, t.invoiceDate),
+  index("maintenance_invoices_issue_idx").on(t.issueId),
+  /** Une pièce Pennylane n'est rattachée qu'une fois à la fois (détachée, elle n'est plus jamais rattachée automatiquement). */
+  uniqueIndex("maintenance_invoices_pennylane_uq").on(t.pennylaneRecordId).where(sql`${t.pennylaneRecordId} IS NOT NULL AND ${t.cancelledAt} IS NULL`),
+  check("maintenance_invoices_source_ck", sql`${t.source} IN ('pennylane', 'document', 'saisie')`),
+  check("maintenance_invoices_kind_ck", sql`${t.kind} IN ('entretien', 'reparation', 'controle')`),
+  check("maintenance_invoices_amount_ck", sql`(${t.amountHt} IS NOT NULL OR ${t.amountTtc} IS NOT NULL) AND (${t.amountHt} IS NULL OR ${t.amountHt} >= 0) AND (${t.amountTtc} IS NULL OR ${t.amountTtc} >= 0)`),
+]);
+
 /* ──────────────── Plan de salle (lot 6, étape 1) ──────────────── */
 
 /** Salle d'un établissement (salle principale, terrasse, étage…). Dimensions en centimètres. */
@@ -2422,11 +2501,15 @@ export const businessDocuments = pgTable("business_documents", {
   duplicateOfId: uuid("duplicate_of_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
   /** Version suivante (renouvellement) : ce document est alors archivé. */
   replacedById: uuid("replaced_by_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
+  /** Ligne de la liste « Pièces de l'établissement » (src/lib/business-docs/checklist.ts) ; null pour un document libre. */
+  checklistCode: text("checklist_code"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
+  /** Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées). */
+  uniqueIndex("business_documents_checklist_uq").on(t.organizationId, t.establishmentId, t.checklistCode).where(sql`${t.checklistCode} IS NOT NULL AND ${t.archivedAt} IS NULL`),
   index("business_documents_sha_idx").on(t.organizationId, t.sha256),
   check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
   check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),
@@ -4439,3 +4522,45 @@ export const invoiceLabelLinks = pgTable("invoice_label_links", {
 }, (t) => [
   uniqueIndex("invoice_label_links_key_uq").on(t.organizationId, t.linkKey),
 ]);
+
+/**
+ * Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration,
+ * sans compte de gérant ouvert dessus. La tablette garde un jeton (cookie) dont seule l'empreinte est stockée.
+ * Elle agit avec les droits de la personne qui l'a créée, réduits à son usage (pointage ou HACCP).
+ */
+export const tabletDevices = pgTable("tablet_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  mode: text("mode").notNull(),
+  name: text("name").notNull(),
+  /** Photo facultative au pointage (borne seulement). */
+  photoOnPunch: boolean("photo_on_punch").notNull().default(false),
+  /** Code d'appairage à usage unique (empreinte), valable 15 minutes. */
+  pairingCodeHash: text("pairing_code_hash"),
+  pairingExpiresAt: timestamp("pairing_expires_at", { withTimezone: true }),
+  tokenHash: text("token_hash"),
+  pairedAt: timestamp("paired_at", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Tablette HACCP : salarié identifié par son code PIN, pour quelques minutes. */
+  operatorEmployeeId: uuid("operator_employee_id").references(() => employees.id, { onDelete: "set null" }),
+  operatorTokenHash: text("operator_token_hash"),
+  operatorUntil: timestamp("operator_until", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("tablet_devices_org_idx").on(t.organizationId, t.establishmentId),
+  uniqueIndex("tablet_devices_token_uq").on(t.tokenHash),
+  uniqueIndex("tablet_devices_pairing_uq").on(t.pairingCodeHash),
+  check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp')`),
+]);
+
+/** Photo prise par la borne au moment du pointage (facultative), effacée après 31 jours. */
+export const clockEventPhotos = pgTable("clock_event_photos", {
+  eventId: uuid("event_id").primaryKey().references(() => clockEvents.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("clock_event_photos_org_idx").on(t.organizationId, t.createdAt), check("clock_event_photos_size_ck", sql`octet_length(${t.data}) <= 307200`)]);

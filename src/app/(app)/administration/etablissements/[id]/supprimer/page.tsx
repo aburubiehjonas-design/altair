@@ -68,7 +68,8 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         </Card>
         <Card className="xl:col-span-2">
           <CardTitle>Confirmer la suppression</CardTitle>
-          {p.isLast ? <Alert tone="info" title="C'est le dernier établissement de votre compte : il ne peut pas être supprimé.">ALTAIR a besoin d&apos;au moins un établissement. Créez d&apos;abord un autre établissement (Administration, « Nouvel établissement ») si vous voulez remplacer celui-ci.</Alert> : p.blockers.length > 0 ? (
+          {p.isLast && <div className="mb-3" data-deletion-last><Alert tone="warning" title="C'est le dernier établissement de votre compte : après la suppression, votre compte n'aura plus aucun établissement.">Vos accès et vos membres restent. Vous pourrez créer un nouvel établissement depuis l&apos;administration (« Nouvel établissement »).</Alert></div>}
+          {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.</Alert>
           ) : <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} />}
           <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à l&apos;administration</Link></p>

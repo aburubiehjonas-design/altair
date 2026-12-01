@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receptionChoices } from "@/lib/services/haccp";
-import { listTraces } from "@/lib/services/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, listTraces } from "@/lib/services/haccp-trace";
 import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
@@ -13,6 +13,7 @@ import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
+import { BurstForm } from "./burst-form";
 
 export const metadata: Metadata = { title: "Traçabilité" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -28,6 +29,14 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
   const [rows, choices] = est ? await Promise.all([listTraces(s.ctx, [est.id], period, { search: q || null }), canRecord ? receptionChoices(s.ctx) : null]) : [[], null];
+  const mode = sp.mode === "detaillee" ? "detaillee" : sp.mode === "rafale" ? "rafale" : "detaillee";
+  const completerId = typeof sp.completer === "string" ? sp.completer : null;
+  const toComplete = completerId ? rows.find((t) => t.id === completerId && t.productLabel === UNIDENTIFIED_TRACE_LABEL) ?? null : null;
+  const pending = rows.filter((t) => !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
+  const tab = (m: string, label: string) => (
+    <Link href={`/haccp/tracabilite?e=${est?.id}&mode=${m}`} aria-current={mode === m && !toComplete ? "page" : undefined}
+      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border px-3 text-sm font-medium ${mode === m && !toComplete ? "border-accent bg-accent-soft" : "border-border text-muted"}`}>{label}</Link>
+  );
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Traçabilité"
@@ -35,10 +44,23 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
         actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="inline-flex h-10 items-center rounded-lg border border-border px-3 text-sm hover:border-accent">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          {canRecord && choices && <Card className="min-w-0 xl:self-start"><CardTitle>Nouvelle étiquette</CardTitle>
-            <TraceForm establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} /></Card>}
+          {canRecord && choices && <Card className="min-w-0 xl:self-start">
+            {toComplete ? (
+              <>
+                <CardTitle hint={`Photographiée le ${fmtDateTime(toComplete.takenAt)} par ${toComplete.by}`} action={<Link href={`/haccp/tracabilite?e=${est.id}`} className="text-sm text-accent hover:underline">Fermer</Link>}>Compléter l&apos;étiquette</CardTitle>
+                <TraceForm key={toComplete.id} complete={{ id: toComplete.id, usage: toComplete.usage, hasPhoto: toComplete.hasPhoto }} establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} />
+              </>
+            ) : (
+              <>
+                <CardTitle>Nouvelle étiquette</CardTitle>
+                <div className="mb-4 flex gap-2" role="group" aria-label="Mode de saisie">{tab("rafale", "Rafale (photos à la suite)")}{tab("detaillee", "Détaillée (avec le produit)")}</div>
+                {mode === "rafale" ? <BurstForm establishmentId={est.id} usages={TRACE_USAGES} />
+                  : <TraceForm establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} />}
+              </>
+            )}
+          </Card>}
           <Card className="min-w-0">
-            <CardTitle hint={q ? "3 dernières années" : "30 derniers jours"}>{q ? `Recherche « ${q} »` : "Étiquettes enregistrées"}</CardTitle>
+            <CardTitle hint={q ? "3 dernières années" : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`}>{q ? `Recherche « ${q} »` : "Étiquettes enregistrées"}</CardTitle>
             <form method="get" action="/haccp/tracabilite" className="mb-4 flex gap-2" role="search">
               <input type="hidden" name="e" value={est.id} />
               <input name="q" defaultValue={q} maxLength={80} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot, fournisseur…" className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 text-sm" />
@@ -61,7 +83,10 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
                     <p className="mt-1 text-[11px] text-muted">{fmtDateTime(t.takenAt)} · {t.by}{t.comment && ` · ${t.comment}`}</p>
                     {t.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {t.cancelReason}</p>}
                   </div>
-                  <div className="shrink-0">{canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}</div>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && <Link href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`} className="inline-flex h-10 items-center rounded-lg border border-accent px-3 text-sm font-medium text-accent">Compléter</Link>}
+                    {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
+                  </div>
                 </li>
               ))}</ul>
             )}

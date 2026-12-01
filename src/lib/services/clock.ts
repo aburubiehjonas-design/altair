@@ -17,6 +17,7 @@ import { writeAudit } from "./audit";
 import { validateShift } from "./planning";
 import { requireEstablishment } from "./scope";
 import { loadAccessContext } from "./access";
+import { sniffMime } from "./employee-space";
 import { GEOFENCE_DEFAULT_RADIUS_M, GEOFENCE_MAX_RADIUS_M, GEOFENCE_MIN_RADIUS_M, checkGeofence, validLatLng, type GeoZone } from "@/lib/team/geofence";
 
 export class ClockError extends Error {}
@@ -132,37 +133,78 @@ async function record(ctx: AccessContext, e: typeof schema.employees.$inferSelec
   });
 }
 
-/** Pointage à la borne : code PIN vérifié, heure du serveur. */
-export async function punch(ctx: AccessContext, input: z.input<typeof punchSchema>, now: Date = new Date(), dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.kiosk");
-  const v = punchSchema.parse(input);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
-  const e = await loadEmployee(ctx, v.employeeId, dbx);
-  if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
+/**
+ * Vérifie le code PIN d'un salarié (borne, tablette HACCP) : l'essai est compté de façon atomique avant la vérification,
+ * 5 erreurs bloquent 5 minutes. Pas de contrôle de droit ici : l'appelant l'a fait.
+ */
+export async function verifyEmployeePin(ctx: AccessContext, employeeId: string, code: string, now: Date, dbx: DB = defaultDb) {
   const t = schema.clockPins;
   const lockedMessage = (until: Date) => `Trop d'erreurs : réessayez dans ${Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 60000))} min ou voyez votre responsable.`;
   // L'essai est réservé (compté) de façon atomique AVANT la vérification du code : des appuis simultanés
   // ne peuvent pas tous lire le même compteur, et le 5e essai pose le blocage avant même la vérification.
   const lockUntil = new Date(now.getTime() + PIN_LOCK_MINUTES * 60000);
   const reachesLimit = sql`${t.failedAttempts} + 1 >= ${PIN_MAX_FAILURES}`;
-  const [pin] = await dbx.update(t).set({
+  const [row] = await dbx.update(t).set({
     failedAttempts: sql`CASE WHEN ${reachesLimit} THEN 0 ELSE ${t.failedAttempts} + 1 END`,
     lockedUntil: sql`CASE WHEN ${reachesLimit} THEN ${lockUntil.toISOString()}::timestamptz ELSE ${t.lockedUntil} END`,
-  }).where(and(eq(t.employeeId, e.id), eq(t.organizationId, ctx.organizationId), or(isNull(t.lockedUntil), lte(t.lockedUntil, now))))
+  }).where(and(eq(t.employeeId, employeeId), eq(t.organizationId, ctx.organizationId), or(isNull(t.lockedUntil), lte(t.lockedUntil, now))))
     .returning({ pinHash: t.pinHash, lockedUntil: t.lockedUntil });
-  if (!pin) {
-    const [cur] = await dbx.select({ lockedUntil: t.lockedUntil }).from(t).where(and(eq(t.employeeId, e.id), eq(t.organizationId, ctx.organizationId)));
+  if (!row) {
+    const [cur] = await dbx.select({ lockedUntil: t.lockedUntil }).from(t).where(and(eq(t.employeeId, employeeId), eq(t.organizationId, ctx.organizationId)));
     if (!cur) throw new ClockError("Pas de code PIN : demandez-le à votre responsable.");
     throw new ClockError(lockedMessage(cur.lockedUntil && cur.lockedUntil > now ? cur.lockedUntil : lockUntil));
   }
-  const lockedNow = !!pin.lockedUntil && pin.lockedUntil > now;
-  if (!(await verifyPassword(pin.pinHash, v.pin.trim()))) {
-    if (lockedNow) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_locked", entityType: "employee", entityId: e.id });
+  const lockedNow = !!row.lockedUntil && row.lockedUntil > now;
+  if (!(await verifyPassword(row.pinHash, code.trim()))) {
+    if (lockedNow) await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_locked", entityType: "employee", entityId: employeeId });
     throw new ClockError(lockedNow ? `Code incorrect. Pointage bloqué ${PIN_LOCK_MINUTES} minutes.` : "Code incorrect.");
   }
   // Bon code : le compteur repart de zéro (et un blocage posé par cet essai même est levé).
-  await dbx.update(t).set({ failedAttempts: 0, lockedUntil: null }).where(and(eq(t.employeeId, e.id), eq(t.organizationId, ctx.organizationId)));
-  return record(ctx, e, v.establishmentId, v.kind, now, dbx);
+  await dbx.update(t).set({ failedAttempts: 0, lockedUntil: null }).where(and(eq(t.employeeId, employeeId), eq(t.organizationId, ctx.organizationId)));
+}
+
+/** Pointage à la borne : code PIN vérifié, heure du serveur. */
+export async function punch(ctx: AccessContext, input: z.input<typeof punchSchema>, now: Date = new Date(), dbx: DB = defaultDb, photo: Uint8Array | null = null) {
+  assertPermission(ctx, "clock.kiosk");
+  const v = punchSchema.parse(input);
+  const shot = punchPhoto(photo);
+  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const e = await loadEmployee(ctx, v.employeeId, dbx);
+  if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
+  await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
+  const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx);
+  if (shot) {
+    await dbx.insert(schema.clockEventPhotos).values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
+    // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours.
+    await dbx.delete(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), lte(schema.clockEventPhotos.createdAt, new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000))));
+  }
+  return { ...r, photo: !!shot };
+}
+
+/* ───────────── Photo au pointage (facultative, borne appairée) ───────────── */
+
+export const PHOTO_KEEP_DAYS = 31;
+export const MAX_PUNCH_PHOTO = 300 * 1024;
+
+/** Photo prise par la borne : JPEG ou WebP reconnu par sa signature, 300 Ko au plus. null si absente. */
+export function punchPhoto(bytes: Uint8Array | null | undefined): { data: Buffer; mime: string } | null {
+  if (!bytes || !bytes.length) return null;
+  if (bytes.length > MAX_PUNCH_PHOTO) throw new ClockError("Photo trop lourde : 300 Ko au maximum.");
+  const mime = sniffMime(bytes);
+  if (mime !== "image/jpeg" && mime !== "image/webp") throw new ClockError("La photo doit être une image JPEG ou WebP.");
+  return { data: Buffer.from(bytes), mime };
+}
+
+/** Photo d'un pointage, pour le responsable (31 jours au plus). */
+export async function clockEventPhoto(ctx: AccessContext, eventId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  if (!isUuid(eventId)) return null;
+  const [r] = await dbx.select({ p: schema.clockEventPhotos, est: schema.clockEvents.establishmentId }).from(schema.clockEventPhotos)
+    .innerJoin(schema.clockEvents, eq(schema.clockEvents.id, schema.clockEventPhotos.eventId))
+    .where(and(eq(schema.clockEventPhotos.eventId, eventId), eq(schema.clockEventPhotos.organizationId, ctx.organizationId)));
+  if (!r) return null;
+  await requireEstablishment(ctx, r.est, dbx);
+  return { mime: r.p.mime, data: r.p.data };
 }
 
 /* ───────────── Pointage par QR code (téléphone du salarié) ───────────── */
@@ -311,8 +353,12 @@ export async function dayBoard(ctx: AccessContext, establishmentId: string, day:
   const staff = await dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, birthName: schema.employees.birthName })
     .from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId), isNull(schema.employees.archivedAt)))
     .orderBy(asc(schema.employees.firstName));
+  const eventIds = rows.flatMap((r) => r.events.map((e) => e.id));
+  const photos = eventIds.length && hasPermission(ctx, "clock.manage")
+    ? (await dbx.select({ id: schema.clockEventPhotos.eventId }).from(schema.clockEventPhotos).where(and(eq(schema.clockEventPhotos.organizationId, ctx.organizationId), inArray(schema.clockEventPhotos.eventId, eventIds)))).map((x) => x.id)
+    : [];
   return {
-    day: d, rows,
+    day: d, rows, photos,
     present: rows.filter((r) => r.state === "present").length, onBreak: rows.filter((r) => r.state === "pause").length,
     withIssues: rows.filter((r) => r.issues.length).length,
     employees: staff.map((s) => ({ id: s.id, name: fullName(s) })),

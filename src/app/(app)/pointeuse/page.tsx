@@ -66,6 +66,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                         <span className="font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
                         {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}{e.geoDistanceM !== null ? ` · à ${e.geoDistanceM} m` : ""}</Badge>}
                         {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
+                        {canManage && b.photos.includes(e.id) && <a href={`/pointeuse/photo/${e.id}`} target="_blank" rel="noopener" className="text-accent underline-offset-2 hover:underline">Photo</a>}
                         {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
                         {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] hover:border-accent" />}
                         {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}

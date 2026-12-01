@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
-  serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push"],
+  serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf"],
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [
