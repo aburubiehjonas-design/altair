@@ -30,7 +30,7 @@ export function SetupImportForm({ action, children, hint }: { action: (s: Import
       <div className="flex flex-wrap gap-2">
         <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center rounded-lg border border-border bg-surface-2 px-4 text-sm hover:border-border-strong disabled:opacity-50">{pending ? "Lecture…" : "Voir l'aperçu"}</button>
         <button type="submit" name="mode" value="import" disabled={pending || !r || !r.dryRun || (counts?.error ?? 0) > 0 || (counts?.new ?? 0) === 0}
-          className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Import…" : `Importer${counts?.new ? ` ${counts.new} ligne(s)` : ""}`}</button>
+          className="inline-flex h-9 items-center rounded-lg bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Import…" : `Importer${counts?.new ? ` ${counts.new} ligne(s)` : ""}`}</button>
       </div>
       <div aria-live="polite" className="space-y-3">
         {s.message && <Alert tone={s.status === "success" ? "success" : s.status === "error" ? "danger" : "info"} title={s.message} />}

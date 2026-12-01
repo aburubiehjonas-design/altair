@@ -33,7 +33,7 @@ export function MediaUploadForm({ establishments }: { establishments: { id: stri
         {establishments.length > 1 && (
           <div><Label htmlFor="md-est">Pour</Label><Select id="md-est" name="establishmentId" defaultValue="" className="w-44"><option value="">Tous les établissements</option>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         )}
-        <button type="submit" disabled={pending || busy} className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{busy ? "Réduction…" : pending ? "Envoi…" : "Ajouter"}</button>
+        <button type="submit" disabled={pending || busy} className="inline-flex h-10 items-center rounded-lg bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{busy ? "Réduction…" : pending ? "Envoi…" : "Ajouter"}</button>
       </div>
       <div aria-live="polite" className="sm:col-span-2 lg:col-span-4 empty:hidden">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
     </form>

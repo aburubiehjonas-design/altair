@@ -113,7 +113,7 @@ export function ScenarioForm({ id, initial, establishments, baselines = {} }: { 
             </dl>
           ) : <p className="text-sm text-muted">Vérifiez les montants (chiffres seulement, ex. 250 000 ou 4,2) et la durée (1 à 30 ans).</p>}
         </Card>
-        <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer" : "Enregistrer la simulation"}</button>
+        <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer" : "Enregistrer la simulation"}</button>
         {state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}
       </div>
     </form>

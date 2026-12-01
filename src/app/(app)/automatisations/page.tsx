@@ -131,7 +131,7 @@ export default async function AutomationsPage() {
         <div className="min-w-0 space-y-6">
           <Card>
             <CardTitle>Nouvelle règle</CardTitle>
-            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
               <RuleFields prefix="new" v={{ name: "", trigger: "stock", minSeverity: "warning", establishmentId: null, recipientIds: [s.ctx.userId], byEmail: false, action: "notify", params: {} }} establishments={ests} people={people} mail={mail} />
             </ActionForm>
           </Card>

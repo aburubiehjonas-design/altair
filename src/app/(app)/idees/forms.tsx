@@ -82,7 +82,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       </div>
       {pagePath && <p className="text-[11px] text-muted">Envoyé depuis la page <code>{pagePath}</code> : la page, votre rôle et la version d&apos;ALTAIR sont joints automatiquement.</p>}
       <Msg s={s} />
-      <button type="submit" disabled={pending} className="h-12 w-full rounded-xl bg-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 sm:w-auto sm:px-8">{pending ? "Envoi…" : "Envoyer"}</button>
+      <button type="submit" disabled={pending} className="h-12 w-full rounded-xl bg-accent shadow-accent text-base font-semibold text-white hover:bg-accent-strong disabled:opacity-50 sm:w-auto sm:px-8">{pending ? "Envoi…" : "Envoyer"}</button>
     </form>
   );
 }

@@ -21,7 +21,7 @@ export default async function AiSettingsPage() {
           {st.lastError && <Alert tone="danger" title={st.lastError} />}
           <p className="text-sm"><span className="num font-semibold" data-ai-spent>{st.spentUsd.replace(".", ",")} $</span> dépensés ce mois-ci sur un plafond de {st.monthlyCapUsd.replace(".", ",")} $ (estimation au tarif public du modèle {st.model}).</p>
           {s.org.isDemo ? <Alert tone="info" title="Organisation de démonstration : aucune clé ne s'ajoute ici." /> : (
-            <ActionForm action={saveAiSettingsAction} submit={st.hasKey ? "Enregistrer" : "Enregistrer et vérifier la clé"} pending="Vérification…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50">
+            <ActionForm action={saveAiSettingsAction} submit={st.hasKey ? "Enregistrer" : "Enregistrer et vérifier la clé"} pending="Vérification…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
               <div><Label htmlFor="ai-key" required={!st.hasKey}>{st.hasKey ? "Remplacer la clé (laisser vide pour la garder)" : "Clé (commence par sk-ant-)"}</Label>
                 <Input id="ai-key" name="apiKey" type="password" autoComplete="off" spellCheck={false} placeholder={st.hasKey ? "•••••••• (enregistrée, chiffrée)" : "sk-ant-…"} /></div>
               <div><Label htmlFor="ai-cap" required>Plafond mensuel (dollars)</Label><Input id="ai-cap" name="cap" inputMode="decimal" defaultValue={st.monthlyCapUsd.replace(".", ",")} required /></div>

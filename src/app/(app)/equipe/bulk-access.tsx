@@ -15,7 +15,7 @@ export function BulkAccessForm({ eligible }: { eligible: number }) {
       <p className="mb-3 text-xs text-muted">Cochez les salariés dans la liste ci-dessous ({eligible} sans accès avec un e-mail), choisissez les accès puis validez. Chacun reçoit son invitation pour choisir son mot de passe.</p>
       <div className="flex flex-wrap items-end gap-4">
         <AccessPartsFields />
-        <button type="submit" disabled={pending} className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Ouverture…" : "Ouvrir l'accès des salariés cochés"}</button>
+        <button type="submit" disabled={pending} className="inline-flex h-9 items-center rounded-lg bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Ouverture…" : "Ouvrir l'accès des salariés cochés"}</button>
       </div>
       <div aria-live="polite" className="mt-3 space-y-2">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}

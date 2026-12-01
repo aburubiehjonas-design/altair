@@ -51,7 +51,7 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
       <PageHeader eyebrow="ALTAIR Banque" title="Trésorerie" description={`${t.establishment} · relevés importés, factures à payer et flux prévus`}
         actions={<div className="flex flex-wrap items-end gap-2">
           <EstablishmentPicker action="/banque" establishments={scope.establishments} selected={est.id} />
-          {manage && <Link href={`/banque/import?e=${est.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Upload className="h-4 w-4" aria-hidden />Importer un relevé</Link>}
+          {manage && <Link href={`/banque/import?e=${est.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Upload className="h-4 w-4" aria-hidden />Importer un relevé</Link>}
         </div>} />
 
       {t.breach && <div className="mb-4"><Alert tone="danger" title={`Trésorerie sous le seuil d'alerte (${eur(t.threshold)}) le ${day(t.breach.date)} : ${eur(t.breach.balance)} prévus.`}>Avancez un encaissement, décalez un paiement ou prévoyez un financement.</Alert></div>}

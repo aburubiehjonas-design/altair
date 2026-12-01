@@ -23,7 +23,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
     <>
       <PageHeader eyebrow="ALTAIR Marketing" title={`Modifier « ${c.title} »`} />
       <Card className="max-w-3xl">
-        <ActionForm action={updateCampaignAction} hidden={{ id }} submit="Enregistrer" pending="Enregistrement…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50">
+        <ActionForm action={updateCampaignAction} hidden={{ id }} submit="Enregistrer" pending="Enregistrement…" buttonClass="inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50">
           <CampaignFields c={c} establishments={scope.establishments} counts={counts} />
         </ActionForm>
       </Card>

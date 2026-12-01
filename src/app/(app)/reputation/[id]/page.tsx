@@ -91,7 +91,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <Card>
               <CardTitle>{r.repliedAt ? "Modifier la réponse" : "Répondre"}</CardTitle>
               {!r.repliedAt && sent === "negatif" && <div className="mb-3"><Alert tone="warning" title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs." /></div>}
-              <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+              <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
                 <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
                 <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé à partir d&apos;un modèle ({toneLabel(g.tone).toLowerCase()}, {languageLabel(g.language).toLowerCase()}) selon la règle {r.rating} ★ ({replyActionLabel(g.action).toLowerCase()}), sans IA (assistant non activé). Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par ALTAIR (elle annule une publication automatique prévue). <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse</Link></p>
               </ActionForm>

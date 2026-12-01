@@ -24,7 +24,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Marketing" title="Campagnes e-mail" description="Écrivez à vos clients qui ont donné leur accord : nouvelle carte, soirée, anniversaire, clients à faire revenir. Chaque e-mail contient un lien de désabonnement."
-        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle campagne</Link> : undefined} />
+        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle campagne</Link> : undefined} />
       {counts && (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num text-xl font-semibold" data-consenting>{counts.accord}</p></Card>

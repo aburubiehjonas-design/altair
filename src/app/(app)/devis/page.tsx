@@ -29,7 +29,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Devis" description="Privatisations, repas de groupe, séminaires : devis en PDF, envoyés par e-mail, acceptés en ligne par le client."
-        actions={manage ? <Link href="/devis/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau devis</Link> : undefined} />
+        actions={manage ? <Link href="/devis/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau devis</Link> : undefined} />
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card><p className="text-xs text-muted">En attente de réponse</p><p className="num text-xl font-semibold">{eur(list.stats.pending)}</p><p className="text-xs text-muted">{list.stats.pendingCount} devis envoyé(s), TTC</p></Card>
         <Card><p className="text-xs text-muted">Acceptés ce mois-ci</p><p className="num text-xl font-semibold text-success">{eur(list.stats.accepted)}</p><p className="text-xs text-muted">{list.stats.acceptedCount} devis, TTC</p></Card>

@@ -64,7 +64,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
         description={agenda ? `${agenda.totals.count} réservation(s) · ${agenda.totals.covers} couvert(s)${agenda.totals.pending ? ` · ${agenda.totals.pending} à confirmer` : ""}` : week ? `${week.reduce((a, d) => a + d.count, 0)} réservation(s) · ${week.reduce((a, d) => a + d.covers, 0)} couvert(s) sur la semaine` : undefined}
         actions={<div className="flex flex-wrap items-end gap-2">
           <EstablishmentPicker action="/reservations" establishments={scope.establishments} selected={est.id} />
-          {canManage && <Link href={`/reservations/nouvelle?e=${est.id}&d=${day < today ? today : day}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle réservation</Link>}
+          {canManage && <Link href={`/reservations/nouvelle?e=${est.id}&d=${day < today ? today : day}`} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle réservation</Link>}
         </div>} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Réservation enregistrée." /></div>}
 

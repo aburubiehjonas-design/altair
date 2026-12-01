@@ -63,7 +63,7 @@ export function FinishForm({ id, kind, startAt, establishmentId }: { id: string;
       <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>{minutes} min écoulées sur {limit}{late ? " : délai dépassé" : ""}</p>
       <div className="flex gap-2">
         <Input name="temperature" required inputMode="decimal" aria-label="Température de fin (°C)" placeholder={kind === "refroidissement" ? "T° fin (< 10)" : "T° fin (≥ 63)"} className={`${big} min-w-0 flex-1 ${bad && temp ? "border-danger" : ""}`} value={temp} onChange={(e) => setTemp(e.target.value)} />
-        <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent px-4 font-semibold text-white disabled:opacity-50">{pending ? "…" : "Terminer"}</button>
+        <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 font-semibold text-white disabled:opacity-50">{pending ? "…" : "Terminer"}</button>
       </div>
       {bad && <Input name="correctiveAction" required maxLength={500} aria-label="Action corrective" placeholder="Action corrective (ex. produit jeté)" className={`${big} border-danger`} />}
       {s.status === "error" && <p role="alert" className="text-xs text-danger">{s.message}</p>}

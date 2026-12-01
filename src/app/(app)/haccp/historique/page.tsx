@@ -40,7 +40,7 @@ export default async function HaccpHistoryPage({ searchParams }: { searchParams:
           <label htmlFor="h-q" className="mb-1 block text-[11px] text-muted">Recherche</label>
           <input id="h-q" name="q" defaultValue={q} maxLength={80} placeholder={mod.search} className="h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm" />
         </div>
-        <button type="submit" className="h-10 rounded-lg bg-accent px-4 text-sm font-medium text-white">Rechercher</button>
+        <button type="submit" className="h-10 rounded-lg bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white">Rechercher</button>
         <a href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:border-accent"><Download className="h-4 w-4" aria-hidden />Export Excel</a>
       </form>
       <Card>

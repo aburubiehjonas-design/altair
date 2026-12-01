@@ -65,7 +65,7 @@ export function PushActivate() {
       {state === "unsupported" && <p className="text-muted">Ce navigateur ne reçoit pas de notifications push. Sur iPhone, ajoutez d&apos;abord ALTAIR à l&apos;écran d&apos;accueil (Partager › Sur l&apos;écran d&apos;accueil), puis ouvrez-le depuis l&apos;icône.</p>}
       {state === "denied" && <p className="text-muted">Les notifications sont bloquées pour ALTAIR dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.</p>}
       {(state === "ready" || state === "on") && (
-        <button type="button" onClick={activate} disabled={pending} className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">
+        <button type="button" onClick={activate} disabled={pending} className="inline-flex h-9 items-center rounded-lg bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">
           {pending ? "Activation…" : state === "on" ? "Réenregistrer cet appareil" : "Activer sur cet appareil"}
         </button>
       )}

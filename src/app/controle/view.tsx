@@ -35,7 +35,7 @@ export function InspectionShareView() {
         </ul>
         <form method="post" action="/controle/dossier" className="mt-4">
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
+          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
         </form>
       </section>
       <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>

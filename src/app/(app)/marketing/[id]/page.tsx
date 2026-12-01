@@ -76,7 +76,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 <Input id="t-to" name="to" type="email" required defaultValue={s.user.email} />
               </ActionForm>
               <ActionForm action={sendCampaignAction} hidden={hid} submit={`Envoyer à ${c.audienceCount} client(s)`} pending="Envoi…"
-                confirm={`Envoyer « ${c.subject} » à ${c.audienceCount} client(s) ? L'envoi ne peut pas être annulé.`} buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50" />
+                confirm={`Envoyer « ${c.subject} » à ${c.audienceCount} client(s) ? L'envoi ne peut pas être annulé.`} buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50" />
             </Card>
           )}
           {manage && (

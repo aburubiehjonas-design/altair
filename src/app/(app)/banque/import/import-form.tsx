@@ -18,7 +18,7 @@ export function ImportForm({ accounts, establishmentId }: { accounts: { id: stri
       <label className="block text-sm">Relevé (CSV ou OFX)
         <input type="file" name="file" required accept=".csv,.txt,.ofx,.qfx,text/csv" className="mt-1 block w-full rounded-xl border border-dashed border-border-strong bg-surface-2 p-4 text-sm" />
       </label>
-      <button type="submit" disabled={pending} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto lg:h-10">{pending ? "Import en cours…" : "Importer le relevé"}</button>
+      <button type="submit" disabled={pending} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto lg:h-10">{pending ? "Import en cours…" : "Importer le relevé"}</button>
       <div aria-live="polite" className="space-y-2">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message}>
           {s.status === "success" && s.detail && <>{s.detail.categorized} classée(s) automatiquement, {s.detail.matched} rapprochée(s) d&apos;une facture fournisseur. <Link href={`/banque/operations?e=${establishmentId}&c=a_classer`} className="text-accent underline">Classer les autres</Link></>}

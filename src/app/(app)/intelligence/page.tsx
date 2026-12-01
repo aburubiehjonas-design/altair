@@ -18,7 +18,7 @@ const SUGGESTIONS: { q: string; perm?: Permission }[] = [
   { q: "Comment puis-je améliorer mon bénéfice ce mois-ci ?" }, { q: "Où en suis-je par rapport à mon objectif du mois ?", perm: "finance.view" },
 ];
 const area = "min-h-24 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
-const send = "inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50";
+const send = "inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("ai.use");

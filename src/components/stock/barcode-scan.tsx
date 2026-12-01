@@ -76,7 +76,7 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
         <input ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(typed); } }}
           inputMode="numeric" autoComplete="off" aria-label="Code-barres" placeholder="Ex. 3017620422003" data-barcode-input
           className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none lg:h-10 lg:text-sm" />
-        <button type="button" onClick={() => submit(typed)} className="h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-white lg:h-10">OK</button>
+        <button type="button" onClick={() => submit(typed)} className="h-11 shrink-0 rounded-lg bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10">OK</button>
       </div>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>

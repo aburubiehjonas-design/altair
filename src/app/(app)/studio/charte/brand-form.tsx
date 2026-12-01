@@ -7,7 +7,7 @@ import { canvasMeasure, paint } from "@/lib/studio/paint";
 import { saveBrandAction, type StudioState } from "../actions";
 
 const idle: StudioState = { status: "idle", message: null };
-const primaryBtn = "inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 lg:h-9";
+const primaryBtn = "inline-flex h-11 items-center rounded-xl bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 lg:h-9";
 const small = "inline-flex h-11 items-center rounded-xl border border-border px-3 text-sm hover:border-accent lg:h-9";
 
 export function BrandForm({ establishmentId, brand, establishmentName, logoUrl, canManage }: { establishmentId: string; brand: Brand & { displayName: string | null }; establishmentName: string; logoUrl: string | null; canManage: boolean }) {

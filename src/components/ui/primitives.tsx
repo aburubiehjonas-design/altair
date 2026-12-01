@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
 };
 /** Bouton du design system : 40 px (md) ou 32 px (sm), rayon 10 px, libellé en 14/13 px demi-gras. */
 export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
-  cn("inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+  cn("inline-flex select-none items-center justify-center gap-2 rounded-[10px] font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
     size === "sm" ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-sm", variants[variant]);
 
 export function Button({ variant = "primary", size = "md", className, ...props }: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" }) {

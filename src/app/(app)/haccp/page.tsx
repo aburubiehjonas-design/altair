@@ -91,7 +91,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ul>
-              {canRecord && <Link href={`/haccp/nettoyage${q}`} className="mt-3 inline-flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">Cocher les postes faits</Link>}
+              {canRecord && <Link href={`/haccp/nettoyage${q}`} className="mt-3 inline-flex h-11 items-center rounded-lg bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white">Cocher les postes faits</Link>}
             </Card>
           )}
           {cur.today.equipment === 0 ? (

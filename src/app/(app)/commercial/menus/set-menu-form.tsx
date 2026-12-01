@@ -116,7 +116,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       )}
 
       <div className="space-y-2">
-        <button type="submit" disabled={pending} className="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-6 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le menu" : "Créer le menu"}</button>
+        <button type="submit" disabled={pending} className="inline-flex h-11 items-center justify-center rounded-xl bg-accent shadow-accent px-6 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le menu" : "Créer le menu"}</button>
         <div aria-live="polite">{state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}</div>
       </div>
     </form>

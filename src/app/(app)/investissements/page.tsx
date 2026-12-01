@@ -18,7 +18,7 @@ export default async function InvestmentsPage() {
     <>
       <PageHeader eyebrow="ALTAIR Investissements" title="Simulations d'investissement"
         description="Rachat d'un fonds ou de parts, travaux, ouverture : besoin de financement, mensualité, couverture de la dette par l'EBE et prix rapporté à l'EBE. Des estimations pour préparer le rendez-vous avec la banque et l'expert-comptable."
-        actions={manage ? <Link href="/investissements/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle simulation</Link> : undefined} />
+        actions={manage ? <Link href="/investissements/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle simulation</Link> : undefined} />
       {rows.length === 0 ? (
         <EmptyState title="Aucune simulation" action={manage ? <Link href="/investissements/nouveau" className="text-sm text-accent hover:underline">Créer une simulation</Link> : undefined}>
           Un rachat se juge sur une question : l&apos;EBE de l&apos;affaire suffit-il à rembourser l&apos;emprunt et à vous rémunérer ? Saisissez les chiffres du cédant pour le savoir, puis comparez des variantes.

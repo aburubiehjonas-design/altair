@@ -36,7 +36,7 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Demandes commerciales" description="Groupes, privatisations, séminaires et traiteur : chaque demande suivie de l'appel au devis accepté, avec ses relances."
-        actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
+        actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card><p className="text-xs text-muted">Demandes en cours</p><p className="num text-xl font-semibold">{st.openCount}</p><p className="text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
         <Card><p className="text-xs text-muted">Devis en attente</p><p className="num text-xl font-semibold">{eur(st.openQuotedTtc)}</p>

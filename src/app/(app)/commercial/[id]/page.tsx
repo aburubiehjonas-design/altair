@@ -39,7 +39,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title={l.title}
         description={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
-        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
+        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
         <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · clôturée le ${stamp(l.closedAt)}` : ""}</span>

@@ -68,7 +68,7 @@ export default async function GooglePostsPage({ searchParams }: { searchParams: 
         description="Des actualités publiées sur votre fiche Google aux jours choisis : ALTAIR les prépare à partir de vos vraies données (menu du jour, événements, fermetures, plats les plus vendus, moments de l'année, beaux avis), vous relisez et validez, ou vous laissez partir automatiquement."
         actions={manage ? (
           <div className="flex flex-wrap gap-2">
-            <Link href="/reputation/actualites/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Écrire une actualité</Link>
+            <Link href="/reputation/actualites/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Écrire une actualité</Link>
             <Link href="/reputation/actualites/reglages" className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-4 text-sm lg:h-10"><Settings className="h-4 w-4" aria-hidden />Rythme et publication</Link>
           </div>
         ) : undefined} />

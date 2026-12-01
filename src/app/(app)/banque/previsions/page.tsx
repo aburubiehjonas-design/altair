@@ -41,7 +41,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         {manage && (
           <Card>
             <h2 className="mb-3 font-semibold">Ajouter un flux</h2>
-            <ActionForm action={planAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10">
+            <ActionForm action={planAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10">
               <div><Label htmlFor="p-label" required>Libellé</Label><Input id="p-label" name="label" required maxLength={120} placeholder="Ex. Loyer" /></div>
               <div className="grid grid-cols-2 gap-2">
                 <div><Label htmlFor="p-dir" required>Sens</Label><select id="p-dir" name="direction" className={sel}><option value="out">Sortie</option><option value="in">Entrée</option></select></div>

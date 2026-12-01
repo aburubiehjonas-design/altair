@@ -24,7 +24,7 @@ export default async function NewLeadPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Nouvelle demande" description="Un groupe, une privatisation, un séminaire ou un traiteur : notez la demande dès le premier appel, puis suivez-la jusqu'au devis accepté." />
       <Card className="max-w-3xl">
-        <ActionForm action={createLeadAction} submit="Enregistrer la demande" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+        <ActionForm action={createLeadAction} submit="Enregistrer la demande" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
           <LeadFields establishments={scope.establishments} v={{
             establishmentId: est.id, title: "", eventKind: null, eventDate: null, guests: null, budgetTtc: null,
             contactName: known ? [known.firstName, known.lastName].filter(Boolean).join(" ") : "", company: null, email: known?.email ?? null,

@@ -38,7 +38,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Documents" title="Documents et échéances" description="Assurances, bail, licences, contrôles réglementaires, contrats : tout est rangé, et ALTAIR vous prévient avant chaque échéance."
-        actions={manage ? <Link href="/documents/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Ajouter un document</Link> : undefined} />
+        actions={manage ? <Link href="/documents/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Ajouter un document</Link> : undefined} />
       {list.hidden > 0 && <p className="mb-3 text-xs text-muted" data-hidden-docs>{list.hidden} document(s) à accès restreint non affiché(s) (banque, impôts…) : réservés à la direction et au comptable.</p>}
       {!archived && (list.counts.expired > 0 || list.counts.soon > 0) && (
         <div className="mb-4"><Alert tone={list.counts.expired ? "danger" : "warning"} title={[list.counts.expired ? `${list.counts.expired} échéance(s) dépassée(s)` : null, list.counts.soon ? `${list.counts.soon} échéance(s) proche(s)` : null].filter(Boolean).join(" · ")}>

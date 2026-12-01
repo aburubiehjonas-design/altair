@@ -33,7 +33,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title={e.name} description="Fiche, pannes et interventions de l'équipement."
-        actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white">Signaler une panne</Link> : undefined} />
+        actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center rounded-lg bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white">Signaler une panne</Link> : undefined} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle>Fiche</CardTitle>

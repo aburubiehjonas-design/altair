@@ -20,7 +20,7 @@ export type EditorProps = {
 
 const area = "min-h-20 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-base lg:text-sm";
 const small = "inline-flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:border-accent disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50 lg:h-9";
 const fr = (v: string | null) => (v ? v.replace(".", ",") : "");
 const COURSE: Record<string, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert", boisson: "Boisson", preparation: "Préparation" };
 const idle: StudioState = { status: "idle", message: null };

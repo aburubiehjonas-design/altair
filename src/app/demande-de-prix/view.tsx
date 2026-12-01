@@ -48,7 +48,7 @@ export function PriceRequestView() {
           <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
             <label className="block text-sm"><span className="mb-1 block font-medium">Votre nom</span><input name="name" required minLength={2} maxLength={120} defaultValue={info.answeredName ?? ""} className={field} autoComplete="name" /></label>
             <label className="block text-sm"><span className="mb-1 block font-medium">Message (facultatif)</span><textarea name="note" maxLength={1000} rows={2} className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm" placeholder="Franco à partir de 150 €, livraison mardi et vendredi…" /></label>
-            <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Envoi…" : info.answeredAt ? "Mettre à jour ma réponse" : "Envoyer ma réponse"}</button>
+            <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent px-4 text-sm font-medium text-white hover:bg-accent-strong disabled:opacity-50">{pending ? "Envoi…" : info.answeredAt ? "Mettre à jour ma réponse" : "Envoyer ma réponse"}</button>
           </section>
           <div aria-live="polite">{state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}</div>
         </form>

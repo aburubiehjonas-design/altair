@@ -26,7 +26,7 @@ export default async function LotSearchPage({ searchParams }: { searchParams: Pr
           <label htmlFor="lot-q" className="mb-1 block text-[11px] text-muted">N° de lot ou produit</label>
           <input id="lot-q" name="q" defaultValue={q} minLength={2} maxLength={60} className="h-11 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm" placeholder="Ex. L2311A ou saumon" />
         </div>
-        <button type="submit" className="h-11 rounded-lg bg-accent px-4 text-sm font-medium text-white">Rechercher</button>
+        <button type="submit" className="h-11 rounded-lg bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-medium text-white">Rechercher</button>
       </form>
       {r.query.length < 2 ? <EmptyState title="Saisissez au moins 2 caractères" /> : !total ? <EmptyState title={`Rien trouvé pour « ${r.query} »`}>Le n° de lot se note au contrôle à réception, sur la photo d&apos;étiquette ou à la réception d&apos;une commande.</EmptyState> : (
         <div className="space-y-6">

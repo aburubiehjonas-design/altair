@@ -77,7 +77,7 @@ export default async function SocialCalendarPage({ searchParams }: { searchParam
     <>
       <PageHeader eyebrow="ALTAIR Croissance" title="Réseaux sociaux"
         description="Calendrier des publications Instagram et Facebook, à partir des visuels du Studio. ALTAIR peut préparer tout seul le menu du jour, les événements, les fermetures exceptionnelles et les beaux avis, puis les publier à l'heure choisie."
-        actions={manage ? <Link href="/reseaux-sociaux/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Programmer</Link> : undefined} />
+        actions={manage ? <Link href="/reseaux-sociaux/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Programmer</Link> : undefined} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Publication programmée." /></div>}
       {awaiting.length > 0 && (
         <div className="mb-4" data-meta-awaiting>

@@ -66,7 +66,7 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
 
       {manage ? (
         <ActionForm action={saveReputationPolicyAction} hidden={{ establishmentId: target ?? "" }} submit="Enregistrer les règles"
-          buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+          buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
           <Card>
             <CardTitle hint={`Marqueurs possibles dans un modèle : ${TEMPLATE_PLACEHOLDERS.join(", ")}. Sans modèle, ALTAIR utilise son texte selon le ton et la langue.`}>Action par note</CardTitle>
             <ul className="space-y-5">{LEVELS.map((n) => (
@@ -150,7 +150,7 @@ function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; au
               {auto.emergencyStop && <div className="mb-3"><Alert tone="warning" title="Arrêt d'urgence des automatisations actif : rien n'est publié tant qu'il dure."><Link href="/automatisations" className="underline">Automatisations</Link></Alert></div>}
               <p className="mb-3 text-xs text-muted">Fiche Google : {auto.locationTitle ?? auto.location}. Publication entre 8 h et 22 h, après le délai choisi (le temps de relire, modifier ou annuler sur la fiche de l&apos;avis). Les alertes 1 ★ et transmissions 2 ★ continuent.</p>
               {manage ? (
-                <ActionForm action={saveAutopublishAction} hidden={{ establishmentId: estId }} submit="Enregistrer la publication automatique" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+                <ActionForm action={saveAutopublishAction} hidden={{ establishmentId: estId }} submit="Enregistrer la publication automatique" buttonClass="inline-flex h-11 items-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
                   <ul className="space-y-4">{LEVEL_KEYS.map((k) => (
                     <li key={k} className="grid gap-3 lg:grid-cols-[200px_1fr]" data-auto-level={k}>
                       <div className="space-y-2">
