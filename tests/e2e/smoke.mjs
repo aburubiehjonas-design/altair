@@ -2079,7 +2079,8 @@ await step("référencement : fiche reprise des données, balisage schema.org, a
   await p.locator('[data-directory="google"]').getByText("Fiche à mettre à jour", { exact: true }).waitFor();
   // Catalogue paginé : page 2, filtre par catégorie.
   await p.locator("[data-pagination]").getByRole("link", { name: "2", exact: true }).click();
-  await p.locator('[data-directories] li[data-directory]').first().waitFor();
+  await p.waitForURL(/[?&]p=2/);
+  await p.locator('[data-pagination] [aria-current="page"]', { hasText: "2" }).waitFor();
   assert.equal(await p.locator('[data-directory="google"]').count(), 0);
   await p.goto(BASE + "/referencement?cat=livraison#sites");
   await p.locator('[data-directory="ubereats"]').waitFor();
