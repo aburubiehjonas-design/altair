@@ -869,6 +869,13 @@
       "when": 1796132436678,
       "tag": "0123_automatisations_avancees",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796138120998,
+      "tag": "0124_reponses_mail",
+      "breakpoints": true
     }
   ]
 }

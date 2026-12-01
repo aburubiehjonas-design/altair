@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.169.0",
+    date: "2026-12-01",
+    title: "Réponses aux e-mails préparées pour vous",
+    highlights: [
+      { text: "Boîte mail › Réponses à relire : pour une demande de réservation, une facture, un devis ou une commande reçus par e-mail, ALTAIR prépare une réponse personnalisée (prénom, objet, établissement) d'après vos modèles. Vous la relisez, la corrigez si besoin, puis cliquez « Envoyer ». Rien ne part sans votre clic.", href: "/boite-mail/reponses" },
+      { text: "Modèles prêts à l'emploi (réservation, facture, devis, commande), modifiables, avec un mot-clé facultatif. Les adresses automatiques (no-reply, newsletters) ne reçoivent jamais de réponse, et une conversation n'en reçoit qu'une.", href: "/boite-mail/reponses#modeles" },
+    ],
+  },
+  {
     version: "0.168.0",
     date: "2026-12-01",
     title: "Menu de gauche plus étroit",

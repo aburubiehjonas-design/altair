@@ -1,5 +1,9 @@
 # Tâches
 
+## Terminé (01/12/2026, v0.169 « Réponses aux e-mails préparées pour vous »)
+- [x] Réponses automatiques aux e-mails : modèles, brouillons à relire, envoi sur clic (ADR-194)
+- [ ] Envoi dans le fil Gmail quand le scope gmail.send sera validé (K-296)
+
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications

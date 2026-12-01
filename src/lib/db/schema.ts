@@ -4965,6 +4965,48 @@ export const mailDocuments = pgTable("mail_documents", {
   check("mail_documents_size_ck", sql`${t.size} <= 4718592`),
 ]);
 
+/**
+ * Modèles de réponse automatique (v0.169) : pour une catégorie d'e-mail reçu (et un mot facultatif), ALTAIR prépare un
+ * brouillon de réponse. Rien n'est envoyé sans clic « Envoyer » d'une personne (mail.manage).
+ */
+export const mailReplyTemplates = pgTable("mail_reply_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  keyword: text("keyword"),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+}, (t) => [
+  index("mail_reply_templates_org_idx").on(t.organizationId),
+  check("mail_reply_templates_category_ck", sql`${t.category} IN ('facture', 'devis', 'attestation', 'reservation', 'commande', 'autre')`),
+]);
+
+/** Brouillons de réponse préparés (v0.169) : à valider, envoyés (par la boîte d'envoi d'ALTAIR) ou écartés. Un seul par e-mail reçu. */
+export const mailReplyDrafts = pgTable("mail_reply_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  accountId: uuid("account_id").notNull().references(() => mailAccounts.id, { onDelete: "cascade" }),
+  messageId: uuid("message_id").notNull().references(() => mailMessages.id, { onDelete: "cascade" }),
+  templateId: uuid("template_id").references(() => mailReplyTemplates.id, { onDelete: "set null" }),
+  toEmail: text("to_email").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  status: text("status").notNull().default("a_valider"),
+  decidedBy: uuid("decided_by").references(() => users.id),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  outboxId: uuid("outbox_id"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("mail_reply_drafts_message_uq").on(t.messageId),
+  index("mail_reply_drafts_org_idx").on(t.organizationId, t.status, t.createdAt),
+  check("mail_reply_drafts_status_ck", sql`${t.status} IN ('a_valider', 'envoye', 'ecarte')`),
+]);
+
 /* ──────────────── Registres et administration (v0.162) ──────────────── */
 
 /**
