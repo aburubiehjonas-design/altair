@@ -92,6 +92,8 @@ export const CORRECTIVE_SOURCES = [
   { code: "nettoyage_manquant", label: "Nettoyage non fait" },
   { code: "date_limite", label: "Date limite dépassée en stock" },
   { code: "manuel", label: "Signalée par l'équipe" },
+  { code: "rappel_produit", label: "Rappel de produit (RappelConso)" },
+  { code: "nuisibles", label: "Nuisibles constatés" },
 ] as const;
 export type CorrectiveSource = (typeof CORRECTIVE_SOURCES)[number]["code"];
 export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) => s.code === c)?.label ?? c;

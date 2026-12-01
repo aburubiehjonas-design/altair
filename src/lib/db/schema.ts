@@ -1744,6 +1744,9 @@ export const temperatureReadings = pgTable("temperature_readings", {
   recordedBy: uuid("recorded_by").references(() => users.id),
   /** Sonde connectée à l'origine du relevé (v0.136) : hors plage, l'action corrective est ouverte au registre (haccp_corrective_actions). */
   sensorId: uuid("sensor_id").references((): AnyPgColumn => temperatureSensors.id, { onDelete: "restrict" }),
+  /** Relevé saisi sans réseau (v0.172) : identifiant tiré par l'appareil (renvoi sans doublon) ; l'heure est celle de la saisie. */
+  clientRef: uuid("client_ref"),
+  enteredOffline: boolean("entered_offline").notNull().default(false),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
@@ -1752,6 +1755,7 @@ export const temperatureReadings = pgTable("temperature_readings", {
   index("temperature_readings_est_idx").on(t.organizationId, t.establishmentId, t.readAt),
   index("temperature_readings_eq_idx").on(t.equipmentId, t.readAt),
   index("temperature_readings_sensor_idx").on(t.sensorId, t.readAt),
+  uniqueIndex("temperature_readings_client_ref_uq").on(t.organizationId, t.clientRef).where(sql`${t.clientRef} IS NOT NULL`),
   check("temperature_readings_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL OR ${t.sensorId} IS NOT NULL`),
   check("temperature_readings_author_ck", sql`${t.recordedBy} IS NOT NULL OR ${t.sensorId} IS NOT NULL`),
 ]);
@@ -1808,8 +1812,145 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles')`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
+]);
+
+/**
+ * Rappels de produits publiés par l'État (RappelConso, v0.172) : copie locale des fiches « alimentation », lue chaque jour
+ * sur l'API publique data.economie.gouv.fr (jeu rappelconso-v2-gtin-espaces), sans clé. Commune à toutes les organisations
+ * (aucune donnée de restaurant) ; le croisement avec les produits d'un restaurant ouvre une action corrective chez lui.
+ */
+export const productRecalls = pgTable("product_recalls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Identifiant de la fiche chez RappelConso (champ id). */
+  sourceId: integer("source_id").notNull(),
+  ficheNumber: text("fiche_number"),
+  version: integer("version"),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+  label: text("label").notNull(),
+  brand: text("brand"),
+  subcategory: text("subcategory"),
+  references: text("references"),
+  /** Codes-barres (GTIN/EAN) et numéros de lot lus dans identification_produits. */
+  gtins: text("gtins").array().notNull().default(sql`'{}'::text[]`),
+  lots: text("lots").array().notNull().default(sql`'{}'::text[]`),
+  reason: text("reason"),
+  risks: text("risks"),
+  consumerActions: text("consumer_actions"),
+  saleArea: text("sale_area"),
+  distributors: text("distributors"),
+  ficheUrl: text("fiche_url"),
+  imageUrl: text("image_url"),
+  endsOn: date("ends_on", { mode: "string" }),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("product_recalls_source_uq").on(t.sourceId),
+  index("product_recalls_published_idx").on(t.publishedAt),
+]);
+
+/** Lutte contre les nuisibles (v0.172) : contrat du prestataire (n° Certibiocide, fréquence des visites, plan des pièges). */
+export const pestControlContracts = pgTable("pest_control_contracts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  providerName: text("provider_name").notNull(),
+  /** Numéro du certificat individuel « Certibiocide » du technicien ou de l'entreprise (à vérifier par le restaurateur). */
+  certibiocideNumber: text("certibiocide_number"),
+  contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
+  startsOn: date("starts_on", { mode: "string" }),
+  endsOn: date("ends_on", { mode: "string" }),
+  visitsPerYear: integer("visits_per_year"),
+  trapPlan: bytea("trap_plan"),
+  trapPlanMime: text("trap_plan_mime"),
+  trapPlanSize: integer("trap_plan_size"),
+  notes: text("notes"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("pest_control_contracts_est_idx").on(t.organizationId, t.establishmentId),
+  check("pest_control_contracts_visits_ck", sql`${t.visitsPerYear} IS NULL OR (${t.visitsPerYear} BETWEEN 1 AND 52)`),
+  check("pest_control_contracts_plan_ck", sql`${t.trapPlanSize} IS NULL OR ${t.trapPlanSize} <= 5242880`),
+]);
+
+/**
+ * Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, signé par le technicien sur un lien temporaire
+ * (empreinte du jeton seule en base, valable 7 jours). Une activité constatée ouvre une action corrective.
+ */
+export const pestControlVisits = pgTable("pest_control_visits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  contractId: uuid("contract_id").references(() => pestControlContracts.id, { onDelete: "set null" }),
+  visitOn: date("visit_on", { mode: "string" }).notNull(),
+  /** contrat (visite prévue au contrat) ou curatif (appel ponctuel). */
+  kind: text("kind").notNull().default("contrat"),
+  technicianName: text("technician_name"),
+  /** aucune, faible, forte (activité constatée). */
+  activity: text("activity"),
+  pests: text("pests").array().notNull().default(sql`'{}'::text[]`),
+  findings: text("findings"),
+  actions: text("actions"),
+  recommendations: text("recommendations"),
+  products: text("products"),
+  signTokenHash: text("sign_token_hash"),
+  signTokenExpiresAt: timestamp("sign_token_expires_at", { withTimezone: true }),
+  signedAt: timestamp("signed_at", { withTimezone: true }),
+  signerName: text("signer_name"),
+  signature: bytea("signature"),
+  correctiveActionId: uuid("corrective_action_id").references(() => haccpCorrectiveActions.id, { onDelete: "set null" }),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("pest_control_visits_est_idx").on(t.organizationId, t.establishmentId, t.visitOn),
+  uniqueIndex("pest_control_visits_token_uq").on(t.signTokenHash).where(sql`${t.signTokenHash} IS NOT NULL`),
+  check("pest_control_visits_kind_ck", sql`${t.kind} IN ('contrat', 'curatif')`),
+  check("pest_control_visits_activity_ck", sql`${t.activity} IS NULL OR ${t.activity} IN ('aucune', 'faible', 'forte')`),
+  check("pest_control_visits_signed_ck", sql`(${t.signedAt} IS NULL) = (${t.signature} IS NULL)`),
+]);
+
+/**
+ * Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF).
+ * Le PDF lui-même n'est pas gardé : la page /verifier/[jeton] compare l'empreinte d'un fichier présenté à celle-ci.
+ */
+export const haccpSealedExports = pgTable("haccp_sealed_exports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** dossier (dossier HACCP complet) */
+  kind: text("kind").notNull().default("dossier"),
+  periodFrom: date("period_from", { mode: "string" }).notNull(),
+  periodTo: date("period_to", { mode: "string" }).notNull(),
+  verifyToken: text("verify_token").notNull(),
+  sha256: text("sha256"),
+  bytes: integer("bytes"),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("haccp_sealed_exports_token_uq").on(t.verifyToken),
+  index("haccp_sealed_exports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+  check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier')`),
+]);
+
+/** Page publique des allergènes (v0.172) : une adresse par établissement, imprimée en QR pour les clients ; désactivable. */
+export const allergenPages = pgTable("allergen_pages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  token: text("token").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("allergen_pages_token_uq").on(t.token),
+  uniqueIndex("allergen_pages_est_uq").on(t.establishmentId),
 ]);
 
 /** Contrôles à réception des livraisons : température du camion et des produits, DLC, emballage, décision. */

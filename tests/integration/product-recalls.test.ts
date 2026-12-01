@@ -1,0 +1,83 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createProduct } from "@/lib/services/products";
+import { recordTrace } from "@/lib/services/haccp-trace";
+import { checkRecallsNow, recallOverview, runRecallWatch } from "@/lib/services/product-recalls";
+import { closeCorrectiveAction } from "@/lib/services/haccp-corrective";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string;
+const now = new Date("2026-12-01T09:00:00Z");
+
+const record = (over: Record<string, unknown>) => ({
+  id: 1, numero_fiche: "2026-12-0001", numero_version: 1, date_publication: "2026-11-30T10:00:00+00:00", categorie_produit: "alimentation",
+  sous_categorie_produit: "lait et produits laitiers", marque_produit: "Fromagerie Dupont", libelle: "Comté AOP 18 mois",
+  identification_produits: ["3760001234565$L2401$date limite de consommation$2026-12-20$"], motif_rappel: "listeria", risques_encourus: "listériose",
+  lien_vers_la_fiche_rappel: "https://rappel.conso.gouv.fr/fiche-rappel/1/interne", ...over,
+});
+const fakeFetch = (results: unknown[]) => (async (url: string | URL | Request) => {
+  expect(String(url)).toContain("data.economie.gouv.fr");
+  return new Response(JSON.stringify({ total_count: results.length, results }), { status: 200, headers: { "content-type": "application/json" } });
+}) as typeof fetch;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Rappels");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Rappels SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Comptoir" })).id;
+  const coB = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Chez le voisin" })).id;
+  await createProduct(A.ctx, { name: "Comté 18 mois", unit: "kg", category: "food", barcode: "3760001234565" });
+  await recordTrace(A.ctx, { establishmentId: est, productLabel: "Yaourt nature brebis", brand: "Ferme Martin", usage: "reception", lotNumber: "A77" }, null);
+  await recordTrace(B.ctx, { establishmentId: estB, productLabel: "Beurre doux", brand: "Laiterie X", usage: "reception", lotNumber: "B12" }, null);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("veille RappelConso", () => {
+  it("lit les fiches et ouvre une action corrective seulement chez le restaurant concerné", async () => {
+    const r = await runRecallWatch(now, { fetchImpl: fakeFetch([record({}), record({ id: 2, libelle: "Yaourt brebis vanille", marque_produit: "Ferme Martin", identification_produits: [] }), record({ id: 3, categorie_produit: "maison-habitat" })]), force: true });
+    expect(r.fetched).toBe(2);
+    expect(r.opened).toBe(2);
+    const acts = await db.select().from(schema.haccpCorrectiveActions).where(eq(schema.haccpCorrectiveActions.source, "rappel_produit"));
+    expect(acts.every((a) => a.organizationId === A.ctx.organizationId)).toBe(true);
+    expect(acts.map((a) => a.title).sort()).toEqual([
+      "Rappel produit (probablement concerné) : Comté AOP 18 mois · Fromagerie Dupont",
+      "Rappel produit (à vérifier) : Yaourt brebis vanille · Ferme Martin",
+    ]);
+    const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "rappel_produit"));
+    expect(notes.length).toBeGreaterThan(0);
+  });
+  it("ne rouvre rien au passage suivant (une action par rappel et par établissement)", async () => {
+    const r = await runRecallWatch(new Date(now.getTime() + 3600_000), { fetchImpl: fakeFetch([record({})]), force: true });
+    expect(r.opened).toBe(0);
+    await expect(checkRecallsNow(A.ctx, est, now)).resolves.toMatchObject({ opened: 0 });
+  });
+  it("affiche les rappels concernés, la recherche et l'état de la veille ; isolé par organisation", async () => {
+    const o = await recallOverview(A.ctx, est, { search: "comté", days: 365 });
+    expect(o.mine).toHaveLength(2);
+    expect(o.recent.map((x) => x.label)).toEqual(["Comté AOP 18 mois"]);
+    expect(o.state?.lastSuccessAt).toBeTruthy();
+    const byCode = await recallOverview(A.ctx, est, { search: "3760001234565", days: 365 });
+    expect(byCode.recent).toHaveLength(1);
+    const ob = await recallOverview(B.ctx, estB, { days: 365 });
+    expect(ob.mine).toHaveLength(0);
+    await expect(recallOverview(B.ctx, est)).rejects.toThrow();
+  });
+  it("la clôture garde l'action menée", async () => {
+    const [a] = await db.select().from(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.source, "rappel_produit"), eq(schema.haccpCorrectiveActions.establishmentId, est)));
+    await closeCorrectiveAction(A.ctx, a!.id, "Stock vérifié : lot non présent");
+    const o = await recallOverview(A.ctx, est, { days: 365 });
+    expect(o.mine.find((x) => x.action?.id === a!.id)?.action?.closedAt).toBeTruthy();
+  });
+  it("note l'erreur sans rien casser quand la source est injoignable", async () => {
+    const down = (async () => new Response("", { status: 503 })) as typeof fetch;
+    const r = await runRecallWatch(now, { fetchImpl: down, force: true });
+    expect(r.fetched).toBeNull();
+    const [s] = await db.select().from(schema.contextSources).where(eq(schema.contextSources.source, "rappelconso"));
+    expect(s?.lastError).toMatch(/503/);
+  });
+});

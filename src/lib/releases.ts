@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.172.0",
+    date: "2026-12-01",
+    title: "Hygiène : rappels de produits, allergènes, nuisibles, dossier scellé",
+    highlights: [
+      { text: "Rappels de produits : ALTAIR lit chaque jour les rappels officiels (RappelConso) et les compare à vos étiquettes, vos lots en stock et vos produits. Si l'un vous concerne, une action corrective s'ouvre et vous êtes prévenu.", href: "/haccp/rappels" },
+      { text: "Matrice des allergènes de toute la carte, prête à imprimer, et une page pour vos clients avec QR code : ils cochent ce qu'ils ne mangent pas et voient les plats qui leur conviennent.", href: "/menus/allergenes" },
+      { text: "Nuisibles : le contrat du prestataire (n° Certibiocide, plan des pièges), et chaque passage signé par le technicien sur son téléphone grâce à un lien. Un passage en retard ou des nuisibles constatés ouvrent une action corrective.", href: "/haccp/nuisibles" },
+      { text: "Le dossier HACCP en PDF est maintenant scellé : un QR code permet à l'inspecteur de vérifier en quelques secondes que le document n'a pas été modifié.", href: "/haccp/dossier" },
+      { text: "Relevés de température sans réseau : la tournée est gardée sur le téléphone avec l'heure du relevé, puis envoyée toute seule quand le réseau revient.", href: "/haccp/releves" },
+    ],
+  },
+  {
     version: "0.171.0",
     date: "2026-12-01",
     title: "Coût des formules, commandes du jour, annulation par le client",

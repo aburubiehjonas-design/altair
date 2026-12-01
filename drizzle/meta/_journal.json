@@ -890,6 +890,13 @@
       "when": 1796142764729,
       "tag": "0126_formules_commandes_annulation",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796143692919,
+      "tag": "0127_hygiene_rappels_nuisibles",
+      "breakpoints": true
     }
   ]
 }

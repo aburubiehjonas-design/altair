@@ -1,0 +1,99 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { cancelVisit, pestOverview, publicVisitForSigning, readVisitSignature, recordVisit, renewSignLink, runPestReminders, saveContract, setTrapPlan, signVisit, nextVisitDue } from "@/lib/services/pest-control";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string, contractId: string;
+const now = new Date("2026-12-01T09:00:00Z");
+
+/** En-tête PNG minimal 200 × 80 (seul l'en-tête est vérifié). */
+function pngDataUrl() {
+  const b = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+  b.writeUInt32BE(13, 8); b.write("IHDR", 12, "ascii"); b.writeUInt32BE(200, 16); b.writeUInt32BE(80, 20);
+  return `data:image/png;base64,${b.toString("base64")}`;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Nuisibles");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Nuisibles SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Brasserie" })).id;
+  const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("nuisibles", () => {
+  it("enregistre le contrat (n° Certibiocide, fréquence) et archive le précédent", async () => {
+    const first = await saveContract(A.ctx, null, { establishmentId: est, providerName: "Ancien prestataire", visitsPerYear: "4", startsOn: "2025-01-01" });
+    const c = await saveContract(A.ctx, null, { establishmentId: est, providerName: "Hygiène Plus", certibiocideNumber: "CERT-123", visitsPerYear: "6", startsOn: "2026-01-01", endsOn: "2027-12-31" });
+    contractId = c.id;
+    const [old] = await db.select().from(schema.pestControlContracts).where(eq(schema.pestControlContracts.id, first.id));
+    expect(old!.archivedAt).not.toBeNull();
+    await expect(saveContract(A.ctx, null, { establishmentId: est, providerName: "X", visitsPerYear: "100" })).rejects.toThrow();
+    await expect(saveContract(B.ctx, null, { establishmentId: est, providerName: "Intrus" })).rejects.toThrow();
+    await setTrapPlan(A.ctx, contractId, { bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]), mime: "application/pdf" });
+    await expect(setTrapPlan(A.ctx, contractId, { bytes: new Uint8Array(10), mime: "text/html" })).rejects.toThrow();
+  });
+
+  it("le technicien complète et signe par lien, une seule fois ; une activité ouvre une action corrective", async () => {
+    const { visit, token } = await recordVisit(A.ctx, { establishmentId: est, visitOn: "2026-11-30", kind: "contrat" }, { withSignLink: true, now });
+    expect(token).toBeTruthy();
+    const pub = await publicVisitForSigning(token!, now);
+    expect(pub).toMatchObject({ establishmentName: "La Brasserie", providerName: "Hygiène Plus", certibiocideNumber: "CERT-123" });
+    await expect(signVisit(token!, { technicianName: "Paul Tech", activity: "faible", pests: [], signature: pngDataUrl() }, {}, now)).rejects.toThrow();
+    await expect(signVisit(token!, { technicianName: "Paul Tech", activity: "faible", pests: ["rongeurs"], signature: "" }, {}, now)).rejects.toThrow(/Tracez/);
+    await signVisit(token!, { technicianName: "Paul Tech", activity: "faible", pests: ["rongeurs"], findings: "Traces dans la réserve", signature: pngDataUrl() }, { ip: "1.2.3.4" }, now);
+    await expect(signVisit(token!, { technicianName: "Paul Tech", activity: "aucune", signature: pngDataUrl() }, {}, now)).rejects.toThrow(/plus valable/);
+    expect(await publicVisitForSigning(token!, now)).toBeNull();
+    const [v] = await db.select().from(schema.pestControlVisits).where(eq(schema.pestControlVisits.id, visit.id));
+    expect(v!.signedAt).not.toBeNull();
+    expect(v!.signTokenHash).toBeNull();
+    expect(v!.correctiveActionId).not.toBeNull();
+    const acts = await db.select().from(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.source, "nuisibles"), eq(schema.haccpCorrectiveActions.organizationId, A.ctx.organizationId)));
+    expect(acts).toHaveLength(1);
+    const notes = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "nuisibles_activite"));
+    expect(notes.length).toBeGreaterThan(0);
+    expect(await readVisitSignature(A.ctx, visit.id)).not.toBeNull();
+    expect(await readVisitSignature(B.ctx, visit.id)).toBeNull();
+  });
+
+  it("lien expiré, renouvelé, puis annulation du passage", async () => {
+    const { visit, token } = await recordVisit(A.ctx, { establishmentId: est, visitOn: "2026-11-01" }, { withSignLink: true, now: new Date("2026-11-01T09:00:00Z") });
+    expect(await publicVisitForSigning(token!, now)).toBeNull();
+    const fresh = await renewSignLink(A.ctx, visit.id, now);
+    expect(await publicVisitForSigning(fresh, now)).not.toBeNull();
+    await expect(renewSignLink(B.ctx, visit.id, now)).rejects.toThrow();
+    await expect(cancelVisit(A.ctx, visit.id, "x")).rejects.toThrow();
+    await cancelVisit(A.ctx, visit.id, "Saisi en double");
+    expect(await publicVisitForSigning(fresh, now)).toBeNull();
+    await expect(recordVisit(A.ctx, { establishmentId: est, visitOn: "2027-01-01" }, { now })).rejects.toThrow(/futur/);
+  });
+
+  it("vue d'ensemble : prochain passage, statistiques ; isolée par organisation", async () => {
+    const o = await pestOverview(A.ctx, est, now);
+    expect(o.contract?.providerName).toBe("Hygiène Plus");
+    expect(o.contract?.hasPlan).toBe(true);
+    expect(o.nextDue).toBe(nextVisitDue("2026-11-30", null, 6));
+    expect(o.late).toBe(false);
+    expect(o.last12).toBe(1);
+    expect(o.withActivity).toBe(1);
+    expect(o.visits.find((v) => v.cancelledAt)).toBeTruthy();
+    await expect(pestOverview(B.ctx, est, now)).rejects.toThrow();
+    expect((await pestOverview(B.ctx, estB, now)).contract).toBeNull();
+  });
+
+  it("rappel du planificateur : passage en retard et contrat échu, une fois par mois", async () => {
+    await saveContract(B.ctx, null, { establishmentId: estB, providerName: "Vieux contrat", visitsPerYear: "12", startsOn: "2025-01-01", endsOn: "2026-06-30" });
+    const r = await runPestReminders(now);
+    expect(r.opened).toBe(2);
+    expect((await runPestReminders(new Date(now.getTime() + 86_400_000))).opened).toBe(0);
+    const acts = await db.select().from(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.source, "nuisibles"), eq(schema.haccpCorrectiveActions.organizationId, B.ctx.organizationId)));
+    expect(acts).toHaveLength(2);
+  });
+});

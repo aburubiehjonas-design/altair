@@ -14,6 +14,8 @@ import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
+import { runRecallWatch } from "@/lib/services/product-recalls";
+import { runPestReminders } from "@/lib/services/pest-control";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
@@ -99,6 +101,17 @@ export async function tick(now = new Date()) {
       const cx = await runContextSync(now, { hour: parisHour(now) });
       if (cx.insee !== null || cx.meteo !== null) console.info(`[planificateur] données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
     } catch (e) { console.error("[planificateur] données publiques", e); }
+    // Veille RappelConso (v0.172) : rappels « alimentation » lus une fois par jour (après 6 h), croisés à chaque passe avec
+    // les produits de chaque établissement ; un produit concerné ouvre une action corrective HACCP et prévient les responsables.
+    try {
+      const rc = await runRecallWatch(now, { hour: parisHour(now) });
+      if (rc.fetched !== null || rc.opened) console.info(`[planificateur] RappelConso : ${rc.fetched ?? "—"} fiche(s) lue(s), ${rc.opened} établissement(s) concerné(s)`);
+    } catch (e) { console.error("[planificateur] RappelConso", e); }
+    // Nuisibles (v0.172) : passage prévu au contrat en retard ou contrat échu → une action corrective par contrat et par mois.
+    try {
+      const pc = await runPestReminders(now);
+      if (pc.opened) console.info(`[planificateur] nuisibles : ${pc.opened} rappel(s) ouvert(s)`);
+    } catch (e) { console.error("[planificateur] nuisibles", e); }
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes (factures, devis, attestations repérés).
     try {
       const mb = await runMailboxSyncs(now);

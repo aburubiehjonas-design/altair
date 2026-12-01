@@ -18,6 +18,15 @@
 - [ ] Prévision des commandes par les réservations et les événements du calendrier (K-299)
 - [ ] Porteur : renseigner les jours de livraison de chaque fournisseur et le fournisseur habituel des produits
 
+## Terminé (01/12/2026, v0.172 « Hygiène : ce qu'Onrush avait en plus »)
+- [x] Veille RappelConso croisée avec traçabilité, stock et catalogue, action corrective et notification
+- [x] Matrice des allergènes imprimable, page client publique avec QR et filtre
+- [x] Nuisibles : contrat, n° Certibiocide, plan des pièges, passages signés par le technicien sur un lien, rappels de retard
+- [x] Dossier HACCP scellé (QR, empreinte, page /verifier)
+- [x] Relevés de température hors ligne
+- [ ] Surveiller le premier passage de la veille RappelConso en production (K-302)
+- [ ] Éventuel : mise en cache hors ligne de la tournée par le service worker (K-304)
+
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications
